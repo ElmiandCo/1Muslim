@@ -30,7 +30,8 @@ import {hudHudExplanationPrompt,hudHudReleaseIntroForAnswer,hudHudCommitRecogniz
 import {homeReply,photoFailure} from "../lib/hudhud-home-reply";
 import {imageQueryFromHudHud} from "../lib/hudhud-presentation";
 import {useHomeEntryReady,useHomeEntryMic} from "./HomeIntroBoundary";
-import {HOME_ENTRY_WELCOME,listenForHomeEntryNarration,listenForHomeEntryAudio,publishHomeEntryProgress} from "./hudhud-entry";
+import {HOME_ENTRY_WELCOME,HOME_ENTRY_STORIES_WELCOME,listenForHomeEntryNarration,listenForHomeEntryAudio,publishHomeEntryProgress} from "./hudhud-entry";
+import {GUEST_MAINTENANCE} from "../lib/guest-maintenance";
 import {useHudHudInPlaceReply} from "./useHudHudInPlaceReply";
 import {hudHudOrbMovementIntent} from "../lib/hudhud-orb-movement";
 import {pausedSlideFollowup,answerInPlace,interruptSelectedShopNarration} from "../lib/hudhud-in-place-answer";
@@ -765,7 +766,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    (!entry&&landingVoiceInterrupted.current)||speechTranscribing.current||userSpeaking.current||welcomed.current||document.hidden)return;
   welcomed.current=true;if(entry)entryNarrating.current=true;
   const greeting=hudHudConversationalWelcome(nameOf(member),lastVisitAt.current);
-  const text=entry?HOME_ENTRY_WELCOME:arrivalScript(arrival.stage,greeting.slice(0,greeting.indexOf(". ")+1),welcomeDemo);
+  const text=entry?(!GUEST_MAINTENANCE&&Boolean(member?.id)&&(hudhudAuthority.isOwner||process.env.NEXT_PUBLIC_HUDHUD_CREATOR_STUDIO==="true")?HOME_ENTRY_STORIES_WELCOME:HOME_ENTRY_WELCOME):arrivalScript(arrival.stage,greeting.slice(0,greeting.indexOf(". ")+1),welcomeDemo);
   setWelcomeText(text);setWelcomeChars(0);setWelcomeActive(true);
   if(welcomeClear.current!==null)window.clearTimeout(welcomeClear.current);
   // One natural voice take: no clicks or gaps from three separate TTS calls.
