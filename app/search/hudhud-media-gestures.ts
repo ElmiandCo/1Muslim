@@ -57,7 +57,7 @@ function mediaTarget(target:EventTarget|null,y:number){
  if(target.closest(".hhMediaGrip"))return true;
  if(target.closest(
   "a,input,textarea,select,iframe,[role=slider],[contenteditable=true],button:not(.shcIdleInterestTap,.shcRequestedPhotoTap),"+
-  ".hhOrbHandle,.hhTransport,.hhMediaControls,.hhCinemaBar,.hhCinemaTransport,.hhCinemaDetail,.hhCinemaNotice,.hudStoryVideoActions,"+
+  ".hhVisualTrack,.hhVisualResultCard,.hhNarrationTrack,.hhOrbHandle,.hhTransport,.hhMediaControls,.hhCinemaBar,.hhCinemaTransport,.hhCinemaDetail,.hhCinemaNotice,.hudStoryVideoActions,"+
   ".shcQuranLanding,.hldQuranArt,.qcnRoot,.hldCompass,.shcCurrentGameControls,.hldMovieGrid,.hldMediaInfo"
  ))return false;
  if(target instanceof HTMLVideoElement && target.controls && y>target.getBoundingClientRect().bottom-56)return false;
