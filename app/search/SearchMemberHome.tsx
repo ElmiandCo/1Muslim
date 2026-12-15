@@ -65,6 +65,11 @@ import SearchCinematicRipples from "./SearchCinematicRipples";
 import SearchDraggableDisplayName from "./SearchDraggableDisplayName";
 import HudHudImageStudio,{HudHudCreatedImageCard,type HudHudCreatedImage} from "../components/HudHudImageStudio";
 import {parseStoriesLaunch,storiesHandoffKey,type StoriesLaunch} from "./stories-launch";
+import {parseStoriesHomeCharacter,type StoriesHomeCommand} from "./stories-home-character.mjs";
+import {matchStoriesCharacter} from "./stories-director.mjs";
+import {parseLibrary} from "../lib/stories-library-contract";
+import {readPortraitVersions} from "../lib/stories-portrait-contract.mjs";
+import {StoriesHomeCharacterCard,type StoriesHomeSelection} from "./StoriesHomeCharacterCard";
 import HudHudHeardReview,{useHudHudHeardReview} from "../components/HudHudHeardReview";
 import {hudHudExplicitImageRequest} from "../lib/hudhud-image-creation";
 import ProfileImmersiveStage,{type ProfileSearchRequest} from "../profile/ProfileImmersiveStage";
@@ -192,6 +197,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  },[request?.query,request?.mode]);
  const [imageStudioPrompt,setImageStudioPrompt]=useState<string|null>(null);
  const [createdImage,setCreatedImage]=useState<HudHudCreatedImage|null>(null);
+ const [storiesSelection,setStoriesSelection]=useState<StoriesHomeSelection|null>(null);
+ const [storiesNotice,setStoriesNotice]=useState("");
+ const storiesLookup=useRef<AbortController|null>(null);
+ useEffect(()=>{setStoriesSelection(null);setStoriesNotice("");return()=>{storiesLookup.current?.abort();storiesLookup.current=null}},[member?.id]);
  const studioMicPausedBefore=useRef(false);
  const [thinking,setThinking]=useState(false);
  const [revisionPending,setRevisionPending]=useState(false);
@@ -816,7 +825,38 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   setComposerOpen(false);setFocused(false);setManualDraft("");setSearch("");setLiveTranscript("");setProfileSlideOpen(false);
   router.push("/stories"+(params.size?"?"+params.toString():""));return true;
  };
+ const clearStoriesSelection=()=>{storiesLookup.current?.abort();storiesLookup.current=null;setStoriesSelection(null);setStoriesNotice("")};
+ const showStoriesCharacter=async(command:Exclude<StoriesHomeCommand,{kind:"return"}>,memberId:string)=>{
+  storiesLookup.current?.abort();const controller=new AbortController();storiesLookup.current=controller;
+  setStoriesSelection(null);setStoriesNotice("Opening your private character…");
+  setSearch("");setManualDraft("");setLiveTranscript("");setComposerOpen(false);setFocused(false);userInput.current?.blur();
+  if(command.kind==="show"){
+   stopAudio();requestSequence.current++;setRequest(null);setThinking(false);setRevisionPending(false);setCardReply(null);setHomeStoryboard(null);homeImageReply.current=null;setGalleryReplyImages([]);setHomeWebResults(null);setCreatedImage(null);setClosingIllustration(null);setAnswerFailure("");setProfileSlideOpen(false);setShopSubject("");setQuranAnalytics(false);setPresentationQuestion("");
+  }
+  try{
+   const opts={headers:{"x-stories-member":memberId},credentials:"same-origin" as const,cache:"no-store" as const,signal:controller.signal};
+   const [lib,portraits]=await Promise.all([fetch("/api/hudhud/stories-library",opts),fetch("/api/hudhud/stories-portraits",opts)]);
+   if(controller.signal.aborted)return;
+   if(!lib.ok)throw Error("Private character library is temporarily unavailable.");
+   const data=parseLibrary(await lib.json());if(!data)throw Error("Private character library is temporarily unavailable.");
+   const matched=matchStoriesCharacter(data.characters,command.name);
+   if(matched.kind!=="found"){setStoriesNotice(matched.kind==="ambiguous"?"Several characters have that name. Select the intended one in Stories.":"That character is not in your saved library.");return}
+   const character=matched.character;
+   const versions=portraits.ok?readPortraitVersions((await portraits.json()).portraits):{};
+   const version=Object.hasOwn(versions,character.id)?versions[character.id]:null;
+   if(controller.signal.aborted)return;
+   setStoriesSelection({character,mode:command.kind,portraitUrl:version?"/api/hudhud/stories-portraits?"+new URLSearchParams({character:character.id,version}):null});
+   setStoriesNotice("");
+  }catch(error){if(!controller.signal.aborted)setStoriesNotice(error instanceof Error?error.message:"Could not load the character.")}
+  finally{if(storiesLookup.current===controller)storiesLookup.current=null}
+ };
  const runQuestion=(text:string,mode:"search"|"hudhud"|"chat",displayTopic="")=>{
+  const storiesCommand=canOpenStories?parseStoriesHomeCharacter(text):null;
+  if(storiesCommand?.kind==="return"&&(storiesSelection||storiesLookup.current||storiesNotice)){
+   clearStoriesSelection();setSearch("");setManualDraft("");setLiveTranscript("");return;
+  }
+  if(storiesCommand&&storiesCommand.kind!=="return"&&member?.id){void showStoriesCharacter(storiesCommand,member.id);return}
+  if(storiesLookup.current||storiesNotice||storiesSelection?.mode==="show")clearStoriesSelection();
   const storiesLaunch=canOpenStories?parseStoriesLaunch(text):null;
   if(storiesLaunch&&openStories(storiesLaunch))return;
   if(hudHudProfileSlideIntent(text)){
@@ -2000,8 +2040,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   </section>
   <FridayOwnershipCelebration/>
    {revisionPending&&thinking&&<span className="smhSilentBargeHint" role="status">Updating with your new factor…</span>}
-   <div className="smhResponseSpace" data-has-request={request||createdImage?"true":"false"}
+   <div className="smhResponseSpace" data-has-request={request||createdImage||storiesSelection?"true":"false"}
    >
+      {storiesNotice&&<p role="status" style={{padding:12,textAlign:"center"}}>{storiesNotice}</p>}
+      {storiesSelection&&<StoriesHomeCharacterCard key={storiesSelection.character.id+":"+storiesSelection.mode} selection={storiesSelection} night={night} onClose={clearStoriesSelection} hasAnswer={Boolean(cardReply?.content&&request?.mode!=="chat")} onRead={()=>{if(cardReply?.content&&request?.mode!=="chat"){const prior=homeImageReply.current;if(prior)playHomeImageStory(prior.line,prior.index,homeStoryboard?.sceneIndex??0);else say(cardReply.content)}}}/>}
       {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>{studioMicPausedBefore.current=paused;setPaused(true);stopRecognition();stopAudio();setImageStudioPrompt(createdImage.prompt);}}/>}
    {!createdImage&&<SearchHudHudCardStack line={cardReply} privateConversation={request?.mode==="chat"} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} quranAnalytics={quranAnalytics} quranAnalyticsUserId={member?.id??null} quranAnalyticsExpanded={quranAnalyticsExpanded} onQuranAnalyticsExpandedChange={setQuranAnalyticsExpanded} errorMessage={answerFailure} freeLimitReached={freeLimitReached} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration} storyboard={homeStoryboard} completedPresentation={completedPresentation} speaking={speaking} listening={listening||bargeInActive}
      onColorSelected={()=>{
