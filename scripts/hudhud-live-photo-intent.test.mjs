@@ -41,7 +41,7 @@ test("speculative sources reuse the verified photo pipeline without a fixed disp
  assert.match(photos,/export function prefetchHudHudTopicPhotos/);
  assert.match(photos,/return sourcePhotos\(publicSubject,signal\)/);
  assert.match(stage,/const fastPhoto=useHudHudLiveVoicePhotos\(/);
- assert.match(stage,/const displayedPreview=\(!directionMode&&fastPhoto.photo\)/);
+ assert.match(stage,/const displayedPreview=localIdentity\?null:\(!directionMode&&fastPhoto\.photo\)\|\|quickPersonPhoto\|\|pendingPhoto/);
  // The shared cached/load decode handler may name the URL differently.
  // Require the actual current attempt and node, real decode, successful
  // readiness, and the original non-presentation fast-photo handoff.
