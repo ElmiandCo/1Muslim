@@ -154,8 +154,8 @@ export default function HudHudCreatorStudio({memberId,name,avatar,night,initialS
   }
  };
 
- return <section className={styles.studio} data-night={night} aria-label="Stories by HudHud preview">
-  <header className={styles.header}><div><small>HUDHUD · EARLY PREVIEW</small><h1>Stories by HudHud</h1></div><button type="button" onClick={onClose} aria-label="Close Creator Studio">×</button></header>
+ return <section className={styles.studio} data-night={night} aria-label="Stories by HudHud">
+  <header className={styles.header}><div><small>HUDHUD · CREATIVE STUDIO</small><h1>Stories by HudHud</h1></div><button type="button" onClick={onClose} aria-label="Close Creator Studio">×</button></header>
   <nav className={styles.modes} aria-label="Creation modes">{(["message","video","image"] as const).map(mode=><button key={mode} type="button" aria-pressed={project.mode===mode} onClick={()=>modeChange(mode)}>{mode[0].toUpperCase()+mode.slice(1)}</button>)}</nav>
   <div className={styles.panes}>
    <section className={styles.upper} aria-label="Character and artwork preview">
