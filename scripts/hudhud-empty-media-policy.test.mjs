@@ -664,3 +664,14 @@ test("legacy mounted hero loses readiness when its exact node or source is repla
  old();assert.equal(getEmptyMediaStageImage(root,pane,scope),replacement);
  fresh();
 });
+
+
+test("member parallel public research does not take ownership from private Stories routing",()=>{
+ const member=readFileSync(new URL("../app/search/SearchMemberHome.tsx",import.meta.url),"utf8");
+ const route=member.slice(member.indexOf(" const runQuestion="));
+ const privateCharacter=route.indexOf("if(storiesCommand&&storiesCommand.kind");
+ const privateStudio=route.indexOf("if(storiesLaunch&&openStories(storiesLaunch))return;");
+ const parallel=route.indexOf("if(parseParallelResearch(text)&&fusionPort.current?.(text))");
+ const profile=route.indexOf("if(hudHudProfileSlideIntent(text))");
+ assert.ok(privateCharacter>=0&&privateCharacter<privateStudio&&privateStudio<parallel&&parallel<profile);
+});
