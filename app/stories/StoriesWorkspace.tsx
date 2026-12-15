@@ -27,7 +27,7 @@ export default function StoriesWorkspace({memberId,name,avatar,requestedMode,non
   sync();const observer=new MutationObserver(sync);observer.observe(root,{attributes:true,attributeFilter:["data-one-chrome"]});
   return()=>observer.disconnect();
  },[]);
- return <main aria-label="Stories by HudHud" style={{padding:"max(12px,env(safe-area-inset-top)) 10px max(88px,env(safe-area-inset-bottom))"}}>
+ return <main aria-label="Stories by HudHud" style={{padding:"max(12px,env(safe-area-inset-top)) 10px max(16px,env(safe-area-inset-bottom))"}}>
   {launch?<HudHudCreatorStudio key={memberId+":"+requestedMode+":"+nonce} memberId={memberId} name={name} avatar={avatar} night={night} initialCharacter={launch.mode==="character"} initialCharacterDescription={launch.mode==="character"?launch.prompt:""} initialStory={launch.mode==="video"?launch.prompt:""} startNewProject={launch.mode==="video"} onClose={()=>router.replace("/search")}/>:<p role="status">Opening your private studio…</p>}
  </main>;
 }

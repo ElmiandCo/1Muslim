@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {parseStoriesLaunch,storiesLaunchMode,storiesHandoffKey,readStoriesHandoff} from '../app/search/stories-launch.ts';
+import {parseStoriesLaunch,storiesLaunchMode,storiesHandoffKey,readStoriesHandoff,guestStoriesAction,storiesGuestNotice} from '../app/search/stories-launch.ts';
 test('explicit Stories commands launch the correct workspace',()=>{
  assert.deepEqual(parseStoriesLaunch('HudHud, open Stories by HudHud'),{mode:'studio',prompt:''});
  assert.deepEqual(parseStoriesLaunch('create a character'),{mode:'character',prompt:''});
@@ -20,4 +20,18 @@ test('handoff requires matching nonce, mode, and fresh timestamp',()=>{
  assert.equal(readStoriesHandoff('{bad','abc-123','character',2000),null);
  assert.notEqual(storiesHandoffKey('a'),storiesHandoffKey('b'));
  assert.equal(storiesLaunchMode('unknown'),'studio');
+});
+
+test('intro command opens Stories and multiline briefs preserve routing',()=>{
+ assert.deepEqual(parseStoriesLaunch('HudHud, open Stories'),{mode:'studio',prompt:''});
+ assert.equal(parseStoriesLaunch('HudHud, create a character named Amara.\n\nGenerate her character portrait.').mode,'character');
+});
+test('guest creation and prior portrait offer cannot imply a saved asset',()=>{
+ assert.equal(guestStoriesAction("create a character named Amara"),true);
+ assert.equal(guestStoriesAction("yes","Would you like me to generate Amara’s portrait now?"),true);
+ assert.equal(guestStoriesAction("yes","Would you like me to explain the next verse?"),false);
+ assert.equal(guestStoriesAction("yes"),false);
+ assert.equal(guestStoriesAction("generate Amara’s portrait"),true);
+ assert.match(storiesGuestNotice(true),/maintenance/);
+ assert.match(storiesGuestNotice(false),/No character or portrait has been saved/);
 });
