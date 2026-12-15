@@ -6,7 +6,7 @@ import HudHudImageStudio,{type HudHudCreatedImage} from "../components/HudHudIma
 import styles from "./hudhud-creator-studio.module.css";
 
 type Mode="message"|"video"|"image";
-import {CHARACTER_LIMIT,readCharacters,nextCharacterName,characterDirection,characterPortraitPrompt,type StoryCharacter as Character} from "./stories-character-draft";
+import {CHARACTER_LIMIT,readCharacters,nextCharacterName,parseCharacterBrief,characterDirection,characterPortraitPrompt,type StoryCharacter as Character} from "./stories-character-draft";
 import {useStoriesCharacterLibrary} from "./useStoriesCharacterLibrary";
 import {sameCharacters} from "./stories-library-sync";
 import {parseStoriesDirectorCommand,matchStoriesCharacter} from "./stories-director.mjs";
@@ -41,8 +41,8 @@ export default function HudHudCreatorStudio({memberId,name,avatar,night,initialS
  const [characterEditor,setCharacterEditor]=useState(initialCharacter);
  const [editingId,setEditingId]=useState<string|null>(null);
  const editingOriginal=useRef<Character|null>(null);
- const [characterName,setCharacterName]=useState("");
- const [description,setDescription]=useState(initialCharacterDescription.slice(0,400));
+ const [characterName,setCharacterName]=useState(()=>parseCharacterBrief(initialCharacterDescription).name);
+ const [description,setDescription]=useState(()=>parseCharacterBrief(initialCharacterDescription).description);
  const [personality,setPersonality]=useState("");
  const [backstory,setBackstory]=useState("");
  const [characterWardrobe,setCharacterWardrobe]=useState("");
@@ -68,9 +68,10 @@ export default function HudHudCreatorStudio({memberId,name,avatar,night,initialS
   setProject(p=>({...p,cast:activeCast.includes(id)?activeCast.filter(item=>item!==id):[...activeCast,id]}));
   setPreviewId(id);
  };
- const openCharacterEditor=(character?:Character)=>{
+ const openCharacterEditor=(character?:Character,brief="")=>{
+  const parsed=parseCharacterBrief(brief);
   editingOriginal.current=character??null;
-  setEditingId(character?.id??null);setCharacterName(character?.name??"");setDescription(character?.description??"");
+  setEditingId(character?.id??null);setCharacterName(character?.name??parsed.name);setDescription(character?.description??parsed.description);
   setPersonality(character?.personality??"");setBackstory(character?.backstory??"");setCharacterWardrobe(character?.wardrobe??"");setCharacterEditor(true);
  };
  const saveCharacter=(generatePortrait:boolean)=>{
@@ -81,7 +82,9 @@ export default function HudHudCreatorStudio({memberId,name,avatar,night,initialS
     setStatus("This character changed while editing. Copy your unsaved text if needed, then reopen its profile.");return;
    }
   }
-  const item:Character={id:editingId??uid(),name:(characterName.trim()||nextCharacterName(characters)).slice(0,60),description:description.trim().slice(0,400),personality:personality.trim().slice(0,400),backstory:backstory.trim().slice(0,400),wardrobe:characterWardrobe.trim().slice(0,200)};
+  const parsed=!editingId&&!characterName.trim()?parseCharacterBrief(description):{name:"",description:description.trim()};
+  if(!parsed.description){setCharacterName(parsed.name);setDescription("");setStatus("Add an appearance or story description before creating your character.");return}
+  const item:Character={id:editingId??uid(),name:(characterName.trim()||parsed.name||nextCharacterName(characters)).slice(0,60),description:parsed.description.slice(0,400),personality:personality.trim().slice(0,400),backstory:backstory.trim().slice(0,400),wardrobe:characterWardrobe.trim().slice(0,200)};
   const nextCharacters=editingId?characters.map(c=>c.id===editingId?item:c):[...characters,item];
   if(!library.replace(nextCharacters)){setStatus("Your library changed before saving. Your form is still open; retry or reopen the character.");return}
   setProject(p=>({...p,characters:nextCharacters,cast:editingId?activeCast:[...activeCast,item.id]}));
@@ -136,7 +139,7 @@ export default function HudHudCreatorStudio({memberId,name,avatar,night,initialS
    case "write":if(!project.story.trim()){setStatus("Describe your story first.");return}if(busy){setStatus("A script request is already running.");return}void writePlot();return;
    case "portrait":if(!selected){setStatus("Select a character first.");return}makeConcept();return;
    case "panel":setCharacterEditor(false);setPanel(command.panel);return;
-   case "newCharacter":if(!library.ready||characters.length>=CHARACTER_LIMIT){setStatus("Character library is loading or full.");return}openCharacterEditor();setDescription(command.description);return;
+   case "newCharacter":if(!library.ready||characters.length>=CHARACTER_LIMIT){setStatus("Character library is loading or full.");return}openCharacterEditor(undefined,command.description);return;
    case "character":{
     const match=matchStoriesCharacter(characters,command.name);
     if(match.kind!=="found"){setStatus(match.kind==="ambiguous"?"Several characters have that name. Select the intended portrait.":"I couldn't find that character in your library.");return}
@@ -182,7 +185,7 @@ export default function HudHudCreatorStudio({memberId,name,avatar,night,initialS
    <section className={styles.lower} aria-label="Production and creation controls">
     <div className={styles.label}><strong>{project.mode==="video"?"Direct your story":project.mode==="image"?"Imagine an image":"Write a post"}</strong><span>02</span></div>
     <StoriesDirectorInput onCommand={direct}/>
-    {characterEditor?<form className={styles.form} onSubmit={e=>{e.preventDefault();saveCharacter(!editingId)}}><h2>{editingId?"Edit character":"Imagine your character"}</h2><label>Name (optional)<input value={characterName} maxLength={60} onChange={e=>setCharacterName(e.target.value)} placeholder="Give your character a name"/></label><label>Describe your character<textarea required value={description} maxLength={400} rows={4} onChange={e=>setDescription(e.target.value)} placeholder="Appearance, personality, where they live, how they dress…"/></label><details><summary>More character details (optional)</summary><div className={styles.form}><label>Personality<textarea value={personality} maxLength={400} rows={2} onChange={e=>setPersonality(e.target.value)}/></label><label>Backstory<textarea value={backstory} maxLength={400} rows={2} onChange={e=>setBackstory(e.target.value)}/></label><label>Wardrobe<textarea value={characterWardrobe} maxLength={200} rows={2} onChange={e=>setCharacterWardrobe(e.target.value)}/></label></div></details><p>Character text syncs to your private account when available, with a browser-session fallback. Portrait generation uses HudHud’s existing image advisory. Approved character reference portraits can be saved to your account. Custom voices are not connected yet.</p><div className={styles.actions}><button type="button" onClick={()=>setCharacterEditor(false)}>Cancel</button>{!editingId&&<button type="button" disabled={!library.ready||!description.trim()} onClick={()=>saveCharacter(false)}>Save draft only</button>}<button className={styles.primary} type="submit" disabled={!library.ready||!description.trim()}>{editingId?"Save changes":"Create & generate portrait"}</button></div></form>:<>
+    {characterEditor?<form className={styles.form} onSubmit={e=>{e.preventDefault();saveCharacter(!editingId)}}><h2>{editingId?"Edit character":"Imagine your character"}</h2><label>Name (optional)<input value={characterName} maxLength={60} onChange={e=>setCharacterName(e.target.value)} placeholder="Give your character a name"/></label><label>Describe your character<textarea required value={description} maxLength={400} rows={4} onChange={e=>setDescription(e.target.value)} placeholder="Named Amara, a student in Minnesota with a green tie…"/></label><details><summary>More character details (optional)</summary><div className={styles.form}><label>Personality<textarea value={personality} maxLength={400} rows={2} onChange={e=>setPersonality(e.target.value)}/></label><label>Backstory<textarea value={backstory} maxLength={400} rows={2} onChange={e=>setBackstory(e.target.value)}/></label><label>Wardrobe<textarea value={characterWardrobe} maxLength={200} rows={2} onChange={e=>setCharacterWardrobe(e.target.value)}/></label></div></details><p>Character text syncs to your private account when available, with a browser-session fallback. Portrait generation uses HudHud’s existing image advisory. Approved character reference portraits can be saved to your account. Custom voices are not connected yet.</p><div className={styles.actions}><button type="button" onClick={()=>setCharacterEditor(false)}>Cancel</button>{!editingId&&<button type="button" disabled={!library.ready||!description.trim()} onClick={()=>saveCharacter(false)}>Save draft only</button>}<button className={styles.primary} type="submit" disabled={!library.ready||!description.trim()}>{editingId?"Save changes":"Create & generate portrait"}</button></div></form>:<>
      <label className={styles.prompt}>{project.mode==="video"?"What is your story about?":project.mode==="image"?"What would you like to create?":"What would you like to share?"}<textarea value={project.story} maxLength={project.mode==="image"?600:1200} rows={3} placeholder={project.mode==="video"?"Describe a plot, characters and what happens…":"Describe your idea…"} onChange={e=>patch({story:e.target.value})}/></label>
      <div className={styles.actions}><button type="button" className={styles.primary} disabled={!project.story.trim()||busy} onClick={project.mode==="image"?createImage:writePlot}>{project.mode==="image"?"Generate image":busy?"Writing…":project.mode==="video"?"Generate plot & script":"Generate post"} <span aria-hidden="true">✦</span></button><button type="button" onClick={save}>Save text draft</button></div>
      {project.mode!=="image"&&<><div className={styles.tools} aria-label="Director tools">{(["script","cast","location","wardrobe","props","settings"] as const).map(tab=><button key={tab} type="button" aria-pressed={panel===tab} onClick={()=>setPanel(tab)}>{tab[0].toUpperCase()+tab.slice(1)}</button>)}</div>

@@ -45,3 +45,13 @@ export function characterPortraitPrompt(character:StoryCharacter):string{
  const brief=[character.description,character.wardrobe&&"Wardrobe: "+character.wardrobe].filter(Boolean).join(". ");
  return (prefix+brief).slice(0,600);
 }
+
+export function parseCharacterBrief(raw:unknown) {
+ const description=typeof raw==="string"?raw.trim().slice(0,400):"";
+ // Only extract a clearly delimited name. Never guess from free-form prose.
+ const match=description.match(/^(?:named\s+|called\s+|name\s*:\s*)([\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N} .’'-]{0,59}?)(?:\s*[,;:\n]\s*|\s+(?=who\b|with\b)|$)([\s\S]*)$/iu);
+ if(!match)return {name:"",description};
+ const name=match[1].trim(),brief=match[2].trim();
+ // A name-only prompt still needs a description before a portrait can be requested.
+ return {name,description:brief};
+}
