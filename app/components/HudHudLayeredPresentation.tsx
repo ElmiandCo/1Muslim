@@ -566,8 +566,11 @@ export default function HudHudLayeredPresentation({
  const previousPicture=previousPictureState?.key===pictureKey&&
   matchesContext(previousPictureState.photo.title||"",exactBeat)&&
   !blockedPhotos.has(previousPictureState.photo.src)?previousPictureState.photo:null;
- useEffect(()=>{
+ useLayoutEffect(()=>{
   const sameAnswer=lastPictureKey.current===pictureKey;
+  // A metadata/owner-rejection update must not clear a still-current decode.
+  // The render-time relevance and blocklist guards still reject old frames.
+  if(sameAnswer&&lastPicture.current?.src===photo?.src)return;
   // A partially loaded candidate never displaces the last settled photo.
   // Distinct requests cannot inherit an unrelated predecessor.
   if(!sameAnswer){
@@ -587,7 +590,9 @@ export default function HudHudLayeredPresentation({
   const timer=window.setTimeout(()=>setPreviousPicture(null),HUDHUD_IMAGE_DISSOLVE_MS+100);
   return()=>window.clearTimeout(timer);
  },[previousPicture?.src,photo?.src,loadedPhotoSrc]);
- useEffect(()=>{
+ // Invalidate the old decode synchronously at commit, before a successor
+ // scene can paint. Passive cleanup leaves a window for a stale decode.
+ useLayoutEffect(()=>{
   if(!photo?.src)return;
   let live=true;
   const img=new Image();
@@ -1070,13 +1075,11 @@ export default function HudHudLayeredPresentation({
    if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.3){
     ignoreSwipeTap.current=true;
     window.setTimeout(()=>{ignoreSwipeTap.current=false},450);
-    if(staticHomeMedia){
-     if(independentTrack&&independentEntries.length>1){
-      const i=independentEntries.findIndex(entry=>entry.id===currentVisualId);
-      chooseVisual(independentEntries[Math.max(0,Math.min(independentEntries.length-1,i<0?0:i+(dx<0?1:-1)))]);return;
-     }
-     go(dx<0?1:-1);return
+    if(staticHomeMedia&&independentTrack&&independentEntries.length>1){
+     const i=independentEntries.findIndex(entry=>entry.id===currentVisualId);
+     chooseVisual(independentEntries[Math.max(0,Math.min(independentEntries.length-1,i<0?0:i+(dx<0?1:-1)))]);return;
     }
+    if(staticHomeMedia){go(dx<0?1:-1);return}
     if((event.target as HTMLElement).closest(".hldMedia")&&mediaPhotos.length>1&&!videoMode){
      if(mediaExpanded)nextPhotoPage(dx<0?1:-1);
      else swipePhoto(dx<0?1:-1);

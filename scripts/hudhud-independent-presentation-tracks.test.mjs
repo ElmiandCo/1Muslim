@@ -73,3 +73,32 @@ test("portrait and repeated URLs never inherit another scene's preloader readine
  assert.equal(run({key:"new",src:photo.src},null).shownPhotoSrc,photo.src);
  assert.equal(run(null,null).hasLoadedPicture,false);
 });
+
+test("scene replacement invalidates pending image decode before paint and retains unchanged readiness",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const stage=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
+ assert.match(stage,/useLayoutEffect\(\(\)=>\{\s*const sameAnswer=lastPictureKey\.current===pictureKey;[\s\S]*?if\(sameAnswer&&lastPicture\.current\?\.src===photo\?\.src\)return;/);
+ const start=stage.indexOf(" useLayoutEffect(()=>{\n  if(!photo?.src)return;\n  let live=true;");
+ assert.ok(start>=0,"decode invalidation is a layout cleanup");
+ const end=stage.indexOf("\n },[photo?.src,pictureKey]);",start);
+ assert.ok(end>start);
+ const body=stage.slice(start,end+ "\n },[photo?.src,pictureKey]);".length);
+ const images=[],ready=[],failed=[],last={current:null};
+ class MockImage{
+  constructor(){images.push(this);this.complete=false;this.naturalWidth=100;this.naturalHeight=100;}
+  decode(){return new Promise(resolve=>{this.resolve=resolve});}
+ }
+ const begin=new Function("useLayoutEffect","photo","pictureKey","Image","imageLoadFailed","lastSettledPicture","setLoadedPicture",body);
+ const startPhoto=(key,src)=>{let stop;begin(fn=>{stop=fn()},{src,title:"cat"},key,MockImage,url=>failed.push(url),last,value=>ready.push(value));return stop;};
+ const stopA=startPhoto("old","https://example.org/cat.jpg");
+ const first=images[0],oldError=first.onerror;const pending=first.onload();
+ stopA();
+ const stopB=startPhoto("new","https://example.org/cat.jpg");
+ first.resolve();await pending;oldError();
+ assert.deepEqual(ready,[]);assert.deepEqual(failed,[]);assert.equal(last.current,null);
+ const second=images[1],fresh=second.onload();second.resolve();await fresh;
+ assert.deepEqual(ready,[{key:"new",src:"https://example.org/cat.jpg"}]);
+ assert.equal(last.current.src,"https://example.org/cat.jpg");
+ stopB();
+ assert.match(stage,/if\(staticHomeMedia&&independentTrack&&independentEntries\.length>1\)\{[\s\S]*?chooseVisual\(independentEntries\[[\s\S]*?return;\s*\}\s*if\(staticHomeMedia\)\{go\(dx<0\?1:-1\);return\}/);
+});
