@@ -2,7 +2,7 @@
 import {createHomeConversation} from "../lib/hudhud-home-conversation";
 import {hudHudShoppingIntent} from "../lib/hudhud-shopping-intent";
 import type {HudHudShopVoice} from "../lib/hudhud-shop-presentation";
-import {acousticTurn,continuousVoiceEnabled,voiceTimings} from "../lib/hudhud-acoustic-turn";
+import {acousticTurn,continuousVoiceEnabled,voiceTimings,shortLocalVoiceTurn,HUDHUD_LOCAL_VOICE_FALLBACK_MS} from "../lib/hudhud-acoustic-turn";
 import HudHudHomeTheme from "./HudHudHomeTheme";
 import {interfaceAction} from "../lib/hudhud-interface";
 
@@ -676,7 +676,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   }:current);
   return true;
  };
- const say=(text:string,onEnd?:()=>void,onProgress?:(elapsedMs:number,durationMs:number|null)=>void,startupGreeting=false,onEntryBoundary?:(index:number)=>void)=>{
+ const say=(text:string,onEnd?:()=>void,onProgress?:(elapsedMs:number,durationMs:number|null)=>void,startupGreeting=false,onEntryBoundary?:(index:number)=>void,onOutput?:()=>void)=>{
   if(!voiceOnRef.current){onEnd?.();return}
   lastSpokenText.current=text;
   if(soundIntroGate.current){onEnd?.();return}
@@ -690,7 +690,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
   void player.play(words,()=>{if(epoch!==audioEpoch.current)return;setSpeechPending(false);setSpeaking(true)},onProgress?{onProgress,onBoundary:startupGreeting?index=>{
    if(epoch===audioEpoch.current){setWelcomeChars(index);onEntryBoundary?.(index)}
-  }:undefined}:undefined).then(played=>{
+  }:undefined,onOutput}:onOutput?{onOutput}:undefined).then(played=>{
    if(epoch!==audioEpoch.current)return;
    if(startupGreeting)endHudHudGreeting(greetingGuard.current);
    if(voiceYieldingRef.current){speechActive.current=false;setSpeaking(false);setSpeechPending(false);return}
@@ -900,7 +900,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    conversation.complete(conversation.begin(question,true),greeting);
    homeImageReply.current=null;setCardReply({role:"assistant",content:greeting});
    setPresentationQuestion("");setSearch("");setLiveTranscript("");
-   if(voiceOnRef.current)say(greeting);
+   timing.textReady();
+   if(voiceOnRef.current)say(greeting,undefined,undefined,false,undefined,timing.output("answer"));
    return;
   }
   const globalDirective=hudhudAuthority.mode==="director"?parseHudHudDirectorDirective(question):null;
@@ -1310,10 +1311,16 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     const raw=rawTranscript.current||spoken.trim();
     rememberHeard(raw,"voice");
    };
+   const fastLocalTurn=(words:string)=>!speechActive.current&&!greetingGuard.current.active&&!storyPausedRef.current&&!composerOpenRef.current&&!visualSpeech.current&&!pendingSearchReview.current&&!pendingVisualConfirmation.current&&!pendingAssistantOffer.current&&!quranReaderOpen&&!quranAnalytics&&shortLocalVoiceTurn(words);
    const finishRecognized=()=>{
     const raw=normalizeSpokenHudHudQuestion(spoken.trim());
     if(!raw)return;
     carried=rawCarry="";
+    if(fastLocalTurn(raw)){
+     unfinishedVoice.current=pendingRecognizedDraft="";setLiveTranscript("");speechTranscribing.current=false;
+     rememberRecognized();setSearch("");triggerSubmitPulse();
+     liveVoiceSubmit.current(raw,"chat");return;
+    }
     if(conversationTurn(raw)){
      unfinishedVoice.current=pendingRecognizedDraft="";setLiveTranscript("");speechTranscribing.current=false;
      rememberRecognized();setSearch("");triggerSubmitPulse();
@@ -1452,12 +1459,14 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     unfinishedVoice.current=snapshot;
     const plan=hudHudVoiceSettledPlan(snapshot);
     const review=hudHudVoiceSearchReview(snapshot,pendingSearchReview.current,searchHabit.current);
-    if(!plan.autoSubmit&&review.kind==="pass"&&!conversationTurn(snapshot)&&!(pendingAssistantOffer.current&&hudHudChoiceReply(snapshot)))return;
+    const local=fastLocalTurn(snapshot);
+    if(!local&&!plan.autoSubmit&&review.kind==="pass"&&!conversationTurn(snapshot)&&!(pendingAssistantOffer.current&&hudHudChoiceReply(snapshot)))return;
     if(dictationSilence.current)clearTimeout(dictationSilence.current);
     dictationSilence.current=setTimeout(()=>{
      if(document.hidden||unfinishedVoice.current!==snapshot)return;
+     if(local&&(!micEnabledByTap.current||!fastLocalTurn(snapshot)))return;
      finishRecognized();spoken="";
-    },plan.silenceMs);
+    },local?HUDHUD_LOCAL_VOICE_FALLBACK_MS:plan.silenceMs);
    };
    const isEcho=echoSegments();
    let reviewedSegment=0;
@@ -1557,6 +1566,19 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     }
     const explicitPending=hudHudVoiceCommitPending(fresh,pendingRecognizedDraft);
     if(explicitPending){consumed=total;finishRecognized();spoken="";return;}
+    // Exact first-party turns bypass long search planning, not mic consent.
+    if(fastLocalTurn(spoken)){
+     const localText=spoken;
+     if(dictationSilence.current)clearTimeout(dictationSilence.current);
+     const commit=()=>{
+      if(recognition.current!==rec||document.hidden||!micEnabledByTap.current||consumed===total||spoken!==localText||!fastLocalTurn(localText))return false;
+      if(dictationSilence.current)clearTimeout(dictationSilence.current);
+      consumed=total;finishRecognized();spoken="";return true;
+     };
+     endpoint.final(localText,commit,true);
+     dictationSilence.current=setTimeout(commit,HUDHUD_LOCAL_VOICE_FALLBACK_MS);
+     return;
+    }
     const recognizedDraft=hudHudVoiceSearchQuery(spoken);
     if(recognizedDraft)pendingRecognizedDraft=recognizedDraft;
     // Only explicit stop/wait interrupts TTS; others wait for sentence boundary.
