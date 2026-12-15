@@ -46,3 +46,30 @@ test("layered incoming images remain concealed until ready, including reduced mo
  assert.match(css,/@media\(prefers-reduced-motion:reduce\),\(update:slow\)\{\s*\.hldPhotoCrossfade \.hldPhotoCurrent\{transition:none!important\}/);
  assert.doesNotMatch(css,/\.hldPhotoCrossfade \.hldPhotoCurrent\{transition:none!important;opacity:1\}/);
 });
+
+test("portrait and repeated URLs never inherit another scene's preloader readiness or retained image",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const stage=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
+ assert.match(stage,/const pictureKey=JSON\.stringify\(\[presentationKey,visualIndex,syncedCue\?\.start,portraitMode\]\)/);
+ assert.match(stage,/const loadedPhotoSrc=loadedPicture\?\.key===pictureKey\?loadedPicture\.src:""/);
+ assert.match(stage,/const previousPicture=previousPictureState\?\.key===pictureKey&&\s*matchesContext\(previousPictureState\.photo\.title\|\|"",exactBeat\)&&\s*!blockedPhotos\.has\(previousPictureState\.photo\.src\)\?previousPictureState\.photo:null/);
+ assert.match(stage,/setLoadedPicture\(\{key:pictureKey,src:photo\.src\}\)/);
+ assert.match(stage,/const hasLoadedPicture=Boolean\(photo&&\(loadedPhotoSrc===photo\.src\|\|\s*previousPicture\?\.src\)\)/);
+ assert.match(stage,/const shownPhotoSrc=photo&&loadedPhotoSrc===photo\.src\?photo\.src:previousPicture\?\.src/);
+ // Exercise the actual render predicates, not a substitute model.
+ const start=stage.indexOf("const loadedPhotoSrc=loadedPicture");
+ const end=stage.indexOf(" useEffect",start);
+ const ready=stage.match(/const hasLoadedPicture=Boolean\([^;]+;/)[0];
+ const shown=stage.match(/const shownPhotoSrc=[^;]+;/)[0];
+ const check=new Function("loadedPicture","previousPictureState","pictureKey","matchesContext","exactBeat","blockedPhotos","photo",stage.slice(start,end)+ready+shown+"return {loadedPhotoSrc,hasLoadedPicture,shownPhotoSrc};");
+ const photo={src:"https://example.org/cat.jpg",title:"cat"};
+ const old={src:"https://example.org/old.jpg",title:"cat"};
+ const run=(loaded,previous,scope="new",blocked=[],beat="cat")=>check(loaded,previous,scope,(title,subject)=>title===subject,beat,new Set(blocked),photo);
+ assert.equal(run({key:"old",src:photo.src},null).hasLoadedPicture,false);
+ assert.equal(run(null,{key:"old",photo:old}).shownPhotoSrc,undefined);
+ assert.equal(run(null,{key:"new",photo:old},"new",[],"dog").hasLoadedPicture,false);
+ assert.equal(run(null,{key:"new",photo:old},"new",[old.src]).hasLoadedPicture,false);
+ assert.equal(run(null,{key:"new",photo:old}).shownPhotoSrc,old.src);
+ assert.equal(run({key:"new",src:photo.src},null).shownPhotoSrc,photo.src);
+ assert.equal(run(null,null).hasLoadedPicture,false);
+});

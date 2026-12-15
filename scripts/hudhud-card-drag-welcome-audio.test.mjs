@@ -40,7 +40,7 @@ test("Companion drag hooks stay disabled on Home while fixed photo permits slide
  assert.match(stage,/drag\.gripProps\("media"\)/);
  assert.match(stage,/drag\.gripProps\("text"\)/);
  assert.match(stage,/onTouchEnd=\{touchFinish\}/);
- assert.match(stage,/if\(staticHomeMedia\)\{go\(dx<0\?1:-1\);return\}/);
+ assert.match(stage,/if\(staticHomeMedia\)\{\s*if\(independentTrack&&independentEntries\.length>1\)\{\s*const i=independentEntries\.findIndex\(entry=>entry\.id===currentVisualId\);\s*chooseVisual\(independentEntries\[Math\.max\(0,Math\.min\(independentEntries\.length-1,i<0\?0:i\+\(dx<0\?1:-1\)\)\)\]\);return;\s*\}\s*go\(dx<0\?1:-1\);return\s*\}/);
  assert.match(stage,/className="hldSlideNavigator"/);
  assert.match(stage,/hldInlinePhoto/);
  assert.match(home,/cardDrag=\{drag\}/);

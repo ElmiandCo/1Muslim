@@ -556,10 +556,16 @@ export default function HudHudLayeredPresentation({
  const lastPicture=useRef<Photo|null>(null);
  // Keep the previous decoded frame through even rapid slide changes.
  const lastSettledPicture=useRef<Photo|null>(null);
- const pictureKey=portraitMode?presentationKey:JSON.stringify([presentationKey,visualIndex,syncedCue?.start]);
+ const pictureKey=JSON.stringify([presentationKey,visualIndex,syncedCue?.start,portraitMode]);
  const lastPictureKey=useRef(pictureKey);
- const [previousPicture,setPreviousPicture]=useState<Photo|null>(null);
- const [loadedPhotoSrc,setLoadedPhotoSrc]=useState("");
+ const [previousPictureState,setPreviousPicture]=useState<{key:string;photo:Photo}|null>(null);
+ const [loadedPicture,setLoadedPicture]=useState<{key:string;src:string}|null>(null);
+ // Scope readiness at render time, before effects run. A portrait or
+ // repeated URL in a new scene must not inherit an earlier decode.
+ const loadedPhotoSrc=loadedPicture?.key===pictureKey?loadedPicture.src:"";
+ const previousPicture=previousPictureState?.key===pictureKey&&
+  matchesContext(previousPictureState.photo.title||"",exactBeat)&&
+  !blockedPhotos.has(previousPictureState.photo.src)?previousPictureState.photo:null;
  useEffect(()=>{
   const sameAnswer=lastPictureKey.current===pictureKey;
   // A partially loaded candidate never displaces the last settled photo.
@@ -572,8 +578,8 @@ export default function HudHudLayeredPresentation({
    !blockedPhotos.has(lastSettledPicture.current?.src||"")?
    lastSettledPicture.current:null;
   if(old?.src===photo?.src)return;
-  setPreviousPicture(old?.src!==photo?.src?old:null);
-  setLoadedPhotoSrc("");
+  setPreviousPicture(old&&old.src!==photo?.src?{key:pictureKey,photo:old}:null);
+  setLoadedPicture(null);
   lastPicture.current=photo||null;
  },[photo?.src,pictureKey,exactBeat,rejectedByOwner]);
  useEffect(()=>{
@@ -593,7 +599,7 @@ export default function HudHudLayeredPresentation({
     if(img.decode)await img.decode();
     if(!live)return;
     if(!img.naturalWidth||!img.naturalHeight){imageLoadFailed(photo.src);return}
-    lastSettledPicture.current=photo;setLoadedPhotoSrc(photo.src);
+    lastSettledPicture.current=photo;setLoadedPicture({key:pictureKey,src:photo.src});
    }catch{if(live)imageLoadFailed(photo.src)}
   };
   img.onload=loaded;
@@ -897,7 +903,7 @@ export default function HudHudLayeredPresentation({
  // Do not waste the user's entire iPhone viewport on the static "Finding
  // Photos" canvas. Show the real answer immediately, and reveal a photo
  // only after its remote pixels are loaded/decoded.
- const hasLoadedPicture=Boolean(photo&&(portraitMode||loadedPhotoSrc===photo.src||
+ const hasLoadedPicture=Boolean(photo&&(loadedPhotoSrc===photo.src||
   previousPicture?.src));
  // A clearly labeled Islamic-learning title card occupies the SAME media
  // frame until a source-matched decoded photo is ready, without fake imagery.
@@ -918,7 +924,7 @@ export default function HudHudLayeredPresentation({
  const alwaysVisualStage=mediaKind==="none"&&!explicitTextOnly&&Boolean(line.content.trim());
  const independentTrack=Boolean(staticHomeMedia&&homeOwnsBeat&&!privateConversation&&!explicitTextOnly&&!prophetSubject&&!verseData&&!line.profileAvatar&&!qibla&&!map&&!suspended&&!gridOpen&&!videoMenuOpen&&!videoPlaying&&!videoCinema&&!mediaExpanded&&!showMediaInfo&&independentEntries.length);
  const manualCard=independentTrack&&chosenVisual&&["text","app","result"].includes(chosenVisual.kind)&&chosenVisual.sceneIndex===chosen?chosenVisual:null;
- const shownPhotoSrc=photo&&(portraitMode||loadedPhotoSrc===photo.src)?photo.src:previousPicture?.src;
+ const shownPhotoSrc=photo&&loadedPhotoSrc===photo.src?photo.src:previousPicture?.src;
  const actualVisual=manualCard?.id||(mediaKind==="video"?independentEntries.find(entry=>entry.kind==="video"&&entry.sceneIndex===chosen)?.id:
   mediaKind==="photo"&&shownPhotoSrc?independentEntries.find(entry=>entry.kind==="photo"&&entry.src&&hudHudPhotoAssetKey(entry.src)===hudHudPhotoAssetKey(shownPhotoSrc))?.id:undefined)||null;
  const currentVisualId=actualVisual;
