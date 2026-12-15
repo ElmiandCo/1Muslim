@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {atlasPolicy,atlasSubmitBody,atlasAccepted,atlasStatus,probeAtlas,startAtlasPilot,pollAtlasPilot} from '../lib/server/stories-pilot-atlas.mjs';
+import {atlasPolicy,atlasSubmitBody,atlasQuoteAllowed,atlasAccepted,atlasStatus,probeAtlas,startAtlasPilot,pollAtlasPilot} from '../lib/server/stories-pilot-atlas.mjs';
 const MODEL="alibaba/wan-2.7/reference-to-video";
 const policy={"provider":"atlascloud","providerApproved":true,"enabled":true,"syntheticOnly":true,"referenceConsent":true,"temporaryProviderMediaConsent":true,"pilotSpendApproved":true,"tariffCentsPerSecond":10,"maxAuthorizedCents":500};
 const options={"model":"alibaba/wan-v2.7-r2v","prompt":"character1 walking","duration":7};
@@ -42,18 +42,33 @@ test('direct transport uploads exact reference and submits only after consent; n
  const j={id:'j',ownerId:'o',reference:ref,reservedCents:230,committedCents:150,shots:[{seconds:7,attempt:{id:'a',phase:'submitting'}},{seconds:8,attempt:{id:'b',phase:'submitting'}}]};
  const prepared={ok:true,reference:ref,shots:[7,8].map(duration=>({...options,duration,resolution:'1280x720',aspectRatio:'16:9',n:1,generateAudio:false,inputReferences:[{data,mediaType:'image/webp'}]}))};
  const calls=[];
- const fetchImpl=async(u,o)=>{calls.push([u,o]);return {ok:true,json:async()=>u.endsWith('uploadMedia')?{url:'https://media.example.com/ref.webp'}:result('queued')}};
+ const fetchImpl=async(u,o)=>{calls.push([u,o]);return {ok:true,json:async()=>u.endsWith('uploadMedia')?{url:'https://media.example.com/ref.webp'}:u.endsWith('/calculate')?{code:0,data:{price:0.7}}:result('queued')}};
  assert.deepEqual(await startAtlasPilot(j,0,prepared,{...policy,pilotSpendApproved:false},{key:'apikey-fixture',fetchImpl}),{kind:'blocked'});assert.equal(calls.length,0);
  assert.deepEqual(await startAtlasPilot(j,0,prepared,policy,{key:'apikey-fixture',fetchImpl}),{kind:'accepted',operation:'pred1'});
- assert.equal(calls.length,2);
+ assert.equal(calls.length,3);
  assert.deepEqual(Buffer.from(await calls[0][1].body.get('file').arrayBuffer()),Buffer.from(data,'base64'));
  assert.deepEqual(JSON.parse(calls[1][1].body),atlasSubmitBody(options,'https://media.example.com/ref.webp'));
- assert.equal(calls[1][1].headers['X-AtlasCloud-Object-Expiration-Hours'],'1');
+ assert.equal(calls[1][0],'https://api.atlascloud.ai/api/v1/model/calculate');
+ assert.equal(calls[1][1].body,calls[2][1].body);
+ assert.equal(calls[2][1].headers['X-AtlasCloud-Object-Expiration-Hours'],'1');
+ let overpriced=[];
+ assert.deepEqual(await startAtlasPilot(j,0,prepared,policy,{key:'apikey-fixture',fetchImpl:async(u)=>{overpriced.push(u);return {ok:true,json:async()=>u.endsWith('uploadMedia')?{url:'https://media.example.com/ref.webp'}:{code:0,data:{price:0.71}}}}}),{kind:'blocked'});
+ assert.equal(overpriced.length,2);assert.ok(!overpriced.some(u=>u.endsWith('generateVideo')));
  let count=0;
- assert.deepEqual(await startAtlasPilot(j,0,prepared,policy,{key:'apikey-fixture',fetchImpl:async(u)=>{count++;if(u.endsWith('uploadMedia'))return {ok:true,json:async()=>({url:'https://media.example.com/ref.webp'})};throw Error('ambiguous')}}),{kind:'uncertain'});assert.equal(count,2);
+ assert.deepEqual(await startAtlasPilot(j,0,prepared,policy,{key:'apikey-fixture',fetchImpl:async(u)=>{count++;if(u.endsWith('uploadMedia'))return {ok:true,json:async()=>({url:'https://media.example.com/ref.webp'})};if(u.endsWith('/calculate'))return {ok:true,json:async()=>({code:0,data:{price:0.7}})};throw Error('ambiguous')}}),{kind:'uncertain'});assert.equal(count,3);
 });
 test('poll never calls provider for stale or cancelled work',async()=>{
  let count=0;const fetchImpl=async()=>{count++;return {ok:true,json:async()=>result('processing')}};
  assert.deepEqual(await pollAtlasPilot(job,{...ctx,revision:1},{key:'apikey-fixture',fetchImpl}),{kind:'unknown'});assert.equal(count,0);
  assert.deepEqual(await pollAtlasPilot(job,ctx,{key:'apikey-fixture',fetchImpl}),{kind:'pending'});assert.equal(count,1);
+});
+
+test('effective quote is bounded by both per-shot tariff and authorized cap; estimates fail closed',()=>{
+ const q=(price,extra={})=>({code:0,data:{price,...extra}});
+ assert.equal(atlasQuoteAllowed(q('0.700000'),7,policy),true);
+ for(const price of [0.70001,null,'','0x0',-1,Infinity])assert.equal(atlasQuoteAllowed(q(price),7,policy),false);
+ assert.equal(atlasQuoteAllowed(q(.7,{estimated:true}),7,policy),false);
+ assert.equal(atlasQuoteAllowed(q(.7,{estimated:null}),7,policy),false);
+ assert.equal(atlasQuoteAllowed(q(.7),7,{...policy,maxAuthorizedCents:69}),false);
+ assert.equal(atlasQuoteAllowed({code:400,data:{price:0}},7,policy),false);
 });
