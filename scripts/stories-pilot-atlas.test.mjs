@@ -1,0 +1,59 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {atlasPolicy,atlasSubmitBody,atlasAccepted,atlasStatus,probeAtlas,startAtlasPilot,pollAtlasPilot} from '../lib/server/stories-pilot-atlas.mjs';
+const MODEL="alibaba/wan-2.7/reference-to-video";
+const policy={"provider":"atlascloud","providerApproved":true,"enabled":true,"syntheticOnly":true,"referenceConsent":true,"temporaryProviderMediaConsent":true,"pilotSpendApproved":true,"tariffCentsPerSecond":10,"maxAuthorizedCents":500};
+const options={"model":"alibaba/wan-v2.7-r2v","prompt":"character1 walking","duration":7};
+const job={"id":"j","ownerId":"o","revision":2,"shots":[{"attempt":{"phase":"running","id":"a","operation":"pred1"}}]};
+const ctx={"jobId":"j","ownerId":"o","revision":2,"shot":0,"attemptId":"a","operation":"pred1"};
+const result=(status,outputs=[])=>({code:0,data:{id:'pred1',model:MODEL,status,outputs}});
+test('strict synthetic spend/consent gates and fixed tariff',()=>{
+ assert.equal(atlasPolicy(policy),true);
+ for(const k of ['enabled','providerApproved','syntheticOnly','referenceConsent','temporaryProviderMediaConsent','pilotSpendApproved'])assert.equal(atlasPolicy({...policy,[k]:false}),false);
+ assert.equal(atlasPolicy({...policy,tariffCentsPerSecond:11}),false);
+});
+test('exact Atlas payload and validated image URL',()=>{
+ assert.deepEqual(atlasSubmitBody(options,'https://media.example.com/ref.webp'),{model:MODEL,prompt:'character1 walking',images:['https://media.example.com/ref.webp'],resolution:'720P',ratio:'16:9',duration:7,prompt_extend:false});
+ assert.equal(atlasSubmitBody(options,'http://example.com/ref.webp'),null);
+ assert.equal(atlasSubmitBody({...options,prompt:'walking'},'https://media.example.com/ref.webp'),null);
+ assert.equal(atlasAccepted(result('queued')),'pred1');
+ assert.equal(atlasAccepted({code:0,data:{...result('queued').data,model:'other'}}),null);
+});
+test('polling binds owner, revision, operation and model; completion is ingestion only',()=>{
+ assert.equal(atlasStatus(job,ctx,result('processing')).kind,'pending');
+ assert.equal(atlasStatus(job,ctx,result('completed',['https://media.example.com/clip.mp4'])).kind,'ingest');
+ assert.equal(atlasStatus(job,ctx,result('timeout')).kind,'failed');
+ for(const c of [{...ctx,revision:1},{...ctx,ownerId:'other'}])assert.equal(atlasStatus(job,c,result('processing')).kind,'unknown');
+ assert.equal(atlasStatus(job,ctx,{code:0,data:{...result('completed').data,id:'other'}}).kind,'unknown');
+ assert.equal(atlasStatus(job,ctx,result('completed')).kind,'unknown');
+ assert.equal(atlasStatus(job,ctx,result('completed',['http://media.example.com/clip.mp4'])).kind,'unknown');
+ assert.equal(atlasStatus({...job,cancelled:true},ctx,result('processing')).kind,'unknown');
+});
+test('read-only auth probe never exposes body and uses fixed origin',async()=>{
+ const calls=[];const fetchImpl=async(u,o)=>{calls.push([u,o]);return {ok:true,json(){throw Error('do not read')}}};
+ assert.deepEqual(await probeAtlas({key:'apikey-fixture',fetchImpl}),{kind:'authenticated'});
+ assert.equal(calls[0][0],'https://api.atlascloud.ai/public/v1/balance');
+ assert.equal(calls[0][1].method,'GET');assert.equal(calls[0][1].redirect,'error');
+});
+test('direct transport uploads exact reference and submits only after consent; no retry after ambiguous response',async()=>{
+ const data=Buffer.from('synthetic fixture').toString('base64');
+ const ref={characterId:'amara',version:'v1',sha256:createHash('sha256').update(Buffer.from(data,'base64')).digest('hex')};
+ const j={id:'j',ownerId:'o',reference:ref,reservedCents:230,committedCents:150,shots:[{seconds:7,attempt:{id:'a',phase:'submitting'}},{seconds:8,attempt:{id:'b',phase:'submitting'}}]};
+ const prepared={ok:true,reference:ref,shots:[7,8].map(duration=>({...options,duration,resolution:'1280x720',aspectRatio:'16:9',n:1,generateAudio:false,inputReferences:[{data,mediaType:'image/webp'}]}))};
+ const calls=[];
+ const fetchImpl=async(u,o)=>{calls.push([u,o]);return {ok:true,json:async()=>u.endsWith('uploadMedia')?{url:'https://media.example.com/ref.webp'}:result('queued')}};
+ assert.deepEqual(await startAtlasPilot(j,0,prepared,{...policy,pilotSpendApproved:false},{key:'apikey-fixture',fetchImpl}),{kind:'blocked'});assert.equal(calls.length,0);
+ assert.deepEqual(await startAtlasPilot(j,0,prepared,policy,{key:'apikey-fixture',fetchImpl}),{kind:'accepted',operation:'pred1'});
+ assert.equal(calls.length,2);
+ assert.deepEqual(Buffer.from(await calls[0][1].body.get('file').arrayBuffer()),Buffer.from(data,'base64'));
+ assert.deepEqual(JSON.parse(calls[1][1].body),atlasSubmitBody(options,'https://media.example.com/ref.webp'));
+ assert.equal(calls[1][1].headers['X-AtlasCloud-Object-Expiration-Hours'],'1');
+ let count=0;
+ assert.deepEqual(await startAtlasPilot(j,0,prepared,policy,{key:'apikey-fixture',fetchImpl:async(u)=>{count++;if(u.endsWith('uploadMedia'))return {ok:true,json:async()=>({url:'https://media.example.com/ref.webp'})};throw Error('ambiguous')}}),{kind:'uncertain'});assert.equal(count,2);
+});
+test('poll never calls provider for stale or cancelled work',async()=>{
+ let count=0;const fetchImpl=async()=>{count++;return {ok:true,json:async()=>result('processing')}};
+ assert.deepEqual(await pollAtlasPilot(job,{...ctx,revision:1},{key:'apikey-fixture',fetchImpl}),{kind:'unknown'});assert.equal(count,0);
+ assert.deepEqual(await pollAtlasPilot(job,ctx,{key:'apikey-fixture',fetchImpl}),{kind:'pending'});assert.equal(count,1);
+});
