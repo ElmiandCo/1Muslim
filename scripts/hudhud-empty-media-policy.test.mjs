@@ -543,3 +543,21 @@ test("explicit pane swap retargets only a fresh publication for same scene and s
  second.isConnected=true;const newSubject=publishEmptyMediaStageSignal(root,lower,"current",{},{image:second,src:second.currentSrc});
  swapped();assert.equal(refreshEmptyMediaExit(root,[upper,lower],exit),null);newSubject();
 });
+
+test("decoded full-bleed image yields to a clear off-photo resting point in either pane",()=>{
+ const other={left:0,right:390,top:330,bottom:650};
+ const upperExit=emptyMediaExitTarget({position:{x:195,y:160},media,other,visible,radius:28});
+ assert.ok(upperExit);assert.ok(upperExit.y>=other.top+28);
+ const lowerExit=emptyMediaExitTarget({position:{x:195,y:490},media:other,other:media,visible,radius:28});
+ assert.ok(lowerExit);assert.ok(lowerExit.y<=media.bottom-28);
+ const blockedExit=emptyMediaExitTarget({position:{x:195,y:160},media,other,visible,radius:28,blocked:[other]});
+ assert.ok(blockedExit);assert.ok(blockedExit.y<=media.bottom-28);
+});
+test("off-photo departure respects caption obstacles and does not settle in clipped space",()=>{
+ const other={left:0,right:390,top:330,bottom:650};
+ const blocked=[{left:0,right:250,top:330,bottom:650}];
+ const target=emptyMediaExitTarget({position:{x:195,y:160},media,other,visible,radius:28,blocked});
+ assert.ok(target);assert.ok(target.x>=278&&target.y>=358);
+ const clipped=emptyMediaExitTarget({position:{x:195,y:160},media,other,visible:{...visible,bottom:350},radius:28});
+ assert.ok(clipped);assert.ok(clipped.y<=292);
+});

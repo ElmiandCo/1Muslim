@@ -111,7 +111,7 @@ export function homePhotoAttemptMatches(active,captured,line,frameKey,src){
 }
 
 /** Pick the nearest safe resting point outside the photo's protected center.
- * A cramped or obstructed pane can use the other existing pane. Never invent
+ * Prefer a fully off-photo point; use a safe edge only when needed. Never invent
  * a destination outside visible bounds, or displace the user's placement. */
 export function emptyMediaExitTarget({position,media,other,visible,radius,blocked=[]}){
  const valid=b=>Boolean(b&&[b.left,b.right,b.top,b.bottom].every(Number.isFinite)&&b.left<b.right&&b.top<b.bottom);
@@ -119,7 +119,7 @@ export function emptyMediaExitTarget({position,media,other,visible,radius,blocke
  const dx=(media.right-media.left)*.19,dy=(media.bottom-media.top)*.18;
  const protectedCenter={left:media.left+dx,right:media.right-dx,top:media.top+dy,bottom:media.bottom-dy};
  const obstacles=[protectedCenter,...blocked.filter(valid)];
- let best=null,bestDistance=Infinity;
+ let best=null,bestDistance=Infinity,offPhoto=null,offPhotoDistance=Infinity;
  for(const pane of [media,other]){
   if(!valid(pane))continue;
   const left=Math.max(pane.left,visible.left)+radius,right=Math.min(pane.right,visible.right)-radius;
@@ -128,10 +128,14 @@ export function emptyMediaExitTarget({position,media,other,visible,radius,blocke
   for(const x of [left,(left+right)/2,right])for(const y of [top,(top+bottom)/2,bottom]){
    if(obstacles.some(o=>Math.hypot(Math.max(o.left-x,x-o.right,0),Math.max(o.top-y,y-o.bottom,0))<radius))continue;
    const distance=Math.hypot(x-position.x,y-position.y);
+   // Prefer a fully off-photo resting point when the other pane has room.
+   // Keep the safe-edge fallback if captions, controls or clipping leave no such point.
+   const photoClearance=Math.hypot(Math.max(media.left-x,x-media.right,0),Math.max(media.top-y,y-media.bottom,0));
+   if(photoClearance>=radius&&distance<offPhotoDistance){offPhoto={x,y};offPhotoDistance=distance}
    if(distance<bestDistance){best={x,y};bestDistance=distance}
   }
  }
- return best;
+ return offPhoto??best;
 }
 
 /** A previous painted frame is only a transition candidate; it must still be
