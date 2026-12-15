@@ -181,8 +181,14 @@ test("explicit movement commands supersede automatic empty-media flight and stal
  assert.match(source,/if\(flight\.movement&&!pendingMovement\.has\(root\)\)pendingMovement\.set\(root,flight\.movement\)/);
 });
 
+// A ready-stage fixture must actually contain decoded pixels; a marker alone
+// must never make an empty pane authoritative.
+function readyHeroPane(){
+ const image={dataset:{ready:"true"},isConnected:true,complete:true,naturalWidth:100,naturalHeight:100,currentSrc:"/cat.webp"};
+ return {dataset:{},isConnected:true,contains:node=>node===image,querySelector:()=>image};
+}
 test("verified-current departure is authorized only by the same opaque answer and scene",()=>{
- const pane={dataset:{},isConnected:true},root={dataset:{},isConnected:true,contains:node=>node===pane};
+ const pane=readyHeroPane(),root={dataset:{},isConnected:true,contains:node=>node===pane};
  const first={},next={};
  const stop=publishEmptyMediaStageSignal(root,pane,"center",first),scope=root.dataset.hudhudMediaScope;
  assert.ok(emptyMediaStageMatches(root,pane,scope,"center"));
@@ -221,7 +227,7 @@ test("same-scene pane swap revokes the previous pane before delayed cleanup",()=
  next();assert.deepEqual(root.dataset,{});assert.deepEqual(lower.dataset,{});
 });
 test("same-scene pane swap to verified media cannot leave the former fallback active",()=>{
- const upper={dataset:{}},lower={dataset:{}},root={dataset:{},contains:n=>n===upper||n===lower},key={};
+ const upper=readyHeroPane(),lower=readyHeroPane(),root={dataset:{},contains:n=>n===upper||n===lower},key={};
  const old=publishEmptyMediaStageSignal(root,upper,"center",key),scope=root.dataset.hudhudMediaScope;
  const ready=publishEmptyMediaStageSignal(root,lower,"current",key);
  assert.equal(emptyMediaStageMatches(root,upper,scope,"center"),false);
@@ -239,7 +245,7 @@ test("copied DOM attributes are not an active stage publication",()=>{
 });
 
 test("same-scene decode after swapping panes selects the new actual departure pane",()=>{
- const upper={dataset:{}},lower={dataset:{}},root={dataset:{},contains:n=>n===upper||n===lower},key={};
+ const upper=readyHeroPane(),lower=readyHeroPane(),root={dataset:{},contains:n=>n===upper||n===lower},key={};
  const old=publishEmptyMediaStageSignal(root,upper,"center",key),scope=root.dataset.hudhudMediaScope;
  assert.equal(findEmptyMediaStagePane(root,[upper,lower],scope,"current"),null);
  const ready=publishEmptyMediaStageSignal(root,lower,"current",key);
@@ -251,7 +257,7 @@ test("same-scene decode after swapping panes selects the new actual departure pa
  assert.equal(findEmptyMediaStagePane(root,[upper,lower],scope,"current"),null);
 });
 test("new scene and copied ready attributes cannot authorize an old centered orb exit",()=>{
- const upper={dataset:{}},lower={dataset:{}},root={dataset:{},contains:n=>n===upper||n===lower};
+ const upper=readyHeroPane(),lower=readyHeroPane(),root={dataset:{},contains:n=>n===upper||n===lower};
  const old=publishEmptyMediaStageSignal(root,upper,"center",{}),scope=root.dataset.hudhudMediaScope;
  const ready=publishEmptyMediaStageSignal(root,lower,"current",{});
  Object.assign(upper.dataset,lower.dataset);
@@ -426,7 +432,7 @@ test("mounted flight remeasures immediately when foreground fallback ownership c
 
 import {emptyMediaGeometryKey} from "../app/lib/hudhud-empty-media-policy.mjs";
 test("geometry invalidation detects same-scope pane swaps and current-image departure",()=>{
- const upper={dataset:{}},lower={dataset:{}},root={dataset:{mediaPane:"top"},contains:n=>n===upper||n===lower},scope={};
+ const upper=readyHeroPane(),lower=readyHeroPane(),root={dataset:{mediaPane:"top"},contains:n=>n===upper||n===lower},scope={};
  const before=emptyMediaGeometryKey(root,upper,lower);
  const first=publishEmptyMediaStageSignal(root,upper,"center",scope);
  const centered=emptyMediaGeometryKey(root,upper,lower);
@@ -468,7 +474,7 @@ test("mounted flight measures new pane geometry before selecting fallback target
 
 import {scopedPhotoCenterMask} from "../app/lib/hudhud-empty-media-policy.mjs";
 test("ordinary flight avoids the decoded image in its actual pane after departure",()=>{
- const upper={dataset:{}},lower={dataset:{}},root={dataset:{},contains:n=>n===upper||n===lower},scope={};
+ const upper=readyHeroPane(),lower=readyHeroPane(),root={dataset:{},contains:n=>n===upper||n===lower},scope={};
  const top={left:0,right:400,top:0,bottom:300},bottom={left:0,right:400,top:320,bottom:620};
  const topMask={left:76,right:324,top:54,bottom:246},bottomMask={left:76,right:324,top:374,bottom:566};
  assert.deepEqual(scopedPhotoCenterMask(root,upper,lower,top,bottom,true),topMask);
@@ -613,4 +619,48 @@ test("decode revocation invalidates geometry in swapped pane and cannot revive a
  assert.equal(findEmptyMediaStagePane(root,[upper,lower],scope,"center"),null);
  assert.equal(findEmptyMediaStagePane(root,[upper,lower],root.dataset.hudhudMediaScope,"center"),upper);
  other();
+});
+
+test("legacy mounted hero requires decoded pixels at publication and cannot inherit late readiness",()=>{
+ const image={dataset:{ready:"true"},isConnected:true,complete:false,naturalWidth:0,naturalHeight:0,currentSrc:"/cat.webp"};
+ const pane={dataset:{},contains:n=>n===image,querySelector:()=>image};
+ const root={dataset:{},contains:n=>n===pane},key={};
+ const pending=publishEmptyMediaStageSignal(root,pane,"current",key);
+ const scope=root.dataset.hudhudMediaScope;
+ assert.equal(findEmptyMediaStagePane(root,[pane],scope,"center"),pane);
+ assert.equal(getEmptyMediaStageImage(root,pane,scope),null);
+ image.complete=true;image.naturalWidth=100;image.naturalHeight=100;
+ assert.equal(getEmptyMediaStageImage(root,pane,scope),null);
+ const ready=publishEmptyMediaStageSignal(root,pane,"current",key);
+ pending();assert.equal(getEmptyMediaStageImage(root,pane,scope),image);
+ ready();assert.equal(getEmptyMediaStageImage(root,pane,scope),null);
+});
+test("legacy mounted hero loses readiness when its exact node or source is replaced",()=>{
+ const make=()=>({dataset:{ready:"true"},isConnected:true,complete:true,naturalWidth:100,naturalHeight:100,currentSrc:"/cat.webp"});
+ for(const fail of [image=>{image.currentSrc="/dog.webp"},image=>{image.isConnected=false},image=>{image.dataset.ready="false"},image=>{image.complete=false},image=>{image.naturalWidth=0}]){
+  const image=make(),decoy=make();let visible=image;
+  const pane={dataset:{},contains:n=>n===visible,querySelector:()=>visible};
+  const root={dataset:{},contains:n=>n===pane},key={};
+  const stop=publishEmptyMediaStageSignal(root,pane,"current",key);
+  const scope=root.dataset.hudhudMediaScope;
+  assert.equal(getEmptyMediaStageImage(root,pane,scope),image);
+  fail(image);
+  assert.equal(findEmptyMediaStagePane(root,[pane],scope,"center"),pane);
+  visible=decoy;
+  assert.equal(getEmptyMediaStageImage(root,pane,scope),null);
+  const fresh=publishEmptyMediaStageSignal(root,pane,"current",key);
+  stop();assert.equal(getEmptyMediaStageImage(root,pane,scope),decoy);
+  fresh();
+ }
+ const first=make(),replacement=make();let visible=first;
+ const pane={dataset:{},contains:n=>n===visible,querySelector:()=>visible};
+ const root={dataset:{},contains:n=>n===pane},key={};
+ const old=publishEmptyMediaStageSignal(root,pane,"current",key);
+ const scope=root.dataset.hudhudMediaScope;
+ visible=replacement;
+ assert.equal(findEmptyMediaStagePane(root,[pane],scope,"center"),pane);
+ assert.equal(getEmptyMediaStageImage(root,pane,scope),null);
+ const fresh=publishEmptyMediaStageSignal(root,pane,"current",key);
+ old();assert.equal(getEmptyMediaStageImage(root,pane,scope),replacement);
+ fresh();
 });

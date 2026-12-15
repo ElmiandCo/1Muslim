@@ -59,8 +59,8 @@ export function emptyMediaStageMatches(root,pane,scope,mode){
  // React effects (source swap, error, unmount). Revoke that lease's current
  // readiness immediately, not just the exit path; the same scoped pane
  // becomes empty again. A late recovery needs a new verified publication.
- if(pane.dataset.hudhudEmptyMedia==="current"&&publication.evidence&&
-  !validDecodedStageImage(pane,publication.evidence.image,publication.evidence.src)){
+ if(pane.dataset.hudhudEmptyMedia==="current"&&
+  !validDecodedStageImage(pane,publication.evidence?.image,publication.evidence?.src)){
   publication.evidence=null;
   pane.dataset.hudhudEmptyMedia="center";
  }
@@ -75,10 +75,15 @@ export function publishEmptyMediaStageSignal(root,pane,mode,scopeKey,decodedMedi
  if(!root||!pane||(mode!=="center"&&mode!=="current")||
   (mode==="current"&&!scopeKey)||root.isConnected===false||pane.isConnected===false||
   pane.inert||!root.contains(pane))return ()=>{};
- // Explicit renderer evidence is fail-closed. The renderer owns relevance
- // and must await the current mounted attempt before publishing.
- const evidence=mode==="current"&&decodedMedia!==undefined?{image:decodedMedia?.image,src:decodedMedia?.src}:null;
- if(evidence&&!validDecodedStageImage(pane,evidence.image,evidence.src))mode="center";
+ // The renderer owns relevance and must await the mounted decode. Capture
+ // the existing single-hero node once at publication, just like the explicit
+ // layered-renderer lease. Never silently substitute another node or source.
+ const legacyImage=mode==="current"&&decodedMedia===undefined?
+  pane.querySelector?.('img.shcPresentCurrent[data-ready="true"]'):null;
+ const evidence=mode==="current"?(decodedMedia===undefined?
+  {image:legacyImage,src:legacyImage?.currentSrc||legacyImage?.src}:
+  {image:decodedMedia?.image,src:decodedMedia?.src}):null;
+ if(mode==="current"&&!validDecodedStageImage(pane,evidence?.image,evidence?.src))mode="center";
  const identity=scopeKey??{};
  let token=emptyMediaScopes.get(identity);
  if(!token){token="hh-empty-"+(++emptyMediaSignalSequence).toString(36);emptyMediaScopes.set(identity,token)}
@@ -176,14 +181,12 @@ function validDecodedStageImage(pane,image,src){
   image.dataset?.ready==="true"&&image.complete&&image.naturalWidth>0&&image.naturalHeight>0&&
   typeof src==="string"&&src.length>0&&(image.currentSrc||image.src)===src);
 }
-/** Read the exact renderer-published node and source. Existing single-hero
- * callers retain their specific selector; explicit evidence never falls back. */
+/** Read only the verified node/source captured at publication. A late or
+ * replacement image cannot inherit that publication's readiness. */
 export function getEmptyMediaStageImage(root,pane,scope){
  if(!emptyMediaStageMatches(root,pane,scope,"current"))return null;
  const evidence=rootPublications.get(root).evidence;
- const image=evidence?evidence.image:pane.querySelector?.('img.shcPresentCurrent[data-ready="true"]');
- const src=evidence?evidence.src:(image?.currentSrc||image?.src);
- return validDecodedStageImage(pane,image,src)?image:null;
+ return validDecodedStageImage(pane,evidence?.image,evidence?.src)?evidence.image:null;
 }
 /** Resume departure only for the same authoritative scene and decoded source. */
 export function refreshEmptyMediaExit(root,panes,exit){
