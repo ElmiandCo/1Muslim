@@ -57,3 +57,9 @@ export function parseCharacterBrief(raw:unknown) {
  // A name-only prompt still needs a description before a portrait can be requested.
  return {name,description:brief};
 }
+
+// Remove only the preview that actually failed or was approved; preserve newer generations.
+export function discardPortraitPreview<T extends {src:string}>(previews:Record<string,T>,id:string,src:string):Record<string,T>{
+ if(!Object.hasOwn(previews,id)||previews[id].src!==src)return previews;
+ const next={...previews};delete next[id];return next;
+}

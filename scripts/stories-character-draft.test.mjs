@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readCharacters,mergeCharacters,readLibrary,characterLibraryKey,nextCharacterName,parseCharacterBrief,characterDirection,characterPortraitPrompt} from '../app/search/stories-character-draft.ts';
+import {readCharacters,mergeCharacters,readLibrary,characterLibraryKey,nextCharacterName,parseCharacterBrief,characterDirection,characterPortraitPrompt,discardPortraitPreview} from '../app/search/stories-character-draft.ts';
 const original={id:'character-1',name:'Amara',description:'Student in Minnesota',personality:'Curious',backstory:'Lives near campus',wardrobe:'Green tie'};
 test('restores existing characters without requiring new optional fields',()=>{
  assert.deepEqual(readCharacters([{id:'old',name:'Zack',description:'Teacher'}]),[{id:'old',name:'Zack',description:'Teacher',personality:'',backstory:'',wardrobe:''}]);
@@ -34,4 +34,12 @@ test('one-prompt character names are extracted only with explicit leading marker
 test('undelimited natural-language phrases are not mistaken for multiword names',()=>{
  assert.deepEqual(parseCharacterBrief('named Amara a teacher'),{name:'',description:'named Amara a teacher'});
  assert.deepEqual(parseCharacterBrief('Name: Layla Hassan'),{name:'Layla Hassan',description:''});
+});
+
+test('a failed or approved portrait only clears the matching preview, never a newer portrait or another character',()=>{
+ const one={src:'data:image/png;base64,old',title:'old'},two={src:'data:image/png;base64,new',title:'new'},other={src:'other'};
+ const previews={amara:one,zack:other},newer={amara:two,zack:other};
+ assert.deepEqual(discardPortraitPreview(previews,'amara',one.src),{zack:other});
+ assert.equal(previews.amara,one);assert.equal(discardPortraitPreview(newer,'amara',one.src),newer);
+ assert.equal(discardPortraitPreview(newer,'unknown',one.src),newer);assert.equal(discardPortraitPreview(newer,'constructor',one.src),newer);
 });
