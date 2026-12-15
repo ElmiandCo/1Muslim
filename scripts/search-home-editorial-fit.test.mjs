@@ -53,7 +53,7 @@ test("specific topic images remain separate from the app shortcut navigation",()
  const rail=read("app/search/SearchFeatureRails.tsx");
  const css=read("app/search/search-home-editorial-fit.css");
  assert.match(rail,/layout\?:"default"\|"editorial"/);
- assert.match(rail,/layout==="editorial"&&lastQuery\?searchedPhotos:buildHomeGalleryPhotos/);
+ assert.match(rail,/editorial&&currentQuery\?\(searchedQuery===currentQuery\?searchedPhotos\.slice\(0,1\):\[\]\):buildHomeGalleryPhotos\(editorial\?\[\]:searchedPhotos,30\)/);
  assert.match(rail,/editorial&&showShortcuts&&<nav className="dsEditorialDestinations"/);
  assert.match(rail,/photoQuickHudHudQuery\(photo\)/);
  assert.match(css,/\.dsEditorialDestinations\{/);
