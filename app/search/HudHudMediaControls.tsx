@@ -4,6 +4,8 @@ import {useCallback, useEffect, useRef, useState, type CSSProperties, type Point
 import type {Pane} from "./hudhud-pane-camera";
 import {mediaSeekRatio} from "./hudhud-media-gestures";
 import "./hudhud-media-controls.css";
+import {useHudHudControlDock} from "./useHudHudControlDock";
+import "./hudhud-control-dock.css";
 
 type Props = {
   onEditorHost?: (node: HTMLDivElement | null) => void;
@@ -53,8 +55,9 @@ export default function HudHudMediaControls({
   const reveal = useCallback(() => {
     setVisible(true);
     clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setVisible(false), 2000);
+    timer.current = window.setTimeout(() => setVisible(false), 3000);
   }, []);
+  const dock=useHudHudControlDock("media","bottom",reveal);
   useEffect(() => {
     reveal();
     return () => clearTimeout(timer.current);
@@ -91,7 +94,7 @@ export default function HudHudMediaControls({
 
   function position(event: PointerEvent<HTMLInputElement>) {
     const input=event.currentTarget,rect=input.getBoundingClientRect();
-    const controls=input.closest<HTMLElement>(".hhMediaControls");
+    const controls=input.closest<HTMLElement>(".hhControlDock");
     const style=controls?getComputedStyle(controls):null;
     const transform=style?.transform;
     const matrix=transform&&transform!=="none"?new DOMMatrixReadOnly(transform):null;
@@ -116,9 +119,9 @@ export default function HudHudMediaControls({
     reveal();
   }
 
-  const open = visible || preview !== null;
+  const open = visible || preview !== null || dock.holding;
   return <div className="hhMediaControls" role="group" aria-label="Media controls"
-    data-visible={visible || preview !== null} data-awaiting={canPlay&&!playing} data-native={nativeControls}
+    data-visible={open} data-awaiting={canPlay&&!playing} data-native={nativeControls}
     style={{"--hh-progress": (total ? time / total * 100 : 0) + "%"} as CSSProperties}
     onPointerDown={open ? reveal : undefined} onPointerMove={open ? reveal : undefined}
     onFocus={event=>{if(event.target.matches(":focus-visible"))reveal()}} onKeyDown={reveal}>
@@ -127,7 +130,9 @@ export default function HudHudMediaControls({
         onError={event => {event.currentTarget.hidden = true;}}/>}
       <span>{slides ? label : clock(time)}</span>
     </div>}
-    <div className="hhControlDock" data-open={open} data-seekable={seekable} data-slides={slides}>
+    <div ref={dock.bar} className="hhControlDock" data-open={open} data-seekable={seekable} data-slides={slides}
+     data-dock={dock.edge} data-dock-dragging={dock.dragging} style={dock.style}>
+     <button type="button" className="hhDockGrip" aria-label="Move media controls; use arrow keys to choose an edge" {...dock.handle}>⠿</button>
      <div className="hhEditorSlot" ref={onEditorHost}/>
      <div className="hhMediaBar">
       {canPlay && <button className="hhCenterPlay" type="button" onClick={()=>{onToggle();reveal()}} aria-label={playing ? "Pause media" : "Play media"}>

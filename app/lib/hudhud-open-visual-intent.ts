@@ -1,4 +1,5 @@
 import {constraints,matchesContext} from "./hudhud-visual-training.ts";
+import {hudHudCommunityCaptionMatches} from "./hudhud-public-scene-topics.ts";
 import {hudHudScreenIdentificationQuestion} from "./hudhud-screen-media.ts";
 /**
  * Bounded public, concrete topics extracted from ordinary natural language.
@@ -120,6 +121,8 @@ export function namedCompound(input:string){
 }
 export function visualEvidence(title:string,subject:string|null):boolean{
  if(!subject)return true;
+ const community=hudHudCommunityCaptionMatches(title,subject);
+ if(community!==null)return community;
  const caption=normalize(title||"");
  if(!caption)return false;
  // "New Apple products" is a temporal constraint. Licensed captions

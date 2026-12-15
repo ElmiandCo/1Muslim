@@ -1,30 +1,26 @@
 /* Preview only: show the existing live ProfileQiblaCompass in HudHud's
    ONE established top-media stage. Nothing on the normal home is changed. */
-.smhPage.smhEditorialFit .shcStableRoot[data-direction-preview="qibla"][data-card-drag-enabled="false"][data-docked-command="true"],
-.smhPage.smhEditorialFit .shcStableRoot[data-direction-preview="compass"][data-card-drag-enabled="false"][data-docked-command="true"]{
- height:clamp(420px,58svh,570px)!important;
- --shc-static-bottom:0px!important;
-}
-.smhPage.smhEditorialFit .shcStableRoot[data-direction-preview="qibla"][data-card-drag-enabled="false"][data-docked-command="true"]>.shcStack>.shcPhotoEntrance,
-.smhPage.smhEditorialFit .shcStableRoot[data-direction-preview="compass"][data-card-drag-enabled="false"][data-docked-command="true"]>.shcStack>.shcPhotoEntrance{
- opacity:1!important;visibility:visible!important;pointer-events:auto!important;
-}
-.smhPage.smhEditorialFit .shcStableRoot[data-direction-preview]:not([data-direction-preview="none"]) .shcPhotoFloat{
- box-shadow:none!important;background:#f9fbfe!important;overflow:hidden!important;
- border:1px solid #c9dced;border-radius:23px!important;animation:none!important;
-}
-.smhPage.smhEditorialFit .shcStableRoot[data-direction-preview]:not([data-direction-preview="none"]) .shcPhotoFloat::after{display:none!important}
-.smhPage.smhEditorialFit .shcStableRoot[data-direction-preview]:not([data-direction-preview="none"]) .qcnRoot.qcnEmbedded{
+.hhDirectionLayer{position:absolute;inset:0;z-index:24;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:3px;padding:5px;background:linear-gradient(160deg,#fff,#f1f7ff);border-radius:18px;overflow:hidden;box-sizing:border-box;isolation:isolate;animation:hhDirectionIn .28s ease both}
+.hhDirectionLayer[data-state=closing]{animation:hhDirectionOut .28s ease both;pointer-events:none}
+.hhDirectionViewport{min-height:0;overflow:hidden}
+.hhDirectionLayer .qcnRoot.qcnEmbedded{
  --qcn-color:#347cc4;--qcn-ring:#a9c9ed;--qcn-ink:#203c51;
  width:100%;height:100%;max-height:100%;margin:0!important;
- padding:10px 12px 9px!important;border:none!important;border-radius:22px!important;
- box-shadow:none!important;background:linear-gradient(160deg,#fff,#f1f7ff)!important;
-
+ padding:5px 9px!important;border:none!important;border-radius:14px!important;
+ box-shadow:none!important;background:transparent!important;
  display:grid!important;grid-template-rows:auto auto minmax(0,1fr);
  align-content:stretch;justify-items:stretch;
- gap:5px!important;animation:none!important;overflow-y:auto;overscroll-behavior:contain;
+ gap:3px!important;animation:none!important;overflow-y:auto;overscroll-behavior:contain;
  -webkit-overflow-scrolling:touch;touch-action:pan-y;
 }
+.hhDirectionControls{display:flex;justify-content:center;gap:8px;padding:1px 5px 3px}
+.hhDirectionControls button{color:#435c7f;border:0;background:transparent;border-radius:12px;padding:4px 10px;min-height:32px;font:600 11px/1.2 system-ui;cursor:pointer}
+.hhDirectionControls button:focus-visible{outline:2px solid #7165d7}
+@keyframes hhDirectionIn{from{opacity:0;transform:translateY(5px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes hhDirectionOut{to{opacity:0;transform:translateY(4px) scale(.99)}}
+.hhPanes:has(.hhDirectionLayer[data-state=open])>.hhFlight{visibility:hidden}
+.hhPanes:has(.hhDirectionLayer[data-state=open])>.hhCreditHost{visibility:hidden!important}
+@media(prefers-reduced-motion:reduce){.hhDirectionLayer,.hhDirectionLayer[data-state=closing]{animation:none!important}.hhDirectionLayer[data-state=closing]{opacity:0}}
 .qcnEmbedded .qcnHeader{flex-shrink:0;align-items:center}
 .qcnEmbedded .qcnHeader h3{font-size:clamp(18px,3vw,21px)!important;letter-spacing:-.03em;margin:3px 0 0}
 .qcnEmbedded .qcnHeader p{font-size:10px}
@@ -79,8 +75,16 @@
 
 @media(orientation:landscape) and (max-height:550px){
  .qcnEmbedded .qcnHeader{display:none}
- .smhPage.smhEditorialFit .shcStableRoot[data-direction-preview]:not([data-direction-preview="none"]) .qcnRoot.qcnEmbedded{
+ .hhDirectionLayer .qcnRoot.qcnEmbedded{
   grid-template-rows:auto minmax(100px,1fr);gap:2px!important;
  }
  .qcnEmbedded .qcnAlert{padding:4px 6px;margin:0}
 }
+
+/* Keep the trusted live state visible without another activation overlay.
+   The existing Continue/Keep open actions stay independent of sensors. */
+.hhDirectionLayer .qcnRoot.qcnEmbedded{--qcn-color:#7564d2;--qcn-ring:#c6c0ee;--qcn-ink:#26324a}
+.hhDirectionLayer .qcnRoot[data-aligned=yes]{--qcn-color:#b28d49;--qcn-ring:#d8bd77}
+.hhDirectionLayer .qcnRoot[data-aligned=yes] .qcnCompassDisplay{filter:drop-shadow(0 0 12px #b8a0ed80) drop-shadow(0 0 7px #d6b35b80)}
+.hhDirectionLayer .qcnTapPrompt[data-persistent=true]{animation:none;opacity:1;font-size:clamp(10px,3vw,13px);padding:6px 11px;background:#26214dc9}
+.hhDirectionLayer .qcnRoot[data-heading-live=true] .qcnLivePill{color:#6550bc}

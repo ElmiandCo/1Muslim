@@ -298,7 +298,7 @@ export default function HudHudLayeredPresentation({
  const revealTransport=()=>{
   if(transportTimer.current)window.clearTimeout(transportTimer.current);
   setTransportVisible(true);
-  transportTimer.current=window.setTimeout(()=>{transportTimer.current=null;setTransportVisible(false)},1000);
+  transportTimer.current=window.setTimeout(()=>{transportTimer.current=null;setTransportVisible(false)},2000);
  };
  useEffect(()=>{
   setGridOpen(false);setClearedKey(null);setVisualSelection(null);revealTransport();

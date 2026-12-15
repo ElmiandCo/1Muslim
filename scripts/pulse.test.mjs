@@ -1,0 +1,50 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {PULSE_TOPICS,pulseDraftFromCommand,pulseEntityFromSearch,pulseTags,pulseBody,pulseTitle,pulseExcerpt,pulseGradient,pulseCommand,rankPulse} from "../app/lib/pulse.ts";
+test("taxonomy: multi-label and fallback",()=>{assert.ok(PULSE_TOPICS.length>=20);assert.deepEqual(pulseTags("Qur’an verse about elephants and space"),["quran","animals","space"]);assert.deepEqual(pulseTags("hello"),["daily-life"]);assert.ok(pulseTags("Fiqh for women and family").includes("fiqh"));assert.equal(pulseGradient("space"),pulseGradient("space"))});
+test("title stays readable to existing post clients",()=>{const p=pulseBody("Elephants","How do elephants communicate?");assert.equal(pulseTitle(p),"Elephants");assert.equal(pulseExcerpt(p),"How do elephants communicate?")});
+test("explicit HudHud commands route; never publish",()=>{assert.equal(pulseCommand("HudHud, can we go to Pulse?"),"/pulse");assert.equal(pulseCommand("HudHud, can you open PuLsE?"),"/pulse");assert.equal(pulseCommand("create a new Pulse topic"),"/pulse?compose=1");assert.equal(pulseCommand("show me the latest Pulse post from Amina"),"/pulse?latest=1&author=Amina");assert.equal(pulseCommand("what is my pulse?"),null);assert.equal(pulseCommand("send a private message"),null)});
+test("personalized ranking differs by explicit topic",()=>{const common={author_id:"x",author_name:"x",author_handle:"",created_at:"2026-12-13T12:00:00Z",media_url:null,media_type:null};const rows=[{...common,id:"a",body:"Elephants"},{...common,id:"b",body:"Space and stars"}];assert.equal(rankPulse(rows,["space"],[],[],Date.parse(common.created_at))[0].id,"b");assert.equal(rankPulse(rows,["animals"],[],[],Date.parse(common.created_at))[0].id,"a")});
+
+test("private draft handoff and individual prophet aliases",()=>{assert.deepEqual(pulseDraftFromCommand("Create a new Pulse topic about elephants with an image of an elephant"),{title:"elephants",body:"",imagePrompt:"an elephant"});assert.equal(pulseDraftFromCommand("show me the latest pulse post"),null);assert.equal(pulseEntityFromSearch("Prophet Musa")?.[0],"musa");assert.equal(pulseEntityFromSearch("Moses")?.[0],"musa")});
+
+import {interactionSourceForPath,resolveInteractionSource} from "../app/lib/social-interaction-source.ts";
+test("post interaction attribution is separate from the target post type",()=>{
+ for(const [path,source] of [["/pulse","pulse"],["/profile/alice","profile"],["/posts/story/abc","community"],["/community","community"],["/search","home"],["/hudhud","hudhud"],["/messages","unknown"],["/pulse-other","unknown"]])assert.equal(interactionSourceForPath(path),source);
+ const req=new Request("https://1muslim.live/api/ummah-post-engagement",{headers:{referer:"https://1muslim.live/profile?private=ignored"}});
+ assert.equal(resolveInteractionSource(req,undefined),"profile");
+ assert.equal(resolveInteractionSource(req,"pulse"),"pulse");
+ assert.equal(resolveInteractionSource(req,"unrecognized-source"),"profile");
+ assert.equal(resolveInteractionSource(new Request("https://1muslim.live/api/ummah-comments",{headers:{referer:"https://other.example/pulse"}}),undefined),"unknown");
+ assert.equal(resolveInteractionSource(new Request("https://1muslim.live/api/ummah-comments"),undefined),"unknown");
+});
+
+import {readFileSync} from "node:fs";
+import {pulseToggleExpanded,pulseImageTeaser} from "../app/lib/pulse.ts";
+test("PuLsE editorial rows toggle one expanded post and preserve the full body",()=>{
+ assert.equal(pulseToggleExpanded("","a"),"a");assert.equal(pulseToggleExpanded("a","a"),"");assert.equal(pulseToggleExpanded("a","b"),"b");
+ assert.equal(pulseImageTeaser("  a   short caption  "),"a short caption");
+ const body="A long caption ".repeat(30);assert.ok(pulseImageTeaser(body).length<=110);assert.ok(pulseImageTeaser(body).endsWith("…"));assert.ok(body.length>110);
+});
+test("PuLsE route has a category rail, compact expandable rows and shared caption preview, without global chrome",()=>{
+ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const view=read("app/pulse/PulseExperience.tsx"),style=read("app/pulse/pulse.module.css"),chrome=read("app/pulse/pulse-page-chrome.css"),page=read("app/pulse/page.tsx");
+ assert.match(view,/data-pulse-page=\{embedded\?undefined:"true"\}/);assert.match(page,/data-pulse-page="true"/);
+ assert.match(chrome,/body:has\(main\[data-pulse-page="true"\]\).*\.oneGlobalNav.*\.hh-chat-orb.*\.hh-orb-living-tail/);
+ assert.match(view,/orderedTopics\.map\(t=>/);assert.match(view,/aria-pressed=\{topic===t\[1\]\}/);assert.match(view,/aria-expanded=\{expanded\}/);
+ assert.match(view,/hidden=\{!expanded\}/);assert.match(view,/pulseToggleExpanded\(old,p\.id\)/);
+ assert.match(view,/<PulseThumbnail src=\{image\}/);assert.match(view,/copy\.body&&<p/);assert.match(view,/href=\{pulseAuthorProfileHref\(p\.author_id\)\}/);assert.match(view,/<PulseImageCard src=\{preview\}/);assert.match(view,/<PulseImageCard src=\{generated\.src\}/);
+ assert.match(view,/<VisibleEngagement postId=\{p\.id\}/);assert.match(view,/body:\s*JSON\.stringify\(\{pulse:/);
+ assert.match(style,/\.editorialRow\{display:grid/);assert.match(style,/\.imageCaption\{[^}]*max-height:36%/);assert.match(style,/prefers-reduced-motion:reduce/);
+});
+
+test("PuLsE controls use decorative SVG paths, never emoji or Unicode icon glyphs",()=>{
+ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const view=read("app/pulse/PulseExperience.tsx"),dict=read("app/pulse/PulseDictation.tsx"),icon=read("app/pulse/PulseIcon.tsx"),css=read("app/pulse/pulse.module.css");
+ for(const source of [view,dict])assert.doesNotMatch(source,/[\p{Extended_Pictographic}↗↑↓→←‹›＋✦✓×−⌕■◉\uFE0F]/u);
+ assert.match(view,/className=\{styles\.arrow\} aria-hidden="true"><PulseIcon name="arrow-up-right"\/>/);
+ assert.match(view,/<PulseIcon name=\{expanded\?"minus":"chevron-down"\}\/>/);
+ assert.match(dict,/<PulseIcon name=\{listening\?"stop":"mic"\}\/>/);
+ assert.match(icon,/<svg[^>]*viewBox="0 0 24 24"[^>]*stroke="currentColor"[^>]*aria-hidden="true"[^>]*focusable="false"/);
+ assert.match(css,/\.arrow,\.allTopics \.arrow\{[^}]*background:none/);
+});

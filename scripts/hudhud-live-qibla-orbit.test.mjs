@@ -1,0 +1,53 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {rememberQiblaLocation,forgetQiblaLocation,recentQiblaLocation,qiblaAutoLocationPolicy,qiblaLocationPermission,QIBLA_LOCATION_TTL_MS} from "../app/lib/qibla-session-location.ts";
+import {nearestDirection} from "../app/lib/qibla-bearing.ts";
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+test("already granted GPS may refresh; prompt, denied and unknown never prompt automatically",async()=>{
+ const coords={latitude:45,longitude:-93,accuracy:20};
+ rememberQiblaLocation(coords,1000);
+ assert.deepEqual(recentQiblaLocation(1001),coords);
+ assert.deepEqual(qiblaAutoLocationPolicy("granted",coords),{cached:coords,refresh:true});
+ for(const permission of ["prompt","denied"])assert.deepEqual(qiblaAutoLocationPolicy(permission,coords),{cached:null,refresh:false});
+ assert.deepEqual(qiblaAutoLocationPolicy("unknown",coords),{cached:coords,refresh:false});
+ assert.equal(recentQiblaLocation(1000+QIBLA_LOCATION_TTL_MS+1),null);
+ forgetQiblaLocation();assert.equal(recentQiblaLocation(1001),null);
+ assert.equal(await qiblaLocationPermission({permissions:{query:async()=>({state:"granted"})}}),"granted");
+ assert.equal(await qiblaLocationPermission({permissions:{query:async()=>{throw Error("unsupported")}}}),"unknown");
+});
+test("embedded compass starts passive motion only, handles revoked location, and stops at the end of its slide",()=>{
+ const compass=read("app/components/ProfileQiblaCompass.tsx"),gate=read("app/search/HomeEntryCelestial.tsx"),preview=read("app/search/HudHudDirectionPreview.tsx");
+ assert.ok(compass.includes("void activate(false)"));
+ assert.ok(compass.includes("if(askPermission&&typeof eventType.requestPermission"));
+ assert.ok(compass.includes("policy.refresh"));
+ assert.ok(compass.includes('permissionStatus.state!=="granted"'));
+ assert.ok(compass.includes('permissionStatus.addEventListener("change",revoke)'));
+ assert.ok(compass.includes("if(!session||!active)return"));
+ assert.ok(compass.includes("++locationRun.current;++motionRun.current"));
+ assert.ok(preview.includes("embedded autoActivate active={!!mode}"));
+ assert.ok(gate.includes("rememberQiblaLocation(coords)"));
+ assert.ok(!read("app/lib/qibla-session-location.ts").match(/localStorage|sessionStorage|fetch\(/));
+});
+test("real heading uses shortest path through north, while rotor and Kaaba remain synchronized",()=>{
+ assert.equal(nearestDirection(359,1),361);assert.equal(nearestDirection(1,359),-1);
+ const compass=read("app/components/ProfileQiblaCompass.tsx"),css=read("app/components/profile-qibla-navigation.css");
+ assert.ok(compass.includes("nearestDirection(before,next)-before"));
+ assert.ok(compass.includes("bearing-(trueHeading===null?0:northOffset)"));
+ assert.ok(compass.includes("const CompassTicks=memo"));
+ assert.ok(compass.includes("qcnKaabaRotor"));
+ assert.ok(css.includes("transition:transform 85ms linear"));
+ assert.ok(css.includes("prefers-reduced-motion"));
+});
+test("finger follows compositor transforms, not React frame renders, with regrabbing and center guard",()=>{
+ const menu=read("app/search/HomeEntryOrbitMenu.tsx"),css=read("app/search/hudhud-entry.css");
+ assert.ok(menu.includes("getCoalescedEvents"));
+ assert.ok(menu.includes("if(Math.hypot(dx,dy)<b.size*.12)return null"));
+ assert.ok(menu.includes("center.current=centerOf(menu.current)"));
+ assert.ok(menu.includes('motion.current?.phase==="settle"'));
+ assert.ok(menu.includes('node.style.setProperty("--orbit-live-x"'));
+ assert.ok(menu.includes("paint(current)"));
+ assert.ok(!menu.includes("setMotion("));
+ assert.ok(css.includes("transform:translate3d(var(--orbit-live-x"));
+ assert.ok(menu.includes("if(commit)selectRef.current"));
+});

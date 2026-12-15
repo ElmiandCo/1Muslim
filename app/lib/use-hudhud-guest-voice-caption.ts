@@ -1,5 +1,5 @@
 "use client";
-import {acousticTurn,continuousVoiceEnabled,voiceTimings} from "./hudhud-acoustic-turn";
+import {acousticTurn,continuousVoiceEnabled,voiceTimings,shortLocalVoiceTurn,HUDHUD_LOCAL_VOICE_FALLBACK_MS} from "./hudhud-acoustic-turn";
 import {interfaceAction} from "./hudhud-interface";
 import {correctWakeWord,wakeConfidence} from "../lib/hudhud-living-query";
 import {hudHudLatestVoiceIntent as finalIntent} from "../lib/hudhud-smart-speech.mjs";
@@ -7,6 +7,7 @@ import {hudHudLiveColorCue} from "../lib/hudhud-live-color-intent";
 
 import {echoSegments} from "./hudhud-playback-echo";
 import {cinemaCommand} from "./hudhud-cinema";
+import {hudHudOrbMovementIntent} from "./hudhud-orb-movement";
 import {nasaCommand} from "./hudhud-nasa";
 import {fusionIntent} from "./hudhud-fusion";
 import {useCallback,useEffect,useRef,useState} from "react";
@@ -39,7 +40,7 @@ type Recognizer={
 };
 type VoiceWindow=Window&{SpeechRecognition?:new()=>Recognizer;webkitSpeechRecognition?:new()=>Recognizer};
 type Caption={text:string;secondWait:boolean;visible:boolean};
-type Options={isConversation?:(words:string)=>boolean;onCinema?:(words:string)=>boolean;onQuestion:(text:string,kind?:"search"|"chat",topic?:string)=>void;onPreview?:(topic:string)=>void;onInterim?:(text:string)=>void;onVisualPrompt?:(message:string)=>void;onStop:()=>void;onEnd?:()=>void;onSlide?:(step:-1|1)=>void;onLanguageCommand?:(reply:string)=>void;spokenText:string;priorQuestion?:string;followupExpected?:boolean;quranActive?:boolean};
+type Options={fastLocalAllowed?:boolean;isConversation?:(words:string)=>boolean;onCinema?:(words:string)=>boolean;onQuestion:(text:string,kind?:"search"|"chat",topic?:string)=>void;onPreview?:(topic:string)=>void;onInterim?:(text:string)=>void;onVisualPrompt?:(message:string)=>void;onStop:()=>void;onEnd?:()=>void;onSlide?:(step:-1|1)=>void;onLanguageCommand?:(reply:string)=>void;spokenText:string;priorQuestion?:string;followupExpected?:boolean;quranActive?:boolean};
 
 /**
  * Explicitly activated, guest-safe speech transcription.
@@ -47,8 +48,9 @@ type Options={isConversation?:(words:string)=>boolean;onCinema?:(words:string)=>
  * browser/OS recognition service may process microphone input itself.
  * Only final text deliberately recognized as a question is sent to HudHud.
  */
-export function useHudHudGuestVoiceCaption({isConversation,onQuestion,onCinema,onPreview,onInterim,onVisualPrompt,onStop,onEnd,onSlide,onLanguageCommand,spokenText,priorQuestion="",followupExpected=false,quranActive=false}:Options){
+export function useHudHudGuestVoiceCaption({fastLocalAllowed=false,isConversation,onQuestion,onCinema,onPreview,onInterim,onVisualPrompt,onStop,onEnd,onSlide,onLanguageCommand,spokenText,priorQuestion="",followupExpected=false,quranActive=false}:Options){
  const context=useRef(priorQuestion);context.current=priorQuestion;
+ const fastLocal=useRef(fastLocalAllowed);fastLocal.current=fastLocalAllowed;
  const timing=useRef(voiceTimings()).current;
  const quranOpen=useRef(quranActive);quranOpen.current=quranActive;
  const followup=useRef(followupExpected);followup.current=followupExpected;
@@ -205,6 +207,23 @@ export function useHudHudGuestVoiceCaption({isConversation,onQuestion,onCinema,o
     // "Submit this" commits only an uncommitted review draft in memory.
     // It never replays a prior completed query or searches those words.
     if(finals.join(" ").trim()!==raw){pending=null;return}
+    // Exact local reply; final recognition and native speech-end are both
+    // required for the fast lane. Existing wake/confirmation owners remain.
+    const localAllowed=()=>fastLocal.current&&!spoken.current&&!quranOpen.current&&!followup.current&&!pendingSearch.current&&!pendingVisual.current;
+    if(localAllowed()&&shortLocalVoiceTurn(full)){
+     pending={snapshot:raw,query:full,topic:"",kind:"chat"};
+     const commit=()=>{
+      if(!localAllowed()||document.hidden||!wanted.current||pending?.snapshot!==raw||consumed===raw)return false;
+      clearSubmit();flush();return consumed===raw;
+     };
+     endpoint.final(full,()=>recognizer.current===rec&&commit(),true);
+     submit.current=setTimeout(commit,HUDHUD_LOCAL_VOICE_FALLBACK_MS);
+     return;
+    }
+    if(hudHudOrbMovementIntent(full)){
+     pending={snapshot:raw,query:full,topic:"",kind:"chat"};
+     submit.current=setTimeout(flush,1250);return;
+    }
     // An actual question precedes generic subject/search classification. A newer
     // pending visual or search confirmation still owns its own yes/no response.
     if(!pendingSearch.current&&!pendingVisual.current&&callbacks.current.isConversation?.(full)){

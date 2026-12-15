@@ -138,6 +138,7 @@ export default function HudHudDualMedia(props:Props){
    lastHover=event.timeStamp;
    setActivity(n=>n+1);
   };
+  root.addEventListener("hudhud:split-pinch-start",activity);
   root.addEventListener("pointermove",hover);
   root.addEventListener("pointerdown",press,{passive:true});
   secondary.current=mountMediaGestures({
@@ -158,9 +159,11 @@ export default function HudHudDualMedia(props:Props){
   controller.rotate(orientation.current);
   secondary.current?.rotate(otherAngle.current);
   const turn=(e:Event)=>{
-   const {angle,both}=(e as CustomEvent).detail||{};
+   const {angle,both,pane:logicalPane}=(e as CustomEvent).detail||{};
    if(![90,-90,180,-180,270,-270].includes(angle))return;
-   rotate(angle,both);activity();
+   if(!both&&logicalPane==="bottom"){otherAngle.current+=angle;secondary.current?.turnBy(angle)}
+   else if(!both&&logicalPane==="top"){orientation.current+=angle;controller.turnBy(angle)}
+   else rotate(angle,both);activity();
   };
   const home=()=>latest.current.transfer("top");
   root.addEventListener("hudhud:rotate",turn);
@@ -172,6 +175,7 @@ export default function HudHudDualMedia(props:Props){
    exchange.current?.dispose();exchange.current=null;
    if(props.pinned)root.dataset.mediaPane=previous;
    if(root.dataset.mediaPane==="top")delete root.dataset.mediaPane;
+   root.removeEventListener("hudhud:split-pinch-start",activity);
    root.removeEventListener("pointermove",hover);
    root.removeEventListener("pointerdown",press);
    secondary.current?.dispose();secondary.current=null;
@@ -191,7 +195,7 @@ export default function HudHudDualMedia(props:Props){
   duration={player?transport?.duration??0:count}
   previewAt={player?undefined:value=>props.previewAt(Math.min(count-1,Math.floor(value)))}
   onToggle={toggle} onScrubStart={start} onScrubEnd={finish}
-  onReset={()=>{cancelReturn();props.resetCamera();orientation.current=otherAngle.current=0;gestures.current?.reset();secondary.current?.reset()}}
+  onReset={()=>{cancelReturn();host.current?.dispatchEvent(new Event("hudhud:reset-split"));props.resetCamera();orientation.current=otherAngle.current=0;gestures.current?.reset();secondary.current?.reset()}}
   onRotate={()=>{cancelReturn();rotate(90,true)}}
   onTransfer={()=>transfer(pane==="top"?"bottom":"top")}/>;
 }

@@ -10,6 +10,7 @@ import * as visual from "../app/lib/hudhud-visual-training.ts";
 import {visualEvidence,visualLock} from "../app/lib/hudhud-open-visual-intent.ts";
 import * as policy from "../app/api/admin/hudhud-voice/authorization.ts";
 import * as topics from "../app/lib/hudhud-public-scene-topics.ts";
+import {parseImageQuotaNotice,imageQuotaMessage,publishImageQuotaNotice} from "../app/lib/hudhud-image-quota-notice.ts";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const row=(candidate,score,opts={})=>({version:visual.visualVersion,target:"dog",candidate,score,
  action:score===1?"reject":"rate",mode:"act",round:candidate,held_out:false,...opts});
@@ -310,28 +311,105 @@ test("undo, resave and edit keep one effective slide and one pending change",asy
  assert.equal((await post({op:"undo",id:edited.data.saved})).data.rows[0].score,5);
  assert.equal((await rate({previous:next.data.saved,score:1})).status,200);
 });
-test("personal quota exceptions require bound owner and preserve shared budgets and outages",async()=>{
- const claims=[];
- let owner=false,serviceReady=true,global=false;
+test("public and verified owner each have separate 1000-image daily pools; paid provider limits stay intact",async()=>{
+ const claims=[],counts=new Map([["images:global",1000]]);
+ let owner=null,serviceReady=true;
  const quota=compile("lib/server/search-api-quota.ts",{"node:crypto":crypto,
-  "hudhud-visual-owner":{visualOwner:async()=>owner?"verified":null}
+  "guest-maintenance.ts":{GUEST_MAINTENANCE:false},
+  "maintenance-quota.ts":{maintenanceProviderQuota:async()=>{throw new Error("Normal mode must not use maintenance quota")}},
+  "hudhud-visual-owner":{visualOwner:async()=>owner}
  },async(_,req)=>{
   const body=JSON.parse(req.body);claims.push(body);
-  return {ok:serviceReady,json:async()=>body.p_key.endsWith(":global")&&global};
+  if(!serviceReady)return {ok:false};
+  const count=counts.get(body.p_key)??0;
+  if(count>=body.p_max)return {ok:true,json:async()=>false};
+  counts.set(body.p_key,count+1);
+  return {ok:true,json:async()=>true};
  });
- const check=(kind="images")=>quota.claimSearchQuota({headers:new Headers()},kind);
- assert.equal(await check(),"limited");
- assert.equal(claims.length,1);
- owner=true;
+ const check=(ip="guest",kind="images",extra={})=>quota.claimSearchQuota({
+  headers:new Headers({"x-real-ip":ip,...extra})},kind);
  assert.equal(await check(),"limited");
  assert.equal(claims.at(-1).p_key,"images:global");
- assert.equal(claims.at(-1).p_max,400);
- global=true;
- assert.equal(await check(),"allowed");
- assert.equal(await check("shop"),"limited");
- serviceReady=false;
- assert.equal(await check(),"unavailable");
+ assert.equal(claims.at(-1).p_max,1000);
+ assert.equal(await check("guest","images",{"x-admin":"true","x-email":"owner@example.org"}),"limited");
+ owner=crypto.randomUUID();
+ let start=claims.length;
+ assert.equal(await check("owner-first"),"allowed");
+ const personal=claims.at(-1);
+ const expectedKey="images:owner:"+crypto.createHmac("sha256","fixture-only").update(owner).digest("hex").slice(0,40);
+ assert.deepEqual(claims.slice(start),[{p_key:expectedKey,p_max:1000,p_window_seconds:86400}]);
+ assert.equal(counts.get("images:global"),1000);
+ // New devices/IPs do not renew the owner account's atomic allowance.
+ counts.set(personal.p_key,999);
+ assert.equal(await check("owner-second"),"allowed");
+ assert.equal(claims.at(-1).p_key,personal.p_key);
+ start=claims.length;
+ assert.equal(await check("owner-third"),"limited");
+ assert.equal(claims.length-start,1);
+ assert.equal(claims.at(-1).p_key,personal.p_key);
+ // Do not loosen independent paid reservations, even for the owner.
+ counts.set("hh60-verification:global",120);
  assert.equal(await quota.claimIntelligenceUnit("verification"),false);
+ assert.equal(claims.at(-1).p_max,120);
+ counts.set("shop:v:"+crypto.createHmac("sha256","fixture-only").update("owner-third").digest("hex").slice(0,40),8);
+ assert.equal(await check("owner-third","shop"),"limited");
+ serviceReady=false;
+ assert.equal(await check("owner-fourth"),"unavailable");
+ assert.equal(await quota.claimIntelligenceUnit("verification"),false);
+ serviceReady=true;owner=null;
+ counts.set("images:global",399);
+ assert.equal(await check(),"allowed");
+ assert.equal(counts.get("images:global"),400);
+ assert.equal(await check("another-visitor"),"allowed");
+ assert.equal(counts.get("images:global"),401);
+ counts.set("images:global",999);
+ assert.equal(await check(),"allowed");
+ assert.equal(counts.get("images:global"),1000);
+ assert.equal(await check(),"limited");
+});
+test("actual quota row supplies the final permitted request and next denial with the same reset",async()=>{
+ const counts=new Map([["images:global",999]]);
+ const reset=new Date(Date.now()+3600_000).toISOString();
+ let owner=null,readable=true;
+ const quota=compile("lib/server/search-api-quota.ts",{"node:crypto":crypto,
+  "guest-maintenance.ts":{GUEST_MAINTENANCE:false},
+  "maintenance-quota.ts":{maintenanceProviderQuota:async()=>{throw new Error("Normal mode must not use maintenance quota")}},
+  "hudhud-visual-owner":{visualOwner:async()=>owner}
+ },async(url,req)=>{
+  if(url.includes("/rest/v1/search_api_rate_limits?")){
+   assert.equal(req.headers.apikey,"fixture-only");
+   const key=new URL(url).searchParams.get("request_key").slice(3);
+   return {ok:readable,json:async()=>[{hit_count:counts.get(key)??0,expires_at:reset}]};
+  }
+  const body=JSON.parse(req.body),count=counts.get(body.p_key)??0;
+  if(count>=body.p_max)return {ok:true,json:async()=>false};
+  counts.set(body.p_key,count+1);return {ok:true,json:async()=>true};
+ });
+ const check=async()=>{
+  const capture={};
+  const decision=await quota.claimSearchQuota({headers:new Headers({"x-real-ip":"fixture"})},"images",capture);
+  return {decision,notice:await capture.pending};
+ };
+ const shared={scope:"shared-daily",limit:1000,resetAt:reset};
+ assert.deepEqual(await check(),{decision:"allowed",notice:shared});
+ assert.deepEqual(await check(),{decision:"limited",notice:shared});
+ assert.match(imageQuotaMessage(shared,"UTC"),/shared image-search limit of 1,000/);
+ assert.match(imageQuotaMessage(shared,"UTC"),/UTC/);
+ readable=false;
+ assert.deepEqual(await check(),{decision:"limited",notice:{...shared,resetAt:null}});
+ assert.match(imageQuotaMessage({...shared,resetAt:null}),/reset time is not available/);
+ readable=true;owner="bound-owner";
+ const ownerKey="images:owner:"+crypto.createHmac("sha256","fixture-only").update(owner).digest("hex").slice(0,40);
+ counts.set(ownerKey,999);
+ const personal={scope:"owner-daily",limit:1000,resetAt:reset};
+ assert.deepEqual(await check(),{decision:"allowed",notice:personal});
+ assert.deepEqual(await check(),{decision:"limited",notice:personal});
+ assert.equal(counts.get("images:global"),1000);
+ assert.equal(parseImageQuotaNotice({...shared,resetAt:"invalid"}),null);
+ assert.equal(parseImageQuotaNotice({...shared,limit:400}),null);
+ assert.equal(publishImageQuotaNotice({error:"Generic provider 429"}),null);
+ assert.equal(publishImageQuotaNotice({imageQuota:shared},AbortSignal.abort()),null);
+ assert.match(publishImageQuotaNotice({imageQuota:shared}),/reset is/);
 });
 test("holdouts, confirmed timing and accuracy are separated by active policy",()=>{
  const held=opts=>row("a",5,{held_out:true,latency_ms:250,...opts});
@@ -381,15 +459,55 @@ test("empty live primary lookup recovers once; quota failure does not retry",asy
  let attempts=0;
  const recovering=compile("app/search/useHudHudTopicImages.ts",new Proxy(baseDeps,{get:(object,k)=>object[k]||{}}),async()=>{
   attempts++;
-  return {ok:true,json:async()=>({results:attempts===1?[]:[{title:"cat",imageUrl:"a"}]})};
+  return Response.json({results:attempts===1?[]:[{title:"cat",imageUrl:"a"}]});
  });
  const [first,second]=await Promise.all([recovering.prefetchHudHudTopicPhotos("cat"),recovering.prefetchHudHudTopicPhotos("cat")]);
  assert.equal(attempts,2);
  assert.equal(first[0].imageUrl,"a");assert.equal(second[0].imageUrl,"a");
- let limited=0;
- const quota=compile("app/search/useHudHudTopicImages.ts",new Proxy(baseDeps,{get:(object,k)=>object[k]||{}}),async()=>{
-  limited++;return {ok:false,status:429};
+ // Use the real Fetch Response contract: the quota reader clones the error
+ // response before reading its JSON, and proxies may return non-JSON errors.
+ const notice={scope:"shared-daily",limit:1000,resetAt:"2026-12-14T00:00:00.000Z"};
+ const notices=[];
+ const noticeDeps={...baseDeps,"hudhud-image-quota-notice":{publishImageQuotaNotice:(payload,signal)=>{
+  assert.equal(signal.aborted,false);
+  notices.push(payload.imageQuota);
+ }}};
+ for(const [response,status,expected] of [
+  [Response.json({imageQuota:notice},{status:429}),429,[notice]],
+  [Response.json({error:"provider busy"},{status:429}),429,[]],
+  [new Response("unavailable",{status:503}),503,[]]
+ ]){
+  let limited=0;notices.length=0;
+  const quota=compile("app/search/useHudHudTopicImages.ts",new Proxy(noticeDeps,{get:(object,k)=>object[k]||{}}),async()=>{
+   limited++;return response;
+  });
+  await assert.rejects(quota.prefetchHudHudTopicPhotos("cat"),new RegExp(String(status)));
+  assert.equal(limited,1);
+  assert.deepEqual(notices,expected);
+ }
+ // The final allowed response can carry a notice without discarding its image.
+ notices.length=0;let finalCalls=0;
+ const last=compile("app/search/useHudHudTopicImages.ts",new Proxy(noticeDeps,{get:(object,k)=>object[k]||{}}),async()=>{
+  finalCalls++;
+  return Response.json({imageQuota:notice,results:[{title:"cat",imageUrl:"a"}]});
  });
- await assert.rejects(quota.prefetchHudHudTopicPhotos("cat"),/429/);
- assert.equal(limited,1);
+ assert.equal((await last.prefetchHudHudTopicPhotos("cat"))[0].imageUrl,"a");
+ assert.equal(finalCalls,1);
+ assert.deepEqual(notices,[notice]);
+});
+
+test("maintenance quota uses the separate provider budget and keeps image safety fail closed",async()=>{
+ const calls=[];
+ const quota=compile("lib/server/search-api-quota.ts",{"node:crypto":crypto,
+  "guest-maintenance.ts":{GUEST_MAINTENANCE:true},
+  "maintenance-quota.ts":{maintenanceProviderQuota:async(...args)=>{calls.push(args);return "allowed"}}
+ },async()=>{throw Error("Supabase must not be called in maintenance mode")});
+ const req={headers:new Headers()};
+ assert.equal(await quota.claimSearchQuota(req,"voice"),"allowed");
+ assert.equal(calls.length,1);
+ assert.equal(calls[0][1],"voice");
+ assert.equal(await quota.claimSearchQuota(req,"images"),"unavailable");
+ assert.equal(await quota.claimVisionUnit(),"unavailable");
+ assert.equal(await quota.claimIntelligenceUnit("verification"),false);
+ assert.equal(calls.length,1);
 });
