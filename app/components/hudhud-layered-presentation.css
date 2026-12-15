@@ -822,6 +822,11 @@
  opacity:0;animation:none!important;transition:opacity 1500ms cubic-bezier(.22,.73,.24,1);
 }
 .hldPhotoCrossfade .hldPhotoCurrent[data-ready="true"]{opacity:1}
+/* Reduced motion changes the transition, never the verification gate.
+ * A revoked or undecoded incoming node must not show even for one frame. */
+.hldPhotoCrossfade .hldPhotoCurrent:not([data-ready="true"]){
+ opacity:0!important;visibility:hidden;transition:none!important;
+}
 .hldTripleGallery{background:rgba(255,255,255,.97);gap:5px}
 .hldTripleGallery>.hldGalleryChoice{
  display:block;width:100%;height:100%;min-width:0;min-height:0;
@@ -852,7 +857,7 @@
  transition:transform 1000ms cubic-bezier(.2,.76,.22,1)!important;
 }
 @media(prefers-reduced-motion:reduce),(update:slow){
- .hldPhotoCrossfade .hldPhotoCurrent{transition:none!important;opacity:1}
+ .hldPhotoCrossfade .hldPhotoCurrent{transition:none!important}
  .hldDeck .hldMedia[data-card-dragged="true"],
  .hldDeck .hldMedia[data-card-landing]{transition:none!important}
 }

@@ -1,0 +1,124 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {hudHudIndependentVisualTrack,hudHudNarrationSections} from "../app/lib/hudhud-independent-presentation-tracks.ts";
+test("five numbered text passages do not become five visual assets",()=>{
+ const scenes=Array.from({length:5},(_,i)=>({kind:"passage",narration:"Point "+i}));
+ const entries=scenes.map((s,sceneIndex)=>({kind:"passage",sceneIndex,src:null,title:s.narration}));
+ assert.deepEqual(hudHudIndependentVisualTrack(entries,scenes,"Actual answer").map(x=>x.kind),["text"]);
+ const photo=(sceneIndex,src)=>({kind:"image",sceneIndex,src,title:"Sourced photograph"});
+ const images=[photo(0,"https://images.example.org/a.jpg"),photo(0,"https://images.example.org/b.jpg"),photo(1,"https://images.example.org/a.jpg?width=600"),photo(2,"https://images.example.org/c.jpg"),photo(3,"javascript:alert(1)")];
+ const track=hudHudIndependentVisualTrack([...entries,...images],scenes,"Actual answer");
+ assert.deepEqual(track.map(x=>x.kind),["photo","photo","photo","text"]);
+ assert.deepEqual(track.map(x=>x.sceneIndex),[0,0,2,0]);
+});
+test("result cards represent returned safe destinations, not imaginary connector execution",()=>{
+ const scenes=[{kind:"results",narration:"Results",matches:[{kind:"app",id:"a",title:"Quran",href:"/quran"},{kind:"web",id:"b",title:"Source",href:"https://example.org/item"},{kind:"connector",id:"c",title:"Unsafe",href:"javascript:alert(1)"}]}];
+ assert.deepEqual(hudHudIndependentVisualTrack([],scenes,"").map(x=>x.kind),["app","result"]);
+});
+test("all explanation text, including unscripted gaps, stays in source order",()=>{
+ const answer="Intro.\n1. First point.\nExtra detail.\n2. Second point.\nConclusion.";
+ const first="1. First point.",second="2. Second point.";
+ const part=text=>({kind:"passage",narration:text,range:{start:answer.indexOf(text),end:answer.indexOf(text)+text.length}});
+ const scenes=[{kind:"image",narration:"Opening"},part(first),part(second)];
+ const sections=hudHudNarrationSections(answer,scenes);
+ assert.equal(sections.map(x=>x.text).join(""),answer);
+ assert.deepEqual(sections.map(x=>x.sceneIndex),[1,2]);
+ assert.equal(sections[0].spokenStart,answer.indexOf(first));
+ assert.equal(sections[1].spokenEnd,answer.indexOf(second)+second.length);
+ assert.equal(hudHudNarrationSections(answer,[{kind:"answer",narration:"not in source"}])[0].sceneIndex,-1);
+});
+
+// Owner regression: browsing must not permanently detach narration, and a
+// selected paragraph seeks the existing scene instead of generating again.
+test("narration review returns to the current spoken section after two seconds",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const ui=readFileSync(new URL("../app/search/HudHudPresentationTracks.tsx",import.meta.url),"utf8");
+ assert.match(ui,/setTimeout\(\(\)=>\{returnTimer\.current=null;setFollowing\(true\)\},2000\)/);
+ assert.match(ui,/clearReturn\(\);setFollowing\(true\);onReview\?\.\(\);onPlay\(index\)/);
+ assert.match(ui,/onClick=\{\(\)=>\{if\(!window\.getSelection\(\)\?\.toString\(\)\)playSection\(section\.sceneIndex\)\}\}/);
+});
+
+test("layered incoming images remain concealed until ready, including reduced motion and slow displays",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const css=readFileSync(new URL("../app/components/hudhud-layered-presentation.css",import.meta.url),"utf8");
+ assert.match(css,/\.hldPhotoCrossfade \.hldPhotoCurrent\[data-ready="true"\]\{opacity:1\}/);
+ assert.match(css,/\.hldPhotoCrossfade \.hldPhotoCurrent:not\(\[data-ready="true"\]\)\{\s*opacity:0!important;visibility:hidden;transition:none!important;\s*\}/);
+ assert.match(css,/@media\(prefers-reduced-motion:reduce\),\(update:slow\)\{\s*\.hldPhotoCrossfade \.hldPhotoCurrent\{transition:none!important\}/);
+ assert.doesNotMatch(css,/\.hldPhotoCrossfade \.hldPhotoCurrent\{transition:none!important;opacity:1\}/);
+});
+
+test("portrait and repeated URLs never inherit another scene's preloader readiness or retained image",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const stage=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
+ assert.match(stage,/const pictureKey=JSON\.stringify\(\[presentationKey,visualIndex,syncedCue\?\.start,portraitMode\]\)/);
+ assert.match(stage,/const loadedPhotoSrc=loadedPicture\?\.key===pictureKey\?loadedPicture\.src:""/);
+ assert.match(stage,/const previousPicture=previousPictureState\?\.key===pictureKey&&\s*matchesContext\(previousPictureState\.photo\.title\|\|"",exactBeat\)&&\s*!blockedPhotos\.has\(previousPictureState\.photo\.src\)\?previousPictureState\.photo:null/);
+ assert.match(stage,/setLoadedPicture\(\{key:pictureKey,src:photo\.src\}\)/);
+ assert.match(stage,/const hasLoadedPicture=Boolean\(photo&&\(loadedPhotoSrc===photo\.src\|\|\s*previousPicture\?\.src\)\)/);
+ assert.match(stage,/const shownPhotoSrc=photo&&loadedPhotoSrc===photo\.src\?photo\.src:previousPicture\?\.src/);
+ // Exercise the actual render predicates, not a substitute model.
+ const start=stage.indexOf("const loadedPhotoSrc=loadedPicture");
+ const end=stage.indexOf(" useLayoutEffect",start);
+ assert.ok(start>=0&&end>start,"extract only render predicates, not effect hooks");
+ const ready=stage.match(/const hasLoadedPicture=Boolean\([^;]+;/)[0];
+ const shown=stage.match(/const shownPhotoSrc=[^;]+;/)[0];
+ const check=new Function("loadedPicture","previousPictureState","pictureKey","matchesContext","exactBeat","blockedPhotos","photo",stage.slice(start,end)+ready+shown+"return {loadedPhotoSrc,hasLoadedPicture,shownPhotoSrc};");
+ const photo={src:"https://example.org/cat.jpg",title:"cat"};
+ const old={src:"https://example.org/old.jpg",title:"cat"};
+ const run=(loaded,previous,scope="new",blocked=[],beat="cat")=>check(loaded,previous,scope,(title,subject)=>title===subject,beat,new Set(blocked),photo);
+ assert.equal(run({key:"old",src:photo.src},null).hasLoadedPicture,false);
+ assert.equal(run(null,{key:"old",photo:old}).shownPhotoSrc,undefined);
+ assert.equal(run(null,{key:"new",photo:old},"new",[],"dog").hasLoadedPicture,false);
+ assert.equal(run(null,{key:"new",photo:old},"new",[old.src]).hasLoadedPicture,false);
+ assert.equal(run(null,{key:"new",photo:old}).shownPhotoSrc,old.src);
+ assert.equal(run({key:"new",src:photo.src},null).shownPhotoSrc,photo.src);
+ assert.equal(run(null,null).hasLoadedPicture,false);
+});
+
+test("scene replacement invalidates pending image decode before paint and retains unchanged readiness",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const stage=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
+ assert.match(stage,/useLayoutEffect\(\(\)=>\{\s*const sameAnswer=lastPictureKey\.current===pictureKey;[\s\S]*?if\(sameAnswer&&lastPicture\.current\?\.src===photo\?\.src\)return;/);
+ const start=stage.indexOf(" useLayoutEffect(()=>{\n  if(!photo?.src)return;\n  let live=true;");
+ assert.ok(start>=0,"decode invalidation is a layout cleanup");
+ const end=stage.indexOf("\n },[photo?.src,pictureKey]);",start);
+ assert.ok(end>start);
+ const body=stage.slice(start,end+ "\n },[photo?.src,pictureKey]);".length);
+ const images=[],ready=[],failed=[],last={current:null};
+ class MockImage{
+  constructor(){images.push(this);this.complete=false;this.naturalWidth=100;this.naturalHeight=100;}
+  decode(){return new Promise(resolve=>{this.resolve=resolve});}
+ }
+ const begin=new Function("useLayoutEffect","photo","pictureKey","Image","imageLoadFailed","lastSettledPicture","setLoadedPicture",body);
+ const startPhoto=(key,src)=>{let stop;begin(fn=>{stop=fn()},{src,title:"cat"},key,MockImage,url=>failed.push(url),last,value=>ready.push(value));return stop;};
+ const stopA=startPhoto("old","https://example.org/cat.jpg");
+ const first=images[0],oldError=first.onerror;const pending=first.onload();
+ stopA();
+ const stopB=startPhoto("new","https://example.org/cat.jpg");
+ first.resolve();await pending;oldError();
+ assert.deepEqual(ready,[]);assert.deepEqual(failed,[]);assert.equal(last.current,null);
+ const second=images[1],fresh=second.onload();second.resolve();await fresh;
+ assert.deepEqual(ready,[{key:"new",src:"https://example.org/cat.jpg"}]);
+ assert.equal(last.current.src,"https://example.org/cat.jpg");
+ stopB();
+ assert.match(stage,/if\(staticHomeMedia&&independentTrack&&independentEntries\.length>1\)\{[\s\S]*?chooseVisual\(independentEntries\[[\s\S]*?return;\s*\}\s*if\(staticHomeMedia\)\{go\(dx<0\?1:-1\);return\}/);
+});
+
+test("retained decoded photo retains its own caption and credit until the successor is ready",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const stage=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
+ const start=stage.indexOf("const shownPhotoSrc=");
+ const end=stage.indexOf(" const actualVisual=",start);
+ assert.ok(start>=0&&end>start);
+ const resolve=new Function("photo","loadedPhotoSrc","previousPicture","mediaPhotos",stage.slice(start,end)+"return {shownPhoto,creditedPhoto};");
+ const cat={src:"https://example.org/cat.jpg",title:"Cat"};
+ const kitten={src:"https://example.org/kitten.jpg",title:"Kitten"};
+ const catCredit={imageUrl:cat.src,photographerUrl:"https://example.org/cat-author"};
+ const kittenCredit={imageUrl:kitten.src,photographerUrl:"https://example.org/kitten-author"};
+ assert.deepEqual(resolve(kitten,"",cat,[catCredit,kittenCredit]),{shownPhoto:cat,creditedPhoto:catCredit});
+ assert.deepEqual(resolve(kitten,kitten.src,cat,[catCredit,kittenCredit]),{shownPhoto:kitten,creditedPhoto:kittenCredit});
+ assert.deepEqual(resolve(kitten,"",null,[catCredit,kittenCredit]),{shownPhoto:null,creditedPhoto:null});
+ assert.deepEqual(resolve(kitten,"",cat,[kittenCredit]),{shownPhoto:cat,creditedPhoto:null});
+ assert.ok(stage.includes('const imageDescription=shownPhoto?.title?.trim()||""'));
+ assert.ok(stage.includes('mediaKind==="photo"&&shownPhoto&&hasLoadedPicture?[creditedPhoto||shownPhoto]:[]'));
+});
