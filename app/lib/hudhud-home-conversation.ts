@@ -1,5 +1,6 @@
 import {HUDHUD_FOLLOWUP_TTL_MS,hudHudChoiceReply,type HudHudPendingOffer} from "./hudhud-offered-followup.mjs";
 import type {HudHudSpeechEntry} from "./hudhud-command-speech-review";
+import {activePresentationRating} from "./hudhud-usage-rewards.mjs";
 
 type Message={role:"assistant"|"user";content:string};
 type Choice={label:string;text:string};
@@ -81,7 +82,8 @@ export function homeReplyGuidance(history:Message[],message:string){
 }
 
 export function homeAskPayload(turn:HomeTurn,query:string,responseLanguage:string){
- return {message:turn.message,query:turn.chat?"":query.slice(0,90),history:turn.history,chat:turn.chat,responseLanguage};
+ const rating=turn.chat?undefined:activePresentationRating();
+ return {message:turn.message,query:turn.chat?"":query.slice(0,90),history:turn.history,chat:turn.chat,responseLanguage,...(rating===undefined?{}:{presentationFeedback:rating})};
 }
 
 /** One instance per mounted, authenticated Home identity. No storage or audio. */

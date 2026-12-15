@@ -27,17 +27,17 @@ function restore(raw:string|null):Project|null{
  }catch{return null}
 }
 
-export default function HudHudCreatorStudio({memberId,name,avatar,night,initialStory="",initialMode="video",onClose}:{memberId:string;name:string;avatar:string;night:boolean;initialStory?:string;initialMode?:Mode;onClose:()=>void}){
+export default function HudHudCreatorStudio({memberId,name,avatar,night,initialStory="",initialMode="video",initialCharacter=false,initialCharacterDescription="",startNewProject=false,onClose}:{memberId:string;name:string;avatar:string;night:boolean;initialStory?:string;initialMode?:Mode;initialCharacter?:boolean;initialCharacterDescription?:string;startNewProject?:boolean;onClose:()=>void}){
  const key="1muslim:hudhud-studio:draft:v1:"+memberId;
  const library=useStoriesCharacterLibrary(memberId,key);
  const characters=library.characters;
  const [project,setProject]=useState<Project>(()=>emptyProject(initialStory,initialMode));
  const [panel,setPanel]=useState<"script"|"cast"|"location"|"wardrobe"|"props"|"settings">("script");
- const [characterEditor,setCharacterEditor]=useState(false);
+ const [characterEditor,setCharacterEditor]=useState(initialCharacter);
  const [editingId,setEditingId]=useState<string|null>(null);
  const editingOriginal=useRef<Character|null>(null);
  const [characterName,setCharacterName]=useState("");
- const [description,setDescription]=useState("");
+ const [description,setDescription]=useState(initialCharacterDescription.slice(0,400));
  const [personality,setPersonality]=useState("");
  const [backstory,setBackstory]=useState("");
  const [characterWardrobe,setCharacterWardrobe]=useState("");
@@ -51,10 +51,10 @@ export default function HudHudCreatorStudio({memberId,name,avatar,night,initialS
  useEffect(()=>{
   try{
    const previous=restore(sessionStorage.getItem(key));
-   setProject(!initialStory&&previous?previous:emptyProject(initialStory,initialMode));
+   setProject(!startNewProject&&!initialStory&&previous?previous:emptyProject(initialStory,initialMode));
   }catch{}
   return()=>request.current?.abort();
- },[key,initialStory,initialMode]);
+ },[key,initialStory,initialMode,startNewProject]);
  useEffect(()=>{if(library.ready&&previewId!=="self"&&!characters.some(c=>c.id===previewId))setPreviewId("self")},[characters,library.ready,previewId]);
  const activeCast=project.cast.filter(id=>id==="self"||characters.some(c=>c.id===id));
  const patch=(p:Partial<Project>)=>setProject(old=>({...old,...p}));
@@ -142,7 +142,7 @@ export default function HudHudCreatorStudio({memberId,name,avatar,night,initialS
    </section>
    <section className={styles.lower} aria-label="Production and creation controls">
     <div className={styles.label}><strong>{project.mode==="video"?"Direct your story":project.mode==="image"?"Imagine an image":"Write a post"}</strong><span>02</span></div>
-    {characterEditor?<form className={styles.form} onSubmit={e=>{e.preventDefault();saveCharacter(!editingId)}}><h2>{editingId?"Edit character":"Imagine your character"}</h2><label>Name (optional)<input value={characterName} maxLength={60} onChange={e=>setCharacterName(e.target.value)} placeholder="Give your character a name"/></label><label>Describe your character<textarea required value={description} maxLength={400} rows={4} onChange={e=>setDescription(e.target.value)} placeholder="Appearance, personality, where they live, how they dress…"/></label><details><summary>More character details (optional)</summary><div className={styles.form}><label>Personality<textarea value={personality} maxLength={400} rows={2} onChange={e=>setPersonality(e.target.value)}/></label><label>Backstory<textarea value={backstory} maxLength={400} rows={2} onChange={e=>setBackstory(e.target.value)}/></label><label>Wardrobe<textarea value={characterWardrobe} maxLength={200} rows={2} onChange={e=>setCharacterWardrobe(e.target.value)}/></label></div></details><p>Character text syncs to your private account when available, with a browser-session fallback. Portrait generation uses HudHud’s existing image advisory. Custom voices and persistent artwork are not connected yet.</p><div className={styles.actions}><button type="button" onClick={()=>setCharacterEditor(false)}>Cancel</button>{!editingId&&<button type="button" disabled={!description.trim()} onClick={()=>saveCharacter(false)}>Save draft only</button>}<button className={styles.primary} type="submit" disabled={!description.trim()}>{editingId?"Save changes":"Create & generate portrait"}</button></div></form>:<>
+    {characterEditor?<form className={styles.form} onSubmit={e=>{e.preventDefault();saveCharacter(!editingId)}}><h2>{editingId?"Edit character":"Imagine your character"}</h2><label>Name (optional)<input value={characterName} maxLength={60} onChange={e=>setCharacterName(e.target.value)} placeholder="Give your character a name"/></label><label>Describe your character<textarea required value={description} maxLength={400} rows={4} onChange={e=>setDescription(e.target.value)} placeholder="Appearance, personality, where they live, how they dress…"/></label><details><summary>More character details (optional)</summary><div className={styles.form}><label>Personality<textarea value={personality} maxLength={400} rows={2} onChange={e=>setPersonality(e.target.value)}/></label><label>Backstory<textarea value={backstory} maxLength={400} rows={2} onChange={e=>setBackstory(e.target.value)}/></label><label>Wardrobe<textarea value={characterWardrobe} maxLength={200} rows={2} onChange={e=>setCharacterWardrobe(e.target.value)}/></label></div></details><p>Character text syncs to your private account when available, with a browser-session fallback. Portrait generation uses HudHud’s existing image advisory. Custom voices and persistent artwork are not connected yet.</p><div className={styles.actions}><button type="button" onClick={()=>setCharacterEditor(false)}>Cancel</button>{!editingId&&<button type="button" disabled={!library.ready||!description.trim()} onClick={()=>saveCharacter(false)}>Save draft only</button>}<button className={styles.primary} type="submit" disabled={!library.ready||!description.trim()}>{editingId?"Save changes":"Create & generate portrait"}</button></div></form>:<>
      <label className={styles.prompt}>{project.mode==="video"?"What is your story about?":project.mode==="image"?"What would you like to create?":"What would you like to share?"}<textarea value={project.story} maxLength={project.mode==="image"?600:1200} rows={3} placeholder={project.mode==="video"?"Describe a plot, characters and what happens…":"Describe your idea…"} onChange={e=>patch({story:e.target.value})}/></label>
      <div className={styles.actions}><button type="button" className={styles.primary} disabled={!project.story.trim()||busy} onClick={project.mode==="image"?createImage:writePlot}>{project.mode==="image"?"Generate image":busy?"Writing…":project.mode==="video"?"Generate plot & script":"Generate post"} <span aria-hidden="true">✦</span></button><button type="button" onClick={save}>Save text draft</button></div>
      {project.mode!=="image"&&<><div className={styles.tools} aria-label="Director tools">{(["script","cast","location","wardrobe","props","settings"] as const).map(tab=><button key={tab} type="button" aria-pressed={panel===tab} onClick={()=>setPanel(tab)}>{tab[0].toUpperCase()+tab.slice(1)}</button>)}</div>

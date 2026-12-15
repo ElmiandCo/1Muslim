@@ -118,7 +118,7 @@ test("Qur’an Arabic and source English are paired in a single continuous Home 
  assert.match(layered,/className="hldQuranArt hudVersePresentation"/);
  assert.match(card,/hudHudRequestedVerseKey\(question\)\|\|\(quranScene\?\.kind==="verse"\?quranScene\.verse\.key:hudHudCitedVerseKey/);
  assert.match(card,/data-quran-home-layout=\{requestedVerseKey\?"landing":"none"\}/);
- assert.match(card,/hasReply&&line&&!requestedVerseKey&&!directionMode&&<div className="shcStoryOverlay"/);
+ assert.match(card,/hasReply&&line&&!requestedVerseKey&&!directDirectionRequest&&<div className="shcStoryOverlay"/);
  assert.match(card,/data-quran-translation="bottom"/);
  const reader=read("app/search/HudHudContinuousQuranReader.tsx");
  assert.ok(reader.indexOf('sourceText("ar")')<reader.indexOf('sourceText("en")'));
@@ -181,9 +181,9 @@ test("Qur'an verse requests use first-party verified text; no unrelated photo, m
  const card=read("app/search/SearchHudHudCardStack.tsx");
  assert.match(card,/requestedVerseKey=editorial&&!allowCardDrag&&!privateConversation/);
  assert.ok(card.includes("const verseLookupKey=reader.key"));
- assert.match(card,/useHudHudTopicImages\(privateConversation\|\|requestedVerseKey\|\|directionMode\|\|noWebPhotos\?"private":question/); // Verified verse, direction and conversation visuals do not fetch unrelated topic photos.
+ assert.match(card,/useHudHudTopicImages\(privateConversation\|\|requestedVerseKey\|\|directDirectionRequest\|\|noWebPhotos\?"private":question/); // Verified verse, direction and conversation visuals do not fetch unrelated topic photos.
  assert.match(card,/return requestedVerseKey\|\|hudHudConversationNeedsNoWebPhotos\(question\)\?\[\]/);
- assert.match(card,/hasReply&&line&&!requestedVerseKey&&!directionMode&&<div className="shcStoryOverlay"/); // Compass owns the stage while directions are shown.
+ assert.match(card,/hasReply&&line&&!requestedVerseKey&&!directDirectionRequest&&<div className="shcStoryOverlay"/); // A lesson retains its underlying visual; a direct compass request owns its own stage.
  assert.match(card,/!requestedVerseKey&&imageUrl\?</);
  const reader=read("app/search/HudHudContinuousQuranReader.tsx");
  assert.ok(reader.includes("Verified chapter text is unavailable."));

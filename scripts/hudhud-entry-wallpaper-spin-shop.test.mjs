@@ -1,0 +1,45 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {ENTRY_TOPICS,ENTRY_ORBIT_STEP,entrySpinStep,entryOrbitDelta,entryOrbitPoint,ENTRY_KAABA_WALLPAPER} from "../app/lib/hudhud-entry-launch.ts";
+import {SHOP_HOME_CATEGORIES,SHOP_HOME_FEATURED} from "../app/lib/hudhud-shop-home.ts";
+import {hudHudShoppingIntent} from "../app/lib/hudhud-shopping-intent.ts";
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+test("spin is continuous in both directions, wraps around and prefers the real Kaaba stop",()=>{
+ assert.equal(ENTRY_TOPICS.length,10);assert.equal(ENTRY_ORBIT_STEP,36);
+ assert.equal(entryOrbitDelta(179,-179),2);assert.equal(entryOrbitDelta(-179,179),-2);
+ assert.equal(entrySpinStep(0,0,20),0);assert.equal(entrySpinStep(0,0,24),1);
+ assert.equal(entrySpinStep(1,0,16),1);assert.equal(entrySpinStep(9,0,-16),-1);
+ assert.equal(entrySpinStep(0,0,360),10);
+ assert.ok(entryOrbitPoint(2,0,"kaaba",17).x!==entryOrbitPoint(2,0,"kaaba").x);
+ const menu=read("app/search/HomeEntryOrbitMenu.tsx"),css=read("app/search/hudhud-entry.css");
+ assert.ok(menu.includes("onPointerDown={start} onPointerMove={move}"));
+ assert.ok(menu.includes("setPointerCapture(e.pointerId)"));
+ assert.ok(menu.includes("suppressClickUntil"));
+ assert.ok(menu.includes('strokeWidth="100"'));
+ assert.ok(css.includes("touch-action:none!important"));
+ assert.ok(css.includes("background:none!important;border:0!important;box-shadow:none!important"));
+});
+test("every selected feature owns its wallpaper and credits; photo decodes before a 200ms handoff",()=>{
+ const gate=read("app/search/HomeIntroBoundary.tsx"),wall=read("app/search/HomeEntryTopicWallpaper.tsx"),css=read("app/search/hudhud-entry.css");
+ assert.ok(gate.includes("chooseManually();setSelectedTopic(topic)"));
+ assert.ok(gate.includes("topic={selectedTopic}"));
+ assert.ok(!gate.includes("setPhoto(index)"));
+ for(const {id} of ENTRY_TOPICS)assert.ok(wall.includes(id+":["),id);
+ assert.ok(wall.includes("img.decode"));
+ assert.ok(wall.includes("previous:old.current"));
+ assert.ok(wall.includes("displayed.photo.pageUrl"));
+ assert.ok(wall.includes("if(!alive)return"));
+ assert.ok(css.includes("hhEntryWallpaperIn .2s"));
+ assert.ok(ENTRY_KAABA_WALLPAPER.pageUrl.includes("Kaaba_at_night_in_2024.jpg"));
+});
+test("shop landing has all supported categories and bounded verified mixed results",()=>{
+ assert.equal(SHOP_HOME_CATEGORIES.length,17);assert.equal(SHOP_HOME_FEATURED.length,3);
+ for(const item of SHOP_HOME_CATEGORIES)assert.ok(hudHudShoppingIntent("shop for "+item.query),item.query);
+ const home=read("app/search/HudHudShopHome.tsx"),stack=read("app/search/SearchHudHudCardStack.tsx");
+ assert.ok(home.includes("SHOP_HOME_FEATURED.map"));
+ assert.ok(home.includes("useHudHudShopResults"));
+ assert.ok(home.includes("initialProductUrl={selection.productUrl}"));
+ assert.ok(stack.includes("entryShop?<HudHudShopHome"));
+ assert.ok(!stack.includes('onIdlePhotoQuery("Shop for prayer mats")'));
+});

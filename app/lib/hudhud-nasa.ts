@@ -6,6 +6,16 @@ export const NASA_PREVIEW_MS=10_000;
 export const NASA_LOAD_TIMEOUT_MS=12_000;
 export const NASA_EXIT_MS=700;
 export const NASA_REMINDER='Ask for “NASA map” or “space” anytime.';
+export const NASA_NAVIGATION_GUIDE="Drag to look around. Pinch to zoom. Use NASA’s menu to choose a planet or spacecraft. Name it in your question to HudHud.";
+let nasaQuestionOwner:object|null=null;
+export function registerNasaQuestionContext(owner:object){nasaQuestionOwner=owner;return()=>{if(nasaQuestionOwner===owner)nasaQuestionOwner=null}};
+export function nasaQuestionFollowup(input:string){
+ const dedicated=/^NASA question:\s*/i.test(input);
+ const message=input.replace(/^NASA question:\s*/i,"").trim().slice(0,900);
+ if(!nasaQuestionOwner||!message||nasaCommand(message)||(!dedicated&&/^(?:open|close|launch|search for|find|show me (?:another|different)|go to)\b/i.test(message)))return null;
+ if(!dedicated&&!/\b(?:planets?|solar system|space|astronomy|sun|moons?|mercury|venus|earth|mars|jupiter|saturn|uranus|neptune|pluto|orbits?|asteroids?|comets?|spacecraft|satellites?|galaxy|galaxies|stars?|gravity|rings?|atmosphere|this|that|it)\b/i.test(message))return null;
+ return {message,context:"The visitor is exploring the embedded NASA Eyes solar system map. Keep it open and answer the astronomy question in place. You cannot read the cross-origin map, its selected target, camera or current data. If a question refers to an unnamed object, ask which planet or spacecraft they selected; do not guess. For live data explain the limitation. Be concise and use accurate astronomy facts."};
+}
 
 const words=(input:string)=>input.toLowerCase().replace(/[.,!?]/g," ").trim().replace(/\s+/g," ")
  .replace(/^(?:hey )?(?:hud ?hud )?(?:(?:can|could|would) you )?(?:please )?/,"").replace(/ please$/,"");

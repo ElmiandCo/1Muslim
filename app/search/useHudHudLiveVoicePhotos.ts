@@ -79,30 +79,58 @@ export function useHudHudLiveVoicePhotos({
      return person?hudHudPublicPersonCaptionMatches(photo.title,person):
       hudHudPhotoIsRelevant(photo.title,subject,"");
     });
-    for(const approved of candidates.slice(0,4)){
-     const src=safeGalleryUrl(approved.imageUrl)||safeGalleryUrl(approved.thumbnailUrl);
-     if(!src||canceled||document.hidden)return;
-     const good=await new Promise<boolean>(resolve=>{
-      const img=new Image();
-      const finish=(ok:boolean)=>{
-       clearTimeout(timeout);controller.signal.removeEventListener("abort",cancel);
-       img.onload=null;img.onerror=null;
-       if(!ok)img.removeAttribute("src");
-       resolve(ok);
-      };
-      const cancel=()=>finish(false);
-      const timeout=setTimeout(cancel,1800);
-      controller.signal.addEventListener("abort",cancel,{once:true});
-      img.onload=async()=>{
-       try{if(img.decode)await img.decode();finish(img.naturalWidth>0&&img.naturalHeight>0)}
-       catch{finish(false)}
-      };
-      img.onerror=cancel;img.referrerPolicy="no-referrer";img.src=src;
-     });
-     if(canceled||document.hidden)return;
-     if(good&&currentActResult(subject,publicLabel||subject,controller.signal)){
-      setActive({subject,photo:approved});return;
+    // At most two already-approved assets decode concurrently. A slow
+    // first result must not block a ready relevant alternative. Preserve
+    // ranked batch order, four-candidate ceiling and upstream checks.
+    const decodeBatch=async(batch:HudHudImage[])=>{
+     if(canceled||document.hidden||controller.signal.aborted)return null;
+     const batchController=new AbortController();
+     const stopBatch=()=>batchController.abort();
+     controller.signal.addEventListener("abort",stopBatch,{once:true});
+     try{
+      return await Promise.any(batch.map(async candidate=>{
+       const src=safeGalleryUrl(candidate.imageUrl)||safeGalleryUrl(candidate.thumbnailUrl);
+       if(!src||batchController.signal.aborted)throw Error("Image unavailable");
+       const good=await new Promise<boolean>(resolve=>{
+        const img=new Image();
+        let done=false;
+        const finish=(ok:boolean)=>{
+         if(done)return;
+         done=true;
+         clearTimeout(timeout);batchController.signal.removeEventListener("abort",cancel);
+         img.onload=null;img.onerror=null;
+         if(!ok)img.removeAttribute("src");
+         resolve(ok);
+        };
+        const cancel=()=>finish(false);
+        const timeout=setTimeout(cancel,1800);
+        batchController.signal.addEventListener("abort",cancel,{once:true});
+        img.onload=async()=>{
+         try{if(img.decode)await img.decode();finish(!batchController.signal.aborted&&img.naturalWidth>0&&img.naturalHeight>0)}
+         catch{finish(false)}
+        };
+        img.onerror=cancel;img.referrerPolicy="no-referrer";img.src=src;
+       });
+       if(!good)throw Error("Image not decoded");
+       return candidate;
+      })).catch(()=>null);
+     }finally{
+      // Stop pending losers immediately, including a stalled decode.
+      stopBatch();controller.signal.removeEventListener("abort",stopBatch);
      }
+    };
+    const queue:HudHudImage[]=[];
+    let winner:HudHudImage|null=null;
+    for(const approved of candidates.slice(0,4)){
+     queue.push(approved);
+     if(queue.length===2){
+      winner=await decodeBatch(queue.splice(0));
+      if(winner||canceled||document.hidden||controller.signal.aborted)break;
+     }
+    }
+    const approved=winner??(queue.length?await decodeBatch(queue):null);
+    if(approved&&!canceled&&!document.hidden&&currentActResult(subject,publicLabel||subject,controller.signal)){
+     setActive({subject,photo:approved});
     }
   }).catch(()=>{/* No verified result leaves the new subject neutral. */});
   return()=>{canceled=true;controller.abort()};

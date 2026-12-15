@@ -16,6 +16,7 @@ export function hudHudQuietInterrupt(raw:string):boolean{
  // A repeated wake or request for the floor stops playback immediately.
  // It is NOT itself a search or a new assistant reply.
  if(/^(?:(?:hey\s+){1,3})?hud\s?hud$/.test(whole)||
+    /^(?:hey|wake\s+up|are\s+you\s+listening|stand\s*by(?:\s+mode)?)$/.test(withoutWake(raw))||
     /^(?:hey(?:\s+hey){1,3}|excuse\s+me(?:\s+hud\s?hud)?)$/.test(whole))return true;
  const value=withoutWake(raw);
  return /^(?:wait(?:\s+wait){0,4}|wait\s+a\s+minute|stop(?:\s+right\s+there|\s+talking)?|pause|hold\s+on|hold\s+up|hang\s+on(?:\s+a\s+sec(?:ond)?)?|one\s+sec(?:ond)?|listen|can\s+i\s+(?:jump\s+in|say\s+something)|i\s+need\s+to\s+interrupt)$/.test(value);

@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {stripTypeScriptTypes} from "node:module";
+import {hudHudNamedBirdCaption} from "../app/lib/hudhud-public-scene-topics.ts";
 import {
  HUDHUD_SINGLE_DIRECTOR_FADE_MS,HUDHUD_SINGLE_DIRECTOR_HOLD_MS,
  HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX,hudHudChooseThreeQueuedPhotos,
@@ -121,4 +123,255 @@ test("owner screenshot: correct blue jay is never replaced by a pelican in the s
  const hook=read("app/lib/use-hudhud-single-photo-director.ts");
  assert.match(hook,/hudHudNamedBirdCaption\(contextRef\.current\)/);
  assert.match(hook,/namedBird\.test\(st\.current\.title\|\|""\)\)return/);
+});
+
+
+// Execute the actual paused director hook against a deterministic hook/effect
+// harness, without network, real timers or a browser. UI integration still
+// runs in the existing build and browser suites.
+
+function exerciseDirectorHook(loadHook,choose,namedBird,hold,max){
+ const cases=[];
+ function makeRunner(){
+  const slots=[],effects=[];let cursor=0;
+  const useState=initial=>{const i=cursor++;if(!(i in slots))slots[i]=initial;
+   return [slots[i],value=>{slots[i]=typeof value==="function"?value(slots[i]):value}];};
+  const useRef=initial=>{const i=cursor++;if(!(i in slots))slots[i]={current:initial};return slots[i];};
+  const useEffect=(callback,deps)=>{const i=cursor++;const prior=slots[i];
+   if(!prior||deps.some((x,j)=>!Object.is(x,prior.deps[j]))||deps.length!==prior.deps.length){
+    effects.push(()=>{prior?.cleanup?.();slots[i]={deps,cleanup:callback()};});
+   }};
+  const use=loadHook(useState,useRef,useEffect,choose,namedBird,hold,max);
+  return props=>{cursor=0;const before=use(props);while(effects.length)effects.shift()();
+   cursor=0;const after=use(props);while(effects.length)effects.shift()();return {before,after};};
+ }
+ const src=s=>"https://images.example.org/"+s+".jpg";
+ const item=(s,title=s)=>({photo:{src:src(s),title,source:"Verified source"},lane:"scene",order:0});
+ const a=item("cat","Cat"),b=item("dog","Dog"),c=item("cat2","Cat sleeping"),blue=item("jay","Blue jay"),pelican=item("pelican","Pelican");
+ const base={presentationKey:"one",sceneKey:"a",spokenContext:"Cat",playing:false,pinned:null,blocked:[]};
+ const check=(name,actual,expected)=>cases.push({name,actual:actual?.src??null,expected:expected?.photo.src??null});
+ let render=makeRunner();
+ check("initial",render({...base,contenders:[a]}).after,a);
+ check("next scene",render({...base,sceneKey:"b",spokenContext:"Dog",contenders:[b]}).after,b);
+ check("back to seen scene",render({...base,contenders:[a]}).after,a);
+ render=makeRunner();render({...base,contenders:[a]});
+ check("same scene stale frame hidden immediately",render({...base,contenders:[c]}).before,null);
+ check("same scene replacement while paused",render({...base,contenders:[c]}).after,c);
+ check("empty eligible list",render({...base,contenders:[]}).after,null);
+ check("late seen source returns",render({...base,contenders:[c]}).after,c);
+ check("blocked only",render({...base,contenders:[c],blocked:[c.photo.src]}).after,null);
+ check("blocked candidate cannot reopen",render({...base,contenders:[c],blocked:[c.photo.src]}).after,null);
+ render=makeRunner();render({...base,contenders:[a]});
+ const newTurn=render({...base,presentationKey:"two",spokenContext:"Dog",contenders:[b]});
+ check("new turn hides old before effects",newTurn.before,null);check("new turn selects new",newTurn.after,b);
+ render=makeRunner();render({...base,spokenContext:"Blue jay",contenders:[blue]});
+ check("named bird mismatch",render({...base,spokenContext:"Blue jay",contenders:[pelican]}).after,null);
+ check("named bird recovers",render({...base,spokenContext:"Blue jay",contenders:[pelican,blue]}).after,blue);
+ render=makeRunner();render({...base,spokenContext:"Birds",contenders:[pelican]});
+ const exact=render({...base,spokenContext:"Blue jay",contenders:[pelican,blue]});
+ check("late ineligible candidate cannot remain painted before effects",exact.before,null);
+ check("eligible exact candidate replaces stale frame",exact.after,blue);
+ render=makeRunner();render({...base,spokenContext:"Blue jay",contenders:[blue]});
+ const corrected={...blue,photo:{...blue.photo,title:"Australian pelican"}};
+ const correctedFrame=render({...base,spokenContext:"Blue jay",contenders:[corrected]});
+ check("corrected caption on same URL rejects existing frame immediately",correctedFrame.before,null);
+ check("corrected caption cannot keep invalid selected image",correctedFrame.after,null);
+ const recovery=render({...base,spokenContext:"Blue jay",contenders:[corrected,item("jay2","Blue jay in flight")]});
+ check("corrected source does not prevent later valid recovery",recovery.after,item("jay2","Blue jay in flight"));
+ render=makeRunner();render({...base,contenders:[a]});
+ const credit={...a,photo:{...a.photo,title:"Cat resting",source:"Updated verified source"}};
+ const updated=render({...base,contenders:[credit]});
+ cases.push({name:"same URL caption updated immediately",actual:updated.before?.title,expected:credit.photo.title});
+ cases.push({name:"same URL attribution updated immediately",actual:updated.after?.source,expected:credit.photo.source});
+ return cases;
+}
+
+test("recover eligible photos after revisiting, correction, slow batches and pause without replaying blocked images",()=>{
+ const raw=read("app/lib/use-hudhud-single-photo-director.ts");
+ const js=stripTypeScriptTypes(raw,{mode:"strip"}).replace(/^import[\s\S]*?;\s*/gm,"").replace("export function useHudHudSinglePhotoDirector","function useHudHudSinglePhotoDirector");
+ const loadHook=new Function("useState","useRef","useLayoutEffect","hudHudChooseThreeQueuedPhotos","hudHudNamedBirdCaption","HUDHUD_SINGLE_DIRECTOR_HOLD_MS","HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX",js+"\nreturn useHudHudSinglePhotoDirector;");
+ for(const c of exerciseDirectorHook(loadHook,hudHudChooseThreeQueuedPhotos,hudHudNamedBirdCaption,HUDHUD_SINGLE_DIRECTOR_HOLD_MS,HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX))
+  assert.equal(c.actual,c.expected,c.name);
+});
+
+
+test("portrait decode shares the retrieval deadline and releases a stalled worker",async()=>{
+ const raw=read("app/search/useHudHudPortraits.ts");
+ const start=raw.indexOf("export function decodeHudHudPortrait");
+ const end=raw.indexOf("const identity=",start);
+ assert.ok(start>=0&&end>start);
+ const js=stripTypeScriptTypes(raw.slice(start,end),{mode:"strip"}).replace("export function","function");
+ const images=[];
+ class FakeImage{
+  constructor(){
+   images.push(this);this.naturalWidth=0;this.naturalHeight=0;
+   this.promise=new Promise((resolve,reject)=>{this.pass=resolve;this.fail=reject});
+  }
+  decode(){return this.promise}
+  removeAttribute(name){if(name==="src")this.src=""}
+ }
+ const decode=new Function("Image",js+"\nreturn decodeHudHudPortrait")(FakeImage);
+ const url="https://upload.wikimedia.org/example.jpg";
+ let controller=new AbortController(),pending=decode(url,controller.signal);
+ images.at(-1).naturalWidth=1;images.at(-1).naturalHeight=1;images.at(-1).pass();
+ assert.equal(await pending,true,"real pixels accepted");
+ controller=new AbortController();pending=decode(url,controller.signal);
+ images.at(-1).pass();
+ assert.equal(await pending,false,"zero pixels rejected");
+ controller=new AbortController();pending=decode(url,controller.signal);
+ images.at(-1).fail(new Error("decode error"));
+ assert.equal(await pending,false,"broken image rejected");
+ controller=new AbortController();pending=decode(url,controller.signal);
+ const late=images.at(-1);
+ let released=false;
+ pending.then(()=>{released=true});
+ await Promise.resolve();
+ assert.equal(released,false,"worker is waiting for pixels");
+ controller.abort();await Promise.resolve();await Promise.resolve();
+ assert.equal(released,true,"deadline or turn cancellation releases worker even if decode never resolves");
+ assert.equal(await pending,false);
+ assert.equal(late.src,"","cancelled source cleared");
+ late.naturalWidth=1;late.naturalHeight=1;late.pass();
+ assert.equal(await pending,false,"late completion cannot be promoted");
+ controller=new AbortController();controller.abort();
+ const count=images.length;
+ assert.equal(await decode(url,controller.signal),false);
+ assert.equal(images.length,count,"already cancelled request never starts an image");
+ // Both worker slots use the same bounded decoder and skip failed pixels.
+ assert.match(raw,/setTimeout\(stop,14000\)/);
+ assert.match(raw,/if\(!await decodeHudHudPortrait\(photo.imageUrl,request.signal\)\|\|\s*request.signal.aborted\|\|controller.signal.aborted\)continue/);
+ assert.match(raw,/finally\{clearTimeout\(timer\);controller.signal.removeEventListener/);
+ assert.match(raw,/Promise.all\(\[worker\(\),worker\(\)\]\)/);
+});
+
+test("portrait frame follows the spoken identity through slow retrieval, continuation and rewind",()=>{
+ const raw=read("app/search/useHudHudPortraits.ts");
+ const start=raw.indexOf("const identity=");
+ const end=raw.indexOf("// The scene clock",start);
+ assert.ok(start>=0&&end>start);
+ const js=stripTypeScriptTypes(raw.slice(start,end),{mode:"strip"}).replace("export function","function");
+ const timeline=read("app/lib/hudhud-person-timeline.ts");
+ const spoken=stripTypeScriptTypes(timeline.slice(timeline.indexOf("export function spokenPerson")),{mode:"strip"}).replace("export function","function");
+ const select=new Function(spoken+"\n"+js+"\nreturn selectHudHudPortraitFrame;")();
+ 
+ const a={title:"John Adams"},b={title:"James Monroe"};
+ const cues=[{scene:0,start:0,name:a.title,role:"president"},
+  {scene:0,start:30,name:b.title,role:"president"},
+  {scene:2,start:12,name:a.title,role:"president"}];
+ const scenes=[{narration:"John Adams served one term.   James Monroe served two."},
+  {narration:"He was president for two terms."},{narration:"Next comes: John Adams."},
+  {narration:"The White House is a building."},{narration:"He served one term."}];
+ const onlyA=new Map([["president:John Adams",a]]),onlyB=new Map([["president:James Monroe",b]]);
+ const both=new Map([...onlyA,...onlyB]);
+ const cases=[
+  ["first name",0,0,onlyA,true,a],
+  ["before the next name",0,29,onlyA,true,a],
+  ["new name missing",0,30,onlyA,true,null],
+  ["late previous name cannot displace new",0,31,both,true,b],
+  ["rewind ignores future portrait",0,0,onlyB,true,null],
+  ["pronoun continuation waits for exact person",1,0,onlyA,true,null],
+  ["pronoun continuation uses timeline predecessor",1,0,both,true,b],
+  ["next scene before explicit cue",2,0,both,true,null],
+  ["next named scene",2,12,both,true,a],
+  ["non-person scene",3,0,both,false,null],
+  ["discontinuous pronoun cannot resurrect portrait",4,0,both,false,null],
+  ["new turn no ready map",0,30,undefined,true,null]
+ ];
+ for(const [label,scene,offset,items,active,photo] of cases)
+  assert.deepEqual(select(cues,scenes,scene,offset,items),{active,photo},label);
+
+ assert.match(raw,/return selectHudHudPortraitFrame\(cues,scenes,scene,offset,ready\?\.turn===turn\?ready.items:undefined\)/);
+});
+
+
+test("Home DOM image decode releases stalled frames, rejects stale pixels and clears its timer",async()=>{
+ const raw=read("app/lib/hudhud-rendered-photo.ts");
+ const start=raw.indexOf("export async function decodeHomePhoto");
+ const end=raw.indexOf("export function watchHomePhoto",start);
+ assert.ok(start>=0&&end>start);
+ const js=stripTypeScriptTypes(raw.slice(start,end),{mode:"strip"}).replace("export async function","async function");
+ const timers=new Map();let timerId=0;
+ const decode=new Function("setTimeout","clearTimeout",js+"\nreturn decodeHomePhoto;")(
+  (fn,ms)=>{assert.equal(ms,4000);timers.set(++timerId,fn);return timerId},
+  id=>timers.delete(id));
+ const url="https://images.example.org/cat.jpg";
+ const fake=()=>{
+  let pass,fail;
+  const p=new Promise((resolve,reject)=>{pass=resolve;fail=reject});
+  return {img:{complete:true,naturalWidth:50,naturalHeight:50,currentSrc:url,src:url,isConnected:true,decode:()=>p},pass,fail};
+ };
+ for(const scenario of ["success","error","zero pixels","stale source","detached","timeout"]){
+  const f=fake(),pending=decode(f.img,url);
+  if(scenario==="error")f.fail(new Error("broken"));
+  else if(scenario==="timeout")for(const fn of timers.values())fn();
+  else{
+   if(scenario==="zero pixels")f.img.naturalWidth=0;
+   if(scenario==="stale source")f.img.currentSrc=url+"?new";
+   if(scenario==="detached")f.img.isConnected=false;
+   f.pass();
+  }
+  assert.equal(await pending,scenario==="success",scenario);
+  assert.equal(timers.size,0,scenario+" timer cleanup");
+  if(scenario==="timeout"){f.pass();assert.equal(await pending,false,"late completion remains rejected")}
+ }
+});
+
+function exerciseDirectorPaint(loadHook,choose,namedBird,hold,max){
+ const cases=[];
+ const item=(id,title,lane="scene",order=0)=>({photo:{src:"https://images.example.org/"+id+".jpg",title,source:"Verified source"},lane,order});
+ const a=item("cat","Cat"),b=item("dog","Dog"),c=item("cat2","Cat resting","rotation",1);
+ const base={presentationKey:"one",sceneKey:"a",spokenContext:"Cat",playing:false,pinned:null,blocked:[]};
+ function runner(){
+  const slots=[],layout=[],passive=[],timers=new Map();let cursor=0,dirty=false,props,photo,id=0;
+  const useState=initial=>{const i=cursor++;if(!(i in slots))slots[i]=initial;
+   return [slots[i],value=>{const n=typeof value==="function"?value(slots[i]):value;
+    if(!Object.is(n,slots[i])){slots[i]=n;dirty=true}}];};
+  const useRef=initial=>{const i=cursor++;if(!(i in slots))slots[i]={current:initial};return slots[i]};
+  const effect=queue=>(callback,deps)=>{const i=cursor++,prior=slots[i];
+   if(!prior||deps.length!==prior.deps.length||deps.some((x,j)=>!Object.is(x,prior.deps[j]))){
+    slots[i]={deps,cleanup:prior?.cleanup};
+    queue.push(()=>{prior?.cleanup?.();slots[i].cleanup=callback()});
+   }};
+  const use=loadHook(useState,useRef,effect(passive),effect(layout),choose,namedBird,hold,max,
+   {hidden:false},fn=>{timers.set(++id,fn);return id},timer=>timers.delete(timer));
+  function render(){
+   for(let limit=0;limit<20;limit++){
+    cursor=0;dirty=false;photo=use(props);
+    while(layout.length)layout.shift()();
+    if(!dirty)return photo;
+   }
+   throw new Error("layout reconciliation did not settle");
+  }
+  return {paint(p){props=p;return render()},
+   settle(){while(passive.length){while(passive.length)passive.shift()();render()}return photo},
+   count:()=>timers.size,
+   fire(){const batch=[...timers.values()];timers.clear();for(const fn of batch)fn();return render()}};
+ }
+ const check=(name,actual,expected)=>cases.push({name,actual,expected});
+ let r=runner();
+ check("first eligible candidate before paint",r.paint({...base,contenders:[a]})?.src??null,a.photo.src);r.settle();
+ check("same subject survives late batch",r.paint({...base,contenders:[a,c]})?.src??null,a.photo.src);r.settle();
+ check("new scene eligible candidate before paint",r.paint({...base,sceneKey:"b",spokenContext:"Dog",contenders:[b]})?.src??null,b.photo.src);r.settle();
+ check("new turn eligible candidate before paint",r.paint({...base,presentationKey:"two",contenders:[a]})?.src??null,a.photo.src);r.settle();
+ check("blocked current replaced before paint",r.paint({...base,presentationKey:"two",contenders:[a,c],blocked:[a.photo.src]})?.src??null,c.photo.src);r.settle();
+ check("no verified candidate stays empty for caller fallback",r.paint({...base,presentationKey:"three",contenders:[]})?.src??null,null);r.settle();
+ r=runner();r.paint({...base,contenders:[a,c],playing:true});r.settle();
+ check("one rotation clock while playing",r.count(),1);
+ check("pause keeps photo before paint",r.paint({...base,contenders:[a,c]})?.src??null,a.photo.src);
+ check("pause cancels old clock before paint",r.count(),0);r.settle();
+ r.paint({...base,contenders:[a,c],playing:true});
+ check("resume arms one clock before paint",r.count(),1);r.settle();
+ check("valid timed rotation still works",r.fire()?.src??null,c.photo.src);
+ r=runner();r.paint({...base,contenders:[a,c],playing:true});r.settle();
+ check("new turn without media cannot inherit old photo",r.paint({...base,presentationKey:"two",contenders:[]})?.src??null,null);
+ check("new turn cancels previous clock before paint",r.count(),0);r.settle();
+ return cases;
+}
+
+test("eligible image selection and pause cancellation reconcile before the next paint",()=>{
+ const raw=read("app/lib/use-hudhud-single-photo-director.ts");
+ const js=stripTypeScriptTypes(raw,{mode:"strip"}).replace(/^import[\s\S]*?;\s*/gm,"").replace("export function useHudHudSinglePhotoDirector","function useHudHudSinglePhotoDirector");
+ const loadHook=new Function("useState","useRef","useEffect","useLayoutEffect","hudHudChooseThreeQueuedPhotos","hudHudNamedBirdCaption","HUDHUD_SINGLE_DIRECTOR_HOLD_MS","HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX","document","setTimeout","clearTimeout",js+"\nreturn useHudHudSinglePhotoDirector;");
+ for(const c of exerciseDirectorPaint(loadHook,hudHudChooseThreeQueuedPhotos,hudHudNamedBirdCaption,HUDHUD_SINGLE_DIRECTOR_HOLD_MS,HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX))
+  assert.equal(c.actual,c.expected,c.name);
 });
