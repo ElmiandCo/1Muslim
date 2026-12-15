@@ -105,7 +105,7 @@ export function EntryCelestialDial({bearing,angle,north,captured=false,magnifica
  return <svg className="hhEntryCelestial" data-captured={captured} viewBox="0 0 400 400" fill="none" aria-hidden="true">
   <defs>
    <linearGradient id="hhCelestialArc" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#a3bdff" stopOpacity=".25"/><stop offset=".42" stopColor="#7966e4"/><stop offset="1" stopColor="#9aacef" stopOpacity=".3"/></linearGradient>
-   <radialGradient id="hhCelestialGlow"><stop stopColor="#a69af9" stopOpacity=".21"/><stop offset="1" stopColor="#a69af9" stopOpacity="0"/></radialGradient>
+   <radialGradient id="hhCelestialGlow"><stop stopColor="#a69af9" stopOpacity=".035"/><stop offset="1" stopColor="#a69af9" stopOpacity="0"/></radialGradient>
    <filter id="hhCelestialStarGlow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="3"/></filter>
   </defs>
   <circle cx="200" cy="200" r="219" fill="url(#hhCelestialGlow)"/>
