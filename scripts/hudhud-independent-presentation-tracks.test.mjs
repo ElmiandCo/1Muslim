@@ -37,3 +37,12 @@ test("narration review returns to the current spoken section after two seconds",
  assert.match(ui,/clearReturn\(\);setFollowing\(true\);onReview\?\.\(\);onPlay\(index\)/);
  assert.match(ui,/onClick=\{\(\)=>\{if\(!window\.getSelection\(\)\?\.toString\(\)\)playSection\(section\.sceneIndex\)\}\}/);
 });
+
+test("layered incoming images remain concealed until ready, including reduced motion and slow displays",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const css=readFileSync(new URL("../app/components/hudhud-layered-presentation.css",import.meta.url),"utf8");
+ assert.match(css,/\.hldPhotoCrossfade \.hldPhotoCurrent\[data-ready="true"\]\{opacity:1\}/);
+ assert.match(css,/\.hldPhotoCrossfade \.hldPhotoCurrent:not\(\[data-ready="true"\]\)\{\s*opacity:0!important;visibility:hidden;transition:none!important;\s*\}/);
+ assert.match(css,/@media\(prefers-reduced-motion:reduce\),\(update:slow\)\{\s*\.hldPhotoCrossfade \.hldPhotoCurrent\{transition:none!important\}/);
+ assert.doesNotMatch(css,/\.hldPhotoCrossfade \.hldPhotoCurrent\{transition:none!important;opacity:1\}/);
+});
