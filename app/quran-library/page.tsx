@@ -25,11 +25,11 @@ export default function QuranMagazine(){
  const announce=(message:string)=>{setVerseNotice(message);if(noticeTimer.current)clearTimeout(noticeTimer.current);noticeTimer.current=setTimeout(()=>setVerseNotice(""),2300)};
  useEffect(()=>()=>{if(noticeTimer.current)clearTimeout(noticeTimer.current)},[]);
  const stopPlayback=()=>{audioAttempt.current++;audioKey.current=null;const audio=audioRef.current;if(audio){audio.pause();audio.removeAttribute("src");audio.load()}setPlayingVerse(null);setAudioPaused(false)};
- useEffect(()=>{return()=>{audioAttempt.current++;audioKey.current=null;const audio=audioRef.current;if(audio){audio.pause();audio.removeAttribute("src");audio.load()}}},[selected]);
+ useEffect(()=>{const audio=audioRef.current;return()=>{audioAttempt.current++;audioKey.current=null;if(audio){audio.pause();audio.removeAttribute("src");audio.load()}}},[selected]);
  useEffect(()=>{setPlayingVerse(null);setAudioPaused(false);setShowScrollProgress(false);if(progressHideTimer.current)clearTimeout(progressHideTimer.current)},[selected]);
  const playVerse=(verse:Verse)=>{
   const audio=audioRef.current;if(!audio)return;
-  if(audioKey.current===verse.verse_key&&!audio.paused){audio.pause();setAudioPaused(true);return}
+  if(audioKey.current===verse.verse_key&&!audio.paused){audioAttempt.current++;audio.pause();setAudioPaused(true);return}
   const [surah,ayah]=verse.verse_key.split(":").map(Number);
   if(!Number.isInteger(surah)||surah<1||surah>114||!Number.isInteger(ayah)||ayah<1||ayah>286)return;
   const attempt=++audioAttempt.current;
@@ -60,9 +60,12 @@ export default function QuranMagazine(){
  const [visited,setVisited]=useState<string[]>([]);
  const [readingEvents,setReadingEvents]=useState<{verse_key:string;read_on:string}[]>([]);
  const [readingUser,setReadingUser]=useState<string|null>(null);
- const bookmarkKey="1muslim:quran-bookmarks:"+(readingUser||"device");
- useEffect(()=>{let saved:string[]=[];try{const value=JSON.parse(localStorage.getItem(bookmarkKey)||"[]");if(Array.isArray(value))saved=value.filter((v:unknown):v is string=>typeof v==="string"&&/^\d{1,3}:\d{1,3}$/.test(v))}catch{}setBookmarks(saved);setBookmarkScope(bookmarkKey)},[bookmarkKey]);
+ const [bookmarkIdentity,setBookmarkIdentity]=useState<string|null>(null);
+ useEffect(()=>{const db=createClient();const {data:{subscription}}=db.auth.onAuthStateChange((_event,session)=>setBookmarkIdentity(session?.user.id||"device"));return()=>subscription.unsubscribe()},[]);
+ const bookmarkKey=bookmarkIdentity?"1muslim:quran-bookmarks:"+bookmarkIdentity:"";
+ useEffect(()=>{let saved:string[]=[];try{const value=JSON.parse((bookmarkKey&&localStorage.getItem(bookmarkKey))||"[]");if(Array.isArray(value))saved=value.filter((v:unknown):v is string=>typeof v==="string"&&/^\d{1,3}:\d{1,3}$/.test(v))}catch{}setBookmarks(saved);setBookmarkScope(bookmarkKey)},[bookmarkKey]);
  const toggleBookmark=(verse:Verse)=>{
+  if(!bookmarkKey){announce("Bookmarks are loading. Tap again shortly.");return}
   const key=verse.verse_key;const current=bookmarkScope===bookmarkKey?bookmarks:[];
   const saved=current.includes(key),next=saved?current.filter(v=>v!==key):[...current,key];
   try{localStorage.setItem(bookmarkKey,JSON.stringify(next));if(!saved){localStorage.setItem("1muslim:quran-magazine-last",key);setLastVerse(key)}setBookmarks(next);setBookmarkScope(bookmarkKey);announce(saved?"Bookmark removed":"Verse "+key+" bookmarked")}catch{announce("Bookmark could not be saved on this device.")}
@@ -262,7 +265,7 @@ export default function QuranMagazine(){
   <nav className="qm-site-footer-links" aria-label="Footer navigation"><Link href="/qibla/studio">EDITORIAL STUDIO</Link><Link href="/qibla/command">COMMAND CENTER</Link><Link href="/qibla/newsroom/apply">CONTRIBUTE</Link><Link href="/">1MUSLIM HOME</Link><Link href="/terms">TERMS &amp; CONDITIONS</Link><Link href="/privacy">PRIVACY POLICY</Link><Link href="/data-policy">DATA POLICY</Link></nav>
   <div className="qm-site-footer-copy">© 2026 1Muslim. All rights reserved.</div>
  </footer>}
- <audio ref={audioRef} preload="none" onEnded={continueRecitation} onPlay={()=>setAudioPaused(false)} onError={()=>{if(audioKey.current){audioKey.current=null;setAudioPaused(true);announce("Recitation unavailable. Tap to retry.")}}}/>
+ <audio ref={audioRef} preload="none" onEnded={continueRecitation} onPlay={()=>setAudioPaused(false)} onPause={()=>{if(audioKey.current)setAudioPaused(true)}} onError={()=>{if(audioKey.current){audioKey.current=null;setAudioPaused(true);announce("Recitation unavailable. Tap to retry.")}}}/>
  {verseNotice&&<div className="qm-verse-notice" role="status">{verseNotice}</div>}
  <QuranRecitationStudio chapters={chapters} initialChapter={selected||1}/>
  </main>;
