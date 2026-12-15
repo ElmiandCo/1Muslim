@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {atlasPolicy,atlasSubmitBody,atlasQuoteAllowed,atlasAccepted,atlasStatus,probeAtlas,startAtlasPilot,pollAtlasPilot} from '../lib/server/stories-pilot-atlas.mjs';
+import {atlasPolicy,atlasSubmitBody,atlasQuoteAllowed,atlasAccepted,atlasStatus,atlasBalanceVerified,probeAtlas,startAtlasPilot,pollAtlasPilot} from '../lib/server/stories-pilot-atlas.mjs';
 const MODEL="alibaba/wan-2.7/reference-to-video";
 const policy={"provider":"atlascloud","providerApproved":true,"enabled":true,"syntheticOnly":true,"referenceConsent":true,"temporaryProviderMediaConsent":true,"pilotSpendApproved":true,"tariffCentsPerSecond":10,"maxAuthorizedCents":500};
 const options={"model":"alibaba/wan-v2.7-r2v","prompt":"character1 walking","duration":7};
@@ -31,7 +31,7 @@ test('polling binds owner, revision, operation and model; completion is ingestio
  assert.equal(atlasStatus({...job,cancelled:true},ctx,result('processing')).kind,'unknown');
 });
 test('read-only auth probe never exposes body and uses fixed origin',async()=>{
- const calls=[];const fetchImpl=async(u,o)=>{calls.push([u,o]);return {ok:true,json(){throw Error('do not read')}}};
+ const calls=[];const fetchImpl=async(u,o)=>{calls.push([u,o]);return {ok:true,json:async()=>({object:'balance',scope:'account',account:{id:'acc_fixture'},available:{currency:'usd',value:'0.000000'}})}};
  assert.deepEqual(await probeAtlas({key:'apikey-fixture',fetchImpl}),{kind:'authenticated'});
  assert.equal(calls[0][0],'https://api.atlascloud.ai/public/v1/balance');
  assert.equal(calls[0][1].method,'GET');assert.equal(calls[0][1].redirect,'error');
@@ -71,4 +71,18 @@ test('effective quote is bounded by both per-shot tariff and authorized cap; est
  assert.equal(atlasQuoteAllowed(q(.7,{estimated:null}),7,policy),false);
  assert.equal(atlasQuoteAllowed(q(.7),7,{...policy,maxAuthorizedCents:69}),false);
  assert.equal(atlasQuoteAllowed({code:400,data:{price:0}},7,policy),false);
+});
+
+test('documented submission and polling envelopes preserve operation binding without inventing missing metadata',()=>{
+ for(const code of [0,200]){assert.equal(atlasAccepted({code,data:{id:'pred1',status:'processing'}}),'pred1');assert.equal(atlasAccepted({code,data:{id:'pred1',status:'processing',model:'other'}}),null);}
+ assert.equal(atlasAccepted({code:400,data:{id:'pred1',status:'processing'}}),null);
+ assert.equal(atlasAccepted({code:200,data:{id:'../escape',status:'processing'}}),null);
+ for(const code of [undefined,0,200]){const envelope=code===undefined?{}:{code};const data={id:'pred1',status:'completed',outputs:['https://storage.atlascloud.ai/outputs/clip.mp4']};assert.equal(atlasStatus(job,ctx,{...envelope,data}).kind,'ingest');assert.equal(atlasStatus(job,ctx,{...envelope,data:{...data,model:'wrong'}}).kind,'unknown');assert.equal(atlasStatus(job,ctx,{...envelope,data:{...data,id:'wrong'}}).kind,'unknown');assert.equal(atlasStatus(job,ctx,{...envelope,data:{...data,status:'succeeded'}}).kind,'ingest');assert.equal(atlasStatus(job,ctx,{...envelope,data:{...data,outputs:[]}}).kind,'unknown');}
+ assert.equal(atlasStatus(job,ctx,{code:400,data:{id:'pred1',status:'processing'}}).kind,'unknown');
+});
+test('auth probe requires documented balance response, not arbitrary HTTP 200',async()=>{
+ const balance={object:'balance',scope:'account',account:{id:'acc_fixture'},available:{currency:'usd',value:'0.000000'}};
+ assert.equal(atlasBalanceVerified(balance),true);
+ for(const bad of [{},{...balance,object:'error'},{...balance,available:{currency:'usd',value:'NaN'}},{...balance,scope:'other'}])assert.equal(!!atlasBalanceVerified(bad),false);
+ assert.deepEqual(await probeAtlas({key:'apikey-fixture',fetchImpl:async()=>({ok:true,json:async()=>({message:'unexpected'})})}),{kind:'unavailable'});
 });
