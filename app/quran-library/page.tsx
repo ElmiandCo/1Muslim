@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useMemo,useRef,useState,type CSSProperties} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState,type CSSProperties} from "react";
 import Link from "next/link";
 import "./quran-magazine.css";
 import {loadQuranChapter} from "../lib/quran-verses";
@@ -13,6 +13,45 @@ export default function QuranMagazine(){
  const [chapters,setChapters]=useState<Chapter[]>([]),[search,setSearch]=useState(""),[tab,setTab]=useState<"compiled"|"revealed"|"tafsir">("compiled");
  const [selected,setSelected]=useState<number|null>(null),[verses,setVerses]=useState<Verse[]>([]),[loading,setLoading]=useState(false);
  const [renderLimit,setRenderLimit]=useState(45);
+ const [bookmarks,setBookmarks]=useState<string[]>([]);
+ const [bookmarkScope,setBookmarkScope]=useState("");
+ const [verseNotice,setVerseNotice]=useState("");
+ const [playingVerse,setPlayingVerse]=useState<string|null>(null);
+ const [audioPaused,setAudioPaused]=useState(false);
+ const audioRef=useRef<HTMLAudioElement|null>(null);
+ const audioKey=useRef<string|null>(null);
+ const audioAttempt=useRef(0);
+ const noticeTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+ const announce=(message:string)=>{setVerseNotice(message);if(noticeTimer.current)clearTimeout(noticeTimer.current);noticeTimer.current=setTimeout(()=>setVerseNotice(""),2300)};
+ useEffect(()=>()=>{if(noticeTimer.current)clearTimeout(noticeTimer.current)},[]);
+ const stopPlayback=useCallback(()=>{audioAttempt.current++;audioKey.current=null;const audio=audioRef.current;if(audio){audio.pause();audio.removeAttribute("src");audio.load()}setPlayingVerse(null);setAudioPaused(false)},[]);
+ useEffect(()=>{window.addEventListener("1muslim:quran-recitation-studio",stopPlayback);return()=>window.removeEventListener("1muslim:quran-recitation-studio",stopPlayback)},[stopPlayback]);
+ useEffect(()=>{const audio=audioRef.current;return()=>{audioAttempt.current++;audioKey.current=null;if(audio){audio.pause();audio.removeAttribute("src");audio.load()}}},[selected]);
+ useEffect(()=>{setPlayingVerse(null);setAudioPaused(false);setShowScrollProgress(false);if(progressHideTimer.current)clearTimeout(progressHideTimer.current)},[selected]);
+ const playVerse=(verse:Verse)=>{
+  const audio=audioRef.current;if(!audio)return;
+  if(audioKey.current===verse.verse_key&&!audio.paused){audioAttempt.current++;audio.pause();setAudioPaused(true);return}
+  const [surah,ayah]=verse.verse_key.split(":").map(Number);
+  if(!Number.isInteger(surah)||surah<1||surah>114||!Number.isInteger(ayah)||ayah<1||ayah>286)return;
+  const attempt=++audioAttempt.current;
+  if(audioKey.current!==verse.verse_key){
+   audioKey.current=verse.verse_key;
+   audio.src="https://everyayah.com/data/Alafasy_128kbps/"+String(surah).padStart(3,"0")+String(ayah).padStart(3,"0")+".mp3";
+  }
+  setPlayingVerse(verse.verse_key);setAudioPaused(false);
+  void audio.play().catch(()=>{if(attempt===audioAttempt.current){setAudioPaused(true);announce("Recitation could not play. Tap to try again.")}});
+ };
+ const continueRecitation=()=>{
+  const index=verses.findIndex(v=>v.verse_key===audioKey.current);
+  if(index<0||index+1>=verses.length){stopPlayback();return}
+  const next=verses[index+1];setRenderLimit(n=>Math.max(n,Math.min(verses.length,index+13)));playVerse(next);
+ };
+ const copyVerse=async(verse:Verse)=>{
+  const text=verse.verse_key+"\n"+verse.arabic+(verse.english?"\n"+verse.english:"");
+  try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);announce("Verse "+verse.verse_key+" copied");return}}catch{}
+  const field=document.createElement("textarea");field.value=text;field.readOnly=true;field.style.cssText="position:fixed;top:0;left:0;opacity:0;pointer-events:none";document.body.appendChild(field);
+  try{field.focus({preventScroll:true});field.select();field.setSelectionRange(0,text.length);if(!document.execCommand("copy"))throw Error("Copy failed");announce("Verse "+verse.verse_key+" copied")}catch{announce("Copy unavailable. Select the verse text to copy.")}finally{field.remove()}
+ };
  const [readerTheme,setReaderTheme]=useState<"day"|"night">("night");
  const [showScrollProgress,setShowScrollProgress]=useState(false);
  const progressHideTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
@@ -22,6 +61,16 @@ export default function QuranMagazine(){
  const [visited,setVisited]=useState<string[]>([]);
  const [readingEvents,setReadingEvents]=useState<{verse_key:string;read_on:string}[]>([]);
  const [readingUser,setReadingUser]=useState<string|null>(null);
+ const [bookmarkIdentity,setBookmarkIdentity]=useState<string|null>(null);
+ useEffect(()=>{const db=createClient();const {data:{subscription}}=db.auth.onAuthStateChange((_event,session)=>setBookmarkIdentity(session?.user.id||"device"));return()=>subscription.unsubscribe()},[]);
+ const bookmarkKey=bookmarkIdentity?"1muslim:quran-bookmarks:"+bookmarkIdentity:"";
+ useEffect(()=>{let saved:string[]=[];try{const value=JSON.parse((bookmarkKey&&localStorage.getItem(bookmarkKey))||"[]");if(Array.isArray(value))saved=value.filter((v:unknown):v is string=>typeof v==="string"&&/^\d{1,3}:\d{1,3}$/.test(v))}catch{}setBookmarks(saved);setBookmarkScope(bookmarkKey)},[bookmarkKey]);
+ const toggleBookmark=(verse:Verse)=>{
+  if(!bookmarkKey||bookmarkScope!==bookmarkKey){announce("Bookmarks are loading. Tap again shortly.");return}
+  const key=verse.verse_key;const current=bookmarkScope===bookmarkKey?bookmarks:[];
+  const saved=current.includes(key),next=saved?current.filter(v=>v!==key):[...current,key];
+  try{localStorage.setItem(bookmarkKey,JSON.stringify(next));setBookmarks(next);setBookmarkScope(bookmarkKey);announce(saved?"Bookmark removed":"Verse "+key+" bookmarked")}catch{announce("Bookmark could not be saved on this device.")}
+ };
  const [activityStatus,setActivityStatus]=useState("");
  const todayKey=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
  const [resetScope,setResetScope]=useState<"history"|"progress"|"both">("both");
@@ -64,10 +113,10 @@ export default function QuranMagazine(){
  useEffect(()=>{if(selected===null||!verses.length)return;const root=reader.current;if(!root)return;const observer=new IntersectionObserver(entries=>{const already=new Set<string>();const newly=entries.filter(e=>e.isIntersecting&&e.intersectionRatio>=.55).map(e=>e.target.getAttribute("data-verse")).filter((v):v is string=>!!v&&!already.has(v)&&!!already.add(v));if(!newly.length)return;logReading(newly);setVisited(previous=>{const combined=[...new Set([...previous,...newly])];if(combined.length===previous.length)return previous;try{localStorage.setItem("1muslim:quran-library-visited",JSON.stringify(combined))}catch{}return combined})},{root,threshold:[.55]});root.querySelectorAll("[data-verse]").forEach(node=>observer.observe(node));return()=>observer.disconnect()},[selected,verses,readingUser,renderLimit]);
  const chapterListRef=useRef<HTMLDivElement|null>(null);
  const browseAtRef=useRef<HTMLSpanElement|null>(null);
- const [lastVerse,setLastVerse]=useState(""),[englishFirst,setEnglishFirst]=useState(false),[showEnglish,setShowEnglish]=useState(true),[floating,setFloating]=useState(false);
+ const lastVerse=bookmarkKey&&bookmarkScope===bookmarkKey?bookmarks[bookmarks.length-1]||"":"";
+ const [englishFirst,setEnglishFirst]=useState(false),[showEnglish,setShowEnglish]=useState(true),[floating,setFloating]=useState(false);
  const reader=useRef<HTMLDivElement>(null),settle=useRef<ReturnType<typeof setTimeout>|null>(null),land=useRef<ReturnType<typeof setTimeout>|null>(null);
  const pendingLegacyVerse=useRef<string|null>(null);
- useEffect(()=>{try{setLastVerse(localStorage.getItem("1muslim:quran-magazine-last")||"")}catch{}},[]);
  useEffect(()=>{let alive=true;fetch(API+"/chapters?language=en").then(r=>r.json()).then(d=>{if(alive)setChapters(d.chapters||[])}).catch(()=>{});return()=>{alive=false}},[]);
  useEffect(()=>{
   if(selected!==null)return;
@@ -123,7 +172,7 @@ export default function QuranMagazine(){
  const open=(id:number,verse?:number)=>{
   setRenderLimit(verse?Math.max(45,verse+12):45);
   pendingLegacyVerse.current=verse?id+":"+verse:null;
-  setSelected(id);setFloating(false);
+  stopPlayback();setSelected(id);setFloating(false);
   try{localStorage.setItem("1muslim:quran-magazine-chapter",String(id))}catch{}
   window.scrollTo({top:0,behavior:"instant"});
  };
@@ -158,11 +207,11 @@ export default function QuranMagazine(){
  const textZoom=useQuranTextZoom();
  const swipeStart=useRef<{x:number;y:number;time:number}|null>(null);
  const onReaderTouchStart=(e:React.TouchEvent)=>{if(e.touches.length!==1){swipeStart.current=null;return}const t=e.touches[0];swipeStart.current={x:t.clientX,y:t.clientY,time:Date.now()}};
- const onReaderTouchEnd=(e:React.TouchEvent)=>{const start=swipeStart.current;swipeStart.current=null;if(!start||e.changedTouches.length!==1)return;const t=e.changedTouches[0],dx=t.clientX-start.x,dy=t.clientY-start.y;if(dx>90&&Math.abs(dx)>Math.abs(dy)*1.5&&Date.now()-start.time<900){setSelected(null);setFloating(false);window.scrollTo({top:0,behavior:"smooth"})}};
+ const onReaderTouchEnd=(e:React.TouchEvent)=>{const start=swipeStart.current;swipeStart.current=null;if(!start||e.changedTouches.length!==1)return;const t=e.changedTouches[0],dx=t.clientX-start.x,dy=t.clientY-start.y;if(dx>90&&Math.abs(dx)>Math.abs(dy)*1.5&&Date.now()-start.time<900){stopPlayback();setSelected(null);setFloating(false);window.scrollTo({top:0,behavior:"smooth"})}};
  const chapter=chapters.find(c=>c.id===selected);
  const ordered=useMemo(()=>{const s=search.trim().toLowerCase();const verseQuery=s.match(/^(\d{1,3}):(\d{1,3})$/);let list=chapters.filter(c=>!s||(verseQuery?c.id===Number(verseQuery[1]):false)||String(c.id)===s||c.name_simple.toLowerCase().includes(s)||c.name_arabic.includes(s)||(c.translated_name?.name||"").toLowerCase().includes(s));if(tab==="revealed")list=[...list].sort((a,b)=>(a.revelation_order||a.id)-(b.revelation_order||b.id));return list},[chapters,search,tab]);
- const onScroll=()=>{setShowScrollProgress(true);if(progressHideTimer.current)clearTimeout(progressHideTimer.current);progressHideTimer.current=setTimeout(()=>setShowScrollProgress(false),1000);const el=reader.current;if(el&&el.scrollHeight-el.scrollTop-el.clientHeight<Math.max(1100,el.clientHeight*1.5))setRenderLimit(n=>Math.min(verses.length,n+45));setFloating(false);if(settle.current)clearTimeout(settle.current);if(land.current)clearTimeout(land.current);settle.current=setTimeout(()=>{setFloating(true)},1500)};
- useEffect(()=>{if(selected===null)return;const el=reader.current;if(!el)return;const t=setTimeout(()=>setFloating(true),1500);return()=>{clearTimeout(t);if(settle.current)clearTimeout(settle.current);if(land.current)clearTimeout(land.current)}},[selected,verses.length]);
+ const onScroll=()=>{setShowScrollProgress(true);if(progressHideTimer.current)clearTimeout(progressHideTimer.current);progressHideTimer.current=setTimeout(()=>setShowScrollProgress(false),1000);const el=reader.current;if(el&&el.scrollHeight-el.scrollTop-el.clientHeight<Math.max(1100,el.clientHeight*1.5))setRenderLimit(n=>Math.min(verses.length,n+45));setFloating(false);if(settle.current)clearTimeout(settle.current);if(land.current)clearTimeout(land.current);settle.current=setTimeout(()=>{setFloating(true)},100)};
+ useEffect(()=>{if(selected===null)return;const el=reader.current;if(!el)return;const t=setTimeout(()=>setFloating(true),100);return()=>{clearTimeout(t);if(settle.current)clearTimeout(settle.current);if(land.current)clearTimeout(land.current)}},[selected,verses.length]);
  return <main className={"qm-page "+(readerTheme==="day"?"qm-day":"qm-night")}><header className="qm-top"><Link href="/" aria-label="Home">← 1Muslim</Link><span>QUR’AN</span><Link href="/elm-tent">Arabic lessons ↗</Link></header>
  {selected===null?<><section className="qm-hero"><div className="qm-hero-eyebrow">1MUSLIM <span aria-hidden="true">✦</span> QUR’AN LIBRARY</div><div className="qm-bismillah" lang="ar" dir="rtl">بِسْمِ <strong className="qm-allah">اللَّهِ</strong> الرَّحْمَٰنِ الرَّحِيمِ</div><h1>THE QUR’AN</h1><p>Words of <strong className="qm-hero-allah-en">Allah</strong> · 114 surahs · A lifetime of reflection</p><label className="qm-search"><span>⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search chapters or verse references (e.g. 2:255)" aria-label="Search the Qur’an" onKeyDown={e=>{if(e.key==="Enter"){const match=search.trim().match(/^(\d{1,3}):(\d{1,3})$/);if(match){const id=Number(match[1]);if(id>=1&&id<=114)open(id,Number(match[2]))}}}}/></label><div className="qmRecitalHomeLinks" role="group" aria-label="Recitation actions">
   <button type="button" onClick={()=>window.dispatchEvent(new CustomEvent("1muslim:quran-recitation-studio",{detail:{chapter:Math.max(1,Number(lastVerse?.split(":")[0])||1)}}))} aria-label="Open audio and Live recitation options"><span aria-hidden="true">◉</span> Record a recitation</button>
@@ -189,7 +238,7 @@ export default function QuranMagazine(){
  <nav className="qm-tabs" aria-label="Qur’an order"><button className={tab==="compiled"?"active":""} onClick={()=>setTab("compiled")}>Compiled</button><button className={tab==="revealed"?"active":""} onClick={()=>setTab("revealed")}>Revealed</button><button className={tab==="tafsir"?"active":""} onClick={()=>setTab("tafsir")}>Tafsir</button></nav>
  <div className="qm-section"><div className="qm-heading"><div className="qm-heading-label"><span>{tab==="revealed"?"REVELATION ORDER":tab==="tafsir"?"EXPLORE TAFSIR":"THE 114 CHAPTERS"}</span><small ref={browseAtRef} aria-live="off">{ordered.length} SURAHS</small></div><label className="qm-jump"><span>JUMP TO</span><select aria-label="Jump to a Surah" defaultValue="" onChange={e=>{const id=Number(e.currentTarget.value);if(id>=1&&id<=114){document.getElementById("qm-surah-"+id)?.scrollIntoView({behavior:"auto",block:"center"});e.currentTarget.value=""}}}><option value="">Surah ↗</option>{ordered.map(c=><option key={c.id} value={c.id}>{c.id}. {c.name_simple}</option>)}</select></label></div>
  <div className="qm-list" ref={chapterListRef}>{ordered.map(c=><button id={"qm-surah-"+c.id} data-chapter={c.id} className="qm-chapter" key={c.id} onClick={()=>open(c.id,c.id===Number(lastVerse.split(":")[0])?Number(lastVerse.split(":")[1]):undefined)}>{c.id===Number(lastVerse.split(":")[0])&&<span className="qm-last-read-dot" title="Last read chapter" aria-label="Last read chapter"/>}<span className="qm-number"><span>{c.id}</span></span><span className="qm-name"><strong>{c.name_simple}</strong><small>{c.translated_name?.name||"Surah"}</small></span><span className="qm-arabic"><strong lang="ar">{c.name_arabic}</strong><small>{c.verses_count} Ayahs</small></span><span className={"qm-arrow"+((chapterVisitCounts.get(c.id)||0)>=c.verses_count?" qm-arrow-complete":"")} aria-label={(chapterVisitCounts.get(c.id)||0)>=c.verses_count?"Chapter completed":"Open chapter"}>↗</span></button>)}</div></div></>:
- <><div className="qm-readerbar"><button onClick={()=>{setSelected(null);setFloating(false)}}>← Chapters</button><strong>{chapter?.name_simple||"Surah "+selected}</strong>{showEnglish&&<button onClick={()=>setEnglishFirst(v=>!v)} title="Choose which language appears first" aria-label={englishFirst?"English first, switch to Arabic first":"Arabic first, switch to English first"} aria-pressed={englishFirst}>{englishFirst?"EN / ARB":"ARB / EN"}</button>}<button onClick={()=>setShowEnglish(v=>!v)}>{showEnglish?"EN On":"EN Off"}</button><button type="button" onClick={toggleReaderTheme} aria-label={readerTheme==="day"?"Switch to night mode":"Switch to day mode"} aria-pressed={readerTheme==="day"}>{readerTheme==="day"?"☾ Night":"☀ Day"}</button>
+ <><div className="qm-readerbar"><button onClick={()=>{stopPlayback();setSelected(null);setFloating(false)}}>← Chapters</button><strong>{chapter?.name_simple||"Surah "+selected}</strong>{showEnglish&&<button onClick={()=>setEnglishFirst(v=>!v)} title="Choose which language appears first" aria-label={englishFirst?"English first, switch to Arabic first":"Arabic first, switch to English first"} aria-pressed={englishFirst}>{englishFirst?"EN / ARB":"ARB / EN"}</button>}<button onClick={()=>setShowEnglish(v=>!v)}>{showEnglish?"EN On":"EN Off"}</button><button type="button" onClick={toggleReaderTheme} aria-label={readerTheme==="day"?"Switch to night mode":"Switch to day mode"} aria-pressed={readerTheme==="day"}>{readerTheme==="day"?"☾ Night":"☀ Day"}</button>
 <button type="button" className="qmReciteLaunch" title="Record a surah or recite Live" aria-label="Record a surah or recite Live" onClick={()=>window.dispatchEvent(new CustomEvent("1muslim:quran-recitation-studio",{detail:{chapter:selected||1}}))}>
   <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg><span>Recite</span></button></div>
  <div className={"qm-progress qm-progress-chapter qm-scroll-progress"+(showScrollProgress?" qm-scroll-progress-visible":"")} aria-hidden={!showScrollProgress}><div className="qm-progress-label"><span>{chapter?.name_simple||"Surah"} · {visited.filter(key=>key.startsWith(selected+":")).length}/{chapter?.verses_count||verses.length} verses visited</span><strong>{Math.round(visited.filter(key=>key.startsWith(selected+":")).length/(chapter?.verses_count||verses.length||1)*100)}%</strong></div><div className="qm-progress-track"><span style={{width:(visited.filter(key=>key.startsWith(selected+":")).length/(chapter?.verses_count||verses.length||1)*100)+"%"}}/></div><div className="qm-progress-label qm-progress-sub"><span>Entire Qur’an · {visited.length.toLocaleString()}/6,236 verses visited</span><strong>{Math.round(visited.length/6236*100)}%</strong></div><div className="qm-progress-track"><span style={{width:(visited.length/6236*100)+"%"}}/></div></div>
@@ -205,7 +254,7 @@ export default function QuranMagazine(){
    onChange={event=>textZoom.commitZoom(Number(event.currentTarget.value))}/>
   <span aria-hidden="true">{textZoom.zoom}%</span>
  </div><div lang="ar" dir="rtl" className="qm-bismillah">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div></div>
- {loading?<p className="qm-status">Loading the Qur’an…</p>:verses.length===0?<p className="qm-status">This chapter is temporarily unavailable. Please try again.</p>:verses.slice(0,renderLimit).map(v=><article className={"qm-verse"+(floating?" is-floating":"")} key={v.verse_key} data-verse={v.verse_key} id={"ayah-"+v.verse_key.replace(":","-")}><div className="qm-verse-tools"><span>{v.verse_key}</span><button onClick={()=>{try{localStorage.setItem("1muslim:quran-magazine-last",v.verse_key);setLastVerse(v.verse_key)}catch{}}} aria-label={"Bookmark verse "+v.verse_key}>☆</button><button onClick={()=>navigator.clipboard?.writeText(v.arabic+"\n"+(v.english||""))} aria-label={"Copy verse "+v.verse_key}>⧉</button></div><div className={"qm-verse-content"+(englishFirst?" english-first":"")}><p className="qm-verse-arabic" dir="rtl" lang="ar">{v.arabic}</p>{showEnglish&&v.english&&<p className="qm-verse-english">{v.english}</p>}</div></article>)}
+ {loading?<p className="qm-status">Loading the Qur’an…</p>:verses.length===0?<p className="qm-status">This chapter is temporarily unavailable. Please try again.</p>:verses.slice(0,renderLimit).map(v=><article className={"qm-verse"+(floating?" is-floating":"")} key={v.verse_key} data-verse={v.verse_key} id={"ayah-"+v.verse_key.replace(":","-")}><div className="qm-verse-tools"><span>{v.verse_key}</span><button type="button" className="qm-verse-play" onClick={()=>playVerse(v)} aria-label={(playingVerse===v.verse_key&&!audioPaused?"Pause":"Play")+" verse "+v.verse_key} aria-pressed={playingVerse===v.verse_key&&!audioPaused}><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">{playingVerse===v.verse_key&&!audioPaused?<><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></>:<path d="M7 4.8v14.4a.8.8 0 0 0 1.2.7l11-7.2a.8.8 0 0 0 0-1.4l-11-7.2a.8.8 0 0 0-1.2.7z"/>}</svg></button><button type="button" className="qm-verse-bookmark" onClick={()=>toggleBookmark(v)} aria-label={(bookmarkScope===bookmarkKey&&bookmarks.includes(v.verse_key)?"Remove bookmark for verse ":"Bookmark verse ")+v.verse_key} aria-pressed={bookmarkScope===bookmarkKey&&bookmarks.includes(v.verse_key)}>{bookmarkScope===bookmarkKey&&bookmarks.includes(v.verse_key)?"★":"☆"}</button><button type="button" onClick={()=>void copyVerse(v)} aria-label={"Copy verse "+v.verse_key}>⧉</button></div><div className={"qm-verse-content"+(englishFirst?" english-first":"")}><p className="qm-verse-arabic" dir="rtl" lang="ar">{v.arabic}</p>{showEnglish&&v.english&&<p className="qm-verse-english">{v.english}</p>}</div></article>)}
  <footer className="qm-site-footer" aria-label="1Quran footer">
   <div className="qm-site-footer-title">1MUSLIM <span aria-hidden="true">✦</span> 1QURAN</div>
   <nav className="qm-site-footer-links" aria-label="Footer navigation"><Link href="/qibla/studio">EDITORIAL STUDIO</Link><Link href="/qibla/command">COMMAND CENTER</Link><Link href="/qibla/newsroom/apply">CONTRIBUTE</Link><Link href="/">1MUSLIM HOME</Link><Link href="/terms">TERMS &amp; CONDITIONS</Link><Link href="/privacy">PRIVACY POLICY</Link><Link href="/data-policy">DATA POLICY</Link></nav>
@@ -217,6 +266,8 @@ export default function QuranMagazine(){
   <nav className="qm-site-footer-links" aria-label="Footer navigation"><Link href="/qibla/studio">EDITORIAL STUDIO</Link><Link href="/qibla/command">COMMAND CENTER</Link><Link href="/qibla/newsroom/apply">CONTRIBUTE</Link><Link href="/">1MUSLIM HOME</Link><Link href="/terms">TERMS &amp; CONDITIONS</Link><Link href="/privacy">PRIVACY POLICY</Link><Link href="/data-policy">DATA POLICY</Link></nav>
   <div className="qm-site-footer-copy">© 2026 1Muslim. All rights reserved.</div>
  </footer>}
+ <audio ref={audioRef} preload="none" onEnded={continueRecitation} onPlay={()=>setAudioPaused(false)} onPause={()=>{if(audioKey.current)setAudioPaused(true)}} onError={()=>{if(audioKey.current){audioKey.current=null;setAudioPaused(true);announce("Recitation unavailable. Tap to retry.")}}}/>
+ {verseNotice&&<div className="qm-verse-notice" role="status">{verseNotice}</div>}
  <QuranRecitationStudio chapters={chapters} initialChapter={selected||1}/>
  </main>;
 }

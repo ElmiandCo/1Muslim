@@ -18,7 +18,7 @@ type Profile={display_name:string|null;gender:string|null;avatar_gender:string|n
 type Message=HudHudMessage;
 const welcome:Message={id:0,role:"hudhud",text:"Assalamu alaikum! I'm HudHud. Ask me how to use 1Muslim, change your profile photo, find your Ashab, or share a verse."};
 // The legacy draggable launcher (gold tail) is separate from Search Home's intelligent HudHud.
-const LEGACY_ORB_HIDDEN_ROUTES=["/stories","/deepwatch","/deep-watch","/pulse","/messages","/messenger","/posts","/ummah","/community","/profile","/qibla","/newsletter","/newsletters","/1qibla"] as const;
+const LEGACY_ORB_HIDDEN_ROUTES=["/quran-library","/quran-studio","/elm-tent/quran","/stories","/deepwatch","/deep-watch","/pulse","/messages","/messenger","/posts","/ummah","/community","/profile","/qibla","/newsletter","/newsletters","/1qibla"] as const;
 export default function HudHudChatLauncher(){
  const route=usePathname();
  const pathname=route==="/" ? "/search" : route;
