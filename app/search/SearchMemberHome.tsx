@@ -838,11 +838,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    const [lib,portraits]=await Promise.all([fetch("/api/hudhud/stories-library",opts),fetch("/api/hudhud/stories-portraits",opts)]);
    if(controller.signal.aborted)return;
    if(!lib.ok)throw Error("Private character library is temporarily unavailable.");
-   const data=parseLibrary(await lib.json());if(!data)throw Error("Private character library is temporarily unavailable.");
+   const data=parseLibrary(await lib.json());if(controller.signal.aborted)return;if(!data)throw Error("Private character library is temporarily unavailable.");
    const matched=matchStoriesCharacter(data.characters,command.name);
    if(matched.kind!=="found"){setStoriesNotice(matched.kind==="ambiguous"?"Several characters have that name. Select the intended one in Stories.":"That character is not in your saved library.");return}
    const character=matched.character;
-   const versions=portraits.ok?readPortraitVersions((await portraits.json()).portraits):{};
+   const versions:Record<string,string>=portraits.ok?readPortraitVersions((await portraits.json()).portraits):{};
    const version=Object.hasOwn(versions,character.id)?versions[character.id]:null;
    if(controller.signal.aborted)return;
    setStoriesSelection({character,mode:command.kind,portraitUrl:version?"/api/hudhud/stories-portraits?"+new URLSearchParams({character:character.id,version}):null});
