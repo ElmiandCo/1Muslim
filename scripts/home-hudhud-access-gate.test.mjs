@@ -14,7 +14,11 @@ test("Search Home mounts beneath the cinematic welcome rather than a separate ac
  const entry=read("app/search/HomeIntroBoundary.tsx");
  assert.match(entry,/className="hhEntryHome" inert=\{open\|\|undefined\}>\{children\}/);
  assert.match(entry,/hhEntryPhoto/);assert.match(entry,/hhEntryIris/);assert.doesNotMatch(entry,/hhEntryVerse|hhEntryPay/);
- assert.match(entry,/data-state=\{exiting\?"exiting":"ready"\}/);
+ // While the commercial hands off to Home, the overlay remains mounted in a distinct home state.
+ assert.match(entry,/\(open\|\|promoHandoff\)&&portalTarget&&createPortal/);
+ assert.match(entry,/data-state=\{!open\?"home":exiting\?"exiting":"ready"\}/);
+ const promoCss=read("app/search/hudhud-entry-promo-dock.css");
+ assert.match(promoCss,/\.hhEntryOverlay\[data-state=home\]\{[^}]*pointer-events:none/);
  assert.doesNotMatch(entry,/createHudHudAiVoicePlayer|SpeechRecognition/);
 });
 

@@ -1,16 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {ENTRY_TOPICS,ENTRY_ORBIT_STEP,entrySpinStep,entryOrbitDelta,entryOrbitPoint,ENTRY_KAABA_WALLPAPER} from "../app/lib/hudhud-entry-launch.ts";
+import {ENTRY_TOPICS,ENTRY_ORBIT_TOPICS,ENTRY_ORBIT_STEP,entrySpinStep,entryOrbitDelta,entryOrbitPoint,ENTRY_KAABA_WALLPAPER} from "../app/lib/hudhud-entry-launch.ts";
 import {SHOP_HOME_CATEGORIES,SHOP_HOME_FEATURED} from "../app/lib/hudhud-shop-home.ts";
 import {hudHudShoppingIntent} from "../app/lib/hudhud-shopping-intent.ts";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 test("spin is continuous in both directions, wraps around and prefers the real Kaaba stop",()=>{
- assert.equal(ENTRY_TOPICS.length,10);assert.equal(ENTRY_ORBIT_STEP,36);
+ assert.equal(ENTRY_ORBIT_TOPICS.length,6);assert.equal(ENTRY_ORBIT_STEP,60);
  assert.equal(entryOrbitDelta(179,-179),2);assert.equal(entryOrbitDelta(-179,179),-2);
- assert.equal(entrySpinStep(0,0,20),0);assert.equal(entrySpinStep(0,0,24),1);
- assert.equal(entrySpinStep(1,0,16),1);assert.equal(entrySpinStep(9,0,-16),-1);
- assert.equal(entrySpinStep(0,0,360),10);
+ assert.equal(entrySpinStep(0,0,33),0);assert.equal(entrySpinStep(0,0,40),1);
+ assert.equal(entrySpinStep(1,0,25),1);assert.equal(entrySpinStep(5,0,-25),-1);
+ assert.equal(entrySpinStep(0,0,360),6);
  assert.ok(entryOrbitPoint(2,0,"kaaba",17).x!==entryOrbitPoint(2,0,"kaaba").x);
  const menu=read("app/search/HomeEntryOrbitMenu.tsx"),css=read("app/search/hudhud-entry.css");
  assert.ok(menu.includes("onPointerDown={start} onPointerMove={move}"));
