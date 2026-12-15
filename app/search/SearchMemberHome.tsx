@@ -1,4 +1,5 @@
 "use client";
+import {parseParallelResearch} from "../lib/hudhud-parallel-research.mjs";
 import {createHomeConversation} from "../lib/hudhud-home-conversation";
 import {hudHudShoppingIntent} from "../lib/hudhud-shopping-intent";
 import type {HudHudShopVoice} from "../lib/hudhud-shop-presentation";
@@ -41,7 +42,7 @@ import {hudHudOfferedFollowup,hudHudResolveOfferedFollowup,hudHudChoiceReply} fr
 import {hudHudImageSubject} from "../lib/hudhud-image-subject";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
 import {hudHudConversationalWelcome,welcomeDemo} from "../lib/hudhud-conversational-welcome";
-import {hudHudQuickGreeting} from "../lib/hudhud-quick-greeting";
+import {hudHudQuickGreeting,hudHudLocalIdentityReply} from "../lib/hudhud-quick-greeting";
 import {hudHudExplicitStyle,hudHudRevisionIntent} from "../lib/hudhud-interaction-intelligence";
 import {useHudHudBargeIn,hudHudSoundsLikeOwnVoice} from "../lib/use-hudhud-barge-in";
 import {beginHudHudGreeting,endHudHudGreeting,newHudHudGreetingGuard,suppressHudHudGreetingResult} from "../lib/hudhud-startup-greeting-guard";
@@ -864,6 +865,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    setSearch("");setManualDraft("");setLiveTranscript("");
    showVisualConfirmation(GUEST_MAINTENANCE?"Stories is temporarily unavailable during account maintenance.":"Sign in to open your private Stories studio.");return;
   }
+  if(parseParallelResearch(text)&&fusionPort.current?.(text)){setSearch("");setManualDraft("");setLiveTranscript("");return}
   if(hudHudProfileSlideIntent(text)){
    inPlace.cancel();stopAudio();stopRecognition();
    setProfileSlideOpen(true);setComposerOpen(false);setManualDraft("");setSearch("");setLiveTranscript("");
@@ -960,7 +962,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    setManualDraft("");userInput.current?.blur();setFocused(false);
    setHomeWebResults(null);setGalleryReplyImages([]);setHomeStoryboard(null);
    conversation.complete(conversation.begin(question,true),greeting);
-   homeImageReply.current=null;setCardReply({role:"assistant",content:greeting});
+   homeImageReply.current=null;setCardReply({role:"assistant",content:greeting,...(hudHudLocalIdentityReply(greeting)?{homeVisual:"identity" as const}:{})});
    setPresentationQuestion("");setSearch("");setLiveTranscript("");
    timing.textReady();
    if(voiceOnRef.current)say(greeting,undefined,undefined,false,undefined,timing.output("answer"));

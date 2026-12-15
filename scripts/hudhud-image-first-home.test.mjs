@@ -106,7 +106,10 @@ test("a later narration beat reuses only a matching sourced image, never an unre
  assert.match(stack,/beatSubject\|\|sceneIndex>0\?null:sourceImages\[0\]/);
  assert.match(stack,/const basePhotoUrl=displayedPreview\?/);
  assert.match(stack,/hasReply\?\(manualPhoto\?photoUrl:directedUrl\|\|photoUrl\):\s*preparing\|\|question\.trim\(\)\|\|privateConversation\|\|rapidPhotoSubject\?null:galleryPhoto\.imageUrl/);
- assert.match(stack,/const imageUrl=!prophetVisual&&!directionMode&&!fastPhoto\.photo&&rapidPhotoSubject&&fastPhoto\.holdUrl/);
+ assert.match(stack,/const imageUrl=localIdentity\?null:!prophetVisual&&!directionMode&&!fastPhoto\.photo&&rapidPhotoSubject&&fastPhoto\.holdUrl/);
+ assert.match(stack,/const localIdentity=Boolean\(hasReply&&!preparing&&line\?\.homeVisual==="identity"\)/);
+ assert.match(stack,/const rapidPhotoSubject=localIdentity\?"":fastPhoto\.subject/);
+ assert.match(stack,/const noWebPhotos=[^\n]+ \|\|localIdentity|const noWebPhotos=[^\n]+\|\|localIdentity/);
  assert.match(stack,/data-prophet-active=\{prophetVisual\?"true":"false"\}/);
  assert.match(stack,/data-has-reply=\{hasReply\?"true":"false"\}/);
  assert.match(stack,/shcPhotoFallback shcBirdFallback/);
@@ -168,6 +171,6 @@ test("community images use the published caption and known photo source, never p
  assert.ok(provider.includes("verifyTopPhotos(ranked,normalized,moderateHudHudPublicImages(ranked))"));
  assert.ok(verification.includes("hudHudCommunityPhotoSubject(target)?Promise.resolve([] as boolean[])"));
  const stack=read("app/search/SearchHudHudCardStack.tsx");
- assert.ok(stack.includes("const showTextSlide=Boolean(!explicitPhotoTurn"));
+ assert.ok(stack.includes("const showTextSlide=Boolean(!localIdentity&&!explicitPhotoTurn"));
  assert.ok(stack.includes("No matching picture yet"));
 });

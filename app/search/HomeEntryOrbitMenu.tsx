@@ -212,7 +212,7 @@ export default function HomeEntryOrbitMenu({selected,onSelect,onSpinStart,onSpin
     const pos=hidden?{x:50,y:50}:point;
     const vector={x:(point.x-50)*.13,y:(point.y-50)*.13};
     return <button ref={node=>{buttons.current[index]=node}} type="button" key={item.id} data-topic={item.id} data-selected={selected===item.id} data-captured={item.id==="kaaba"&&captured}
-     aria-pressed={selected===item.id} aria-label={item.id==="commercial"?"Select One Muslim commercial":"Select "+item.label} title={item.id==="commercial"?"One Muslim commercial":item.label}
+     aria-pressed={selected===item.id} aria-label={"Select "+item.label} title={item.label}
      data-collapsed={hidden} disabled={hidden} tabIndex={hidden?-1:0} aria-hidden={hidden||undefined}
      style={{"--orbit-x":pos.x+"%","--orbit-y":pos.y+"%","--orbit-rest-x":(pos.x-50)+"cqw","--orbit-rest-y":(pos.y-50)+"cqw","--float-x":vector.x+"px","--float-y":vector.y+"px","--float-time":(3.4+(index%5)*.67)+"s","--float-delay":(-index*.43)+"s"} as CSSProperties}
      onClick={()=>pick(index)}
