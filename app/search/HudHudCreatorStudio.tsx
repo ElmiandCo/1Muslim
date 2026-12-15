@@ -9,9 +9,11 @@ type Mode="message"|"video"|"image";
 import {CHARACTER_LIMIT,readCharacters,nextCharacterName,characterDirection,characterPortraitPrompt,type StoryCharacter as Character} from "./stories-character-draft";
 import {useStoriesCharacterLibrary} from "./useStoriesCharacterLibrary";
 import {sameCharacters} from "./stories-library-sync";
+import {parseStoriesDirectorCommand,matchStoriesCharacter} from "./stories-director.mjs";
+import {StoriesDirectorInput} from "./StoriesDirectorInput";
 type Scene={id:string;description:string};
-type Project={mode:Mode;story:string;script:string;characters:Character[];cast:string[];scenes:Scene[];location:string;wardrobe:string;props:string;duration:string;style:string;pacing:string;quality:string};
-const emptyProject=(story="",mode:Mode="video"):Project=>({mode,story,script:"",characters:[],cast:["self"],scenes:[],location:"",wardrobe:"",props:"",duration:"45",style:"Auto",pacing:"Standard",quality:"Normal"});
+type Project={mode:Mode;story:string;script:string;characters:Character[];cast:string[];scenes:Scene[];location:string;wardrobe:string;props:string;duration:string;style:string;pacing:string;quality:string;aspect:string};
+const emptyProject=(story="",mode:Mode="video"):Project=>({mode,story,script:"",characters:[],cast:["self"],scenes:[],location:"",wardrobe:"",props:"",duration:"45",style:"Auto",pacing:"Standard",quality:"Normal",aspect:"16:9"});
 const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
 const clip=(value:unknown,max:number)=>typeof value==="string"?value.slice(0,max):"";
 const choices=(value:unknown,options:string[],fallback:string)=>typeof value==="string"&&options.includes(value)?value:fallback;
@@ -23,7 +25,7 @@ function restore(raw:string|null):Project|null{
   const characters=readCharacters(p.characters);
   const scenes=Array.isArray(p.scenes)?p.scenes.slice(0,20).filter(s=>s&&typeof s.id==="string").map(s=>({id:clip(s.id,80),description:clip(s.description,600)})):[];
   const cast=Array.isArray(p.cast)?Array.from(new Set(p.cast.filter(id=>id==="self"||characters.some(c=>c.id===id)))):["self"];
-  return {mode:choices(p.mode,["message","video","image"],"video") as Mode,story:clip(p.story,1200),script:clip(p.script,12000),characters,cast,scenes,location:clip(p.location,400),wardrobe:clip(p.wardrobe,400),props:clip(p.props,400),duration:choices(p.duration,["15","30","45","60","120"],"45"),style:choices(p.style,["Auto","Cinematic","Illustrated","Documentary"],"Auto"),pacing:choices(p.pacing,["Quick","Standard","Slow"],"Standard"),quality:choices(p.quality,["Normal","Premium"],"Normal")};
+  return {mode:choices(p.mode,["message","video","image"],"video") as Mode,story:clip(p.story,1200),script:clip(p.script,12000),characters,cast,scenes,location:clip(p.location,400),wardrobe:clip(p.wardrobe,400),props:clip(p.props,400),duration:choices(p.duration,["15","30","45","60","120"],"45"),style:choices(p.style,["Auto","Cinematic","Illustrated","Documentary"],"Auto"),pacing:choices(p.pacing,["Quick","Standard","Slow"],"Standard"),quality:choices(p.quality,["Normal","Premium"],"Normal"),aspect:choices(p.aspect,["9:16","16:9","1:1"],"16:9")};
  }catch{return null}
 }
 
@@ -95,7 +97,7 @@ export default function HudHudCreatorStudio({memberId,name,avatar,night,initialS
   if(busy||!project.story.trim())return;
   const controller=new AbortController();request.current=controller;setBusy(true);setStatus("");
   const task=project.mode==="message"?"Write a polished, short original social post.":"Write an original fictional screenplay with a clear beginning, middle and ending. Give each scene a short heading, action and dialogue. Target "+project.duration+" seconds.";
-  const details=[project.story,cast()&&"Cast: "+cast(),direction(),"Style: "+project.style+"; pacing: "+project.pacing].filter(Boolean).join("\n").slice(0,1250);
+  const details=[project.story,cast()&&"Cast: "+cast(),direction(),"Style: "+project.style+"; pacing: "+project.pacing+"; aspect: "+project.aspect].filter(Boolean).join("\n").slice(0,1250);
   const message=(task+" Do not present invented events as facts. Keep content family-friendly, respectful and suitable for a Muslim audience. Do not visually depict Allah or prophets. Return only editable creative text.\nCreative brief:\n"+details).slice(0,1800);
   try{
    const response=await fetch("/api/discover/ask",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query:"Creative writing",message,chat:true,responseLanguage:"auto"}),signal:controller.signal,cache:"no-store"});
@@ -117,6 +119,33 @@ export default function HudHudCreatorStudio({memberId,name,avatar,night,initialS
  const addScene=()=>{if(project.scenes.length<20)patch({scenes:[...project.scenes,{id:uid(),description:""}]})};
  const moveScene=(index:number,delta:number)=>setProject(p=>{const next=[...p.scenes],target=index+delta;if(target<0||target>=next.length)return p;[next[index],next[target]]=[next[target],next[index]];return {...p,scenes:next}});
  const modeChange=(mode:Mode)=>{request.current?.abort();setBusy(false);setStatus("");patch({mode})};
+ const direct=(text:string)=>{
+  const command=parseStoriesDirectorCommand(text);
+  if(!command){setStatus("I didn't recognize that studio control. Try: show character Amara, set duration to 45 seconds, set wardrobe to green ties, add a scene, or write script.");return}
+  switch(command.kind){
+   case "stop":request.current?.abort();setBusy(false);setGeneration(null);setStatus("Current studio request stopped.");return;
+   case "save":save();return;
+   case "write":if(!project.story.trim()){setStatus("Describe your story first.");return}if(busy){setStatus("A script request is already running.");return}void writePlot();return;
+   case "portrait":if(!selected){setStatus("Select a character first.");return}makeConcept();return;
+   case "panel":setCharacterEditor(false);setPanel(command.panel);return;
+   case "newCharacter":if(!library.ready||characters.length>=CHARACTER_LIMIT){setStatus("Character library is loading or full.");return}openCharacterEditor();setDescription(command.description);return;
+   case "character":{
+    const match=matchStoriesCharacter(characters,command.name);
+    if(match.kind!=="found"){setStatus(match.kind==="ambiguous"?"Several characters have that name. Select the intended portrait.":"I couldn't find that character in your library.");return}
+    const item=match.character;setPreviewId(item.id);
+    if(command.action==="edit")openCharacterEditor(item);
+    else{setCharacterEditor(false);if(command.action==="cast"&&!activeCast.includes(item.id))setProject(p=>({...p,cast:[...activeCast,item.id]}));setStatus("Selected "+item.name+".")}
+    return;
+   }
+   case "project":request.current?.abort();setBusy(false);setCharacterEditor(false);patch({mode:command.mode,story:command.story});setPanel("script");setStatus("Creative prompt is ready to edit. Existing scenes are preserved; generate when ready.");return;
+   case "setting":patch({[command.field]:command.value});setCharacterEditor(false);setPanel("settings");setStatus("Updated "+command.field+" to "+command.value+".");return;
+   case "direction":patch({[command.field]:command.value});setCharacterEditor(false);setPanel(command.field);setStatus("Updated "+command.field+".");return;
+   case "scene":if(project.scenes.length>=20){setStatus("The storyboard is full.");return}patch({scenes:[...project.scenes,{id:uid(),description:command.description}]});setCharacterEditor(false);setPanel("script");setStatus("Scene added.");return;
+   case "editScene":if(!project.scenes[command.index]){setStatus("That scene does not exist.");return}patch({scenes:project.scenes.map((scene,index)=>index===command.index?{...scene,description:command.description}:scene)});setCharacterEditor(false);setPanel("script");setStatus("Updated scene "+(command.index+1)+". Other scenes are unchanged.");return;
+   case "moveScene":if(!project.scenes[command.index]||!project.scenes[command.index+command.delta]){setStatus("That scene cannot move in that direction.");return}moveScene(command.index,command.delta);setCharacterEditor(false);setPanel("script");setStatus("Scene moved.");return;
+  }
+ };
+
  return <section className={styles.studio} data-night={night} aria-label="Stories by HudHud preview">
   <header className={styles.header}><div><small>HUDHUD · EARLY PREVIEW</small><h1>Stories by HudHud</h1></div><button type="button" onClick={onClose} aria-label="Close Creator Studio">×</button></header>
   <nav className={styles.modes} aria-label="Creation modes">{(["message","video","image"] as const).map(mode=><button key={mode} type="button" aria-pressed={project.mode===mode} onClick={()=>modeChange(mode)}>{mode[0].toUpperCase()+mode.slice(1)}</button>)}</nav>
@@ -142,6 +171,7 @@ export default function HudHudCreatorStudio({memberId,name,avatar,night,initialS
    </section>
    <section className={styles.lower} aria-label="Production and creation controls">
     <div className={styles.label}><strong>{project.mode==="video"?"Direct your story":project.mode==="image"?"Imagine an image":"Write a post"}</strong><span>02</span></div>
+    <StoriesDirectorInput onCommand={direct}/>
     {characterEditor?<form className={styles.form} onSubmit={e=>{e.preventDefault();saveCharacter(!editingId)}}><h2>{editingId?"Edit character":"Imagine your character"}</h2><label>Name (optional)<input value={characterName} maxLength={60} onChange={e=>setCharacterName(e.target.value)} placeholder="Give your character a name"/></label><label>Describe your character<textarea required value={description} maxLength={400} rows={4} onChange={e=>setDescription(e.target.value)} placeholder="Appearance, personality, where they live, how they dress…"/></label><details><summary>More character details (optional)</summary><div className={styles.form}><label>Personality<textarea value={personality} maxLength={400} rows={2} onChange={e=>setPersonality(e.target.value)}/></label><label>Backstory<textarea value={backstory} maxLength={400} rows={2} onChange={e=>setBackstory(e.target.value)}/></label><label>Wardrobe<textarea value={characterWardrobe} maxLength={200} rows={2} onChange={e=>setCharacterWardrobe(e.target.value)}/></label></div></details><p>Character text syncs to your private account when available, with a browser-session fallback. Portrait generation uses HudHud’s existing image advisory. Custom voices and persistent artwork are not connected yet.</p><div className={styles.actions}><button type="button" onClick={()=>setCharacterEditor(false)}>Cancel</button>{!editingId&&<button type="button" disabled={!library.ready||!description.trim()} onClick={()=>saveCharacter(false)}>Save draft only</button>}<button className={styles.primary} type="submit" disabled={!library.ready||!description.trim()}>{editingId?"Save changes":"Create & generate portrait"}</button></div></form>:<>
      <label className={styles.prompt}>{project.mode==="video"?"What is your story about?":project.mode==="image"?"What would you like to create?":"What would you like to share?"}<textarea value={project.story} maxLength={project.mode==="image"?600:1200} rows={3} placeholder={project.mode==="video"?"Describe a plot, characters and what happens…":"Describe your idea…"} onChange={e=>patch({story:e.target.value})}/></label>
      <div className={styles.actions}><button type="button" className={styles.primary} disabled={!project.story.trim()||busy} onClick={project.mode==="image"?createImage:writePlot}>{project.mode==="image"?"Generate image":busy?"Writing…":project.mode==="video"?"Generate plot & script":"Generate post"} <span aria-hidden="true">✦</span></button><button type="button" onClick={save}>Save text draft</button></div>
@@ -151,7 +181,7 @@ export default function HudHudCreatorStudio({memberId,name,avatar,night,initialS
       </div>}
       {panel==="cast"&&<div className={styles.form}><strong>Cast in this project</strong><p>{activeCast.length?activeCast.map(castLabel).join(" · "):"Choose characters in the upper panel."}</p><button type="button" onClick={()=>openCharacterEditor()} disabled={!library.ready||characters.length>=CHARACTER_LIMIT}>+ Create character</button></div>}
       {(panel==="location"||panel==="wardrobe"||panel==="props")&&<label className={styles.prompt}>{panel[0].toUpperCase()+panel.slice(1)}<textarea value={project[panel]} maxLength={400} rows={3} onChange={e=>patch({[panel]:e.target.value})}/></label>}
-      {panel==="settings"&&<div className={styles.settings}>{([["duration",["15","30","45","60","120"]],["style",["Auto","Cinematic","Illustrated","Documentary"]],["pacing",["Quick","Standard","Slow"]],["quality",["Normal","Premium"]]] as const).map(([field,options])=><label key={field}>{field[0].toUpperCase()+field.slice(1)}<select value={project[field]} onChange={e=>patch({[field]:e.target.value})}>{options.map(option=><option key={option} value={option}>{option}{field==="duration"?" seconds":""}</option>)}</select></label>)}</div>}
+      {panel==="settings"&&<div className={styles.settings}>{([["duration",["15","30","45","60","120"]],["style",["Auto","Cinematic","Illustrated","Documentary"]],["pacing",["Quick","Standard","Slow"]],["quality",["Normal","Premium"]],["aspect",["9:16","16:9","1:1"]]] as const).map(([field,options])=><label key={field}>{field[0].toUpperCase()+field.slice(1)}<select value={project[field]} onChange={e=>patch({[field]:e.target.value})}>{options.map(option=><option key={option} value={option}>{option}{field==="duration"?" seconds":""}</option>)}</select></label>)}</div>}
      </>}
      <p className={styles.notice}>{project.mode==="video"?"Character text uses the private library sync above. Video rendering, persistent artwork and identity-consistent reference generation are not connected. Settings are planning preferences only.":project.mode==="image"?"Artwork uses HudHud's existing image service and advisory. It does not yet condition on your avatar photo.":"Review AI-generated text before posting."} <Link href="/create">Open existing upload & post editor ↗</Link></p>
     </>}
