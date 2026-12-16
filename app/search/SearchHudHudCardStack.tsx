@@ -2165,7 +2165,8 @@ export default function SearchHudHudCardStack({
   if(acceptContinuation?.()){acceptedAt.current=completedPresentation.at;return true}
   return false;
  };
- const slideProgress=scene?.narration.length?Math.min(.999,activeChar/scene.narration.length):0;
+ // Only the real completion event owns the exact final endpoint. A pause or failed narration never does.
+ const slideProgress=completed&&slideCount>0?1:scene?.narration.length?Math.max(0,Math.min(.999,activeChar/scene.narration.length)):0;
  // The fixed hero and narration overlay can show different DOM nodes.
  // Only their actual decoded, visible, credited frame may answer a follow-up.
  useEffect(()=>{
@@ -2531,7 +2532,7 @@ export default function SearchHudHudCardStack({
  {interactiveMedia&&<HudHudDualMedia key={pair?"pins":readerSession} host={panes.root} onEditorHost={setEditorHost}
    pinned={!!pair} idleFrame={ambientImage?idlePhoto?.imageUrl:undefined}
    cinema={cinema.open} player={pair?null:activePlayer} count={pair?0:slideCount}
-   index={Math.max(0,sceneIndex)} progress={slideProgress} playing={playing} paused={playbackPaused}
+   index={completed&&slideCount>0?slideCount-1:Math.max(0,sceneIndex)} progress={slideProgress} playing={playing} paused={playbackPaused}
    previewAt={index=>{const part=scenes[index];return part?.kind==="passage"&&part.prayerStep?SALAH_ILLUSTRATIONS[part.prayerStep.pose].src:safeGalleryUrl(scenePhotos[index]?.imageUrl)||null}}
    select={onSelectSlide} playFrom={onPlayFrom} togglePause={onPause} continueFinished={continueFinished}
    reveal={panes.reveal} tapPhoto={togglePhotoSpeaker} resetCamera={()=>panes.camera.current?.setZoom("top",1)}
