@@ -7,6 +7,22 @@ type Visual={title:string;src?:string;credit?:string;note?:string;image?:HTMLIma
 type Segment={text:string;visuals:Visual[];audio?:AudioBuffer;duration:number};
 const abortError=()=>new DOMException("Export cancelled","AbortError");
 const check=(signal:AbortSignal)=>{if(signal.aborted)throw abortError()};
+// MediaRecorder.stop() and browser decoding callbacks are not guaranteed to settle.
+// Keep cancel and timeout live after rendering, so a failed encoder cannot trap the controls.
+export function awaitHudHudExportStep<T>(work:Promise<T>,signal:AbortSignal,timeoutMs:number,message:string):Promise<T>{
+ return new Promise((resolve,reject)=>{
+  let settled=false;
+  const finish=(error:unknown,value?:T)=>{
+   if(settled)return;settled=true;clearTimeout(timer);signal.removeEventListener("abort",abort);
+   if(error!==null)reject(error);else resolve(value as T);
+  };
+  const abort=()=>finish(abortError());
+  const timer=setTimeout(()=>finish(Error(message)),timeoutMs);
+  signal.addEventListener("abort",abort,{once:true});
+  work.then(value=>finish(null,value),error=>finish(error??Error(message)));
+  if(signal.aborted)abort();
+ });
+}
 function https(value?:string){
  if(!value||value.length>300)return null;
  try{const url=new URL(value);return url.protocol==="https:"&&!url.username&&!url.password?url:null}catch{return null}
@@ -108,7 +124,7 @@ async function verifyVideo(blob:Blob,context:AudioContext,expected:number,signal
   });
   check(signal);if(!video.videoWidth||!video.videoHeight||Number.isFinite(video.duration)&&video.duration<expected-.75)throw Error("The encoded video is incomplete.");
   // Fail closed if this browser cannot demux the recorded audio. Safari can otherwise produce silent files.
-  const decoded=await context.decodeAudioData(await blob.arrayBuffer()).catch(()=>null);
+  const decoded=await awaitHudHudExportStep(blob.arrayBuffer().then(data=>context.decodeAudioData(data).catch(()=>null)),signal,15000,"Narration verification timed out. No unverified video was downloaded.");
   if(!decoded||decoded.duration<expected-1||!hasAudibleSamples(decoded))throw Error("This browser could not verify narration in the exported file. No silent video was downloaded.");
  }finally{video.removeAttribute("src");video.load();URL.revokeObjectURL(url)}
 }
@@ -185,7 +201,7 @@ export async function exportHudHudVideo(scenes:readonly Scene[],entries:readonly
   });
   await Promise.race([rendered,encoded.then(()=>{throw Error("Video encoder stopped early.")})]);check(signal);
   if(active.state!=="recording")throw Error("Video encoding was interrupted.");
-  active.stop();const blob=await encoded;check(signal);if(!blob.size)throw Error("Video encoding produced an empty file.");
+  active.stop();const blob=await awaitHudHudExportStep(encoded,signal,10000,"Video encoder did not finish. Please retry the export.");check(signal);if(!blob.size)throw Error("Video encoding produced an empty file.");
   report("Verifying video and narration…");await verifyVideo(blob,context,total,signal);check(signal);
   return {blob,omitted,extension:blob.type==="video/mp4"?"mp4":"webm"};
  }finally{

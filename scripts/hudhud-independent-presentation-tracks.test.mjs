@@ -182,3 +182,21 @@ test("unified presenter owns one transport, reveals on activity and uses exact c
  assert.equal(progress(false,3,{narration:""},0),0);
  assert.match(stack,/index=\{completed&&slideCount>0\?slideCount-1:Math.max\(0,sceneIndex\)\}/);
 });
+
+test("video finalization and narration verification cannot strand the export on browser callback failure",async()=>{
+ const {awaitHudHudExportStep}=await import("../app/search/hudhud-presentation-video-export.ts");
+ const stalled=new Promise(()=>{});
+ const signal=new AbortController();
+ assert.equal(await awaitHudHudExportStep(Promise.resolve("video"),signal.signal,1000,"timeout"),"video");
+ await assert.rejects(awaitHudHudExportStep(Promise.reject(Error("encoder error")),signal.signal,1000,"timeout"),/encoder error/);
+ await assert.rejects(awaitHudHudExportStep(stalled,signal.signal,10,"encoder did not finish"),/encoder did not finish/);
+ const cancelled=new AbortController();
+ const pending=awaitHudHudExportStep(stalled,cancelled.signal,1000,"timeout");
+ cancelled.abort();
+ await assert.rejects(pending,{name:"AbortError"});
+ await assert.rejects(awaitHudHudExportStep(Promise.resolve("video"),cancelled.signal,1000,"timeout"),{name:"AbortError"});
+ const {readFileSync}=await import("node:fs");
+ const source=readFileSync(new URL("../app/search/hudhud-presentation-video-export.ts",import.meta.url),"utf8");
+ assert.ok(source.includes("await awaitHudHudExportStep(encoded,signal,10000"));
+ assert.ok(source.includes("await awaitHudHudExportStep(blob.arrayBuffer().then"));
+});
