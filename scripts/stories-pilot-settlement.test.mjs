@@ -11,3 +11,14 @@ function fixture(mode){
  return {deps,writes:()=>writes};
 }
 test('settlement checks current consent, owner, revision and operation',async()=>{for(const mode of ['revoked','revision','operation','foreign','valid']){const f=fixture(mode);assert.deepEqual(await advanceStoriesPilotWorker(f.deps,context),{kind:mode==='valid'?'stored':'unresolved'});assert.equal(f.writes(),mode==='valid'?1:0)}});
+
+test('receipt recovery checks consent and revision again before CAS and before reporting success',async()=>{
+ for(const phase of ['submitting','unknown'])for(const mode of ['valid','revoked','revision','foreign','after-write']){
+  let consent=true,writes=0;
+  const state={id:jobId,ownerId:owner,revision:1,cancelled:false,reference:{characterId:'c',version:'v',sha256:'a'.repeat(64)},shots:[{attempt:{id:'attempt1',phase,operation:null}}]};
+  const deps={verifiedOwnerId:owner,store:{get:async()=>structuredClone(state),compareAndSwap:async()=>{writes++;state.revision++;state.shots[0].attempt={id:'attempt1',phase:'running',operation:'op1'};if(mode==='after-write')consent=false;return true}},journal:{},authorize:async()=>consent,ingest:async()=>{throw Error('unexpected ingest')},poll:async()=>{},download:async()=>{},verifyVideo:async()=>{},putPrivate:async()=>{},
+   recover:async({store})=>{const snapshot=await store.get(jobId,owner);if(mode==='revoked')consent=false;if(mode==='revision')state.revision++;const ok=await store.compareAndSwap(jobId,mode==='foreign'?'other':owner,snapshot.revision,{});return {kind:ok?'recovered':'unresolved'}}};
+  assert.deepEqual(await advanceStoriesPilotWorker(deps,context),{kind:mode==='valid'?'recovered':'unresolved'});
+  assert.equal(writes,['valid','after-write'].includes(mode)?1:0);
+ }
+});
