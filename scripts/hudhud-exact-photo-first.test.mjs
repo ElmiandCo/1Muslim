@@ -151,3 +151,29 @@ test("image source planning retries exact named subject and never uses mascot fo
  assert.match(provider,/relevantBrave<6&&isPublicCommonsImageQuery\(normalized\)/);
  assert.match(css,/\.shcSourceUnavailable/);
 });
+
+
+test("layered readiness and retained credits are scoped to the current scene before effects run",()=>{
+ const layer=read("app/components/HudHudLayeredPresentation.tsx");
+ const extract=name=>{
+  const match=layer.match(new RegExp("const "+name+"=([\\s\\S]*?);"));
+  assert.ok(match,name);return match[1];
+ };
+ const ready=new Function("loadedPicture","pictureKey","previousPictureState","matchesContext","exactBeat","blockedPhotos","photo","portraitMode",
+  "const loadedPhotoSrc="+extract("loadedPhotoSrc")+";const previousPicture="+extract("previousPicture")+";const hasLoadedPicture="+extract("hasLoadedPicture")+";const shownPhotoSrc="+extract("shownPhotoSrc")+";return {hasLoadedPicture,shownPhotoSrc};");
+ const cat={src:"https://example.org/cat.jpg",title:"cat"},dog={src:"https://example.org/dog.jpg",title:"dog"};
+ const scenario=(decoded,previous,photo=cat,portrait=false,blocked=[],beat="cat")=>
+  ready(decoded,"scene-b",previous,(title,subject)=>title===subject,beat,new Set(blocked),photo,portrait);
+ assert.deepEqual(scenario(null,null,cat,true),{hasLoadedPicture:false,shownPhotoSrc:undefined});
+ assert.deepEqual(scenario({key:"scene-a",src:cat.src},null),{hasLoadedPicture:false,shownPhotoSrc:undefined});
+ assert.deepEqual(scenario({key:"scene-b",src:cat.src},null),{hasLoadedPicture:true,shownPhotoSrc:cat.src});
+ assert.deepEqual(scenario(null,{key:"scene-a",photo:cat}),{hasLoadedPicture:false,shownPhotoSrc:undefined});
+ assert.deepEqual(scenario(null,{key:"scene-b",photo:dog}),{hasLoadedPicture:false,shownPhotoSrc:undefined});
+ assert.deepEqual(scenario(null,{key:"scene-b",photo:cat},dog,false),{hasLoadedPicture:true,shownPhotoSrc:cat.src});
+ assert.deepEqual(scenario(null,{key:"scene-b",photo:cat},dog,false,[cat.src]),{hasLoadedPicture:false,shownPhotoSrc:undefined});
+ assert.deepEqual(scenario({key:"scene-b",src:dog.src},{key:"scene-b",photo:cat},dog),{hasLoadedPicture:true,shownPhotoSrc:dog.src});
+ assert.match(layer,/const pictureKey=JSON\.stringify\(\[presentationKey,visualIndex,syncedCue\?\.start,portraitMode\]\)/);
+ assert.match(layer,/setLoadedPicture\(\{key:pictureKey,src:photo\.src\}\)/);
+ assert.match(layer,/mediaKind==="photo"&&shownPhoto&&hasLoadedPicture\?\[creditedPhoto\|\|shownPhoto\]/);
+ assert.match(layer,/const creditedPhoto=shownPhotoSrc\?mediaPhotos\.find/);
+});

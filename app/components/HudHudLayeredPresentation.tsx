@@ -546,19 +546,26 @@ export default function HudHudLayeredPresentation({
  useEffect(()=>{
   if(staticHomeMedia&&chosen===visualIndex)onDirectedPhotoChange?.(photo);
  },[photo?.src,photo?.pinned,staticHomeMedia,onDirectedPhotoChange,chosen,visualIndex]);
- const creditedPhoto=photo?.src?mediaPhotos.find(item=>
-  item.imageUrl===photo.src||item.thumbnailUrl===photo.src)??null:null;
  // Never flash to white while a new remote image loads.
  // Keep the old image underneath until the next is confirmed decoded/onLoad.
  const lastPicture=useRef<Photo|null>(null);
  // Keep the previous decoded frame through even rapid slide changes.
  const lastSettledPicture=useRef<Photo|null>(null);
- const pictureKey=portraitMode?presentationKey:JSON.stringify([presentationKey,visualIndex,syncedCue?.start]);
+ const pictureKey=JSON.stringify([presentationKey,visualIndex,syncedCue?.start,portraitMode]);
  const lastPictureKey=useRef(pictureKey);
- const [previousPicture,setPreviousPicture]=useState<Photo|null>(null);
- const [loadedPhotoSrc,setLoadedPhotoSrc]=useState("");
- useEffect(()=>{
+ const [previousPictureState,setPreviousPicture]=useState<{key:string;photo:Photo}|null>(null);
+ const [loadedPicture,setLoadedPicture]=useState<{key:string;src:string}|null>(null);
+ // Scope readiness at render time, before effects run. A portrait or
+ // repeated URL in a new scene must not inherit an earlier decode.
+ const loadedPhotoSrc=loadedPicture?.key===pictureKey?loadedPicture.src:"";
+ const previousPicture=previousPictureState?.key===pictureKey&&
+  matchesContext(previousPictureState.photo.title||"",exactBeat)&&
+  !blockedPhotos.has(previousPictureState.photo.src)?previousPictureState.photo:null;
+ useLayoutEffect(()=>{
   const sameAnswer=lastPictureKey.current===pictureKey;
+  // A metadata/owner-rejection update must not clear a still-current decode.
+  // The render-time relevance and blocklist guards still reject old frames.
+  if(sameAnswer&&lastPicture.current?.src===photo?.src)return;
   // A partially loaded candidate never displaces the last settled photo.
   // Distinct requests cannot inherit an unrelated predecessor.
   if(!sameAnswer){
@@ -569,8 +576,8 @@ export default function HudHudLayeredPresentation({
    !blockedPhotos.has(lastSettledPicture.current?.src||"")?
    lastSettledPicture.current:null;
   if(old?.src===photo?.src)return;
-  setPreviousPicture(old?.src!==photo?.src?old:null);
-  setLoadedPhotoSrc("");
+  setPreviousPicture(old&&old.src!==photo?.src?{key:pictureKey,photo:old}:null);
+  setLoadedPicture(null);
   lastPicture.current=photo||null;
  },[photo?.src,pictureKey,exactBeat,rejectedByOwner]);
  useEffect(()=>{
@@ -600,7 +607,7 @@ export default function HudHudLayeredPresentation({
     if(!live)return;
     if(!img.naturalWidth||!img.naturalHeight){failed();return}
     if(!stop())return;
-    lastSettledPicture.current=photo;setLoadedPhotoSrc(photo.src);
+    lastSettledPicture.current=photo;setLoadedPicture({key:pictureKey,src:photo.src});
    }catch{failed()}
   };
   img.onload=loaded;
@@ -884,8 +891,14 @@ export default function HudHudLayeredPresentation({
  // Do not waste the user's entire iPhone viewport on the static "Finding
  // Photos" canvas. Show the real answer immediately, and reveal a photo
  // only after its remote pixels are loaded/decoded.
- const hasLoadedPicture=Boolean(photo&&(portraitMode||loadedPhotoSrc===photo.src||
+ const hasLoadedPicture=Boolean(photo&&(loadedPhotoSrc===photo.src||
   previousPicture?.src));
+ const shownPhotoSrc=photo&&loadedPhotoSrc===photo.src?photo.src:previousPicture?.src;
+ // The retained outgoing frame owns its own caption and attribution until the
+ // successor is ready. Never credit a candidate that is not on screen.
+ const shownPhoto=shownPhotoSrc?(photo?.src===shownPhotoSrc?photo:previousPicture):null;
+ const creditedPhoto=shownPhotoSrc?mediaPhotos.find(item=>
+  item.imageUrl===shownPhotoSrc||item.thumbnailUrl===shownPhotoSrc)??null:null;
  // A clearly labeled Islamic-learning title card occupies the SAME media
  // frame until a source-matched decoded photo is ready, without fake imagery.
  const pillarCard=hudHudPillarCard(question,scene?.narration||line.content);
@@ -1213,7 +1226,7 @@ export default function HudHudLayeredPresentation({
      aria-label="HudHud 3D orb while a verified photograph is unavailable"/>:
     null /* Explicit text-only answer: no artificial source photo. */}
    <HudHudImageCredits host={creditHost} book={creditHistory||localHistory} photos={galleryPhotos.length?galleryPhotos:
-    mediaKind==="photo"&&photo&&hasLoadedPicture?[creditedPhoto||photo]:[]}>
+    mediaKind==="photo"&&shownPhoto&&hasLoadedPicture?[creditedPhoto||shownPhoto]:[]}>
     {mediaKind==="photo"&&!galleryPhotos.length&&creditedPhoto?.photographerUrl&&
      <UnsplashPhotoCredit photo={creditedPhoto} overlay/>}
    </HudHudImageCredits>
