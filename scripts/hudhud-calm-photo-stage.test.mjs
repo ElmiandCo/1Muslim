@@ -47,7 +47,11 @@ test("source images are contained in white matte with load-triggered crossfade, 
  assert.match(css,/object-fit:contain;object-position:center;background:transparent/);
  assert.match(css,/transition:opacity 1500ms/);
  assert.match(source,/img\.onload=loaded/);
- assert.match(source,/await img\.decode\(\);\s*if\(!live\)return;[\s\S]{0,150}lastSettledPicture\.current=photo;setLoadedPhotoSrc\(photo\.src\)/);
+ // Decode readiness is leased to the current presentation scene, never just the URL.
+ assert.match(source,/if\(img\.decode\)await img\.decode\(\);\s*if\(!live\)return;\s*if\(!img\.naturalWidth\|\|!img\.naturalHeight\)\{imageLoadFailed\(photo\.src\);return\}\s*lastSettledPicture\.current=photo;setLoadedPicture\(\{key:pictureKey,src:photo\.src\}\)/);
+ assert.match(source,/const loadedPhotoSrc=loadedPicture\?\.key===pictureKey\?loadedPicture\.src:""/);
+ assert.match(source,/return\(\)=>\{live=false;img\.onload=null;img\.onerror=null\}/);
+ assert.match(source,/const previousPicture=previousPictureState\?\.key===pictureKey&&\s*matchesContext\(previousPictureState\.photo\.title\|\|"",exactBeat\)&&\s*!blockedPhotos\.has\(previousPictureState\.photo\.src\)/);
  assert.doesNotMatch(source,/onLoad=\{\(\)=>\{lastSettledPicture\.current=photo/);
  assert.match(source,/if\(!previousPicture\?\.src\|\|!photo\?\.src\|\|loadedPhotoSrc!==photo\.src\)return/);
 });
