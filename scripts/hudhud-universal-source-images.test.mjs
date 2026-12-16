@@ -126,3 +126,51 @@ test("an explicit unavailable photo keeps its honest fallback and does not silen
  assert.match(stack,/Slide \{sceneIndex\+1\} of \{scenes\.length\}/);
  assert.match(stack,/if\(spaceDiscovery&&!hudHudBroadSpaceCaptionMatches\(image\.title\)\)return false/);
 });
+
+test("layered decode attempt has one terminal outcome, a deadline and synchronous scene cancellation",async()=>{
+ // Exercise the actual mounted effect body with a deterministic clock and
+ // deferred browser decode; no provider, credentials or real user data.
+ const layer=read("app/components/HudHudLayeredPresentation.tsx");
+ const effect=layer.match(/useLayoutEffect\(\(\)=>\{\n  if\(!photo\?\.src\)return;([\s\S]*?)\n \},\[photo\?\.src,pictureKey\]\);/);
+ assert.ok(effect,"image attempt must invalidate at layout commit");
+ function fixture(){
+  let img,timerId=0,time=0,resolve,reject;
+  const tasks=new Map(),events=[],lastSettledPicture={current:null};
+  const photo={src:"https://example.com/cat.jpg"};
+  const promise=new Promise((a,b)=>{resolve=a;reject=b});
+  class Image{
+   constructor(){img=this;this.naturalWidth=10;this.naturalHeight=10;this.complete=false}
+   decode(){return promise}
+  }
+  const clock={
+   setTimeout(fn,ms){const id=++timerId;tasks.set(id,{fn,at:time+ms});return id},
+   clearTimeout(id){tasks.delete(id)}
+  };
+  // Both legacy and scoped readiness setters are supplied so this regression
+  // survives reconciliation with the current Home renderer.
+  const run=new Function("photo","Image","window","imageLoadFailed","lastSettledPicture","setLoadedPhotoSrc","setLoadedPicture","pictureKey",
+   "return (()=>{if(!photo?.src)return;"+effect[1]+"})()");
+  const cleanup=run(photo,Image,clock,url=>events.push(["failed",url]),lastSettledPicture,
+   src=>events.push(["ready",src]),value=>events.push(["ready",value.src]),"scene");
+  const tick=ms=>{
+   time+=ms;
+   for(const [id,task] of [...tasks])if(task.at<=time){tasks.delete(id);task.fn()}
+  };
+  return {img,events,cleanup,resolve,reject,tick,tasks,lastSettledPicture,photo};
+ }
+ let f=fixture();
+ f.tick(7999);assert.deepEqual(f.events,[]);
+ f.tick(1);assert.deepEqual(f.events,[["failed",f.photo.src]]);f.cleanup();
+ f=fixture();let loading=f.img.onload();f.tick(8000);f.resolve();await loading;
+ assert.deepEqual(f.events,[["failed",f.photo.src]]);assert.equal(f.lastSettledPicture.current,null);f.cleanup();
+ f=fixture();loading=f.img.onload();f.resolve();await loading;f.tick(8000);
+ assert.deepEqual(f.events,[["ready",f.photo.src]]);assert.equal(f.tasks.size,0);f.cleanup();
+ f=fixture();loading=f.img.onload();f.cleanup();f.resolve();await loading;f.tick(8000);
+ assert.deepEqual(f.events,[]);assert.equal(f.tasks.size,0);
+ f=fixture();f.img.naturalWidth=0;loading=f.img.onload();f.resolve();await loading;f.tick(8000);
+ assert.deepEqual(f.events,[["failed",f.photo.src]]);f.cleanup();
+ f=fixture();loading=f.img.onload();f.img.onerror();f.resolve();await loading;
+ assert.deepEqual(f.events,[["failed",f.photo.src]]);f.cleanup();
+ f=fixture();loading=f.img.onload();f.reject(new Error("decode"));await loading;f.tick(8000);
+ assert.deepEqual(f.events,[["failed",f.photo.src]]);f.cleanup();
+});

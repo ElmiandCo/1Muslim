@@ -578,27 +578,38 @@ export default function HudHudLayeredPresentation({
   const timer=window.setTimeout(()=>setPreviousPicture(null),HUDHUD_IMAGE_DISSOLVE_MS+100);
   return()=>window.clearTimeout(timer);
  },[previousPicture?.src,photo?.src,loadedPhotoSrc]);
- useEffect(()=>{
+ // Bound a source attempt, including decode that never settles. Invalidate
+ // it at commit on scene changes so obsolete pixels cannot revive the stage.
+ useLayoutEffect(()=>{
   if(!photo?.src)return;
   let live=true;
   const img=new Image();
   let decoding=false;
+  let timer=0;
+  const stop=()=>{
+   if(!live)return false;
+   live=false;window.clearTimeout(timer);img.onload=null;img.onerror=null;
+   return true;
+  };
+  const failed=()=>{if(stop())imageLoadFailed(photo.src)};
   const loaded=async()=>{
    if(!live||decoding)return;
    decoding=true;
    try{
     if(img.decode)await img.decode();
     if(!live)return;
-    if(!img.naturalWidth||!img.naturalHeight){imageLoadFailed(photo.src);return}
+    if(!img.naturalWidth||!img.naturalHeight){failed();return}
+    if(!stop())return;
     lastSettledPicture.current=photo;setLoadedPhotoSrc(photo.src);
-   }catch{if(live)imageLoadFailed(photo.src)}
+   }catch{failed()}
   };
   img.onload=loaded;
-  img.onerror=()=>{if(live)imageLoadFailed(photo.src)};
+  img.onerror=failed;
   img.referrerPolicy="no-referrer";
+  timer=window.setTimeout(failed,8000);
   img.src=photo.src;
   if(img.complete&&img.naturalWidth>0)void loaded();
-  return()=>{live=false;img.onload=null;img.onerror=null};
+  return()=>{stop()};
  },[photo?.src,pictureKey]);
  useEffect(()=>{
   const next=perScenePhotos[visualIndex+1];
