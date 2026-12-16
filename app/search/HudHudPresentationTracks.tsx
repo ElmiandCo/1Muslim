@@ -8,7 +8,7 @@ export function HudHudVisualTrack({entries,activeId,onSelect,onPlay,onAuto,onErr
  entries:readonly HudHudTrackEntry[];activeId:string|null;onSelect:(entry:HudHudTrackEntry)=>void;
  onPlay?:(entry:HudHudTrackEntry)=>void;onAuto?:()=>void;onError?:(src:string)=>void;
 }){
- const [expanded,setExpanded]=useState(true);
+ const [expanded,setExpanded]=useState(false);
  const rail=useRef<HTMLDivElement>(null),selected=useRef<HTMLButtonElement>(null);
  const manualUntil=useRef(0);
  const index=entries.findIndex(entry=>entry.id===activeId);
@@ -28,7 +28,7 @@ export function HudHudVisualTrack({entries,activeId,onSelect,onPlay,onAuto,onErr
    onPointerDown={event=>event.stopPropagation()} onTouchStart={event=>event.stopPropagation()}
    onTouchEnd={event=>event.stopPropagation()} onKeyDown={event=>event.stopPropagation()}>
    <div className="hhVisualTrackHead">
-    <button type="button" onClick={()=>setExpanded(value=>!value)} aria-expanded={expanded} className="hhVisualTrackCount">
+    <button type="button" onClick={()=>setExpanded(value=>!value)} aria-expanded={expanded} aria-label={expanded?"Hide visual thumbnails":"Show visual thumbnails"} className="hhVisualTrackCount">
      <span>Visuals</span><strong>{index>=0?index+1+" / "+entries.length:entries.length+" available"}</strong><span aria-hidden="true">{expanded?"⌄":"›"}</span>
     </button>
     <span className="hhVisualTrackNav">
