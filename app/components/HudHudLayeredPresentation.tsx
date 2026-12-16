@@ -925,8 +925,10 @@ export default function HudHudLayeredPresentation({
  // may opt out of this default, but no new settings/persistence is added now.
  const explicitTextOnly=/\b(?:no images?|no photos?|without (?:images?|photos?|pictures?)|text[- ]only|just text|don't show (?:images?|photos?))\b/i.test(question);
  const alwaysVisualStage=mediaKind==="none"&&!explicitTextOnly&&Boolean(line.content.trim());
- const independentTrack=Boolean(staticHomeMedia&&homeOwnsBeat&&!privateConversation&&!explicitTextOnly&&!prophetSubject&&!verseData&&!line.profileAvatar&&!qibla&&!map&&!suspended&&!gridOpen&&!videoMenuOpen&&!videoPlaying&&!videoCinema&&!mediaExpanded&&!showMediaInfo&&independentEntries.length);
- const manualCard=independentTrack&&chosenVisual&&["text","app","result"].includes(chosenVisual.kind)&&chosenVisual.sceneIndex===chosen?chosenVisual:null;
+ const independentTrack=Boolean(staticHomeMedia&&homeOwnsBeat&&!privateConversation&&!explicitTextOnly&&!prophetSubject&&!verseData&&!line.profileAvatar&&!qibla&&!map&&!suspended&&(!gridOpen||!!editorHost)&&!videoMenuOpen&&!videoPlaying&&!videoCinema&&!mediaExpanded&&!showMediaInfo&&independentEntries.length);
+ const unifiedTrack=independentTrack&&Boolean(editorHost);
+ const presenterActivity=()=>editorHost?.closest(".hhPanes")?.dispatchEvent(new Event("hudhud:presenter-activity"));
+ const manualCard=independentTrack&&!gridOpen&&chosenVisual&&["text","app","result"].includes(chosenVisual.kind)&&chosenVisual.sceneIndex===chosen?chosenVisual:null;
  const shownPhotoSrc=photo&&loadedPhotoSrc===photo.src?photo.src:previousPicture?.src;
  // The retained outgoing frame owns its own caption and attribution until the
  // successor is ready. Never credit a candidate that is not on screen.
@@ -1120,7 +1122,7 @@ export default function HudHudLayeredPresentation({
  if(clearedKey===presentationKey)return null;
  const inDock=Boolean(editorHost&&staticHomeMedia);
  const placeTransport=(buttons:React.ReactElement)=>inDock&&editorHost?createPortal(buttons,editorHost):buttons;
- const movieTransport=scenes.length>0?placeTransport(<nav className="hldSlideNavigator"
+ const movieTransport=scenes.length>0&&!unifiedTrack?placeTransport(<nav className="hldSlideNavigator"
      data-visible={transportVisible||gridOpen?"true":"false"}
      onPointerDown={revealTransport} onFocusCapture={revealTransport}
      aria-label="HudHud presentation editor">
@@ -1164,10 +1166,11 @@ export default function HudHudLayeredPresentation({
    onTouchStart={touchBegin} onTouchEnd={touchFinish} onTouchCancel={()=>{touchStart.current=null}}
    onKeyDown={keyNav}>
   <div className="hldMedia" style={staticHomeMedia?undefined:drag.style("media")} data-prophet-active={prophetVisual?"true":"false"} data-card-dragged={staticHomeMedia?"false":drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"} data-canvas-playback={canvasPlaybackAvailable?"true":"false"} data-playback-paused={playbackPaused?"true":"false"} tabIndex={0} role="group"
-    aria-label={canvasPlaybackAvailable?(playbackPaused?"Photo presentation paused. Tap to resume at this point.":storyboard?.playing?"Photo presentation playing. Tap to pause at this point.":"Tap photo to play this presentation."):mediaKind==="qibla"?"Live Qibla compass":mediaKind==="map"?"Map card":"HudHud media card"}
+    aria-label={unifiedTrack?"Presentation media. Tap to reveal controls.":canvasPlaybackAvailable?(playbackPaused?"Photo presentation paused. Tap to resume at this point.":storyboard?.playing?"Photo presentation playing. Tap to pause at this point.":"Tap photo to play this presentation."):mediaKind==="qibla"?"Live Qibla compass":mediaKind==="map"?"Map card":"HudHud media card"}
     onPointerDownCapture={revealTransport}
     onClick={event=>{
      if(canvasInteractiveTarget(event.target)||ignoreSwipeTap.current)return;
+     if(unifiedTrack){presenterActivity();event.stopPropagation();return;}
      if(toggleCanvasPlayback()){event.stopPropagation();return;}
      // Outside active narration, preserve user-selected source-image lookup.
      if(!staticHomeMedia||!pinnedPhoto||mediaKind!=="photo"||!onPhotoSubjectQuery)return;
@@ -1297,7 +1300,14 @@ export default function HudHudLayeredPresentation({
    <strong>{manualCard.title}</strong><p dir="auto">{manualCard.kind==="text"?plain(line.content):manualCard.description||"Returned result"}</p>
    {manualCard.href&&<a href={manualCard.href} target="_blank" rel="noopener noreferrer">Open {manualCard.kind==="app"?"app":"source"} ↗</a>}
   </article>}
-  <HudHudVisualTrack entries={independentEntries} activeId={currentVisualId}
+  {placeTransport(<HudHudVisualTrack entries={independentEntries} activeId={currentVisualId}
+   onInteraction={unifiedTrack?presenterActivity:undefined}
+   onGrid={unifiedTrack?()=>{if(!gridOpen&&storyboard?.playing&&!playbackPaused)onPause?.();setGridOpen(open=>!open)}:undefined}
+   gridOpen={gridOpen}
+   onRotate={unifiedTrack?()=>editorHost?.closest(".hhPanes")?.dispatchEvent(new CustomEvent("hudhud:rotate",{detail:{angle:90,both:true}})):undefined}
+   playing={!!storyboard?.playing&&!playbackPaused}
+   onTogglePlayback={unifiedTrack?()=>{if(gridOpen)setGridOpen(false);if(playbackPaused||storyboard?.playing){onPause?.();return}setPinnedPhoto(null);setBrowsing(false);onPlayFrom?.(chosen)}:undefined}
+   onRestart={unifiedTrack?()=>{setGridOpen(false);setVisualSelection(null);setPinnedPhoto(null);setBrowsing(false);setShowVideo(false);setVideoMenuOpen(false);setViewIndex(0);setVisualIndex(0);onPlayFrom?.(0,true)}:undefined}
    onSelect={chooseVisual} onError={imageLoadFailed}
    onPlay={onPlayFrom?entry=>{
     if(entry.kind==="photo"&&entry.src){setViewIndex(entry.sceneIndex);setBrowsing(true);
@@ -1306,7 +1316,7 @@ export default function HudHudLayeredPresentation({
     }else{setVisualSelection(null);setBrowsing(false);setPinnedPhoto(null)}
     onPlayFrom(entry.sceneIndex,true)
    }:undefined}
-   onAuto={()=>{setVisualSelection(null);setPinnedPhoto(null);setBrowsing(false);setShowVideo(false);setVideoMenuOpen(false)}}/>
+   onAuto={()=>{setVisualSelection(null);setPinnedPhoto(null);setBrowsing(false);setShowVideo(false);setVideoMenuOpen(false)}}/>)}
   </>}
   {staticHomeMedia&&movieTransport}
   {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}
