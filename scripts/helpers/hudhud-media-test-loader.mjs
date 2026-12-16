@@ -84,7 +84,9 @@ function load(path){
    "./hudhud-scene-topics":"app/lib/hudhud-scene-topics.ts",
    "./hudhud-media-relevance":"app/lib/hudhud-media-relevance.ts"
   },
+  "app/lib/hudhud-nasa.ts":{},
   "app/lib/hudhud-media-director.ts":{
+   "./hudhud-nasa":"app/lib/hudhud-nasa.ts",
    "./hudhud-screen-media":"app/lib/hudhud-screen-media.ts",
    "./hudhud-image-subject":"app/lib/hudhud-image-subject.ts",
    "./hudhud-scene-topics":"app/lib/hudhud-scene-topics.ts",

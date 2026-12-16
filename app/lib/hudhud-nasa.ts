@@ -30,8 +30,10 @@ export function nasaCommandDraft(input:string){
 /** Scientific subjects only: office/storage space, product names and celebrities
  * must not introduce a solar-system map into an unrelated presentation. */
 export function isBroadSpaceExploration(input:string){
- return /\b(?:explor(?:e|ing) (?:outer )?space|space exploration|show me space)\b/i.test(input)&&
-  !/\b(?:office|storage|parking|personal|living|disk|workspace|design) space\b|\b(?:private|confidential|my|mine|password|account|no images|without images|text only)\b/i.test(input);
+ if(!input||input.length>160||/\b(?:private|confidential|my|mine|our|ours|password|account|secret|no images|without images|text[- ]only)\b|@/i.test(input))return false;
+ // Require a complete scientific discovery request, not a prefix of a product,
+ // game, travel-price or furniture query. All three media producers share this.
+ return /^(?:(?:show(?: me)?|let me see|explor(?:e|ing)|explain|tell me about|teach me about|i (?:want|would like) to explore) (?:the )?)?(?:outer space|space exploration|space)(?: (?:in 3d|and (?:the )?planets))?$/.test(words(input));
 }
 export function isNasaPresentationTopic(input:string){
  if(/\b(?:office|storage|disk|personal|parking|living|workspace|white|design) space\b|\b(?:galaxy (?:phone|s\d)|mars bar|mercury (?:poison|thermometer))\b/i.test(input))return false;

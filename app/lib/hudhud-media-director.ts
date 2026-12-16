@@ -1,3 +1,4 @@
+import {isBroadSpaceExploration} from "./hudhud-nasa";
 import {hudHudImageTopics} from "./hudhud-image-subject";
 import {hudHudResolvedScreenTitle} from "./hudhud-screen-media";
 import {hudHudConversationNeedsNoWebPhotos} from "./hudhud-family-visual-safety.ts";
@@ -50,7 +51,7 @@ export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
  const compound=noImages||exactVerse||privateInfo?null:visualLock(question);
  const canonical=compound&&original[0]?.toLowerCase().replace(/s$/,"")===compound.toLowerCase().replace(/s$/,"")?original[0]:compound;
  const identified=noImages||privateInfo||exactVerse?null:hudHudResolvedScreenTitle(question,answer);
- const broadSpace=!noImages&&!exactVerse&&!privateInfo&&/\b(?:explor(?:e|ing) (?:outer )?space|space exploration|show me space|outer space)\b/i.test(question)&&!/\b(?:office|storage|parking|personal|living|disk|workspace) space\b/i.test(question);
+ const broadSpace=!noImages&&!exactVerse&&!privateInfo&&isBroadSpaceExploration(question);
  const topics=broadSpace?["astronaut spacewalk Earth","solar system planets","galaxies nebula",...original].slice(0,10):identified?original:canonical?[...new Set([canonical,...keywordTopics])].slice(0,10):singlePhotoTurn?[original[0]]:
   [...new Set([...original,...openTopics,...publicTopics,...keywordTopics])].slice(0,12);
  const subject=topics[0]||null;
