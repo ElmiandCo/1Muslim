@@ -7,7 +7,7 @@ async function exercise(make,ok){
  const bytes=new Uint8Array(20).fill(4);
  function fixture(mode){
   let saved=mode==='existing'||mode==='existing-broken'?receipt:null,writes=0,composes=0,reads=0;
-  const index={async read(c){ok(c.ownerId===ownerId&&c.jobId===jobId&&c.revision===5&&!('receipt'in c));return saved;},async record(r){writes++;ok(!('bytes'in r)&&!('url'in r));if(mode==='record-failed')return false;if(mode==='lost-index')return true;saved=mode==='conflict'?{...r,sha256:'d'.repeat(64)}:r;return true;}};
+  const index={async read(c){ok(c.ownerId===ownerId&&c.jobId===jobId&&c.revision===5&&!('receipt'in c));if(mode==='index-unavailable')return undefined;if(mode==='index-throws')throw Error('rpc unavailable');return saved;},async record(r){writes++;ok(!('bytes'in r)&&!('url'in r));if(mode==='record-failed')return false;if(mode==='lost-index')return true;saved=mode==='conflict'?{...r,sha256:'d'.repeat(64)}:r;return true;}};
   const storeExport=async c=>{composes++;ok(!('receipt'in c));if(mode==='compose-failed')return {kind:'unresolved'};return {...receipt,bytes,url:'not-public'};};
   const readExport=async c=>{reads++;ok(!('receipt'in c));if(!saved||mode==='existing-broken'||mode==='revoked')return {kind:'unresolved'};const r={kind:'read-export',private:true,...ctx,sha256:mode==='wrong-digest'?'f'.repeat(64):saved.sha256,mediaType:'video/mp4',seconds:15,bytes,url:'not-public'};if(mode==='stale-after-read')saved=null;return r;};
   return {svc:make({storeExport,index,readExport,verifiedOwnerId:ownerId}),counts:()=>[composes,writes,reads]};
@@ -18,9 +18,10 @@ async function exercise(make,ok){
   const v=await f.svc.download(ctx);ok(v.kind==='read-export'&&v.bytes===bytes&&!('url'in v));
   const before=f.counts().join(',');ok((await f.svc.export({...ctx,ownerId:jobId})).kind==='unresolved');ok((await f.svc.download({...ctx,revision:-1})).kind==='unresolved');ok(f.counts().join(',')===before);
  }
- for(const mode of ['compose-failed','record-failed','lost-index','conflict','revoked','wrong-digest','stale-after-read','existing-broken']){
+ for(const mode of ['compose-failed','record-failed','lost-index','conflict','revoked','wrong-digest','stale-after-read','existing-broken','index-unavailable','index-throws']){
   const f=fixture(mode);ok((await f.svc.export(ctx)).kind==='unresolved');
   if(mode==='existing-broken')ok(f.counts().join(',')==='0,0,1');
+  if(mode==='index-unavailable'||mode==='index-throws')ok(f.counts().join(',')==='0,0,0');
   if(mode==='compose-failed')ok(f.counts().join(',')==='1,0,0');
   if(mode==='record-failed')ok(f.counts().join(',')==='1,1,0');
  }

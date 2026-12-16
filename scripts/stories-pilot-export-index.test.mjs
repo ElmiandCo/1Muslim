@@ -10,12 +10,18 @@ test('owner-bound receipt records and reads exact canonical metadata only',async
  assert.deepEqual(await index.read({...ctx,sha256:'d'.repeat(64)}),receipt);
  assert.deepEqual(calls[1],['stories_pilot_export_read',{p_owner:ownerId,p_job:jobId,p_revision:5}]);
  for(const bad of [{ownerId:jobId},{revision:-1},{revision:2147483648},{jobId:'bad'},{sourceAssets:[receipt.sha256,receipt.sha256]},{seconds:14},{private:false},{sha256:'bad'}])assert.equal(await index.record({...receipt,...bad}),false);
- assert.equal(await index.read({...ctx,ownerId:jobId}),null);assert.equal(calls.length,2);
+ assert.equal(await index.read({...ctx,ownerId:jobId}),undefined);assert.equal(calls.length,2);
 });
 test('RPC failures and mismatched receipts fail closed',async()=>{
  for(const response of [{data:null},{data:true,error:{message:'bad'}},{data:{...receipt,revision:6}},{data:{...receipt,ownerId:jobId}},{data:{...receipt,sourceAssets:[]}}]){
-  const index=storiesPilotExportIndex({rpc:async()=>response},ownerId);assert.equal(await index.read(ctx),null);assert.equal(await index.record(receipt),false);
+  const index=storiesPilotExportIndex({rpc:async()=>response},ownerId);assert.equal(await index.read(ctx),response.data===null&&!response.error?null:undefined);assert.equal(await index.record(receipt),false);
  }
- const index=storiesPilotExportIndex({rpc:async()=>{throw Error('unavailable')}},ownerId);assert.equal(await index.read(ctx),null);assert.equal(await index.record(receipt),false);
+ const index=storiesPilotExportIndex({rpc:async()=>{throw Error('unavailable')}},ownerId);assert.equal(await index.read(ctx),undefined);assert.equal(await index.record(receipt),false);
  assert.throws(()=>storiesPilotExportIndex({},ownerId));
+});
+
+test('missing and unavailable receipt results are distinct',async()=>{
+ for(const [response,expected] of [[{data:null},null],[{data:null,error:{message:'timeout'}},undefined],[{},undefined],[{data:false},undefined]]){
+  const index=storiesPilotExportIndex({rpc:async()=>response},ownerId);assert.equal(await index.read(ctx),expected);
+ }
 });
