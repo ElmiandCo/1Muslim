@@ -7,7 +7,7 @@ const event={kind:'claim',jobId:'j',ownerId:'o',shot:0,attemptId:'a',expectedRev
 function fixture(){
  let state=newPilotJob({id:'j',ownerId:'o',reference:{characterId:'c',version:'v',sha256:'a'.repeat(64)},seconds:[7,8],capCents:500});
  const calls=[],entries=new Map();
- const deps={store:{async get(){return structuredClone(state)},async compareAndSwap(id,owner,rev,next){if(state.revision!==rev)return false;state=structuredClone(next);return true}},journal:{async begin(c){calls.push('begin');if(entries.has(c.attemptId))return false;entries.set(c.attemptId,null);return true},async record(c,out){calls.push('record');entries.set(c.attemptId,out);return true}},preflight:()=>true,probe:async()=>{calls.push('probe');return {kind:'authenticated'}},submit:async()=>{calls.push('submit');return {kind:'accepted',operation:'pred1'}}};
+ const deps={store:{async get(){return structuredClone(state)},async compareAndSwap(id,owner,rev,next){if(state.revision!==rev)return false;state=structuredClone(next);return true}},journal:{async begin(c){calls.push('begin');if(entries.has(c.attemptId))return false;entries.set(c.attemptId,null);return true},async record(c,out){calls.push('record');entries.set(c.attemptId,out);return true}},preflight:()=>true,probe:async()=>{calls.push('probe');return {kind:'authenticated'}},authorize:async()=>true,submit:async(j,shot,prepared,policy,{authorize})=>{calls.push('submit');const c={jobId:j.id,ownerId:j.ownerId,shot,attemptId:j.shots[shot].attempt.id,reference:j.reference,committedCents:j.committedCents};return await authorize(c)?{kind:'accepted',operation:'pred1'}:{kind:'blocked'}}};
  return {deps,calls,entries,get state(){return state},cancel(){state=advancePilotJob(state,{kind:'cancel',ownerId:'o',expectedRevision:state.revision}).job}};
 }
 test('journal before submit; receipt before return; same attempt cannot replay',async()=>{const f=fixture();assert.deepEqual(await submitAtlasPilotShot(f.deps,event,{},policy),{kind:'recorded'});assert.deepEqual(f.calls,['probe','begin','submit','record']);assert.equal(f.state.shots[0].attempt.operation,'pred1');assert.deepEqual(f.entries.get('a'),{kind:'accepted',operation:'pred1'});assert.equal((await submitAtlasPilotShot(f.deps,event,{},policy)).kind,'blocked');assert.equal(f.calls.filter(c=>c==='submit').length,1)});
@@ -16,3 +16,38 @@ test('concurrent claim produces one provider request',async()=>{const f=fixture(
 test('journal failure before submit blocks spend and records conservative unknown',async()=>{const f=fixture();f.deps.journal.begin=async()=>false;assert.equal((await submitAtlasPilotShot(f.deps,event,{},policy)).kind,'reconcile-required');assert.ok(!f.calls.includes('submit'));assert.equal(f.state.shots[0].attempt.phase,'unknown');assert.equal(f.state.committedCents,70)});
 test('cancel between journal and submission prevents upload',async()=>{const f=fixture();const begin=f.deps.journal.begin;f.deps.journal.begin=async(c)=>{const r=await begin(c);f.cancel();return r};assert.equal((await submitAtlasPilotShot(f.deps,event,{},policy)).kind,'reconcile-required');assert.ok(!f.calls.includes('submit'));assert.equal(f.state.cancelled,true)});
 test('receipt journal outage does not replay and retains accepted operation in job',async()=>{const f=fixture();f.deps.journal.record=async()=>{throw Error('offline')};assert.equal((await submitAtlasPilotShot(f.deps,event,{},policy)).kind,'reconcile-required');assert.equal(f.state.shots[0].attempt.operation,'pred1');assert.equal(f.calls.filter(c=>c==='submit').length,1)});
+
+test('missing durable authorizer blocks before authentication or claim',async()=>{
+ const f=fixture();delete f.deps.authorize;
+ assert.deepEqual(await submitAtlasPilotShot(f.deps,event,{},policy),{kind:'blocked'});
+ assert.equal(f.state.revision,0);assert.deepEqual(f.calls,[]);
+});
+test('durable consent/budget denial or error stops before transport',async()=>{
+ for(const authorize of [async()=>false,async()=>1,async()=>{throw Error('offline')}]) {
+  const f=fixture();f.deps.authorize=authorize;
+  assert.equal((await submitAtlasPilotShot(f.deps,event,{},policy)).kind,'recorded-uncertain');
+  assert.ok(!f.calls.includes('submit'));assert.equal(f.state.committedCents,70);
+ }
+});
+test('transport guard binds exact owner, reference, shot, attempt and exposure',async()=>{
+ const f=fixture();let checks=0;f.deps.authorize=async c=>{checks++;assert.equal(c.ownerId,'o');assert.equal(c.committedCents,70);return true};
+ f.deps.submit=async(j,shot,p,policy,{authorize})=>{
+  const c={jobId:j.id,ownerId:j.ownerId,shot,attemptId:j.shots[shot].attempt.id,reference:j.reference,committedCents:j.committedCents};
+  for(const bad of [{...c,ownerId:'other'},{...c,shot:1},{...c,jobId:'other'},{...c,attemptId:'other'},{...c,committedCents:0},{...c,reference:{...c.reference,version:'other'}}])assert.equal(await authorize(bad),false);
+  assert.equal(await authorize(c),true);return {kind:'accepted',operation:'pred1'};
+ };
+ assert.equal((await submitAtlasPilotShot(f.deps,event,{},policy)).kind,'recorded');assert.equal(checks,2);
+});
+test('cancellation during durable authorization is detected before transport',async()=>{
+ const f=fixture();f.deps.authorize=async()=>{f.cancel();return true};
+ assert.equal((await submitAtlasPilotShot(f.deps,event,{},policy)).kind,'reconcile-required');
+ assert.ok(!f.calls.includes('submit'));assert.equal(f.state.cancelled,true);
+});
+test('revocation between transport boundaries prevents accepted receipt',async()=>{
+ const f=fixture();let checks=0;f.deps.authorize=async()=>++checks<3;
+ f.deps.submit=async(j,shot,p,policy,{authorize})=>{
+  const c={jobId:j.id,ownerId:j.ownerId,shot,attemptId:j.shots[shot].attempt.id,reference:j.reference,committedCents:j.committedCents};
+  assert.equal(await authorize(c),true);assert.equal(await authorize(c),false);return {kind:'blocked'};
+ };
+ assert.equal((await submitAtlasPilotShot(f.deps,event,{},policy)).kind,'recorded-uncertain');assert.equal(f.state.shots[0].attempt.phase,'unknown');assert.equal(f.state.committedCents,70);
+});
