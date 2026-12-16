@@ -60,8 +60,9 @@ export function HudHudVisualTrack({entries,activeId,onSelect,onPlay,onAuto,onErr
   </aside>;
 }
 const plain=(value:string)=>value.replace(/\*\*|__/g,"");
-export function HudHudNarrationTrack({answer,scenes,sceneIndex,activeChar,onPlay,onReview}:{
+export function HudHudNarrationTrack({answer,scenes,sceneIndex,activeChar,onPlay,onReview,onCreditHost}:{
  answer:string;scenes:readonly HudHudStoryScene[];sceneIndex:number;activeChar:number;onPlay?:(index:number)=>void;onReview?:()=>void;
+ onCreditHost?:(node:HTMLDivElement|null)=>void;
 }){
  const sections=useMemo(()=>hudHudNarrationSections(answer,scenes),[answer,scenes]);
  const [following,setFollowing]=useState(true);
@@ -104,5 +105,6 @@ export function HudHudNarrationTrack({answer,scenes,sceneIndex,activeChar,onPlay
     </div>;
    })}
   </div>
+  {onCreditHost&&<div className="hhNarrationCreditHost" ref={onCreditHost}/>}
  </section>;
 }
