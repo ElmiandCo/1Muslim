@@ -2,15 +2,15 @@
 .hhPanes .hhVisualTrack{
  position:absolute;z-index:42;left:10px;right:10px;bottom:70px;max-width:540px;
  margin-inline:auto;box-sizing:border-box;padding:6px;border-radius:15px;
- color:white;background:rgba(10,16,26,.8);border:1px solid #ffffff40;
- backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);pointer-events:auto;
+ color:white;background:transparent;border:1px solid transparent;
+ text-shadow:0 1px 3px #000,0 0 5px #000;pointer-events:auto;
 }
 .hhPanes .hhVisualTrackHead{display:flex;align-items:center;justify-content:space-between;gap:3px;min-height:31px}
 .hhPanes .hhVisualTrack button{appearance:none;font:600 12px/1.2 system-ui;color:inherit;border:0;background:transparent;cursor:pointer}
 .hhPanes .hhVisualTrackCount{display:flex;gap:6px;align-items:center;padding:5px 4px}
 .hhPanes .hhVisualTrackCount>span:first-child{opacity:.82}
 .hhPanes .hhVisualTrackNav{display:flex;align-items:center;gap:2px}
-.hhPanes .hhVisualTrackNav button{width:29px;height:30px;border-radius:8px;background:#ffffff16;font-size:17px}
+.hhPanes .hhVisualTrackNav button{width:29px;height:30px;border-radius:8px;background:rgba(10,16,26,.35);font-size:17px}
 .hhPanes .hhVisualTrackNav button:disabled{opacity:.35}
 .hhPanes .hhVisualTrackRail{display:flex;gap:5px;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;
  overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:thin;padding:3px 1px 1px}
