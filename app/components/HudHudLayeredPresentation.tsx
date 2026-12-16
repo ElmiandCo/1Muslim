@@ -64,6 +64,7 @@ import "./hudhud-photo-canvas-playback.css";
 type Photo=CreditPhoto&{src:string;pinned?:boolean};
 type Props={
   creditHost?:HTMLElement|null;
+  creditBylineHost?:HTMLElement|null;
   editorHost?:HTMLElement|null;
   homeOwnsBeat?:boolean;
   creditHistory?:CreditBook;
@@ -132,7 +133,7 @@ const youtubeId=(value:string|null):string|null=>{
 };
 
 export default function HudHudLayeredPresentation({
- line,rejectedByOwner,creditHost,editorHost,homeOwnsBeat=false,creditHistory,presentationSession,onMediaPlayer,suspended=false,question="",privateConversation=false,motionEnabled=true,storyboard=null,speaking=false,listening=false,playbackPaused=false,portraitFrame,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onReset,onSpeakerToggle,speakerOn=true,onDescribeMedia,onPhotoSubjectQuery,onDirectedPhotoChange,gridViewRequest=0
+ line,rejectedByOwner,creditHost,creditBylineHost,editorHost,homeOwnsBeat=false,creditHistory,presentationSession,onMediaPlayer,suspended=false,question="",privateConversation=false,motionEnabled=true,storyboard=null,speaking=false,listening=false,playbackPaused=false,portraitFrame,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onReset,onSpeakerToggle,speakerOn=true,onDescribeMedia,onPhotoSubjectQuery,onDirectedPhotoChange,gridViewRequest=0
 }:Props){
  const ownCardDrag=useHudHudCardPositions("companion");
  const drag=cardDrag||ownCardDrag;
@@ -1254,7 +1255,7 @@ export default function HudHudLayeredPresentation({
     alwaysVisualStage?<div className="hldBirdCanvas hldSourceUnavailable" role="group"
      aria-label="HudHud 3D orb while a verified photograph is unavailable"/>:
     null /* Explicit text-only answer: no artificial source photo. */}
-   <HudHudImageCredits host={creditHost} book={creditHistory||localHistory} photos={galleryPhotos.length?galleryPhotos:
+   <HudHudImageCredits host={creditHost} bylineHost={creditBylineHost} book={creditHistory||localHistory} photos={galleryPhotos.length?galleryPhotos:
     mediaKind==="photo"&&shownPhoto&&hasLoadedPicture?[creditedPhoto||shownPhoto]:[]}>
     {mediaKind==="photo"&&!galleryPhotos.length&&creditedPhoto?.photographerUrl&&
      <UnsplashPhotoCredit photo={creditedPhoto} overlay/>}
