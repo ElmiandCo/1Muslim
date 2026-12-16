@@ -132,3 +132,12 @@
 @media(forced-colors:active){
  .hhPanes .hhControlDock:has(.hhVisualTrack),.hhPanes .hhUnifiedCorner{background:Canvas!important;color:CanvasText!important;text-shadow:none}
 }
+
+/* Keep mandatory creator/license links in the adjacent explanation pane, not
+   on the photo. Focused/fullscreen modes retain the original visible byline. */
+.hhNarrationCreditHost{display:none;flex:none;max-height:52px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+.hhPanes:not([data-focus-pane]):not([data-chat-full=true]):not([data-full=true]):has(.hhNarrationCreditHost .hhNarrationByline) .hhNarrationCreditHost{display:block}
+.hhPanes:not([data-focus-pane]):not([data-chat-full=true]):not([data-full=true]):has(.hhNarrationCreditHost .hhNarrationByline) .hhByline[data-in-narration=true]{display:none}
+.hhNarrationByline{font:500 10px/1.35 system-ui,sans-serif;overflow-wrap:anywhere;padding:3px 2px;border-top:1px solid #8195aa33}
+.hhNarrationByline a{color:inherit!important;text-decoration:underline;text-underline-offset:2px}
+.hhVisualExportStatus a{color:inherit!important;text-decoration:underline;font-weight:700;padding:5px}
