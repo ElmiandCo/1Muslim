@@ -10,8 +10,8 @@ import {planHudHudMedia} from "../lib/hudhud-media-director";
 import {hudHudResolvedScreenTitle,hudHudIdentifiedScreenStillQuery,hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches} from "../lib/hudhud-screen-media";
 import {hudHudApprovedPlaceVisual,hudHudCuratedPlacePhotos} from "../lib/hudhud-visual-places";
 import {hudHudPhotoIsRelevant,hudHudSourceMatchesSubject} from "../lib/hudhud-media-relevance";
-import {safeGalleryUrl,HOME_GALLERY_PHOTOS,homeHeroPhotoUrl} from "./search-home-gallery-data";
-import {isBroadSpaceExploration} from "../lib/hudhud-nasa";
+import {safeGalleryUrl} from "./search-home-gallery-data";
+import {isBroadSpaceExploration,hudHudBroadSpaceCaptionMatches} from "../lib/hudhud-nasa";
 import {hudHudConversationNeedsNoWebPhotos,hudHudFamilyPhotoMetadataAllowed,hudHudPhotoIsSuitableDisplayFormat} from "../lib/hudhud-family-visual-safety.ts";
 import {useHomeSourcedPhotos,clearHomeSourcedPhotos} from "./hudhud-home-sourced-photos";
 import {rankHudHudImageResults} from "../../lib/server/hudhud-image-rank";
@@ -248,8 +248,7 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  // Only a change to actual subject or the media budget triggers new searches.
  },[key,pending]);
  const searched=key&&data.key===key?data.images:[];
- const spaceFallback:HudHudImage[]=spaceDiscovery&&!blockedMedia&&!noWebPhotos?HOME_GALLERY_PHOTOS.filter(photo=>photo.topic==="Astronomy").map(photo=>({title:photo.title,imageUrl:homeHeroPhotoUrl(photo.imageUrl)||photo.imageUrl,thumbnailUrl:photo.imageUrl,pageUrl:photo.pageUrl,source:photo.source})):[];
- const combined=[...curated,...shared,...searched,...spaceFallback];
+ const combined=[...curated,...shared,...searched];
  // Keep Explore precedence except for a constrained subject with ranked results.
  if(subjectOf(question)&&searched.length){
   const priority=new Set(searched);
@@ -259,8 +258,8 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  return combined.filter(photo=>{
   const identity=hudHudPhotoAssetKey(photo.imageUrl);
   if(screenSubject&&!hudHudScreenPosterCaptionMatches(photo.title,screenSubject))return false;
-  const spaceRelevant=spaceDiscovery&&/\b(?:astronaut|spacewalk|space|astronomy|galax(?:y|ies)|nebula|solar system|planet|orbit)\b/i.test(photo.title);
-  if((!spaceRelevant&&(!matchesContext(photo.title,screenQuery||question)||!topicalTitle(photo.title,question)||!visualEvidence(photo.title,screenSubject?null:compound)))||noWebPhotos||blockedMedia||historicalImageEvidence(photo.title,question)===false||!safeGalleryUrl(photo.pageUrl)||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,screenQuery||question)||seen.has(identity))return false;
+   if(spaceDiscovery&&!hudHudBroadSpaceCaptionMatches(photo.title))return false;
+  if(!matchesContext(photo.title,screenQuery||question)||!topicalTitle(photo.title,question)||!visualEvidence(photo.title,screenSubject?null:compound)||noWebPhotos||blockedMedia||historicalImageEvidence(photo.title,question)===false||!safeGalleryUrl(photo.pageUrl)||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,screenQuery||question)||seen.has(identity))return false;
   seen.add(identity);return true;
  }).slice(0,Math.max(1,imageLimit));
 }

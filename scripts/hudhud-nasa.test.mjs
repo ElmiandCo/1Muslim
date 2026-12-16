@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createNasaPresentation,nasaCommand,nasaCommandDraft,isNasaPresentationTopic,isBroadSpaceExploration,
+import {createNasaPresentation,nasaCommand,nasaCommandDraft,isNasaPresentationTopic,isBroadSpaceExploration,hudHudBroadSpaceCaptionMatches,
  NASA_PREVIEW_MS,NASA_LOAD_TIMEOUT_MS,NASA_EXIT_MS,NASA_SOLAR_SYSTEM_URL} from "../app/lib/hudhud-nasa.ts";
 
 function fixture(initial={},canRender=()=>true){
@@ -117,4 +117,9 @@ test("browsers without 3D support offer a bounded fallback and preserve Continue
 test("broad astronomy discovery requires a complete scientific intent",()=>{
  for(const q of ["show me space","explore outer space","space exploration","exploring space","HudHud, show me space","Could you please explore space in 3D?","Tell me about outer space","outer space","show me space and the planets"])assert.equal(isBroadSpaceExploration(q),true,q);
  for(const q of ["show me space heaters","explore space saving furniture","show me space station models for kids","space exploration game","show me space-themed wallpaper","explore space tourism prices","show me office space","show me my space","show me space without images","show me space no images","show me space for our private account","show me space @example.com","show me space text-only","space exploration movie","show me space heater reviews"])assert.equal(isBroadSpaceExploration(q),false,q);
+});
+
+test("broad astronomy caption evidence rejects generic labels, products and substitutes",()=>{
+ for(const title of ["Astronaut on a spacewalk outside the ISS","Solar system planets","Orion nebula photographed by Hubble","Milky Way over the horizon","Andromeda galaxy","Saturn's rings","Earth from space","James Webb Space Telescope image","Mars rover on the surface","Spiral galaxy in deep space"])assert.equal(hudHudBroadSpaceCaptionMatches(title),true,title);
+ for(const title of ["Space heater on sale","Planet Fitness gym","Galaxy S26 smartphone","Office space for rent","Orbit chewing gum","Astronaut costume for kids","Solar system wallpaper","Mars rover toy model","Galaxy gaming logo","Space exploration game","Planet","Space","Galaxy","Orbit",""])assert.equal(hudHudBroadSpaceCaptionMatches(title),false,title);
 });

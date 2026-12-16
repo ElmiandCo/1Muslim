@@ -99,9 +99,13 @@ test("Explore publishes source-credited real images and both narrator cards subs
  assert.match(hook,/useHomeSourcedPhotos\(question\)/);
  assert.match(hook,/hudHudPhotoIsRelevant\(photo\.title,question,answer\)/);
  assert.match(hook,/hudHudApprovedPlaceVisual\(url,question,answer,photo\.pageUrl\)/);
- assert.match(hook,/const combined=\[\.\.\.curated,\.\.\.shared,\.\.\.searched,\.\.\.spaceFallback\]/);
- assert.match(hook,/spaceFallback:HudHudImage\[\]=spaceDiscovery&&!blockedMedia&&!noWebPhotos/);
- assert.match(hook,/photo\.topic==="Astronomy"/);
+ assert.match(hook,/const combined=\[\.\.\.curated,\.\.\.shared,\.\.\.searched\]/);
+ assert.match(hook,/if\(spaceDiscovery&&!hudHudBroadSpaceCaptionMatches\(photo\.title\)\)return false/);
+ assert.match(stack,/if\(spaceDiscovery&&!hudHudBroadSpaceCaptionMatches\(image\.title\)\)return false/);
+ assert.doesNotMatch(hook,/spaceFallback|spaceRelevant/);
+ assert.doesNotMatch(stack,/spaceRelevant|spaceDiscovery\?sourceImages\[0\]/);
+ assert.match(hook,/if\(!matchesContext\(photo\.title,screenQuery\|\|question\)\|\|!topicalTitle\(photo\.title,question\)\|\|!visualEvidence/);
+ assert.match(stack,/const relevant=compound\?visualEvidence/);
  assert.match(bridge,/MAX_QUERIES=16/);
  assert.match(bridge,/TTL_MS=180_000/);
  assert.match(bridge,/useSyncExternalStore/);

@@ -35,6 +35,12 @@ export function isBroadSpaceExploration(input:string){
  // game, travel-price or furniture query. All three media producers share this.
  return /^(?:(?:show(?: me)?|let me see|explor(?:e|ing)|explain|tell me about|teach me about|i (?:want|would like) to explore) (?:the )?)?(?:outer space|space exploration|space)(?: (?:in 3d|and (?:the )?planets))?$/.test(words(input));
 }
+/** Caption evidence for broad scientific discovery only; never replaces
+ * normal relevance, source, safety or decode checks. Ambiguous labels fail closed. */
+export function hudHudBroadSpaceCaptionMatches(title:string){
+ if(!title.trim()||/\b(?:heaters?|furniture|wallpaper|screensavers?|posters?|toys?|models?|figurines?|games?|gaming|smartphones?|phones?|fitness|gym|chewing gum|office space|storage space|for rent|for sale|merchandise|costumes?|logo|stock illustrations?)\b/i.test(title))return false;
+ return /\b(?:astronauts?|spacewalks?|international space station|solar system|outer space|earth from space|earth orbit|lunar surface|moon surface|mars surface|mars rover|nebulae?|nebulas?|milky way|andromeda galaxy|galaxy cluster|spiral galaxy|elliptical galaxy|galaxies|saturn(?:['’]s)? rings|jupiter(?:['’]s)? (?:clouds|great red spot|moons)|planetary orbit|exoplanets?|hubble space telescope|james webb space telescope|star formation|supernovae?|black holes?)\b/i.test(title);
+}
 export function isNasaPresentationTopic(input:string){
  if(/\b(?:office|storage|disk|personal|parking|living|workspace|white|design) space\b|\b(?:galaxy (?:phone|s\d)|mars bar|mercury (?:poison|thermometer))\b/i.test(input))return false;
  return /\b(?:explor(?:e|ing) (?:outer )?space|solar system|outer space|space (?:exploration|travel|missions?|science)|nasa|astronomy|planets?|jupiter|saturn|neptune|uranus|asteroids?|comets?|earth['’]?s? orbit|moon['’]?s? orbit|lunar (?:orbit|mission)|mars (?:rover|mission)|orbit(?:s|ing)? (?:the )?(?:sun|earth))\b/i.test(input);
