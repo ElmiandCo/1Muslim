@@ -153,6 +153,28 @@ export function emptyMediaExitTarget({position,media,other,visible,radius,blocke
    if(distance<bestDistance){best={x,y};bestDistance=distance}
   }
  }
+ // The coarse grid can miss a clear corridor between caption/control
+ // boxes. Only search the other pane when no fully off-photo grid point
+ // exists; keep the existing safe-edge fallback and bound per-frame work.
+ if(!offPhoto&&valid(other)){
+  const left=Math.max(other.left,visible.left)+radius,right=Math.min(other.right,visible.right)-radius;
+  const top=Math.max(other.top,visible.top)+radius,bottom=Math.min(other.bottom,visible.bottom)-radius;
+  if(left<=right&&top<=bottom){
+   const xs=[left,(left+right)/2,right],ys=[top,(top+bottom)/2,bottom];
+   for(const o of obstacles){
+    if(o.right+radius<left||o.left-radius>right||o.bottom+radius<top||o.top-radius>bottom)continue;
+    for(const x of [o.left-radius,o.right+radius])if(x>=left&&x<=right)xs.push(x);
+    for(const y of [o.top-radius,o.bottom+radius])if(y>=top&&y<=bottom)ys.push(y);
+   }
+   const near=(values,origin)=>[...new Set(values)].sort((a,b)=>Math.abs(a-origin)-Math.abs(b-origin)).slice(0,16);
+   for(const x of near(xs,position.x))for(const y of near(ys,position.y)){
+    const clearance=o=>Math.hypot(Math.max(o.left-x,x-o.right,0),Math.max(o.top-y,y-o.bottom,0));
+    if(clearance(media)<radius||obstacles.some(o=>clearance(o)<radius))continue;
+    const distance=Math.hypot(x-position.x,y-position.y);
+    if(distance<offPhotoDistance){offPhoto={x,y};offPhotoDistance=distance}
+   }
+  }
+ }
  return offPhoto??best;
 }
 

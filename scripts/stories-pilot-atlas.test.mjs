@@ -43,8 +43,8 @@ test('direct transport uploads exact reference and submits only after consent; n
  const prepared={ok:true,reference:ref,shots:[7,8].map(duration=>({...options,duration,resolution:'1280x720',aspectRatio:'16:9',n:1,generateAudio:false,inputReferences:[{data,mediaType:'image/webp'}]}))};
  const calls=[];
  const fetchImpl=async(u,o)=>{calls.push([u,o]);return {ok:true,json:async()=>u.endsWith('uploadMedia')?{url:'https://media.example.com/ref.webp'}:u.endsWith('/calculate')?{code:0,data:{price:0.7}}:result('queued')}};
- assert.deepEqual(await startAtlasPilot(j,0,prepared,{...policy,pilotSpendApproved:false},{key:'apikey-fixture',fetchImpl}),{kind:'blocked'});assert.equal(calls.length,0);
- assert.deepEqual(await startAtlasPilot(j,0,prepared,policy,{key:'apikey-fixture',fetchImpl}),{kind:'accepted',operation:'pred1'});
+ assert.deepEqual(await startAtlasPilot(j,0,prepared,{...policy,pilotSpendApproved:false},{key:'apikey-fixture',authorize:async()=>true,fetchImpl}),{kind:'blocked'});assert.equal(calls.length,0);
+ assert.deepEqual(await startAtlasPilot(j,0,prepared,policy,{key:'apikey-fixture',authorize:async()=>true,fetchImpl}),{kind:'accepted',operation:'pred1'});
  assert.equal(calls.length,3);
  assert.deepEqual(Buffer.from(await calls[0][1].body.get('file').arrayBuffer()),Buffer.from(data,'base64'));
  assert.deepEqual(JSON.parse(calls[1][1].body),atlasSubmitBody(options,'https://media.example.com/ref.webp'));
@@ -52,10 +52,10 @@ test('direct transport uploads exact reference and submits only after consent; n
  assert.equal(calls[1][1].body,calls[2][1].body);
  assert.equal(calls[2][1].headers['X-AtlasCloud-Object-Expiration-Hours'],'1');
  let overpriced=[];
- assert.deepEqual(await startAtlasPilot(j,0,prepared,policy,{key:'apikey-fixture',fetchImpl:async(u)=>{overpriced.push(u);return {ok:true,json:async()=>u.endsWith('uploadMedia')?{url:'https://media.example.com/ref.webp'}:{code:0,data:{price:0.71}}}}}),{kind:'blocked'});
+ assert.deepEqual(await startAtlasPilot(j,0,prepared,policy,{key:'apikey-fixture',authorize:async()=>true,fetchImpl:async(u)=>{overpriced.push(u);return {ok:true,json:async()=>u.endsWith('uploadMedia')?{url:'https://media.example.com/ref.webp'}:{code:0,data:{price:0.71}}}}}),{kind:'blocked'});
  assert.equal(overpriced.length,2);assert.ok(!overpriced.some(u=>u.endsWith('generateVideo')));
  let count=0;
- assert.deepEqual(await startAtlasPilot(j,0,prepared,policy,{key:'apikey-fixture',fetchImpl:async(u)=>{count++;if(u.endsWith('uploadMedia'))return {ok:true,json:async()=>({url:'https://media.example.com/ref.webp'})};if(u.endsWith('/calculate'))return {ok:true,json:async()=>({code:0,data:{price:0.7}})};throw Error('ambiguous')}}),{kind:'uncertain'});assert.equal(count,3);
+ assert.deepEqual(await startAtlasPilot(j,0,prepared,policy,{key:'apikey-fixture',authorize:async()=>true,fetchImpl:async(u)=>{count++;if(u.endsWith('uploadMedia'))return {ok:true,json:async()=>({url:'https://media.example.com/ref.webp'})};if(u.endsWith('/calculate'))return {ok:true,json:async()=>({code:0,data:{price:0.7}})};throw Error('ambiguous')}}),{kind:'uncertain'});assert.equal(count,3);
 });
 test('poll never calls provider for stale or cancelled work',async()=>{
  let count=0;const fetchImpl=async()=>{count++;return {ok:true,json:async()=>result('processing')}};
@@ -85,4 +85,21 @@ test('auth probe requires documented balance response, not arbitrary HTTP 200',a
  assert.equal(atlasBalanceVerified(balance),true);
  for(const bad of [{},{...balance,object:'error'},{...balance,available:{currency:'usd',value:'NaN'}},{...balance,scope:'other'}])assert.equal(!!atlasBalanceVerified(bad),false);
  assert.deepEqual(await probeAtlas({key:'apikey-fixture',fetchImpl:async()=>({ok:true,json:async()=>({message:'unexpected'})})}),{kind:'unavailable'});
+});
+
+test('fresh authorization is required before upload, quote and paid generation',async()=>{
+ const bytes=Buffer.from('synthetic fixture'),data=bytes.toString('base64');
+ const ref={characterId:'amara',version:'v1',sha256:createHash('sha256').update(bytes).digest('hex')};
+ const j={id:'j',ownerId:'o',reference:ref,reservedCents:230,committedCents:70,shots:[{seconds:7,attempt:{id:'a',phase:'submitting'}}]};
+ const prepared={ok:true,reference:ref,shots:[{...options,duration:7,resolution:'1280x720',aspectRatio:'16:9',n:1,generateAudio:false,inputReferences:[{data,mediaType:'image/webp'}]}]};
+ for(const failAt of [1,2,3]){
+  let checks=0;const calls=[];
+  const authorize=async c=>{assert.equal(c.ownerId,'o');assert.equal(c.attemptId,'a');assert.deepEqual(c.reference,ref);return ++checks!==failAt};
+  const fetchImpl=async u=>{calls.push(u);return {ok:true,json:async()=>u.endsWith('uploadMedia')?{url:'https://media.example.com/ref.webp'}:{code:0,data:{price:0.7}}}};
+  assert.deepEqual(await startAtlasPilot(j,0,prepared,policy,{key:'apikey-fixture',authorize,fetchImpl}),{kind:'blocked'});
+  assert.equal(calls.length,failAt-1);assert.ok(!calls.some(u=>u.endsWith('generateVideo')));
+ }
+ let calls=0;const fetchImpl=async()=>{calls++;throw Error('unexpected transport')};
+ for(const authorize of [undefined,async()=>1,async()=>{throw Error('offline')}])assert.deepEqual(await startAtlasPilot(j,0,prepared,policy,{key:'apikey-fixture',authorize,fetchImpl}),{kind:'blocked'});
+ assert.equal(calls,0);
 });
