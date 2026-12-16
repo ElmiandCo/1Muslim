@@ -116,3 +116,13 @@ test("Explore publishes source-credited real images and both narrator cards subs
  assert.match(hook,/rankHudHudImageResults\(payload\.results,subject\)/);
  assert.doesNotMatch(bridge,/process\.env|BRAVE_SEARCH_API_KEY|OPENAI_API_KEY/);
 });
+
+test("an explicit unavailable photo keeps its honest fallback and does not silently restart public retrieval",()=>{
+ const stack=read("app/search/SearchHudHudCardStack.tsx");
+ assert.match(stack,/const noWebPhotos=[^\n]*line\?\.homeVisual==="unavailable"/);
+ assert.match(stack,/const presentationVisible=[^\n]*line\?\.homeVisual!=="unavailable"/);
+ assert.match(stack,/if\(line\?\.homeVisual==="unavailable"(?:\|\|[^)]*)?\)return \[\];/);
+ assert.match(stack,/Verified image unavailable/);
+ assert.match(stack,/Slide \{sceneIndex\+1\} of \{scenes\.length\}/);
+ assert.match(stack,/if\(spaceDiscovery&&!hudHudBroadSpaceCaptionMatches\(image\.title\)\)return false/);
+});
