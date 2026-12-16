@@ -88,8 +88,14 @@ test("real photos hydrate concurrently, but a blank source is never a huge full 
  assert.match(component,/photo&&hasLoadedPicture\?"photo":pillarCard\?"topic":"none"/);
  assert.match(component,/pillarCard\?<HudHudPillarStage card=\{pillarCard\}/);
  assert.match(component,/if\(img\.decode\)await img\.decode\(\);\s*if\(!live\)return/);
- assert.match(component,/if\(!img\.naturalWidth\|\|!img\.naturalHeight\)\{imageLoadFailed\(photo\.src\);return\}/);
- assert.match(component,/catch\{if\(live\)imageLoadFailed\(photo\.src\)\}/);
+ // All decode failure paths use the same terminal guard: late results
+ // must not mark a timed-out or canceled image as ready.
+ assert.match(component,/if\(!img\.naturalWidth\|\|!img\.naturalHeight\)\{failed\(\);return\}/);
+ assert.match(component,/catch\{failed\(\)\}/);
+ assert.match(component,/const failed=\(\)=>\{if\(stop\(\)\)imageLoadFailed\(photo\.src\)\}/);
+ assert.match(component,/const stop=\(\)=>\{\s*if\(!live\)return false;\s*live=false;window\.clearTimeout\(timer\);img\.onload=null;img\.onerror=null;\s*return true;/);
+ assert.match(component,/if\(!stop\(\)\)return;\s*lastSettledPicture\.current=photo;setLoaded(?:PhotoSrc|Picture)\(/);
+ assert.match(component,/timer=window\.setTimeout\(failed,8000\)/);
  assert.doesNotMatch(component,/Waiting for a matching sourced photo/);
  assert.match(homeCss,/During an answer, the photograph stays above membership/);
  assert.match(css,/\.hldDeck\[data-media="none"\] \.hldMedia\{display:none\}/);
