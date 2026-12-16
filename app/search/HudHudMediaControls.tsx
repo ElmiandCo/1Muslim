@@ -144,7 +144,11 @@ export default function HudHudMediaControls({
         onError={event => {event.currentTarget.hidden = true;}}/>}
       <span>{slides ? label : clock(time)}</span>
     </div>}
-    {unified&&onExpand&&<button type="button" className="hhUnifiedExpand" aria-label="Expand presentation pane" onClick={()=>{onExpand();reveal()}}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></svg></button>}
+    {unified&&<div className="hhUnifiedCorner">
+      {onExpand&&<button type="button" aria-label="Expand or restore presentation pane" onClick={()=>{onExpand();reveal()}}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></svg></button>}
+      <button type="button" aria-label="Move media to the other pane" onClick={()=>{onTransfer();reveal()}}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 20V4m-4 4 4-4 4 4m6-4v16m-4-4 4 4 4-4"/></svg></button>
+      <button type="button" aria-label="Reset media framing" onClick={()=>{onReset();reveal()}}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="12" cy="12" r="3"/></svg></button>
+    </div>}
     <div ref={dock.bar} className="hhControlDock" data-open={open} data-seekable={seekable} data-slides={slides}
      data-dock={dock.edge} data-dock-dragging={dock.dragging} style={dock.style}>
      <button type="button" className="hhDockGrip" aria-label="Move media controls; use arrow keys to choose an edge" {...dock.handle}>⠿</button>
