@@ -122,3 +122,63 @@ test("retained decoded photo retains its own caption and credit until the succes
  assert.ok(stage.includes('const imageDescription=shownPhoto?.title?.trim()||""'));
  assert.ok(stage.includes('mediaKind==="photo"&&shownPhoto&&hasLoadedPicture?[creditedPhoto||shownPhoto]:[]'));
 });
+
+test("presentation export permits only attributable CC BY / CC0 media and preserves omitted assets as honest text cards",async()=>{
+ const {hudHudExportCredit,hudHudExportPlan}=await import("../app/search/hudhud-presentation-video-export.ts");
+ const cc={src:"https://images.example.org/a.jpg",pageUrl:"https://example.org/a",licenseUrl:"https://creativecommons.org/licenses/by/2.0/",title:"A picture",attribution:"Creator"};
+ assert.match(hudHudExportCredit(cc),/Creator.*creativecommons.org\/licenses\/by\/2.0/);
+ assert.ok(hudHudExportCredit({...cc,attribution:undefined,licenseUrl:"https://creativecommons.org/publicdomain/zero/1.0/"}));
+ for(const patch of [
+  {attribution:undefined},{pageUrl:undefined},{licenseUrl:undefined},
+  {licenseUrl:"https://creativecommons.org/licenses/by-nc/4.0/"},
+  {licenseUrl:"https://creativecommons.org/licenses/by-sa/4.0/"},
+  {licenseUrl:"https://creativecommons.org/licenses/by-nd/4.0/"},
+  {licenseUrl:"https://creativecommons.org.evil.example/licenses/by/2.0/"},
+  {photographerUrl:"https://unsplash.com/@creator"}
+ ])assert.equal(hudHudExportCredit({...cc,...patch}),null);
+ const media=[
+  {id:"a",sceneIndex:0,kind:"photo",title:"A picture",src:cc.src},
+  {id:"b",sceneIndex:0,kind:"photo",title:"Unlicensed",src:"https://images.example.org/b.jpg"},
+  {id:"c",sceneIndex:1,kind:"video",title:"External clip",src:null},
+  {id:"d",sceneIndex:1,kind:"text",title:"Overview",src:null}
+ ];
+ const result=hudHudExportPlan([{narration:"First actual section."},{narration:"Second section."}],media,[cc]);
+ assert.deepEqual(result.map(x=>x.text),["First actual section.","Second section."]);
+ assert.equal(result[0].visuals[0].src,cc.src);
+ assert.match(result[0].visuals[0].credit,/Creator/);
+ assert.match(result[0].visuals[1].note,/rights unavailable/);
+ assert.equal(result[0].visuals[1].src,undefined);
+ assert.match(result[1].visuals[0].note,/External video not included/);
+ assert.equal(result[1].visuals.length,1);
+ assert.throws(()=>hudHudExportPlan([{narration:"x".repeat(1801)}],[],[]),/too long/);
+ assert.throws(()=>hudHudExportPlan([{narration:""}],[],[]),/no narratable text/);
+});
+test("unified presenter owns one transport, reveals on activity and uses exact completed timeline",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+ const layer=read("app/components/HudHudLayeredPresentation.tsx");
+ const track=read("app/search/HudHudPresentationTracks.tsx");
+ const media=read("app/search/HudHudMediaControls.tsx");
+ const dual=read("app/search/HudHudDualMedia.tsx");
+ const stack=read("app/search/SearchHudHudCardStack.tsx");
+ const css=read("app/search/hudhud-presentation-tracks.css");
+ assert.match(layer,/scenes.length>0&&!unifiedTrack\?placeTransport/);
+ assert.match(layer,/placeTransport\(<HudHudVisualTrack/);
+ assert.match(layer,/if\(unifiedTrack\)\{presenterActivity\(\);event.stopPropagation\(\);return;\}/);
+ assert.match(layer,/onExport=\{unifiedTrack\?/);
+ assert.match(track,/const \[expanded,setExpanded\]=useState\(false\)/);
+ assert.match(track,/onTogglePlayback\?<button/);
+ assert.match(media,/setVisible\(false\), 2000/);
+ assert.match(media,/if\(unified&&started\)\{clearTimeout\(timer.current\);setVisible\(false\)\}else reveal\(\)/);
+ assert.match(dual,/root.addEventListener\("hudhud:presenter-activity",activity\)/);
+ assert.match(css,/opacity 500ms ease-in/);
+ assert.match(css,/\.hhMediaBar,\.hhDividerTools\)\{display:none!important\}/);
+ assert.match(css,/\.hhByline\[data-in-narration=true\]\{display:none\}/);
+ const expr=stack.match(/const slideProgress=([^;]+);/)[1];
+ const progress=new Function("completed","slideCount","scene","activeChar","return "+expr);
+ assert.equal(progress(true,3,{narration:"abc"},0),1);
+ assert.equal(progress(false,3,{narration:"abc"},3),.999);
+ assert.equal(progress(false,3,{narration:"abc"},-1),0);
+ assert.equal(progress(false,3,{narration:""},0),0);
+ assert.match(stack,/index=\{completed&&slideCount>0\?slideCount-1:Math.max\(0,sceneIndex\)\}/);
+});
