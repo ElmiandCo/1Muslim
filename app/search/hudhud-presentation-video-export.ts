@@ -117,7 +117,7 @@ export async function exportHudHudVideo(scenes:readonly Scene[],entries:readonly
  const canvas=document.createElement("canvas");canvas.width=1280;canvas.height=720;
  const ctx=canvas.getContext("2d");
  if(!ctx||typeof canvas.captureStream!=="function"||typeof MediaRecorder==="undefined"||typeof MediaRecorder.isTypeSupported!=="function"||typeof AudioContext==="undefined")throw Error("Video export is not supported in this browser.");
- const mime=["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"].find(type=>MediaRecorder.isTypeSupported(type));
+ const mime=["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4;codecs=avc1,mp4a.40.2","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"].find(type=>MediaRecorder.isTypeSupported(type));
  if(!mime)throw Error("No compatible video encoder is available.");
  const context=new AudioContext();let stream:MediaStream|null=null,recorder:MediaRecorder|null=null,frame=0,stopRender:(()=>void)|null=null;
  const sources:AudioBufferSourceNode[]=[];let omitted=0,total=0;
