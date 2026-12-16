@@ -73,6 +73,11 @@ export function hudHudExportPlan(scenes:readonly Scene[],entries:readonly HudHud
  if(plan.reduce((sum,s)=>sum+s.visuals.length,0)>45)throw Error("Too many visual assets for a single video export.");
  return plan;
 }
+// A session can receive new scenes or updated rights while it stays mounted.
+// Use only the actual export plan (not playback position or object identity) to invalidate cached exports.
+export function hudHudExportPlanKey(scenes:readonly Scene[],entries:readonly HudHudTrackEntry[],photos:readonly Photo[]):string|null{
+ try{return JSON.stringify(hudHudExportPlan(scenes,entries,photos))}catch{return null}
+}
 function loadImage(src:string,signal:AbortSignal):Promise<HTMLImageElement|null>{
  return new Promise((resolve,reject)=>{
   check(signal);

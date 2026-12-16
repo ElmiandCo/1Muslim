@@ -231,3 +231,27 @@ test("narration preparation bounds network and response-body stalls, and aborts 
  assert.equal(source.match(/await awaitHudHudExportStep\(context\.resume\(\),signal,10000/g)?.length,2);
  assert.ok(source.includes("await awaitHudHudExportStep(context.close(),new AbortController().signal,3000"));
 });
+
+
+test("same-session export cache invalidates changed narration, ordered visuals and source rights, not equivalent data",async()=>{
+ const {hudHudExportPlanKey}=await import("../app/search/hudhud-presentation-video-export.ts");
+ const cc={src:"https://images.example.org/a.jpg",pageUrl:"https://example.org/a",licenseUrl:"https://creativecommons.org/licenses/by/4.0/",title:"Photo",attribution:"Creator"};
+ const scenes=[{narration:"First narration."},{narration:"Second narration."}];
+ const entries=[{id:"a",sceneIndex:0,kind:"photo",title:"Photo",src:cc.src},{id:"b",sceneIndex:0,kind:"app",title:"Reference",href:"https://example.org/ref"}];
+ const key=hudHudExportPlanKey(scenes,entries,[cc]);
+ assert.ok(key?.includes(cc.src));
+ assert.equal(hudHudExportPlanKey(scenes.map(s=>({...s})),entries.map(e=>({...e})),[{...cc}]),key);
+ assert.notEqual(hudHudExportPlanKey([{narration:"Updated narration."},scenes[1]],entries,[cc]),key);
+ assert.notEqual(hudHudExportPlanKey(scenes,[...entries].reverse(),[cc]),key);
+ assert.notEqual(hudHudExportPlanKey(scenes,entries,[{...cc,licenseUrl:undefined}]),key);
+ assert.notEqual(hudHudExportPlanKey(scenes,entries,[{...cc,attribution:"Different creator"}]),key);
+ assert.equal(hudHudExportPlanKey(scenes,entries,[cc,{...cc,src:"https://images.example.org/unrelated.jpg"}]),key);
+ assert.equal(hudHudExportPlanKey([],entries,[cc]),null);
+ const {readFileSync}=await import("node:fs");
+ const hook=readFileSync(new URL("../app/search/useHudHudPresentationExport.ts",import.meta.url),"utf8");
+ assert.ok(hook.includes("useLayoutEffect(()=>{"));
+ assert.ok(hook.includes("},[session,enabled,planKey]);"));
+ assert.ok(hook.includes("active.current?.abort();active.current=null;"));
+ assert.ok(hook.includes("URL.revokeObjectURL(file.current.url)"));
+ assert.ok(hook.includes("if(active.current!==controller)return;"));
+});

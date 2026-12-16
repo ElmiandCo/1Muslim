@@ -1,6 +1,6 @@
 "use client";
-import {useEffect,useRef,useState} from "react";
-import {exportHudHudVideo} from "./hudhud-presentation-video-export";
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
+import {exportHudHudVideo,hudHudExportPlanKey} from "./hudhud-presentation-video-export";
 import type {HudHudTrackEntry} from "../lib/hudhud-independent-presentation-tracks";
 import type {CreditPhoto} from "../lib/hudhud-slide-entry";
 
@@ -9,8 +9,14 @@ type Props={session:string;enabled:boolean;scenes:readonly {narration:string}[];
 export function useHudHudPresentationExport({session,enabled,scenes,entries,photos}:Props){
  const active=useRef<AbortController|null>(null),file=useRef<Download|null>(null);
  const [state,setState]=useState<{busy:boolean;status:string;download:Download|null;saved:boolean}>({busy:false,status:"",download:null,saved:false});
- useEffect(()=>{
-  setState({busy:false,status:"",download:null,saved:false});
+ const planKey=useMemo(()=>enabled?hudHudExportPlanKey(scenes,entries,photos):null,[enabled,scenes,entries,photos]);
+ const prior=useRef({session,enabled,planKey});
+ // Before the updated presentation can be interacted with, abort obsolete work and revoke its file.
+ useLayoutEffect(()=>{
+  const old=prior.current;
+  const changed=old.session===session&&old.enabled&&enabled&&old.planKey!==planKey;
+  prior.current={session,enabled,planKey};
+  setState(previous=>({busy:false,status:changed&&(previous.busy||previous.download)?"Presentation changed. Export again to include the current narration and permitted visuals.":"",download:null,saved:false}));
   const visibility=()=>{if(document.hidden)active.current?.abort()};
   document.addEventListener("visibilitychange",visibility);
   return()=>{
@@ -18,7 +24,7 @@ export function useHudHudPresentationExport({session,enabled,scenes,entries,phot
    active.current?.abort();active.current=null;
    if(file.current)URL.revokeObjectURL(file.current.url);file.current=null;
   };
- },[session,enabled]);
+ },[session,enabled,planKey]);
  useEffect(()=>{
   if(state.busy||state.download||!state.status)return;
   const timer=window.setTimeout(()=>setState(old=>({...old,status:""})),6000);
