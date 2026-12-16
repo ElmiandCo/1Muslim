@@ -3,6 +3,7 @@ import {topicalTitle,africaRequest} from "../lib/hudhud-continuity";
 
 import {createPortal} from "react-dom";
 import {HudHudVisualTrack} from "../search/HudHudPresentationTracks";
+import {useHudHudPresentationExport} from "../search/useHudHudPresentationExport";
 import {hudHudIndependentVisualTrack,type HudHudTrackEntry} from "../lib/hudhud-independent-presentation-tracks";
 import HudHudImageCredits from "../search/HudHudImageCredits";
 import {creditBook,slideCursor,type CreditBook,type CreditPhoto} from "../lib/hudhud-slide-entry";
@@ -927,6 +928,7 @@ export default function HudHudLayeredPresentation({
  const alwaysVisualStage=mediaKind==="none"&&!explicitTextOnly&&Boolean(line.content.trim());
  const independentTrack=Boolean(staticHomeMedia&&homeOwnsBeat&&!privateConversation&&!explicitTextOnly&&!prophetSubject&&!verseData&&!line.profileAvatar&&!qibla&&!map&&!suspended&&(!gridOpen||!!editorHost)&&!videoMenuOpen&&!videoPlaying&&!videoCinema&&!mediaExpanded&&!showMediaInfo&&independentEntries.length);
  const unifiedTrack=independentTrack&&Boolean(editorHost);
+ const videoExport=useHudHudPresentationExport({session:presentationKey,enabled:staticHomeMedia&&!privateConversation&&!explicitTextOnly&&!suspended,scenes,entries:independentEntries,photos:mediaPhotos});
  const presenterActivity=()=>editorHost?.closest(".hhPanes")?.dispatchEvent(new Event("hudhud:presenter-activity"));
  const manualCard=independentTrack&&!gridOpen&&chosenVisual&&["text","app","result"].includes(chosenVisual.kind)&&chosenVisual.sceneIndex===chosen?chosenVisual:null;
  const shownPhotoSrc=photo&&loadedPhotoSrc===photo.src?photo.src:previousPicture?.src;
@@ -1302,6 +1304,8 @@ export default function HudHudLayeredPresentation({
   </article>}
   {placeTransport(<HudHudVisualTrack entries={independentEntries} activeId={currentVisualId}
    onInteraction={unifiedTrack?presenterActivity:undefined}
+   onExport={unifiedTrack?()=>{if(!videoExport.busy&&!videoExport.download&&storyboard?.playing&&!playbackPaused)onPause?.();videoExport.action()}:undefined}
+   exportBusy={videoExport.busy} exportStatus={videoExport.status} exportHold={videoExport.hold} exportDownload={videoExport.download} onDownloadSaved={videoExport.markSaved}
    onGrid={unifiedTrack?()=>{if(!gridOpen&&storyboard?.playing&&!playbackPaused)onPause?.();setGridOpen(open=>!open)}:undefined}
    gridOpen={gridOpen}
    onRotate={unifiedTrack?()=>editorHost?.closest(".hhPanes")?.dispatchEvent(new CustomEvent("hudhud:rotate",{detail:{angle:90,both:true}})):undefined}
