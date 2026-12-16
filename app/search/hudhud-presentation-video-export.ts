@@ -23,6 +23,21 @@ export function awaitHudHudExportStep<T>(work:Promise<T>,signal:AbortSignal,time
   if(signal.aborted)abort();
  });
 }
+// Bound both the network response and its body; abort the real request when cancelled or timed out.
+export async function fetchHudHudNarration(text:string,signal:AbortSignal,fetcher:typeof fetch=fetch,timeoutMs=30000):Promise<ArrayBuffer>{
+ check(signal);
+ const request=new AbortController();
+ const abort=()=>request.abort();
+ signal.addEventListener("abort",abort,{once:true});
+ try{
+  return await awaitHudHudExportStep((async()=>{
+   const response=await fetcher("/api/hudhud/speech",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({text,stream:false}),signal:request.signal});
+   if(!response.ok||!response.headers.get("content-type")?.startsWith("audio/"))throw Error("HudHud narration is temporarily unavailable or has reached its voice allowance.");
+   const data=await response.arrayBuffer();if(!data.byteLength||data.byteLength>8_000_000)throw Error("Invalid narration audio.");
+   return data;
+  })(),signal,timeoutMs,"Narration preparation timed out. Please retry the export.");
+ }finally{request.abort();signal.removeEventListener("abort",abort)}
+}
 function https(value?:string){
  if(!value||value.length>300)return null;
  try{const url=new URL(value);return url.protocol==="https:"&&!url.username&&!url.password?url:null}catch{return null}
@@ -138,14 +153,12 @@ export async function exportHudHudVideo(scenes:readonly Scene[],entries:readonly
  const context=new AudioContext();let stream:MediaStream|null=null,recorder:MediaRecorder|null=null,frame=0,stopRender:(()=>void)|null=null;
  const sources:AudioBufferSourceNode[]=[];let omitted=0,total=0;
  try{
-  await context.resume();check(signal);
+  await awaitHudHudExportStep(context.resume(),signal,10000,"Audio processing could not start. Please retry the export.");check(signal);
   for(let index=0;index<segments.length;index++){
    const segment=segments[index];report("Preparing narration "+(index+1)+" / "+segments.length+"…");check(signal);
    if(segment.text){
-    const response=await fetch("/api/hudhud/speech",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:segment.text,stream:false}),signal});
-    if(!response.ok||!response.headers.get("content-type")?.startsWith("audio/"))throw Error("HudHud narration is temporarily unavailable or has reached its voice allowance.");
-    const data=await response.arrayBuffer();if(!data.byteLength||data.byteLength>8_000_000)throw Error("Invalid narration audio.");
-    segment.audio=await context.decodeAudioData(data);check(signal);
+    const data=await fetchHudHudNarration(segment.text,signal);
+    segment.audio=await awaitHudHudExportStep(context.decodeAudioData(data),signal,15000,"Narration decoding timed out. Please retry the export.");check(signal);
     if(!hasAudibleSamples(segment.audio))throw Error("Narration audio is empty.");
     segment.duration=segment.audio.duration;
    }else segment.duration=1.5;
@@ -159,7 +172,7 @@ export async function exportHudHudVideo(scenes:readonly Scene[],entries:readonly
     }else if(visual.note?.startsWith("Image omitted")||visual.note?.startsWith("External video"))omitted++;
    }
   }
-  check(signal);await context.resume();if(context.state!=="running")throw Error("Audio processing is unavailable.");
+  check(signal);await awaitHudHudExportStep(context.resume(),signal,10000,"Audio processing could not resume. Please retry the export.");if(context.state!=="running")throw Error("Audio processing is unavailable.");
   report("Rendering video"+(omitted?" · "+omitted+" restricted/unavailable media replaced by text cards":"")+"…");
   const destination=context.createMediaStreamDestination(),canvasStream=canvas.captureStream(30);
   stream=new MediaStream([...canvasStream.getVideoTracks(),...destination.stream.getAudioTracks()]);
@@ -207,7 +220,8 @@ export async function exportHudHudVideo(scenes:readonly Scene[],entries:readonly
  }finally{
   (stopRender as (()=>void)|null)?.();cancelAnimationFrame(frame);for(const source of sources){try{source.stop()}catch{}source.disconnect()}
   if(recorder&&recorder.state!=="inactive")recorder.stop();
-  stream?.getTracks().forEach(track=>track.stop());await context.close().catch(()=>{});
+  stream?.getTracks().forEach(track=>track.stop());
+  await awaitHudHudExportStep(context.close(),new AbortController().signal,3000,"Audio cleanup timed out.").catch(()=>{});
   for(const segment of segments)for(const visual of segment.visuals)visual.image?.removeAttribute("src");
  }
 }
