@@ -25,7 +25,9 @@ export function emptyMediaCenter({mode,media,visible,radius,elapsedMs=0,reducedM
  const clearance=b=>Math.hypot(Math.max(b.left-x,x-b.right,0),Math.max(b.top-y,y-b.bottom,0));
  for(const b of blocked)if(valid(b)&&clearance(b)<radius)return null;
  const t=Number.isFinite(elapsedMs)?elapsedMs/1000:0;
- const amplitude=reducedMotion?0:Math.max(0,Math.min(4,gap,...blocked.filter(valid).map(b=>clearance(b)-radius)));
+ // Horizontal and vertical drift can peak together. Limit the vector's
+ // length to the nearest control clearance, not just its horizontal axis.
+ const amplitude=reducedMotion?0:Math.max(0,Math.min(4,gap,...blocked.filter(valid).map(b=>(clearance(b)-radius)/Math.hypot(1,.65))));
  return {x:x+amplitude*Math.sin(t*.8),y:y+amplitude*.65*Math.cos(t*.63)};
 }
 

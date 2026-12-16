@@ -745,3 +745,17 @@ test("local identity dispatchers explicitly select the one official orb, not pri
  assert.ok(guest.indexOf("if(guestStoriesAction(spokenQuestion")<guest.indexOf("if(parseParallelResearch(spokenQuestion)"));
  assert.ok(member.indexOf("if(storiesLaunch){")<member.indexOf("if(parseParallelResearch(text)&&fusionPort.current?.(text))"));
 });
+
+test("centered drift never enters a diagonally adjacent control",()=>{
+ const radius=40;
+ for(const sx of [-1,1])for(const sy of [-1,1]){
+  const x=195+sx*30,y=160+sy*30;
+  const control={left:sx>0?x:x-20,right:sx>0?x+20:x,top:sy>0?y:y-20,bottom:sy>0?y+20:y};
+  for(let elapsedMs=0;elapsedMs<60000;elapsedMs+=16){
+   const p=emptyMediaCenter({...geo,radius,blocked:[control],elapsedMs});
+   assert.ok(p);
+   const clearance=Math.hypot(Math.max(control.left-p.x,p.x-control.right,0),Math.max(control.top-p.y,p.y-control.bottom,0));
+   assert.ok(clearance>=radius,`control clearance ${clearance} at ${elapsedMs} ms`);
+  }
+ }
+});
