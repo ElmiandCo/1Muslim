@@ -53,8 +53,8 @@ begin
  if not budget.enabled or budget.expires_at<=clock_timestamp() or budget.reserved_cents+cost>budget.cap_cents then return null; end if;
  initial_state := jsonb_build_object('id',p_id,'ownerId',p_owner,'reference',p_reference,'revision',0,
  'reservedCents',cost,'committedCents',0,'cancelled',false,'replacementUsed',false,
- 'shots',jsonb_build_array(jsonb_build_object('seconds',p_first,'assetId',null,'attempt',null),
- jsonb_build_object('seconds',p_second,'assetId',null,'attempt',null)));
+ 'shots',jsonb_build_array(jsonb_build_object('seconds',p_first,'assetId',null,'assetSha256',null,'attempt',null),
+ jsonb_build_object('seconds',p_second,'assetId',null,'assetSha256',null,'attempt',null)));
  insert into public.stories_pilot_jobs(id,owner_id,reserved_cents,state) values(p_id,p_owner,cost,initial_state);
  update public.stories_pilot_budget set reserved_cents=reserved_cents+cost where singleton;
  return initial_state;

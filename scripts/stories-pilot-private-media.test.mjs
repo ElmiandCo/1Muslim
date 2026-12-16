@@ -41,10 +41,12 @@ test('cancellation during upload does not return a receipt',async()=>{
 });
 test('read requires current attached owner asset, no active rerender or cancellation',async()=>{
  const f=fixture();await f.media.putPrivate(f.input);const query={ownerId:'owner',jobId:'job',shot:0,assetId:f.input.assetId};
- assert.equal((await f.media.readShot(query)).kind,'unresolved');f.state.shots[0].assetId=f.input.assetId;f.state.shots[0].attempt.phase='completed';
+ assert.equal((await f.media.readShot(query)).kind,'unresolved');f.state.shots[0].assetId=f.input.assetId;f.state.shots[0].assetSha256=f.input.sha256;f.state.shots[0].attempt.phase='completed';
  const r=await f.media.readShot(query);assert.equal(r.kind,'read');assert.deepEqual(r.bytes,f.input.bytes);assert.equal(r.sha256,f.input.sha256);
  assert.equal((await f.media.readShot({...query,ownerId:'other'})).kind,'unresolved');
  f.state.shots[0].attempt.phase='running';assert.equal((await f.media.readShot(query)).kind,'unresolved');
  f.state.shots[0].attempt.phase='failed';assert.equal((await f.media.readShot(query)).kind,'read');
  f.state.cancelled=true;assert.equal((await f.media.readShot(query)).kind,'unresolved');
 });
+
+test('read rejects missing or mismatched durable digest and substituted bytes',async()=>{const f=fixture();await f.media.putPrivate(f.input);const q={ownerId:'owner',jobId:'job',shot:0,assetId:f.input.assetId};const shot=f.state.shots[0];shot.assetId=f.input.assetId;shot.attempt.phase='completed';assert.equal((await f.media.readShot(q)).kind,'unresolved');shot.assetSha256='0'.repeat(64);assert.equal((await f.media.readShot(q)).kind,'unresolved');shot.assetSha256=f.input.sha256;assert.equal((await f.media.readShot(q)).kind,'read');f.objects.set(`owner/job/${f.input.assetId}.mp4`,Buffer.alloc(32,8));assert.equal((await f.media.readShot(q)).kind,'unresolved');});
