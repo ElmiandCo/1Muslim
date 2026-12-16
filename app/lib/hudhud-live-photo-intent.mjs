@@ -35,7 +35,7 @@ export function hudHudLivePhotoSubject(raw){
  // Assistant self-references, local interface actions and unfinished media
  // nouns must not enter the external photo lane. Anchor the rejection so
  // public named topics are not automatically treated as assistant pronouns.
- if(/^(?:yourself|you(?:r)?(?:\s+(?:own\s+)?(?:face|picture|photo|image|avatar|logo|identity|appearance|purpose|abilities|skills|progress|usage|capabilities|features|settings|account|screen|interface|voice|name|options|work|history|subscription|plan|membership|answer|response|presentation|help|menu|controls|buttons)(?:\s+.*)?)?|(?:hud\s?hud|hood\s?hood)(?:'s)?(?:\s+(?:logo|avatar|face|progress|usage|settings|capabilities|interface|voice|features|menu|controls|buttons)(?:\s+.*)?)?)$/i.test(subject))return null;
+ if(/^(?:yourself|you(?:r)?(?:\s+(?:own\s+)?(?:orb|face|picture|photo|image|avatar|logo|identity|appearance|purpose|abilities|skills|progress|usage|capabilities|features|settings|account|screen|interface|voice|name|options|work|history|subscription|plan|membership|answer|response|presentation|help|menu|controls|buttons)(?:\s+.*)?)?|(?:hud\s?hud|hood\s?hood)(?:'s)?(?:\s+(?:orb|logo|avatar|face|progress|usage|settings|capabilities|interface|voice|features|menu|controls|buttons)(?:\s+.*)?)?)$/i.test(subject))return null;
  if(/^(?:how|what|where|when|why|whether|if|which)\s+(?:you|i|we|it|do|does|can|could|would|should|is|are)\b/i.test(subject))return null;
  if(/^(?:photos?|pictures?|images?|photographs?)(?:\s+(?:of|for))?$/i.test(subject))return null;
  if(!subject||unsafe.test(subject)||subject.length<2||subject.length>95||

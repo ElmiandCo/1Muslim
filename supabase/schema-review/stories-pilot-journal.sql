@@ -61,3 +61,13 @@ grant execute on function public.stories_pilot_journal_record(uuid,uuid,integer,
 -- duplicate operation, revoked/expired lease, crash between provider acceptance
 -- and receipt persistence (uncertain, no replay), and restricted recovery access.
 -- This does not guarantee remote cancellation or recover an unreturned operation ID.
+
+-- Recovery reads only the exact owner/job/shot/attempt receipt, never lists operations.
+create function public.stories_pilot_journal_read(p_job uuid,p_owner uuid,p_shot integer,p_attempt text)
+returns jsonb language sql stable security definer set search_path='' as $$
+ select jsonb_build_object('phase',j.phase,'operation',j.operation)
+ from public.stories_pilot_journal j
+ where j.job_id=p_job and j.owner_id=p_owner and j.shot=p_shot and j.attempt_id=p_attempt;
+$$;
+revoke all on function public.stories_pilot_journal_read(uuid,uuid,integer,text) from public,anon,authenticated;
+grant execute on function public.stories_pilot_journal_read(uuid,uuid,integer,text) to service_role;

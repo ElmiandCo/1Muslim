@@ -349,3 +349,19 @@ test("mounted Home local identity reflects maintenance without changing ordinary
   assert.match(source,/const greeting=hudHudQuickGreeting\((?:q|question)\);\s*if\(greeting\)\{/);
  }
 });
+
+// Exact first-party appearance and compound identity questions never enter the public photo lane.
+test("local orb, photograph and combined identity paraphrases bypass external photo search",async()=>{
+ const {hudHudLivePhotoSubject}=await import("../app/lib/hudhud-live-photo-intent.mjs");
+ for(const q of ["Show me your orb","Show me your own orb please","Show me a photograph of yourself","Show me photographs of you","Who are you and what can you do?","Who are you and what can you do for me?","Show me HudHud's orb"]){
+  for(const maintenance of [false,true])assert.match(hudHudQuickGreeting(q,maintenance)||"",/HudHud, the AI assistant on 1Muslim\.Live/,q);
+  assert.equal(hudHudConversationNeedsNoWebPhotos(q),true,q);
+  assert.equal(hudHudLivePhotoSubject(q),null,q);
+  const plan=hudHudVoiceSettledPlan(q);assert.equal(plan.kind,"chat",q);assert.equal(plan.topic,"",q);
+ }
+ for(const [q,subject] of [["Show me cats","cats"],["Show me a photograph of a cat","cat"],["Who are you and show me dogs",null],["Show me an orb in space","orb in space"],["Show me your orb and a cat",null],["What can you do about my account?",null]]){
+  assert.equal(hudHudQuickGreeting(q,false),null,q);
+  assert.equal(hudHudConversationNeedsNoWebPhotos(q),false,q);
+  assert.equal(hudHudLivePhotoSubject(q),subject,q);
+ }
+});
