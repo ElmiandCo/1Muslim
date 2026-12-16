@@ -116,10 +116,10 @@ export async function exportHudHudVideo(scenes:readonly Scene[],entries:readonly
  check(signal);const segments=hudHudExportPlan(scenes,entries,photos);
  const canvas=document.createElement("canvas");canvas.width=1280;canvas.height=720;
  const ctx=canvas.getContext("2d");
- if(!ctx||typeof canvas.captureStream!=="function"||typeof MediaRecorder==="undefined"||typeof AudioContext==="undefined")throw Error("Video export is not supported in this browser.");
+ if(!ctx||typeof canvas.captureStream!=="function"||typeof MediaRecorder==="undefined"||typeof MediaRecorder.isTypeSupported!=="function"||typeof AudioContext==="undefined")throw Error("Video export is not supported in this browser.");
  const mime=["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"].find(type=>MediaRecorder.isTypeSupported(type));
  if(!mime)throw Error("No compatible video encoder is available.");
- const context=new AudioContext();let stream:MediaStream|null=null,recorder:MediaRecorder|null=null,frame=0;
+ const context=new AudioContext();let stream:MediaStream|null=null,recorder:MediaRecorder|null=null,frame=0,stopRender:(()=>void)|null=null;
  const sources:AudioBufferSourceNode[]=[];let omitted=0,total=0;
  try{
   await context.resume();check(signal);
@@ -155,6 +155,7 @@ export async function exportHudHudVideo(scenes:readonly Scene[],entries:readonly
    active.onerror=()=>reject(Error("Video encoding failed."));
    active.onstop=()=>resolve(new Blob(chunks,{type:(active.mimeType||mime).split(";")[0]}));
   });
+  void encoded.catch(()=>{}); // cleanup also handles errors before the render race is installed
   paint(ctx,segments[0],segments[0].visuals[0],0,segments.length);
   active.start(250);const start=context.currentTime+.15;let offset=0;
   for(const segment of segments){
@@ -162,8 +163,9 @@ export async function exportHudHudVideo(scenes:readonly Scene[],entries:readonly
    offset+=segment.duration;
   }
   const rendered=new Promise<void>((resolve,reject)=>{
-   let last=-1,lastDraw=-100;
-   const finish=(error?:Error)=>{clearTimeout(timeout);signal.removeEventListener("abort",abort);cancelAnimationFrame(frame);error?reject(error):resolve()};
+   let last=-1,lastDraw=-100,done=false;
+   const finish=(error?:Error)=>{if(done)return;done=true;clearTimeout(timeout);signal.removeEventListener("abort",abort);cancelAnimationFrame(frame);error?reject(error):resolve()};
+   stopRender=()=>finish(abortError());
    const abort=()=>finish(abortError());
    const timeout=window.setTimeout(()=>finish(Error("Video encoding timed out.")),(total+8)*1000);
    signal.addEventListener("abort",abort,{once:true});
@@ -187,7 +189,7 @@ export async function exportHudHudVideo(scenes:readonly Scene[],entries:readonly
   report("Verifying video and narration…");await verifyVideo(blob,context,total,signal);check(signal);
   return {blob,omitted,extension:blob.type==="video/mp4"?"mp4":"webm"};
  }finally{
-  cancelAnimationFrame(frame);for(const source of sources){try{source.stop()}catch{}source.disconnect()}
+  (stopRender as (()=>void)|null)?.();cancelAnimationFrame(frame);for(const source of sources){try{source.stop()}catch{}source.disconnect()}
   if(recorder&&recorder.state!=="inactive")recorder.stop();
   stream?.getTracks().forEach(track=>track.stop());await context.close().catch(()=>{});
   for(const segment of segments)for(const visual of segment.visuals)visual.image?.removeAttribute("src");
