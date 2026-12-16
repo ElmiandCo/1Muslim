@@ -4,11 +4,11 @@ import {hudHudNarrationSections,type HudHudTrackEntry} from "../lib/hudhud-indep
 import type {HudHudStoryScene} from "../lib/hudhud-storyboard";
 import "./hudhud-presentation-tracks.css";
 
-export function HudHudVisualTrack({entries,activeId,onSelect,onPlay,onAuto,onError,onGrid,gridOpen=false,onRotate,onTogglePlayback,playing=false,onRestart,onInteraction,onExport,exportBusy=false}:{
+export function HudHudVisualTrack({entries,activeId,onSelect,onPlay,onAuto,onError,onGrid,gridOpen=false,onRotate,onTogglePlayback,playing=false,onRestart,onInteraction,onExport,exportBusy=false,exportStatus=""}:{
  entries:readonly HudHudTrackEntry[];activeId:string|null;onSelect:(entry:HudHudTrackEntry)=>void;
  onPlay?:(entry:HudHudTrackEntry)=>void;onAuto?:()=>void;onError?:(src:string)=>void;
  onGrid?:()=>void;gridOpen?:boolean;onRotate?:()=>void;onTogglePlayback?:()=>void;playing?:boolean;
- onRestart?:()=>void;onInteraction?:()=>void;onExport?:()=>void;exportBusy?:boolean;
+ onRestart?:()=>void;onInteraction?:()=>void;onExport?:()=>void;exportBusy?:boolean;exportStatus?:string;
 }){
  const [expanded,setExpanded]=useState(false);
  const rail=useRef<HTMLDivElement>(null),selected=useRef<HTMLButtonElement>(null);
@@ -26,7 +26,7 @@ export function HudHudVisualTrack({entries,activeId,onSelect,onPlay,onAuto,onErr
   const next=Math.max(0,Math.min(entries.length-1,index<0?(step>0?0:entries.length-1):index+step));
   manualUntil.current=Date.now()+3500;onSelect(entries[next]);
  };
- return <aside className="hhVisualTrack" aria-label="Independent visual segments" data-expanded={expanded?"true":"false"}
+ return <aside className="hhVisualTrack" aria-label="Independent visual segments" data-expanded={expanded?"true":"false"} data-grid-open={gridOpen} data-export-busy={exportBusy}
    onPointerDown={event=>{event.stopPropagation();onInteraction?.()}} onTouchStart={event=>event.stopPropagation()}
    onTouchEnd={event=>event.stopPropagation()} onFocusCapture={onInteraction} onKeyDown={event=>{event.stopPropagation();onInteraction?.()}}>
    <div className="hhVisualTrackHead">
@@ -43,6 +43,7 @@ export function HudHudVisualTrack({entries,activeId,onSelect,onPlay,onAuto,onErr
      {onExport&&<button type="button" aria-label={exportBusy?"Cancel video export":"Download presentation as video"} onClick={onExport}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{exportBusy?<path d="m6 6 12 12M18 6 6 18"/>:<><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></>}</svg></button>}
     </span>
    </div>
+   {exportStatus&&<span className="hhVisualExportStatus" role="status" aria-live="polite">{exportStatus}</span>}
    {expanded&&<div className="hhVisualTrackRail" ref={rail} tabIndex={0} aria-label="Scroll through visual segments"
     onWheel={()=>{manualUntil.current=Date.now()+5000;onInteraction?.()}} onTouchMove={()=>{manualUntil.current=Date.now()+5000;onInteraction?.()}}>
     {entries.map((entry,i)=><button key={entry.id} type="button" ref={entry.id===activeId?selected:undefined}
