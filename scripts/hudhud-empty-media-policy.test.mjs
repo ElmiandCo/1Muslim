@@ -759,3 +759,15 @@ test("centered drift never enters a diagonally adjacent control",()=>{
   }
  }
 });
+
+
+test("decoded image departure finds a clear off-photo corridor between controls",()=>{
+ const other={left:0,right:390,top:330,bottom:470};
+ const visible={left:0,right:390,top:0,bottom:470},radius=30;
+ const blocked=[{left:0,right:45,top:330,bottom:470},{left:177,right:213,top:330,bottom:470},{left:345,right:390,top:330,bottom:470}];
+ const target=emptyMediaExitTarget({position:{x:195,y:160},media,other,visible,radius,blocked});
+ const clearance=o=>Math.hypot(Math.max(o.left-target.x,target.x-o.right,0),Math.max(o.top-target.y,target.y-o.bottom,0));
+ assert.ok(target);assert.ok(clearance(media)>=radius);assert.ok(blocked.every(o=>clearance(o)>=radius));
+ assert.ok(target.y>=other.top+radius&&target.y<=other.bottom-radius);
+ assert.equal(emptyMediaExitTarget({position:{x:195,y:160},media,other,visible,radius,blocked:[media,other]}),null);
+});
