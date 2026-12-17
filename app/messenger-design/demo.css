@@ -214,3 +214,13 @@ body:has(.mmDemo) .mmDemo{position:relative;z-index:2}
 .muslimMessengerFrame .mmDemo.hudhudUnifiedMessenger.night,
 .muslimMessengerFrame .mmDemo.hudhudUnifiedMessenger.night .mmPage,
 .muslimMessengerFrame .mmDemo.hudhudUnifiedMessenger.night .mmThreads{background:#090b0d!important}
+
+/* #2193: restrained, accessible inbox filters only; leave profile/badge choices alone. */
+.mmDemo.hudhudUnifiedMessenger .mmFilters.mmInboxFilters{gap:6px!important;padding:4px 0 10px!important;border-bottom:1px solid #e8ebed!important;scroll-snap-type:none}
+.mmDemo.hudhudUnifiedMessenger .mmFilters.mmInboxFilters button{min-height:44px!important;padding:8px 16px!important;border:0!important;background:transparent!important;color:#59616b!important;font-weight:600!important;font-size:13px!important;letter-spacing:0!important;box-shadow:none!important}
+.mmDemo.hudhudUnifiedMessenger .mmFilters.mmInboxFilters button.selected{background:#e5f1eb!important;color:#075d3c!important;font-weight:750!important}
+.mmDemo.hudhudUnifiedMessenger.night .mmFilters.mmInboxFilters{border-bottom-color:#293235!important}
+.mmDemo.hudhudUnifiedMessenger.night .mmFilters.mmInboxFilters button{color:#c2c9ce!important;background:transparent!important}
+.mmDemo.hudhudUnifiedMessenger.night .mmFilters.mmInboxFilters button.selected{background:#24443a!important;color:#e8fff4!important}
+.mmDemo.hudhudUnifiedMessenger .mmFilters.mmInboxFilters button:focus-visible{outline:2px solid #258560!important;outline-offset:-2px}
+.mmInboxEmpty{padding:20px 12px;color:var(--sub);font-size:14px;text-align:center}
