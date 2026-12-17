@@ -32,3 +32,7 @@ test('rejects a nominal 15-second export with only 15 decoded frames',async()=>{
   await assert.rejects(composeStoriesPilot([first,second],{...config,ffmpeg:fake}),/pilot-composition-failed/);
  }finally{await rm(dir,{recursive:true,force:true});}
 });
+test('rejects sparse source footage rather than manufacturing frames during normalization',async()=>{
+ const first=shot('red',7),second={seconds:8,bytes:execFileSync(config.ffmpeg,['-v','error','-f','lavfi','-i','color=blue:s=320x240:r=1:d=8','-c:v','libx264','-threads','1','-pix_fmt','yuv420p','-movflags','frag_keyframe+empty_moov','-f','mp4','pipe:1'])};
+ await assert.rejects(composeStoriesPilot([first,second],config),/pilot-composition-failed/);
+});
