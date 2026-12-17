@@ -90,7 +90,7 @@ test("always-on visual stage never impersonates a source photo and preserves use
  assert.match(stage,/const explicitTextOnly=/);
  assert.match(stage,/const alwaysVisualStage=mediaKind==="none"&&!explicitTextOnly/);
  assert.match(stage,/data-visual-always=\{alwaysVisualStage\?"true":"false"\}/);
- assert.match(stage,/photo&&hasLoadedPicture\?<><div className="hldPhotoCrossfade">/);
+ assert.match(stage,/renderPhoto&&hasLoadedPicture\?<><div className="hldPhotoCrossfade"/);
  assert.match(stage,/alwaysVisualStage\?<div className="hldBirdCanvas hldAlwaysVisualHudHud"/);
  assert.match(stage,/HudHud's decorative identity while a relevant source photo is unavailable/);
  assert.match(stage,/src="\/assets\/hudhud-logo\.PNG"/);

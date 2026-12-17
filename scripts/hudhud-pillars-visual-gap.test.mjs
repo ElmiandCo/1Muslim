@@ -74,7 +74,7 @@ test("Both current Home media surfaces show a lesson card only if no source phot
  assert.match(home,/hasReply\|\|preparing\|\|question\.trim\(\)\|\|privateConversation\?<div className="shcPhotoFallback shcSourceUnavailable"/);
  assert.match(home,/pillarCard\?<HudHudPillarStage card=\{pillarCard\}/);
  assert.match(overlay,/pillarCard\?"topic":"none"/);
- assert.match(overlay,/photo&&hasLoadedPicture\?"photo":pillarCard/);
+ assert.match(overlay,/hasLoadedPicture\?"photo":pillarCard/);
  assert.match(overlay,/pillarCard\?<HudHudPillarStage card=\{pillarCard\}/);
  assert.match(artwork,/EDUCATIONAL TITLE CARD/);
  assert.match(css,/\.hpsPillarStage/);

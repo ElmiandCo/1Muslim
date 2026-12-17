@@ -84,8 +84,8 @@ test("real photos hydrate concurrently, but a blank source is never a huge full 
  assert.match(hook,/encodeURIComponent\(subject\)/);
  assert.doesNotMatch(hook,/encodeURIComponent\(question\)/);
  assert.match(component,/\.\.\.hudHudImageTopics\(question,line\.content\)\.slice\(1\)/);
- assert.match(component,/const hasLoadedPicture=Boolean\(photo&&/);
- assert.match(component,/photo&&hasLoadedPicture\?"photo":pillarCard\?"topic":"none"/);
+ assert.match(component,/const hasLoadedPicture=Boolean\(shownPhotoSrc\)/);
+ assert.match(component,/hasLoadedPicture\?"photo":pillarCard\?"topic":"none"/);
  assert.match(component,/pillarCard\?<HudHudPillarStage card=\{pillarCard\}/);
  assert.match(component,/if\(img\.decode\)await img\.decode\(\);\s*if\(!live\)return/);
  // All decode failure paths use the same terminal guard: late results
@@ -159,11 +159,15 @@ test("layered readiness and retained credits are scoped to the current scene bef
   const match=layer.match(new RegExp("const "+name+"=([\\s\\S]*?);"));
   assert.ok(match,name);return match[1];
  };
+ const names=["loadedPhotoSrc","previousPicture","gapCandidate","heldPicture","renderPhoto","shownPhotoSrc","hasLoadedPicture"];
  const ready=new Function("loadedPicture","pictureKey","previousPictureState","matchesContext","exactBeat","blockedPhotos","photo","portraitMode",
-  "const loadedPhotoSrc="+extract("loadedPhotoSrc")+";const previousPicture="+extract("previousPicture")+";const hasLoadedPicture="+extract("hasLoadedPicture")+";const shownPhotoSrc="+extract("shownPhotoSrc")+";return {hasLoadedPicture,shownPhotoSrc};");
+  "lastSettledPicture","privateConversation","explicitTextOnly","hudHudConversationNeedsNoWebPhotos","question","visualEvidence","compound","hudHudPhotoIsRelevant","visualQuestion","scenes","visualIndex","hudHudCarBrandMatches","hudHudApprovedPlaceVisual","line",
+  names.map(name=>"const "+name+"="+extract(name)+";").join("")+"return {hasLoadedPicture,shownPhotoSrc};");
  const cat={src:"https://example.org/cat.jpg",title:"cat"},dog={src:"https://example.org/dog.jpg",title:"dog"};
- const scenario=(decoded,previous,photo=cat,portrait=false,blocked=[],beat="cat")=>
-  ready(decoded,"scene-b",previous,(title,subject)=>title===subject,beat,new Set(blocked),photo,portrait);
+ const scenario=(decoded,previous,photo=cat,portrait=false,blocked=[],beat="cat",options={})=>
+  ready(decoded,"scene-b",previous,(title,subject)=>title===subject,beat,new Set(blocked),photo,portrait,
+   {current:options.last||null},Boolean(options.private),Boolean(options.textOnly),()=>Boolean(options.noWeb),"cat",
+   ()=>options.evidence!==false,null,(title)=>title===beat,"cat",[{narration:"cat"}],0,()=>true,()=>options.place!==false,{content:"cat"});
  assert.deepEqual(scenario(null,null,cat,true),{hasLoadedPicture:false,shownPhotoSrc:undefined});
  assert.deepEqual(scenario({key:"scene-a",src:cat.src},null),{hasLoadedPicture:false,shownPhotoSrc:undefined});
  assert.deepEqual(scenario({key:"scene-b",src:cat.src},null),{hasLoadedPicture:true,shownPhotoSrc:cat.src});
@@ -172,6 +176,22 @@ test("layered readiness and retained credits are scoped to the current scene bef
  assert.deepEqual(scenario(null,{key:"scene-b",photo:cat},dog,false),{hasLoadedPicture:true,shownPhotoSrc:cat.src});
  assert.deepEqual(scenario(null,{key:"scene-b",photo:cat},dog,false,[cat.src]),{hasLoadedPicture:false,shownPhotoSrc:undefined});
  assert.deepEqual(scenario({key:"scene-b",src:dog.src},{key:"scene-b",photo:cat},dog),{hasLoadedPicture:true,shownPhotoSrc:dog.src});
+ // A temporary selector gap must not blank the exact same decoded scene.
+ const visible={hasLoadedPicture:true,shownPhotoSrc:cat.src},empty={hasLoadedPicture:false,shownPhotoSrc:undefined};
+ assert.deepEqual(scenario({key:"scene-b",src:cat.src},null,null,false,[],"cat",{last:cat}),visible);
+ assert.deepEqual(scenario(null,{key:"scene-b",photo:cat},null),visible);
+ assert.deepEqual(scenario({key:"scene-a",src:cat.src},null,null,false,[],"cat",{last:cat}),empty);
+ assert.deepEqual(scenario(null,{key:"scene-a",photo:cat},null),empty);
+ assert.deepEqual(scenario(null,{key:"scene-b",photo:dog},null),empty);
+ assert.deepEqual(scenario(null,{key:"scene-b",photo:cat},null,false,[cat.src]),empty);
+ assert.deepEqual(scenario(null,{key:"scene-b",photo:{...cat,pinned:true}},null),empty);
+ assert.deepEqual(scenario(null,{key:"scene-b",photo:cat},null,true),empty);
+ for(const options of [{private:true},{textOnly:true},{noWeb:true},{evidence:false},{place:false}]){
+  assert.deepEqual(scenario(null,{key:"scene-b",photo:cat},null,false,[],"cat",options),empty);
+ }
+ assert.match(layer,/renderPhoto&&hasLoadedPicture\?<><div className="hldPhotoCrossfade"/);
+ assert.match(layer,/key=\{renderPhoto\.src\} data-ready=\{shownPhotoSrc===renderPhoto\.src\?"true":"false"\}/);
+ assert.match(layer,/onError=\{\(\)=>imageLoadFailed\(renderPhoto\.src\)\}/);
  assert.match(layer,/const pictureKey=JSON\.stringify\(\[presentationKey,visualIndex,syncedCue\?\.start,portraitMode\]\)/);
  assert.match(layer,/setLoadedPicture\(\{key:pictureKey,src:photo\.src\}\)/);
  assert.match(layer,/mediaKind==="photo"&&shownPhoto&&hasLoadedPicture\?\[creditedPhoto\|\|shownPhoto\]/);

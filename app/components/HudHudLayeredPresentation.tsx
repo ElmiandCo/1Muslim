@@ -891,18 +891,33 @@ export default function HudHudLayeredPresentation({
  // Do not waste the user's entire iPhone viewport on the static "Finding
  // Photos" canvas. Show the real answer immediately, and reveal a photo
  // only after its remote pixels are loaded/decoded.
- const hasLoadedPicture=Boolean(photo&&(loadedPhotoSrc===photo.src||
-  previousPicture?.src));
- const shownPhotoSrc=photo&&loadedPhotoSrc===photo.src?photo.src:previousPicture?.src;
+ const explicitTextOnly=/\b(?:no images?|no photos?|without (?:images?|photos?|pictures?)|text[- ]only|just text|don't show (?:images?|photos?))\b/i.test(question);
+ // The director can briefly return no candidate during a same-scene refresh.
+ // Keep the already-decoded, same-scene public photo, not a new candidate or
+ // a previous turn. The render-time key, relevance and rejection checks apply
+ // even before the layout effect transfers it into previousPictureState.
+ const gapCandidate=!photo&&!privateConversation&&!portraitMode&&!explicitTextOnly&&
+  !hudHudConversationNeedsNoWebPhotos(question)?
+  (loadedPhotoSrc&&lastSettledPicture.current?.src===loadedPhotoSrc?
+   lastSettledPicture.current:previousPicture):null;
+ const heldPicture=gapCandidate&&!gapCandidate.pinned&&
+  !blockedPhotos.has(gapCandidate.src)&&matchesContext(gapCandidate.title||"",exactBeat)&&
+  visualEvidence(gapCandidate.title||"",compound)&&
+  hudHudPhotoIsRelevant(gapCandidate.title||"",visualQuestion,scenes[visualIndex]?.narration||"")&&
+  hudHudCarBrandMatches(gapCandidate.title||"",scenes[visualIndex]?.narration||"")&&
+  hudHudApprovedPlaceVisual(gapCandidate.src,visualQuestion,line.content)?gapCandidate:null;
+ const renderPhoto=photo||heldPicture;
+ const shownPhotoSrc=photo&&loadedPhotoSrc===photo.src?photo.src:photo?previousPicture?.src:heldPicture?.src;
+ const hasLoadedPicture=Boolean(shownPhotoSrc);
  // The retained outgoing frame owns its own caption and attribution until the
  // successor is ready. Never credit a candidate that is not on screen.
- const shownPhoto=shownPhotoSrc?(photo?.src===shownPhotoSrc?photo:previousPicture):null;
+ const shownPhoto=shownPhotoSrc?(renderPhoto?.src===shownPhotoSrc?renderPhoto:previousPicture):null;
  const creditedPhoto=shownPhotoSrc?mediaPhotos.find(item=>
   item.imageUrl===shownPhotoSrc||item.thumbnailUrl===shownPhotoSrc)??null:null;
  // A clearly labeled Islamic-learning title card occupies the SAME media
  // frame until a source-matched decoded photo is ready, without fake imagery.
  const pillarCard=hudHudPillarCard(question,scene?.narration||line.content);
- const mediaKind=line.profileAvatar?"avatar":verseData?"verse":qibla?"qibla":map?"map":videoMode?"video":showGenerated?"generated":photo&&hasLoadedPicture?"photo":pillarCard?"topic":"none";
+ const mediaKind=line.profileAvatar?"avatar":verseData?"verse":qibla?"qibla":map?"map":videoMode?"video":showGenerated?"generated":hasLoadedPicture?"photo":pillarCard?"topic":"none";
  // The companion's personality is a brief DECORATIVE reaction to supported
  // narration, never an evidence image, a guessed user's mood or an extra
  // slide. Its sole mount is inside the existing media card used by both Home
@@ -914,7 +929,6 @@ export default function HudHudLayeredPresentation({
  // show ONLY HudHud's clearly decorative local mark, never a false "photo".
  // An explicit text-only request remains respected; a future Settings toggle
  // may opt out of this default, but no new settings/persistence is added now.
- const explicitTextOnly=/\b(?:no images?|no photos?|without (?:images?|photos?|pictures?)|text[- ]only|just text|don't show (?:images?|photos?))\b/i.test(question);
  const alwaysVisualStage=mediaKind==="none"&&!explicitTextOnly&&Boolean(line.content.trim());
  // Prefer genuine public moving footage for the CURRENT named spoken beat,
  // never a different scene, Qur'an citation, user-pinned photo or DeepWatch.
@@ -1001,9 +1015,9 @@ export default function HudHudLayeredPresentation({
     question,rejectedByOwner,rejectedPhotoUrls,failedPhotoUrls,screenPosterStory,line.content]);
  // Glass card describes the image, never repeats narration or overlays Arabic.
  const imageDescription=photo?.title?.trim()||"";
- const contextText=verseData?(scene?.kind==="verse"?"":plain(verseData.english)):photo?"":(currentNamedPlace||mediaPlan.subject)?
+ const contextText=verseData?(scene?.kind==="verse"?"":plain(verseData.english)):shownPhoto?"":(currentNamedPlace||mediaPlan.subject)?
   "Finding a relevant sourced photograph of "+(currentNamedPlace||mediaPlan.subject):"";
- const contextLabel=verseData?"QUR’AN · "+verseData.key:photo?"SOURCE IMAGE · "+(photo.source||"WEB SOURCE"):mediaPlan.subject?"TOPIC · "+mediaPlan.subject:"HUDHUD · STORY";
+ const contextLabel=verseData?"QUR’AN · "+verseData.key:shownPhoto?"SOURCE IMAGE · "+(shownPhoto.source||"WEB SOURCE"):mediaPlan.subject?"TOPIC · "+mediaPlan.subject:"HUDHUD · STORY";
  const activeChar=(storyboard?.playing||playbackPaused)&&chosen===liveIndex?Math.min(Math.max(storyboard?.activeChar??0,0),activeText.length):0;
  const prophetVisual=!verseData?prophetSubject:null;
  const spokenChars=activeChar?cleanHudHudPresentationText(plain(activeText.slice(0,activeChar))).length:0;
@@ -1209,17 +1223,17 @@ export default function HudHudLayeredPresentation({
       <img src={closingIllustration.src} alt={closingIllustration.title||"HudHud's generated closing illustration"} loading="eager"/>
       <span>AI-generated illustration · HudHud by One Muslim · not a documentary photograph</span>
     </div>:
-    photo&&hasLoadedPicture?<><div className="hldPhotoCrossfade" data-transition={hudHudCinematicTransitionFor(photo.src,visualIndex)}>
-       {lastPictureKey.current===pictureKey&&previousPicture?.src&&previousPicture.src!==photo.src&&
+    renderPhoto&&hasLoadedPicture?<><div className="hldPhotoCrossfade" data-transition={hudHudCinematicTransitionFor(renderPhoto.src,visualIndex)}>
+       {lastPictureKey.current===pictureKey&&previousPicture?.src&&previousPicture.src!==renderPhoto.src&&
         <img className="hldPhotoPrevious" src={previousPicture.src} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
-       <img className="hldPhotoCurrent" key={photo.src} data-ready={loadedPhotoSrc===photo.src?"true":"false"}
-        src={photo.src} alt={photo.title||"Relevant source photo"} loading="eager" referrerPolicy="no-referrer"
-        onError={()=>imageLoadFailed(photo.src)}/>
-        {lastPictureKey.current===pictureKey&&previousPicture?.src&&previousPicture.src!==photo.src&&
+       <img className="hldPhotoCurrent" key={renderPhoto.src} data-ready={shownPhotoSrc===renderPhoto.src?"true":"false"}
+        src={renderPhoto.src} alt={renderPhoto.title||"Relevant source photo"} loading="eager" referrerPolicy="no-referrer"
+        onError={()=>imageLoadFailed(renderPhoto.src)}/>
+        {lastPictureKey.current===pictureKey&&previousPicture?.src&&previousPicture.src!==renderPhoto.src&&
          <HudHudPhotoBrandOverlay key={"out-"+previousPicture.src} src={previousPicture.src}
           fit="contain" outgoing/>}
-        {loadedPhotoSrc===photo.src&&<HudHudPhotoBrandOverlay
-         key={"in-"+photo.src} src={photo.src} fit="contain"/>}
+        {shownPhotoSrc===renderPhoto.src&&<HudHudPhotoBrandOverlay
+         key={"in-"+renderPhoto.src} src={renderPhoto.src} fit="contain"/>}
       </div></>:
     pillarCard?<HudHudPillarStage card={pillarCard}/>:
     alwaysVisualStage?<div className="hldBirdCanvas hldSourceUnavailable" role="group"
