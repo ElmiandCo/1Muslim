@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {atlasPolicy,atlasSubmitBody,atlasQuoteAllowed,atlasAccepted,atlasStatus,atlasBalanceVerified,probeAtlas,startAtlasPilot,pollAtlasPilot} from '../lib/server/stories-pilot-atlas.mjs';
+import {atlasPolicy,atlasReferenceDimensionsAllowed,atlasSubmitBody,atlasQuoteAllowed,atlasAccepted,atlasStatus,atlasBalanceVerified,probeAtlas,startAtlasPilot,pollAtlasPilot} from '../lib/server/stories-pilot-atlas.mjs';
 const MODEL="alibaba/wan-2.7/reference-to-video";
 const policy={"provider":"atlascloud","providerApproved":true,"enabled":true,"syntheticOnly":true,"referenceConsent":true,"temporaryProviderMediaConsent":true,"pilotSpendApproved":true,"tariffCentsPerSecond":10,"maxAuthorizedCents":500};
 const options={"model":"alibaba/wan-v2.7-r2v","prompt":"character1 walking","duration":7};
@@ -37,7 +37,7 @@ test('read-only auth probe never exposes body and uses fixed origin',async()=>{
  assert.equal(calls[0][1].method,'GET');assert.equal(calls[0][1].redirect,'error');
 });
 test('direct transport uploads exact reference and submits only after consent; no retry after ambiguous response',async()=>{
- const data=Buffer.from('synthetic fixture').toString('base64');
+ const data=Buffer.from('UklGRiQAAABXRUJQVlA4TBcAAAAv/8A/AAcQ/Y/+BwAU6f9/iuh/6n//AQA=','base64').toString('base64');
  const ref={characterId:'amara',version:'v1',sha256:createHash('sha256').update(Buffer.from(data,'base64')).digest('hex')};
  const j={id:'j',ownerId:'o',reference:ref,reservedCents:230,committedCents:150,shots:[{seconds:7,attempt:{id:'a',phase:'submitting'}},{seconds:8,attempt:{id:'b',phase:'submitting'}}]};
  const prepared={ok:true,reference:ref,shots:[7,8].map(duration=>({...options,duration,resolution:'1280x720',aspectRatio:'16:9',n:1,generateAudio:false,inputReferences:[{data,mediaType:'image/webp'}]}))};
@@ -88,7 +88,7 @@ test('auth probe requires documented balance response, not arbitrary HTTP 200',a
 });
 
 test('fresh authorization is required before upload, quote and paid generation',async()=>{
- const bytes=Buffer.from('synthetic fixture'),data=bytes.toString('base64');
+ const bytes=Buffer.from('UklGRiQAAABXRUJQVlA4TBcAAAAv/8A/AAcQ/Y/+BwAU6f9/iuh/6n//AQA=','base64'),data=bytes.toString('base64');
  const ref={characterId:'amara',version:'v1',sha256:createHash('sha256').update(bytes).digest('hex')};
  const j={id:'j',ownerId:'o',reference:ref,reservedCents:230,committedCents:70,shots:[{seconds:7,attempt:{id:'a',phase:'submitting'}}]};
  const prepared={ok:true,reference:ref,shots:[{...options,duration:7,resolution:'1280x720',aspectRatio:'16:9',n:1,generateAudio:false,inputReferences:[{data,mediaType:'image/webp'}]}]};
@@ -101,5 +101,22 @@ test('fresh authorization is required before upload, quote and paid generation',
  }
  let calls=0;const fetchImpl=async()=>{calls++;throw Error('unexpected transport')};
  for(const authorize of [undefined,async()=>1,async()=>{throw Error('offline')}])assert.deepEqual(await startAtlasPilot(j,0,prepared,policy,{key:'apikey-fixture',authorize,fetchImpl}),{kind:'blocked'});
+ assert.equal(calls,0);
+});
+
+test('Atlas reference header preflight rejects malformed, undersized, or too-wide images',()=>{
+ const good=Buffer.from('UklGRiQAAABXRUJQVlA4TBcAAAAv/8A/AAcQ/Y/+BwAU6f9/iuh/6n//AQA=','base64');
+ const small=Buffer.from('UklGRiQAAABXRUJQVlA4TBcAAAAv7sA/AAcQ/Y/+BwAU6f9/iuh/6v//AAA=','base64');
+ const wide=Buffer.from('UklGRjoAAABXRUJQVlA4TC0AAAAvX8k7AAcQ/Y/+BwQkSf//kxH9z/jPf/7zn//85z//+c9//vOf//znP//5/1MA','base64');
+ assert.equal(atlasReferenceDimensionsAllowed(good),true);
+ for(const bad of [small,wide,good.subarray(0,-1),Buffer.from('not WebP')])assert.equal(atlasReferenceDimensionsAllowed(bad),false);
+});
+test('matching digest alone cannot authorize invalid reference upload',async()=>{
+ const bytes=Buffer.from('not WebP'),data=bytes.toString('base64');
+ const ref={characterId:'amara',version:'v1',sha256:createHash('sha256').update(bytes).digest('hex')};
+ const j={id:'j',ownerId:'o',reference:ref,reservedCents:230,committedCents:70,shots:[{seconds:7,attempt:{id:'a',phase:'submitting'}}]};
+ const prepared={ok:true,reference:ref,shots:[{...options,duration:7,resolution:'1280x720',aspectRatio:'16:9',n:1,generateAudio:false,inputReferences:[{data,mediaType:'image/webp'}]}]};
+ let calls=0;
+ assert.deepEqual(await startAtlasPilot(j,0,prepared,policy,{key:'apikey-fixture',authorize:async()=>true,fetchImpl:async()=>{calls++;throw Error('unexpected upload')}}),{kind:'blocked'});
  assert.equal(calls,0);
 });
