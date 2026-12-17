@@ -287,3 +287,27 @@ test("video export requires a decoded tail frame, not merely complete audio/cont
  const source=readFileSync(new URL("../app/search/hudhud-presentation-video-export.ts",import.meta.url),"utf8");
  assert.ok(source.includes("await verifyHudHudVideoTail(video,expected,signal);check(signal);"));
 });
+
+test("export narration coverage rejects missing voiced sections despite audible full-duration recording",async()=>{
+ const {hudHudExportNarrationCoverage}=await import("../app/search/hudhud-presentation-video-export.ts");
+ const buffer=(seconds,parts,rate=48000)=>{
+  const data=new Float32Array(Math.round(seconds*rate));
+  for(const [start,end] of parts)for(let i=Math.round(start*rate);i<Math.min(data.length,Math.round(end*rate));i++)data[i]=.1*Math.sin(2*Math.PI*440*i/rate);
+  return {duration:seconds,sampleRate:rate,numberOfChannels:1,getChannelData:()=>data};
+ };
+ const voiced={duration:2,audio:buffer(2,[[0,2]])};
+ const segments=[voiced,voiced,voiced];
+ assert.equal(hudHudExportNarrationCoverage(buffer(6.3,[[.15,6.15]],44100),segments),true);
+ assert.equal(hudHudExportNarrationCoverage(buffer(6.3,[[.15,2.15],[4.15,6.15]]),segments),false);
+ assert.equal(hudHudExportNarrationCoverage(buffer(6.3,[[.15,4.15]]),segments),false);
+ assert.equal(hudHudExportNarrationCoverage(buffer(6.3,[[2.15,6.15]]),segments),false);
+ assert.equal(hudHudExportNarrationCoverage(buffer(6.3,[]),segments),false);
+ const pauses={duration:2,audio:buffer(2,[[.5,1]])};
+ assert.equal(hudHudExportNarrationCoverage(buffer(5.8,[[.65,1.15],[4.15,5.65]]),[pauses,{duration:1.5},{duration:2,audio:buffer(2,[[.5,2]])}]),true);
+ assert.equal(hudHudExportNarrationCoverage(buffer(2.3,[[.15,2.15]]),[{duration:2,audio:buffer(2,[])}]),false);
+ assert.equal(hudHudExportNarrationCoverage(buffer(2,[]),[{duration:1.5}]),false);
+ const {readFileSync}=await import("node:fs");
+ const source=readFileSync(new URL("../app/search/hudhud-presentation-video-export.ts",import.meta.url),"utf8");
+ assert.ok(source.includes("if(!hudHudExportNarrationCoverage(decoded,segments))throw Error"));
+ assert.ok(source.includes("await verifyVideo(blob,context,total,segments,signal)"));
+});
