@@ -8,15 +8,15 @@ const bytes=Buffer.from('UklGRiQAAABXRUJQVlA4TBcAAAAv/8A/AAcQ/Y/+BwAU6f9/iuh/6n/
 const policy={provider:'atlascloud',providerApproved:true,enabled:true,syntheticOnly:true,referenceConsent:true,temporaryProviderMediaConsent:true,pilotSpendApproved:true,tariffCentsPerSecond:10,maxAuthorizedCents:500};
 const event={kind:'claim',jobId:id,ownerId:owner,shot:0,attemptId:'a1',expectedRevision:0};
 const prepared={ok:true,reference,shots:[{model:'alibaba/wan-v2.7-r2v',duration:7,resolution:'1280x720',aspectRatio:'16:9',n:1,generateAudio:false,prompt:'character1 walks',inputReferences:[{data:bytes.toString('base64'),mediaType:'image/webp'}]}]};
-function fixture({denyAt=Infinity,grant=true}={}){
- let state=newPilotJob({id,ownerId:owner,reference,seconds:[7,8],capCents:500}),checks=0;
+function fixture({denyAt=Infinity,grant=true,reference:jobReference=reference}={}){
+ let state=newPilotJob({id,ownerId:owner,reference:jobReference,seconds:[7,8],capCents:500}),checks=0;
  const calls=[],entries=new Map();
  const db={from(table){assert.equal(table,'stories_pilot_jobs');const filters={};const q={select(){return q},eq(k,v){filters[k]=v;return q},async maybeSingle(){return {data:filters.id===id&&filters.owner_id===owner?{state:structuredClone(state)}:null}}};return q;},
   async rpc(name,p){calls.push(name);assert.equal(p.p_owner,owner);
    if(name==='stories_pilot_cas'){if(p.p_revision!==state.revision)return {data:false};state=structuredClone(p.p_next);return {data:true}}
    if(name==='stories_pilot_journal_begin'){if(entries.has(p.p_attempt))return {data:false};entries.set(p.p_attempt,null);return {data:true}}
    if(name==='stories_pilot_journal_record'){entries.set(p.p_attempt,p.p_operation);return {data:true}}
-   if(name==='stories_pilot_authorize_submission'){assert.equal(p.p_id,id);assert.equal(p.p_attempt,'a1');assert.deepEqual(p.p_reference,reference);assert.equal(p.p_committed,70);return {data:grant&&++checks<denyAt}}
+   if(name==='stories_pilot_authorize_submission'){assert.equal(p.p_id,id);assert.equal(p.p_attempt,'a1');assert.deepEqual(p.p_reference,jobReference);assert.equal(p.p_committed,70);return {data:grant&&++checks<denyAt}}
    throw Error('unexpected RPC');
   }};
  const fetchImpl=async(url,init)=>{const path=new URL(url).pathname;calls.push(path);assert.equal(init.headers.Authorization,'Bearer apikey-test-only');
@@ -54,4 +54,15 @@ test('missing grant or revoked grant after upload never invokes paid generation'
   assert.equal(f.calls.filter(x=>x.endsWith('/generateVideo')).length,0);
   assert.equal(f.state.committedCents,70);assert.equal(f.state.shots[0].attempt.phase,'unknown');
  }
+}));
+
+test('matching digest with invalid reference is rejected before probe, debit, or journal',()=>withFakeKey(async()=>{
+ const bad=Buffer.from('not WebP');
+ const badReference={...reference,sha256:createHash('sha256').update(bad).digest('hex')};
+ const f=fixture({reference:badReference}),submit=createStoriesPilotSubmitter({...f,verifiedOwnerId:owner,policy});
+ const badPrepared={...prepared,reference:badReference,shots:[{...prepared.shots[0],inputReferences:[{data:bad.toString('base64'),mediaType:'image/webp'}]}]};
+ assert.deepEqual(await submit(event,badPrepared),{kind:'blocked'});
+ assert.deepEqual(f.calls,[]);
+ assert.equal(f.state.committedCents,0);
+ assert.equal(f.entries.size,0);
 }));
