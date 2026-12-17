@@ -74,8 +74,12 @@ test("both idle Home images and foreground narration are overlaid within the exi
  const stage=load("app/components/HudHudLayeredPresentation.tsx");
  const home=load("app/search/SearchHudHudCardStack.tsx");
  const css=load("app/components/hudhud-photo-brand-overlay.css");
- assert.match(stage,/HudHudPhotoBrandOverlay\s+key=\{"in-"\+photo.src\}/);
- assert.match(stage,/HudHudPhotoBrandOverlay\s+key=\{"out-"\+previousPicture.src\}/);
+ // Branding must follow the actually rendered, decoded frame, including a
+ // retained same-scene frame when the incoming selector temporarily returns null.
+ assert.match(stage,/\{shownPhotoSrc===renderPhoto\.src&&<HudHudPhotoBrandOverlay\s+key=\{"in-"\+renderPhoto\.src\}\s+src=\{renderPhoto\.src\}\s+fit="contain"\/>\}/);
+ assert.match(stage,/\{lastPictureKey\.current===pictureKey&&previousPicture\?\.src&&previousPicture\.src!==renderPhoto\.src&&\s*<HudHudPhotoBrandOverlay\s+key=\{"out-"\+previousPicture\.src\}\s+src=\{previousPicture\.src\}\s+fit="contain"\s+outgoing\/>\}/);
+ assert.match(stage,/<img className="hldPhotoCurrent" key=\{renderPhoto\.src\} data-ready=\{shownPhotoSrc===renderPhoto\.src\?"true":"false"\}\s+src=\{renderPhoto\.src\}/);
+ assert.match(stage,/mediaKind==="photo"&&shownPhoto&&hasLoadedPicture\?\[creditedPhoto\|\|shownPhoto\]:\[\]/);
  assert.match(home,/galleryPage===0&&!resetFading&&<HudHudPhotoBrandOverlay/);
  assert.match(css,/pointer-events:none!important/);
  assert.match(css,/hpbBrandArrive 1100ms/);
