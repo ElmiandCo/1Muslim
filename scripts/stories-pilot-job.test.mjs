@@ -15,3 +15,29 @@ test("cancellation never promises a provider refund or completed export",functio
 test("concurrent submit claims have only one winner",async function(){let j=make();const store={async get(){return JSON.parse(JSON.stringify(j))},async compareAndSwap(id,owner,rev,next){if(j.revision!==rev)return false;j=next;return true}};const results=await Promise.all([claimPilotShot(store,{...ev(j,"claim"),jobId:j.id}),claimPilotShot(store,{...ev(j,"claim",{attemptId:"a2"}),jobId:j.id})]);check(results.filter(r=>r.ok).length===1);check(j.committedCents===70);});
 
 test("only attested digests become exportable and failed replacement retains prior digest",()=>{let j=step(make(),"claim");j=step(j,"accepted",{operation:"op1"});check(!advancePilotJob(j,ev(j,"stored",{operation:"op1",assetId:"clip1",sha256:null})).ok);j=initial();check(j.shots[0].assetSha256==="b".repeat(64));j=step(j,"claim",{attemptId:"a3"});j=step(j,"accepted",{attemptId:"a3",operation:"op3"});j=step(j,"provider-failed",{attemptId:"a3",operation:"op3"});check(j.shots[0].assetSha256==="b".repeat(64));j.shots[0].assetSha256=null;check(pilotExportAssets(j)===null);});
+
+test("two shots cannot share a provider operation, including recovered receipts",()=>{
+ let j=step(make(),"claim");
+ j=step(j,"accepted",{operation:"op1"});
+ j=step(j,"claim",{shot:1,attemptId:"a2"});
+ check(!advancePilotJob(j,ev(j,"accepted",{shot:1,attemptId:"a2",operation:"op1"})).ok);
+ j=step(j,"uncertain",{shot:1,attemptId:"a2"});
+ check(!advancePilotJob(j,ev(j,"reconciled",{shot:1,attemptId:"a2",operation:"op1"})).ok);
+ j=step(j,"reconciled",{shot:1,attemptId:"a2",operation:"op2"});
+ check(j.shots[1].attempt.operation==="op2");
+});
+test("duplicate stored asset or corrupt duplicate operation cannot become a two-shot export",()=>{
+ let j=step(make(),"claim");
+ j=step(j,"accepted",{operation:"op1"});
+ j=step(j,"stored",{operation:"op1",assetId:"clip1"});
+ j=step(j,"claim",{shot:1,attemptId:"a2"});
+ j=step(j,"accepted",{shot:1,attemptId:"a2",operation:"op2"});
+ check(!advancePilotJob(j,ev(j,"stored",{shot:1,attemptId:"a2",operation:"op2",assetId:"clip1"})).ok);
+ j=step(j,"stored",{shot:1,attemptId:"a2",operation:"op2",assetId:"clip2"});
+ check(pilotExportAssets(j).join()==="clip1,clip2");
+ j.shots[1].assetId="clip1";
+ check(pilotExportAssets(j)===null);
+ j.shots[1].assetId="clip2";
+ j.shots[1].attempt.operation="op1";
+ check(pilotExportAssets(j)===null);
+});
