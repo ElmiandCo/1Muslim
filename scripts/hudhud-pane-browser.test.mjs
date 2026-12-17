@@ -95,9 +95,20 @@ test("Home camera in Chrome • portrait and landscape, taps, pinch, voice and r
    }catch(e){document.body.textContent=String(e)}
    </script>`);
   for(const [width,height,expected] of [[390,844,"PASS_PORTRAIT"],[844,390,"PASS_LANDSCAPE"]]){
-   const output=execFileSync(chrome,["--headless","--disable-gpu","--disable-background-networking","--no-first-run",
-    "--user-data-dir="+dir+"/profile","--window-size="+width+","+height,...(width>height?["--force-prefers-reduced-motion"]:[]),
-    "--dump-dom",pathToFileURL(file).href],{encoding:"utf8",stdio:["ignore","pipe","pipe"],timeout:25000});
+   // Each orientation gets an independent Chrome process/profile: reusing a
+   // profile can hand the second invocation to a still-shutting-down browser.
+   // CI can also exhaust /dev/shm when concurrent suites launch Chromium.
+   // Keep a bounded timeout and every existing layout/interaction assertion.
+   const profile=join(dir,"profile-"+width+"x"+height);
+   let output;
+   try{
+    output=execFileSync(chrome,["--headless","--disable-gpu","--disable-dev-shm-usage","--disable-background-networking","--no-first-run","--no-default-browser-check",
+     "--user-data-dir="+profile,"--window-size="+width+","+height,...(width>height?["--force-prefers-reduced-motion"]:[]),
+     "--dump-dom",pathToFileURL(file).href],{encoding:"utf8",stdio:["ignore","pipe","pipe"],timeout:60000,killSignal:"SIGKILL"});
+   }catch(error){
+    const stderr=String(error.stderr||"").slice(-4000);
+    throw new Error("Chrome "+width+"x"+height+" failed ("+(error.code||error.status||"unknown")+"): "+stderr,{cause:error});
+   }
    assert.equal(output.match(/<body>(.*?)<\/body>/s)?.[1]?.trim().slice(0,200),expected);
   }
  }finally{rmSync(dir,{recursive:true,force:true})}
