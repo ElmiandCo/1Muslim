@@ -36,3 +36,13 @@ test('rejects sparse source footage rather than manufacturing frames during norm
  const first=shot('red',7),second={seconds:8,bytes:execFileSync(config.ffmpeg,['-v','error','-f','lavfi','-i','color=blue:s=320x240:r=1:d=8','-c:v','libx264','-threads','1','-pix_fmt','yuv420p','-movflags','frag_keyframe+empty_moov','-f','mp4','pipe:1'])};
  await assert.rejects(composeStoriesPilot([first,second],config),/pilot-composition-failed/);
 });
+test('rejects oversized source dimensions before requesting decoded frame counting',async()=>{
+ const first={seconds:7,bytes:execFileSync(config.ffmpeg,['-v','error','-f','lavfi','-i','color=red:s=2048x240:r=24:d=7','-c:v','libx264','-threads','1','-pix_fmt','yuv420p','-movflags','frag_keyframe+empty_moov','-f','mp4','pipe:1'])};
+ const dir=await mkdtemp(join(tmpdir(),'stories-probe-limit-'));
+ try{
+  const fake=join(dir,'probe.mjs'),marker=join(dir,'count-called');
+  await writeFile(fake,`#!${process.execPath}\nimport {execFileSync} from 'node:child_process';\nimport {writeFileSync} from 'node:fs';\nconst args=process.argv.slice(2);if(args.includes('-count_frames'))writeFileSync(${JSON.stringify(marker)},'called');\nprocess.stdout.write(execFileSync(${JSON.stringify(config.ffprobe)},args));\n`,{mode:0o700});
+  await assert.rejects(composeStoriesPilot([first,shot('blue',8)],{...config,ffprobe:fake}),/pilot-composition-failed/);
+  await assert.rejects(import('node:fs/promises').then(fs=>fs.stat(marker)),{code:'ENOENT'});
+ }finally{await rm(dir,{recursive:true,force:true});}
+});
