@@ -72,7 +72,10 @@ test("one scheduler owns swaps; rejected images clear, queued results cannot dis
  assert.match(layered,/if\(syncedPhoto\?\.src\)offer\(syncedPhoto,"spoken"\)/);
  assert.match(layered,/offer\(automaticPhoto,"scene"\)/);
  assert.match(layered,/if\(!syncedCue\)for\(const entry of scenePhotoPool\)offer\(entry,"rotation"\)/);
- assert.match(layered,/data-transition=\{hudHudCinematicTransitionFor\(photo.src,visualIndex\)\}/);
+ assert.match(layered,/const renderPhoto=photo\|\|heldPicture;/);
+ assert.match(layered,/renderPhoto&&hasLoadedPicture\?<><div className="hldPhotoCrossfade" data-transition=\{hudHudCinematicTransitionFor\(renderPhoto\.src,visualIndex\)\}/);
+ assert.match(layered,/<img className="hldPhotoCurrent" key=\{renderPhoto\.src\} data-ready=\{shownPhotoSrc===renderPhoto\.src\?"true":"false"\}\s*src=\{renderPhoto\.src\}/);
+ assert.match(layered,/onError=\{\(\)=>imageLoadFailed\(renderPhoto\.src\)\}/);
 });
 test("the actually visible Search Home image shares the same director, never its own slideshow",()=>{
  const stage=read("app/components/HudHudLayeredPresentation.tsx");
