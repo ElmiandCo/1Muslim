@@ -441,6 +441,7 @@ export default function SearchHudHudCardStack({
  // own controls, audio callbacks, slide cursor and one-second visibility.
  const [editorHost,setEditorHost]=useState<HTMLDivElement|null>(null);
  const [creditHost,setCreditHost]=useState<HTMLDivElement|null>(null);
+ const [creditFooterHost,setCreditFooterHost]=useState<HTMLDivElement|null>(null);
  const creditHistory=useMemo(creditBook,[presentationSession,hasReply]);
  const readerIdentity=readerSession+"|"+(requestedVerseKey||"");
  const reader=useHomeQuranSession(requestedVerseKey,readerIdentity,readerVoice,speakerOn,
@@ -1971,7 +1972,7 @@ export default function SearchHudHudCardStack({
          <QuranReturnButton running={Boolean(storyboard?.playing&&!playbackPaused)} embedded={embeddedStory} onReturn={returnToStory}/>
         </section>:independentNarration&&line?<HudHudNarrationTrack key={presentationSession}
         answer={line.content} scenes={scenes} sceneIndex={sceneIndex} activeChar={storyboard?.activeChar??-1}
-        onReview={readerInteracted} onPlay={onPlayFrom?index=>onPlayFrom(index,true):undefined}/>:reviewingSlide?<div key={"review-"+sceneIndex} className="shcPausedSlideReview" role="region" aria-label="Read the complete current slide" tabIndex={0} onClick={event=>event.stopPropagation()}>
+        onCreditHost={setCreditFooterHost} onReview={readerInteracted} onPlay={onPlayFrom?index=>onPlayFrom(index,true):undefined}/>:reviewingSlide?<div key={"review-"+sceneIndex} className="shcPausedSlideReview" role="region" aria-label="Read the complete current slide" tabIndex={0} onClick={event=>event.stopPropagation()}>
           <p dir="auto">{displayNarration}</p>
          </div>:liveCaption?<div className="shcKeyPassages shcLiveCaption" data-messenger-speaker="hudhud" aria-label="HudHud spoken words">
         {!dual&&departingScene&&<p className="shcSlideDeparting" aria-hidden="true">{departingScene}</p>}
@@ -2168,7 +2169,8 @@ export default function SearchHudHudCardStack({
   if(acceptContinuation?.()){acceptedAt.current=completedPresentation.at;return true}
   return false;
  };
- const slideProgress=scene?.narration.length?Math.min(.999,activeChar/scene.narration.length):0;
+ // Only the real completion event owns the exact final endpoint. A pause or failed narration never does.
+ const slideProgress=completed&&slideCount>0?1:scene?.narration.length?Math.max(0,Math.min(.999,activeChar/scene.narration.length)):0;
  // The fixed hero and narration overlay can show different DOM nodes.
  // Only their actual decoded, visible, credited frame may answer a follow-up.
  useEffect(()=>{
@@ -2438,7 +2440,7 @@ export default function SearchHudHudCardStack({
    aria-hidden={!presentationVisible||Boolean(directionMode)}>
    <HudHudLayeredPresentation line={line} rejectedByOwner={blockedByOwner} question={question} key={readerSession} suspended={Boolean(directionMode)||suspended&&!nasa.open} privateConversation={privateConversation} storyboard={storyboard} motionEnabled={motionAllowed&&presentationVisible} onSpeakerToggle={onSpeakerToggle||editorial?togglePhotoSpeaker:undefined} speakerOn={speakerOn} closingIllustration={closingIllustration} cardDrag={drag} allowCardDrag={allowCardDrag}
     editorHost={interactiveMedia&&layeredMedia&&!activePlayer&&!pair&&!shopping?editorHost:null}
-    creditHost={layeredMedia?creditHost:null} homeOwnsBeat={dual} presentationSession={presentationSession} creditHistory={creditHistory}
+    creditHost={layeredMedia?creditHost:null} creditBylineHost={layeredMedia&&independentNarration?creditFooterHost:null} homeOwnsBeat={dual} presentationSession={presentationSession} creditHistory={creditHistory}
     speaking={speaking} listening={listening} playbackPaused={playbackPaused}
     portraitFrame={portraitActive||plannedPhoto?currentPhoto?{...currentPhoto,src:currentPhoto.imageUrl}:null:undefined}
     onMediaPlayer={dual?setSourcePlayer:undefined} gridViewRequest={gridViewRequest}
@@ -2534,10 +2536,11 @@ export default function SearchHudHudCardStack({
  {interactiveMedia&&<HudHudDualMedia key={pair?"pins":readerSession} host={panes.root} onEditorHost={setEditorHost}
    pinned={!!pair} idleFrame={ambientImage?idlePhoto?.imageUrl:undefined}
    cinema={cinema.open} player={pair?null:activePlayer} count={pair?0:slideCount}
-   index={Math.max(0,sceneIndex)} progress={slideProgress} playing={playing} paused={playbackPaused}
+   index={completed&&slideCount>0?slideCount-1:Math.max(0,sceneIndex)} progress={slideProgress} playing={playing} paused={playbackPaused}
    previewAt={index=>{const part=scenes[index];return part?.kind==="passage"&&part.prayerStep?SALAH_ILLUSTRATIONS[part.prayerStep.pose].src:safeGalleryUrl(scenePhotos[index]?.imageUrl)||null}}
    select={onSelectSlide} playFrom={onPlayFrom} togglePause={onPause} continueFinished={continueFinished}
    reveal={panes.reveal} tapPhoto={togglePhotoSpeaker} resetCamera={()=>panes.camera.current?.setZoom("top",1)}
+   expandCamera={pane=>panes.camera.current?.expandMedia(pane)}
    interact={()=>{autoReturnInteracted.current=true;lastIdleInteraction.current=Date.now();panes.camera.current?.cancelLowerTap()}}/>}
  {dual&&!cinema.open&&!nasa.open&&<HudHudPaneControls host={panes.root} visible={suspended?null:panes.visible} reveal={panes.reveal}
    compact={interactiveMedia||!!requestedVerseKey} listening={listening} mic={toggleTransportMic} playing={playing}

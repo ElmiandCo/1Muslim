@@ -122,3 +122,136 @@ test("retained decoded photo retains its own caption and credit until the succes
  assert.ok(stage.includes('const imageDescription=shownPhoto?.title?.trim()||""'));
  assert.ok(stage.includes('mediaKind==="photo"&&shownPhoto&&hasLoadedPicture?[creditedPhoto||shownPhoto]:[]'));
 });
+
+test("presentation export permits only attributable CC BY / CC0 media and preserves omitted assets as honest text cards",async()=>{
+ const {hudHudExportCredit,hudHudExportPlan}=await import("../app/search/hudhud-presentation-video-export.ts");
+ const cc={src:"https://images.example.org/a.jpg",pageUrl:"https://example.org/a",licenseUrl:"https://creativecommons.org/licenses/by/2.0/",title:"A picture",attribution:"Creator"};
+ assert.match(hudHudExportCredit(cc),/Creator.*creativecommons.org\/licenses\/by\/2.0/);
+ assert.ok(hudHudExportCredit({...cc,attribution:undefined,licenseUrl:"https://creativecommons.org/publicdomain/zero/1.0/"}));
+ for(const patch of [
+  {attribution:undefined},{pageUrl:undefined},{licenseUrl:undefined},
+  {licenseUrl:"https://creativecommons.org/licenses/by-nc/4.0/"},
+  {licenseUrl:"https://creativecommons.org/licenses/by-sa/4.0/"},
+  {licenseUrl:"https://creativecommons.org/licenses/by-nd/4.0/"},
+  {licenseUrl:"https://creativecommons.org.evil.example/licenses/by/2.0/"},
+  {photographerUrl:"https://unsplash.com/@creator"}
+ ])assert.equal(hudHudExportCredit({...cc,...patch}),null);
+ const media=[
+  {id:"a",sceneIndex:0,kind:"photo",title:"A picture",src:cc.src},
+  {id:"b",sceneIndex:0,kind:"photo",title:"Unlicensed",src:"https://images.example.org/b.jpg"},
+  {id:"c",sceneIndex:1,kind:"video",title:"External clip",src:null},
+  {id:"d",sceneIndex:1,kind:"text",title:"Overview",src:null}
+ ];
+ const result=hudHudExportPlan([{narration:"First actual section."},{narration:"Second section."}],media,[cc]);
+ assert.deepEqual(result.map(x=>x.text),["First actual section.","Second section."]);
+ assert.equal(result[0].visuals[0].src,cc.src);
+ assert.match(result[0].visuals[0].credit,/Creator/);
+ assert.match(result[0].visuals[1].note,/rights unavailable/);
+ assert.equal(result[0].visuals[1].src,undefined);
+ assert.match(result[1].visuals[0].note,/External video not included/);
+ assert.equal(result[1].visuals.length,1);
+ assert.throws(()=>hudHudExportPlan([{narration:"x".repeat(1801)}],[],[]),/too long/);
+ assert.throws(()=>hudHudExportPlan([{narration:""}],[],[]),/no narratable text/);
+});
+test("unified presenter owns one transport, reveals on activity and uses exact completed timeline",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+ const layer=read("app/components/HudHudLayeredPresentation.tsx");
+ const track=read("app/search/HudHudPresentationTracks.tsx");
+ const media=read("app/search/HudHudMediaControls.tsx");
+ const dual=read("app/search/HudHudDualMedia.tsx");
+ const stack=read("app/search/SearchHudHudCardStack.tsx");
+ const css=read("app/search/hudhud-presentation-tracks.css");
+ assert.match(layer,/scenes.length>0&&!unifiedTrack\?placeTransport/);
+ assert.match(layer,/placeTransport\(<HudHudVisualTrack/);
+ assert.match(layer,/if\(unifiedTrack\)\{presenterActivity\(\);event.stopPropagation\(\);return;\}/);
+ assert.match(layer,/onExport=\{unifiedTrack\?/);
+ assert.match(track,/const \[expanded,setExpanded\]=useState\(false\)/);
+ assert.match(track,/onTogglePlayback\?<button/);
+ assert.match(media,/setVisible\(false\), 2000/);
+ assert.match(media,/if\(unified&&started\)\{clearTimeout\(timer.current\);setVisible\(false\)\}else reveal\(\)/);
+ assert.match(dual,/root.addEventListener\("hudhud:presenter-activity",activity\)/);
+ assert.match(css,/opacity 500ms ease-in/);
+ assert.match(css,/\.hhMediaBar,\.hhDividerTools\)\{display:none!important\}/);
+ assert.match(css,/\.hhByline\[data-in-narration=true\]\{display:none\}/);
+ const expr=stack.match(/const slideProgress=([^;]+);/)[1];
+ const progress=new Function("completed","slideCount","scene","activeChar","return "+expr);
+ assert.equal(progress(true,3,{narration:"abc"},0),1);
+ assert.equal(progress(false,3,{narration:"abc"},3),.999);
+ assert.equal(progress(false,3,{narration:"abc"},-1),0);
+ assert.equal(progress(false,3,{narration:""},0),0);
+ assert.match(stack,/index=\{completed&&slideCount>0\?slideCount-1:Math.max\(0,sceneIndex\)\}/);
+});
+
+test("video finalization and narration verification cannot strand the export on browser callback failure",async()=>{
+ const {awaitHudHudExportStep}=await import("../app/search/hudhud-presentation-video-export.ts");
+ const stalled=new Promise(()=>{});
+ const signal=new AbortController();
+ assert.equal(await awaitHudHudExportStep(Promise.resolve("video"),signal.signal,1000,"timeout"),"video");
+ await assert.rejects(awaitHudHudExportStep(Promise.reject(Error("encoder error")),signal.signal,1000,"timeout"),/encoder error/);
+ await assert.rejects(awaitHudHudExportStep(stalled,signal.signal,10,"encoder did not finish"),/encoder did not finish/);
+ const cancelled=new AbortController();
+ const pending=awaitHudHudExportStep(stalled,cancelled.signal,1000,"timeout");
+ cancelled.abort();
+ await assert.rejects(pending,{name:"AbortError"});
+ await assert.rejects(awaitHudHudExportStep(Promise.resolve("video"),cancelled.signal,1000,"timeout"),{name:"AbortError"});
+ const {readFileSync}=await import("node:fs");
+ const source=readFileSync(new URL("../app/search/hudhud-presentation-video-export.ts",import.meta.url),"utf8");
+ assert.ok(source.includes("await awaitHudHudExportStep(encoded,signal,10000"));
+ assert.ok(source.includes("await awaitHudHudExportStep(blob.arrayBuffer().then"));
+});
+
+test("narration preparation bounds network and response-body stalls, and aborts the underlying request",async()=>{
+ const {fetchHudHudNarration}=await import("../app/search/hudhud-presentation-video-export.ts");
+ const stalled=new Promise(()=>{});
+ const audio=new ArrayBuffer(4);
+ const response=body=>({ok:true,headers:{get:()=>"audio/mpeg"},arrayBuffer:()=>body});
+ const signal=new AbortController();
+ let requestSignal;
+ const fetcher=async(url,options)=>{requestSignal=options.signal;assert.equal(url,"/api/hudhud/speech");assert.equal(JSON.parse(options.body).stream,false);return response(Promise.resolve(audio))};
+ assert.equal(await fetchHudHudNarration("test",signal.signal,fetcher,1000),audio);
+ assert.equal(requestSignal.aborted,true);
+ const network=(_url,options)=>{requestSignal=options.signal;return stalled};
+ await assert.rejects(fetchHudHudNarration("test",signal.signal,network,10),/preparation timed out/);
+ assert.equal(requestSignal.aborted,true);
+ const body=async(_url,options)=>{requestSignal=options.signal;return response(stalled)};
+ await assert.rejects(fetchHudHudNarration("test",signal.signal,body,10),/preparation timed out/);
+ assert.equal(requestSignal.aborted,true);
+ const cancel=new AbortController();
+ const pending=fetchHudHudNarration("test",cancel.signal,body,1000);
+ cancel.abort();
+ await assert.rejects(pending,{name:"AbortError"});
+ assert.equal(requestSignal.aborted,true);
+ await assert.rejects(fetchHudHudNarration("test",signal.signal,async()=>({ok:false}),1000),/temporarily unavailable/);
+ await assert.rejects(fetchHudHudNarration("test",signal.signal,async()=>response(Promise.resolve(new ArrayBuffer(0))),1000),/Invalid narration audio/);
+ const {readFileSync}=await import("node:fs");
+ const source=readFileSync(new URL("../app/search/hudhud-presentation-video-export.ts",import.meta.url),"utf8");
+ assert.ok(source.includes("await fetchHudHudNarration(segment.text,signal)"));
+ assert.ok(source.includes("await awaitHudHudExportStep(context.decodeAudioData(data),signal,15000"));
+ assert.equal(source.match(/await awaitHudHudExportStep\(context\.resume\(\),signal,10000/g)?.length,2);
+ assert.ok(source.includes("await awaitHudHudExportStep(context.close(),new AbortController().signal,3000"));
+});
+
+
+test("same-session export cache invalidates changed narration, ordered visuals and source rights, not equivalent data",async()=>{
+ const {hudHudExportPlanKey}=await import("../app/search/hudhud-presentation-video-export.ts");
+ const cc={src:"https://images.example.org/a.jpg",pageUrl:"https://example.org/a",licenseUrl:"https://creativecommons.org/licenses/by/4.0/",title:"Photo",attribution:"Creator"};
+ const scenes=[{narration:"First narration."},{narration:"Second narration."}];
+ const entries=[{id:"a",sceneIndex:0,kind:"photo",title:"Photo",src:cc.src},{id:"b",sceneIndex:0,kind:"app",title:"Reference",href:"https://example.org/ref"}];
+ const key=hudHudExportPlanKey(scenes,entries,[cc]);
+ assert.ok(key?.includes(cc.src));
+ assert.equal(hudHudExportPlanKey(scenes.map(s=>({...s})),entries.map(e=>({...e})),[{...cc}]),key);
+ assert.notEqual(hudHudExportPlanKey([{narration:"Updated narration."},scenes[1]],entries,[cc]),key);
+ assert.notEqual(hudHudExportPlanKey(scenes,[...entries].reverse(),[cc]),key);
+ assert.notEqual(hudHudExportPlanKey(scenes,entries,[{...cc,licenseUrl:undefined}]),key);
+ assert.notEqual(hudHudExportPlanKey(scenes,entries,[{...cc,attribution:"Different creator"}]),key);
+ assert.equal(hudHudExportPlanKey(scenes,entries,[cc,{...cc,src:"https://images.example.org/unrelated.jpg"}]),key);
+ assert.equal(hudHudExportPlanKey([],entries,[cc]),null);
+ const {readFileSync}=await import("node:fs");
+ const hook=readFileSync(new URL("../app/search/useHudHudPresentationExport.ts",import.meta.url),"utf8");
+ assert.ok(hook.includes("useLayoutEffect(()=>{"));
+ assert.ok(hook.includes("},[session,enabled,planKey]);"));
+ assert.ok(hook.includes("active.current?.abort();active.current=null;"));
+ assert.ok(hook.includes("URL.revokeObjectURL(file.current.url)"));
+ assert.ok(hook.includes("if(active.current!==controller)return;"));
+});
