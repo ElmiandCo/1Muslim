@@ -46,7 +46,7 @@ begin
  end loop;
  assets:=jsonb_build_array(j.state->'shots'->0->'assetId',j.state->'shots'->1->'assetId');
  digests:=jsonb_build_array(j.state->'shots'->0->'assetSha256',j.state->'shots'->1->'assetSha256');
- if assets->0=assets->1 or p_receipt->'sourceAssets' is distinct from assets then return false; end if;
+ if assets->0=assets->1 or digests->0=digests->1 or p_receipt->'sourceAssets' is distinct from assets then return false; end if;
  insert into public.stories_pilot_exports(job_id,owner_id,revision,reference,source_digests,receipt)
  values(p_job,p_owner,p_revision,j.state->'reference',digests,p_receipt)
  on conflict(job_id,revision) do nothing;
@@ -63,6 +63,8 @@ returns jsonb language sql security definer set search_path='' as $$
  where e.job_id=p_job and e.owner_id=p_owner and e.revision=p_revision
  and j.revision=p_revision and j.state->'cancelled'='false'::jsonb
  and e.reference=j.state->'reference'
+ and e.source_digests->0 is distinct from e.source_digests->1
+ and e.receipt->'sourceAssets'->0 is distinct from e.receipt->'sourceAssets'->1
  and e.source_digests=jsonb_build_array(j.state->'shots'->0->'assetSha256',j.state->'shots'->1->'assetSha256')
  and e.receipt->'sourceAssets'=jsonb_build_array(j.state->'shots'->0->'assetId',j.state->'shots'->1->'assetId')
  and coalesce(j.state->'shots'->0->'attempt'->>'phase','') in ('completed','failed')

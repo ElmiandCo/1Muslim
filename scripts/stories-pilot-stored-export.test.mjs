@@ -8,11 +8,12 @@ async function exercise(make,hash,assert){
  const ctx={ownerId,jobId,revision:5},bytes=new Uint8Array(20).fill(3);
  const reference={characterId:'synthetic-hero',version,sha256:'a'.repeat(64)},shots=[1,2].map(i=>({assetId:String(i).repeat(64),assetSha256:String(i+2).repeat(64),attempt:{phase:'completed'}}));
  function fixture(mode){
+  const currentShots=shots.map(s=>({...s,assetSha256:mode==='duplicate-digest'?shots[0].assetSha256:s.assetSha256}));
   let allowed=true,revision=5,publicBucket=false,uploads=0,reads=0,composes=0,saved;
   const storage={async getBucket(id){return {data:{id,public:publicBucket||mode==='public',file_size_limit:32*1024*1024,allowed_mime_types:['video/mp4']}}},from(){return {async upload(key,data,options){assert(key===ownerId+'/'+jobId+'/exports/5/'+hash(bytes)+'.mp4');assert(options.upsert===false);uploads++;saved=new Uint8Array(data);if(mode==='revoke-upload')allowed=false;if(mode==='public-upload')publicBucket=true;if(mode==='revision-upload')revision++;if(mode==='lost-response')throw Error('timeout')},async download(){reads++;if(mode==='revoke-read')allowed=false;const b=mode==='tamper'?new Uint8Array(20).fill(9):saved;return {data:{type:'video/mp4',size:b.length,async arrayBuffer(){return b.buffer}}}}}}};
-  const store={async get(){return {id:jobId,ownerId,revision,cancelled:false,reference,shots}}};
+  const store={async get(){return {id:jobId,ownerId,revision,cancelled:false,reference,shots:currentShots}}};
   const composeExport=async()=>{composes++;return {kind:'composed',private:true,ownerId,jobId,revision:5,mediaType:'video/mp4',seconds:15,sourceAssets:shots.map(s=>s.assetId),sha256:mode==='bad-hash'?'f'.repeat(64):hash(bytes),bytes}};
-  const run=make({store,storage,composeExport,authorize:async()=>allowed,verifiedOwnerId:ownerId,hash});
+  const run=make({store,storage,composeExport,authorize:async()=>{if(mode==='revision-auth')revision++;return allowed;},verifiedOwnerId:ownerId,hash});
   return {run,counts:()=>[uploads,reads,composes]};
  }
  for(const mode of ['success','lost-response']){
@@ -21,6 +22,7 @@ async function exercise(make,hash,assert){
  for(const mode of ['public','bad-hash','tamper','revoke-upload','public-upload','revision-upload','revoke-read']){
   const f=fixture(mode),r=await f.run(ctx);assert(r.kind==='unresolved');if(['public','bad-hash'].includes(mode))assert(f.counts()[0]===0);if(['revoke-upload','public-upload','revision-upload'].includes(mode))assert(f.counts()[1]===0);
  }
+ for(const mode of ['duplicate-digest','revision-auth']){const f=fixture(mode);assert((await f.run(ctx)).kind==='unresolved');assert(f.counts().join(',')==='0,0,0');}
  const f=fixture('success');assert((await f.run({...ctx,ownerId:jobId})).kind==='unresolved');assert((await f.run({...ctx,revision:6})).kind==='unresolved');assert(f.counts().join(',')==='0,0,0');
 }
 
