@@ -20,6 +20,7 @@ export function hudHudQuickGreeting(input:string,maintenance=typeof window!=="un
  // the assistant. An anchored request must still be complete; mixed topics,
  // user-account commands and birds keep their normal intent routes.
  const self=text.replace(/[’‘]/g,"'")
+  .replace(/^(?:(?:okay|ok|well|so|um|uh) )+/,"")
   .replace(/^(?:please )?(?:(?:hey|hi|hello) )?(?:hud ?hud|hood ?hood)(?: |$)/,"")
   .replace(/ (?:hud ?hud|hood ?hood)$/,"")
   .replace(/^(?:hey |hi |hello )/,"").replace(/^please /,"").replace(/ please$/,"").trim();
@@ -30,11 +31,12 @@ export function hudHudQuickGreeting(input:string,maintenance=typeof window!=="un
  // action, follow-up task, or mixed request must use the ordinary route.
  const indirectIdentity=/^(?:(?:(?:can|could|would) you (?:please )?)?tell me (?:who you are|what you (?:are|do|can do|are able to do)|what your (?:name|purpose|role) is|about your (?:capabilities|abilities|purpose|role))|(?:i (?:wanna|want to|would like to|need to|just wanna|just want to)|i'd like to|can i) (?:know|learn|hear) (?:who you are|what you (?:are|do|can do|are able to do)|what your (?:name|purpose|role) is)|who are you exactly|who are you and what (?:can|could) you do(?: for (?:me|us))?|what (?:kind|type) of (?:ai|assistant) are you|what are you able to do(?: for (?:me|us))?|what(?: is|'s) your (?:purpose|role)|what (?:can|could) you do on (?:1muslim(?: live)?|one muslim))$/;
  const indirectAppearance=/^(?:(?:(?:can|could|would) you (?:please )?)?(?:show|tell) me what you look like|what does your (?:orb|avatar|logo) look like)$/;
+ const conversationalIdentity=/^(?:who are you really|(?:(?:can|could|would) you (?:please )?)?(?:introduce yourself to me|describe yourself)|(?:i(?:'d| would) love to (?:know|learn|hear)|i (?:was wondering|wonder)) (?:(?:a little(?: bit)? |a bit |more )?about (?:you|yourself)|who you are|what you (?:are|do|can do))|i (?:wanna|want to|would like to) get to know you)$/;
  const maintenanceIdentity="I’m HudHud, the AI assistant on 1Muslim.Live. The HudHud orb is my on-screen identity. Right now you can ask me questions, hear explanations and read verified Qur’an verses. Account features and new image retrieval are temporarily unavailable.";
- if(maintenance&&(appearance.test(self)||indirectAppearance.test(self)||identity.test(self)||indirectIdentity.test(self)))return maintenanceIdentity;
+ if(maintenance&&(appearance.test(self)||indirectAppearance.test(self)||identity.test(self)||indirectIdentity.test(self)||conversationalIdentity.test(self)))return maintenanceIdentity;
  if(appearance.test(self)||indirectAppearance.test(self))
   return "I’m HudHud, the AI assistant on 1Muslim.Live. I don’t have a physical face; the HudHud orb is my on-screen identity. I can help you explore the Qur’an, visual explanations and platform features.";
- if(identity.test(self)||indirectIdentity.test(self))
+ if(identity.test(self)||indirectIdentity.test(self)||conversationalIdentity.test(self))
   return "I’m HudHud, the AI assistant on 1Muslim.Live. I can answer questions, explain topics with visual presentations, and help you explore the Qur’an, prayer and Qibla, DeepWatch, and shopping on the platform. What would you like to explore?";
  if(/^(?:(?:hey|hi|hello) )?(?:are you (?:still )?there|are you (?:still )?listening|can you hear me|you there)$/.test(address))
   return "Yes, I’m here. What’s on your mind?";
