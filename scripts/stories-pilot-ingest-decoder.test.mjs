@@ -35,11 +35,24 @@ test('real two-shot decode binds stored bytes and targeted replacement retains t
 });
 test('real sparse or wrong-duration shots cannot reach storage or become completed',async()=>{
  for(const bytes of [clip(7,'red',1),clip(8,'blue')]){
-  const f=fixture(),c=f.start(0,'a','op1');assert.deepEqual(await f.run(c,bytes),{kind:'unresolved'});assert.equal(f.writes,0);assert.equal(f.job.shots[0].attempt.phase,'running');assert.equal(f.job.shots[0].assetId,null);assert.equal(pilotExportAssets(f.job),null);
+  const f=fixture(),c=f.start(0,'a','op1');assert.deepEqual(await f.run(c,bytes),{kind:'failed'});assert.equal(f.writes,0);assert.equal(f.job.shots[0].attempt.phase,'failed');assert.equal(f.job.committedCents,70);assert.equal(f.job.shots[0].assetId,null);assert.equal(pilotExportAssets(f.job),null);
  }
 });
 test('cancellation after real decode but before persistence blocks the write',async()=>{
  const f=fixture(),c=f.start(0,'a','op1');
  const result=await f.run(c,clip(7,'red'),{verifyVideo:async input=>{const receipt=await verify(input);assert.equal(receipt.kind,'verified');f.change('cancel',c);return receipt;}});
  assert.deepEqual(result,{kind:'stale'});assert.equal(f.writes,0);assert.equal(f.job.shots[0].assetId,null);
+});
+test('unavailable decoder and unbound invalid receipt do not settle or permit paid replacement',async()=>{
+ for(const verifyVideo of [createStoriesPilotVideoVerifier({ffprobe:'/nonexistent/ffprobe'}),async()=>({kind:'invalid',sha256:'f'.repeat(64)}),async({bytes,sha256})=>{bytes[0]^=1;return {kind:'invalid',sha256};}]){
+  const f=fixture(),c=f.start(0,'a','op1');assert.deepEqual(await f.run(c,clip(7,'red'),{verifyVideo}),{kind:'unresolved'});assert.equal(f.job.shots[0].attempt.phase,'running');assert.equal(f.writes,0);assert.equal(f.job.committedCents,70);
+  assert.equal(advancePilotJob(f.job,{...c,kind:'claim',attemptId:'new',expectedRevision:f.job.revision}).ok,false);
+ }
+});
+test('definitively invalid replacement preserves the previously approved export and bounded exposure',async()=>{
+ const f=fixture(),a=f.start(0,'a','op1'),b=f.start(1,'b','op2');
+ assert.deepEqual(await f.run(a,clip(7,'red')),{kind:'stored'});assert.deepEqual(await f.run(b,clip(8,'blue')),{kind:'stored'});
+ const original=pilotExportAssets(f.job),c=f.start(1,'c','op3');assert.deepEqual(await f.run(c,clip(8,'green',1)),{kind:'failed'});
+ assert.deepEqual(pilotExportAssets(f.job),original);assert.equal(f.writes,2);assert.equal(f.job.committedCents,230);
+ assert.equal(advancePilotJob(f.job,{...c,kind:'claim',attemptId:'new',expectedRevision:f.job.revision}).ok,false);
 });

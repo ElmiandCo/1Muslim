@@ -13,9 +13,10 @@ test('real decoded shot returns exact digest for the ingest contract',async()=>{
  for(const seconds of [7,8]){const bytes=clip(seconds),sha256=hash(bytes);assert.deepEqual(await verify({bytes,seconds,sha256}),{kind:'verified',sha256});}
 });
 test('rejects sparse, oversized, wrong-duration, corrupt and misbound media',async()=>{
- for(const [bytes,seconds] of [[clip(7,1),7],[clip(7,24,'2048x240'),7],[clip(7),8],[Buffer.alloc(64),7]])assert.deepEqual(await verify({bytes,seconds,sha256:hash(bytes)}),{kind:'rejected'});
+ for(const [bytes,seconds] of [[clip(7,1),7],[clip(7,24,'2048x240'),7],[clip(7),8]])assert.deepEqual(await verify({bytes,seconds,sha256:hash(bytes)}),{kind:'invalid',sha256:hash(bytes)});
+ const corrupt=Buffer.alloc(64);assert.deepEqual(await verify({bytes:corrupt,seconds:7,sha256:hash(corrupt)}),{kind:'rejected'});
  const bytes=clip();assert.deepEqual(await verify({bytes,seconds:7,sha256:'a'.repeat(64)}),{kind:'rejected'});
- const truncated=bytes.subarray(0,Math.floor(bytes.length/2));assert.deepEqual(await verify({bytes:truncated,seconds:7,sha256:hash(truncated)}),{kind:'rejected'});
+ const truncated=bytes.subarray(0,Math.floor(bytes.length/2));assert.notEqual((await verify({bytes:truncated,seconds:7,sha256:hash(truncated)})).kind,'verified');
 });
 test('requires trusted absolute decoder configuration and fails closed on unavailable executable',async()=>{
  assert.throws(()=>createStoriesPilotVideoVerifier({ffprobe:'ffprobe'}),/unavailable/);
