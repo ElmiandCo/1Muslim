@@ -26,3 +26,25 @@ async function run(assert,make,recover,newJob,advance){
  state=advance(state,event('cancel')).job;assert.equal((await recover({store,journal},c)).kind,'blocked');assert.equal(writes,2);
 }
 test('durable owner-scoped recovery never resubmits and preserves concurrent shots',()=>run(assert,storiesPilotJournal,recoverAtlasPilotReceipt,newPilotJob,advancePilotJob));
+
+test('terminal receipt cannot report recovered after cancellation or replacement during journal I/O',async()=>{
+ const ownerId='11111111-1111-4111-8111-111111111111',jobId='22222222-2222-4222-8222-222222222222',attemptId='a1';
+ for(const phase of ['running','completed','failed']){
+  for(const change of ['cancel','replace','revoke']){
+   let state={id:jobId,ownerId,revision:1,cancelled:false,shots:[{attempt:{id:attemptId,phase,operation:'op1'}}]};
+   let writes=0;
+   const store={async get(){return JSON.parse(JSON.stringify(state))},async compareAndSwap(){writes++;return false}};
+   const journal={async read(){if(change==='revoke')state=null;else {state.revision++;if(change==='cancel')state.cancelled=true;else state.shots[0].attempt.id='a2'}return {kind:'accepted',operation:'op1'}}};
+   assert.equal((await recoverAtlasPilotReceipt({store,journal},{jobId,ownerId,shot:0,attemptId})).kind,change==='replace'?'stale':'blocked');
+   assert.equal(writes,0);
+  }
+ }
+});
+test('unrelated revision change during journal I/O is reconciled without spending or writing',async()=>{
+ const ownerId='11111111-1111-4111-8111-111111111111',jobId='22222222-2222-4222-8222-222222222222',attemptId='a1';
+ let state={id:jobId,ownerId,revision:1,cancelled:false,shots:[{attempt:{id:attemptId,phase:'running',operation:'op1'}}]},reads=0,writes=0;
+ const store={async get(){return JSON.parse(JSON.stringify(state))},async compareAndSwap(){writes++;return false}};
+ const journal={async read(){if(++reads===1)state.revision++;return {kind:'accepted',operation:'op1'}}};
+ assert.equal((await recoverAtlasPilotReceipt({store,journal},{jobId,ownerId,shot:0,attemptId})).kind,'recovered');
+ assert.equal(reads,2);assert.equal(writes,0);
+});
