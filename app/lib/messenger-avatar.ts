@@ -7,7 +7,7 @@ export function messengerAvatarUrl(profile:{avatar_url?:unknown;avatar_config?:u
   if(/^\/assets\/avatars\/[a-zA-Z0-9._-]+$/.test(value))return value;
   try{const url=new URL(value);return url.protocol==="https:"&&!url.username&&!url.password?value:""}catch{return ""}
  };
- return [config.adminAvatarUrl,config.customAvatarUrl,config.selectedAvatarUrl,config.avatarUrl,profile.avatar_url].map(safe).find(Boolean)||
+ return [config.selectedAvatarUrl,config.adminAvatarUrl,config.customAvatarUrl,config.avatarUrl,profile.avatar_url].map(safe).find(Boolean)||
   (String(config.gender||profile.avatar_gender||profile.gender||"").toLowerCase()==="female"?"/assets/avatars/Default-women.png":"/assets/avatars/default-male.jpg");
 }
 export function messengerInitials(name:string){

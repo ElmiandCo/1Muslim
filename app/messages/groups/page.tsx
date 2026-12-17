@@ -49,12 +49,15 @@ export default function GroupRooms(){
  async function recordVoice(){
   if(recording){stopRecording();return}if(busy||attachment)return;
   if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==="undefined"){setError("Voice recording is unavailable in this browser.");return}
+  const allowedAudio=["audio/webm","audio/mp4","audio/mpeg"];
+  const supported=typeof MediaRecorder.isTypeSupported==="function"?allowedAudio.find(mime=>MediaRecorder.isTypeSupported(mime)):undefined;
+  if(typeof MediaRecorder.isTypeSupported==="function"&&!supported){setError("This browser does not support a compatible voice recording format.");return}
   const epoch=++recordingEpoch.current;try{
    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
    if(epoch!==recordingEpoch.current){stream.getTracks().forEach(t=>t.stop());return}
-   recordStream.current=stream;const r=new MediaRecorder(stream);recorder.current=r;const chunks:BlobPart[]=[];
+   recordStream.current=stream;const r=supported?new MediaRecorder(stream,{mimeType:supported}):new MediaRecorder(stream);recorder.current=r;const chunks:BlobPart[]=[];
    r.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
-   r.onstop=()=>{stream.getTracks().forEach(t=>t.stop());if(epoch!==recordingEpoch.current)return;recordStream.current=null;recorder.current=null;setRecording(false);const mime=r.mimeType||"audio/webm";const ext=mime.includes("mp4")?"m4a":mime.includes("ogg")?"ogg":"webm";const voice=new File(chunks,"voice-message."+ext,{type:mime});if(voice.size)setAttachment(voice)};
+   r.onstop=()=>{stream.getTracks().forEach(t=>t.stop());if(epoch!==recordingEpoch.current)return;recordStream.current=null;recorder.current=null;setRecording(false);const mime=(r.mimeType||supported||"").split(";")[0].trim().toLowerCase();if(!allowedAudio.includes(mime)){setError("This browser recorded an unsupported voice format.");return}const ext=mime==="audio/mp4"?"m4a":mime==="audio/mpeg"?"mp3":"webm";const voice=new File(chunks,"voice-message."+ext,{type:mime});if(voice.size)setAttachment(voice)};
    r.onerror=()=>{stream.getTracks().forEach(t=>t.stop());if(epoch===recordingEpoch.current){setRecording(false);setError("Voice recording could not be completed.")}};
    r.start();setRecording(true);
   }catch{recordStream.current?.getTracks().forEach(t=>t.stop());recordStream.current=null;if(epoch===recordingEpoch.current){setRecording(false);setError("Microphone unavailable. Check browser permissions.")}}

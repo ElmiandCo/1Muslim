@@ -6,6 +6,7 @@ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 test("selected avatar is preferred and missing profile photos use the correct existing assets",()=>{
  assert.equal(messengerAvatarUrl({avatar_url:"https://example.org/p.png"}),"https://example.org/p.png");
  assert.equal(messengerAvatarUrl({avatar_config:{adminAvatarUrl:"/assets/avatars/custom.png"},avatar_url:"https://example.org/p.png"}),"/assets/avatars/custom.png");
+ assert.equal(messengerAvatarUrl({avatar_config:{adminAvatarUrl:"/assets/avatars/old.png",selectedAvatarUrl:"/assets/avatars/equipped.png"}}),"/assets/avatars/equipped.png");
  assert.equal(messengerAvatarUrl({avatar_config:{selectedAvatarUrl:"javascript:alert(1)"},avatar_gender:"female"}),"/assets/avatars/Default-women.png");
  assert.equal(messengerAvatarUrl({}),"/assets/avatars/default-male.jpg");
  assert.equal(messengerInitials("  Test Member  "),"TM");
@@ -27,7 +28,7 @@ test("empty direct and group conversations fill the viewport, use the same blue 
  assert.ok(group.includes('className="gm-compose gmNativeComposer"'));
  assert.ok(group.includes("const messages=roomDataId===active?roomMessages:[]"));assert.ok(group.includes("if(activeRoom.current===id)setRoomDataId(id)"));
  assert.ok(group.includes('dm_group_messages").insert'));assert.ok(group.includes('dm_set_group_role'));assert.ok(group.includes('dm_remove_group_member'));
- assert.ok(group.includes('new MediaRecorder(stream)'));assert.ok(group.includes('dm-group-attachments'));
+ assert.ok(group.includes('new MediaRecorder(stream,{mimeType:supported})'));assert.ok(group.includes('allowedAudio=["audio/webm","audio/mp4","audio/mpeg"]'));assert.ok(group.includes('if(!allowedAudio.includes(mime))'));assert.ok(group.includes('dm-group-attachments'));
  assert.ok(!group.includes('Your group is ready. Say Assalamu Alaikum!'));
  assert.ok(create.includes('/messages/groups?group='));
  assert.ok(read("app/components/HudHudChatLauncher.tsx").includes('{!pathname.startsWith("/messages")&&<svg className="hh-orb-living-tail"'));
