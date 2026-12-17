@@ -255,3 +255,35 @@ test("same-session export cache invalidates changed narration, ordered visuals a
  assert.ok(hook.includes("URL.revokeObjectURL(file.current.url)"));
  assert.ok(hook.includes("if(active.current!==controller)return;"));
 });
+
+
+test("video export requires a decoded tail frame, not merely complete audio/container duration",async()=>{
+ const {verifyHudHudVideoTail}=await import("../app/search/hudhud-presentation-video-export.ts");
+ class FakeVideo extends EventTarget{
+  currentTime=0;seeking=false;muted=false;paused=false;callback=null;
+  requestVideoFrameCallback(cb){this.callback=cb;return 1}
+  cancelVideoFrameCallback(){this.callback=null}
+  play(){return Promise.resolve()}
+  pause(){this.paused=true}
+  frameAt(mediaTime){const cb=this.callback;this.callback=null;cb?.(0,{mediaTime})}
+ }
+ const signal=new AbortController().signal;
+ const good=new FakeVideo(),verified=verifyHudHudVideoTail(good,3,signal,1000);
+ assert.equal(good.currentTime,2.5);assert.equal(good.muted,true);
+ good.frameAt(2.5);await verified;assert.equal(good.paused,true);assert.equal(good.callback,null);
+ const short=new FakeVideo(),rejected=verifyHudHudVideoTail(short,3,signal,1000);
+ short.frameAt(.367);short.dispatchEvent(new Event("ended"));
+ await assert.rejects(rejected,/ended before its final frames/);assert.equal(short.paused,true);
+ const stale=new FakeVideo(),waiting=verifyHudHudVideoTail(stale,3,signal,1000);
+ stale.seeking=true;stale.frameAt(2.5);stale.seeking=false;stale.frameAt(2.5);await waiting;
+ const stalled=new FakeVideo();
+ await assert.rejects(verifyHudHudVideoTail(stalled,3,signal,10),/Could not verify the final video frames/);assert.equal(stalled.callback,null);
+ const aborted=new AbortController(),cancelled=new FakeVideo(),pending=verifyHudHudVideoTail(cancelled,3,aborted.signal,1000);
+ aborted.abort();await assert.rejects(pending,{name:"AbortError"});assert.equal(cancelled.paused,true);
+ await assert.rejects(verifyHudHudVideoTail(new FakeVideo(),3,aborted.signal,1000),{name:"AbortError"});
+ const unsupported=new FakeVideo();unsupported.requestVideoFrameCallback=undefined;
+ await assert.rejects(verifyHudHudVideoTail(unsupported,3,signal,1000),/cannot verify/);
+ const {readFileSync}=await import("node:fs");
+ const source=readFileSync(new URL("../app/search/hudhud-presentation-video-export.ts",import.meta.url),"utf8");
+ assert.ok(source.includes("await verifyHudHudVideoTail(video,expected,signal);check(signal);"));
+});
