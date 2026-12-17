@@ -34,8 +34,8 @@ function SourceText({photo}:{photo:CreditPhoto}){
 }
 
 // The book belongs to the presentation, never to a photo, timer or narration tick.
-export default function HudHudImageCredits({book,photos,host,children}:{
- book:CreditBook;photos:CreditPhoto[];labelClassName?:string;host?:HTMLElement|null;children?:ReactNode;
+export default function HudHudImageCredits({book,photos,host,bylineHost,children}:{
+ book:CreditBook;photos:CreditPhoto[];labelClassName?:string;host?:HTMLElement|null;bylineHost?:HTMLElement|null;children?:ReactNode;
 }){
  const dialog=useRef<HTMLDialogElement>(null);
  const [expanded,setExpanded]=useState(false);
@@ -49,6 +49,8 @@ export default function HudHudImageCredits({book,photos,host,children}:{
  },[book,signature]);
  useLayoutEffect(()=>{dialog.current?.close();setHistory([]);setExpanded(false)},[book]);
  if(!current.length&&!book.photos.size)return null;
+ const required=current.filter(photo=>!photo.photographerUrl&&needsVisibleCredit(photo));
+ const bylines=required.map((photo,i)=><div key={i}><Byline photo={photo}/></div>);
  const tools=<>
   {children}
   <div className="hhSourceTools" onClick={e=>e.stopPropagation()}
@@ -67,10 +69,8 @@ export default function HudHudImageCredits({book,photos,host,children}:{
     }}>All credits</button></>}
    </div>
   </div>
-  {current.some(photo=>!photo.photographerUrl&&needsVisibleCredit(photo))&&<div className="hhByline" onClick={e=>e.stopPropagation()}>
-   {current.filter(photo=>!photo.photographerUrl&&needsVisibleCredit(photo)).map((photo,i)=>
-    <div key={i}><Byline photo={photo}/></div>)}
-  </div>}
+  {required.length>0&&<div className="hhByline" data-in-narration={Boolean(bylineHost)} onClick={e=>e.stopPropagation()}>{bylines}</div>}
+  {bylineHost&&required.length>0&&createPortal(<div className="hhNarrationByline" aria-label="Image credits" onClick={e=>e.stopPropagation()}>{bylines}</div>,bylineHost)}
   <dialog ref={dialog} className="hhCreditsDialog" aria-label="Image credits"
    onClick={e=>e.stopPropagation()} onKeyDown={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()}>
    <header><strong>Image credits</strong><button type="button" onClick={()=>dialog.current?.close()} aria-label="Close image credits">×</button></header>

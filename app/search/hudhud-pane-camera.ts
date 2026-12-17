@@ -193,7 +193,7 @@ export function mountPaneCamera(root:HTMLElement,reveal:(pane:Pane)=>void,onLowe
  const events=["touchstart","touchmove","touchend","touchcancel"] as const;
  for(const name of events)root.addEventListener(name,touch,{capture:true,passive:false});
  root.addEventListener("click",click,true);root.addEventListener("hudhud:reset-split",clearUserSplit);window.addEventListener("keydown",key);
- return {command,reset,expand,setZoom,chatToggle,cancelLowerTap,dispose(){
+ return {command,reset,expand,expandMedia:toggleUserSplit,setZoom,chatToggle,cancelLowerTap,dispose(){
   cancelLowerTap();
   wide.removeEventListener?.("change",measure);observer.disconnect();window.removeEventListener("keydown",key);root.removeEventListener("click",click,true);root.removeEventListener("hudhud:reset-split",clearUserSplit);
   for(const name of events)root.removeEventListener(name,touch,true);
