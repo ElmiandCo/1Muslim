@@ -50,3 +50,6 @@ test("readiness rejects identical bytes, malformed timelines and unattested term
  j=initial();j.shots.push(j.shots[0]);check(pilotExportAssets(j)===null);
  check(pilotExportAssets(null)===null);
 });
+
+
+test("duplicate bytes cannot complete a distinct shot; bounded rejection retains prior output",()=>{let j=initial();j=step(j,"claim",{shot:1,attemptId:"a3"});j=step(j,"accepted",{shot:1,attemptId:"a3",operation:"op3"});check(!advancePilotJob(j,ev(j,"stored",{shot:1,attemptId:"a3",operation:"op3",assetId:"clip3",sha256:j.shots[0].assetSha256})).ok);j=step(j,"media-rejected",{shot:1,attemptId:"a3",operation:"op3"});check(pilotExportAssets(j).join()==="clip1,clip2");check(j.committedCents===230);check(!advancePilotJob(j,ev(j,"claim",{shot:1,attemptId:"a4"})).ok);});
