@@ -31,7 +31,7 @@ export default function FridayOwnershipCelebration(){
  },[]);
  if(!visible||closed)return null;
  if(GUEST_MAINTENANCE)return <aside className="focRibbon" aria-label="HudHud service update">
-  <img className="focBird" src="/assets/hudhud-logo.PNG" alt="" loading="lazy"/>
+  <span className="focZananaMark" aria-hidden="true">Z</span>
   <div className="focCopy"><strong>{HUDHUD_UPGRADE_MESSAGE}</strong></div>
   <button className="focDismiss" type="button" aria-label="Dismiss HudHud service update" onClick={()=>setClosed(true)}>×</button>
  </aside>;
@@ -40,14 +40,17 @@ export default function FridayOwnershipCelebration(){
   if(today)try{window.localStorage.setItem(FRIDAY_CELEBRATION_CLICK_KEY,today)}catch{}
   setVisible(false);
  };
- return <aside className="focRibbon" aria-label="Friday one-day HudHud celebration">
+ return <aside className="focRibbon focZanana" aria-label="Friday community spotlight: Zanana">
   <img className="focBird" src="/assets/hudhud-logo.PNG" alt="" loading="lazy"/>
   <div className="focCopy">
-   <span className="focEyebrow">FRIDAY ONLY · A ONE-DAY DEMO</span>
-   <strong>Stop right there. 🎉 Under New Ownership. We're Celebrating!</strong>
-   <p>A fresh 1Muslim chapter with HudHud. Created by Elmi Inc. Consulting. No payment required to view the demo.</p>
+   <span className="focEyebrow">FRIDAY SPOTLIGHT · PALESTINIAN STORYTELLING</span>
+   <strong>Stand with Palestinian storytellers.</strong>
+   <p>Discover Zanana, a documentary by Bisan Owda with Tellers Productions, and learn how to support independent Palestinian film.</p>
   </div>
-  <a className="focOpen" href="/search?intro=1&celebration=1" onClick={open}>See the celebration <span aria-hidden="true">↗</span></a>
-  <button className="focDismiss" type="button" aria-label="Dismiss Friday celebration for this visit" onClick={()=>setClosed(true)}>×</button>
+  <div className="focActions">
+   <a className="focOpen" href="https://linktr.ee/Tellersproductions" target="_blank" rel="noopener noreferrer" onClick={open}>Visit Tellers ↗</a>
+   <a className="focOpen focSecondary" href="/support/zanana" onClick={open}>Learn more →</a>
+  </div>
+  <button className="focDismiss" type="button" aria-label="Dismiss Friday spotlight for this visit" onClick={()=>setClosed(true)}>×</button>
  </aside>;
 }
