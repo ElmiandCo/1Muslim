@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {atlasPolicy,atlasReferenceDimensionsAllowed,atlasSubmitBody,atlasQuoteAllowed,atlasAccepted,atlasStatus,atlasBalanceVerified,probeAtlas,startAtlasPilot,pollAtlasPilot} from '../lib/server/stories-pilot-atlas.mjs';
+import {atlasPromptAllowed,atlasPolicy,atlasReferenceDimensionsAllowed,atlasSubmitBody,atlasQuoteAllowed,atlasAccepted,atlasStatus,atlasBalanceVerified,probeAtlas,startAtlasPilot,pollAtlasPilot} from '../lib/server/stories-pilot-atlas.mjs';
 const MODEL="alibaba/wan-2.7/reference-to-video";
 const policy={"provider":"atlascloud","providerApproved":true,"enabled":true,"syntheticOnly":true,"referenceConsent":true,"temporaryProviderMediaConsent":true,"pilotSpendApproved":true,"tariffCentsPerSecond":10,"maxAuthorizedCents":500};
 const options={"model":"alibaba/wan-v2.7-r2v","prompt":"character1 walking","duration":7};
@@ -134,4 +134,29 @@ test('direct Atlas transport independently enforces the pilot ceiling and reject
  assert.equal(atlasQuoteAllowed({code:0,error:'provider error',data:{price:0}},7,policy),false);
  assert.equal(atlasPolicy(policy),true);
  assert.equal(atlasQuoteAllowed({code:0,data:{price:'0.70'}},7,policy),true);
+});
+
+test('only exact character1 conditioning is permitted and error envelopes never accept a paid job',()=>{
+ for(const prompt of ['character1 walking','(character1) reading','character1, character1']){
+  assert.equal(atlasPromptAllowed(prompt),true);
+  assert.ok(atlasSubmitBody({...options,prompt},'https://media.example.com/ref.webp'));
+ }
+ for(const prompt of ['character10 walking','notcharacter1','character1_suffix','character1 and character2','character1 and CHARACTER2','character1 and character01','walking',null]){
+  assert.equal(atlasPromptAllowed(prompt),false);
+  assert.equal(atlasSubmitBody({...options,prompt},'https://media.example.com/ref.webp'),null);
+ }
+ const data={id:'pred1',status:'queued'};
+ assert.equal(atlasAccepted({code:200,data}),'pred1');
+ assert.equal(atlasAccepted({code:200,data,error:'provider error'}),null);
+ for(const malformed of [null,0,1,'bad',true,[],{code:400,data},{data:{...data,id:'other'}}])assert.equal(atlasStatus(job,ctx,malformed).kind,'unknown');
+ assert.equal(atlasStatus(job,ctx,{data}).kind,'pending');
+});
+test('unbound character prompt cannot upload a valid approved reference',async()=>{
+ const bytes=Buffer.from('UklGRiQAAABXRUJQVlA4TBcAAAAv/8A/AAcQ/Y/+BwAU6f9/iuh/6n//AQA=','base64');
+ const ref={characterId:'amara',version:'v1',sha256:createHash('sha256').update(bytes).digest('hex')};
+ const j={id:'j',ownerId:'o',reference:ref,reservedCents:230,committedCents:70,shots:[{seconds:7,attempt:{id:'a',phase:'submitting'}}]};
+ const prepared={ok:true,reference:ref,shots:[{...options,prompt:'character10 walking',duration:7,resolution:'1280x720',aspectRatio:'16:9',n:1,generateAudio:false,inputReferences:[{data:bytes.toString('base64'),mediaType:'image/webp'}]}]};
+ let calls=0;
+ assert.deepEqual(await startAtlasPilot(j,0,prepared,policy,{key:'apikey-fixture',authorize:async()=>true,fetchImpl:async()=>{calls++;throw Error('unexpected upload')}}),{kind:'blocked'});
+ assert.equal(calls,0);
 });
