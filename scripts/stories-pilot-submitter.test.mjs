@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {newPilotJob} from '../lib/server/stories-pilot-job.mjs';
 import {createStoriesPilotSubmitter} from '../lib/server/stories-pilot-submitter.mjs';
 const owner='12345678-1234-1234-1234-123456789abc',id='87654321-4321-4321-4321-cba987654321';
-const bytes=Buffer.from('RIFF0000WEBPfixture-only'),reference={characterId:'fictional-1',version:id,sha256:createHash('sha256').update(bytes).digest('hex')};
+const bytes=Buffer.from('UklGRiQAAABXRUJQVlA4TBcAAAAv/8A/AAcQ/Y/+BwAU6f9/iuh/6n//AQA=','base64'),reference={characterId:'fictional-1',version:id,sha256:createHash('sha256').update(bytes).digest('hex')};
 const policy={provider:'atlascloud',providerApproved:true,enabled:true,syntheticOnly:true,referenceConsent:true,temporaryProviderMediaConsent:true,pilotSpendApproved:true,tariffCentsPerSecond:10,maxAuthorizedCents:500};
 const event={kind:'claim',jobId:id,ownerId:owner,shot:0,attemptId:'a1',expectedRevision:0};
 const prepared={ok:true,reference,shots:[{model:'alibaba/wan-v2.7-r2v',duration:7,resolution:'1280x720',aspectRatio:'16:9',n:1,generateAudio:false,prompt:'character1 walks',inputReferences:[{data:bytes.toString('base64'),mediaType:'image/webp'}]}]};
