@@ -170,3 +170,18 @@ test('token-billing indicators cannot authorize a fixed-price pilot',()=>{
  assert.equal(atlasQuoteAllowed(q({estimated:false,origin_price:'0.80',discount:87.5}),7,policy),true);
  assert.equal(atlasQuoteAllowed(q({}),7,policy),true);
 });
+
+test('nested provider errors cannot attest accepted, pending or completed operations',()=>{
+ for(const status of ['created','queued','processing','completed','succeeded']){
+  const data={...result(status,['https://media.example.com/clip.mp4']).data,error:'provider reported failure'};
+  assert.equal(atlasAccepted({code:0,data}),null);
+  assert.equal(atlasStatus(job,ctx,{code:0,data}).kind,'unknown');
+ }
+ for(const status of ['failed','timeout']){
+  const data={...result(status).data,error:'provider reported failure'};
+  assert.equal(atlasStatus(job,ctx,{code:0,data}).kind,'failed');
+ }
+ const data={...result('completed',['https://media.example.com/clip.mp4']).data,error:''};
+ assert.equal(atlasAccepted({code:0,data}),'pred1');
+ assert.equal(atlasStatus(job,ctx,{code:0,data}).kind,'ingest');
+});
