@@ -129,10 +129,33 @@ function paint(ctx:CanvasRenderingContext2D,segment:Segment,visual:Visual,index:
  ctx.fillStyle="#fff";ctx.font="bold 18px system-ui,sans-serif";ctx.textAlign="right";
  ctx.fillText((index+1)+" / "+count,w-30,32);ctx.textAlign="left";
 }
-function hasAudibleSamples(audio:AudioBuffer){
+function hasAudibleSamples(audio:AudioBuffer,from=0,to=audio.duration){
+ const start=Math.max(0,Math.floor(from*audio.sampleRate)),end=Math.ceil(to*audio.sampleRate);
  for(let channel=0;channel<audio.numberOfChannels;channel++){
-  const samples=audio.getChannelData(channel);for(let i=0;i<samples.length;i+=13)if(Math.abs(samples[i])>.001)return true;
+  const samples=audio.getChannelData(channel);for(let i=start;i<Math.min(end,samples.length);i+=13)if(Math.abs(samples[i])>.001)return true;
  }return false;
+}
+// Check every source window containing audible narration, not just a single sample
+// anywhere in the recording. Allow bounded encoder lead-in (scheduled .15s) and
+// codec timing variation; intentionally silent source windows need no audible output.
+// This detects substantial missing narration, not exact word-for-word equivalence.
+export function hudHudExportNarrationCoverage(decoded:AudioBuffer,segments:readonly Pick<Segment,"audio"|"duration">[]){
+ let offset=0,voiced=false;
+ for(const segment of segments){
+  const audio=segment.audio;
+  if(audio){
+   let sectionVoiced=false;
+   for(let start=0;start<audio.duration;start+=.5){
+    const end=Math.min(audio.duration,start+.5);
+    if(!hasAudibleSamples(audio,start,end))continue;
+    sectionVoiced=true;voiced=true;
+    if(!hasAudibleSamples(decoded,offset+start-.2,offset+end+.5))return false;
+   }
+   if(!sectionVoiced)return false;
+  }
+  offset+=segment.duration;
+ }
+ return voiced;
 }
 // Container duration can be determined by audio even when the video track stops early.
 // Seek and silently decode a real frame near the expected tail, including WebM with Infinity metadata.
@@ -151,7 +174,7 @@ export function verifyHudHudVideoTail(video:HTMLVideoElement,expected:number,sig
   if(signal.aborted)abort();
  });
 }
-async function verifyVideo(blob:Blob,context:AudioContext,expected:number,signal:AbortSignal){
+async function verifyVideo(blob:Blob,context:AudioContext,expected:number,segments:readonly Segment[],signal:AbortSignal){
  const url=URL.createObjectURL(blob),video=document.createElement("video");video.preload="metadata";video.playsInline=true;
  try{
   await new Promise<void>((resolve,reject)=>{
@@ -164,6 +187,7 @@ async function verifyVideo(blob:Blob,context:AudioContext,expected:number,signal
   // Fail closed if this browser cannot demux the recorded audio. Safari can otherwise produce silent files.
   const decoded=await awaitHudHudExportStep(blob.arrayBuffer().then(data=>context.decodeAudioData(data).catch(()=>null)),signal,15000,"Narration verification timed out. No unverified video was downloaded.");
   if(!decoded||decoded.duration<expected-1||!hasAudibleSamples(decoded))throw Error("This browser could not verify narration in the exported file. No silent video was downloaded.");
+  if(!hudHudExportNarrationCoverage(decoded,segments))throw Error("The exported video may be missing narration. No incomplete video was downloaded.");
  }finally{video.removeAttribute("src");video.load();URL.revokeObjectURL(url)}
 }
 export async function exportHudHudVideo(scenes:readonly Scene[],entries:readonly HudHudTrackEntry[],photos:readonly Photo[],signal:AbortSignal,report:(message:string)=>void){
@@ -238,7 +262,7 @@ export async function exportHudHudVideo(scenes:readonly Scene[],entries:readonly
   await Promise.race([rendered,encoded.then(()=>{throw Error("Video encoder stopped early.")})]);check(signal);
   if(active.state!=="recording")throw Error("Video encoding was interrupted.");
   active.stop();const blob=await awaitHudHudExportStep(encoded,signal,10000,"Video encoder did not finish. Please retry the export.");check(signal);if(!blob.size)throw Error("Video encoding produced an empty file.");
-  report("Verifying video and narration…");await verifyVideo(blob,context,total,signal);check(signal);
+  report("Verifying video and narration…");await verifyVideo(blob,context,total,segments,signal);check(signal);
   return {blob,omitted,extension:blob.type==="video/mp4"?"mp4":"webm"};
  }finally{
   (stopRender as (()=>void)|null)?.();cancelAnimationFrame(frame);for(const source of sources){try{source.stop()}catch{}source.disconnect()}
