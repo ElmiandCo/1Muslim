@@ -1,6 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
+import {mkdtemp,writeFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {composeStoriesPilot} from '../lib/server/stories-pilot-compose.mjs';
 const config={ffmpeg:process.env.STORIES_TEST_FFMPEG||'/usr/bin/ffmpeg',ffprobe:process.env.STORIES_TEST_FFPROBE||'/usr/bin/ffprobe'};
 function shot(color,seconds){
@@ -19,4 +22,13 @@ test('fails closed with missing worker, invalid durations or undecodable MP4',as
  await assert.rejects(composeStoriesPilot([],{}),/worker-unavailable/);
  await assert.rejects(composeStoriesPilot([{seconds:15,bytes:Buffer.alloc(32)}],config),/invalid-pilot-clips/);
  await assert.rejects(composeStoriesPilot([{seconds:7,bytes:Buffer.alloc(32)},{seconds:8,bytes:Buffer.alloc(32)}],config),/pilot-composition-failed/);
+});
+test('rejects a nominal 15-second export with only 15 decoded frames',async()=>{
+ const first=shot('red',7),second=shot('blue',8);
+ const dir=await mkdtemp(join(tmpdir(),'stories-short-export-'));
+ try{
+  const fake=join(dir,'encode.mjs');
+  await writeFile(fake,`#!${process.execPath}\nimport {execFileSync} from 'node:child_process';\nexecFileSync(${JSON.stringify(config.ffmpeg)},['-nostdin','-v','error','-f','lavfi','-i','color=red:s=1280x720:r=1:d=15','-c:v','libx264','-threads','1','-pix_fmt','yuv420p',process.argv.at(-1)]);\n`,{mode:0o700});
+  await assert.rejects(composeStoriesPilot([first,second],{...config,ffmpeg:fake}),/pilot-composition-failed/);
+ }finally{await rm(dir,{recursive:true,force:true});}
 });
