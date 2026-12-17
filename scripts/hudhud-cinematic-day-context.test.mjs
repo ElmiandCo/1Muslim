@@ -40,8 +40,9 @@ test("Command Center background is transparent but text still has contrast",()=>
 test("Home transport lives below photograph; no second play badge",()=>{
  const stage=read("app/components/HudHudLayeredPresentation.tsx");
  const css=read("app/search/search-cinematic-black.css");
- assert.match(stage,/const movieTransport=scenes\.length>0\?/);
+ assert.match(stage,/const movieTransport=scenes\.length>0&&!unifiedTrack\?placeTransport/);
  assert.match(stage,/\{staticHomeMedia&&movieTransport\}/);
+ assert.match(stage,/placeTransport\(<HudHudVisualTrack/);
  assert.match(stage,/\{!staticHomeMedia&&movieTransport\}/);
  assert.match(css,/\.hldText \.hldNarrationToggle\{[\s\S]*?display:none!important/);
  assert.match(css,/\.hldSlideNavigator\{[\s\S]*?background:transparent!important/);

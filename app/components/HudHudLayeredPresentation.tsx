@@ -3,6 +3,7 @@ import {topicalTitle,africaRequest} from "../lib/hudhud-continuity";
 
 import {createPortal} from "react-dom";
 import {HudHudVisualTrack} from "../search/HudHudPresentationTracks";
+import {useHudHudPresentationExport} from "../search/useHudHudPresentationExport";
 import {hudHudIndependentVisualTrack,type HudHudTrackEntry} from "../lib/hudhud-independent-presentation-tracks";
 import HudHudImageCredits from "../search/HudHudImageCredits";
 import {creditBook,slideCursor,type CreditBook,type CreditPhoto} from "../lib/hudhud-slide-entry";
@@ -63,6 +64,7 @@ import "./hudhud-photo-canvas-playback.css";
 type Photo=CreditPhoto&{src:string;pinned?:boolean};
 type Props={
   creditHost?:HTMLElement|null;
+  creditBylineHost?:HTMLElement|null;
   editorHost?:HTMLElement|null;
   homeOwnsBeat?:boolean;
   creditHistory?:CreditBook;
@@ -131,7 +133,7 @@ const youtubeId=(value:string|null):string|null=>{
 };
 
 export default function HudHudLayeredPresentation({
- line,rejectedByOwner,creditHost,editorHost,homeOwnsBeat=false,creditHistory,presentationSession,onMediaPlayer,suspended=false,question="",privateConversation=false,motionEnabled=true,storyboard=null,speaking=false,listening=false,playbackPaused=false,portraitFrame,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onReset,onSpeakerToggle,speakerOn=true,onDescribeMedia,onPhotoSubjectQuery,onDirectedPhotoChange,gridViewRequest=0
+ line,rejectedByOwner,creditHost,creditBylineHost,editorHost,homeOwnsBeat=false,creditHistory,presentationSession,onMediaPlayer,suspended=false,question="",privateConversation=false,motionEnabled=true,storyboard=null,speaking=false,listening=false,playbackPaused=false,portraitFrame,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onReset,onSpeakerToggle,speakerOn=true,onDescribeMedia,onPhotoSubjectQuery,onDirectedPhotoChange,gridViewRequest=0
 }:Props){
  const ownCardDrag=useHudHudCardPositions("companion");
  const drag=cardDrag||ownCardDrag;
@@ -925,8 +927,11 @@ export default function HudHudLayeredPresentation({
  // may opt out of this default, but no new settings/persistence is added now.
  const explicitTextOnly=/\b(?:no images?|no photos?|without (?:images?|photos?|pictures?)|text[- ]only|just text|don't show (?:images?|photos?))\b/i.test(question);
  const alwaysVisualStage=mediaKind==="none"&&!explicitTextOnly&&Boolean(line.content.trim());
- const independentTrack=Boolean(staticHomeMedia&&homeOwnsBeat&&!privateConversation&&!explicitTextOnly&&!prophetSubject&&!verseData&&!line.profileAvatar&&!qibla&&!map&&!suspended&&!gridOpen&&!videoMenuOpen&&!videoPlaying&&!videoCinema&&!mediaExpanded&&!showMediaInfo&&independentEntries.length);
- const manualCard=independentTrack&&chosenVisual&&["text","app","result"].includes(chosenVisual.kind)&&chosenVisual.sceneIndex===chosen?chosenVisual:null;
+ const independentTrack=Boolean(staticHomeMedia&&homeOwnsBeat&&!privateConversation&&!explicitTextOnly&&!prophetSubject&&!verseData&&!line.profileAvatar&&!qibla&&!map&&!suspended&&(!gridOpen||!!editorHost)&&!videoMenuOpen&&!videoPlaying&&!videoCinema&&!mediaExpanded&&!showMediaInfo&&independentEntries.length);
+ const unifiedTrack=independentTrack&&Boolean(editorHost);
+ const videoExport=useHudHudPresentationExport({session:presentationKey,enabled:staticHomeMedia&&!privateConversation&&!explicitTextOnly&&!suspended,scenes,entries:independentEntries,photos:mediaPhotos});
+ const presenterActivity=()=>editorHost?.closest(".hhPanes")?.dispatchEvent(new Event("hudhud:presenter-activity"));
+ const manualCard=independentTrack&&!gridOpen&&chosenVisual&&["text","app","result"].includes(chosenVisual.kind)&&chosenVisual.sceneIndex===chosen?chosenVisual:null;
  const shownPhotoSrc=photo&&loadedPhotoSrc===photo.src?photo.src:previousPicture?.src;
  // The retained outgoing frame owns its own caption and attribution until the
  // successor is ready. Never credit a candidate that is not on screen.
@@ -1120,7 +1125,7 @@ export default function HudHudLayeredPresentation({
  if(clearedKey===presentationKey)return null;
  const inDock=Boolean(editorHost&&staticHomeMedia);
  const placeTransport=(buttons:React.ReactElement)=>inDock&&editorHost?createPortal(buttons,editorHost):buttons;
- const movieTransport=scenes.length>0?placeTransport(<nav className="hldSlideNavigator"
+ const movieTransport=scenes.length>0&&!unifiedTrack?placeTransport(<nav className="hldSlideNavigator"
      data-visible={transportVisible||gridOpen?"true":"false"}
      onPointerDown={revealTransport} onFocusCapture={revealTransport}
      aria-label="HudHud presentation editor">
@@ -1164,10 +1169,11 @@ export default function HudHudLayeredPresentation({
    onTouchStart={touchBegin} onTouchEnd={touchFinish} onTouchCancel={()=>{touchStart.current=null}}
    onKeyDown={keyNav}>
   <div className="hldMedia" style={staticHomeMedia?undefined:drag.style("media")} data-prophet-active={prophetVisual?"true":"false"} data-card-dragged={staticHomeMedia?"false":drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"} data-canvas-playback={canvasPlaybackAvailable?"true":"false"} data-playback-paused={playbackPaused?"true":"false"} tabIndex={0} role="group"
-    aria-label={canvasPlaybackAvailable?(playbackPaused?"Photo presentation paused. Tap to resume at this point.":storyboard?.playing?"Photo presentation playing. Tap to pause at this point.":"Tap photo to play this presentation."):mediaKind==="qibla"?"Live Qibla compass":mediaKind==="map"?"Map card":"HudHud media card"}
+    aria-label={unifiedTrack?"Presentation media. Tap to reveal controls.":canvasPlaybackAvailable?(playbackPaused?"Photo presentation paused. Tap to resume at this point.":storyboard?.playing?"Photo presentation playing. Tap to pause at this point.":"Tap photo to play this presentation."):mediaKind==="qibla"?"Live Qibla compass":mediaKind==="map"?"Map card":"HudHud media card"}
     onPointerDownCapture={revealTransport}
     onClick={event=>{
      if(canvasInteractiveTarget(event.target)||ignoreSwipeTap.current)return;
+     if(unifiedTrack){presenterActivity();event.stopPropagation();return;}
      if(toggleCanvasPlayback()){event.stopPropagation();return;}
      // Outside active narration, preserve user-selected source-image lookup.
      if(!staticHomeMedia||!pinnedPhoto||mediaKind!=="photo"||!onPhotoSubjectQuery)return;
@@ -1249,7 +1255,7 @@ export default function HudHudLayeredPresentation({
     alwaysVisualStage?<div className="hldBirdCanvas hldSourceUnavailable" role="group"
      aria-label="HudHud 3D orb while a verified photograph is unavailable"/>:
     null /* Explicit text-only answer: no artificial source photo. */}
-   <HudHudImageCredits host={creditHost} book={creditHistory||localHistory} photos={galleryPhotos.length?galleryPhotos:
+   <HudHudImageCredits host={creditHost} bylineHost={creditBylineHost} book={creditHistory||localHistory} photos={galleryPhotos.length?galleryPhotos:
     mediaKind==="photo"&&shownPhoto&&hasLoadedPicture?[creditedPhoto||shownPhoto]:[]}>
     {mediaKind==="photo"&&!galleryPhotos.length&&creditedPhoto?.photographerUrl&&
      <UnsplashPhotoCredit photo={creditedPhoto} overlay/>}
@@ -1297,7 +1303,16 @@ export default function HudHudLayeredPresentation({
    <strong>{manualCard.title}</strong><p dir="auto">{manualCard.kind==="text"?plain(line.content):manualCard.description||"Returned result"}</p>
    {manualCard.href&&<a href={manualCard.href} target="_blank" rel="noopener noreferrer">Open {manualCard.kind==="app"?"app":"source"} ↗</a>}
   </article>}
-  <HudHudVisualTrack entries={independentEntries} activeId={currentVisualId}
+  {placeTransport(<HudHudVisualTrack entries={independentEntries} activeId={currentVisualId}
+   onInteraction={unifiedTrack?presenterActivity:undefined}
+   onExport={unifiedTrack?()=>{if(!videoExport.busy&&!videoExport.download&&storyboard?.playing&&!playbackPaused)onPause?.();videoExport.action()}:undefined}
+   exportBusy={videoExport.busy} exportStatus={videoExport.status} exportHold={videoExport.hold} exportDownload={videoExport.download} onDownloadSaved={videoExport.markSaved}
+   onGrid={unifiedTrack?()=>{if(!gridOpen&&storyboard?.playing&&!playbackPaused)onPause?.();setGridOpen(open=>!open)}:undefined}
+   gridOpen={gridOpen}
+   onRotate={unifiedTrack?()=>editorHost?.closest(".hhPanes")?.dispatchEvent(new CustomEvent("hudhud:rotate",{detail:{angle:90,both:true}})):undefined}
+   playing={!!storyboard?.playing&&!playbackPaused}
+   onTogglePlayback={unifiedTrack?()=>{if(gridOpen)setGridOpen(false);if(playbackPaused||storyboard?.playing){onPause?.();return}setPinnedPhoto(null);setBrowsing(false);onPlayFrom?.(chosen)}:undefined}
+   onRestart={unifiedTrack?()=>{setGridOpen(false);setVisualSelection(null);setPinnedPhoto(null);setBrowsing(false);setShowVideo(false);setVideoMenuOpen(false);setViewIndex(0);setVisualIndex(0);onPlayFrom?.(0,true)}:undefined}
    onSelect={chooseVisual} onError={imageLoadFailed}
    onPlay={onPlayFrom?entry=>{
     if(entry.kind==="photo"&&entry.src){setViewIndex(entry.sceneIndex);setBrowsing(true);
@@ -1306,7 +1321,7 @@ export default function HudHudLayeredPresentation({
     }else{setVisualSelection(null);setBrowsing(false);setPinnedPhoto(null)}
     onPlayFrom(entry.sceneIndex,true)
    }:undefined}
-   onAuto={()=>{setVisualSelection(null);setPinnedPhoto(null);setBrowsing(false);setShowVideo(false);setVideoMenuOpen(false)}}/>
+   onAuto={()=>{setVisualSelection(null);setPinnedPhoto(null);setBrowsing(false);setShowVideo(false);setVideoMenuOpen(false)}}/>)}
   </>}
   {staticHomeMedia&&movieTransport}
   {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}
