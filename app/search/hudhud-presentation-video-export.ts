@@ -134,6 +134,23 @@ function hasAudibleSamples(audio:AudioBuffer){
   const samples=audio.getChannelData(channel);for(let i=0;i<samples.length;i+=13)if(Math.abs(samples[i])>.001)return true;
  }return false;
 }
+// Container duration can be determined by audio even when the video track stops early.
+// Seek and silently decode a real frame near the expected tail, including WebM with Infinity metadata.
+export function verifyHudHudVideoTail(video:HTMLVideoElement,expected:number,signal:AbortSignal,timeoutMs=8000):Promise<void>{
+ if(signal.aborted)return Promise.reject(abortError());
+ if(typeof video.requestVideoFrameCallback!=="function"||typeof video.cancelVideoFrameCallback!=="function")return Promise.reject(Error("This browser cannot verify the final video frames."));
+ const target=Math.max(0,expected-.5),minimum=Math.max(0,target-.25);
+ return new Promise((resolve,reject)=>{
+  let done=false,frame:number|null=null;
+  const finish=(error?:Error)=>{if(done)return;done=true;clearTimeout(timer);signal.removeEventListener("abort",abort);if(frame!==null)video.cancelVideoFrameCallback(frame);video.removeEventListener("error",failed);video.removeEventListener("ended",failed);video.pause();error?reject(error):resolve()};
+  const abort=()=>finish(abortError()),failed=()=>finish(Error("The encoded video ended before its final frames could be verified."));
+  const timer=setTimeout(()=>finish(Error("Could not verify the final video frames. No incomplete video was downloaded.")),timeoutMs);
+  const observe=()=>{frame=video.requestVideoFrameCallback((_,metadata)=>{if(done)return;if(!video.seeking&&video.currentTime>=minimum&&metadata.mediaTime>=minimum)finish();else observe()})};
+  signal.addEventListener("abort",abort,{once:true});video.addEventListener("error",failed);video.addEventListener("ended",failed);video.muted=true;
+  try{video.currentTime=target;observe();void video.play().catch(failed)}catch{failed()}
+  if(signal.aborted)abort();
+ });
+}
 async function verifyVideo(blob:Blob,context:AudioContext,expected:number,signal:AbortSignal){
  const url=URL.createObjectURL(blob),video=document.createElement("video");video.preload="metadata";video.playsInline=true;
  try{
@@ -143,6 +160,7 @@ async function verifyVideo(blob:Blob,context:AudioContext,expected:number,signal
    signal.addEventListener("abort",abort,{once:true});video.onloadedmetadata=()=>finish();video.onerror=()=>finish(Error("Encoded video could not be opened."));video.src=url;
   });
   check(signal);if(!video.videoWidth||!video.videoHeight||Number.isFinite(video.duration)&&video.duration<expected-.75)throw Error("The encoded video is incomplete.");
+  await verifyHudHudVideoTail(video,expected,signal);check(signal);
   // Fail closed if this browser cannot demux the recorded audio. Safari can otherwise produce silent files.
   const decoded=await awaitHudHudExportStep(blob.arrayBuffer().then(data=>context.decodeAudioData(data).catch(()=>null)),signal,15000,"Narration verification timed out. No unverified video was downloaded.");
   if(!decoded||decoded.duration<expected-1||!hasAudibleSamples(decoded))throw Error("This browser could not verify narration in the exported file. No silent video was downloaded.");
