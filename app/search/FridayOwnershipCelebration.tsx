@@ -31,7 +31,7 @@ export default function FridayOwnershipCelebration(){
  },[]);
  if(!visible||closed)return null;
  if(GUEST_MAINTENANCE)return <aside className="focRibbon" aria-label="HudHud service update">
-  <span className="focZananaMark" aria-hidden="true">Z</span>
+  <img className="focBird" src="/assets/hudhud-logo.PNG" alt="" loading="lazy"/>
   <div className="focCopy"><strong>{HUDHUD_UPGRADE_MESSAGE}</strong></div>
   <button className="focDismiss" type="button" aria-label="Dismiss HudHud service update" onClick={()=>setClosed(true)}>×</button>
  </aside>;
@@ -41,7 +41,7 @@ export default function FridayOwnershipCelebration(){
   setVisible(false);
  };
  return <aside className="focRibbon focZanana" aria-label="Friday community spotlight: Zanana">
-  <img className="focBird" src="/assets/hudhud-logo.PNG" alt="" loading="lazy"/>
+  <span className="focZananaMark" aria-hidden="true">Z</span>
   <div className="focCopy">
    <span className="focEyebrow">FRIDAY SPOTLIGHT · PALESTINIAN STORYTELLING</span>
    <strong>Stand with Palestinian storytellers.</strong>
