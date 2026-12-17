@@ -50,3 +50,15 @@ test('read requires current attached owner asset, no active rerender or cancella
 });
 
 test('read rejects missing or mismatched durable digest and substituted bytes',async()=>{const f=fixture();await f.media.putPrivate(f.input);const q={ownerId:'owner',jobId:'job',shot:0,assetId:f.input.assetId};const shot=f.state.shots[0];shot.assetId=f.input.assetId;shot.attempt.phase='completed';assert.equal((await f.media.readShot(q)).kind,'unresolved');shot.assetSha256='0'.repeat(64);assert.equal((await f.media.readShot(q)).kind,'unresolved');shot.assetSha256=f.input.sha256;assert.equal((await f.media.readShot(q)).kind,'read');f.objects.set(`owner/job/${f.input.assetId}.mp4`,Buffer.alloc(32,8));assert.equal((await f.media.readShot(q)).kind,'unresolved');});
+
+test('reject bucket policy changes during shot read-back and before upload',async()=>{
+ for(const patch of [{public:true},{file_size_limit:16},{allowed_mime_types:['video/*']}]){
+  const f=fixture(),download=f.api.download;f.api.download=async(...args)=>{const r=await download(...args);Object.assign(f.config,patch);return r;};
+  assert.equal((await f.media.putPrivate(f.input)).kind,'unresolved');
+  const g=fixture();assert.equal((await g.media.putPrivate(g.input)).kind,'stored');
+  const s=g.state.shots[0];s.assetId=g.input.assetId;s.assetSha256=g.input.sha256;s.attempt.phase='completed';
+  const read=g.api.download;g.api.download=async(...args)=>{const r=await read(...args);Object.assign(g.config,patch);return r;};
+  assert.equal((await g.media.readShot({ownerId:'owner',jobId:'job',shot:0,assetId:g.input.assetId})).kind,'unresolved');
+ }
+ const h=fixture();h.config.file_size_limit=16;assert.equal((await h.media.putPrivate(h.input)).kind,'unresolved');assert.equal(h.calls.length,0);
+});
