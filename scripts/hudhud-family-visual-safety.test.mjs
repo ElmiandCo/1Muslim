@@ -166,3 +166,27 @@ test("indirect first-party identity and orb appearance stay local across the sha
  const appearance=hudHudQuickGreeting("What does your orb look like?");
  assert.match(appearance,/the HudHud orb is my on-screen identity/);
 });
+
+
+test("conversational identity paraphrases stay first-party in both maintenance modes and media lanes",()=>{
+ const {director}=hudHudMediaTestModules();
+ for(const q of ["Okay HudHud, who are you?","So, what can you do?","I'd love to learn about you","I was wondering who you are","I want to get to know you","Can you introduce yourself to me?","Could you describe yourself?","Who are you really?","I would love to know more about yourself"]){
+  for(const maintenance of [false,true])assert.match(hudHudQuickGreeting(q,maintenance)||"",/HudHud, the AI assistant on 1Muslim\.Live/,q);
+  assert.equal(hudHudConversationNeedsNoWebPhotos(q),true,q);
+  assert.equal(hudHudLivePhotoSubject(q),null,q);
+  const plan=hudHudVoiceSettledPlan(q);
+  assert.equal(plan.kind,"chat",q);
+  assert.equal(plan.topic,"",q);
+  assert.equal(plan.autoSubmit,true,q);
+  const media=director.planHudHudMedia(q,"Cats and dogs. 1. Iron Man 2. Neon signs.");
+  assert.equal(media.subject,null,q);
+  assert.deepEqual(media.topics,[],q);
+  assert.deepEqual(media.keywordCues,[],q);
+  assert.equal(media.photoTarget,0,q);
+  assert.equal(media.videoTarget,0,q);
+ }
+ for(const q of ["Who are you and show me cats","Okay HudHud, show me cats","So, what can you do about climate change?","Tell me about your creator","I'd love to learn about cats","I was wondering who you are talking about","Can you introduce yourself to me and open DeepWatch","Could you describe yourself next to a dog","I want to get to know you and your creator","What does your account look like?","I would love to know more about your business","Tell me about HudHud birds"]){
+  assert.equal(hudHudQuickGreeting(q,false),null,q);
+  assert.equal(hudHudConversationNeedsNoWebPhotos(q),false,q);
+ }
+});

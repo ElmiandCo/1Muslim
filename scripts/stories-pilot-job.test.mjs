@@ -4,7 +4,7 @@ import {newPilotJob,advancePilotJob,pilotExportAssets,claimPilotShot} from "../l
 const check=(v,m)=>assert.ok(v,m);
 const ref={characterId:"amara",version:"v1",sha256:"a".repeat(64)};
 const make=()=>newPilotJob({id:"job1",ownerId:"owner",reference:ref,seconds:[7,8],capCents:230});
-const ev=(j,kind,extra={})=>({ownerId:"owner",expectedRevision:j.revision,kind,shot:0,attemptId:"a1",sha256:"b".repeat(64),...extra});
+const ev=(j,kind,extra={})=>({ownerId:"owner",expectedRevision:j.revision,kind,shot:0,attemptId:"a1",sha256:(extra.shot===1?"c":"b").repeat(64),...extra});
 const step=(j,kind,extra={})=>{const r=advancePilotJob(j,ev(j,kind,extra));check(r.ok,r.reason);return r.job;};
 const initial=()=>{let j=make();j=step(j,"claim");j=step(j,"accepted",{operation:"op1"});j=step(j,"stored",{operation:"op1",assetId:"clip1"});j=step(j,"claim",{shot:1,attemptId:"a2"});j=step(j,"accepted",{shot:1,attemptId:"a2",operation:"op2"});return step(j,"stored",{shot:1,attemptId:"a2",operation:"op2",assetId:"clip2"});};
 test("initial claims and replacement reserve at most 230 cents; preserve old output",function(){let j=initial();check(j.committedCents===150);check(pilotExportAssets(j).join()==="clip1,clip2");j=step(j,"claim",{shot:1,attemptId:"a3"});check(j.committedCents===230);check(j.shots[1].assetId==="clip2");check(pilotExportAssets(j)===null);j=step(j,"accepted",{shot:1,attemptId:"a3",operation:"op3"});j=step(j,"stored",{shot:1,attemptId:"a3",operation:"op3",assetId:"clip3"});check(pilotExportAssets(j).join()==="clip1,clip3");check(!advancePilotJob(j,ev(j,"claim",{attemptId:"a4"})).ok);});
@@ -40,4 +40,13 @@ test("duplicate stored asset or corrupt duplicate operation cannot become a two-
  j.shots[1].assetId="clip2";
  j.shots[1].attempt.operation="op1";
  check(pilotExportAssets(j)===null);
+});
+
+test("readiness rejects identical bytes, malformed timelines and unattested terminal phases",()=>{
+ let j=initial();j.shots[1].assetSha256=j.shots[0].assetSha256;check(pilotExportAssets(j)===null);
+ j=initial();j.shots[1].attempt=null;check(pilotExportAssets(j)===null);
+ j=initial();j.shots[1].attempt.phase="unexpected";check(pilotExportAssets(j)===null);
+ j=initial();j.shots[1].seconds=7;check(pilotExportAssets(j)===null);
+ j=initial();j.shots.push(j.shots[0]);check(pilotExportAssets(j)===null);
+ check(pilotExportAssets(null)===null);
 });
