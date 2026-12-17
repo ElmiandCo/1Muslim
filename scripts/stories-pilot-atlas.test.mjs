@@ -120,3 +120,18 @@ test('matching digest alone cannot authorize invalid reference upload',async()=>
  assert.deepEqual(await startAtlasPilot(j,0,prepared,policy,{key:'apikey-fixture',authorize:async()=>true,fetchImpl:async()=>{calls++;throw Error('unexpected upload')}}),{kind:'blocked'});
  assert.equal(calls,0);
 });
+
+test('direct Atlas transport independently enforces the pilot ceiling and rejects malformed quotes',async()=>{
+ for(const maxAuthorizedCents of [undefined,null,0,-1,500.5,501,10000,Infinity,'500']){
+  const p={...policy,maxAuthorizedCents};
+  assert.equal(atlasPolicy(p),false);
+  assert.equal(atlasQuoteAllowed({code:0,data:{price:0}},7,p),false);
+  let calls=0;
+  assert.deepEqual(await startAtlasPilot(null,0,null,p,{key:'apikey-fixture',authorize:async()=>true,fetchImpl:async()=>{calls++;throw Error('unexpected network')}}),{kind:'blocked'});
+  assert.equal(calls,0);
+ }
+ for(const data of [null,undefined,1,true,'bad',[],{price:0,estimated:true}])assert.equal(atlasQuoteAllowed({code:0,data},7,policy),false);
+ assert.equal(atlasQuoteAllowed({code:0,error:'provider error',data:{price:0}},7,policy),false);
+ assert.equal(atlasPolicy(policy),true);
+ assert.equal(atlasQuoteAllowed({code:0,data:{price:'0.70'}},7,policy),true);
+});
