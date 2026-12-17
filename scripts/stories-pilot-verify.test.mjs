@@ -1,0 +1,23 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {createStoriesPilotVideoVerifier} from '../lib/server/stories-pilot-verify.mjs';
+const ffmpeg=process.env.STORIES_TEST_FFMPEG||'/usr/bin/ffmpeg',ffprobe=process.env.STORIES_TEST_FFPROBE||'/usr/bin/ffprobe';
+const verify=createStoriesPilotVideoVerifier({ffprobe});
+const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+function clip(seconds=7,rate=24,size='320x240'){
+ return execFileSync(ffmpeg,['-v','error','-f','lavfi','-i',`color=red:s=${size}:r=${rate}:d=${seconds}`,'-c:v','libx264','-threads','1','-pix_fmt','yuv420p','-movflags','frag_keyframe+empty_moov','-f','mp4','pipe:1']);
+}
+test('real decoded shot returns exact digest for the ingest contract',async()=>{
+ for(const seconds of [7,8]){const bytes=clip(seconds),sha256=hash(bytes);assert.deepEqual(await verify({bytes,seconds,sha256}),{kind:'verified',sha256});}
+});
+test('rejects sparse, oversized, wrong-duration, corrupt and misbound media',async()=>{
+ for(const [bytes,seconds] of [[clip(7,1),7],[clip(7,24,'2048x240'),7],[clip(7),8],[Buffer.alloc(64),7]])assert.deepEqual(await verify({bytes,seconds,sha256:hash(bytes)}),{kind:'rejected'});
+ const bytes=clip();assert.deepEqual(await verify({bytes,seconds:7,sha256:'a'.repeat(64)}),{kind:'rejected'});
+ const truncated=bytes.subarray(0,Math.floor(bytes.length/2));assert.deepEqual(await verify({bytes:truncated,seconds:7,sha256:hash(truncated)}),{kind:'rejected'});
+});
+test('requires trusted absolute decoder configuration and fails closed on unavailable executable',async()=>{
+ assert.throws(()=>createStoriesPilotVideoVerifier({ffprobe:'ffprobe'}),/unavailable/);
+ const bytes=clip();assert.deepEqual(await createStoriesPilotVideoVerifier({ffprobe:'/nonexistent/ffprobe'})({bytes,seconds:7,sha256:hash(bytes)}),{kind:'rejected'});
+});
