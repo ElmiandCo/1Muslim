@@ -160,3 +160,13 @@ test('unbound character prompt cannot upload a valid approved reference',async()
  assert.deepEqual(await startAtlasPilot(j,0,prepared,policy,{key:'apikey-fixture',authorize:async()=>true,fetchImpl:async()=>{calls++;throw Error('unexpected upload')}}),{kind:'blocked'});
  assert.equal(calls,0);
 });
+
+test('token-billing indicators cannot authorize a fixed-price pilot',()=>{
+ const q=extra=>({code:0,data:{price:'0.70',...extra}});
+ for(const estimated_tokens of [0,1500,null,'1500']){
+  assert.equal(atlasQuoteAllowed(q({estimated_tokens}),7,policy),false);
+  assert.equal(atlasQuoteAllowed(q({estimated:false,estimated_tokens}),7,policy),false);
+ }
+ assert.equal(atlasQuoteAllowed(q({estimated:false,origin_price:'0.80',discount:87.5}),7,policy),true);
+ assert.equal(atlasQuoteAllowed(q({}),7,policy),true);
+});
