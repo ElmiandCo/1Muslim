@@ -15,7 +15,22 @@ test('missing consent, preflight or authentication prevents claim and upload',as
 test('concurrent claim produces one provider request',async()=>{const f=fixture();const r=await Promise.all([submitAtlasPilotShot(f.deps,event,{},policy),submitAtlasPilotShot(f.deps,event,{},policy)]);assert.equal(r.filter(x=>x.kind==='recorded').length,1);assert.equal(f.calls.filter(c=>c==='submit').length,1)});
 test('journal failure before submit blocks spend and records conservative unknown',async()=>{const f=fixture();f.deps.journal.begin=async()=>false;assert.equal((await submitAtlasPilotShot(f.deps,event,{},policy)).kind,'reconcile-required');assert.ok(!f.calls.includes('submit'));assert.equal(f.state.shots[0].attempt.phase,'unknown');assert.equal(f.state.committedCents,70)});
 test('cancel between journal and submission prevents upload',async()=>{const f=fixture();const begin=f.deps.journal.begin;f.deps.journal.begin=async(c)=>{const r=await begin(c);f.cancel();return r};assert.equal((await submitAtlasPilotShot(f.deps,event,{},policy)).kind,'reconcile-required');assert.ok(!f.calls.includes('submit'));assert.equal(f.state.cancelled,true)});
-test('receipt journal outage does not replay and retains accepted operation in job',async()=>{const f=fixture();f.deps.journal.record=async()=>{throw Error('offline')};assert.equal((await submitAtlasPilotShot(f.deps,event,{},policy)).kind,'reconcile-required');assert.equal(f.state.shots[0].attempt.operation,'pred1');assert.equal(f.calls.filter(c=>c==='submit').length,1)});
+test('unconfirmed receipt journal writes never attach an operation or replay the request',async()=>{
+ for(const mode of ['duplicate-operation','outage','lost-ack']){
+  const f=fixture();
+  f.deps.journal.record=async(c,out)=>{
+   if(mode==='outage')throw Error('offline');
+   if(mode==='lost-ack')f.entries.set(c.attemptId,out);
+   return false;
+  };
+  assert.deepEqual(await submitAtlasPilotShot(f.deps,event,{},policy),{kind:'reconcile-required'});
+  assert.equal(f.state.shots[0].attempt.phase,'unknown');
+  assert.equal(f.state.shots[0].attempt.operation,null);
+  assert.equal(f.state.committedCents,70);
+  assert.equal((await submitAtlasPilotShot(f.deps,{...event,attemptId:'a2',expectedRevision:f.state.revision},{},policy)).kind,'blocked');
+  assert.equal(f.calls.filter(c=>c==='submit').length,1);
+ }
+});
 
 test('missing durable authorizer blocks before authentication or claim',async()=>{
  const f=fixture();delete f.deps.authorize;
