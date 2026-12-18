@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {atlasPromptAllowed,atlasPolicy,atlasReferenceDimensionsAllowed,atlasSubmitBody,atlasQuoteAllowed,atlasAccepted,atlasStatus,atlasBalanceVerified,probeAtlas,startAtlasPilot,pollAtlasPilot} from '../lib/server/stories-pilot-atlas.mjs';
+import {atlasUploadedUrl,atlasPromptAllowed,atlasPolicy,atlasReferenceDimensionsAllowed,atlasSubmitBody,atlasQuoteAllowed,atlasAccepted,atlasStatus,atlasBalanceVerified,probeAtlas,startAtlasPilot,pollAtlasPilot} from '../lib/server/stories-pilot-atlas.mjs';
 const MODEL="alibaba/wan-2.7/reference-to-video";
 const policy={"provider":"atlascloud","providerApproved":true,"enabled":true,"syntheticOnly":true,"referenceConsent":true,"temporaryProviderMediaConsent":true,"pilotSpendApproved":true,"tariffCentsPerSecond":10,"maxAuthorizedCents":500};
 const options={"model":"alibaba/wan-v2.7-r2v","prompt":"character1 walking","duration":7};
@@ -184,4 +184,13 @@ test('nested provider errors cannot attest accepted, pending or completed operat
  const data={...result('completed',['https://media.example.com/clip.mp4']).data,error:''};
  assert.equal(atlasAccepted({code:0,data}),'pred1');
  assert.equal(atlasStatus(job,ctx,{code:0,data}).kind,'ingest');
+});
+
+test('contradictory upload and quote envelopes never authorize a paid generation',()=>{
+ const url='https://media.example.com/ref.webp';
+ assert.equal(atlasUploadedUrl({url}),url);
+ for(const code of [0,200])assert.equal(atlasUploadedUrl({code,url}),url);
+ for(const response of [null,[],{url:'http://media.example.com/ref.webp'},{url,code:400},{url,error:'upload failed'},{url,data:{error:'upload failed'}}])assert.equal(atlasUploadedUrl(response),null);
+ for(const error of ['quote failed',{message:'quote failed'},true])assert.equal(atlasQuoteAllowed({code:0,data:{price:0,error}},7,policy),false);
+ assert.equal(atlasQuoteAllowed({code:0,data:{price:0.7,error:''}},7,policy),true);
 });
