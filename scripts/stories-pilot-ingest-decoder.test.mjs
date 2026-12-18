@@ -56,3 +56,46 @@ test('definitively invalid replacement preserves the previously approved export 
  assert.deepEqual(pilotExportAssets(f.job),original);assert.equal(f.writes,2);assert.equal(f.job.committedCents,230);
  assert.equal(advancePilotJob(f.job,{...c,kind:'claim',attemptId:'new',expectedRevision:f.job.revision}).ok,false);
 });
+
+test('real ingestion to playable 15-second export preserves first shot across replacement',async()=>{
+ const {exportStoriesPilot}=await import('../lib/server/stories-pilot-export.mjs');
+ const {composeStoriesPilot}=await import('../lib/server/stories-pilot-compose.mjs');
+ const {mkdtemp,writeFile,rm}=await import('node:fs/promises');
+ const {tmpdir}=await import('node:os');
+ const {join}=await import('node:path');
+ const f=fixture(),a=f.start(0,'a','op1'),b=f.start(1,'b','op2');
+ assert.deepEqual(await f.run(a,clip(7,'red')),{kind:'stored'});
+ assert.deepEqual(await f.run(b,clip(8,'blue')),{kind:'stored'});
+ const {ownerId,id:jobId}=f.job;
+ let consent=true;
+ const run=()=>exportStoriesPilot({verifiedOwnerId:ownerId,store:{get:async(id,owner)=>id===jobId&&owner===ownerId?structuredClone(f.job):null},
+  authorize:async()=>consent,readShot:async({ownerId,jobId,shot,assetId})=>{
+   const s=f.job.shots[shot],bytes=f.assets.get(assetId);
+   return s.assetId===assetId&&bytes?{kind:'read',private:true,ownerId,jobId,assetId,sha256:hash(bytes),seconds:s.seconds,mediaType:'video/mp4',bytes}:null;
+  },compose:clips=>composeStoriesPilot(clips,{ffmpeg,ffprobe})},{ownerId,jobId,revision:f.job.revision});
+ const dir=await mkdtemp(join(tmpdir(),'stories-ingest-export-'));
+ try{
+  const inspect=async(result,name)=>{
+   assert.equal(result.kind,'composed');assert.equal(result.sha256,hash(result.bytes));assert.equal(result.seconds,15);
+   const path=join(dir,`${name}.mp4`);await writeFile(path,result.bytes);
+   const frame=t=>execFileSync(ffmpeg,['-v','error','-ss',String(t),'-i',path,'-frames:v','1','-f','rawvideo','-pix_fmt','rgb24','-vf','crop=2:2:640:360','-threads','1','pipe:1']);
+   return [frame(2),frame(12)];
+  };
+  const initial=await run(),before=await inspect(initial,'before');
+  assert.equal(f.job.committedCents,150);
+  const rerender=f.start(1,'c','op3');assert.deepEqual(await run(),{kind:'unresolved'});
+  assert.deepEqual(await f.run(rerender,clip(8,'green')),{kind:'stored'});
+  const updated=await run(),after=await inspect(updated,'after');
+  assert.equal(updated.sourceAssets[0],initial.sourceAssets[0]);assert.notEqual(updated.sourceAssets[1],initial.sourceAssets[1]);
+  assert.deepEqual(after[0],before[0]);assert.notDeepEqual(after[1],before[1]);assert.equal(f.job.committedCents,230);
+  consent=false;assert.deepEqual(await run(),{kind:'unresolved'});
+ }finally{await rm(dir,{recursive:true,force:true});}
+});
+
+test('real identical replacement is rejected without a second write of the same footage',async()=>{
+ const f=fixture(),a=f.start(0,'a','op1'),b=f.start(1,'b','op2'),first=clip(7,'red'),second=clip(8,'blue');
+ assert.deepEqual(await f.run(a,first),{kind:'stored'});assert.deepEqual(await f.run(b,second),{kind:'stored'});
+ const original=pilotExportAssets(f.job),rerender=f.start(1,'c','op3');
+ assert.deepEqual(await f.run(rerender,second),{kind:'failed'});
+ assert.deepEqual(pilotExportAssets(f.job),original);assert.equal(f.writes,2);assert.equal(f.job.committedCents,230);
+});
