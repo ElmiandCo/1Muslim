@@ -5,6 +5,8 @@ const ORIGIN = "https://1muslim.live";
 // Every URL listed here is intentionally readable without authentication.
 // Do not include member profiles, messages, feeds or other private app routes.
 const publicPages = [
+  { path: "/1news", priority: 0.9, frequency: "daily" },
+  { path: "/1news/ai-reconstructs-epstein-documents", priority: 0.8, frequency: "monthly" },
   { path: "/search", priority: 1.0, frequency: "weekly" },
   { path: "/features/hudhud-ai", priority: 0.98, frequency: "weekly" },
   { path: "/platform", priority: 0.98, frequency: "monthly" },
