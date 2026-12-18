@@ -213,3 +213,17 @@ test('explicit provider error codes cannot attest successful operations',()=>{
   assert.equal(atlasStatus(job,ctx,{code:0,data}).kind,'failed');
  }
 });
+
+test('nonzero or malformed provider error codes block upload and exact price quote',()=>{
+ const url='https://media.example.com/ref.webp';
+ for(const error_code of [1039,1,-1,'0','1039',false,true,{}]){
+  assert.equal(atlasUploadedUrl({url,error_code}),null);
+  assert.equal(atlasUploadedUrl({url,data:{error_code}}),null);
+  assert.equal(atlasQuoteAllowed({code:0,error_code,data:{price:0.7}},7,policy),false);
+  assert.equal(atlasQuoteAllowed({code:0,data:{price:0.7,error_code}},7,policy),false);
+ }
+ for(const error_code of [0,null,undefined]){
+  assert.equal(atlasUploadedUrl({url,error_code,data:{error_code}}),url);
+  assert.equal(atlasQuoteAllowed({code:0,error_code,data:{price:0.7,error_code}},7,policy),true);
+ }
+});
