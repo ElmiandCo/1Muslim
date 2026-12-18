@@ -41,8 +41,14 @@ test("speculative sources reuse the verified photo pipeline without a fixed disp
  assert.match(photos,/export function prefetchHudHudTopicPhotos/);
  assert.match(photos,/return sourcePhotos\(publicSubject,signal\)/);
  assert.match(stage,/const fastPhoto=useHudHudLiveVoicePhotos\(/);
- assert.match(stage,/const displayedPreview=\(!directionMode&&fastPhoto.photo\)/);
- assert.match(stage,/fastPhoto.onPhotoLoaded\(imageUrl\)/);
+ assert.match(stage,/const displayedPreview=localIdentity\?null:\(!directionMode&&fastPhoto\.photo\)\|\|quickPersonPhoto\|\|pendingPhoto/);
+ // The shared cached/load decode handler may name the URL differently.
+ // Require the actual current attempt and node, real decode, successful
+ // readiness, and the original non-presentation fast-photo handoff.
+ assert.match(stage,/if\(!attempt\|\|homePhotoElement\.current!==img\|\|!isCurrentHomePhoto\(attempt,url\)\)return;/);
+ assert.match(stage,/const ready=await decodeHomePhoto\(img,url\);\s*if\(!img\.isConnected\|\|homePhotoElement\.current!==img\|\|currentFrame\.current!==frameKey\|\|!isCurrentHomePhoto\(attempt,url\)\)return;\s*if\(!ready\)\{failHomePhoto\(url,attempt\);return\}\s*if\(!presentationVisible\)fastPhoto\.onPhotoLoaded\(url\);/);
+ assert.match(stage,/onLoad=\{event=>\{void settleMountedHomePhoto\(event\.currentTarget,imageUrl,homePhotoAttempt\.current\)\}\}/);
+ assert.match(stage,/if\(imageUrl&&img\?\.complete&&img\.naturalWidth>0&&img\.naturalHeight>0\)\s*void settleMountedHomePhoto\(img,imageUrl,homePhotoAttempt\.current\);/);
  assert.match(stage,/fastPhoto.holdUrl/);
  assert.match(fast,/!hudHudFamilyPhotoMetadataAllowed\(photo\)/);
  assert.match(fast,/for\(const approved of candidates\.slice\(0,4\)\)/);

@@ -1,0 +1,5 @@
+-- Supabase migration 20261215032754_stories_character_library.sql is the canonical schema.
+-- Owner-approved additive migration applied on 2026-12-15 UTC after rollback-only
+-- owner, nonowner, anonymous and stale-write RLS checks in a temporary schema.
+-- Actual table verified RLS enabled, three policies, anon denied, zero initial rows.
+-- The studio still requires authenticated API/device verification before release.

@@ -85,6 +85,7 @@ export function hudHudOpenPhotoTopics(question:string,answer:string):string[]{
 const entities:[string,RegExp][]=[
  ["mountain lion",/\b(?:mountain lions?|cougars?|pumas?|puma concolor|catamounts?)\b/i],
  ["sea lion",/\bsea lions?\b/i],
+ ["walrus",/\b(?:walrus(?:es)?|odobenus rosmarus)\b/i],
  ["red panda",/\b(?:red pandas?|ailurus fulgens|lesser pandas?)\b/i],
  ["New York",/\b(?:new york(?: city)?|nyc)\b/i]
 ];
@@ -129,6 +130,7 @@ export function visualEvidence(title:string,subject:string|null):boolean{
  if(constraints(subject).current)return matchesContext(title,subject);
  const entity=entities.find(([name])=>name.toLowerCase()===subject.toLowerCase());
  if(entity){
+  if(entity[0]==="walrus"&&/\b(?:billy ocean|song|album|band|mascot|costume|plush|toy|figurine|skeleton|logo|taxidermy|sea lions?|seals?)\b/i.test(caption))return false;
   if(entity[0]==="mountain lion"&&/\b(?:sneakers?|shoes?|brand|logo|jersey|team|ford|apple|os x|wallpaper for mac)\b/.test(caption))return false;
   if(entity[0]==="New York"&&/\b(?:new york times|yorkshire|knicks|yankees|jets|mets)\b/.test(caption))return false;
   return entity[1].test(caption);

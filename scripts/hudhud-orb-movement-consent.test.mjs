@@ -56,7 +56,13 @@ test("guest/member final voice and typed messages use the shared local command b
  const stack=read("app/search/SearchHudHudCardStack.tsx"),guest=read("app/search/SearchGuestHudHudHome.tsx"),member=read("app/search/SearchMemberHome.tsx"),caption=read("app/lib/use-hudhud-guest-voice-caption.ts");
  assert.match(stack,/requestHudHudFlightMovement\(panes\.root\.current,movement\)/);
  assert.match(stack,/setConversationOrb\(true\);orb\.releaseFlight\(directed\)/);
- assert.match(stack,/\(!privateConversation\|\|!!heldColorCue\|\|conversationOrb\)/);
+ // The first-party identity response may show the existing orb locally,
+ // but must not loosen the private conversation gate for any other turn.
+ assert.match(stack,/const localIdentity=Boolean\(hasReply&&!preparing&&line\?\.homeVisual==="identity"\)/);
+ assert.match(stack,/\(!privateConversation\|\|localIdentity\|\|!!heldColorCue\|\|conversationOrb\)/);
+ assert.match(stack,/const noWebPhotos=[^\n]+\|\|localIdentity/);
+ assert.match(stack,/const imageUrl=localIdentity\?null:/);
+ assert.match(stack,/const actAllowed=!localIdentity&&/);
  for(const home of [guest,member]){
   assert.ok(home.indexOf("if(hudHudOrbMovementIntent(text)&&fusionPort.current?.(text))")<home.indexOf("const spaceRequest=nasaQuestionFollowup(text)"));
   assert.match(home,/onOrbMovementReply=\{answer=>inPlace\.reply\(\{answer\}\)\}/);

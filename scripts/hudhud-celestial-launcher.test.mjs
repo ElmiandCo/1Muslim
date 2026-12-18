@@ -1,13 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {ENTRY_TOPICS,ENTRY_KAABA_PHOTO,entryRoute,entryTopicStep,qiblaAngularError,qiblaMagneticCapture,qiblaDockScale} from "../app/lib/hudhud-entry-launch.ts";
+import {ENTRY_TOPICS,ENTRY_ORBIT_TOPICS,ENTRY_KAABA_PHOTO,entryRoute,entryTopicStep,qiblaAngularError,qiblaMagneticCapture,qiblaDockScale} from "../app/lib/hudhud-entry-launch.ts";
 import {registerNasaQuestionContext,nasaQuestionFollowup} from "../app/lib/hudhud-nasa.ts";
 import {hudHudDirectionScene,hudHudCompassFeatureReply} from "../app/lib/hudhud-direction-intent.mjs";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
-test("ten destinations cycle locally and only approved internal routes are used",()=>{
+test("six visible destinations cycle locally and legacy routes remain available",()=>{
  assert.deepEqual(ENTRY_TOPICS.map(x=>x.id),["kaaba","quran","prayer","deepwatch","search","messenger","shop","space","nature","commercial"]);
- assert.equal(entryTopicStep(0,-1),9);assert.equal(entryTopicStep(9,1),0);
+ assert.deepEqual(ENTRY_ORBIT_TOPICS.map(x=>x.id),["kaaba","quran","deepwatch","search","messenger","shop"]);
+ assert.equal(entryTopicStep(0,-1),5);assert.equal(entryTopicStep(5,1),0);
  assert.equal(entryRoute("quran"),"/quran-library");assert.equal(entryRoute("prayer"),"/widget-tools/prayer");assert.equal(entryRoute("messenger"),"/messages");assert.equal(entryRoute("space"),null);
 });
 test("true alignment uses hysteresis and never claims a north-reference fallback is aligned",()=>{

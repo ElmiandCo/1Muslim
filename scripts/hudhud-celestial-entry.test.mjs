@@ -15,13 +15,13 @@ test("the existing commercial MP4 ships and owns the first landing media slot",(
  const buf=readFileSync(new URL("../public/videos/1muslim-commercial.mp4",import.meta.url));
  assert.equal(buf.length,3045039);
  assert.equal(buf.subarray(4,8).toString("ascii"),"ftyp");
- const boundary=read("app/search/HomeIntroBoundary.tsx"),ad=read("app/search/HomeEntryCommercial.tsx");
+ const boundary=read("app/search/HomeIntroBoundary.tsx"),ad=read("app/search/HomeEntryPromoDock.tsx");
  assert.ok(boundary.includes("const [adActive,setAdActive]=useState(true)"));
  assert.ok(boundary.includes("topic={selectedTopic} active={open&&!exiting} showCredit={!adActive&&!introActive}"));
- assert.ok(boundary.includes("onFinish={commercialFailed}"));
+ assert.ok(boundary.includes("onFailed={commercialFailed}"));
  assert.ok(ad.includes("muted={muted} playsInline"));
- assert.ok(ad.includes('playing?"Pause commercial":"Play commercial"'));
- assert.ok(ad.includes("onEnded={event=>{rewind(event.currentTarget);onEnded?.()}} onError={finish}"));
+ assert.ok(ad.includes('muted?"Unmute commercial":"Mute commercial"'));
+ assert.ok(ad.includes("onEnded={e=>{if(onEnded())"));
  assert.ok(!ad.includes("controls preload"));
 });
 test("location is local, permission-aware and optional; no invented target",()=>{
@@ -38,22 +38,22 @@ test("location is local, permission-aware and optional; no invented target",()=>
  assert.ok(gate.includes("north reference"));
 });
 
-test("adaptive entry commercial has real audio, replay, scrub, and a one-tap intro handoff",()=>{
- const gate=read("app/search/HomeIntroBoundary.tsx"),ad=read("app/search/HomeEntryCommercial.tsx"),css=read("app/search/hudhud-entry-commercial.css");
+test("adaptive entry commercial has real audio, replay, and a single-element Home handoff",()=>{
+ const gate=read("app/search/HomeIntroBoundary.tsx"),ad=read("app/search/HomeEntryPromoDock.tsx"),css=read("app/search/hudhud-entry-promo-dock.css");
  assert.ok(gate.includes("data-portrait-ad={orbitHold??((adActive||adLeaving)&&adPortrait)}"));
  assert.match(gate,/aria-label=\{speaker\?"Mute HudHud voice"/);
- assert.match(ad,/className="hhEntryAdVolume"/);
- assert.match(gate,/commercial.current\?\.stop\(\);[\s\S]*?requestHomeEntryNarration\(gesture\)/);
+ assert.match(ad,/className="hhEntryPromoSound"/);
+ assert.ok(gate.includes("transferRef.current=transfer;setPromoHandoff(transfer)"));
  assert.match(gate,/if\(selectedTopic==="kaaba"\)\{/);
  assert.ok(gate.includes("setNavigationFocused(true);direction.enable()"));
- assert.match(ad,/node.muted=!enabled;syncSound\(node\)/);
- assert.match(ad,/node.muted=true;syncSound\(node\)/);
+ assert.match(ad,/node.muted=!node.muted;sound\(node\)/);
+ assert.match(ad,/node.muted=true;sound\(node\)/);
  assert.match(ad,/node.currentTime=0/);
- assert.match(ad,/aria-label="Seek commercial"/);
- assert.match(ad,/const CONTROL_MS=1800/);
+ assert.ok(ad.includes("if(node.paused||!node.muted)play(node)"));
+ assert.equal((ad.match(/<video\b/g)||[]).length,1);
  assert.match(css,/grid-template-rows:minmax\(0,1.16fr\) minmax\(0,.84fr\)/);
- assert.match(css,/background:var\(--gate-bg\);border:0!important/);
- assert.match(css,/hhEntryCommercialGlide/);
+ assert.match(css,/object-fit:cover/);
+ assert.match(css,/left \.82s/);
 });
 
 test("automatic intro opens at real halfway progress and respects feature interaction",()=>{

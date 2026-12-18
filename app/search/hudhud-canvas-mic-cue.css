@@ -23,3 +23,6 @@
  .hhPanes>.hhCanvasMicCue{transition:none!important}
  .hhCanvasMicCue i,.hhPanes[data-idle-mic-canvas=true] .hhOrbHandle::after{animation:none!important}
 }
+
+/* The composer must be a stable pointer/touch target; idle cards keep breathing. */
+.shcVoiceFloat[data-inline-compose="true"]{animation:none!important;transform:none!important}

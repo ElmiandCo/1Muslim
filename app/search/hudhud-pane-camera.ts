@@ -105,7 +105,7 @@ export function mountPaneCamera(root:HTMLElement,reveal:(pane:Pane)=>void,onLowe
   setZoom(selected,zoom[selected]*(intent==="in"?1.55:1/1.55));return true;
  }
  const paneOf=(t:EventTarget|null)=>t instanceof Element?top.contains(t)?"top":bottom.contains(t)?"bottom":null:null;
- const native=(t:EventTarget|null)=>t instanceof Element&&!!t.closest('a,input,textarea,select,iframe,video,[contenteditable=true],[role=slider],.shcPausedSlideReview,.shcSpeechHistory,.shcMessengerComposer,button:not(.shcIdleInterestTap,.shcRequestedPhotoTap,.hldPhotoCurrent)');
+ const native=(t:EventTarget|null)=>t instanceof Element&&!!t.closest('a,input,textarea,select,iframe,video,[contenteditable=true],[role=slider],.hhVisualTrack,.hhVisualResultCard,.hhNarrationTrack,.shcPausedSlideReview,.shcSpeechHistory,.shcMessengerComposer,button:not(.shcIdleInterestTap,.shcRequestedPhotoTap,.hldPhotoCurrent)');
  let pinch:{distance:number;share:number;pane:Pane;angle:number;mode:"pending"|"size"|"rotate"|"legacy";turn:number;scale:number}|null=null,ignoreUntil=0,finishingPinch=false;
  const normalPanels=()=>!root.dataset.pinned&&!root.dataset.cinema&&!root.dataset.nasa&&!root.dataset.chatFull&&root.dataset.chartFull!=="true"&&!root.querySelector(".shcQuranLanding,.qcnRoot,.shcShopHero,.hhInlineComposer");
  const gestureAngle=(a:Touch,b:Touch)=>Math.atan2(b.clientY-a.clientY,b.clientX-a.clientX)*180/Math.PI;
@@ -193,7 +193,7 @@ export function mountPaneCamera(root:HTMLElement,reveal:(pane:Pane)=>void,onLowe
  const events=["touchstart","touchmove","touchend","touchcancel"] as const;
  for(const name of events)root.addEventListener(name,touch,{capture:true,passive:false});
  root.addEventListener("click",click,true);root.addEventListener("hudhud:reset-split",clearUserSplit);window.addEventListener("keydown",key);
- return {command,reset,expand,setZoom,chatToggle,cancelLowerTap,dispose(){
+ return {command,reset,expand,expandMedia:toggleUserSplit,setZoom,chatToggle,cancelLowerTap,dispose(){
   cancelLowerTap();
   wide.removeEventListener?.("change",measure);observer.disconnect();window.removeEventListener("keydown",key);root.removeEventListener("click",click,true);root.removeEventListener("hudhud:reset-split",clearUserSplit);
   for(const name of events)root.removeEventListener(name,touch,true);
