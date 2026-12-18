@@ -6,7 +6,7 @@ const context={jobId,shot:0,attemptId:'attempt1'};
 function fixture(phase='running'){
  let state={id:jobId,ownerId:owner,revision:1,cancelled:false,reference:{characterId:'c',version:'v',sha256:'a'.repeat(64)},shots:[{assetId:'b'.repeat(64),assetSha256:'c'.repeat(64),attempt:{id:'attempt1',phase,operation:'op1'}}]};
  let consent=true;const calls=[];
- const deps={verifiedOwnerId:owner,store:{async get(){return structuredClone(state)},async compareAndSwap(id,ownerId,revision,next){if(id!==jobId||ownerId!==owner||revision!==state.revision||next.revision!==revision+1)return false;state=structuredClone(next);return true}},journal:{},authorize:async()=>consent,
+ const deps={verifiedOwnerId:owner,store:{async get(){return structuredClone(state)},async compareAndSwap(id,ownerId,revision,next){if(id!==jobId||ownerId!==owner||revision!==state.revision||next.revision!==revision+1)return false;state=structuredClone(next);return true}},journal:{async read(c){assert.deepEqual(c,{ownerId:owner,jobId,shot:0,attemptId:'attempt1'});return {kind:'accepted',operation:'op1'}}},authorize:async()=>consent,
   recover:async(_d,c)=>{calls.push('recover');assert.equal(c.ownerId,owner);state.shots[0].attempt.phase='running';state.revision++;return {kind:'recovered',operation:'private'}},
   ingest:async(d,c)=>{assert.equal(c.operation,'op1');for(const key of ['poll','download','verifyVideo','putPrivate']){const r=await d[key]();if(r.kind!=='ok')return {kind:'unresolved'}}const next=structuredClone(state);next.revision++;next.shots[0].attempt.phase='completed';if(!await d.store.compareAndSwap(jobId,owner,state.revision,next))return {kind:'unresolved'};return {kind:'stored',url:'private'}},
   poll:async()=>{calls.push('poll');return {kind:'ok'}},download:async()=>{calls.push('download');return {kind:'ok'}},verifyVideo:async()=>{calls.push('verify');return {kind:'ok'}},putPrivate:async()=>{calls.push('put');return {kind:'ok'}}};
@@ -25,6 +25,24 @@ test('ingest success without durable terminal state is not reported as stored',a
 test('recovery cannot report success without a durable accepted operation',async()=>{
  for(const phase of ['unknown','submitting']){
   const f=fixture(phase);f.deps.recover=async()=>({kind:'recovered'});
+  assert.deepEqual(await advanceStoriesPilotWorker(f.deps,context),{kind:'unresolved'});
+  assert.deepEqual(f.calls,[]);
+ }
+});
+
+test('running operation requires its exact durable ownership receipt before any transport',async()=>{
+ for(const receipt of [null,{kind:'missing'},{kind:'unavailable'},{kind:'begun'},{kind:'uncertain'},{kind:'accepted',operation:'other'},{kind:'accepted',operation:null}]){
+  const f=fixture();f.deps.journal.read=async()=>receipt;
+  assert.deepEqual(await advanceStoriesPilotWorker(f.deps,context),{kind:'unresolved'});
+  assert.deepEqual(f.calls,[]);
+ }
+ const f=fixture();delete f.deps.journal.read;
+ assert.deepEqual(await advanceStoriesPilotWorker(f.deps,context),{kind:'blocked'});
+ assert.deepEqual(f.calls,[]);
+});
+test('journal lookup cannot outlive cancellation, consent or the exact shot binding',async()=>{
+ for(const mode of ['cancel','revoke','replace','changeRef','foreign']){
+  const f=fixture();f.deps.journal.read=async()=>{f[mode]();return {kind:'accepted',operation:'op1'}};
   assert.deepEqual(await advanceStoriesPilotWorker(f.deps,context),{kind:'unresolved'});
   assert.deepEqual(f.calls,[]);
  }
