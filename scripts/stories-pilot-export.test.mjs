@@ -18,3 +18,9 @@ test('substituted bytes or metadata block composition',async()=>{for(const chang
 test('revocation after first read prevents second read and compose',async()=>{const f=fixture();f.deps.authorize=async()=>f.counts()[0]===0;assert.deepEqual(await f.run(),{kind:'unresolved'});assert.deepEqual(f.counts(),[1,0]);});
 test('cancellation or replacement during composition never returns bytes',async()=>{for(const change of [f=>f.job.cancelled=true,f=>f.job.revision++,f=>f.job.reference.version='v2']){const f=fixture(),compose=f.deps.compose;f.deps.compose=async c=>{const v=await compose(c);change(f);return v;};assert.deepEqual(await f.run(),{kind:'unresolved'});assert.deepEqual(f.counts(),[2,1]);}});
 test('invalid composition metadata or worker failure does not return bytes',async()=>{for(const change of [v=>v.seconds=14,v=>v.width=640,v=>v.audio=true,()=>{throw Error('private');}]){const f=fixture(),compose=f.deps.compose;f.deps.compose=async c=>{const v=await compose(c);change(v);return v;};assert.deepEqual(await f.run(),{kind:'unresolved'});}});
+test('consent revoked during final snapshot cannot release composed bytes',async()=>{
+ const f=fixture();let allowed=true;const get=f.deps.store.get;
+ f.deps.store.get=async(...args)=>{const state=await get(...args);if(f.counts()[1]===1)allowed=false;return state;};
+ f.deps.authorize=async()=>allowed;
+ assert.deepEqual(await f.run(),{kind:'unresolved'});assert.deepEqual(f.counts(),[2,1]);
+});
