@@ -21,7 +21,7 @@ export async function updateSession(request: NextRequest) {
         return NextResponse.json({error:"Account access is temporarily unavailable.",maintenance:true},{status:503,headers:{"Cache-Control":"no-store"}});
       return NextResponse.next({request});
     }
-    const publicPath=path==="/"||path==="/search"||path==="/about"||path==="/platform"||
+    const publicPath=path==="/1news"||path==="/1news/ai-reconstructs-epstein-documents"||path==="/"||path==="/search"||path==="/about"||path==="/platform"||
       path==="/features"||path.startsWith("/features/")||path==="/growth"||path==="/data-policy"||
       path.startsWith("/quran-recitals")||path.startsWith("/terms")||path.startsWith("/privacy")||
       path.startsWith("/_next/")||path.startsWith("/assets/")||path.startsWith("/videos/")||
@@ -69,7 +69,7 @@ export async function updateSession(request: NextRequest) {
   // Only editorial/marketing pages are public. Keep member content, profiles,
   // conversations, and application tools behind the existing auth boundary.
   // This also allows search and AI crawlers to read genuine product information.
-  const publicInformationPage = pathname === "/about" ||
+  const publicInformationPage = pathname === "/1news" || pathname === "/1news/ai-reconstructs-epstein-documents" || pathname === "/about" ||
     pathname === "/platform" || pathname === "/features" ||
     pathname.startsWith("/features/") || pathname === "/growth" ||
     pathname === "/data-policy" || pathname === "/llms.txt";
