@@ -8,7 +8,7 @@ const bytes=Buffer.from('UklGRiQAAABXRUJQVlA4TBcAAAAv/8A/AAcQ/Y/+BwAU6f9/iuh/6n/
 const policy={provider:'atlascloud',providerApproved:true,enabled:true,syntheticOnly:true,referenceConsent:true,temporaryProviderMediaConsent:true,pilotSpendApproved:true,tariffCentsPerSecond:10,maxAuthorizedCents:500};
 const event={kind:'claim',jobId:id,ownerId:owner,shot:0,attemptId:'a1',expectedRevision:0};
 const prepared={ok:true,reference,shots:[{model:'alibaba/wan-v2.7-r2v',duration:7,resolution:'1280x720',aspectRatio:'16:9',n:1,generateAudio:false,prompt:'character1 walks',inputReferences:[{data:bytes.toString('base64'),mediaType:'image/webp'}]}]};
-function fixture({denyAt=Infinity,grant=true,reference:jobReference=reference}={}){
+function fixture({denyAt=Infinity,grant=true,reference:jobReference=reference,balance='10'}={}){
  let state=newPilotJob({id,ownerId:owner,reference:jobReference,seconds:[7,8],capCents:500}),checks=0;
  const calls=[],entries=new Map();
  const db={from(table){assert.equal(table,'stories_pilot_jobs');const filters={};const q={select(){return q},eq(k,v){filters[k]=v;return q},async maybeSingle(){return {data:filters.id===id&&filters.owner_id===owner?{state:structuredClone(state)}:null}}};return q;},
@@ -20,7 +20,7 @@ function fixture({denyAt=Infinity,grant=true,reference:jobReference=reference}={
    throw Error('unexpected RPC');
   }};
  const fetchImpl=async(url,init)=>{const path=new URL(url).pathname;calls.push(path);assert.equal(init.headers.Authorization,'Bearer apikey-test-only');
-  if(path==='/public/v1/balance')return {ok:true,json:async()=>({object:'balance',scope:'account',account:{id:'test'},available:{currency:'usd',value:'10'}})};
+  if(path==='/public/v1/balance')return {ok:true,json:async()=>({object:'balance',scope:'account',account:{id:'test'},available:{currency:'usd',value:balance}})};
   if(path.endsWith('/uploadMedia'))return {ok:true,json:async()=>({url:'https://example.invalid/ref.webp'})};
   if(path.endsWith('/calculate'))return {ok:true,json:async()=>({code:0,data:{price:'0.70'}})};
   if(path.endsWith('/generateVideo')){assert.deepEqual(JSON.parse(init.body).images,['https://example.invalid/ref.webp']);return {ok:true,json:async()=>({code:0,data:{id:'pred1',status:'queued'}})};}
@@ -65,4 +65,13 @@ test('matching digest with invalid reference is rejected before probe, debit, or
  assert.deepEqual(f.calls,[]);
  assert.equal(f.state.committedCents,0);
  assert.equal(f.entries.size,0);
+}));
+
+test('insufficient Atlas funds block before claim, journal and upload',()=>withFakeKey(async()=>{
+ for(const balance of ['0','-1.000000','0.699999']){
+  const f=fixture({balance}),submit=createStoriesPilotSubmitter({...f,verifiedOwnerId:owner,policy});
+  assert.deepEqual(await submit(event,prepared),{kind:'blocked'});
+  assert.deepEqual(f.calls,['/public/v1/balance']);
+  assert.equal(f.state.committedCents,0);assert.equal(f.state.revision,0);assert.equal(f.entries.size,0);
+ }
 }));

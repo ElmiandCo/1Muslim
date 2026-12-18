@@ -260,3 +260,13 @@ test('terminal failure with contradictory outputs retains exposure',()=>{
  }
  assert.equal(atlasStatus(job,ctx,result('completed',['https://media.example.com/clip.mp4'])).kind,'ingest');
 });
+
+test('pre-claim balance probe rejects insufficient funds, contradictory errors and fractional-cent rounding',async()=>{
+ const balance=value=>({object:'balance',scope:'account',account:{id:'acc_fixture'},available:{currency:'usd',value}});
+ const probe=(body,minimumCents=70)=>probeAtlas({key:'apikey-fixture',minimumCents,fetchImpl:async()=>({ok:true,json:async()=>body})});
+ for(const value of ['0','-1.000000','0.69','0.699999'])assert.deepEqual(await probe(balance(value)),{kind:'insufficient-balance'});
+ for(const value of ['0.700000','0.700001','10'])assert.deepEqual(await probe(balance(value)),{kind:'authenticated'});
+ for(const value of ['0.6999999','NaN','1e3'])assert.deepEqual(await probe(balance(value)),{kind:'unavailable'});
+ for(const extra of [{error_code:1039},{error:'denied'},{code:403}])assert.deepEqual(await probe({...balance('10'),...extra}),{kind:'unavailable'});
+ for(const minimum of [0,-1,501,1.5])assert.deepEqual(await probe(balance('10'),minimum),{kind:'unavailable'});
+});
