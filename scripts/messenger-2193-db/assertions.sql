@@ -126,4 +126,51 @@ reset role;
 set role service_role;
 select public.fixture_assert(public.messenger_can_email_direct_message(:'a','20000000-0000-0000-0000-000000000002'),'A restored and unmuted email allowed');
 reset role;
+-- Reproduce the upload-before-message sequence used by both actual clients.
+-- Non-upsert upload needs INSERT, not SELECT; this fixture deliberately adds
+-- only the existing membership/owner upload constraints, not a read exception.
+-- This is PostgreSQL policy coverage, not an HTTP Storage API test.
+begin;
+grant insert on storage.objects to authenticated;
+create policy fixture_storage_upload on storage.objects for insert to authenticated
+ with check (split_part(name,'/',2)=auth.uid()::text and
+  case when bucket_id='dm-attachments' then
+    exists(select 1 from public.dm_participants p where p.conversation_id=split_part(name,'/',1)::uuid and p.user_id=auth.uid())
+  when bucket_id='dm-group-attachments' then
+    exists(select 1 from public.dm_group_members p where p.group_id=split_part(name,'/',1)::uuid and p.user_id=auth.uid())
+  else false end);
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'a', false);
+insert into storage.objects values ('dm-attachments',:'t'||'/'||:'a'||'/new-direct');
+select public.fixture_assert((select count(*)=0 from storage.objects where bucket_id='dm-attachments'),'direct upload allowed before link without reopening hidden history');
+do $ begin
+ begin
+  insert into storage.objects values ('dm-attachments','10000000-0000-0000-0000-000000000001/00000000-0000-0000-0000-000000000002/spoofed');
+  raise exception 'foreign owner upload unexpectedly succeeded';
+ exception when insufficient_privilege then null; end;
+end $;
+select set_config('request.jwt.claim.sub', :'b', false);
+select public.messenger_set_inbox_state('group',:'t','delete');
+select public.messenger_set_inbox_state('group',:'t','delete_forever');
+insert into storage.objects values ('dm-group-attachments',:'t'||'/'||:'b'||'/new-group');
+select public.fixture_assert((select count(*)=0 from storage.objects where bucket_id='dm-group-attachments'),'group upload allowed before link without reopening hidden history');
+reset role;
+-- Fixture owner links the two new objects to new messages; actual send
+-- authorization remains covered by the deployed membership INSERT policies.
+insert into public.dm_messages values ('20000000-0000-0000-0000-000000000003',:'t',:'a',clock_timestamp(),:'t'||'/'||:'a'||'/new-direct');
+insert into public.dm_group_messages values ('30000000-0000-0000-0000-000000000003',:'t',:'b',clock_timestamp(),:'t'||'/'||:'b'||'/new-group');
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'a', false);
+select public.fixture_assert((select count(*)=1 from storage.objects where bucket_id='dm-attachments' and name=:'t'||'/'||:'a'||'/new-direct'),'new direct attachment visible after message link');
+select public.fixture_assert((select count(*)=0 from storage.objects where bucket_id='dm-attachments' and name=:'t'||'/old-direct'),'old direct attachment remains hidden after new upload');
+select public.fixture_assert((select count(*)=0 from storage.objects where bucket_id='dm-group-attachments'),'former group member cannot read new group upload');
+select set_config('request.jwt.claim.sub', :'b', false);
+select public.fixture_assert((select count(*)=2 from storage.objects where bucket_id='dm-attachments'),'other direct participant retains old and new attachments');
+select public.fixture_assert((select count(*)=1 from storage.objects where bucket_id='dm-group-attachments' and name=:'t'||'/'||:'b'||'/new-group'),'new group attachment visible after message link');
+select public.fixture_assert((select count(*)=0 from storage.objects where bucket_id='dm-group-attachments' and name=:'t'||'/old-group'),'old group attachment remains hidden after new upload');
+select set_config('request.jwt.claim.sub', :'c', false);
+select public.fixture_assert((select count(*)=0 from storage.objects where bucket_id in ('dm-attachments','dm-group-attachments')),'nonmember cannot read new or old attachments');
+reset role;
+rollback;
+
 select 'Messenger synthetic PostgreSQL runtime assertions passed' as result;
