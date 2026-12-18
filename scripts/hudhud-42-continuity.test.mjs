@@ -68,7 +68,8 @@ test("4.2 welcome, opening pair, three-second breather, half-second white gap an
  assert.match(card,/idleDeck&&ambientPhase!=="handoff"/);
  assert.match(read("search/useHudHudAmbient.ts"),/prefers-reduced-motion/);
  assert.match(read("search/HudHudArrival.tsx"),/Tap here for audio/);
- assert.match(card,/Tap here for mic/);
+ assert.match(card,/<HudHudCanvasMicCue/);
+ assert.match(read("search/HudHudCanvasMicCue.tsx"),/Tap anywhere to speak/);
 });
 test("4.2 photo speech and a single completed Play accept a contextual offer without seeking or repeating",()=>{
  assert.equal(photoIntroduction("the moon"),"Here’s an image of the moon. Would you like more detail about how the moon marks Islamic months?");
