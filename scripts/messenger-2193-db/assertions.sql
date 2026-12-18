@@ -143,12 +143,12 @@ set role authenticated;
 select set_config('request.jwt.claim.sub', :'a', false);
 insert into storage.objects values ('dm-attachments',:'t'||'/'||:'a'||'/new-direct');
 select public.fixture_assert((select count(*)=0 from storage.objects where bucket_id='dm-attachments'),'direct upload allowed before link without reopening hidden history');
-do $ begin
+do $fixture_upload$ begin
  begin
   insert into storage.objects values ('dm-attachments','10000000-0000-0000-0000-000000000001/00000000-0000-0000-0000-000000000002/spoofed');
   raise exception 'foreign owner upload unexpectedly succeeded';
  exception when insufficient_privilege then null; end;
-end $;
+end $fixture_upload$;
 select set_config('request.jwt.claim.sub', :'b', false);
 select public.messenger_set_inbox_state('group',:'t','delete');
 select public.messenger_set_inbox_state('group',:'t','delete_forever');
