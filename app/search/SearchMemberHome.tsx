@@ -229,6 +229,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const [voiceError,setVoiceError]=useState("");
  const [answerFailure,setAnswerFailure]=useState("");
  const [freeLimitReached,setFreeLimitReached]=useState(false);
+ useEffect(()=>{
+  const activated=()=>setFreeLimitReached(false); // UI refresh only; server still enforces entitlement.
+  window.addEventListener("1muslim:hudhud-membership-active",activated);
+  return()=>window.removeEventListener("1muslim:hudhud-membership-active",activated);
+ },[member?.id]);
  const [homeStoryboard,setHomeStoryboard]=useState<HudHudStoryboardPlayback|null>(null);
  // Explicit completion signal: pauses, manual slide selection and voice
  // failures must never be mistaken for the final narrated word.
