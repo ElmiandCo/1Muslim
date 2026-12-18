@@ -194,3 +194,22 @@ test('contradictory upload and quote envelopes never authorize a paid generation
  for(const error of ['quote failed',{message:'quote failed'},true])assert.equal(atlasQuoteAllowed({code:0,data:{price:0,error}},7,policy),false);
  assert.equal(atlasQuoteAllowed({code:0,data:{price:0.7,error:''}},7,policy),true);
 });
+
+test('explicit provider error codes cannot attest successful operations',()=>{
+ for(const status of ['created','queued','processing','completed','succeeded']){
+  for(const error_code of [1039,1,-1,'1039',true,{}]){
+   const data={...result(status,['https://media.example.com/clip.mp4']).data,error_code};
+   assert.equal(atlasAccepted({code:0,data}),null);
+   assert.equal(atlasStatus(job,ctx,{code:0,data}).kind,'unknown');
+  }
+ }
+ for(const error_code of [0,null,undefined]){
+  const data={...result('completed',['https://media.example.com/clip.mp4']).data,error_code};
+  assert.equal(atlasAccepted({code:0,data}),'pred1');
+  assert.equal(atlasStatus(job,ctx,{code:0,data}).kind,'ingest');
+ }
+ for(const status of ['failed','timeout']){
+  const data={...result(status).data,error_code:1039};
+  assert.equal(atlasStatus(job,ctx,{code:0,data}).kind,'failed');
+ }
+});
