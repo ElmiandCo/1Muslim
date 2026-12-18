@@ -3,6 +3,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {useRouter} from "next/navigation";
 import {createClient} from "../../utils/supabase/client";
 import HudHudShahadaGuide from "./HudHudShahadaGuide";
+import {HUDHUD_SHAHADA_QUESTION_LIMIT,hudHudShahadaQuickAnswer} from "../lib/hudhud-shahada-quick-guidance";
 import {hasShahada,SHAHADA_ARABIC,SHAHADA_ENGLISH,type ShahadaLanguage} from "../lib/shahada-recognition";
 import "./hudhud-shahada-v2.css";
 
@@ -27,6 +28,8 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
  const [muted,setMuted]=useState(false);
  const mutedRef=useRef(false);
  const [spoken,setSpoken]=useState(false);
+ const [helpQuestion,setHelpQuestion]=useState("");
+ const [helpAnswer,setHelpAnswer]=useState("");
  const [seconds,setSeconds]=useState(60);
  const [manual,setManual]=useState(false);
  const [terms,setTerms]=useState(false);
@@ -224,7 +227,11 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
   }
  },[guide,language,stop,spoken]);
  voiceRef.current=begin;
- const openHelp=()=>{stop(false);stopGuidance();setState("help");setManual(false);setTerms(false);setMessage("")};
+ const openHelp=()=>{
+  // Explicitly stop capture before accepting a procedural question.
+  stop(false);stopGuidance();setState("help");setManual(false);setTerms(false);setMessage("");
+  setHelpQuestion("");setHelpAnswer("");
+ };
  const back=()=>{setState("ready");setMessage("");setManual(false);setTerms(false)};
  const reciteExample=()=>{
   // Only recite the full declaration inside Help after microphone capture
@@ -257,6 +264,24 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
    {state==="help"?<div className="hudV2Help">
      <p>The Shahada is the declaration of belief in Allah and His Messenger. You can speak it in Arabic or English, or personally affirm it here if recording isn't possible.</p>
      <small className="hudV2PrivacyNote">Your browser may use its speech-recognition service to process voice. A recognized recording is stored only in our private Shahada vault. You can instead use the declaration below without recording.</small>
+     <div className="hudV2AskGuide" aria-label="HudHud Shahada questions">
+      <h2>Ask HudHud about this step</h2>
+      <p>Quick private guidance for this Shahada screen, not a live AI chat. Questions are answered on your device and are not sent to a server.</p>
+      <div className="hudV2AskShortcuts" aria-label="Suggested questions">
+       {["What does Shahada mean?","Can I say it in English?","What happens to my recording?"].map(question=>
+        <button type="button" key={question} onClick={()=>{setHelpQuestion(question);setHelpAnswer(hudHudShahadaQuickAnswer(question));}}>{question}</button>
+       )}
+      </div>
+      <form onSubmit={event=>{event.preventDefault();setHelpAnswer(hudHudShahadaQuickAnswer(helpQuestion));}}>
+       <label htmlFor="hudV2AskInput">Your question</label>
+       <div className="hudV2AskRow">
+        <input id="hudV2AskInput" type="text" value={helpQuestion} maxLength={HUDHUD_SHAHADA_QUESTION_LIMIT}
+         onChange={event=>setHelpQuestion(event.target.value)} placeholder="Ask about Shahada…" autoComplete="off"/>
+        <button type="submit" disabled={!helpQuestion.trim()}>Ask</button>
+       </div>
+      </form>
+      {helpAnswer&&<p className="hudV2AskAnswer" role="status" aria-live="polite">{helpAnswer}</p>}
+     </div>
      <p className="hudV2Arabic" lang="ar" dir="rtl">{SHAHADA_ARABIC}</p><p>{SHAHADA_ENGLISH}</p>
      <button type="button" className="hudV2HelpListen" onClick={reciteExample}>▶ Hear the Shahada</button>
      <label className="hudV2Check"><input type="checkbox" checked={manual} onChange={e=>setManual(e.target.checked)}/> I sincerely affirm this Shahada myself.</label>
