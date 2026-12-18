@@ -40,7 +40,7 @@ const starters=[
  {title:"Prayer & daily life",prompt:"Where can I find prayer times and Islamic learning on 1Muslim?"}
 ];
 
-const quickLinks=[{title:"DeepWatch",href:"/deepwatch"},{title:"Go Live",href:"/streaming"},{title:"Qibla",href:"/qibla/newsroom"}];
+const quickLinks=[{title:"DeepWatch",href:"/deepwatch"},{title:"Go Live",href:"/streaming"},{title:"1News",href:"/1news"}];
 
 export default function HudHudChatWindow({
  messages,draft,onDraftChange,onSubmit,pending,onAttach,onRemoveAttachment,sending,notice,
