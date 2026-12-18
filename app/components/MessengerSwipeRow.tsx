@@ -99,7 +99,13 @@ export default function MessengerSwipeRow({
         <div className={"omInboxSwipeSurface" + (dragOffset !== null ? " isDragging" : "")}
           style={{transform: "translateX(" + offset + "px)"}}
           onPointerDown={down} onPointerMove={move} onPointerUp={e => finish(e, false)}
-          onPointerCancel={e => finish(e, true)} onLostPointerCapture={e => finish(e, true)}
+          onPointerCancel={e => finish(e, true)} onLostPointerCapture={e => {
+            // Touch starts with implicit capture on the pressed descendant.
+            // Moving capture to this surface emits a bubbling lost-capture
+            // event from that descendant; only loss of our own capture
+            // should cancel the active horizontal gesture.
+            if (e.target === e.currentTarget) finish(e, true);
+          }}
           onPointerLeave={e => { if (gesture.current?.axis !== "horizontal") finish(e, true); }}
           onClickCapture={e => {
             if ((e.target as Element).closest("[data-swipe-more]")) return;
