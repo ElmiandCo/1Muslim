@@ -35,3 +35,14 @@ test("empty direct and group conversations fill the viewport, use the same blue 
 });
 
 function dmHasPortal(){return read("app/messages/page.tsx").includes("<MessengerConversationMenu")&&read("app/messenger-design/MessengerDesignClient.tsx").includes("MessengerSwipeRow key={row.key}")}
+
+test("direct and group profile fallbacks retain separately readable real avatar fields",()=>{
+ for(const path of ["app/messages/page.tsx","app/messages/groups/page.tsx"]){
+  const source=read(path);
+  assert.ok(source.includes('select("id,avatar_config").in("id",ids)'));
+  assert.ok(source.includes('select("id,avatar_url").in("id",ids)'));
+  assert.ok(source.includes("avatar_config:configById.get(p.id),avatar_url:photoById.get(p.id)"));
+ }
+ assert.equal(messengerAvatarUrl({avatar_config:null,avatar_url:"https://example.org/uploaded.png"}),"https://example.org/uploaded.png");
+ assert.equal(messengerAvatarUrl({avatar_config:{selectedAvatarUrl:"/assets/avatars/GoldenSister-female.jpg"}}),"/assets/avatars/GoldenSister-female.jpg");
+});
