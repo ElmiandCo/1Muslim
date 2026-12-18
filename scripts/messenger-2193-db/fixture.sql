@@ -17,6 +17,9 @@ create table public.dm_group_message_reactions(message_id uuid,group_id uuid);
 create table public.notifications(id bigint generated always as identity primary key,recipient_id uuid,type text,entity_type text,entity_id uuid);
 create table storage.objects(bucket_id text,name text);
 grant select on public.dm_participants,public.dm_group_members,public.dm_messages,public.dm_group_messages,public.dm_group_message_reactions,storage.objects to authenticated;
+grant select on public.notifications to authenticated;
+alter table public.notifications enable row level security;
+create policy fixture_notification_recipient on public.notifications for select to authenticated using (recipient_id=auth.uid());
 alter table public.dm_messages enable row level security;
 alter table public.dm_group_messages enable row level security;
 alter table public.dm_group_message_reactions enable row level security;
@@ -34,3 +37,8 @@ insert into public.dm_messages values ('20000000-0000-0000-0000-000000000001','1
 insert into public.dm_group_messages values ('30000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002',now()-interval '2 days','10000000-0000-0000-0000-000000000001/old-group');
 insert into public.dm_group_message_reactions values ('30000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
 insert into storage.objects values ('dm-attachments','10000000-0000-0000-0000-000000000001/old-direct'),('dm-group-attachments','10000000-0000-0000-0000-000000000001/old-group'),('unrelated','untouched');
+insert into public.notifications(recipient_id,type,entity_type,entity_id) values
+ ('00000000-0000-0000-0000-000000000001','dm_message','dm_message','20000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-000000000002','dm_message','dm_message','20000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-000000000001','dm_group_message','dm_group_message','30000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-000000000002','dm_group_message','dm_group_message','30000000-0000-0000-0000-000000000001');
