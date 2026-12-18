@@ -47,3 +47,13 @@ test('journal lookup cannot outlive cancellation, consent or the exact shot bind
   assert.deepEqual(f.calls,[]);
  }
 });
+
+
+test('revocation during the post-authorization job read blocks terminal status and provider transport',async()=>{
+ for(const phase of ['completed','failed','running']){
+  const f=fixture(phase),get=f.deps.store.get;let reads=0;
+  f.deps.store.get=async(...args)=>{const j=await get(...args);if(++reads===(phase==='running'?6:2))f.revoke();return j;};
+  assert.deepEqual(await advanceStoriesPilotWorker(f.deps,context),{kind:phase==='running'?'unresolved':'blocked'});
+  assert.deepEqual(f.calls,[]);
+ }
+});
