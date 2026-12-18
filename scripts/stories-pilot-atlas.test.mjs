@@ -227,3 +227,22 @@ test('nonzero or malformed provider error codes block upload and exact price quo
   assert.equal(atlasQuoteAllowed({code:0,error_code,data:{price:0.7,error_code}},7,policy),true);
  }
 });
+
+test('top-level provider error codes cannot attest acceptance, polling or terminal failure',()=>{
+ for(const error_code of [1039,1,-1,'0','1039',false,true,{}]){
+  for(const status of ['created','queued','processing','completed','succeeded']){
+   const response={...result(status,['https://media.example.com/clip.mp4']),error_code};
+   assert.equal(atlasAccepted(response),null);
+   assert.equal(atlasStatus(job,ctx,response).kind,'unknown');
+  }
+  for(const status of ['failed','timeout']){
+   assert.equal(atlasStatus(job,ctx,{...result(status),error_code}).kind,'unknown');
+  }
+ }
+ for(const error_code of [0,null,undefined]){
+  const response={...result('completed',['https://media.example.com/clip.mp4']),error_code};
+  assert.equal(atlasAccepted(response),'pred1');
+  assert.equal(atlasStatus(job,ctx,response).kind,'ingest');
+  assert.equal(atlasStatus(job,ctx,{...result('failed'),error_code}).kind,'failed');
+ }
+});
