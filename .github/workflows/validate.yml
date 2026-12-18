@@ -19,6 +19,8 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-audit --no-fund
+      - name: HudHud 100-case evaluation dataset contract
+        run: node --test scripts/hudhud-eval-data.test.mjs
       - name: Live Cinema regression tests
         run: node --experimental-strip-types --test scripts/live-cinema.test.mjs scripts/live-cinema-integration.test.mjs
       - name: LiveGuests policy and integration contract tests
