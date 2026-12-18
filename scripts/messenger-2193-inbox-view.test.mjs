@@ -32,3 +32,18 @@ test('direct conversation entry and cached history use the recovery state rather
  assert.ok(page.includes('p_kind:"direct",p_thread:selected,p_action:"mark_read"'));
  assert.ok(page.includes('createSignedUrls(paths,INBOX_STATE_ENABLED?120:3600)'));
 });
+
+test('embedded Messenger applies the same caller-scoped recovery boundary and clears account caches',()=>{
+ const page=readFileSync(new URL('../app/components/HomeMessagesChooser.tsx',import.meta.url),'utf8');
+ assert.ok(page.includes('key={uid??"guest"}'));
+ assert.ok(page.includes('db.auth.onAuthStateChange'));
+ assert.ok(page.includes('useMessengerInboxState(uid??undefined)'));
+ assert.ok(page.includes('inbox.ready&&threadView(id).visible'));
+ assert.ok(page.includes('threadAllowed(t.conversation_id)'));
+ assert.ok(page.includes('m.conversation_id===selected&&(!historyCutoff||dateMs(m.created_at)>historyCutoff)'));
+ assert.ok(page.includes('if(authError||user?.id!==uid||!valid())return'));
+ assert.ok(page.includes('setMessages([]);setPhotoUrls({})'));
+ assert.ok(page.includes('p_kind:"direct",p_thread:id,p_action:"mark_read"'));
+ assert.ok(page.includes('createSignedUrl(p,INBOX_STATE_ENABLED?120:3600)'));
+ assert.ok(page.includes('disabled={!selectedAllowed||!draft.trim()||busy}'));
+});
