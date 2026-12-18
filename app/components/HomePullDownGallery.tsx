@@ -153,7 +153,7 @@ export default function HomePullDownGallery({active,avatarUrl}:{active:boolean;a
  {navReady&&collapsed&&<button className={"oneMuslimCarouselCenterControl"+(pulse?" pulse":"")} type="button" aria-label="Expand carousel" onClick={()=>{window.dispatchEvent(new Event("oneMuslimRequestCarouselExpand"));flash()}}>● ● ●</button>}
  <section className="oneMuslimAppGallery" aria-label="1Muslim app gallery" aria-hidden={!open} onClick={e=>{if(open&&!(e.target as HTMLElement).closest(".oneMuslimAppGalleryGrid"))setOpen(false)}}><strong style={{color:"#e8e4f2",fontSize:14}}>Explore 1Muslim</strong><div className="oneMuslimAppGalleryGrid">
  <Link className="oneMuslimAppGalleryTile" href="/deepwatch" tabIndex={open?0:-1}><HomeAppIcon name="DeepWatch"/><span>DeepWatch</span></Link>
- <Link className="oneMuslimAppGalleryTile" href="/1news" tabIndex={open?0:-1}><HomeAppIcon name="1News"/><span>1News</span></Link>
+ <Link className="oneMuslimAppGalleryTile" href="/qibla/newsroom" tabIndex={open?0:-1}><HomeAppIcon name="1News"/><span>1News</span></Link>
  <button type="button" className="oneMuslimAppGalleryTile" tabIndex={open?0:-1} onClick={()=>{window.location.assign("/quran-library")}}><HomeAppIcon name="Qur’an"/><span>Qur’an</span></button>
  <button type="button" className="oneMuslimAppGalleryTile" tabIndex={open?0:-1} onClick={()=>navigateWorkspace(0)}><HomeAppIcon name="Live"/><span>Live</span></button>
  <button type="button" className="oneMuslimAppGalleryTile" tabIndex={open?0:-1} onClick={()=>navigateWorkspace(0)}><HomeAppIcon name="Home"/><span>Home</span></button>
