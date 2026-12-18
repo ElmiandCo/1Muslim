@@ -311,3 +311,26 @@ test("export narration coverage rejects missing voiced sections despite audible 
  assert.ok(source.includes("if(!hudHudExportNarrationCoverage(decoded,segments))throw Error"));
  assert.ok(source.includes("await verifyVideo(blob,context,total,segments,signal)"));
 });
+
+test("short sustained narration cannot borrow verification from adjacent sections",async()=>{
+ const {hudHudExportNarrationCoverage:coverage}=await import("../app/search/hudhud-presentation-video-export.ts");
+ const buffer=(duration,parts,rate=48000)=>{
+  const samples=new Float32Array(Math.round(duration*rate));
+  for(const [a,b] of parts)for(let i=Math.round(a*rate);i<Math.min(samples.length,Math.round(b*rate));i++)samples[i]=.1*Math.sin(2*Math.PI*440*i/rate);
+  return {duration,sampleRate:rate,numberOfChannels:1,getChannelData:()=>samples};
+ };
+ const voice=duration=>({duration,audio:buffer(duration,[[0,duration]])});
+ const middle=[voice(2),voice(.3),voice(2)],first=[voice(.3),voice(2)],last=[voice(2),voice(.3)];
+ // Nominal recorder lead and synthetic +/-100 ms variation, not device measurements.
+ for(const lead of [.05,.15,.25]){
+  assert.equal(coverage(buffer(4.7,[[lead,lead+4.3]],44100),middle),true);
+  assert.equal(coverage(buffer(4.7,[[lead,lead+2],[lead+2.3,lead+4.3]]),middle),false);
+  assert.equal(coverage(buffer(2.7,[[lead+.3,lead+2.3]]),first),false);
+  assert.equal(coverage(buffer(2.7,[[lead,lead+2]]),last),false);
+  assert.equal(coverage(buffer(.7,[[lead,lead+.3]]),[voice(.3)]),true);
+ }
+ assert.equal(coverage(buffer(2.6,[[.15,2.45]],44100),first),true);
+ assert.equal(coverage(buffer(2.6,[[.15,2.45]],44100),last),true);
+ // Sparse/edge-only source speech retains the existing bounded window check.
+ assert.equal(coverage(buffer(.6,[[.15,.2]]),[{duration:.3,audio:buffer(.3,[[0,.05]])}]),true);
+});
