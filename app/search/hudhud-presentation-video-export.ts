@@ -5,6 +5,7 @@ type Photo=CreditPhoto&{thumbnailUrl?:string};
 type Scene={narration:string};
 type Visual={title:string;src?:string;credit?:string;note?:string;image?:HTMLImageElement};
 type Segment={text:string;visuals:Visual[];audio?:AudioBuffer;duration:number};
+const EXPORT_NARRATION_LEAD_SECONDS=.15;
 const abortError=()=>new DOMException("Export cancelled","AbortError");
 const check=(signal:AbortSignal)=>{if(signal.aborted)throw abortError()};
 // MediaRecorder.stop() and browser decoding callbacks are not guaranteed to settle.
@@ -152,6 +153,21 @@ export function hudHudExportNarrationCoverage(decoded:AudioBuffer,segments:reado
     if(!hasAudibleSamples(decoded,offset+start-.2,offset+end+.5))return false;
    }
    if(!sectionVoiced)return false;
+   // A short, sustained narration can otherwise be "verified" entirely by
+   // neighboring speech inside the wide tolerance window. Sample the interior
+   // of its own scheduled interval in quarters; require evidence in at least
+   // half of the interior when the source itself voices most quarters.
+   // This is an additional coverage guard, not word-for-word verification.
+   if(audio.duration<=.5){
+    const inset=Math.min(.075,audio.duration/4),step=(audio.duration-2*inset)/4;
+    let sourceVoiced=0,recordedVoiced=0;
+    for(let i=0;i<4;i++){
+     const from=inset+i*step,to=from+step;
+     if(hasAudibleSamples(audio,from,to))sourceVoiced++;
+     if(hasAudibleSamples(decoded,offset+EXPORT_NARRATION_LEAD_SECONDS+from,offset+EXPORT_NARRATION_LEAD_SECONDS+to))recordedVoiced++;
+    }
+    if(sourceVoiced>=3&&recordedVoiced<2)return false;
+   }
   }
   offset+=segment.duration;
  }
@@ -233,7 +249,7 @@ export async function exportHudHudVideo(scenes:readonly Scene[],entries:readonly
   });
   void encoded.catch(()=>{}); // cleanup also handles errors before the render race is installed
   paint(ctx,segments[0],segments[0].visuals[0],0,segments.length);
-  active.start(250);const start=context.currentTime+.15;let offset=0;
+  active.start(250);const start=context.currentTime+EXPORT_NARRATION_LEAD_SECONDS;let offset=0;
   for(const segment of segments){
    if(segment.audio){const source=context.createBufferSource();source.buffer=segment.audio;source.connect(destination);source.start(start+offset);sources.push(source)}
    offset+=segment.duration;
