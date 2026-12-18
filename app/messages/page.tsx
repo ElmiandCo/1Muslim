@@ -1,5 +1,7 @@
 "use client";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useMemo } from "react";
+import {useMessengerInboxState, INBOX_STATE_ENABLED} from "../components/useMessengerInboxState";
+import {inboxKey,inboxVisibility,dateMs} from "../lib/messenger-inbox-state";
 import Link from "next/link";
 import ExpressionKeyboard from "../components/ExpressionKeyboard";
 import HomeMessagesChooser from "../components/HomeMessagesChooser";
@@ -118,9 +120,16 @@ export default function MessagesPage(){
  const [messageFilter,setMessageFilter]=useState<"all"|"unread"|"ashab"|"groups"|"calls">("all");
  const [newChatOpen,setNewChatOpen]=useState(false);
  const [people,setPeople]=useState<{id:string;display_name:string;username:string|null;hide_1muslim_id?:boolean|null;gender?:string|null;avatar_gender?:string|null;avatar_config?:{selectedAvatarUrl?:string;adminAvatarUrl?:string}|null}[]>([]);
- const [selected,setSelected]=useState<string|null>(null);
+ const [requestedThread,setSelected]=useState<string|null>(null);
+ // A direct link, notification or start-conversation action must not bypass the inbox recovery gate.
+ const threadState=useMessengerInboxState(requestedThread?uid??undefined:undefined);
+ const threadView=inboxVisibility(requestedThread?threadState.rows[inboxKey("direct",requestedThread)]:undefined,requestedThread?threadActivity[requestedThread]:undefined,threadState.now);
+ const selected=INBOX_STATE_ENABLED&&(!uid||!threadState.ready||!threadView.visible)?null:requestedThread;
+ const historyCutoff=INBOX_STATE_ENABLED?threadView.cutoff:0;
+ useEffect(()=>{if(INBOX_STATE_ENABLED&&requestedThread&&threadState.ready&&threadView.recovering)setSelected(null)},[requestedThread,threadState.ready,threadView.recovering]);
  useEffect(()=>{document.body.classList.toggle("omFullDmOpen",Boolean(selected));return()=>document.body.classList.remove("omFullDmOpen")},[selected]);
- const [messages,setMessages]=useState<Message[]>([]);
+ const [loadedMessages,setMessages]=useState<Message[]>([]);
+ const messages=useMemo(()=>loadedMessages.filter(m=>m.conversation_id===selected&&(!historyCutoff||dateMs(m.created_at)>historyCutoff)),[loadedMessages,selected,historyCutoff]);
  const [draft,setDraft]=useState("");
  const [showComposerTools,setShowComposerTools]=useState(false);
  const [showReactionTools,setShowReactionTools]=useState(false);
@@ -172,7 +181,8 @@ export default function MessagesPage(){
  const messageInput=useRef<HTMLInputElement>(null);
  const celebrate=(emoji:string,kind:"send"|"reply"|"react")=>{setExpressionEmoji(emoji);setExpressionEvent(v=>v+1);playExpressionSound(kind)};
  const selectReply=(m:Message)=>{setReplyTo(m);celebrate("💬","reply");messageInput.current?.focus()};
- const [replyTo,setReplyTo]=useState<Message|null>(null);
+ const [loadedReply,setReplyTo]=useState<Message|null>(null);
+ const replyTo=loadedReply?.conversation_id===selected&&(!historyCutoff||dateMs(loadedReply.created_at)>historyCutoff)?loadedReply:null;
  const [reactions,setReactions]=useState<Reaction[]>([]);
  const [mediaUrls,setMediaUrls]=useState<Record<string,string>>({});
  const recorder=useRef<MediaRecorder|null>(null);
@@ -239,11 +249,11 @@ export default function MessagesPage(){
  const load=async()=>{const {data,error}=await client.from("dm_participants").select("conversation_id,user_id").order("joined_at",{ascending:false});if(active){if(error)setError(error.message);else {const peers=(data??[]).filter(p=>p.user_id!==uid);setThreads(peers);const cids=[...new Set(peers.map(p=>p.conversation_id))];if(cids.length){void client.from("dm_messages").select("conversation_id,body,created_at").in("conversation_id",cids).order("created_at",{ascending:false}).limit(300).then(({data})=>{if(active){const previews:Record<string,string>={};const times:Record<string,string>={};for(const m of data??[]){if(!(m.conversation_id in previews)){previews[m.conversation_id]=m.body||"Media message";times[m.conversation_id]=m.created_at}}setThreadPreviews(previews);setThreadActivity(times)}})}const ids=[...new Set(peers.map(p=>p.user_id))];if(ids.length){const {data:profiles,error:profileError}=await client.from("profiles").select("id,display_name,username,hide_1muslim_id,gender,avatar_gender,avatar_config,avatar_url").in("id",ids);if(active){if(profileError){const {data:basicProfiles,error:basicError}=await client.from("profiles").select("id,display_name,username,hide_1muslim_id").in("id",ids);if(active){if(basicError)setError("Unable to load member names: "+basicError.message);else setNames(prev=>({...prev,...Object.fromEntries((basicProfiles??[]).map(p=>[p.id,p.display_name?.trim()||(!p.hide_1muslim_id?p.username?.trim():null)||"Member"]))}))}}else{setNames(prev=>({...prev,...Object.fromEntries((profiles??[]).map(p=>[p.id,p.display_name?.trim()||(!p.hide_1muslim_id?p.username?.trim():null)||"Member"]))}));setAvatars(prev=>({...prev,...Object.fromEntries((profiles??[]).map(p=>[p.id,messengerAvatarUrl(p)]))}))}}}}}};
  load();const timer=window.setInterval(()=>{void load()},5000);return()=>{active=false;window.clearInterval(timer)};
  },[client,uid]);
- useEffect(()=>{if(!selected)return;let active=true;setMessages([]);setReactions([]);setMediaUrls({});setReplyTo(null);setStatus(null);
+ useEffect(()=>{setMessages([]);setReactions([]);setMediaUrls({});setReplyTo(null);setStatus(null);if(!selected||!uid)return;let active=true;let loadEpoch=0;let lastReadMessage:string|undefined;
  const loadStatus=async()=>{const {data}=await client.from("dm_conversations").select("request_status,requested_by").eq("id",selected).single();if(active)setStatus(data)};void loadStatus();const statusTimer=window.setInterval(()=>{void loadStatus()},5000);
- const markRead=async()=>{if(!uid)return;setUnreadThreads(v=>({...v,[selected!]:0}));await client.from("dm_participants").update({last_read_at:new Date().toISOString()}).eq("conversation_id",selected).eq("user_id",uid)};
+ const markRead=async(last:string)=>{if(!active||lastReadMessage===last)return;lastReadMessage=last;const result=INBOX_STATE_ENABLED?await client.rpc("messenger_set_inbox_state",{p_kind:"direct",p_thread:selected,p_action:"mark_read"}):await client.from("dm_participants").update({last_read_at:new Date().toISOString()}).eq("conversation_id",selected).eq("user_id",uid);if(!active)return;if(result.error){lastReadMessage=undefined;setError(result.error.message)}else setUnreadThreads(v=>({...v,[selected]:0}))};
  const loadPeerRead=async()=>{const {data}=await client.from("dm_participants").select("user_id,last_read_at").eq("conversation_id",selected);if(active)setPeerReadAt(data?.find(p=>p.user_id!==uid)?.last_read_at??null)};
- void markRead();void loadPeerRead();
+ void loadPeerRead();
  const readTimer=window.setInterval(()=>{void loadPeerRead()},4000);
  const presence=client.channel("dm-presence:"+selected,{config:{presence:{key:uid??"anonymous"}}});
  presence.on("presence",{event:"sync"},()=>{const state=presence.presenceState();setPeerOnline(Object.keys(state).some(key=>key!==uid))});
@@ -251,17 +261,20 @@ export default function MessagesPage(){
  presence.subscribe(async state=>{if(state==="SUBSCRIBED"&&uid)await presence.track({user_id:uid,online_at:new Date().toISOString()})});
  setTypingChannel(presence);
 
- const load=async()=>{const {data,error}=await client.from("dm_messages").select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_type,reply_to_id").eq("conversation_id",selected).is("deleted_at",null).order("created_at",{ascending:true}).limit(200);if(active){if(error)setError(error.message);else {setMessages(data??[]);void markRead();
+ const load=async()=>{const epoch=++loadEpoch;const {data,error}=await client.from("dm_messages").select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_type,reply_to_id").eq("conversation_id",selected).is("deleted_at",null).order("created_at",{ascending:true}).limit(200);if(active&&epoch===loadEpoch){if(error){setError(error.message);if(INBOX_STATE_ENABLED){setMessages([]);setReactions([]);setMediaUrls({});setReplyTo(null)}}else {setMessages(data??[]);void markRead(data?.at(-1)?.id??"empty");
  const ids=(data??[]).map(m=>m.id);
- if(ids.length){const {data:rx}=await client.from("dm_reactions").select("message_id,user_id,emoji").in("message_id",ids);if(active)setReactions(rx??[])}
+ if(ids.length){const {data:rx}=await client.from("dm_reactions").select("message_id,user_id,emoji").in("message_id",ids);if(active&&epoch===loadEpoch)setReactions(rx??[])}else setReactions([]);
  const paths=(data??[]).filter(m=>m.attachment_path).map(m=>m.attachment_path as string);
- if(paths.length){const {data:urls}=await client.storage.from("dm-attachments").createSignedUrls(paths,3600);if(active&&urls)setMediaUrls(Object.fromEntries(urls.filter(u=>u.signedUrl).map(u=>[u.path!,u.signedUrl!])));}
+ if(paths.length){const {data:urls}=await client.storage.from("dm-attachments").createSignedUrls(paths,INBOX_STATE_ENABLED?120:3600);if(active&&epoch===loadEpoch)setMediaUrls(Object.fromEntries((urls??[]).filter(u=>u.signedUrl).map(u=>[u.path!,u.signedUrl!])));}else if(active&&epoch===loadEpoch)setMediaUrls({});
 }}};
  load();
+ const revalidate=()=>{if(!document.hidden)void load()};
+ const refreshTimer=INBOX_STATE_ENABLED?window.setInterval(revalidate,15000):undefined;
+ if(INBOX_STATE_ENABLED){window.addEventListener("focus",revalidate);document.addEventListener("visibilitychange",revalidate)}
  const reactionsChannel=client.channel("dm-reactions:"+selected).on("postgres_changes",{event:"*",schema:"public",table:"dm_reactions"},()=>{void load()}).subscribe();
  const channel=client.channel("dm:"+selected).on("postgres_changes",{event:"INSERT",schema:"public",table:"dm_messages",filter:"conversation_id=eq."+selected},()=>{void load()}).subscribe();
- return()=>{active=false;window.clearInterval(statusTimer);window.clearInterval(readTimer);void client.removeChannel(presence);void client.removeChannel(reactionsChannel);void client.removeChannel(channel)};
- },[client,selected]);
+ return()=>{active=false;window.clearInterval(statusTimer);window.clearInterval(readTimer);window.clearInterval(refreshTimer);window.removeEventListener("focus",revalidate);document.removeEventListener("visibilitychange",revalidate);void client.removeChannel(presence);void client.removeChannel(reactionsChannel);void client.removeChannel(channel)};
+ },[client,selected,uid,historyCutoff]);
  useEffect(()=>{if(!uid||!initialRecipient||initialRecipient===uid)return;let canceled=false;
  const open=async()=>{const {data,error}=await client.rpc("dm_start_conversation",{other_user:initialRecipient});if(!canceled){if(error)setError(error.message);else if(data){setSelected(data);setRecipient("")}setInitialRecipient(null)}};
  void open();return()=>{canceled=true}
@@ -329,7 +342,7 @@ export default function MessagesPage(){
  const {error:upErr}=await client.storage.from("dm-attachments").upload(path,file,{contentType:file.type,upsert:false});
  if(upErr){setError(upErr.message);setBusy(false);return}
  const {error:msgErr}=await client.from("dm_messages").insert({conversation_id:selected,sender_id:uid,body:"📎 "+file.name.slice(0,200),attachment_path:path,attachment_type:type,reply_to_id:replyTo?.id??null});
- if(msgErr)setError(msgErr.message);else{setReplyTo(null);const {data}=await client.from("dm_messages").select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_type,reply_to_id").eq("conversation_id",selected).order("created_at",{ascending:true}).limit(200);setMessages(data??[]);const {data:url}=await client.storage.from("dm-attachments").createSignedUrl(path,3600);if(url)setMediaUrls(v=>({...v,[path]:url.signedUrl}))}
+ if(msgErr)setError(msgErr.message);else{setReplyTo(null);const {data}=await client.from("dm_messages").select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_type,reply_to_id").eq("conversation_id",selected).order("created_at",{ascending:true}).limit(200);setMessages(data??[]);const {data:url}=await client.storage.from("dm-attachments").createSignedUrl(path,INBOX_STATE_ENABLED?120:3600);if(url)setMediaUrls(v=>({...v,[path]:url.signedUrl}))}
  setBusy(false)
  }
  async function toggleRecord(){if(recording){recorder.current?.stop();setRecording(false);return}

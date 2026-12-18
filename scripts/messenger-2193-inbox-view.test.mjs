@@ -19,3 +19,16 @@ test('manual unread, read timestamp and recovery countdown',()=>{
  assert.equal(recoveryLabel(iso(until),until-1),'1m remaining');
  assert.equal(recoveryLabel(iso(until),until),'Recovery ended');
 });
+
+import {readFileSync} from 'node:fs';
+test('direct conversation entry and cached history use the recovery state rather than only the inbox row',()=>{
+ const page=readFileSync(new URL('../app/messages/page.tsx',import.meta.url),'utf8');
+ assert.ok(page.includes('!threadState.ready||!threadView.visible'));
+ assert.ok(page.includes('threadView.recovering)setSelected(null)'));
+ assert.ok(page.includes('m.conversation_id===selected&&(!historyCutoff||dateMs(m.created_at)>historyCutoff)'));
+ assert.ok(page.includes('dateMs(loadedReply.created_at)>historyCutoff'));
+ assert.ok(page.includes('epoch===loadEpoch'));
+ assert.ok(page.includes('window.setInterval(revalidate,15000)'));
+ assert.ok(page.includes('p_kind:"direct",p_thread:selected,p_action:"mark_read"'));
+ assert.ok(page.includes('createSignedUrls(paths,INBOX_STATE_ENABLED?120:3600)'));
+});
