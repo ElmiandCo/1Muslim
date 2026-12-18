@@ -246,3 +246,17 @@ test('top-level provider error codes cannot attest acceptance, polling or termin
   assert.equal(atlasStatus(job,ctx,{...result('failed'),error_code}).kind,'failed');
  }
 });
+
+test('terminal failure with contradictory outputs retains exposure',()=>{
+ for(const status of ['failed','timeout']){
+  for(const outputs of [['https://media.example.com/clip.mp4'],[''],[null],null,{},'https://media.example.com/clip.mp4']){
+   const data={...result(status).data,outputs,error_code:1039};
+   assert.equal(atlasStatus(job,ctx,{code:0,data}).kind,'unknown');
+  }
+  for(const outputs of [undefined,[]]){
+   const data={...result(status).data,outputs,error_code:1039};
+   assert.equal(atlasStatus(job,ctx,{code:0,data}).kind,'failed');
+  }
+ }
+ assert.equal(atlasStatus(job,ctx,result('completed',['https://media.example.com/clip.mp4'])).kind,'ingest');
+});
