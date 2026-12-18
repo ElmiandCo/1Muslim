@@ -1,0 +1,29 @@
+-- Disposable local Supabase only: preserve real Auth, Storage and roles.
+create table public.dm_participants(conversation_id uuid,user_id uuid,last_read_at timestamptz,primary key(conversation_id,user_id));
+create table public.dm_group_members(group_id uuid,user_id uuid,joined_at timestamptz,primary key(group_id,user_id));
+create table public.dm_messages(id uuid primary key,conversation_id uuid,sender_id uuid,created_at timestamptz,attachment_path text);
+create table public.dm_group_messages(id uuid primary key,group_id uuid,sender_id uuid,created_at timestamptz,attachment_url text);
+create table public.dm_group_message_reactions(message_id uuid,group_id uuid);
+create table public.notifications(id bigint generated always as identity primary key,recipient_id uuid,type text,entity_type text,entity_id uuid);
+grant select on public.dm_participants,public.dm_group_members,public.dm_messages,public.dm_group_messages,public.dm_group_message_reactions,storage.objects to authenticated;
+grant select on public.notifications to authenticated;
+alter table public.notifications enable row level security;
+create policy fixture_notification_recipient on public.notifications for select to authenticated using (recipient_id=auth.uid());
+alter table public.dm_messages enable row level security;
+alter table public.dm_group_messages enable row level security;
+alter table public.dm_group_message_reactions enable row level security;
+alter table storage.objects enable row level security;
+create policy fixture_direct_member on public.dm_messages for select to authenticated using (exists(select 1 from public.dm_participants p where p.conversation_id=dm_messages.conversation_id and p.user_id=auth.uid()));
+create policy fixture_group_member on public.dm_group_messages for select to authenticated using (exists(select 1 from public.dm_group_members p where p.group_id=dm_group_messages.group_id and p.user_id=auth.uid()));
+create policy fixture_reaction_member on public.dm_group_message_reactions for select to authenticated using (exists(select 1 from public.dm_group_members p where p.group_id=dm_group_message_reactions.group_id and p.user_id=auth.uid()));
+create policy fixture_storage_member on storage.objects for select to authenticated using (case when bucket_id='dm-attachments' then exists(select 1 from public.dm_participants p where p.conversation_id=split_part(name,'/',1)::uuid and p.user_id=auth.uid()) when bucket_id='dm-group-attachments' then exists(select 1 from public.dm_group_members p where p.group_id=split_part(name,'/',1)::uuid and p.user_id=auth.uid()) else true end);
+
+grant all on public.dm_participants,public.dm_group_members,public.dm_messages,public.dm_group_messages,public.dm_group_message_reactions,public.notifications to service_role;
+grant usage,select on sequence public.notifications_id_seq to service_role;
+grant insert on storage.objects to authenticated;
+create policy fixture_storage_upload on storage.objects for insert to authenticated with check (
+ split_part(name,'/',2)=auth.uid()::text and
+ case when bucket_id='dm-attachments' then exists(select 1 from public.dm_participants p where p.conversation_id=split_part(name,'/',1)::uuid and p.user_id=auth.uid())
+ when bucket_id='dm-group-attachments' then exists(select 1 from public.dm_group_members p where p.group_id=split_part(name,'/',1)::uuid and p.user_id=auth.uid())
+ else false end
+);
