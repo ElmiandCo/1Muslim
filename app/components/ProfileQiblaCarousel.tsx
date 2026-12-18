@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import {launchStory} from "../1news/editorial";
+import {launchStory} from "../qibla/newsroom/editorial";
 import {useEffect,useRef,useState} from "react";
 import {createClient} from "../../utils/supabase/client";
 
@@ -33,9 +33,9 @@ export default function ProfileQiblaCarousel(){
  },[]);
  if(!loading&&!articles.length)return null;
  return <section className="profileQibla" aria-label="1News articles">
-  <div className="profileQiblaHeader"><div><span className="profileQiblaEyebrow">1MUSLIM · EDITORIAL</span><h2>1News <em>Stories &amp; Perspectives</em></h2><p>Stories, ideas and perspectives from the Ummah.</p></div><Link href="/1news" className="profileQiblaMore">More <span aria-hidden="true">↗</span></Link></div>
+  <div className="profileQiblaHeader"><div><span className="profileQiblaEyebrow">1MUSLIM · EDITORIAL</span><h2>1News <em>Stories &amp; Perspectives</em></h2><p>Stories, ideas and perspectives from the Ummah.</p></div><Link href="/qibla/newsroom" className="profileQiblaMore">More <span aria-hidden="true">↗</span></Link></div>
   {loading?<div className="profileQiblaLoading">Loading published 1News stories…</div>:<>
-   <div className="profileQiblaRail" ref={rail}>{articles.map((article,index)=><Link className="profileQiblaCard" key={article.id} href={`/1news/${encodeURIComponent(article.id)}`}>
+   <div className="profileQiblaRail" ref={rail}>{articles.map((article,index)=><Link className="profileQiblaCard" key={article.id} href={`/qibla/newsroom/${encodeURIComponent(article.id)}`}>
     <div className="profileQiblaCover">{article.cover?<img src={article.cover} alt="" loading="lazy"/>:<div className="profileQiblaFallback"><span>1News</span><strong>THE 1MUSLIM EDITORIAL</strong></div>}<span className="profileQiblaIndex">{String(index+1).padStart(2,"0")}</span></div>
     <div className="profileQiblaBody"><span className="profileQiblaCategory">1NEWS · EDITORIAL</span><h3>{article.title}</h3>{article.description&&<p>{article.description}</p>}<span className="profileQiblaRead">Read article <span aria-hidden="true">↗</span></span></div>
    </Link>)}</div>
