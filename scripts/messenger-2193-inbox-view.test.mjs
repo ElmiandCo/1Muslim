@@ -47,3 +47,16 @@ test('embedded Messenger applies the same caller-scoped recovery boundary and cl
  assert.ok(page.includes('createSignedUrl(p,INBOX_STATE_ENABLED?120:3600)'));
  assert.ok(page.includes('disabled={!selectedAllowed||!draft.trim()||busy}'));
 });
+
+test('direct viewer cache is remounted on account changes and every alternate thread list uses recovery state',()=>{
+ const page=readFileSync(new URL('../app/messages/page.tsx',import.meta.url),'utf8');
+ assert.ok(page.includes('client.auth.onAuthStateChange'));
+ assert.ok(page.includes('key={uid??"guest"} uid={uid}'));
+ assert.ok(page.includes('subscription.unsubscribe()'));
+ assert.ok(page.includes('useMessengerInboxState(uid??undefined)'));
+ assert.ok(page.includes('threadState.ready&&inboxVisibility(threadState.rows[inboxKey("direct",id)],threadActivity[id],threadState.now).visible'));
+ assert.ok(page.includes('className="omMobileThreadStrip" aria-label="Switch conversations">{ordinaryThreadIds.map'));
+ assert.ok(page.includes('ordinaryThreadIds.slice(0,7).map'));
+ assert.ok(page.includes(':ordinaryThreadIds.filter(cid=>'));
+ assert.ok(page.includes('p.user_id!==uid&&own.has(p.conversation_id)'));
+});
