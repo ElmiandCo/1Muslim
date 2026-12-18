@@ -57,3 +57,13 @@ test('revocation during the post-authorization job read blocks terminal status a
   assert.deepEqual(f.calls,[]);
  }
 });
+
+test('pending provider status must not survive consent loss or replacement during polling',async()=>{
+ for(const mode of [null,'revoke','cancel','replace','changeRef','foreign']){
+  const f=fixture();
+  f.deps.ingest=async d=>d.poll();
+  f.deps.poll=async()=>{f.calls.push('poll');if(mode)f[mode]();return {kind:'pending'};};
+  assert.deepEqual(await advanceStoriesPilotWorker(f.deps,context),{kind:mode?'unresolved':'pending'});
+  assert.deepEqual(f.calls,['poll']);
+ }
+});
