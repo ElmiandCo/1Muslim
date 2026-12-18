@@ -12,7 +12,16 @@ create policy fixture_notification_recipient on public.notifications for select 
 alter table public.dm_messages enable row level security;
 alter table public.dm_group_messages enable row level security;
 alter table public.dm_group_message_reactions enable row level security;
-alter table storage.objects enable row level security;
+-- The managed Storage table is already RLS-enabled; postgres may create
+-- policies through Supabase's policy-specific permissions but cannot ALTER it.
+do $storage_rls$
+begin
+ if not exists(select 1 from pg_catalog.pg_class
+   where oid='storage.objects'::regclass and relrowsecurity) then
+   raise exception 'Managed Storage RLS must already be enabled';
+ end if;
+end
+$storage_rls$;
 create policy fixture_direct_member on public.dm_messages for select to authenticated using (exists(select 1 from public.dm_participants p where p.conversation_id=dm_messages.conversation_id and p.user_id=auth.uid()));
 create policy fixture_group_member on public.dm_group_messages for select to authenticated using (exists(select 1 from public.dm_group_members p where p.group_id=dm_group_messages.group_id and p.user_id=auth.uid()));
 create policy fixture_reaction_member on public.dm_group_message_reactions for select to authenticated using (exists(select 1 from public.dm_group_members p where p.group_id=dm_group_message_reactions.group_id and p.user_id=auth.uid()));
