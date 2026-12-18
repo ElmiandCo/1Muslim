@@ -12,7 +12,7 @@ export default function HomePullDownGallery({active,avatarUrl}:{active:boolean;a
  const [slide,setSlide]=useState(0);
  const [videoCount,setVideoCount]=useState<number|null>(null);
  const navigateWorkspace=(page:number)=>{setOpen(false);window.dispatchEvent(new CustomEvent("1muslim:gallery-navigate-workspace",{detail:{page}}))};
- const phrases=["Explore More","1Muslim","Movies","News","Live Stream","Messenger","Games","Qur’an","Connect","And More"];
+ const phrases=["Explore More","1Muslim","Movies","1News","Live Stream","Messenger","Games","Qur’an","Connect","And More"];
  useEffect(()=>{if(!active)return;const sync=()=>{const expanded=!!document.querySelector('[data-hudhud-expanded="true"],[data-hudhud-open="true"],.hudhud-expanded,.hudhud-open');setHudHudOpen(expanded)};sync();const observer=new MutationObserver(sync);observer.observe(document.body,{attributes:true,subtree:true,attributeFilter:["class","data-hudhud-expanded","data-hudhud-open"]});return()=>observer.disconnect()},[active]);
  useEffect(()=>{if(!active)return;let live=true;const update=async()=>{const base=process.env.NEXT_PUBLIC_SUPABASE_URL,anon=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;if(!base||!anon)return;try{const res=await fetch(`${base}/rest/v1/islamic_video_registry?select=video_id&status=eq.approved&limit=10000`,{headers:{apikey:anon,Authorization:`Bearer ${anon}`},cache:"no-store"});if(!res.ok)return;const data=await res.json();if(live&&Array.isArray(data))setVideoCount(new Set(data.map((v:{video_id:string})=>v.video_id)).size)}catch{}};update();const interval=window.setInterval(update,30000);return()=>{live=false;clearInterval(interval)}},[active]);
  const showExplore=false; // Temporarily hide Explore More; swipe-up still opens the gallery.
@@ -153,7 +153,7 @@ export default function HomePullDownGallery({active,avatarUrl}:{active:boolean;a
  {navReady&&collapsed&&<button className={"oneMuslimCarouselCenterControl"+(pulse?" pulse":"")} type="button" aria-label="Expand carousel" onClick={()=>{window.dispatchEvent(new Event("oneMuslimRequestCarouselExpand"));flash()}}>● ● ●</button>}
  <section className="oneMuslimAppGallery" aria-label="1Muslim app gallery" aria-hidden={!open} onClick={e=>{if(open&&!(e.target as HTMLElement).closest(".oneMuslimAppGalleryGrid"))setOpen(false)}}><strong style={{color:"#e8e4f2",fontSize:14}}>Explore 1Muslim</strong><div className="oneMuslimAppGalleryGrid">
  <Link className="oneMuslimAppGalleryTile" href="/deepwatch" tabIndex={open?0:-1}><HomeAppIcon name="DeepWatch"/><span>DeepWatch</span></Link>
- <Link className="oneMuslimAppGalleryTile" href="/qibla/newsroom" tabIndex={open?0:-1}><HomeAppIcon name="Qibla"/><span>Qibla</span></Link>
+ <Link className="oneMuslimAppGalleryTile" href="/1news" tabIndex={open?0:-1}><HomeAppIcon name="1News"/><span>1News</span></Link>
  <button type="button" className="oneMuslimAppGalleryTile" tabIndex={open?0:-1} onClick={()=>{window.location.assign("/quran-library")}}><HomeAppIcon name="Qur’an"/><span>Qur’an</span></button>
  <button type="button" className="oneMuslimAppGalleryTile" tabIndex={open?0:-1} onClick={()=>navigateWorkspace(0)}><HomeAppIcon name="Live"/><span>Live</span></button>
  <button type="button" className="oneMuslimAppGalleryTile" tabIndex={open?0:-1} onClick={()=>navigateWorkspace(0)}><HomeAppIcon name="Home"/><span>Home</span></button>
