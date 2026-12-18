@@ -224,3 +224,13 @@ body:has(.mmDemo) .mmDemo{position:relative;z-index:2}
 .mmDemo.hudhudUnifiedMessenger.night .mmFilters.mmInboxFilters button.selected{background:#24443a!important;color:#e8fff4!important}
 .mmDemo.hudhudUnifiedMessenger .mmFilters.mmInboxFilters button:focus-visible{outline:2px solid #258560!important;outline-offset:-2px}
 .mmInboxEmpty{padding:20px 12px;color:var(--sub);font-size:14px;text-align:center}
+
+/* #2193 recovery controls: only displayed for real, enabled inbox state. */
+.mmRecentlyDeletedRow{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid #8d99a326;min-width:0;flex-wrap:wrap}
+.mmRecoveryActions{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.mmRecoveryActions button,.mmInboxStateError button{min-height:44px;border-radius:12px;border:1px solid #8d99a340;background:transparent;color:inherit;font:650 12px system-ui;padding:7px 11px;cursor:pointer}
+.mmRecoveryActions button:first-child{color:#1765bb}.mmRecoveryActions button:last-child{color:#b42332}
+.mmDemo.night .mmRecoveryActions button:first-child{color:#85baff}.mmDemo.night .mmRecoveryActions button:last-child{color:#ff9b9b}
+.mmRowUnread .mmRowText strong{font-weight:750}.mmInboxPin,.mmInboxMute{font-size:13px;color:#718096;margin-left:3px}
+.mmInboxStateError{font-size:13px;padding:8px 4px;line-height:1.4}
+@media(max-width:420px){.mmRecoveryActions{flex-basis:100%;justify-content:flex-end}}
