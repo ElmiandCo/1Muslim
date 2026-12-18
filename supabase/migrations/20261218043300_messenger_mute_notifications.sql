@@ -33,7 +33,7 @@ execute function public.messenger_skip_muted_notification();
 -- original INSERT could precede a mute, recovery, expiry or membership removal.
 -- Only the trusted service role may ask about an arbitrary recipient.
 create function public.messenger_can_email_direct_message(p_recipient uuid,p_message uuid)
-returns boolean language sql stable security definer set search_path='' as $
+returns boolean language sql stable security definer set search_path='' as $messenger_email$
  select exists(
    select 1 from public.dm_messages m
    join public.dm_participants p
@@ -48,7 +48,7 @@ returns boolean language sql stable security definer set search_path='' as $
          (s.recover_until is null or s.recover_until<=statement_timestamp())
        then s.deleted_at end),'-infinity'::timestamptz)
  )
-$;
+$messenger_email$;
 revoke all on function public.messenger_can_email_direct_message(uuid,uuid) from public,anon,authenticated;
 grant execute on function public.messenger_can_email_direct_message(uuid,uuid) to service_role;
 commit;
