@@ -103,8 +103,14 @@ export default function MessengerSwipeRow({
           onPointerLeave={e => { if (gesture.current?.axis !== "horizontal") finish(e, true); }}
           onClickCapture={e => {
             if ((e.target as Element).closest("[data-swipe-more]")) return;
-            if (suppressClick.current || side !== null) {
-              e.preventDefault(); e.stopPropagation(); suppressClick.current = false; onOpenChange(null);
+            if (suppressClick.current && e.detail !== 0) {
+              // Swiping can synthesize a click at release. Consume it without
+              // closing the rail we just opened or navigating into the thread.
+              e.preventDefault(); e.stopPropagation(); suppressClick.current = false; return;
+            }
+            suppressClick.current = false;
+            if (side !== null) {
+              e.preventDefault(); e.stopPropagation(); onOpenChange(null);
             }
           }}>
           <div className="omInboxSwipeContent">{children}</div>
