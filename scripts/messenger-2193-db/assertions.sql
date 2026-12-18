@@ -15,11 +15,18 @@ select public.messenger_set_inbox_state('group',:'t','mark_read');
 select public.fixture_assert((select unread_count=0 from public.messenger_my_group_activity()),'group mark read');
 select public.fixture_assert((select not pinned and not muted from public.messenger_my_inbox_state() where thread_kind='group'),'direct/group same UUID isolated');
 select public.messenger_set_inbox_state('direct',:'t','delete');
+select public.fixture_assert((select count(*)=0 from public.dm_messages),'A recovering direct history hidden');
+select public.fixture_assert((select count(*)=0 from storage.objects where bucket_id='dm-attachments'),'A recovering direct attachments hidden');
+select set_config('request.jwt.claim.sub', :'b', false);
+select public.fixture_assert((select count(*)=1 from public.dm_messages),'B history available during A recovery');
+select set_config('request.jwt.claim.sub', :'a', false);
 select recover_until as first_deadline from public.messenger_my_inbox_state() where thread_kind='direct' \gset
 select public.messenger_set_inbox_state('direct',:'t','delete');
 select public.fixture_assert((select recover_until=:'first_deadline'::timestamptz from public.messenger_my_inbox_state() where thread_kind='direct'),'retry deadline unchanged');
 select public.messenger_set_inbox_state('direct',:'t','restore');
 select public.fixture_assert((select recover_until is null and history_hidden_before is null from public.messenger_my_inbox_state() where thread_kind='direct'),'restore before deadline');
+select public.fixture_assert((select count(*)=1 from public.dm_messages),'A restored direct history visible');
+select public.fixture_assert((select count(*)=1 from storage.objects where bucket_id='dm-attachments'),'A restored attachment visible');
 select public.messenger_set_inbox_state('direct',:'t','delete');
 select public.messenger_set_inbox_state('direct',:'t','delete_forever');
 select public.fixture_assert((select count(*)=0 from public.dm_messages),'A direct old history hidden');
@@ -27,6 +34,9 @@ select public.fixture_assert((select count(*)=1 from public.dm_group_messages),'
 select public.fixture_assert((select count(*)=0 from storage.objects where bucket_id='dm-attachments'),'A old direct attachment hidden');
 select public.fixture_assert((select count(*)=1 from storage.objects where bucket_id='unrelated'),'unrelated storage unaffected');
 select public.messenger_set_inbox_state('group',:'t','delete');
+select public.fixture_assert((select count(*)=0 from public.dm_group_messages),'A recovering group history hidden');
+select public.fixture_assert((select count(*)=0 from public.dm_group_message_reactions),'A recovering group reactions hidden');
+select public.fixture_assert((select count(*)=0 from storage.objects where bucket_id='dm-group-attachments'),'A recovering group attachment hidden');
 reset role;
 -- Simulate an exact 24h boundary using the privileged synthetic fixture only.
 update public.messenger_inbox_state set deleted_at=statement_timestamp()-interval '24 hours', recover_until=statement_timestamp() where user_id=:'a' and thread_kind='group';

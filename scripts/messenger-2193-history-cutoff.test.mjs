@@ -21,3 +21,8 @@ test('attachment access follows message visibility, other buckets unaffected',()
  assert.match(sql,/m\.attachment_url=objects\.name/);
  assert.match(sql,/else true end\);/);
 });
+
+test('recoverable history cannot be read via ordinary routes until restoration or expiration',()=>{
+ assert.match(sql,/case when s\.recover_until>statement_timestamp\(\) then 'infinity'::timestamptz/);
+ assert.match(sql,/else greatest\(s\.history_hidden_before/);
+});

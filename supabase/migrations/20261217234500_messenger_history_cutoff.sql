@@ -7,10 +7,14 @@ begin;
 create function public.messenger_my_history_cutoff(p_kind text,p_thread uuid)
 returns timestamptz
 language sql stable security definer set search_path='' as $$
- select greatest(s.history_hidden_before,
+ -- While recovering, block ordinary message/history reads (including deep links).
+ -- The recovery-state RPC remains independently available; restore removes this
+ -- temporary barrier without changing any previous permanent cutoff.
+ select case when s.recover_until>statement_timestamp() then 'infinity'::timestamptz
+ else greatest(s.history_hidden_before,
    case when s.deleted_at is not null
       and (s.recover_until is null or s.recover_until<=statement_timestamp())
-     then s.deleted_at end)
+     then s.deleted_at end) end
  from public.messenger_inbox_state s
  where s.user_id=(select auth.uid()) and s.thread_kind=p_kind and s.thread_id=p_thread
 $$;
