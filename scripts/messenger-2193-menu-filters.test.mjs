@@ -11,6 +11,16 @@ test("conversation options escape clipped feed and retain existing actions",()=>
 test("inbox filters remove Communities and distinguish incoming requests",()=>{
  const inbox=read("app/messenger-design/MessengerDesignClient.tsx"),page=read("app/messages/page.tsx");
  assert.ok(inbox.includes('["All","Unread","Groups","Requests"]'));
- assert.ok(inbox.includes('filter!=="Requests"||requestIds.has'));
+ assert.ok(inbox.includes('filter!=="Requests"||row.request'));
  assert.ok(page.includes('row.request_status==="pending"&&row.requested_by!==uid'));
+});
+
+test("conversation identity is never inferred from display name, avatar or group UUID alone",()=>{
+ const inbox=read("app/messenger-design/MessengerDesignClient.tsx"),page=read("app/messages/page.tsx");
+ assert.ok(inbox.includes('key:"direct:"+t.id'));assert.ok(inbox.includes('key:"group:"+g.id'));
+ assert.ok(inbox.includes('key={row.key}'));assert.ok(inbox.includes('onOpenThread(row.id)'));
+ assert.ok(inbox.includes('encodeURIComponent(row.id)'));assert.ok(!inbox.includes("argumentsUnusedId"));
+ assert.ok(page.includes('Array.from(new Set(threads.map(t=>t.conversation_id)))'));
+ const live=page.slice(page.indexOf("<MessengerDesignDemo liveThreads={"),page.indexOf(" onOpenThread={setSelected}/>"));
+ assert.ok(!live.includes("findIndex"));assert.ok(live.includes('activityAt:threadActivity[cid]'));
 });
