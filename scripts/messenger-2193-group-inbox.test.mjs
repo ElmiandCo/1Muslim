@@ -13,3 +13,15 @@ test('group rows and activity snapshots are scoped to the current viewer',()=>{
  assert.match(src,/user\?\.id!==viewerId/);
  assert.match(src,/if\(!alive\)return/);
 });
+
+test('group routes and cached messages are owner- and recovery-scoped',()=>{
+ const group=readFileSync(new URL('../app/messages/groups/page.tsx',import.meta.url),'utf8');
+ assert.ok(group.includes('useMessengerInboxState(uid||undefined)'));
+ assert.ok(group.includes('inboxVisibility(inbox.rows[inboxKey("group",g.id)]'));
+ assert.ok(group.includes('roomDataOwner===uid&&roomDataId===active'));
+ assert.ok(group.includes('dateMs(m.created_at)>historyCutoff'));
+ assert.ok(group.includes('accessRef.current.historyCutoff===scope.historyCutoff'));
+ assert.ok(group.includes('db.auth.onAuthStateChange'));
+ assert.ok(group.includes('p_kind:"group",p_thread:id,p_action:"mark_read"'));
+ assert.ok(group.includes('!messages.some(m=>m.attachment_url===path)'));
+});
