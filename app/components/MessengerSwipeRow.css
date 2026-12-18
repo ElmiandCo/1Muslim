@@ -1,0 +1,20 @@
+/* Messenger #2193 — scoped action rails, no changes to existing avatar/row styles. */
+.omInboxSwipe{position:relative;min-width:0;width:100%}
+.omInboxSwipeViewport{position:relative;overflow:hidden;isolation:isolate}
+.omInboxSwipeSurface{position:relative;z-index:1;display:flex;align-items:center;min-width:0;background:#fff;touch-action:pan-y pinch-zoom;transition:transform 180ms cubic-bezier(.22,.7,.2,1)}
+.omInboxSwipeSurface.isDragging{transition:none;user-select:none;-webkit-user-select:none}
+.omInboxSwipeContent{flex:1;min-width:0}
+.omInboxSwipeContent>.mmRow{width:100%;text-align:left}
+.omInboxSwipeMore{flex:0 0 44px;min-height:44px;border:0;background:transparent;color:#697581;font:700 15px system-ui,sans-serif;letter-spacing:1px;cursor:pointer;border-radius:12px}
+.omInboxRail{position:absolute;inset-block:0;display:flex;width:144px;z-index:0}
+.omInboxRail--start{left:0}.omInboxRail--end{right:0}
+.omInboxAction{flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;border:0;border-radius:0;color:white;font:650 12px/1.15 system-ui,sans-serif;padding:5px 2px;cursor:pointer}
+.omInboxAction>span:first-child{font-size:21px;line-height:1}
+.omInboxAction--pin{background:#365680}.omInboxAction--read{background:#1765bb}
+.omInboxAction--mute{background:#596575}.omInboxAction--delete{background:#b42332}
+.omInboxAccessibleActions:not([hidden]){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:4px 0}
+.omInboxAccessibleActions .omInboxAction{min-height:58px;border-radius:8px}
+.omInboxSwipe :is(.omInboxAction,.omInboxSwipeMore):focus-visible{outline:2px solid #70a9f5;outline-offset:-3px}
+.mmDemo.night .omInboxSwipeSurface{background:#0c1113}
+.mmDemo.night .omInboxSwipeMore{color:#bec9d3}
+@media(prefers-reduced-motion:reduce){.omInboxSwipeSurface{transition:none}}
