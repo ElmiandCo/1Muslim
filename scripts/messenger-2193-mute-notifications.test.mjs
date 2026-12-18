@@ -17,3 +17,13 @@ test('before-insert guard prevents notifications but leaves messages and unrelat
  assert.match(sql,/revoke all on function public\.messenger_skip_muted_notification\(\) from public,anon,authenticated/);
  assert.doesNotMatch(sql,/\b(?:insert into|update|delete from)\s+public\.dm_(?:group_)?messages\b/i);
 });
+
+test('queued direct email is rechecked as the persisted recipient and fails closed',()=>{
+ const route=readFileSync(new URL('../app/api/notifications/email-webhook/route.ts',import.meta.url),'utf8');
+ assert.match(sql,/grant execute on function public\.messenger_can_email_direct_message\(uuid,uuid\) to service_role/);
+ assert.match(sql,/revoke all on function public\.messenger_can_email_direct_message\(uuid,uuid\) from public,anon,authenticated/);
+ assert.match(route,/p_recipient:notification\.recipient_id,p_message:notification\.entity_id/);
+ assert.match(route,/if\(allowed!==true\)return NextResponse\.json\(\{ignored:true\}\)/);
+ assert.ok(route.indexOf('admin.rpc("messenger_can_email_direct_message"')<route.indexOf('fetch("https://api.resend.com/emails"'));
+ assert.match(route,/if\(guardError\)return NextResponse\.json\(\{error:"Message notification check unavailable"\},\{status:503\}\)/);
+});

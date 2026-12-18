@@ -28,6 +28,18 @@ export async function POST(req:NextRequest) {
  const base=(process.env.NEXT_PUBLIC_SITE_URL||"https://1muslim.vercel.app").replace(/\/$/,"");
  const path=notification.entity_type==="dm_message"?"/messages?message="+encodeURIComponent(id):notification.entity_type==="featured_video_comment"?"/?comment="+encodeURIComponent(id)+"#featured-video-comments":notification.entity_type==="xp_tier"?"/notifications":"/notifications";
  const title=notification.title||"You have a new notification";
+ // The service role bypasses normal message RLS. Recheck the persisted
+ // recipient/message immediately before dispatch, not the untrusted payload.
+ // Keep existing behavior before the reviewed migration and feature rollout.
+ if(process.env.NEXT_PUBLIC_MESSENGER_INBOX_STATE_ENABLED==="true" &&
+    ["dm_message","dm_reply"].includes(notification.type)){
+  if(notification.entity_type!=="dm_message"||!notification.entity_id)return NextResponse.json({ignored:true});
+  const {data:allowed,error:guardError}=await admin.rpc("messenger_can_email_direct_message",{
+   p_recipient:notification.recipient_id,p_message:notification.entity_id
+  });
+  if(guardError)return NextResponse.json({error:"Message notification check unavailable"},{status:503});
+  if(allowed!==true)return NextResponse.json({ignored:true});
+ }
  // Idempotency key prevents duplicate email if the webhook retries.
  const response=await fetch("https://api.resend.com/emails",{
   method:"POST",headers:{"Authorization":"Bearer "+resendKey,"Content-Type":"application/json","Idempotency-Key":"1muslim-reply-"+notification.id},

@@ -29,4 +29,26 @@ revoke all on function public.messenger_skip_muted_notification() from public,an
 create trigger messenger_skip_muted_notification_insert
 before insert on public.notifications for each row
 execute function public.messenger_skip_muted_notification();
+-- Privileged email webhook must recheck the recipient at delivery time: the
+-- original INSERT could precede a mute, recovery, expiry or membership removal.
+-- Only the trusted service role may ask about an arbitrary recipient.
+create function public.messenger_can_email_direct_message(p_recipient uuid,p_message uuid)
+returns boolean language sql stable security definer set search_path='' as $
+ select exists(
+   select 1 from public.dm_messages m
+   join public.dm_participants p
+     on p.conversation_id=m.conversation_id and p.user_id=p_recipient
+   left join public.messenger_inbox_state s
+     on s.thread_kind='direct' and s.thread_id=m.conversation_id and s.user_id=p.user_id
+   where m.id=p_message
+     and not coalesce(s.muted,false)
+     and (s.recover_until is null or s.recover_until<=statement_timestamp())
+     and m.created_at>coalesce(greatest(s.history_hidden_before,
+       case when s.deleted_at is not null and
+         (s.recover_until is null or s.recover_until<=statement_timestamp())
+       then s.deleted_at end),'-infinity'::timestamptz)
+ )
+$;
+revoke all on function public.messenger_can_email_direct_message(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.messenger_can_email_direct_message(uuid,uuid) to service_role;
 commit;
