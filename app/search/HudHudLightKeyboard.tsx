@@ -47,13 +47,13 @@ export default function HudHudLightKeyboard({idle,onSend,onHistory}:{idle:boolea
      <button type="button" className="hhLightKeyAction hhLightSubmit" aria-label="Send to HudHud" disabled={!draft.trim()} onClick={()=>send()}>↑</button>
     </div>
    </div>
-   {visible&&<span className="hhLightSweep" aria-hidden="true"/>}
+   <span className="hhLightSweep" aria-hidden="true"/>
   </div>
   <form className="hhOpenChatBar hhLightChatBar" onSubmit={send} onClick={event=>event.stopPropagation()}>
    <input type="text" aria-label="Chat with HudHud using your device keyboard" placeholder="Chat with HudHud"
     value={draft} maxLength={LIMIT} dir="auto" autoComplete="off"
     onChange={event=>setDraft(event.target.value)} onFocus={()=>setNative(true)} onBlur={()=>setNative(false)}
-    onKeyDown={event=>{if(event.nativeEvent.isComposing&&event.key==="Enter")event.stopPropagation()}}/>
+    onKeyDown={event=>{if(event.nativeEvent.isComposing&&event.key==="Enter"){event.preventDefault();event.stopPropagation()}}}/>
    <button type="submit" aria-label={draft.trim()?"Send message to HudHud":"Open chat history"}>↑</button>
   </form>
  </>;
