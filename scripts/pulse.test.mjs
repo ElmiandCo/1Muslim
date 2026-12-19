@@ -65,3 +65,22 @@ test("Publishing includes an un-discarded AI preview in the same durable upload 
  assert.ok(view.includes('if(upload.error)throw Error("Image upload failed. Your draft is safe.")'));
  assert.ok(view.includes('setFile(f);setGenerated(null);setGeneratedFile(false)'));
 });
+
+import {homePulseDiscovery} from "../app/lib/pulse.ts";
+test("Home Pulse trending ranks real recent views and does not invent trends",()=>{
+ const now=Date.parse("2026-12-19T12:00:00Z");
+ const row=(id,days,views)=>({id,created_at:new Date(now-days*86400000).toISOString(),view_count:views});
+ const result=homePulseDiscovery([row("old",8,10000),row("fresh",0,10),row("older",3,20),row("unknown",0,null),row("zero",0,0),row("future",-1,1000)],now);
+ assert.equal(result.kind,"trending");assert.deepEqual(result.posts.map(p=>p.id),["fresh","older"]);
+ const fallback=homePulseDiscovery([row("old",8,100),row("unknown",1,null),row("zero",0,0)],now);
+ assert.equal(fallback.kind,"recent");assert.deepEqual(fallback.posts.map(p=>p.id),["zero","unknown","old"]);
+ assert.deepEqual(homePulseDiscovery([],now).posts,[]);
+ assert.equal(homePulseDiscovery(Array.from({length:12},(_,i)=>row(String(i),0,i+1)),now).posts.length,6);
+});
+test("Home trending uses existing permission-scoped Pulse feed and links to the actual post",()=>{
+ const home=readFileSync(new URL("../app/search/HomePulseTopics.tsx",import.meta.url),"utf8");
+ assert.ok(home.includes("/api/community-posts?pulse=1&post_type=pulse&limit=24"));
+ assert.ok(home.includes('href={"/pulse?post="+encodeURIComponent(post.id)}'));
+ assert.ok(home.includes('discovery.kind==="trending"?"Trending on PuLsE":"Recent on PuLsE"'));
+ assert.ok(home.indexOf("<HomePulseTrending/>")>home.indexOf("</nav>"));
+});
