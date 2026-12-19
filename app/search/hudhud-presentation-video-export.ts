@@ -166,6 +166,13 @@ export function hudHudExportNarrationCoverage(decoded:AudioBuffer,segments:reado
    // entirely by neighboring speech inside the wide tolerance window. Sample
    // its own scheduled interior in quarters for sections up to 1.5 seconds.
    // This is an additional coverage guard, not word-for-word verification.
+   // Overlapping interior windows catch substantial omissions in long, sustained sections.
+   // Keep sparse narration on the broader bounded timing check above.
+   if(audio.duration>1.5){
+    for(let start=0;start+.5<=audio.duration+1e-9;start+=.25){
+     if(hasSustainedAudibleSamples(audio,start,start+.5)&&!hasAudibleSamples(decoded,offset+EXPORT_NARRATION_LEAD_SECONDS+start+.1,offset+EXPORT_NARRATION_LEAD_SECONDS+start+.4))return false;
+    }
+   }
    if(audio.duration<=1.5){
     const inset=Math.min(.075,audio.duration/4),step=(audio.duration-2*inset)/4;
     let sourceVoiced=0,recordedVoiced=0;

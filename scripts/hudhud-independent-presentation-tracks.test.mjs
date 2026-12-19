@@ -374,3 +374,21 @@ test("export preserves sparse multi-burst narration across bounded recorder lead
   }
  }
 });
+
+test("export checks interior coverage of longer sustained narration without rejecting pauses or sparse speech",async()=>{
+ const {hudHudExportNarrationCoverage:coverage}=await import("../app/search/hudhud-presentation-video-export.ts");
+ const buffer=(duration,parts,rate=16000)=>{
+  const samples=new Float32Array(Math.ceil(duration*rate));
+  for(const [a,b] of parts)for(let i=Math.max(0,Math.round(a*rate));i<Math.min(samples.length,Math.round(b*rate));i++)samples[i]=.2*Math.sin(2*Math.PI*440*i/rate);
+  return {duration,sampleRate:rate,numberOfChannels:1,getChannelData:()=>samples};
+ };
+ // Deterministic synthetic signals, not real speech or device measurements.
+ for(const d of [1.51,1.75,2,2.5,3,5,8])for(const lead of [.05,.15,.25]){
+  const complete=[[0,d]],paused=[[0,d*.3],[d*.6,d]],sparse=Array.from({length:Math.floor(d/.22)},(_,i)=>[i*.22,i*.22+.04]);
+  for(const [name,parts] of [["sustained",complete],["paused",paused],["sparse",sparse]]){
+   assert.equal(coverage(buffer(d+.35,parts.map(([a,b])=>[a+lead,b+lead])),[{duration:d,audio:buffer(d,parts)}]),true,`complete ${name} ${d}/${lead}`);
+  }
+  const omitted=[[0,d/2-.35],[d/2+.35,d]];
+  assert.equal(coverage(buffer(d+.35,omitted.map(([a,b])=>[a+lead,b+lead])),[{duration:d,audio:buffer(d,complete)}]),false,`700ms interior omission ${d}/${lead}`);
+ }
+});
