@@ -46,6 +46,20 @@ create policy messenger_group_reaction_insert_visible_message on public.dm_group
  with check (exists(select 1 from public.dm_group_messages m
    where m.id=dm_group_message_reactions.message_id and m.group_id=dm_group_message_reactions.group_id));
 
+-- Correct the hosted reply policy's uncorrelated original.id=original.reply_to_id.
+-- Preserve all current sender, accepted conversation, contact and path checks.
+-- The original message lookup runs under the caller's SELECT policies, so
+-- hidden/deleted and cross-conversation targets cannot be referenced.
+alter policy dm_messages_send on public.dm_messages
+ with check (
+ sender_id=(select auth.uid()) and public.dm_is_participant(conversation_id)
+ and exists(select 1 from public.dm_conversations c where c.id=dm_messages.conversation_id and c.request_status='accepted')
+ and not exists(select 1 from public.dm_participants peer where peer.conversation_id=dm_messages.conversation_id and peer.user_id<>dm_messages.sender_id and not public.dm_can_contact(dm_messages.sender_id,peer.user_id))
+ and (attachment_path is null or attachment_path like (conversation_id::text||'/'||sender_id::text||'/%'))
+ and (reply_to_id is null or exists(select 1 from public.dm_messages original
+   where original.id=dm_messages.reply_to_id and original.conversation_id=dm_messages.conversation_id and original.deleted_at is null))
+);
+
 -- Limit new signed URL issuance for old history after permanent deletion.
 -- Preserve existing behavior for members with no cutoff and all other buckets.
 -- These predicates use the verified existing <thread UUID>/<sender UUID>/file

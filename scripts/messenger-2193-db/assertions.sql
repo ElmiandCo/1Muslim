@@ -201,4 +201,49 @@ insert into public.dm_group_message_reactions(message_id,group_id,user_id)
 reset role;
 rollback;
 
+-- Verify corrected direct reply authorization without altering shared history.
+begin;
+insert into public.dm_conversations values (:'t','accepted'),('10000000-0000-0000-0000-000000000002','accepted'),('10000000-0000-0000-0000-000000000003','pending');
+insert into public.dm_participants(conversation_id,user_id) values ('10000000-0000-0000-0000-000000000002',:'b'),('10000000-0000-0000-0000-000000000003',:'b');
+insert into public.dm_messages(id,conversation_id,sender_id,created_at,deleted_at) values
+ ('20000000-0000-0000-0000-000000000010',:'t',:'a',now(),null),
+ ('20000000-0000-0000-0000-000000000011','10000000-0000-0000-0000-000000000002',:'b',now(),null),
+ ('20000000-0000-0000-0000-000000000012',:'t',:'a',now(),now());
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'b', false);
+insert into public.dm_messages(id,conversation_id,sender_id,created_at,reply_to_id) values
+ ('20000000-0000-0000-0000-000000000013',:'t',:'b',clock_timestamp(),'20000000-0000-0000-0000-000000000010');
+do $reply$ declare target uuid; begin
+ foreach target in array array['20000000-0000-0000-0000-000000000011'::uuid,'20000000-0000-0000-0000-000000000012'::uuid,'20000000-0000-0000-0000-000000000099'::uuid] loop
+ begin
+ insert into public.dm_messages(id,conversation_id,sender_id,created_at,reply_to_id) values ('20000000-0000-0000-0000-000000000014','10000000-0000-0000-0000-000000000001',auth.uid(),clock_timestamp(),target);
+ raise exception 'invalid reply succeeded: %',target;
+ exception when insufficient_privilege then null; end;
+ end loop;
+end $reply$;
+select public.messenger_set_inbox_state('direct',:'t','delete');
+do $reply_hidden$ begin
+ begin
+ insert into public.dm_messages(id,conversation_id,sender_id,created_at,reply_to_id) values ('20000000-0000-0000-0000-000000000014','10000000-0000-0000-0000-000000000001',auth.uid(),clock_timestamp(),'20000000-0000-0000-0000-000000000010');
+ raise exception 'reply to hidden history succeeded';
+ exception when insufficient_privilege then null; end;
+end $reply_hidden$;
+select public.messenger_set_inbox_state('direct',:'t','restore');
+insert into public.dm_messages(id,conversation_id,sender_id,created_at,reply_to_id) values ('20000000-0000-0000-0000-000000000014',:'t',:'b',clock_timestamp(),'20000000-0000-0000-0000-000000000010');
+reset role;
+insert into public.fixture_contact_blocks values (:'b',:'a');
+set role authenticated;
+do $send_guard$ begin
+ begin
+ insert into public.dm_messages(id,conversation_id,sender_id,created_at) values ('20000000-0000-0000-0000-000000000015','10000000-0000-0000-0000-000000000001',auth.uid(),clock_timestamp());
+ raise exception 'blocked peer send succeeded';
+ exception when insufficient_privilege then null; end;
+ begin
+ insert into public.dm_messages(id,conversation_id,sender_id,created_at) values ('20000000-0000-0000-0000-000000000015','10000000-0000-0000-0000-000000000003',auth.uid(),clock_timestamp());
+ raise exception 'pending conversation send succeeded';
+ exception when insufficient_privilege then null; end;
+end $send_guard$;
+reset role;
+rollback;
+
 select 'Messenger synthetic PostgreSQL runtime assertions passed' as result;
