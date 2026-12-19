@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const sql=readFileSync(new URL('../supabase/migrations/20261218043300_messenger_mute_notifications.sql',import.meta.url),'utf8');
 test('only message notifications with explicit kind and matching message IDs are guarded',()=>{
- assert.match(sql,/new\.type in \('dm_message','dm_reply'\) and new\.entity_type='dm_message'/);
- assert.match(sql,/new\.type in \('dm_group_message','dm_group_reply'\) and new\.entity_type='dm_group_message'/);
+ assert.match(sql,/new\.type in \('message','dm_message','dm_reply'\) and new\.entity_type='dm_message'/);
+ assert.match(sql,/new\.type in \('message','dm_group_message','dm_group_reply'\) and new\.entity_type='dm_group_message'/);
  assert.match(sql,/s\.thread_kind='direct' and s\.thread_id=m\.conversation_id/);
  assert.match(sql,/s\.thread_kind='group' and s\.thread_id=m\.group_id/);
  assert.equal((sql.match(/m\.id=new\.entity_id and s\.user_id=new\.recipient_id and s\.muted/g)||[]).length,2);

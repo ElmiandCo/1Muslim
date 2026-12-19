@@ -5,7 +5,7 @@ create function public.messenger_skip_muted_notification()
 returns trigger language plpgsql security definer set search_path='' as $$
 begin
   -- Current documented direct-message producer uses a message UUID, not a thread UUID.
-  if new.type in ('dm_message','dm_reply') and new.entity_type='dm_message' then
+  if new.type in ('message','dm_message','dm_reply') and new.entity_type='dm_message' then
     if exists(
       select 1 from public.dm_messages m
       join public.messenger_inbox_state s
@@ -13,7 +13,7 @@ begin
       where m.id=new.entity_id and s.user_id=new.recipient_id and s.muted
     ) then return null; end if;
   -- Explicit group-message contract; no assumption about generic 'message' alerts.
-  elsif new.type in ('dm_group_message','dm_group_reply') and new.entity_type='dm_group_message' then
+  elsif new.type in ('message','dm_group_message','dm_group_reply') and new.entity_type='dm_group_message' then
     if exists(
       select 1 from public.dm_group_messages m
       join public.messenger_inbox_state s

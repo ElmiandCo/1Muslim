@@ -60,9 +60,9 @@ create policy messenger_own_attachment_history_cutoff on storage.objects
 create policy messenger_notification_visible_message on public.notifications
  as restrictive for select to authenticated
  using (case
-   when type in ('dm_message','dm_reply') and entity_type='dm_message' then
+   when type in ('message','dm_message','dm_reply') and entity_type='dm_message' then
      exists(select 1 from public.dm_messages m where m.id=notifications.entity_id)
-   when type in ('dm_group_message','dm_group_reply') and entity_type='dm_group_message' then
+   when type in ('message','dm_group_message','dm_group_reply') and entity_type='dm_group_message' then
      exists(select 1 from public.dm_group_messages m where m.id=notifications.entity_id)
    else true end);
 commit;

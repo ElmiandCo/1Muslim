@@ -15,7 +15,7 @@ create table public.dm_group_members(group_id uuid,user_id uuid,joined_at timest
 create table public.dm_messages(id uuid primary key,conversation_id uuid,sender_id uuid,created_at timestamptz,attachment_path text);
 create table public.dm_group_messages(id uuid primary key,group_id uuid,sender_id uuid,created_at timestamptz,attachment_url text);
 create table public.dm_group_message_reactions(message_id uuid,group_id uuid);
-create table public.notifications(id bigint generated always as identity primary key,recipient_id uuid,type text,entity_type text,entity_id uuid);
+create table public.notifications(id bigint generated always as identity primary key,recipient_id uuid,type text check (type in ('follow','like','reaction','comment','comment_reaction','message','mention','lesson','xp','system','live_started')),entity_type text,entity_id uuid);
 create table storage.objects(bucket_id text,name text);
 grant select on public.dm_participants,public.dm_group_members,public.dm_messages,public.dm_group_messages,public.dm_group_message_reactions,storage.objects to authenticated;
 grant select on public.notifications to authenticated;
@@ -39,7 +39,7 @@ insert into public.dm_group_messages values ('30000000-0000-0000-0000-0000000000
 insert into public.dm_group_message_reactions values ('30000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
 insert into storage.objects values ('dm-attachments','10000000-0000-0000-0000-000000000001/old-direct'),('dm-group-attachments','10000000-0000-0000-0000-000000000001/old-group'),('unrelated','untouched');
 insert into public.notifications(recipient_id,type,entity_type,entity_id) values
- ('00000000-0000-0000-0000-000000000001','dm_message','dm_message','20000000-0000-0000-0000-000000000001'),
- ('00000000-0000-0000-0000-000000000002','dm_message','dm_message','20000000-0000-0000-0000-000000000001'),
- ('00000000-0000-0000-0000-000000000001','dm_group_message','dm_group_message','30000000-0000-0000-0000-000000000001'),
- ('00000000-0000-0000-0000-000000000002','dm_group_message','dm_group_message','30000000-0000-0000-0000-000000000001');
+ ('00000000-0000-0000-0000-000000000001','message','dm_message','20000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-000000000002','message','dm_message','20000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-000000000001','message','dm_group_message','30000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-000000000002','message','dm_group_message','30000000-0000-0000-0000-000000000001');
