@@ -81,7 +81,7 @@ for(const [engine,options,label] of [[chromium,{viewport:{width:1100,height:800}
   await filters(page).getByRole('button',{name:'All',exact:true}).click();
   await row(page,b.label).locator('button.mmRow').click();
   const conversation=page.locator('main.omNativeConversation');
-  await show(conversation.getByText(directBody,{exact:true}));
+  await show(conversation.locator('.omMessagesFeed .omMessageBubble').getByText(directBody,{exact:true}));
   const trigger=conversation.getByRole('button',{name:'Conversation options',exact:true});
   await trigger.click();
   const menu=page.getByRole('group',{name:'Conversation options',exact:true});await show(menu);
@@ -109,17 +109,17 @@ for(const [engine,options,label] of [[chromium,{viewport:{width:1100,height:800}
   assert.deepEqual(await request('/rest/v1/dm_messages?conversation_id=eq.'+thread,a.session.access_token),[]);
   await peer.goto(site+'/messages',{waitUntil:'domcontentloaded'});await show(row(peer,a.label));
   await row(peer,a.label).locator('button.mmRow').click();
-  await show(peer.locator('main.omNativeConversation').getByText(directBody,{exact:true}));
+  await show(peer.locator('main.omNativeConversation .omMessagesFeed .omMessageBubble').getByText(directBody,{exact:true}));
   await recovery(page,b.label).getByRole('button',{name:'Restore',exact:true}).click();await hide(recovery(page,b.label));
   await filters(page).getByRole('button',{name:'All',exact:true}).click();
   await show(row(page,b.label));
   await row(page,b.label).locator('button.mmRow').click();
-  await show(conversation.getByText(directBody,{exact:true}));
+  await show(conversation.locator('.omMessagesFeed .omMessageBubble').getByText(directBody,{exact:true}));
   await page.goto(site+'/messages',{waitUntil:'domcontentloaded'});
   await show(row(page,groupName));
   await row(page,groupName).locator('button.mmRow').click();
   await page.waitForURL(site+'/messages/groups?group='+group,{timeout:30000});
-  await show(page.getByText(groupBody,{exact:true}));
+  await show(page.getByRole('log',{name:'Group messages',exact:true}).getByText(groupBody,{exact:true}));
   await page.goto(site+'/messages',{waitUntil:'domcontentloaded'});
   await show(row(page,groupName));await action(page,groupName,'Delete');await hide(row(page,groupName));
   await filters(page).getByRole('button',{name:'Deleted',exact:true}).click();
@@ -130,7 +130,7 @@ for(const [engine,options,label] of [[chromium,{viewport:{width:1100,height:800}
   assert.deepEqual(await request('/rest/v1/dm_group_messages?group_id=eq.'+group,a.session.access_token),[]);
   assert.equal((await request('/rest/v1/dm_group_messages?group_id=eq.'+group,b.session.access_token)).length,1);
   await peer.goto(site+'/messages/groups?group='+group,{waitUntil:'domcontentloaded'});
-  await show(peer.getByText(groupBody,{exact:true}));
+  await show(peer.getByRole('log',{name:'Group messages',exact:true}).getByText(groupBody,{exact:true}));
   await ac.close();await bc.close();
   console.log('PASS '+label+': real routes, local Auth, filters, portal, pin/mute/unread persistence, direct recovery, group permanent cutoff and peer isolation');
  }finally{await browser.close()}
