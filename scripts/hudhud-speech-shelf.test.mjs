@@ -120,3 +120,25 @@ test("message tools are opt-in, keyboard dismissible and preserve the existing d
  assert.match(composer,/onClick=\{onMicrophone\}/);
  assert.match(composer,/type="button" className="shcMessengerIcon" aria-label="Attach an image"/);
 });
+
+test("light keyboard reuses Home command routing and preserves the native input and speech shelf",()=>{
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ const keyboard=read("app/search/HudHudLightKeyboard.tsx");
+ const css=read("app/search/hudhud-light-keyboard.css");
+ assert.match(card,/<HudHudLightKeyboard idle=\{canCanvasMic/);
+ assert.match(card,/<HudHudLightKeyboard[^\n]+onSend=\{text=>\(onMessengerSend\?\?onIdlePhotoQuery\)\?\.\(text\)\}/);
+ assert.match(card,/<HudHudSpeechShelf/);
+ assert.match(keyboard,/const \[draft,setDraft\]=useState\(""\)/);
+ assert.match(keyboard,/onFocus=\{\(\)=>setNative\(true\)\}/);
+ assert.match(keyboard,/onBlur=\{\(\)=>setNative\(false\)\}/);
+ assert.match(keyboard,/inert=\{!visible\}/);
+ assert.match(keyboard,/onSend\(draft\.trim\(\)\)/);
+ assert.match(keyboard,/setDraft\(old=>\(old\+value\)\.slice\(0,LIMIT\)\)/);
+ assert.match(keyboard,/Array\.from\(old\)\.slice\(0,-1\)\.join\(""\)/);
+ assert.match(css,/hhLightScan 320ms ease-out 3/);
+ assert.match(css,/hhLightBuild 960ms/);
+ assert.match(css,/hhLightScan 240ms ease-in reverse/);
+ assert.match(css,/prefers-reduced-motion:reduce/);
+ assert.match(css,/\.shcSpeechShelf:not\(\[data-mode=hidden\]\)/);
+ assert.doesNotMatch(keyboard,/fetch\(|localStorage|sessionStorage/);
+});
