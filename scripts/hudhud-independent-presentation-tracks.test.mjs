@@ -356,3 +356,21 @@ test("export rejects omitted short and medium sustained sections between or besi
  }
  for(const d of [.3,.75,1.25])assert.equal(coverage(buffer(d+.3,[[.15,.2]]),[{duration:d,audio:buffer(d,[[0,.05]])}]),true,`sparse ${d}`);
 });
+
+test("export preserves sparse multi-burst narration across bounded recorder lead",async()=>{
+ const {hudHudExportNarrationCoverage:coverage}=await import("../app/search/hudhud-presentation-video-export.ts");
+ const buffer=(duration,parts,rate=48000)=>{
+  const samples=new Float32Array(Math.round(duration*rate));
+  for(const [a,b] of parts)for(let i=Math.round(a*rate);i<Math.min(samples.length,Math.round(b*rate));i++)samples[i]=.1*Math.sin(2*Math.PI*440*i/rate);
+  return {duration,sampleRate:rate,numberOfChannels:1,getChannelData:()=>samples};
+ };
+ // Exact post-merge review reproduction, plus different durations and positions.
+ for(const [d,parts] of [[.51,[[.245,.255],[.335,.345],[.425,.435]]],[.45,[[.11,.12],[.20,.21],[.29,.30]]],[.75,[[.23,.24],[.39,.40],[.55,.56]]],[1.25,[[.30,.31],[.58,.59],[.90,.91]]]]){
+  const source={duration:d,audio:buffer(d,parts)};
+  for(const lead of [.05,.15,.25]){
+   const shifted=parts.map(([a,b])=>[a+lead,b+lead]);
+   assert.equal(coverage(buffer(d+.4,shifted,44100),[source]),true,`sparse complete ${d}/${lead}`);
+   assert.equal(coverage(buffer(d+.4,[]),[source]),false,`sparse silent ${d}/${lead}`);
+  }
+ }
+});
