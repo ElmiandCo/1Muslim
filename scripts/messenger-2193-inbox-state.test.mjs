@@ -18,3 +18,10 @@ test('server clock, nonextending retry, irreversible cutoff and no shared delete
  assert.match(sql,/greatest\(s\.history_hidden_before,s\.deleted_at\)/);
  assert.doesNotMatch(sql,/delete\s+from\s+public\.dm_/i);
 });
+
+test('deletion pause is database-owner controlled and fails closed',()=>{
+ assert.match(sql,/create table public\.messenger_deletion_control/);
+ assert.match(sql,/revoke all on public\.messenger_deletion_control from public,anon,authenticated,service_role/);
+ assert.match(sql,/\(select frozen from public\.messenger_deletion_control where singleton\),true\)/);
+ assert.doesNotMatch(sql,/current_setting\('messenger\.freeze_deletion'/);
+});

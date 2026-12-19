@@ -27,6 +27,11 @@ async function user(label) {
   assert.equal(session.user.id,made.id);return {id:made.id,token:session.access_token};
 }
 const a=await user('member-a'),b=await user('member-b'),c=await user('nonmember');
+// Public JWTs and service-role REST cannot change the owner-only control.
+for(const token of [a.token,c.token,service]){
+  denied(await request('/rest/v1/messenger_deletion_control?singleton=eq.true',token,'PATCH',{frozen:false}),'control update denied');
+  denied(await request('/rest/v1/messenger_deletion_control?select=frozen',token),'control read denied');
+}
 const thread=randomUUID();
 async function insert(table,body){return pass(await request('/rest/v1/'+table,service,'POST',body,{Prefer:'return=minimal'}),'seed '+table)}
 await insert('dm_participants',[a,b].map(x=>({conversation_id:thread,user_id:x.id})));

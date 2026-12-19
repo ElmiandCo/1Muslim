@@ -257,12 +257,19 @@ set role authenticated;
 select set_config('request.jwt.claim.sub', :'b', false);
 select public.messenger_set_inbox_state('direct',:'t','delete');
 reset role;
-alter function public.messenger_set_inbox_state(text,uuid,text)
- set messenger.freeze_deletion='on';
+update public.messenger_deletion_control set frozen=true where singleton;
 set role authenticated;
 select set_config('request.jwt.claim.sub', :'a', false);
--- A caller cannot override the function-local configuration.
-select set_config('messenger.freeze_deletion','off',true);
+-- A caller cannot modify the control row through direct table privileges.
+select public.fixture_assert(not has_table_privilege('authenticated','public.messenger_deletion_control','UPDATE'),'authenticated cannot update pause');
+select public.fixture_assert(not has_table_privilege('anon','public.messenger_deletion_control','SELECT'),'anonymous cannot read pause');
+select public.fixture_assert(not has_table_privilege('service_role','public.messenger_deletion_control','UPDATE'),'service role cannot update pause');
+do $control$ begin
+ begin
+  update public.messenger_deletion_control set frozen=false where singleton;
+  raise exception 'authenticated changed deletion control';
+ exception when insufficient_privilege then null; end;
+end $control$;
 do $freeze$ declare action text; begin
  foreach action in array array['delete','delete_forever'] loop
   begin
@@ -280,8 +287,17 @@ select public.fixture_assert((select recover_until is not null from public.messe
 select public.messenger_set_inbox_state('direct',:'t','restore');
 select public.fixture_assert((select count(*)=2 from public.dm_messages),'B can restore during emergency pause');
 reset role;
-alter function public.messenger_set_inbox_state(text,uuid,text)
- set messenger.freeze_deletion='off';
+-- Missing control must deny destructive calls, too.
+delete from public.messenger_deletion_control where singleton;
+set role authenticated;
+do $missing$ begin
+ begin
+  perform public.messenger_set_inbox_state('direct','10000000-0000-0000-0000-000000000001','delete');
+  raise exception 'missing control row allowed deletion';
+ exception when sqlstate '55000' then null; end;
+end $missing$;
+reset role;
+insert into public.messenger_deletion_control(singleton,frozen) values(true,false);
 set role authenticated;
 select public.messenger_set_inbox_state('direct',:'t','delete');
 select public.fixture_assert((select recover_until is not null from public.messenger_my_inbox_state() where thread_kind='direct'),'deletion resumes after operator unfreezes');

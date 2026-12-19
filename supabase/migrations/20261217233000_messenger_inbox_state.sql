@@ -21,6 +21,15 @@ create table public.messenger_inbox_state (
 );
 alter table public.messenger_inbox_state enable row level security;
 revoke all on public.messenger_inbox_state from public,anon,authenticated;
+-- Operator-only singleton; avoids custom GUCs prohibited by managed Supabase.
+-- Default grants on public tables vary by environment; explicitly revoke them.
+create table public.messenger_deletion_control (
+ singleton boolean primary key default true check (singleton),
+ frozen boolean not null default false
+);
+insert into public.messenger_deletion_control(singleton,frozen) values(true,false);
+alter table public.messenger_deletion_control enable row level security;
+revoke all on public.messenger_deletion_control from public,anon,authenticated,service_role;
 -- The only client interfaces are the two explicitly granted RPCs.
 -- Do not grant direct updates: clients must not choose their user or timestamps.
 create function public.messenger_my_inbox_state()
@@ -38,7 +47,7 @@ revoke all on function public.messenger_my_inbox_state() from public,anon,authen
 grant execute on function public.messenger_my_inbox_state() to authenticated;
 
 create function public.messenger_set_inbox_state(p_kind text,p_thread uuid,p_action text)
-returns void language plpgsql security definer set search_path='' set messenger.freeze_deletion='off' as $$
+returns void language plpgsql security definer set search_path='' as $$
 declare
  me uuid:=auth.uid();
  t timestamptz;
@@ -47,10 +56,10 @@ begin
  if me is null or p_thread is null or p_kind is null or p_kind not in ('direct','group')
   or p_action is null or p_action not in ('pin','unpin','mute','unmute','mark_unread','mark_read','delete','restore','delete_forever')
  then raise exception 'Invalid inbox action' using errcode='22023'; end if;
- -- Operator-only emergency pause: a function-local setting overrides any
- -- session setting supplied by the caller. Keep reads and Restore available;
- -- do not turn off history enforcement or remove existing recovery state.
- if p_action in ('delete','delete_forever') and current_setting('messenger.freeze_deletion',true)='on' then
+ -- Operator-only emergency pause. Missing control row fails closed for
+ -- destructive actions; reads and Restore do not depend on it.
+ if p_action in ('delete','delete_forever') and coalesce(
+   (select frozen from public.messenger_deletion_control where singleton),true) then
   raise exception 'Conversation deletion temporarily unavailable' using errcode='55000';
  end if;
  -- Lock the real membership row before writing; the conditional FKs also enforce it.
