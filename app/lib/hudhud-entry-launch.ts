@@ -11,6 +11,7 @@ export const ENTRY_TOPICS=[
  {id:"commercial",label:"One Muslim",icon:"",description:"Replay the One Muslim commercial."}
 ] as const;
 export type EntryTopic=typeof ENTRY_TOPICS[number]["id"];
+export const ENTRY_ORBIT_TOPICS=[ENTRY_TOPICS[0],ENTRY_TOPICS[1],ENTRY_TOPICS[3],ENTRY_TOPICS[4],ENTRY_TOPICS[5],ENTRY_TOPICS[6]] as const;
 export type EntryRoute="/quran-library"|"/widget-tools/prayer"|"/deepwatch"|"/messages";
 export const ENTRY_KAABA_QUERY="Tell me about the Kaaba in Makkah and its significance.";
 export const ENTRY_KAABA_PHOTO={
@@ -28,7 +29,7 @@ export function entryRoute(id:EntryTopic):EntryRoute|null{
  return item&&"href" in item?item.href:null;
 }
 export function entryTopicStep(index:number,steps:number){
- return ((index+steps)%ENTRY_TOPICS.length+ENTRY_TOPICS.length)%ENTRY_TOPICS.length;
+ return ((index+steps)%ENTRY_ORBIT_TOPICS.length+ENTRY_ORBIT_TOPICS.length)%ENTRY_ORBIT_TOPICS.length;
 }
 export function qiblaAngularError(angle:number){
  return Math.abs(((angle+180)%360+360)%360-180);
@@ -40,18 +41,18 @@ export function qiblaDockScale(live:boolean,error:number){
  return live?1+.75*Math.max(0,1-error/30):1;
 }
 
-/** A ten-position ring with a slightly wider Kaaba capture zone. The
+/** A six-position ring with a slightly wider Kaaba capture zone. The
  * direction sensor is independent of menu rotation; no artificial alignment. */
-export const ENTRY_ORBIT_STEP=360/ENTRY_TOPICS.length;
+export const ENTRY_ORBIT_STEP=360/ENTRY_ORBIT_TOPICS.length;
 export function entryOrbitDelta(previous:number,next:number){return ((next-previous+540)%360)-180}
 export function entrySpinStep(start:number,previous:number,rotation:number){
  let steps=previous;
- for(let count=0;count<ENTRY_TOPICS.length*2;count++){
+ for(let count=0;count<ENTRY_ORBIT_TOPICS.length*2;count++){
   const remainder=rotation-steps*ENTRY_ORBIT_STEP;
   const sign=Math.sign(remainder);
   if(!sign)break;
-  const current=ENTRY_TOPICS[entryTopicStep(start,-steps)].id;
-  const target=ENTRY_TOPICS[entryTopicStep(start,-steps-sign)].id;
+  const current=ENTRY_ORBIT_TOPICS[entryTopicStep(start,-steps)].id;
+  const target=ENTRY_ORBIT_TOPICS[entryTopicStep(start,-steps-sign)].id;
   const threshold=ENTRY_ORBIT_STEP*(target==="kaaba"?.39:current==="kaaba"?.63:.54);
   if(Math.abs(remainder)<threshold)break;
   const next=steps+sign;
@@ -66,7 +67,7 @@ export function entrySpinStep(start:number,previous:number,rotation:number){
 export function entryOrbitPoint(index:number,active:number,_selected:EntryTopic,offset=0){
  const degrees=(index-active)*ENTRY_ORBIT_STEP+offset;
  const a=(degrees-90)*Math.PI/180;
- const kaaba=ENTRY_TOPICS[index]?.id==="kaaba";
+ const kaaba=ENTRY_ORBIT_TOPICS[index]?.id==="kaaba";
  const base=kaaba?43:38;
  const proximity=(1+Math.cos(Math.PI*Math.min(1,qiblaAngularError(degrees)/ENTRY_ORBIT_STEP)))/2;
  const radius=base-4*proximity;

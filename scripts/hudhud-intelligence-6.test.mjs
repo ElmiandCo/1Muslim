@@ -287,3 +287,81 @@ test("self-identity paraphrases and local appearance requests stay in the shared
  }
  for(const q of ["Hi","Hello HudHud","Hey HudHud, are you still there?","Assalamu alaikum","How are you?","Thank you"])assert.ok(hudHudQuickGreeting(q),q);
 });
+
+test("maintenance guest identity uses existing first-party recognition before any model request",()=>{
+ const route=readFileSync(new URL("../app/api/discover/ask/guest-maintenance.ts",import.meta.url),"utf8");
+ const reserve=route.indexOf("const reservation=await reserveMaintenancePresentation(req)");
+ const denied=route.indexOf('if(reservation.decision!=="allowed")');
+ const local=route.indexOf("const local=hudHudQuickGreeting(message)");
+ const provider=route.indexOf('fetch("https://api.openai.com/v1/chat/completions"');
+ assert.ok(reserve>=0&&reserve<denied&&denied<local&&local<provider);
+ const end=route.indexOf("const selected=selectHudHudPresentation(message)",local);
+ assert.ok(end>local&&end<provider);
+ const dispatch=new Function("message","hudHudQuickGreeting","reply","details",route.slice(local,end));
+ const details={maintenanceRemaining:9,images:[],matches:[],signedIn:false};
+ for(const [question,expected] of [["I wanna know about you",true],["Who are you?",true],["What can you do?",true],["Hey HudHud, tell me who you are",true],["show me what you look like",true],["hello",true],["thanks",true],["Tell me about cats",false],["Who are you and tell me about cats",false],["show me Iron Man",false],["Read Quran 1:1",false],["What can you do about my account?",false]]){
+  const response=dispatch(question,hudHudQuickGreeting,value=>value,details);
+  assert.equal(Boolean(response),expected,question);
+  if(!response)continue;
+  assert.equal(response.maintenanceRemaining,9);
+  assert.equal(response.signedIn,false);
+  assert.deepEqual(response.images,[]);
+  assert.deepEqual(response.presentation,{kind:"text"});
+  if(hudHudQuickGreeting(question).startsWith("I’m HudHud,")){
+   assert.match(response.reply,/1Muslim\.Live/);
+   assert.match(response.reply,/orb is my on-screen identity/);
+   assert.match(response.reply,/new image retrieval are temporarily unavailable/);
+  }
+ }
+});
+
+test("mounted Home local identity reflects maintenance without changing ordinary conversation",()=>{
+ const identity=["I wanna know about you","Who are you?","What can you do?","Show me what you look like","Hey HudHud, tell me who you are","What does your orb look like?"];
+ const ordinary=["Tell me about cats","Show me Iron Man","Who are you and tell me about cats","What can you do about my account?"];
+ const greetings=["Hi","Assalamu alaikum","Thank you","Are you there?"];
+ const originalWindow=Object.getOwnPropertyDescriptor(globalThis,"window");
+ const previousMode=process.env.NEXT_PUBLIC_HUDHUD_GUEST_MAINTENANCE;
+ try{
+  Object.defineProperty(globalThis,"window",{value:{},configurable:true});
+  for(const mode of [undefined,"on","off"]){
+   if(mode===undefined)delete process.env.NEXT_PUBLIC_HUDHUD_GUEST_MAINTENANCE;
+   else process.env.NEXT_PUBLIC_HUDHUD_GUEST_MAINTENANCE=mode;
+   for(const q of identity){
+    const result=hudHudQuickGreeting(q)||"";
+    assert.match(result,/1Muslim\.Live/,q);
+    if(mode!=="off"){
+     assert.match(result,/orb is my on-screen identity/,q);
+     assert.match(result,/Account features and new image retrieval are temporarily unavailable/,q);
+     assert.doesNotMatch(result,/DeepWatch|shopping/,q);
+    }else assert.doesNotMatch(result,/temporarily unavailable/,q);
+   }
+   for(const q of ordinary)assert.equal(hudHudQuickGreeting(q),null,q);
+   for(const q of greetings)assert.equal(hudHudQuickGreeting(q),hudHudQuickGreeting(q,false),q);
+  }
+ }finally{
+  if(originalWindow)Object.defineProperty(globalThis,"window",originalWindow);
+  else delete globalThis.window;
+  if(previousMode===undefined)delete process.env.NEXT_PUBLIC_HUDHUD_GUEST_MAINTENANCE;
+  else process.env.NEXT_PUBLIC_HUDHUD_GUEST_MAINTENANCE=previousMode;
+ }
+ for(const path of ["SearchGuestHudHudHome.tsx","SearchMemberHome.tsx"]){
+  const source=readFileSync(new URL("../app/search/"+path,import.meta.url),"utf8");
+  assert.match(source,/const greeting=hudHudQuickGreeting\((?:q|question)\);\s*if\(greeting\)\{/);
+ }
+});
+
+// Exact first-party appearance and compound identity questions never enter the public photo lane.
+test("local orb, photograph and combined identity paraphrases bypass external photo search",async()=>{
+ const {hudHudLivePhotoSubject}=await import("../app/lib/hudhud-live-photo-intent.mjs");
+ for(const q of ["Show me your orb","Show me your own orb please","Show me a photograph of yourself","Show me photographs of you","Who are you and what can you do?","Who are you and what can you do for me?","Show me HudHud's orb"]){
+  for(const maintenance of [false,true])assert.match(hudHudQuickGreeting(q,maintenance)||"",/HudHud, the AI assistant on 1Muslim\.Live/,q);
+  assert.equal(hudHudConversationNeedsNoWebPhotos(q),true,q);
+  assert.equal(hudHudLivePhotoSubject(q),null,q);
+  const plan=hudHudVoiceSettledPlan(q);assert.equal(plan.kind,"chat",q);assert.equal(plan.topic,"",q);
+ }
+ for(const [q,subject] of [["Show me cats","cats"],["Show me a photograph of a cat","cat"],["Who are you and show me dogs",null],["Show me an orb in space","orb in space"],["Show me your orb and a cat",null],["What can you do about my account?",null]]){
+  assert.equal(hudHudQuickGreeting(q,false),null,q);
+  assert.equal(hudHudConversationNeedsNoWebPhotos(q),false,q);
+  assert.equal(hudHudLivePhotoSubject(q),subject,q);
+ }
+});

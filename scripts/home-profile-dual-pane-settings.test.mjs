@@ -11,15 +11,18 @@ test("Home avatar, Settings and voice share the local profile path",()=>{
  assert.match(home,/onFocus=\{\(\)=>\{setProfileSlideOpen\(false\);setFocused\(true\)/);
  assert.match(home,/1muslim:profile-saved/);
 });
-test("Profile overview and settings are two separate Home panes with real data",()=>{
+test("Profile overview and posts are stacked above the normal Home search with real data",()=>{
  const slide=read("app/search/HudHudProfileSlide.tsx"),css=read("app/search/hudhud-profile-slide.css"),home=read("app/search/SearchMemberHome.tsx");
  assert.match(slide,/hhProfilePane hhProfileOverview/);
  assert.match(slide,/hhProfilePane hhProfileSettings/);
- assert.doesNotMatch(slide,/Recent posts|limit\(3\)|select\("id,body,created_at"\)/);
+ assert.doesNotMatch(slide,/limit\(3\)|select\("id,body,created_at"\)/);
  for(const field of ["followers","following","posts","videos","articles"])assert.match(slide,new RegExp("counts\\."+field));
  assert.match(home,/xp_total,city,state,country/);
  assert.match(slide,/<ProfileNextPrayer initialLocation=\{\{city,state,country\}\}/);
- assert.match(css,/grid-template-rows:minmax\(0,1fr\) minmax\(0,1fr\)/);
+ assert.match(css,/grid-template-rows:auto auto/);
+ assert.ok(home.indexOf("{profileSlideOpen&&member&&<HudHudProfileSlide")<home.indexOf('<section className="smhWelcome"'));
+ assert.ok(home.indexOf('<section className="smhWelcome"')<home.indexOf("<SearchHudHudCardStack line="));
+ assert.doesNotMatch(home,/profileSlideOpen&&member\?<HudHudProfileSlide/);
  assert.match(css,/@media\(orientation:landscape\)/);
  assert.match(css,/prefers-reduced-motion/);
 });
@@ -37,7 +40,8 @@ test("All eight settings use the existing editor and return to Home on back",()=
 test("Your World replaces the promotional strip without removing existing settings",()=>{
  const slide=read("app/search/HudHudProfileSlide.tsx"),world=read("app/search/HudHudProfileWorld.tsx"),css=read("app/search/hudhud-profile-slide.css");
  assert.match(slide,/HudHudProfileWorld key=\{memberId\}/);
- assert.doesNotMatch(slide,/hhProfileAsk|Recent posts/);
+ assert.doesNotMatch(slide,/hhProfileAsk/);
+ assert.ok(world.indexOf('aria-label="Your Pulse"')<world.indexOf('className="hhWorldSection"'));assert.doesNotMatch(world,/className="hhWorldDisclosure"/);
  assert.match(slide,/className="hhProfileSettingsDisclosure"/);
  assert.match(slide,/openSettings\("profile"\)/);
  assert.match(slide,/profileSettingsTiles\.map/);
@@ -65,6 +69,35 @@ test("My Posts previews only authenticated owner's real posts and authorized thu
  assert.doesNotMatch(world,/3 unread|2 new alerts|128 likes|continue watching at/);
 });
 
+test("Compact Your Pulse uses square thumbnails and typed destinations",()=>{
+ const world=read("app/search/HudHudProfileWorld.tsx"),css=read("app/search/hudhud-profile-slide.css"),home=read("app/search/SearchMemberHome.tsx");
+ assert.match(world,/post\.post_type==="pulse"/);
+ assert.match(world,/isPulse\?"\/pulse\?post=":"\/posts\//);
+ assert.match(world,/pulse_title,pulse_tags/);
+ assert.match(world,/pulseGradient\(/);
+ assert.match(world,/View all/);
+ assert.match(css,/\.hhMyPost\{[^}]*grid-template-columns:clamp\(100px,28%,164px\)/);
+ assert.match(css,/\.hhMyPostArt\{[^}]*aspect-ratio:1/);
+ assert.match(home,/composerOpen&&createdImage&&<div className="smhCompanionComposer">/);
+});
+
+test("Your Pulse rotates real posts and clearly labeled discovery cards, with accessible expansion and privacy guards",()=>{
+ const world=read("app/search/HudHudProfileWorld.tsx");
+ assert.match(world,/from\("profile_follows"\)\.select\("following_id"\)\.eq\("follower_id",memberId\)/);
+ assert.match(world,/\.in\("user_id",ids\)/);
+ assert.match(world,/community:true/);
+ assert.match(world,/post\.community\?undefined:urls\.get/);
+ assert.match(world,/Math\.min\(3,count\)/);
+ assert.match(world,/prefers-reduced-motion: reduce/);
+ assert.match(world,/paused\|\|interacting\|\|pulseOpen/);
+ assert.match(world,/aria-expanded=\{open\}/);
+ assert.match(world,/hhPulseCompact\{grid-template-columns:46px/);
+ assert.match(world,/post_likes/);
+ assert.match(world,/ummah_post_comments/);
+ assert.doesNotMatch(world,/localStorage\.getItem/);
+ for(const route of ["/messages","/deepwatch","/stories","/search?q="])assert.ok(world.includes(route));
+});
+
 import {homeProfileDestination,privateUtilityPath} from "../app/lib/home-profile-navigation.ts";
 test("private destinations suppress both global chrome surfaces and restore the Home profile",()=>{
  assert.equal(privateUtilityPath("/messages"),true);assert.equal(privateUtilityPath("/messages/new"),true);assert.equal(privateUtilityPath("/notifications"),true);assert.equal(privateUtilityPath("/messages-other"),false);
@@ -75,13 +108,13 @@ test("private destinations suppress both global chrome surfaces and restore the 
 });
 test("profile shop and games reuse real launchers, Regions uses the existing atlas",()=>{
  const world=read("app/search/HudHudProfileWorld.tsx"),home=read("app/search/SearchMemberHome.tsx");
- assert.ok(world.includes('href:"/shop"'));assert.ok(home.includes('entryLaunch.open("shop")'));assert.ok(home.includes('runQuestion("open games","hudhud")'));assert.ok(world.includes("/profile?section=muslimeen&filter=regions"));
+ assert.ok(world.includes('href:"/shop"'));assert.ok(home.includes('runQuestion("open games","hudhud")'));assert.ok(world.includes("/profile?section=muslimeen&filter=regions"));
 });
 test("My Posts deletion has a separate accessible X and confirmed owner-only deletion, then collapse",()=>{
  const world=read("app/search/HudHudProfileWorld.tsx"),css=read("app/search/hudhud-profile-slide.css");
  assert.ok(world.includes('className="hhMyPostRemove"'));assert.ok(world.includes('role="alertdialog"'));assert.ok(world.includes(">No</button>"));assert.ok(world.includes('"Yes"'));
  assert.ok(world.includes("user?.id!==memberId"));assert.ok(world.includes('method:"DELETE"'));assert.ok(world.includes('result?.ok!==true'));assert.ok(world.includes('setRemoving(target.id)'));assert.ok(world.includes('posts:old.posts.filter'));
- assert.ok(css.includes("data-removing=true"));assert.ok(css.includes("flex-basis:0"));assert.ok(css.includes("prefers-reduced-motion"));
+ assert.ok(css.includes("data-removing=true"));assert.ok(css.includes("transform:scale(.96)"));assert.ok(world.includes("!post.community"));assert.ok(world.includes("ask.community"));assert.ok(world.includes('target.origin==="feed"'));assert.ok(css.includes("prefers-reduced-motion"));
 });
 
 test("1Shop is a real route reusing the verified retailer product flow",()=>{const page=read("app/shop/page.tsx"),shop=read("app/search/HudHudShopHome.tsx"),css=read("app/shop/shop.css");assert.match(page,/<HudHudShopHome standalone/);assert.match(page,/speakerOn=\{false\}/);assert.match(shop,/hudHudShoppingIntent\("shop for "\+search\.trim\(\)\)/);assert.match(shop,/<HudHudShopHero/);assert.match(shop,/useHudHudShopResults/);assert.match(css,/oneShopHero/);assert.doesNotMatch(page,/checkout|add to cart/i)});

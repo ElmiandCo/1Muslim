@@ -4,13 +4,14 @@ import {createPortal} from "react-dom";
 import HomeEntryTopicWallpaper from "./HomeEntryTopicWallpaper";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
 import {HOME_ENTRY_EXIT_MS,HOME_ENTRY_REVEALED,HOME_ENTRY_PROGRESS,HOME_ENTRY_PRIME,HOME_ENTRY_CANCEL,homeEntryAllowed,offerHomeEntryNarration,requestHomeEntryNarration} from "./hudhud-entry";
-import HomeEntryCommercial,{type EntryCommercialHandle} from "./HomeEntryCommercial";
+import HomeEntryPromoDock from "./HomeEntryPromoDock";
 import HudHudNanoOrb from "../components/HudHudNanoOrb";
 import HomeEntryOrbitMenu from "./HomeEntryOrbitMenu";
 import {ENTRY_TOPICS,entryRoute,type EntryTopic,type EntryRoute} from "../lib/hudhud-entry-launch";
 import {EntryCelestialDial,useEntryDirection} from "./HomeEntryCelestial";
 import "./hudhud-entry.css";
 import "./hudhud-entry-commercial.css";
+import "./hudhud-entry-promo-dock.css";
 
 const EntryReady=createContext(true);
 export const useHomeEntryReady=()=>useContext(EntryReady);
@@ -66,7 +67,7 @@ function entrySound(){
 export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,onSignOut,onOpenFeature,onOpenPlans,bypassIntro=false}:{
  children:ReactNode;onSignUp:()=>void;onSignIn:()=>void;onSignOut?:()=>void|Promise<void>;onReveal?:()=>void;onOpenFeature?:(href:EntryRoute)=>void;onOpenPlans?:()=>void;bypassIntro?:boolean;
 }){
- const [open,setOpen]=useState(true);
+ const [open,setOpen]=useState(!bypassIntro);
  const [portalTarget,setPortalTarget]=useState<HTMLElement|null>(null),[revealed,setRevealed]=useState(false);
  const checked=useRef(false),allowed=useRef(false);
  useLayoutEffect(()=>{
@@ -77,7 +78,9 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
  const [adPortrait,setAdPortrait]=useState(false),[adLeaving,setAdLeaving]=useState(false);
  const [introActive,setIntroActive]=useState(false),[introSpeaking,setIntroSpeaking]=useState(false),[introEnergy,setIntroEnergy]=useState(0);
  const intro=useRef(false),interacted=useRef(false),introTimer=useRef(0),adTimer=useRef(0);
- const commercial=useRef<EntryCommercialHandle>(null);
+ const promoAnchor=useRef<HTMLElement>(null);
+ const [promoHandoff,setPromoHandoff]=useState(false),[promoFailed,setPromoFailed]=useState(false);
+ const transferRef=useRef(false);
  const direction=useEntryDirection(open&&!exiting);
  const [navigationStarted,setNavigationStarted]=useState(false);
  const [navigationFocused,setNavigationFocused]=useState(false);
@@ -85,7 +88,6 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
  // A portrait ad can resize the lower panel. Hold its geometry through the
  // gesture so a stationary finger never changes the rotation angle.
  const [orbitHold,setOrbitHold]=useState<boolean|null>(null);
- const [commercialRevision,setCommercialRevision]=useState(0);
  const [handoff,setHandoff]=useState(false);
  const [selectedTopic,setSelectedTopic]=useState<EntryTopic>("kaaba");
  const [launch,setLaunch]=useState<EntryTopic|null>(null);
@@ -163,6 +165,7 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
   setLaunch(topic);setRevealed(true);setOpen(false);closeRef.current?.();
   window.dispatchEvent(new Event(HOME_ENTRY_REVEALED));
   const route=topic&&entryRoute(topic);if(route){onOpenFeature?.(route);return}
+  if(transferRef.current)return;
   requestAnimationFrame(()=>{
    const focus=content.current?.querySelector<HTMLElement>('textarea:not([disabled]),button');
    (focus||previousFocus.current)?.focus({preventScroll:true});
@@ -171,10 +174,12 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
  const beginExit=(manual:boolean)=>{
   if(exit.current)return;exit.current=true;
   clearTimeout(introTimer.current);
-  commercial.current?.stop();
+  const transfer=adActive&&!promoFailed&&!intro.current&&(!queuedTopic.current||queuedTopic.current==="search");
+  transferRef.current=transfer;setPromoHandoff(transfer);
+  if(!transfer)setAdActive(false);
   const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if(manual&&!intro.current&&(!queuedTopic.current||queuedTopic.current==="search"))requestHomeEntryNarration(true);
-  if(manual&&!intro.current)entrySound();
+  if(!transfer&&manual&&!intro.current&&(!queuedTopic.current||queuedTopic.current==="search"))requestHomeEntryNarration(true);
+  if(!transfer&&manual&&!intro.current)entrySound();
   if(manual&&!reduced){try{navigator.vibrate?.(12)}catch{/* Unsupported device. */}}
   setExiting(true);
   timer.current=window.setTimeout(finish,reduced?0:HOME_ENTRY_EXIT_MS);
@@ -183,7 +188,6 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
  const beginIntro=(gesture:boolean)=>{
   if(exit.current||interacted.current||intro.current)return;
   intro.current=true;setIntroActive(true);setIntroSpeaking(false);
-  commercial.current?.stop();
   setAdLeaving(adActive);setAdActive(false);
   adTimer.current=window.setTimeout(()=>setAdLeaving(false),420);
   if(hudHudVoiceEnabled())requestHomeEntryNarration(gesture);
@@ -209,7 +213,7 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
   window.addEventListener(HOME_ENTRY_PROGRESS,progress);window.addEventListener("1muslim:hudhud:audio-bands",energy);
   return()=>{window.removeEventListener(HOME_ENTRY_PROGRESS,progress);window.removeEventListener("1muslim:hudhud:audio-bands",energy)};
  },[open]);
- const chooseManually=()=>{interacted.current=true;cancelIntro();commercial.current?.stop();setAdActive(false)};
+ const chooseManually=()=>{interacted.current=true;cancelIntro();setAdActive(false)};
  const offerQibla=()=>{if(exiting||navigationFocused)return;chooseManually();setSelectedTopic("kaaba");setQiblaPrompt(true)};
  const releaseDirection=()=>{direction.stop();setNavigationStarted(false);setNavigationFocused(false);setQiblaPrompt(false)};
  const activateDirection=()=>{if(exiting)return;chooseManually();setAdActive(false);setSelectedTopic("kaaba");setQiblaPrompt(false);setNavigationStarted(true);setNavigationFocused(true);direction.enable()};
@@ -225,31 +229,54 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
    if(captured){launchTopic("kaaba");return}
    offerQibla();return;
   }
-  if(selectedTopic==="commercial"){
-   if(!adActive){setCommercialRevision(n=>n+1);setAdActive(true);return}
-   // The replay player stays on the entrance; Enter is a separate action.
-   commercial.current?.setSound(true);return;
-  }
   launchTopic(selectedTopic);
  };
  const selectTopic=(topic:EntryTopic)=>{
   if(exiting||navigationFocused)return;
-  if(topic===selectedTopic&&topic!=="kaaba"&&topic!=="commercial")return;
+  if(topic===selectedTopic&&topic!=="kaaba"&&!adActive)return;
   if(topic==="kaaba"){offerQibla();return}
   chooseManually();setSelectedTopic(topic);setQiblaPrompt(false);
-  if(topic==="commercial"){setCommercialRevision(n=>n+1);setAdActive(true)}
-  else setAdActive(false);
+  setAdActive(false);
  };
  const spinStarted=()=>{if(exiting||navigationFocused)return;setOrbitHold((adActive||adLeaving)&&adPortrait);chooseManually();setQiblaPrompt(false)};
  const spinEnded=()=>setOrbitHold(null);
- const commercialEnded=()=>{if(selectedTopic!=="commercial")beginIntro(false)};
- const commercialFailed=()=>{if(selectedTopic==="commercial")setAdActive(false);else beginIntro(false)};
+ const dismissTransferredPromo=()=>{transferRef.current=false;setPromoHandoff(false);setAdActive(false)};
+ const commercialEnded=()=>{
+  if(transferRef.current){dismissTransferredPromo();return false}
+  if(interacted.current)return true;
+  beginIntro(false);return false;
+ };
+ const commercialFailed=()=>{setPromoFailed(true);dismissTransferredPromo();if(!exit.current&&!interacted.current)beginIntro(false)};
+ // Four uninterrupted seconds in the feature preview. Preserve active Qibla
+ // alignment and an ongoing wheel gesture; neither is an idle preview.
+ useEffect(()=>{
+  if(!open||!portalTarget||exiting||introActive||adActive||promoFailed||navigationFocused||orbitHold!==null)return;
+  let timer=0;
+  const reset=()=>{clearTimeout(timer);if(document.hidden)return;
+   timer=window.setTimeout(()=>{setQiblaPrompt(false);setAdActive(true)},4000)};
+  const motion=(e:PointerEvent)=>{if(e.buttons||e.pointerType==="touch")reset()};
+  const node=gate.current;node?.addEventListener("pointerdown",reset);node?.addEventListener("pointermove",motion);node?.addEventListener("keydown",reset);
+  document.addEventListener("visibilitychange",reset);reset();
+  return()=>{clearTimeout(timer);node?.removeEventListener("pointerdown",reset);node?.removeEventListener("pointermove",motion);node?.removeEventListener("keydown",reset);document.removeEventListener("visibilitychange",reset)};
+ },[open,portalTarget,exiting,introActive,adActive,promoFailed,navigationFocused,orbitHold]);
+ useEffect(()=>{
+  if(open||!promoHandoff)return;
+  const dismiss=()=>dismissTransferredPromo();
+  const outside=(e:Event)=>{if(!(e.target instanceof Element&&e.target.closest(".hhEntryPromoDock")))dismiss()};
+  document.addEventListener("pointerdown",outside,true);document.addEventListener("keydown",outside,true);
+  window.addEventListener("scroll",dismiss,{capture:true,passive:true});
+  const inspect=()=>{if(content.current?.querySelector('.hhPanes[data-mic-live="true"],.hhPanes[data-cinema],.hhPanes[data-nasa=true],.shcStack[data-has-reply=true],.shcStack[data-preparing=true],.shcStack[data-speaking=true]'))dismiss()};
+  const observer=new MutationObserver(inspect);if(content.current)observer.observe(content.current,{subtree:true,attributes:true,attributeFilter:["data-mic-live","data-cinema","data-nasa","data-has-reply","data-preparing","data-speaking"]});
+  inspect();
+  return()=>{observer.disconnect();document.removeEventListener("pointerdown",outside,true);document.removeEventListener("keydown",outside,true);window.removeEventListener("scroll",dismiss,true)};
+ },[open,promoHandoff]);
  const openPlans=()=>{chooseManually();onOpenPlans?.()};
  return <EntryReady.Provider value={!open}><EntryLaunch.Provider value={{topic:launch,clear:clearLaunch,open:setLaunch}}><EntryMicRegister.Provider value={open?registerMic:null}>
   <div className="hhEntryHost" data-ready={!open} data-entered={revealed}>
    <div ref={content} className="hhEntryHome" inert={open||undefined}>{children}</div>
-   {open&&portalTarget&&createPortal(<section ref={gate} className="hhEntryOverlay" data-state={exiting?"exiting":"ready"} data-night={night} data-qibla-captured={captured}
-    role="dialog" aria-modal="true" aria-labelledby="hhEntryTitle" onKeyDown={event=>{
+   {(open||promoHandoff)&&portalTarget&&createPortal(<section ref={gate} className="hhEntryOverlay" data-state={!open?"home":exiting?"exiting":"ready"} data-night={night} data-qibla-captured={captured}
+    role={open?"dialog":undefined} aria-modal={open||undefined} aria-labelledby={open?"hhEntryTitle":undefined} onKeyDown={event=>{
+     if(!open)return;
      if(event.key==="Escape"){event.preventDefault();enter();return}
      if(event.key==="Tab"){
       const buttons=Array.from(gate.current?.querySelectorAll<HTMLElement>('button:not([disabled]):not([tabindex="-1"]),a[href]:not([tabindex="-1"])')||[]);
@@ -258,13 +285,13 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
       else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus()}
      }
     }}>
+    {open&&<>
     <div className="hhEntryHalf hhEntryLeft" aria-hidden="true"/><div className="hhEntryHalf hhEntryRight" aria-hidden="true"/>
     <div className="hhEntrySeam" aria-hidden="true"/>
     <h1 id="hhEntryTitle" className="hhEntrySrOnly">As-salāmu ʿalaykum — welcome to 1Muslim.Live</h1>
     <div className="hhEntryBody" data-portrait-ad={orbitHold??((adActive||adLeaving)&&adPortrait)} data-intro={introActive} data-single-orb={introActive&&!adLeaving}>
-     {(!introActive||adLeaving)&&<figure className="hhEntryPhoto" data-wallpaper-topic={selectedTopic} data-commercial={adActive||adLeaving} data-intro={introActive}>
+     {(!introActive||adLeaving)&&<figure ref={promoAnchor} className="hhEntryPhoto" data-wallpaper-topic={selectedTopic} data-commercial={adActive||adLeaving} data-intro={introActive}>
       <HomeEntryTopicWallpaper topic={selectedTopic} active={open&&!exiting} showCredit={!adActive&&!introActive}/>
-      {(adActive||adLeaving)&&<HomeEntryCommercial key={commercialRevision} ref={commercial} exiting={exiting||adLeaving} onPortraitChange={setAdPortrait} onAudioGesture={primeIntro} onEnded={commercialEnded} onFinish={commercialFailed}/>} 
       {qiblaPrompt&&!navigationFocused&&!exiting&&selectedTopic==="kaaba"&&<section className="hhEntryQiblaOffer" aria-label="Qibla navigation option">
        <p role="status">Would you like to know which way the Kaaba is?</p>
        <div><button type="button" className="hhEntryQiblaYes" onClick={activateDirection}>Yes · Find Qibla</button><button type="button" onClick={()=>setQiblaPrompt(false)}>Not now</button></div>
@@ -312,6 +339,8 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
       </div>
      </div>
     </div>
+    </>}
+    <HomeEntryPromoDock key="entry-promo" active={adActive&&!promoFailed&&(open||promoHandoff)} home={promoHandoff} moving={open&&exiting} anchor={promoAnchor} content={content} onPortraitChange={setAdPortrait} onAudioGesture={primeIntro} onEnded={commercialEnded} onFailed={commercialFailed}/>
    </section>,portalTarget)}
   </div>
  </EntryMicRegister.Provider></EntryLaunch.Provider></EntryReady.Provider>;

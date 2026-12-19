@@ -74,7 +74,11 @@ test("Voice/photo display preserves the same source-backed pipeline",()=>{
  assert.match(layered,/privateConversation\?"":line\.content/);
  assert.match(layered,/const searchedPhotos=useHudHudTopicImages\(privateConversation\?"private":question/);
  assert.match(layered,/hudHudPhotoIsRelevant\(photo.title,visualQuestion,line.content\)/);
- assert.match(layered,/if\(img\.decode\)await img\.decode\(\);\s*if\(!live\)return;[\s\S]{0,150}lastSettledPicture\.current=photo;setLoadedPhotoSrc\(photo\.src\)/);
+ // Decode readiness is leased to the current presentation scene, never just the URL.
+ assert.match(layered,/if\(img\.decode\)await img\.decode\(\);\s*if\(!live\)return;\s*if\(!img\.naturalWidth\|\|!img\.naturalHeight\)\{imageLoadFailed\(photo\.src\);return\}\s*lastSettledPicture\.current=photo;setLoadedPicture\(\{key:pictureKey,src:photo\.src\}\)/);
+ assert.match(layered,/const loadedPhotoSrc=loadedPicture\?\.key===pictureKey\?loadedPicture\.src:""/);
+ assert.match(layered,/return\(\)=>\{live=false;img\.onload=null;img\.onerror=null\}/);
+ assert.match(layered,/const previousPicture=previousPictureState\?\.key===pictureKey&&\s*matchesContext\(previousPictureState\.photo\.title\|\|"",exactBeat\)&&\s*!blockedPhotos\.has\(previousPictureState\.photo\.src\)/);
  assert.doesNotMatch(layered,/onLoad=\{\(\)=>\{lastSettledPicture\.current=photo/);
  assert.match(layered,/useHudHudSinglePhotoDirector\(\{/);
 });

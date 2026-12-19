@@ -1,3 +1,6 @@
+import {Suspense} from "react";
+import {GUEST_MAINTENANCE} from "./lib/guest-maintenance";
+import MaintenanceAccountNotice from "./components/MaintenanceAccountNotice";
 import "./globals.css";
 import "./ummah-conversation-polish.css";
 import "./deepwatch/deepwatch.css";
@@ -64,6 +67,7 @@ export const metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  if(GUEST_MAINTENANCE)return <html lang="en" data-one-shell-ready="true"><body><AppShellLifecycle /><SiteChromeTheme/><GlobalCinematicAccess><HudHudMotionShell>{children}</HudHudMotionShell></GlobalCinematicAccess><Suspense fallback={null}><MaintenanceAccountNotice/></Suspense></body></html>;
   return <html lang="en"><body><AppShellLifecycle /><PulseHomeOverlay /><SitePresenceHeartbeat /><SiteChromeTheme /><ProfileThemeSync /><GlobalCinematicAccess><HudHudMotionShell><GlobalNavigation />{children}</HudHudMotionShell></GlobalCinematicAccess><PersistentMessengerCall /><PersistentMuslimSync /><PersistentDailyVideo /><VisitorFeedback /><LocationOnboarding /><PersistentAdhan /><HudHudChatLauncher /><HudHudTacticalVision /><HudHudSelectionTranslate /><HudHudLiveMiniPlayer /><ElmiLayerX /><XPTracker /><HudHudAmbientReward /><PersistentQuranStudio /><NotificationToaster /><GlobalSettingsCanvas /><HudHudSpeakerCoach /><Script src="https://www.googletagmanager.com/gtag/js?id=G-DSLVB0HSGV" strategy="afterInteractive" /><Script id="google-analytics" strategy="afterInteractive">{`window.dataLayer = window.dataLayer || [];
 function gtag(){window.dataLayer.push(arguments);}
 gtag("js", new Date());

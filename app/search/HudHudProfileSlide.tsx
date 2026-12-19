@@ -14,13 +14,13 @@ type Props={
  memberId:string;name:string;username:string|null;hideId?:boolean|null;
  avatarUrl:string;coverUrl:string;bio:string|null;
  xp:number|null;city?:string|null;state?:string|null;country?:string|null;night:boolean;
- onClose:()=>void;onOpenShop:()=>void;onOpenGame:()=>void;
+ onClose:()=>void;onOpenGame:()=>void;
 };
 function openSettings(section:ProfileSettingsPanel){
  window.dispatchEvent(new CustomEvent("1muslim:open-settings",{detail:{section,returnToHomeProfile:true}}));
 }
 export default function HudHudProfileSlide({
- memberId,name,username,hideId,avatarUrl,coverUrl,bio,xp,city,state,country,night,onClose,onOpenShop,onOpenGame
+ memberId,name,username,hideId,avatarUrl,coverUrl,bio,xp,city,state,country,night,onClose,onOpenGame
 }:Props){
  const [counts,setCounts]=useState<Counts>(emptyCounts);
  const [pending,setPending]=useState(true);
@@ -85,9 +85,9 @@ export default function HudHudProfileSlide({
     </div>
    </div>
   </article>
-  <section className="hhProfilePane hhProfileSettings" aria-label="Your World, My Posts and profile settings">
+  <section className="hhProfilePane hhProfileSettings" aria-label="Your Pulse, Your World and profile settings">
    <div className="hhProfileWorldScroll">
-    <HudHudProfileWorld key={memberId} memberId={memberId} onOpenAnalytics={()=>openSettings("analytics")} onOpenShop={onOpenShop} onOpenGame={onOpenGame}/>
+    <HudHudProfileWorld key={memberId} memberId={memberId} onOpenAnalytics={()=>openSettings("analytics")} onOpenGame={onOpenGame}/>
     <details className="hhProfileSettingsDisclosure">
      <summary>Profile settings <span aria-hidden="true">›</span></summary>
      <div className="hhProfileSettingsHead"><h2>Profile settings</h2><Link href="/profile">Full profile ↗</Link></div>

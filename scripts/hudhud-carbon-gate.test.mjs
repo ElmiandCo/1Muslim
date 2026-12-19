@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {ENTRY_TOPICS,ENTRY_ORBIT_STEP,entryOrbitPoint,entrySpinStep,entryGateSettleAngle,qiblaMagneticCapture} from "../app/lib/hudhud-entry-launch.ts";
+import {ENTRY_ORBIT_TOPICS,ENTRY_ORBIT_STEP,entryOrbitPoint,entrySpinStep,entryGateSettleAngle,qiblaMagneticCapture} from "../app/lib/hudhud-entry-launch.ts";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 test("mechanical gate settles monotonically at the magnetic detent",()=>{
  for(const [from,to] of [[-42,-36],[34,36],[0,-180],[100,72]]){
@@ -15,13 +15,19 @@ test("mechanical gate settles monotonically at the magnetic detent",()=>{
    previous=next;
   }
  }
- assert.equal(entrySpinStep(1,0,16),1,"Kaaba capture is preferred");
- assert.equal(entrySpinStep(0,0,20),0,"Kaaba does not slip out prematurely");
+ assert.equal(ENTRY_ORBIT_TOPICS.length,6);
+ assert.equal(ENTRY_ORBIT_STEP,60);
+ // Scale the angular checks to the six actual detents, preserving asymmetric capture hysteresis.
+ assert.equal(entrySpinStep(1,0,ENTRY_ORBIT_STEP*.38),0,"Kaaba capture waits for the threshold");
+ assert.equal(entrySpinStep(1,0,ENTRY_ORBIT_STEP*.40),1,"Kaaba capture is preferred");
+ assert.equal(entrySpinStep(0,0,ENTRY_ORBIT_STEP*.62),0,"Kaaba does not slip out prematurely");
+ assert.equal(entrySpinStep(0,0,ENTRY_ORBIT_STEP*.64),1,"Kaaba releases beyond the wider threshold");
+ assert.equal(entrySpinStep(2,0,ENTRY_ORBIT_STEP*.40),0,"Ordinary destinations do not use the wider Kaaba capture zone");
  assert.equal(qiblaMagneticCapture(false,false,0),false,"menu alignment is not true heading");
 });
 test("orbital geometry stays continuous even when the selected detent changes",()=>{
  // Same physical angle represented on either side of the capture threshold.
- for(let index=0;index<ENTRY_TOPICS.length;index++){
+ for(let index=0;index<ENTRY_ORBIT_TOPICS.length;index++){
   const before=entryOrbitPoint(index,1,"quran",16);
   const after=entryOrbitPoint(index,0,"kaaba",16-ENTRY_ORBIT_STEP);
   assert.ok(Math.hypot(before.x-after.x,before.y-after.y)<.0001);

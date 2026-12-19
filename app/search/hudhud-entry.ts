@@ -1,5 +1,7 @@
 export const HOME_ENTRY_EXIT_MS=1250;
-export const HOME_ENTRY_WELCOME="As-salamu alaykum. Welcome to One Muslim. I'm HudHud. Ask me a question, explore a picture, or learn something new. Tap Enter whenever you're ready. I'll stay with you.";
+// Keep public announcements truthful even during account maintenance or an owner-only rollout.
+export const HOME_ENTRY_WELCOME="As-salamu alaykum. Welcome to One Muslim. I'm HudHud. Ask me a question, explore a picture, or learn something new. Meet Stories by HudHud, our new creative studio for AI characters, portraits, and directing stories by voice. Sign in to use the studio when account services are available. Tap Enter whenever you're ready. I'll stay with you.";
+export const HOME_ENTRY_STORIES_WELCOME="As-salamu alaykum. Welcome to One Muslim. I'm HudHud. Ask me a question, explore a picture, or try Stories by HudHud. Create your own AI characters, save their portraits, and direct your stories by voice. Just say, open Stories. Tap Enter whenever you're ready. I'll stay with you.";
 export const HOME_ENTRY_REVEALED="hudhud:entry-revealed";
 export const HOME_ENTRY_NARRATE="hudhud:entry-narrate";
 export const HOME_ENTRY_PRIME="hudhud:entry-prime";

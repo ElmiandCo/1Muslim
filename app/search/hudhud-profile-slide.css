@@ -1,17 +1,17 @@
-/* Same two-track footprint as idle HudHud Home (hudhud-dual-home.css).
-   Separate surfaces, not a single oversized profile feed. */
+/* Profile overview and editorial post list above the unchanged Home search. */
 .hhProfileSlide{
  --hp-media:calc(clamp(465px,70svh,665px) - 232px);
  --hp-dock:clamp(355px,43svh,495px);
  --hp-surface:#fff;--hp-ink:#26383a;--hp-muted:#78858e;--hp-rule:#e1e5eb;--hp-accent:#8a7947;
- width:min(920px,100%);height:calc(var(--hp-media) + var(--hp-dock) + 9px);
- margin:6px auto 9px;display:grid;grid-template-columns:minmax(0,1fr);
- grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:6px;box-sizing:border-box;min-width:0;
+ width:min(920px,100%);height:auto;flex:none;
+ margin:6px auto 16px;display:grid;grid-template-columns:minmax(0,1fr);
+ grid-template-rows:auto auto;gap:0;box-sizing:border-box;min-width:0;
 }
 .hhProfilePane{min-width:0;min-height:0;box-sizing:border-box;border:1px solid var(--hp-rule);border-radius:22px;background:var(--hp-surface);color:var(--hp-ink);overflow:hidden;animation:hhProfilePaneIn .55s cubic-bezier(.2,.8,.2,1) both}
-.hhProfileSettings{animation-delay:.07s;display:flex;flex-direction:column}
+.hhProfileOverview{border-radius:22px 22px 0 0;border-bottom:0}
+.hhProfileSettings{border-radius:0 0 22px 22px;border-top:0;display:flex;flex-direction:column}
 @keyframes hhProfilePaneIn{from{opacity:.3;transform:translateY(14px)}to{opacity:1;transform:none}}
-.hhProfileScroll{height:100%;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.hhProfileScroll{height:auto;overflow:visible}
 .hhProfileHero{position:relative;height:clamp(96px,15svh,175px);background:#203c48}
 .hhProfileCover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
 .hhProfileTopBar{position:absolute;inset:0 0 auto;display:flex;justify-content:space-between;align-items:center;padding:10px 12px;gap:8px}
@@ -60,13 +60,13 @@
  .hhProfileAvatarButton{left:10px;width:70px;height:70px;top:-36px}
  .hhProfileSettingsHead{padding-inline:10px}
 }
-@media(orientation:landscape){.hhProfileSlide{height:clamp(260px,70svh,620px);grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}}
+@media(orientation:landscape){.hhProfileSlide{height:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto}}
 @media(prefers-reduced-motion:reduce){.hhProfilePane{animation:none}}
 .smhProfilePeek{width:min(100%,960px);margin:14px auto 24px;display:flex;align-items:center;gap:13px;padding:12px 16px;background:#fff;border:1px solid #dee5ef;border-radius:20px;box-shadow:0 6px 22px #283b5f12;text-align:left;color:#243446;cursor:pointer}
 .smhProfilePeek img{width:46px;height:46px;object-fit:cover;border-radius:50%}.smhProfilePeek span{display:grid;gap:2px;flex:1;font-size:13px}.smhProfilePeek small{font-size:12px;color:#68778c}.smhProfilePeek strong{font-size:14px}.smhProfilePeek i{font-style:normal;font-size:20px;color:#5659cb}
 
 /* Owner-approved Your World: a native two-row, horizontally scrolling rail. */
-.hhProfileWorldScroll{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;padding:12px 14px 16px;scrollbar-width:thin}
+.hhProfileWorldScroll{min-height:0;flex:1;overflow:visible;padding:10px 14px 12px}
 .hhProfileActions{display:flex;gap:9px;padding:10px 0 3px}
 .hhProfileActions>*{display:flex;align-items:center;justify-content:center;flex:1;min-width:0;min-height:40px;padding:7px 8px;text-align:center;font:inherit;font-size:12px;font-weight:750;text-decoration:none;cursor:pointer;border:0;border-radius:14px;background:#e9e6f6;color:#35265d}
 .hhProfileActions>a{background:#6544c7;color:#fff}
@@ -96,18 +96,27 @@ a.hhWorldTile,button.hhWorldTile{cursor:pointer}
 .hhWorldCaption strong{font-size:clamp(12px,3.4vw,15px);line-height:1.14;font-weight:800;overflow-wrap:anywhere}
 .hhWorldCaption small{font-size:clamp(10px,2.8vw,12px);line-height:1.2;color:#f4efff;overflow-wrap:anywhere}
 .hhWorldCaption>span{position:absolute;right:9px;top:50%;transform:translateY(-50%);font-size:19px}
-.hhMyPosts{margin-top:17px}
-.hhMyPostRail{display:grid;grid-template-columns:repeat(3,clamp(128px,43%,190px));gap:8px;overflow-x:auto;scroll-snap-type:x proximity;overscroll-behavior-x:contain;padding-bottom:4px;scrollbar-width:thin}
-.hhMyPost{min-width:0;overflow:hidden;border:1px solid var(--hp-rule);border-radius:15px;background:var(--hp-surface);color:var(--hp-ink);text-decoration:none;scroll-snap-align:start}
-.hhMyPostArt{position:relative;display:grid;place-items:center;aspect-ratio:1.6;background:radial-gradient(ellipse at 72% 23%,#b5a8f2,transparent 63%),linear-gradient(140deg,#262647,#7463b8);color:white;font-size:32px}
+.hhMyPosts{margin-top:0}
+.hhMyPostRail{display:grid;gap:clamp(14px,4vw,26px);padding:6px 0 14px}
+.hhMyPost{min-width:0;display:grid;grid-template-columns:clamp(100px,28%,164px) minmax(0,1fr);align-items:center;gap:clamp(13px,4vw,27px);color:var(--hp-ink);text-decoration:none;border-radius:9px}
+.hhMyPostArt{position:relative;display:block;aspect-ratio:1;overflow:hidden;border-radius:9px;background:radial-gradient(ellipse at 76% 23%,#c4adff,transparent 70%),linear-gradient(140deg,#a69be9,#4c71d6)}
+.hhMyPost:nth-child(3n+2) .hhMyPostArt{background:radial-gradient(ellipse at 76% 18%,#d4f5a7,transparent 75%),linear-gradient(140deg,#78ba88,#348f79)}
+.hhMyPost:nth-child(3n) .hhMyPostArt{background:radial-gradient(ellipse at 82% 15%,#a69af0,transparent 70%),linear-gradient(140deg,#ed9f96,#aa71b7)}
 .hhMyPostArt>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.hhMyPostCaption{display:grid;gap:5px;padding:9px}
-.hhMyPostCaption strong{font-size:12px;line-height:1.3;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
-.hhMyPostCaption time{font-size:10px;color:var(--hp-muted)}
+.hhMyPostCaption{display:grid;gap:clamp(9px,2.5vw,16px);min-width:0}
+.hhMyPostCaption strong{font-size:clamp(16px,4.15vw,23px);line-height:1.24;letter-spacing:-.02em;font-weight:650;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere}
+.hhMyPostMeta{display:flex;flex-wrap:wrap;align-items:center;gap:5px 11px;font-size:clamp(11px,3vw,14px);line-height:1.3}
+.hhMyPostMeta span{font-weight:650;color:var(--hp-ink)}
+.hhMyPostCaption time{color:var(--hp-muted)}
+.hhMyPost:hover .hhMyPostCaption strong{text-decoration:underline;text-underline-offset:3px}
+.hhWorldDisclosure{border-top:1px solid var(--hp-rule);padding-top:4px}
+.hhWorldDisclosure>summary{display:flex;justify-content:space-between;align-items:center;min-height:44px;cursor:pointer;font-size:14px;font-weight:750;list-style:none}
+.hhWorldDisclosure>summary::-webkit-details-marker{display:none}
+.hhWorldDisclosure[open] .hhWorldSection{padding-top:5px}
 .hhMyPostEmpty{font-size:12px;line-height:1.5;border:1px solid var(--hp-rule);border-radius:14px;margin:0;padding:12px;color:var(--hp-ink)}
 .hhMyPostEmpty p{margin:3px 0 7px;color:var(--hp-muted)}
 .hhMyPostEmpty a{color:inherit;font-weight:700}
-.hhProfileSettingsDisclosure{margin-top:15px;border-top:1px solid var(--hp-rule);padding-top:11px}
+.hhProfileSettingsDisclosure{margin-top:2px;border-top:1px solid var(--hp-rule);padding-top:4px}
 .hhProfileSettingsDisclosure>summary{display:flex;justify-content:space-between;align-items:center;min-height:40px;cursor:pointer;font-size:14px;font-weight:750;list-style:none}
 .hhProfileSettingsDisclosure>summary::-webkit-details-marker{display:none}
 .hhProfileSettingsDisclosure .hhProfileSettingsGrid{overflow:visible;padding-inline:0}
@@ -115,21 +124,6 @@ a.hhWorldTile,button.hhWorldTile{cursor:pointer}
 .hhProfileSlide :is(summary,.hhWorldRail,.hhMyPostRail):focus-visible{outline:2px solid #8296ce;outline-offset:-2px}
 @media(min-width:720px) and (orientation:portrait){.hhWorldExpanded{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.hhWorldRail,.hhMyPostRail{scroll-behavior:auto;scroll-snap-type:none}}
-
-/* Post cards keep their existing styling; the background-free X is a separate
-   touch target, never a nested button inside the post link. */
-.hhMyPostRail{display:flex;gap:8px;align-items:stretch}
-.hhMyPostSlot{position:relative;flex:0 0 clamp(128px,43%,190px);min-width:0;scroll-snap-align:start;overflow:hidden;border-radius:15px;transition:flex-basis .26s cubic-bezier(.2,.75,.25,1),opacity .19s ease,transform .24s ease,margin .26s ease}
-.hhMyPostSlot>.hhMyPost{display:block;height:100%;box-sizing:border-box}
-.hhMyPostSlot[data-removing=true]{opacity:0;transform:scale(.86);flex-basis:0;margin-right:-8px;pointer-events:none}
-.hhMyPostRemove{position:absolute;right:3px;top:3px;z-index:3;width:44px;height:44px;display:grid;place-items:center;border:0;background:transparent!important;color:#fff!important;font-size:29px;line-height:1;text-shadow:0 1px 4px #000,0 0 5px #000;box-shadow:none!important;cursor:pointer}
-.hhMyPostRemove:focus-visible{outline:2px solid #fff;outline-offset:-5px}
-.hhPostConfirm{display:flex;align-items:center;gap:8px;padding:10px 0 12px;color:var(--hp-ink);font-size:13px}
-.hhPostConfirm span{flex:1;font-weight:700}.hhPostConfirm button{min-height:44px;min-width:54px;padding:5px 10px;border:1px solid var(--hp-rule);border-radius:12px;background:var(--hp-surface);color:var(--hp-ink);cursor:pointer}.hhPostConfirm button:last-child{color:#b62535;font-weight:750}
-.hhPostNotice{margin:0 0 7px;font-size:12px;color:var(--hp-muted)}
-.hhWorldCaption strong,.hhWorldCaption small,.hhWorldCaption>span{color:white!important}
-.hhWorldTile[data-tile=regions] .hhWorldArt img{object-fit:contain;padding:5px;box-sizing:border-box;background:#e3eef1}
-@media(prefers-reduced-motion:reduce){.hhMyPostSlot{transition:none}}
 
 /* Owner-approved compact 3-column launcher. Keep existing profile and activity styles scoped. */
 .hhWorldSection .hhWorldHead{margin-bottom:6px}
@@ -144,3 +138,12 @@ a.hhWorldTile,button.hhWorldTile{cursor:pointer}
 .hhWorldSection .hhWorldCaption>span{display:none}
 .hhWorldSection .hhWorldTile:focus-visible{outline:2px solid #d8ac53;outline-offset:2px}
 @media(min-width:760px){.hhWorldSection .hhWorldRail,.hhWorldSection .hhWorldExpanded{grid-template-columns:repeat(3,minmax(0,1fr))}.hhWorldSection .hhWorldCaption strong{font-size:13px}.hhWorldSection .hhWorldCaption small{font-size:11px}}
+
+/* Preserve the current compact activity layout; deletion is an independent action. */
+.hhYourPulse .hhPulseRowActions{display:flex;align-items:center}
+.hhYourPulse .hhMyPostRemove{min-width:44px;min-height:44px;border:0;background:none;color:var(--hp-ink);font-size:22px;cursor:pointer}
+.hhYourPulse .hhPulseRow[data-removing=true]{opacity:0;transform:scale(.96);transition:opacity .19s,transform .26s;pointer-events:none}
+.hhPostConfirm{display:flex;align-items:center;gap:8px;padding:8px 0;color:var(--hp-ink);font-size:13px}
+.hhPostConfirm span{flex:1;font-weight:700}.hhPostConfirm button{min-height:44px;min-width:54px;padding:5px 10px;border:1px solid var(--hp-rule);border-radius:12px;background:var(--hp-surface);color:var(--hp-ink);cursor:pointer}.hhPostConfirm button:last-child{color:#b62535;font-weight:750}
+.hhPostNotice{margin:0 0 7px;font-size:12px;color:var(--hp-muted)}
+@media(prefers-reduced-motion:reduce){.hhYourPulse .hhPulseRow[data-removing=true]{transition:none}}
