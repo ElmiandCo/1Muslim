@@ -136,6 +136,15 @@ function hasAudibleSamples(audio:AudioBuffer,from=0,to=audio.duration){
   const samples=audio.getChannelData(channel);for(let i=start;i<Math.min(end,samples.length);i+=13)if(Math.abs(samples[i])>.001)return true;
  }return false;
 }
+// A few isolated peaks do not make a window sustained. Require audible evidence
+// in at least three quarters of short, bounded subwindows before applying
+// strict fixed-interior coverage; sparse speech keeps the wider timing tolerance.
+function hasSustainedAudibleSamples(audio:AudioBuffer,from:number,to:number){
+ const count=Math.max(4,Math.ceil((to-from)/.02)),step=(to-from)/count;
+ let voiced=0;
+ for(let i=0;i<count;i++)if(hasAudibleSamples(audio,from+i*step,from+(i+1)*step))voiced++;
+ return voiced>=Math.ceil(count*.75);
+}
 // Check every source window containing audible narration, not just a single sample
 // anywhere in the recording. Allow bounded encoder lead-in (scheduled .15s) and
 // codec timing variation; intentionally silent source windows need no audible output.
@@ -162,7 +171,7 @@ export function hudHudExportNarrationCoverage(decoded:AudioBuffer,segments:reado
     let sourceVoiced=0,recordedVoiced=0;
     for(let i=0;i<4;i++){
      const from=inset+i*step,to=from+step;
-     if(hasAudibleSamples(audio,from,to))sourceVoiced++;
+     if(hasSustainedAudibleSamples(audio,from,to))sourceVoiced++;
      if(hasAudibleSamples(decoded,offset+EXPORT_NARRATION_LEAD_SECONDS+from,offset+EXPORT_NARRATION_LEAD_SECONDS+to))recordedVoiced++;
     }
     if(sourceVoiced>=3&&recordedVoiced<2)return false;
@@ -173,11 +182,7 @@ export function hudHudExportNarrationCoverage(decoded:AudioBuffer,segments:reado
     // check for sparse or paused narration. Bound the minimum window size.
     const coreStart=.1,coreEnd=audio.duration-.1;
     if(audio.duration<=.5&&coreEnd-coreStart>=.02){
-     const coreStep=(coreEnd-coreStart)/2;
-     let sustained=true;
-     for(let from=0;from+coreStep<=audio.duration;from+=coreStep){
-      if(!hasAudibleSamples(audio,from,from+coreStep)){sustained=false;break}
-     }
+     const sustained=hasSustainedAudibleSamples(audio,0,audio.duration);
      if(sustained&&!hasAudibleSamples(decoded,offset+EXPORT_NARRATION_LEAD_SECONDS+coreStart,offset+EXPORT_NARRATION_LEAD_SECONDS+coreEnd))return false;
     }
    }
