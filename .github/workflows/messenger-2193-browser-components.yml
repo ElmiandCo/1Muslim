@@ -34,6 +34,8 @@ jobs:
           import {createRoot} from 'react-dom/client';
           import Menu from './app/components/MessengerConversationMenu';
           import Swipe from './app/components/MessengerSwipeRow';
+          import Avatar from './app/components/MessengerAvatar';
+          import {messengerAvatarUrl} from './app/lib/messenger-avatar';
           function Harness(){
             const [open,setOpen]=useState(null),[action,setAction]=useState('none'),[visits,setVisits]=useState(0);
             return <>
@@ -49,6 +51,7 @@ jobs:
                 </Swipe>)}
               </div>
               <output data-testid="action">{action}</output><output data-testid="visits">{visits}</output>
+              <div className="mmDemo"><div className="mmRow" data-testid="photo"><Avatar className="omChatPeerAvatar" name="Actual Member" src={messengerAvatarUrl({avatar_config:{selectedAvatarUrl:'/assets/avatars/GoldenSister-female.jpg'}})}/></div><div data-testid="broken"><Avatar className="omChatPeerAvatar" name="Missing Member" src="/missing-avatar.jpg"/></div></div>
             </>;
           }
           createRoot(document.getElementById('root')).render(<Harness/>);
@@ -61,8 +64,15 @@ jobs:
                 res.setHeader('Content-Type',req.url.endsWith('.css')?'text/css':'text/javascript');
                 return res.end(fs.readFileSync(path.join(__dirname,req.url.slice(1))));
               }
+              if(req.url==='/assets/avatars/GoldenSister-female.jpg'){
+                res.setHeader('Content-Type','image/jpeg');return res.end(fs.readFileSync(path.join(process.cwd(),'public',req.url)));
+              }
+              if(req.url==='/missing-avatar.jpg'){res.statusCode=404;return res.end('missing');}
+              if(req.url==='/avatar.css'){
+                res.setHeader('Content-Type','text/css');return res.end(fs.readFileSync(path.join(process.cwd(),'app/messages/messenger-native-unified.css')));
+              }
               res.setHeader('Content-Type','text/html');
-              res.end('<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/bundle.css"><style>body{margin:0;font-family:system-ui}button{font:inherit}</style><div id="root"></div><script src="/bundle.js"></script>');
+              res.end('<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/bundle.css"><link rel="stylesheet" href="/avatar.css"><style>body{margin:0;font-family:system-ui}button{font:inherit}[data-testid=photo] .omMessengerAvatarFrame,[data-testid=broken] .omMessengerAvatarFrame{width:49px;height:49px}</style><div id="root"></div><script src="/bundle.js"></script>');
             });
             await new Promise(r=>server.listen(0,'127.0.0.1',r));
             const url='http://127.0.0.1:'+server.address().port;
@@ -116,6 +126,13 @@ jobs:
                   assert.equal(await page.getByTestId('action').textContent(),'Alice:pin');
                   await page.getByRole('button',{name:'Open Alice',exact:true}).click();
                   assert.equal(await page.getByTestId('visits').textContent(),'1');
+                  const photo=page.getByTestId('photo').locator('img');
+                  await photo.waitFor({state:'visible'});
+                  await page.waitForFunction(()=>{const img=document.querySelector('[data-testid=photo] img');return img?.complete&&img.naturalWidth>0});
+                  const shape=await photo.evaluate(img=>({fit:getComputedStyle(img).objectFit,radius:getComputedStyle(img).borderRadius,width:img.getBoundingClientRect().width,height:img.getBoundingClientRect().height}));
+                  assert.equal(shape.fit,'cover');assert.equal(shape.radius,'50%');assert.equal(shape.width,shape.height);assert.ok(shape.width>0);
+                  await page.getByTestId('broken').locator('img').waitFor({state:'detached'});
+                  assert.equal(await page.getByTestId('broken').locator('.omMessengerAvatarInitials').textContent(),'MM');
                   assert.deepEqual(errors,[]);
                   console.log('PASS '+label+': anchored portal, focus, outside dismissal, actual pointer swipe, exclusive rail, accessible action, normal tap');
                 }finally{await browser.close()}
