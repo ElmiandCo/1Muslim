@@ -33,7 +33,10 @@
 .hhLightKeyRow>button.hhLightSpace{flex:5.5;font-size:12px;letter-spacing:.07em}
 .hhLightSweep{position:absolute;inset:0;pointer-events:none;opacity:0;z-index:1;
  background:linear-gradient(110deg,transparent 35%,#bae9ff99 48%,#dcd5ff99 52%,transparent 64%);
- transform:translateX(-110%);animation:hhLightScan 320ms ease-out 3;
+ transform:translateX(-110%);
+}
+.hhLightKeyboard[data-visible=true] .hhLightSweep{animation:hhLightScan 320ms ease-out 3}
+.hhLightKeyboard[data-visible=false] .hhLightSweep{animation:hhLightScan 240ms ease-in reverse both;
 }
 @keyframes hhLightScan{0%{transform:translateX(-110%);opacity:0}20%{opacity:.8}85%{opacity:.65}100%{transform:translateX(110%);opacity:0}}
 @keyframes hhLightBuild{
