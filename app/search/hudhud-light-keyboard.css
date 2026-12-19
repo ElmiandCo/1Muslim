@@ -1,0 +1,60 @@
+/* A self-contained keyboard surface in the existing command card. No global keyboard interception. */
+.hhPanes .hhLightKeyboard{
+ position:absolute;inset:14px 16px 66px;z-index:12;display:flex;align-items:flex-end;justify-content:center;
+ pointer-events:none;overflow:hidden;opacity:0;transform:translateY(4px);
+ transition:opacity 240ms ease,transform 240ms ease;isolation:isolate;
+ color:var(--hh-chat-ink,#243440);
+}
+.hhPanes .hhLightKeyboard[data-visible=true]{opacity:1;transform:none}
+.hhLightKeyboardDeck{
+ width:min(100%,580px);display:grid;gap:5px;padding:8px 3px 4px;pointer-events:none;
+}
+.hhLightKeyboard[data-visible=true] .hhLightKeyboardDeck{pointer-events:auto;animation:hhLightBuild 960ms ease-out both}
+.hhLightKeyboardTitle{display:flex;align-items:center;gap:7px;font:650 10px/1.2 system-ui;letter-spacing:.14em;opacity:.72;margin:0 5px 4px}
+.hhLightKeyboardTitle small{margin-left:auto;font:500 9px/1.2 system-ui;letter-spacing:.09em}
+.hhLightKeyboardTitle>span{width:7px;height:7px;border-radius:50%;background:#89d8e9;box-shadow:0 0 8px #aa9df9}
+.hhLightKeyRow{display:flex;justify-content:center;gap:4px;min-width:0}
+.hhLightKeyRow[data-row="1"]{padding:0 4%}
+.hhLightKeyRow[data-row="2"]{padding:0 1%}
+.hhLightKeyRow>button{
+ flex:1 1 0;min-width:0;height:clamp(32px,5.8vw,46px);padding:0;
+ display:grid;place-items:center;border:1px solid #9aabc93d;border-radius:9px;
+ background:linear-gradient(145deg,#f9fcffed,#e9effa99);
+ color:inherit;font:500 clamp(13px,4vw,18px)/1 system-ui;
+ box-shadow:0 2px 5px #596c8c0c,inset 0 1px #ffffffc9;cursor:pointer;
+ touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+ transition:transform 100ms ease,background 100ms ease;
+}
+.hhLightKeyRow>button:active{transform:scale(.92);background:#d6e9f8}
+.hhLightKeyRow>button:focus-visible,.hhLightChatBar :is(input,button):focus-visible{outline:2px solid #427da8;outline-offset:2px}
+.hhLightKeyRow>button.hhLightKeyAction{flex:1.35;font-size:14px}
+.hhLightKeyRow>button[aria-pressed=true],.hhLightKeyRow>button.hhLightSubmit{background:#d9e8f6;color:#23475b}
+.hhLightKeyRow>button:disabled{opacity:.42;cursor:default}
+.hhLightKeyRow>button.hhLightSpace{flex:5.5;font-size:12px;letter-spacing:.07em}
+.hhLightSweep{position:absolute;inset:0;pointer-events:none;opacity:0;z-index:1;
+ background:linear-gradient(110deg,transparent 35%,#bae9ff99 48%,#dcd5ff99 52%,transparent 64%);
+ transform:translateX(-110%);animation:hhLightScan 320ms ease-out 3;
+}
+@keyframes hhLightScan{0%{transform:translateX(-110%);opacity:0}20%{opacity:.8}85%{opacity:.65}100%{transform:translateX(110%);opacity:0}}
+@keyframes hhLightBuild{
+ 0%{opacity:0;filter:blur(2px)}
+ 32%{opacity:.25;filter:blur(1.5px)}
+ 64%{opacity:.65;filter:blur(.4px)}
+ 100%{opacity:1;filter:none}
+}
+.hhPanes .hhLightKeyboard[data-visible=false] .hhLightKeyboardDeck{pointer-events:none}
+.hhPanes .hhLightChatBar{gap:6px}
+.hhPanes .hhLightChatBar:active{transform:none}
+.hhLightChatBar>input{flex:1;min-width:0;border:0;background:transparent;color:inherit;font:inherit;font-size:max(16px,1em);outline-offset:2px;padding:0}
+.hhLightChatBar>input::placeholder{color:inherit;opacity:.85}
+.hhLightChatBar>button{display:grid;place-items:center;flex:0 0 32px;height:32px;border:0;border-radius:50%;background:transparent;color:inherit;font-size:23px;cursor:pointer}
+.hhPanes .shcVoiceFloat:has(.shcSpeechShelf:not([data-mode=hidden]))>.hhLightKeyboard,
+.hhPanes .shcVoiceFloat[data-inline-compose=true]>.hhLightKeyboard,
+.hhPanes[data-chat-full=true] .hhLightKeyboard,
+.hhPanes[data-focus-pane=top] .hhLightKeyboard{display:none!important}
+.hhPanes[data-night=true] .hhLightKeyRow>button{background:linear-gradient(145deg,#394959,#263341);border-color:#9cb8d14d;box-shadow:none}
+.hhPanes[data-night=true] .hhLightKeyRow>button[aria-pressed=true],.hhPanes[data-night=true] .hhLightKeyRow>button.hhLightSubmit{background:#526c87;color:#fff}
+@media(prefers-reduced-motion:reduce){
+ .hhPanes .hhLightKeyboard,.hhLightKeyboardDeck,.hhLightKeyRow>button{transition:none!important;animation:none!important}
+ .hhLightSweep{display:none!important}
+}
