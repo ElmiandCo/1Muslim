@@ -138,3 +138,13 @@ export function uniquePulsePosts<T extends {id:string}>(posts:readonly T[]):T[]{
  return [...new Map(posts.map(post=>[post.id,post])).values()];
 }
 export function pulseAuthorProfileHref(id:string){return "/profile?section=muslimeen&member="+encodeURIComponent(id);}
+
+// Home discovery uses only real unique-view counts already returned by the
+// permission-scoped feed. Unknown counts are not treated as evidence of popularity.
+export function homePulseDiscovery<T extends Pick<PulsePost,"id"|"created_at"|"view_count">>(rows:readonly T[],now=Date.now()){
+ const age=(p:T)=>now-Date.parse(p.created_at);
+ const recent=uniquePulsePosts(rows).filter(p=>Number.isFinite(age(p))&&age(p)>=0).sort((a,b)=>b.created_at.localeCompare(a.created_at)||a.id.localeCompare(b.id));
+ const viewed=recent.filter(p=>age(p)<=7*86400000&&typeof p.view_count==="number"&&Number.isFinite(p.view_count)&&p.view_count>0);
+ const score=(p:T)=>(p.view_count||0)/(1+age(p)/86400000);
+ return viewed.length?{kind:"trending" as const,posts:viewed.sort((a,b)=>score(b)-score(a)||b.created_at.localeCompare(a.created_at)||a.id.localeCompare(b.id)).slice(0,6)}:{kind:"recent" as const,posts:recent.slice(0,6)};
+}
