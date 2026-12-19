@@ -9,6 +9,7 @@ import * as rates from "../app/lib/hudhud-intelligence-lab.mjs";
 import * as visual from "../app/lib/hudhud-visual-training.ts";
 import {visualEvidence,visualLock} from "../app/lib/hudhud-open-visual-intent.ts";
 import * as policy from "../app/api/admin/hudhud-voice/authorization.ts";
+import * as accessLadder from "../app/lib/hudhud-access-ladder.mjs";
 import * as topics from "../app/lib/hudhud-public-scene-topics.ts";
 import {parseImageQuotaNotice,imageQuotaMessage,publishImageQuotaNotice} from "../app/lib/hudhud-image-quota-notice.ts";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
@@ -138,23 +139,43 @@ function fixture(){
  const post=(body,origin=nextUrl.origin)=>route.POST({nextUrl,headers:new Headers({origin,"Content-Type":"application/json"}),
   text:async()=>JSON.stringify({...meta,id:crypto.randomUUID(),...body})});
  const home=()=>{
-  const db={auth:{getUser:async()=>({data:{user:state.user}})},rpc:()=>({data:false})};
+  const membership={select:()=>membership,eq:()=>membership,maybeSingle:()=>({data:null})};
+  const db={auth:{getUser:async()=>({data:{user:state.user}})},rpc:()=>({data:false}),from:name=>{assert.equal(name,"membership_access");return membership}};
   const usage={select:()=>usage,eq:()=>usage,maybeSingle:()=>({data:{turns_used:100}})};
-  const service={from:()=>usage,rpc:key=>({data:key==="claim_search_api_quota"&&!state.throttled})};
+  const service={from:()=>usage,rpc:(key,args)=>{
+   if(key==="claim_search_api_quota")return {data:!state.throttled};
+   if(key==="reserve_hudhud_tier_turn"){assert.equal(args.p_limit,50);if(state.imageDenial){state.reservations=(state.reservations||0)+1;return {data:1}}return {data:null}}
+   if(key==="refund_discover_hudhud_turn"){state.refunds=(state.refunds||0)+1;return state.refundFails?{error:{code:"fixture-refund-failed"}}:{data:null}}
+   throw Error("Unexpected RPC "+key);
+  }};
   const route=compile("app/api/discover/ask/route.ts",new Proxy({...deps,
    server:{...deps.server,createClient:()=>db},"stripe-unlocked":{adminDb:()=>service},
    "hudhud-home-conversation":{homeContext:()=>[]},
+   "hudhud-access-ladder.mjs":accessLadder,
+   "hudhud-image-quota-notice":{IMAGE_QUOTA_CODE:"HUDHUD_IMAGE_QUOTA_REACHED",imageQuotaMessage},
+   "search-api-quota":{claimSearchQuota:async(_req,kind,capture)=>{assert.equal(kind,"images");if(state.imageDenial){capture.pending=Promise.resolve(state.imageDenial);return "limited"}return "allowed"}},
    "hudhud-member-context":{loadHudHudMemberSnapshot:()=>({}),parseHudHudRememberRequest:()=>null,isHudHudIdentityQuestion:()=>false},
    "hudhud-direction-intent.mjs":{hudHudCompassFeatureReply:()=>null},
    "hudhud-presentation":{selectHudHudPresentation:()=>({kind:"image",query:"cats"})},
    "hudhud-cell-science-media":{hudHudCellScienceQuery:()=>""},
    "hudhud-image-rank":{rankHudHudImageResults:items=>[...items].reverse()},
-   "one-muslim-image-search":{cachedSearchImages:()=>base}
+   "one-muslim-image-search":{cachedSearchImages:()=>state.imageDenial?null:base}
   },{get:(object,k)=>object[k]||{}}));
   return ()=>route.POST({headers:new Headers(),json:async()=>({message:"show me cats"})});
  };
  return {get,post,meta,state,dog,base,feedback,home,ownerCheck:deps["hudhud-visual-owner"].visualOwner};
 }
+test("image budget denial refunds a reserved membership turn before returning a typed quota notice",async()=>{
+ const {state,home}=fixture();
+ state.user={...state.owner,id:crypto.randomUUID()};
+ state.imageDenial={scope:"shared-daily",limit:1000,resetAt:new Date(Date.now()+3600000).toISOString()};
+ const ask=home();const denied=await ask();
+ assert.equal(denied.status,429);assert.equal(denied.data.code,"HUDHUD_IMAGE_QUOTA_REACHED");
+ assert.deepEqual(denied.data.imageQuota,state.imageDenial);assert.equal(state.reservations,1);assert.equal(state.refunds,1);
+ state.refundFails=true;const failed=await ask();assert.equal(failed.status,503);
+ assert.equal(failed.data.code,"HUDHUD_REPLY_UNAVAILABLE");assert.match(failed.data.error,/restoration could not be confirmed/);
+ assert.equal(state.refunds,2);assert.equal(failed.data.imageQuota,undefined);
+});
 test("GET, every write and every provider request require confirmed, bound owner and same origin",async()=>{
  const {state,get,post}=fixture();
  for(const user of [null,{...state.owner,email:"member@example.org"},{...state.owner,id:crypto.randomUUID()},{...state.owner,email_confirmed_at:null}]){

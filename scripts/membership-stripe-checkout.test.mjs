@@ -1,22 +1,27 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync} from "node:fs";
+import {MEMBERSHIP_LOOKUP_KEYS,verifyMembershipCatalog} from "../lib/server/membership-catalog.mjs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 
-test("approved server-owned $1/$5.99-first-month/$9.99-renewal/$100-year prices",()=>{
+test("approved server-owned $1/$5.99-first/$10.99-month/$100-year and separate sponsorship",()=>{
  const payment=read("lib/server/membership-payment.ts");
  const checkout=read("app/api/membership/checkout/route.ts");
  assert.match(payment,/security:\{name:"1Muslim\.Live Security Access",cents:100,interval:null\}/);
- assert.match(payment,/unlocked:\{name:"HudHud Unlocked",cents:999,interval:"month"\}/);
+ assert.match(payment,/unlocked:\{name:"HudHud Unlocked",cents:1099,interval:"month"\}/);
  assert.match(payment,/pro:\{name:"HudHud Pro",cents:10000,interval:"year"\}/);
- assert.match(payment,/FIRST_MONTH_DISCOUNT=400/);
- assert.match(payment,/duration:"once"/);
- assert.match(payment,/membershipAmount\(plan:MembershipPlan,count:number,firstMonth:boolean\)/);
- assert.match(payment,/firstMonth\?599:999/);
+ assert.match(payment,/membershipAmount\(plan:MembershipPlan,count:number,welcome=false\)/);
  assert.match(checkout,/const expected=membershipAmount\(plan,sponsorCount,welcome\)/);
  assert.match(checkout,/session\.amount_total!==expected/);
- assert.match(checkout,/discounts:\[\{coupon:couponId\}\]/);
  assert.match(checkout,/allow_promotion_codes:false/);
+ assert.match(payment,/FIRST_MONTH_DISCOUNT=500/);
+ assert.match(payment,/coupon\.duration!=="once"/);
+ assert.match(payment,/coupon\.applies_to\.products\[0\]!==productId/);
+ assert.match(checkout,/plan==="unlocked"&&await firstMonthEligible\(user\.id\)/);
+ assert.match(checkout,/discounts:\[\{coupon:couponId\}\]/);
+ assert.match(payment,/plan!=="sponsor"&&count!==0/);
+ assert.match(payment,/plan==="sponsor"\?count\*100:MEMBERSHIP_PRICES\[plan\].cents/);
+ assert.match(checkout,/plan!=="sponsor"&&sponsorCount!==0/);
  assert.match(checkout,/payment_method_types:\["card"\]/);
  assert.match(checkout,/line_items:items/);
  assert.match(checkout,/const user=await authenticatedUser\(\)/);
@@ -73,10 +78,10 @@ test("member checkout offers sponsorship, signup return and verified Security Ac
  const complete=read("app/membership/complete/MembershipCompleteClient.tsx");
  const profile=read("app/profile/page.tsx");
  const home=read("app/search/page.tsx");
- assert.match(ui,/For me/);
- assert.match(ui,/Sponsor others/);
+ assert.match(ui,/FOR ME/i);
+ assert.match(ui,/Visit the sponsor pool/);
  assert.match(ui,/sponsorCount/);
- assert.match(ui,/\+sponsors\*100/);
+ assert.match(read("app/membership/sponsor/SponsorProduct.tsx"),/data.amountCents!==count\*100/);
  assert.match(ui,/validStripeCheckout\(result\.url\)/);
  assert.match(ui,/\/auth\?next=/);
  assert.match(ui,/alreadySecurity/);
@@ -103,4 +108,127 @@ test("restricted Stripe credentials cannot bypass production live approval",()=>
  assert.match(payment,/\^\(\?:sk\|rk\)_live_/);
  assert.match(payment,/MEMBERSHIP_LIVE_CHECKOUT_ENABLED!=="true"/);
  assert.match(payment,/VERCEL_ENV==="production"&&\/\^\(\?:sk\|rk\)_test_/);
+});
+
+test("sponsorship is paid, reconciled and redeemable exactly once by a verified account",()=>{
+ const sql=read("docs/engineering/sponsor-pool-migration.sql");
+ const server=read("lib/server/sponsor-pool.ts");
+ const api=read("app/api/membership/sponsor/route.ts");
+ const checkout=read("app/api/membership/checkout/route.ts");
+ const hook=read("app/api/stripe/webhook/route.ts");
+ const ui=read("app/membership/sponsor/SponsorProduct.tsx");
+ assert.match(sql,/stripe_payment_intent_id text not null unique/);
+ assert.match(sql,/recipient_id uuid unique references auth.users\(id\) on delete set null/);
+ assert.match(sql,/alter table public.sponsor_pool_funding enable row level security/);
+ assert.match(sql,/alter table public.sponsor_pool_claims enable row level security/);
+ assert.match(sql,/revoke all on function public.sponsor_pool_claim\(uuid\) from public,anon,authenticated/);
+ assert.match(sql,/grant execute on function public.sponsor_pool_claim\(uuid\) to service_role/);
+ assert.match(sql,/greatest\(funded-claimed,0\)/);
+ assert.match(sql,/pg_advisory_xact_lock\(hashtextextended\('1muslim-sponsor-pool-v1',0\)\)/);
+ assert.match(sql,/order_row.status<>'paid' or order_row.plan<>'sponsor'/);
+ assert.match(sql,/order_row.sponsor_count\*100<>p_gross_cents/);
+ assert.match(sql,/least\(public.sponsor_pool_funding.eligible_places,excluded.eligible_places\)/);
+ assert.match(sql,/Previous checkout still pending/);
+ assert.match(sql,/return 'already_access'/);
+ assert.match(sql,/return 'empty'/);
+ assert.match(sql,/insert into public.sponsor_pool_claims\(recipient_id\) values\(p_user_id\)/);
+ assert.match(sql,/security_access=true,security_verified_at=/);
+ assert.doesNotMatch(sql,/grant execute on function public.sponsor_pool_claim\(uuid\) to authenticated/);
+ assert.match(server,/pi.status!=="succeeded"/);
+ assert.match(server,/charge.amount_refunded/);
+ assert.match(server,/block\|\|charge.disputed/);
+ assert.match(server,/session.payment_status!=="paid"/);
+ assert.match(hook,/charge\.refunded/);
+ assert.match(hook,/charge\.dispute\.created/);
+ assert.match(api,/req.headers.get\("origin"\)!==origin\(req\)/);
+ assert.match(api,/await authenticatedUser\(\)/);
+ assert.match(api,/user.is_anonymous/);
+ assert.match(api,/user.email_confirmed_at/);
+ assert.match(api,/p_user_id:user.id/);
+ assert.match(api,/available:null/);
+ assert.match(checkout,/plan==="sponsor"&&!sponsorPoolEnabled\(\)/);
+ assert.match(ui,/plan:"sponsor",sponsorCount:count/);
+ assert.match(ui,/data.amountCents!==count\*100/);
+ assert.match(ui,/Use one sponsored place/);
+ assert.match(ui,/Pay the \$1 yourself instead/);
+ assert.match(ui,/cannot buy HudHud monthly or annual subscriptions/);
+ assert.doesNotMatch(ui,/SUPABASE_SERVICE_ROLE_KEY|STRIPE_SECRET_KEY/);
+});
+
+const catalogTerms={
+ security:{cents:100,interval:null},unlocked:{cents:1099,interval:"month"},pro:{cents:10000,interval:"year"}
+};
+const fixtureCatalog=(liveMode=true)=>Object.entries(MEMBERSHIP_LOOKUP_KEYS).map(([plan,key])=>{
+ const rule=catalogTerms[plan];
+ return {id:"price_"+plan,lookup_key:key,active:true,livemode:liveMode,currency:"usd",
+  unit_amount:rule.cents,billing_scheme:"per_unit",custom_unit_amount:null,transform_quantity:null,
+  type:rule.interval?"recurring":"one_time",recurring:rule.interval?
+   {interval:rule.interval,interval_count:1,usage_type:"licensed"}:null,
+  product:{id:"prod_"+plan,active:true,livemode:liveMode,default_price:"price_"+plan}};
+});
+test("Stripe catalog validation accepts exact active default prices in the selected mode",()=>{
+ assert.deepEqual(verifyMembershipCatalog(fixtureCatalog(),catalogTerms,true),
+  {security:"price_security",unlocked:"price_unlocked",pro:"price_pro"});
+ assert.deepEqual(verifyMembershipCatalog(fixtureCatalog(false),catalogTerms,false),
+  {security:"price_security",unlocked:"price_unlocked",pro:"price_pro"});
+});
+test("catalog drift, missing prices, wrong interval, inactive products and wrong mode fail closed",()=>{
+ const mutations=[
+  p=>p.pop(),p=>p.push({...p[0]}),p=>p[1].unit_amount=999,
+  p=>p[1].recurring.interval="year",p=>p[1].recurring.interval_count=2,
+  p=>p[1].recurring.usage_type="metered",p=>p[1].currency="eur",
+  p=>p[0].active=false,p=>p[0].livemode=false,
+  p=>p[0].product.active=false,p=>p[0].product.default_price="price_old",
+  p=>p[0].product.livemode=false,p=>p[0].product="prod_unexpanded",
+  p=>p[2].product.id=p[0].product.id,p=>p[0].custom_unit_amount={minimum:100},
+  p=>p[1].transform_quantity={divide_by:2,round:"up"}
+ ];
+ for(const mutate of mutations){const prices=fixtureCatalog();mutate(prices);
+  assert.throws(()=>verifyMembershipCatalog(prices,catalogTerms,true),/Membership catalog/);}
+ assert.throws(()=>verifyMembershipCatalog(fixtureCatalog(false),catalogTerms,true),/Membership catalog/);
+});
+test("checkout resolves the real catalog and never creates inline prices or reuses stale offers",()=>{
+ const server=read("lib/server/membership-payment.ts");
+ const route=read("app/api/membership/checkout/route.ts");
+ assert.ok(server.includes("lookup_keys:Object.values(MEMBERSHIP_LOOKUP_KEYS)"));
+ assert.ok(server.includes('expand:["data.product"]'));
+ assert.ok(server.includes('price,quantity:plan==="sponsor"?sponsorCount:1'));
+ assert.doesNotMatch(server,/price_data|product_data/);
+ assert.ok(route.includes("await resolveMembershipCatalog(s)"));
+ assert.ok(route.includes("const catalog=await resolveMembershipCatalog(s)"));
+ assert.ok(route.indexOf("const catalog=await resolveMembershipCatalog(s)")<route.indexOf("s.checkout.sessions.create("));
+ assert.ok(route.includes('prior.metadata?.catalog_price_id===catalogPriceId'));
+ assert.ok(route.includes('prior.metadata?.membership_catalog==="v1"'));
+ assert.ok(route.includes("catalogPriceId,expected,"));
+ assert.ok(route.includes("This does not purchase a personal subscription."));
+});
+
+test("focused checkout hides the complete floating launcher and preserves authenticated plan selection",()=>{
+ const ui=read("app/membership/MembershipCheckoutPreview.tsx");
+ const page=read("app/membership/page.tsx");
+ const css=read("app/membership/membership-product.css");
+ const launcher=read("app/components/HudHudChatLauncher.tsx");
+ assert.ok(launcher.includes('if(route==="/membership"||route?.startsWith("/membership/"))return null'));
+ assert.ok(launcher.includes("return <HudHudChatLauncherActive/>"));
+ assert.ok(page.includes("mp-checkoutPage"));
+ assert.ok(css.includes(".mp-planSelector{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))"));
+ assert.ok(ui.includes('if(r.status===401){setAuth("guest");return}'));
+ assert.ok(ui.includes('auth==="guest"?<Link className="mp-primary" href={signinHref}'));
+ assert.ok(ui.includes('"/membership?plan="+tier'));
+ assert.ok(ui.includes('auth==="member"&&checkoutReady===true&&!owns&&quoteKnown&&!busy'));
+ assert.ok(ui.includes('JSON.stringify({plan:tier,sponsorCount:0})'));
+ assert.ok(ui.includes('result.amountCents!==plan.cents||result.currency!=="usd"'));
+ assert.ok(ui.includes('checkoutReady===false&&'));
+ assert.ok(ui.includes('setRefreshKey(n=>n+1)'));
+});
+
+test("guests can browse public membership and sponsorship pricing, but payment and completion stay authenticated",()=>{
+ const middleware=read("utils/supabase/proxy.ts");
+ const checkout=read("app/api/membership/checkout/route.ts");
+ const sponsor=read("app/api/membership/sponsor/route.ts");
+ assert.ok(middleware.includes('pathname === "/membership" || pathname === "/membership/sponsor"'));
+ assert.ok(!middleware.includes('pathname.startsWith("/membership")'));
+ assert.ok(!middleware.includes('pathname === "/membership/complete"'));
+ assert.ok(checkout.includes('if(!user)return NextResponse.json'));
+ assert.ok(sponsor.includes('if(!user)return json'));
 });

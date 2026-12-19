@@ -67,7 +67,7 @@ test("presentation has distinct image/text planes, a waveform only during speech
 
 test("three current membership options render in the real Search Home paired-card area",()=>{
  for(const text of ["Security Access","$1","for life","Unlocked","$5.99",
-  "$9.99/month","first month","Pro","$100","per year","Full HudHud presentations"]){
+  "$10.99/month","eligible first month","Pro","$100","per year","Full HudHud presentations"]){
   assert.ok(card.includes(text),"missing approved tier: "+text);
  }
  assert.doesNotMatch(card,/\$3\.99|CONCEPT PREVIEW|TEST MODE/);
@@ -194,10 +194,10 @@ test("tapping each tier reveals only its own smart deal inside the existing Comm
  assert.match(card,/showingOffer\?<div className="shcAccessGuide"/);
  assert.match(card,/MEMBERSHIP_GUIDE\[plan\.id\]/);
  assert.match(card,/includes Security Access/i);
- assert.match(card,/\$9\.99\/month/);
+ assert.match(card,/\$10\.99\/month/);
  assert.match(card,/\$100 per year/);
  assert.match(card,/\/membership\?plan="\+plan\.id\+"#sponsor"/);
- assert.match(preview,/<section id="sponsor" className="membershipSponsor"/);
+ assert.match(preview,/id="sponsor"/);
  assert.match(preview,/Stripe verifies payment before membership activation/);
  assert.match(card,/Checkout preview only; no payment is collected/);
  assert.doesNotMatch(card,/checkout\.sessions\.create|window\.location\.href\s*=|\.play\(MEMBERSHIP_GUIDE/);
