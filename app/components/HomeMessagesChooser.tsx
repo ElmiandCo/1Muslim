@@ -3,11 +3,30 @@ import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {createClient} from "../../utils/supabase/client";
 import Link from "next/link";
 import styles from "./home-messenger.module.css";
+import {messengerAvatarUrl} from "../lib/messenger-avatar";
 import {INBOX_STATE_ENABLED,useMessengerInboxState} from "./useMessengerInboxState";
 import {dateMs,inboxKey,inboxVisibility,inboxUnread} from "../lib/messenger-inbox-state";
 type Participant={conversation_id:string;user_id:string};
 type Msg={id:string;conversation_id:string;sender_id:string;body:string;created_at:string;attachment_path:string|null;attachment_type:string|null};
-type Profile={id:string;display_name:string|null;username:string|null;gender?:string|null;avatar_gender?:string|null;avatar_config?:Record<string,unknown>|null};
+type Profile={id:string;display_name:string|null;username:string|null;gender?:string|null;avatar_gender?:string|null;avatar_config?:Record<string,unknown>|null;avatar_url?:string|null};
+// Query only the same authorized profile IDs; optional columns cannot erase
+// the identity or a separately readable stored photo.
+async function enrichHomeAvatarProfiles(db:ReturnType<typeof createClient>,rows:Profile[]){
+ const ids=rows.map(p=>p.id);
+ if(!ids.length)return rows;
+ const combined=await db.from("profiles").select("id,gender,avatar_gender,avatar_config,avatar_url").in("id",ids);
+ const pieces=combined.error?await Promise.all([
+  db.from("profiles").select("id,avatar_config").in("id",ids),
+  db.from("profiles").select("id,avatar_url").in("id",ids),
+  db.from("profiles").select("id,gender,avatar_gender").in("id",ids)
+ ]):[combined];
+ const extras=new Map<string,Partial<Profile>>();
+ for(const piece of pieces)if(!piece.error)for(const row of piece.data??[]){
+  const value=row as Partial<Profile>&{id:string};
+  extras.set(value.id,{...extras.get(value.id),...value});
+ }
+ return rows.map(p=>({...p,...extras.get(p.id)}));
+}
 export default function HomeMessagesChooser(){
  const db=useMemo(()=>createClient(),[]);
  const [uid,setUid]=useState<string|null>(null);
@@ -56,7 +75,14 @@ function HomeMessagesForViewer({uid}:{uid:string|null}){
   const peers=rows.filter(x=>own.has(x.conversation_id)&&x.user_id!==uid);
   setThreads(peers);
   const ids=[...new Set(peers.map(x=>x.user_id))];
-  if(ids.length){const {data:p,error:profileError}=await db.from("profiles").select("id,display_name,username,gender,avatar_gender,avatar_config").in("id",ids);if(profileError){setError("Unable to load member profiles: "+profileError.message)}else setProfiles(Object.fromEntries(((p||[]) as Profile[]).map(x=>[x.id,x])))}
+  if(ids.length){
+   const {data:p,error:profileError}=await db.from("profiles").select("id,display_name,username,gender,avatar_gender,avatar_config,avatar_url").in("id",ids);
+   if(profileError){
+    const basic=await db.from("profiles").select("id,display_name,username").in("id",ids);
+    if(basic.error)setError("Unable to load member profiles: "+basic.error.message);
+    else{const rows=await enrichHomeAvatarProfiles(db,(basic.data??[]) as Profile[]);setProfiles(Object.fromEntries(rows.map(x=>[x.id,x])))}
+   }else setProfiles(Object.fromEntries(((p||[]) as Profile[]).map(x=>[x.id,x])));
+  }
   if(own.size){const {data:reads}=await db.from("dm_participants").select("conversation_id,last_read_at").eq("user_id",uid).in("conversation_id",[...own]);
    const {data:recent}=await db.from("dm_messages").select("conversation_id,sender_id,created_at,body").in("conversation_id",[...own]).order("created_at",{ascending:false}).limit(500);
    const last=new Map((reads||[]).map(x=>[x.conversation_id,x.last_read_at]));const counts:Record<string,number>={};
@@ -113,17 +139,13 @@ function HomeMessagesForViewer({uid}:{uid:string|null}){
    const term=q.toLocaleLowerCase();data=(fallback.data||[]).filter(p=>!term||[p.display_name,p.username].some(v=>String(v||"").toLocaleLowerCase().includes(term))).slice(0,50);lookupError=null;
   }
   const rows=(data||[]) as Profile[];
-  if(rows.length){
-   const extra=await db.from("profiles").select("id,gender,avatar_gender,avatar_config").in("id",rows.map(p=>p.id));
-   const avatarInfo=new Map((extra.data||[]).map(p=>[p.id,p]));
-   setCandidates(rows.map(p=>({...p,...(avatarInfo.get(p.id)||{})})));
-  }else setCandidates([]);
+  setCandidates(await enrichHomeAvatarProfiles(db,rows));
   setPeopleLoading(false);
  };
  useEffect(()=>{if(!newChat)return;const t=setTimeout(()=>void findPeople(),250);return()=>clearTimeout(t)},[newChat,search,uid]);
  const start=async(id:string)=>{setBusy(true);const {data,error:err}=await db.rpc("dm_start_conversation",{other_user:id});if(err)setError(err.message);else if(typeof data==="string"){await loadThreads();open(data)}setBusy(false)};
  const name=(id:string)=>profiles[id]?.display_name?.trim()||profiles[id]?.username?.trim()||"Member";
- const avatar=(p?:Profile)=>{const c=p?.avatar_config;const selected=c?.selectedAvatarUrl;const custom=c?.adminAvatarUrl;const safe=(v:unknown)=>typeof v==="string"&&(/^(https:\/\/)/.test(v)||/^\/assets\/avatars\/[a-zA-Z0-9._-]+$/.test(v))?v:null;return safe(selected)||safe(custom)||(String(c?.gender||p?.avatar_gender||p?.gender||"male").toLowerCase()==="female"?"/assets/avatars/Default-women.png":"/assets/avatars/default-male.jpg")};
+ const avatar=(p?:Profile)=>messengerAvatarUrl(p??{});
  const portrait=(p?:Profile)=> <span className={styles.avatar}>{avatar(p)?<img src={avatar(p)} alt="" loading="lazy" onError={e=>{if(!e.currentTarget.src.endsWith("/assets/avatars/default-male.jpg"))e.currentTarget.src="/assets/avatars/default-male.jpg"}}/>:(p?.display_name||p?.username||"M").charAt(0).toUpperCase()}</span>;
  const snippet=(value:string)=>{const Segmenter=(Intl as unknown as {Segmenter?:new (locale:string,options:{granularity:"grapheme"})=>{segment:(s:string)=>Iterable<{segment:string}>}}).Segmenter;const chars=Segmenter?Array.from(new Segmenter("en",{granularity:"grapheme"}).segment(value),x=>x.segment):Array.from(value);return chars.slice(0,40).join("")+(chars.length>40?"…":"")};
  const current=selectedAllowed?threads.find(t=>t.conversation_id===selected):undefined;

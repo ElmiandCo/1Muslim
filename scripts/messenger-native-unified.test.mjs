@@ -46,3 +46,13 @@ test("direct and group profile fallbacks retain separately readable real avatar 
  assert.equal(messengerAvatarUrl({avatar_config:null,avatar_url:"https://example.org/uploaded.png"}),"https://example.org/uploaded.png");
  assert.equal(messengerAvatarUrl({avatar_config:{selectedAvatarUrl:"/assets/avatars/GoldenSister-female.jpg"}}),"/assets/avatars/GoldenSister-female.jpg");
 });
+
+test("embedded Messenger retains actual profile photo fields in inbox and member search",()=>{
+ const source=read("app/components/HomeMessagesChooser.tsx");
+ assert.ok(source.includes('select("id,display_name,username,gender,avatar_gender,avatar_config,avatar_url")'));
+ assert.ok(source.includes('select("id,avatar_url").in("id",ids)'));
+ assert.ok(source.includes('select("id,avatar_config").in("id",ids)'));
+ assert.ok(source.includes("setCandidates(await enrichHomeAvatarProfiles(db,rows))"));
+ assert.ok(source.includes("const avatar=(p?:Profile)=>messengerAvatarUrl(p??{})"));
+ assert.equal(messengerAvatarUrl({avatar_url:"https://example.org/stored-photo.png"}),"https://example.org/stored-photo.png");
+});
