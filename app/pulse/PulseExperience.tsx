@@ -19,7 +19,15 @@ type Draft={title:string;body:string;imagePrompt:string};
 const DRAFT="1muslim:pulse-draft-v2",HANDOFF="1muslim:pulse-handoff-v1",GUEST_INTERESTS="1muslim:pulse-guest-interests-v2";
 const imageType=(p:PulsePost)=>p.media_type?.startsWith("image/")&&p.media_url?p.media_url:null;
 const pretty=(id:string)=>PULSE_TOPICS.find(t=>t[1]===id)?.[0]||"Daily life";
-const safeFile=(file:File)=>["image/png","image/jpeg","image/webp","image/gif"].includes(file.type)&&file.size<=6*1024*1024;
+const safeFile=(file:File)=>["image/png","image/jpeg","image/webp","image/gif"].includes(file.type)&&file.size>0&&file.size<=6*1024*1024;
+async function generatedImageFile(image:HudHudCreatedImage){
+ if(!image.src.startsWith("data:image/png;base64,"))throw Error("Invalid generated image. Please create it again.");
+ const response=await fetch(image.src);if(!response.ok)throw Error("Could not read the generated image.");
+ const blob=await response.blob();if(blob.type!=="image/png")throw Error("Unsupported generated image.");
+ const file=new File([blob],"hudhud-pulse.png",{type:blob.type});
+ if(!safeFile(file))throw Error("Generated image is empty or exceeds 6 MB. Please choose a smaller image.");
+ return file;
+}
 const dateLabel=(date:string)=>{const d=new Date(date);return Number.isNaN(d.getTime())?"":d.toLocaleDateString(undefined,{month:"short",day:"numeric"})};
 const readDraft=(key:string):Draft=>{try{const d=JSON.parse(sessionStorage.getItem(key)||"{}");return {title:typeof d.title==="string"?d.title.slice(0,84):"",body:typeof d.body==="string"?d.body.slice(0,1900):"",imagePrompt:typeof d.imagePrompt==="string"?d.imagePrompt.slice(0,300):""}}catch{return {title:"",body:"",imagePrompt:""}}};
 /** Shared attachment treatment for expanded posts and the private draft preview. */
@@ -67,8 +75,9 @@ export default function PulseExperience({embedded=false,onClose}:{embedded?:bool
  useEffect(()=>{
   if(embedded){setView("compose");return}
   const q=(params.get("q")||"").slice(0,100),a=(params.get("author")||"").slice(0,100),id=params.get("post")||"";
-  setQuery(q);setSubmitted(q);setAuthor(a);setAuthorId("");setPostId(id);setTopic("");
-  if(params.get("compose")==="1")setView("compose");else if(id)setView("detail");else if(q||a||params.get("latest")==="1"){setMode("latest");setView(q||a?"search":"feed")}else setView("discover");setOffset(0)
+  const topicParam=params.get("topic"),selectedTopic=validPulseTopic(topicParam)?topicParam:"";
+  setQuery(q);setSubmitted(q);setAuthor(a);setAuthorId("");setPostId(id);setTopic(selectedTopic);
+  if(params.get("compose")==="1")setView("compose");else if(id)setView("detail");else if(selectedTopic||topicParam==="all"){setQuery("");setSubmitted("");setAuthor("");setMode("for-you");setView("feed")}else if(q||a||params.get("latest")==="1"){setMode("latest");setView(q||a?"search":"feed")}else{setMode("for-you");setView("discover")}setOffset(0)
  },[params,embedded]);
  useEffect(()=>{if(hydrated)try{sessionStorage.setItem(DRAFT,JSON.stringify({title,body,imagePrompt}))}catch{}},[title,body,imagePrompt,hydrated]);
  useEffect(()=>{if(!file){setPreview("");return}const url=URL.createObjectURL(file);setPreview(url);return()=>URL.revokeObjectURL(url)},[file]);
@@ -113,17 +122,20 @@ export default function PulseExperience({embedded=false,onClose}:{embedded?:bool
  const swipeStart=(e:TouchEvent)=>{if((e.target as HTMLElement).closest("button,a,input,textarea,summary,video,[contenteditable]")){touch.current=null;return}const t=e.touches[0];touch.current=t?{x:t.clientX,y:t.clientY}:null};
  const swipeEnd=(e:TouchEvent)=>{const start=touch.current,t=e.changedTouches[0];touch.current=null;if(!start||!t||embedded||view==="compose")return;const x=t.clientX-start.x,y=t.clientY-start.y;if(Math.abs(x)<75||Math.abs(x)<Math.abs(y)*1.6)return;if(view==="detail")movePost(x<0?1:-1);else if(x>0&&start.x<45)back()};
  const requireUser=()=>{onClose?.();router.push("/auth?next="+encodeURIComponent("/pulse?compose=1"))};
- const chooseFile=(f?:File)=>{if(!f)return;if(!safeFile(f)){setNotice("Choose a JPG, PNG, WebP or GIF under 6 MB.");return}setFile(f);setGeneratedFile(false);setNotice("")};
+ const chooseFile=(f?:File)=>{if(!f)return;if(!safeFile(f)){setNotice("Choose a JPG, PNG, WebP or GIF under 6 MB.");return}setFile(f);setGenerated(null);setGeneratedFile(false);setNotice("")};
  const editBody=(value:string)=>{revision.current++;setBody(value.slice(0,1900));setAssist(null)};
- const useIncoming=()=>{if(!incoming)return;revision.current++;setTitle(incoming.title);setBody(incoming.body);setImagePrompt(incoming.imagePrompt);setAssist(null);setFile(null);setGeneratedFile(false);setIncoming(null)};
- const acceptGenerated=async()=>{if(!generated)return;try{const data=await fetch(generated.src),blob=await data.blob();const f=new File([blob],"hudhud-pulse.png",{type:"image/png"});if(!safeFile(f))throw Error("Image exceeds 6 MB; use a smaller image.");setFile(f);setGeneratedFile(true);setGenerated(null);setNotice("HudHud image attached. Review before publishing.")}catch(e){setNotice(e instanceof Error?e.message:"Could not attach generated image")}};
+ const useIncoming=()=>{if(!incoming)return;revision.current++;setTitle(incoming.title);setBody(incoming.body);setImagePrompt(incoming.imagePrompt);setAssist(null);setFile(null);setGenerated(null);setGeneratedFile(false);setIncoming(null)};
+ const acceptGenerated=async()=>{if(!generated||busy)return;setBusy(true);try{const f=await generatedImageFile(generated);setFile(f);setGeneratedFile(true);setGenerated(null);setNotice("HudHud image attached. Review before publishing.")}catch(e){setNotice(e instanceof Error?e.message:"Could not attach generated image")}finally{setBusy(false)}};
  async function polish(){if(!body.trim()||assistBusy)return;setAssistBusy(true);setNotice("");setAssist(null);const rev=revision.current;try{const r=await fetch("/api/pulse/assist",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({title,body})});const data=await r.json();if(!r.ok)throw Error(data.error||"HudHud is unavailable");if(revision.current===rev)setAssist(data);else setNotice("Your draft changed; request a new suggestion.")}catch(e){setNotice(e instanceof Error?e.message:"HudHud is unavailable")}finally{setAssistBusy(false)}}
  async function publish(e:FormEvent){
-  e.preventDefault();if(!body.trim()||posting.current)return;const text=pulseBody(title||pulseTitle(body),body);
+  e.preventDefault();if(!body.trim()||posting.current||busy||studioPrompt)return;const text=pulseBody(title||pulseTitle(body),body);
   if(text.length>2000){setNotice("Your title and post must total no more than 2,000 characters.");return}posting.current=true;setBusy(true);setNotice("");
   try{const {data:{user}}=await db.auth.getUser();if(!user){requireUser();return}
    let media:undefined|{storage_path:string;file_name:string;mime_type:string};
-   if(file){if(!safeFile(file))throw Error("Unsupported image");const ext=({"image/png":"png","image/jpeg":"jpg","image/webp":"webp","image/gif":"gif"} as Record<string,string>)[file.type],path=user.id+"/pulse/"+crypto.randomUUID()+"."+ext;const upload=await db.storage.from("community-media").upload(path,file,{contentType:file.type,upsert:false});if(upload.error)throw Error("Image upload failed. Your draft is safe.");media={storage_path:path,file_name:file.name,mime_type:file.type}}
+   // The latest generated preview is an attachment unless explicitly discarded.
+   // A failed conversion or upload must never silently publish a text-only post.
+   const attachment=generated?await generatedImageFile(generated):file;
+   if(attachment){if(!safeFile(attachment))throw Error("Unsupported image");const ext=({"image/png":"png","image/jpeg":"jpg","image/webp":"webp","image/gif":"gif"} as Record<string,string>)[attachment.type],path=user.id+"/pulse/"+crypto.randomUUID()+"."+ext;const upload=await db.storage.from("community-media").upload(path,attachment,{contentType:attachment.type,upsert:false});if(upload.error)throw Error("Image upload failed. Your draft is safe.");media={storage_path:path,file_name:attachment.name,mime_type:attachment.type}}
    const response=await fetch("/api/community-posts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pulse:{title:title||pulseTitle(body),body},text,media})}),data=await response.json();
    if(!response.ok)throw Error(data.error||"Publishing failed");if(data.flagged){setNotice("This post was flagged for moderation and was not published.");return}
    clearDraft();setGenerated(null);if(Number(data.xp_awarded)>0)window.dispatchEvent(new CustomEvent("1muslim:xp-awarded",{detail:{xp_awarded:data.xp_awarded,xp_total:data.xp_total}}));window.dispatchEvent(new Event("1muslim:community-post-published"));
@@ -184,9 +196,9 @@ export default function PulseExperience({embedded=false,onClose}:{embedded?:bool
  {assist&&<div className={styles.suggestion}><strong>{assist.method==="ai"?"HudHud suggestion":"Suggested title"}</strong><h3>{assist.title}</h3><p>{assist.body}</p><button type="button" onClick={()=>{setTitle(assist.title);setBody(assist.body);setAssist(null);revision.current++}}>Use suggestion</button><button type="button" onClick={()=>setAssist(null)}>Keep my draft</button></div>}
  {preview&&<section className={styles.livePreview} aria-label="Live post preview"><div className={styles.previewLabel}>Live preview <small>How your post will look when opened</small></div><PulseImageCard src={preview} title={title.trim()||pulseTitle(body)} body={body} topic={pulseTags(title+" "+body)[0]}/></section>}
  <label className={preview?styles.changePhoto:styles.attach} style={preview?undefined:{background:pulseGradient(pulseTags(title+" "+body)[0])}}>{preview?<span>Change photo</span>:<span><PulseIcon name="image"/> Add a photo <small>Optional · gradient if no photo</small></span>}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={busy} onChange={e=>chooseFile(e.target.files?.[0])}/></label>
- {file&&<><p className={styles.generatedTag}>{generatedFile?"HudHud-generated artwork":"Your uploaded image"}</p><button type="button" className={styles.assist} onClick={()=>{setFile(null);setGeneratedFile(false)}}>Remove image</button></>}
+ {file&&<><p className={styles.generatedTag}>{generatedFile?"HudHud-generated artwork":"Your uploaded image"}</p><button type="button" className={styles.assist} disabled={busy} onClick={()=>{setFile(null);setGenerated(null);setGeneratedFile(false)}}>Remove image</button></>}
  <label>Or create an image with HudHud<div className={styles.imagePrompt}><input value={imagePrompt} maxLength={300} placeholder="e.g. an elephant in a green landscape" onChange={e=>setImagePrompt(e.target.value)}/><button type="button" disabled={busy||imagePrompt.trim().length<8} onClick={()=>{setGenerated(null);setStudioPrompt(imagePrompt.trim())}}>Create</button></div></label>
- {generated&&<div className={styles.imagePreview}><div className={styles.previewLabel}>Generated image preview</div><PulseImageCard src={generated.src} title={title.trim()||pulseTitle(body)} body={body} topic={pulseTags(title+" "+body)[0]}/><button type="button" onClick={()=>void acceptGenerated()}>Use this image</button><button type="button" onClick={()=>setGenerated(null)}>Discard</button></div>}
+ {generated&&<div className={styles.imagePreview}><div className={styles.previewLabel}>Generated image preview <small>Included when you publish unless discarded</small></div><PulseImageCard src={generated.src} title={title.trim()||pulseTitle(body)} body={body} topic={pulseTags(title+" "+body)[0]}/><button type="button" disabled={busy} onClick={()=>void acceptGenerated()}>Use this image</button><button type="button" disabled={busy} onClick={()=>setGenerated(null)}>Discard</button></div>}
  <p className={styles.compactNotice}>HudHud categorizes the post when you publish. Nothing is posted until you press Publish.</p>
  <button className={styles.publish} type="submit" disabled={busy||!!studioPrompt||!body.trim()||pulseBody(title||pulseTitle(body),body).length>2000}>{busy?"Publishing…":"Publish to PuLsE"} {!busy&&<PulseIcon name="arrow-up-right"/>}</button></form>
  {studioPrompt&&<HudHudImageStudio request={studioPrompt} onClose={()=>setStudioPrompt("")} onCreated={image=>setGenerated(image)}/>}
