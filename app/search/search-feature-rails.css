@@ -252,3 +252,26 @@
  .dsPage.dsHomeMode .dsGalleryQuickCard img,
  .dsPage.dsHomeMode .dsGalleryVideo>img{animation:none!important}
 }
+
+
+/* Compact, non-image discovery topics are immediately useful even on a
+ * slow connection. No unrelated stock photo is assigned to a search. */
+.dsPage.dsHomeMode .dsDiscoveryTopic{
+ background:radial-gradient(ellipse at 85% 12%,#a18ce0,transparent 70%),linear-gradient(135deg,#39306d,#292554);
+}
+.dsPage.dsHomeMode .dsDiscoveryTopic[data-kind=latest]{
+ background:radial-gradient(ellipse at 80% 5%,#8e78e4,transparent 75%),linear-gradient(135deg,#373b89,#1f275b);
+}
+.dsPage.dsHomeMode .dsDiscoveryTopic:nth-child(3n+2):not([data-kind=latest]){
+ background:radial-gradient(ellipse at 85% 10%,#6ba698,transparent 70%),linear-gradient(135deg,#245748,#204148);
+}
+.dsPage.dsHomeMode .dsDiscoveryTopic:nth-child(3n+3):not([data-kind=latest]){
+ background:radial-gradient(ellipse at 85% 10%,#bc86bd,transparent 75%),linear-gradient(135deg,#674464,#432d5e);
+}
+.dsPage.dsHomeMode .dsDiscoveryTopic .dsGalleryCaption{
+ inset:12px;align-content:end;gap:6px;
+}
+.dsPage.dsHomeMode .dsDiscoveryTopic .dsGalleryCaption strong{
+ font-size:clamp(12px,3.3vw,15px);line-height:1.23;-webkit-line-clamp:3;overflow-wrap:anywhere;
+}
+.dsPage.dsHomeMode .dsDiscoveryTopic .dsGalleryCaption small{font-size:10px;font-weight:600;color:#fff;opacity:.95}
