@@ -38,7 +38,7 @@ revoke all on function public.messenger_my_inbox_state() from public,anon,authen
 grant execute on function public.messenger_my_inbox_state() to authenticated;
 
 create function public.messenger_set_inbox_state(p_kind text,p_thread uuid,p_action text)
-returns void language plpgsql security definer set search_path='' as $$
+returns void language plpgsql security definer set search_path='' set messenger.freeze_deletion='off' as $
 declare
  me uuid:=auth.uid();
  t timestamptz;
@@ -47,6 +47,12 @@ begin
  if me is null or p_thread is null or p_kind is null or p_kind not in ('direct','group')
   or p_action is null or p_action not in ('pin','unpin','mute','unmute','mark_unread','mark_read','delete','restore','delete_forever')
  then raise exception 'Invalid inbox action' using errcode='22023'; end if;
+ -- Operator-only emergency pause: a function-local setting overrides any
+ -- session setting supplied by the caller. Keep reads and Restore available;
+ -- do not turn off history enforcement or remove existing recovery state.
+ if p_action in ('delete','delete_forever') and current_setting('messenger.freeze_deletion',true)='on' then
+  raise exception 'Conversation deletion temporarily unavailable' using errcode='55000';
+ end if;
  -- Lock the real membership row before writing; the conditional FKs also enforce it.
  if p_kind='direct' then
   perform 1 from public.dm_participants p where p.conversation_id=p_thread and p.user_id=me for key share;

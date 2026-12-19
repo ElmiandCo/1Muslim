@@ -250,4 +250,42 @@ end $send_guard$;
 reset role;
 rollback;
 
+-- Rehearse a non-destructive emergency pause without turning off history
+-- barriers, existing recovery, or read state. All changes are disposable.
+begin;
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'b', false);
+select public.messenger_set_inbox_state('direct',:'t','delete');
+reset role;
+alter function public.messenger_set_inbox_state(text,uuid,text)
+ set messenger.freeze_deletion='on';
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'a', false);
+-- A caller cannot override the function-local configuration.
+select set_config('messenger.freeze_deletion','off',true);
+do $freeze$ declare action text; begin
+ foreach action in array array['delete','delete_forever'] loop
+  begin
+   perform public.messenger_set_inbox_state('direct','10000000-0000-0000-0000-000000000001',action);
+   raise exception 'destructive action succeeded during emergency pause: %',action;
+  exception when sqlstate '55000' then null; end;
+ end loop;
+end $freeze$;
+select public.fixture_assert((select count(*)=0 from public.dm_messages where id='20000000-0000-0000-0000-000000000001'),'pause preserves A permanent history cutoff');
+select public.fixture_assert((select count(*)=0 from storage.objects where bucket_id='dm-attachments'),'pause preserves A old attachment cutoff');
+select public.fixture_assert((select count(*)=1 from public.dm_messages where id='20000000-0000-0000-0000-000000000002'),'pause retains A newer history');
+select public.messenger_set_inbox_state('direct',:'t','mark_read');
+select set_config('request.jwt.claim.sub', :'b', false);
+select public.fixture_assert((select recover_until is not null from public.messenger_my_inbox_state() where thread_kind='direct'),'pause retains existing recovery deadline');
+select public.messenger_set_inbox_state('direct',:'t','restore');
+select public.fixture_assert((select count(*)=2 from public.dm_messages),'B can restore during emergency pause');
+reset role;
+alter function public.messenger_set_inbox_state(text,uuid,text)
+ set messenger.freeze_deletion='off';
+set role authenticated;
+select public.messenger_set_inbox_state('direct',:'t','delete');
+select public.fixture_assert((select recover_until is not null from public.messenger_my_inbox_state() where thread_kind='direct'),'deletion resumes after operator unfreezes');
+reset role;
+rollback;
+
 select 'Messenger synthetic PostgreSQL runtime assertions passed' as result;
