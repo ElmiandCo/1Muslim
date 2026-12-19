@@ -31,7 +31,15 @@ test("Friday banner is optional, clearable and open to every Search Home visitor
  assert.match(banner,/setClosed\(true\)/);
  assert.match(banner,/fridayLocalDate\(new Date\(\)\)/);
  assert.match(banner,/localStorage\.setItem\(FRIDAY_CELEBRATION_CLICK_KEY,today\)/);
- assert.match(banner,/\/search\?intro=1&celebration=1/);
+ assert.match(banner,/href="\/support\/zanana"/);
+ assert.match(banner,/https:\/\/linktr\.ee\/Tellersproductions/);
+ assert.doesNotMatch(banner,/Under New Ownership|celebration=1/);
+ assert.match(banner,/rel="noopener noreferrer"/);
+ const support=read("app/support/zanana/page.tsx");
+ assert.match(support,/No formal partnership/);
+ assert.match(support,/does not collect funds/);
+ assert.match(support,/href="\/search"/);
+ assert.match(support,/https:\/\/freefish\.film\//);
  assert.match(intro,/celebration\?:boolean/);
  assert.match(intro,/CELEBRATION_INTRO/);
  assert.match(intro,/Stop right there\./);
