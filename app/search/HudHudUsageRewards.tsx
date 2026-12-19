@@ -1,27 +1,40 @@
 "use client";
 import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import {useHomeEntryReady} from "./HomeIntroBoundary";
+import HudHudUsageUpgrade from "./HudHudUsageUpgrade";
+import {HUDHUD_MEMBERSHIP_ACTIVE,type UpgradePlan} from "../lib/hudhud-usage-upgrade.mjs";
 import {HUDHUD_USAGE_EVENT,HUDHUD_USAGE_REQUEST,HUDHUD_RATING_HOLD_MS,HUDHUD_RATING_COLLAPSE_MS,
  bindUsageFeedbackScope,normalizeUsageLedger,readUsageLedger,writeUsageLedger,observeUsage,
  recordCompletedSearch,ratePresentationGroup,usageCopy,usageRemaining,type UsageLedger,type UsageCopy,type UsageRemaining} from "../lib/hudhud-usage-rewards.mjs";
 import "./hudhud-usage-rewards.css";
 type Prompt={id:number;selected:number;collapse:boolean};
-type Notice=UsageCopy&{id:number;duration:number};
+type Notice=UsageCopy&{id:number;duration:number;explicit?:boolean;celebration?:boolean};
 export default function HudHudUsageRewards({scope,pricesVisible,preparing,say}:{scope:string;pricesVisible:boolean;preparing:boolean;say?:(text:string)=>void}){
  const ready=useHomeEntryReady(),ledger=useRef<UsageLedger>(normalizeUsageLedger(null));
  const [notice,setNotice]=useState<Notice|null>(null),[prompt,setPrompt]=useState<Prompt|null>(null);
  const timers=useRef({usage:0,rating:0,collapse:0});
  const seq=useRef(0),locked=useRef(true),introRead=useRef(false),observed=useRef(false);
- const inFlight=useRef<AbortController|null>(null),explicitPending=useRef(false);
+ const inFlight=useRef<AbortController|null>(null),explicitPending=useRef(false),cardOpen=useRef(false),paidAt=useRef(0);
  const actions=useRef({say,preparing});actions.current={say,preparing};
  const save=(next:UsageLedger)=>{ledger.current=next;writeUsageLedger(scope,next)};
  const show=(remaining:UsageRemaining,explicit=false)=>{
   const copy=usageCopy(remaining,ledger.current.searches);
   clearTimeout(timers.current.usage);
-  const duration=explicit?5600:3400;
-  setNotice({...copy,id:++seq.current,duration});
-  timers.current.usage=window.setTimeout(()=>setNotice(null),duration);
+  const persistent=explicit||cardOpen.current;
+  cardOpen.current=persistent;
+  const duration=persistent?0:3400;
+  setNotice({...copy,id:++seq.current,duration,explicit:persistent});
+  if(!persistent)timers.current.usage=window.setTimeout(()=>setNotice(null),duration);
   if(explicit)actions.current.say?.(copy.spoken);
+ };
+ const closeCard=()=>{cardOpen.current=false;clearTimeout(timers.current.usage);setNotice(null)};
+ const celebrate=(plan:UpgradePlan,text:string)=>{
+  if(paidAt.current)return;paidAt.current=Date.now();cardOpen.current=false;
+  clearTimeout(timers.current.usage);inFlight.current?.abort();explicitPending.current=false;
+  setNotice({...usageCopy(null,ledger.current.searches),title:"Alhamdulillah! Unlimited "+(plan==="pro"?"Pro":"Unlocked"),detail:text,spoken:text,id:++seq.current,duration:5200,celebration:true});
+  window.dispatchEvent(new Event(HUDHUD_MEMBERSHIP_ACTIVE));
+  actions.current.say?.(text);
+  timers.current.usage=window.setTimeout(()=>setNotice(null),5200);
  };
  const openRating=()=>{
   clearTimeout(timers.current.rating);clearTimeout(timers.current.collapse);
@@ -37,7 +50,7 @@ export default function HudHudUsageRewards({scope,pricesVisible,preparing,say}:{
   if(remaining!==undefined){
    observed.current=true;
    const result=observeUsage(ledger.current,remaining);save(result.ledger);
-   if(explicit||result.milestone!==null)show(remaining,explicit);
+   if(explicit||cardOpen.current||result.milestone!==null)show(remaining,explicit);
   }else if(explicit)show(undefined,true);
  };
  const read=async(explicit:boolean)=>{
@@ -60,9 +73,10 @@ export default function HudHudUsageRewards({scope,pricesVisible,preparing,say}:{
    if(!detail)return;
    const explicit=explicitPending.current;
    inFlight.current?.abort();inFlight.current=null;explicitPending.current=false;
-   apply(usageRemaining(detail),detail.completedSearch===true,explicit);
+   const remaining=usageRemaining(detail);
+   apply(paidAt.current>0&&Date.now()-paidAt.current<8000&&typeof remaining==="number"&&!explicit?undefined:remaining,detail.completedSearch===true,explicit);
   };
-  const request=()=>void read(true);
+  const request=()=>{paidAt.current=0;void read(true)};
   window.addEventListener(HUDHUD_USAGE_EVENT,answer);
   window.addEventListener(HUDHUD_USAGE_REQUEST,request);
   return()=>{
@@ -92,11 +106,12 @@ export default function HudHudUsageRewards({scope,pricesVisible,preparing,say}:{
  };
  if(!notice&&!prompt)return null;
  return <div className="hhUsageRewardOverlay">
-  {notice&&<section className="hhUsageNotice" key={notice.id} style={{animationDuration:notice.duration+"ms"}} aria-label="HudHud usage" role="status">
-   <strong>{notice.title}</strong><small>{notice.detail}</small>
-   {notice.percent!==null&&<div className="hhUsageTrack" role="progressbar" aria-label="Free answers used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={notice.percent}><span style={{width:notice.percent+"%"}}/></div>}
+  {notice&&<section key={notice.explicit?"progress":notice.id} className="hhUsageNotice" data-explicit={notice.explicit===true} data-celebration={notice.celebration===true} style={notice.explicit?undefined:{animationDuration:notice.duration+"ms"}} aria-label="HudHud usage" onPointerDown={notice.explicit?e=>e.stopPropagation():undefined}>
+   <div role="status" aria-live="polite"><strong>{notice.title}</strong><small>{notice.detail}</small></div>
+   {notice.percent!==null?<div className="hhUsageTrack" role="progressbar" aria-label="Free answers used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={notice.percent}><span style={{width:notice.percent+"%"}}/></div>:notice.title.includes("Unlimited")&&<div className="hhUsageUnlimited" aria-label="Unlimited access">∞ <span>Unlimited access</span></div>}
+   {notice.explicit&&<HudHudUsageUpgrade scope={scope} unlimited={notice.title==="Unlimited HudHud"} onVerified={celebrate} onClose={closeCard}/>}
   </section>}
-  {prompt&&<section className="hhRatingPrompt" key={prompt.id} data-collapse={prompt.collapse} data-rated={prompt.selected>0} aria-label="Optional rating for your last five searches" onPointerDown={e=>e.stopPropagation()} onClick={e=>e.stopPropagation()}>
+  {prompt&&!notice?.explicit&&<section className="hhRatingPrompt" key={prompt.id} data-collapse={prompt.collapse} data-rated={prompt.selected>0} aria-label="Optional rating for your last five searches" onPointerDown={e=>e.stopPropagation()} onClick={e=>e.stopPropagation()}>
    <small>{prompt.selected?"Thank you!":"How were your last five presentations?"}</small>
    <div className="hhRatingStars" role="group" aria-label="Rate the last five presentations from one to five stars">
     {[1,2,3,4,5].map(n=><button type="button" key={n} aria-label={n+" out of 5 stars"} aria-pressed={prompt.selected>0&&n<=prompt.selected} aria-disabled={prompt.selected>0} onClick={()=>choose(n)}>{n<=prompt.selected?"★":"☆"}</button>)}
