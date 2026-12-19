@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {ENTRY_ORBIT_TOPICS,ENTRY_ORBIT_STEP,entryOrbitPoint,entrySpinStep,entryGateSettleAngle,qiblaMagneticCapture} from "../app/lib/hudhud-entry-launch.ts";
+import {ENTRY_ORBIT_TOPICS,ENTRY_ORBIT_STEP,entryOrbitPoint,entrySpinStep,entryGateSettleAngle,qiblaMagneticCapture,entryOrbitDelta} from "../app/lib/hudhud-entry-launch.ts";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 test("mechanical gate settles monotonically at the magnetic detent",()=>{
  for(const [from,to] of [[-42,-36],[34,36],[0,-180],[100,72]]){
@@ -71,4 +71,36 @@ test("the gate holds its panel geometry until the spin finishes, even when the a
  assert.ok(gate.includes("onSpinEnd={spinEnded}"));
  assert.ok(gate.includes("if(orbitHold!==null)return"));
  assert.ok(menu.includes("endRef.current?.()"));
+});
+
+test("clockwise idle layers preserve phase during either spin and resume without restarting",()=>{
+ const menu=read("app/search/HomeEntryOrbitMenu.tsx");
+ const css=read("app/search/hudhud-entry-orbit-motion.css");
+ const shared=read("app/search/hudhud-entry.css");
+ assert.ok(menu.includes('import "./hudhud-entry-orbit-motion.css"'));
+ const rotor=menu.slice(menu.indexOf('<div ref={rotor}'),menu.indexOf('<span ref={latch}'));
+ for(const layer of ["hhEntryCarbonRim","hhEntryGateTrack","hhEntryGateSegments","hhEntryGateOrbitHalo"]){
+  assert.ok(rotor.includes('className="'+layer+'"'),layer+" must follow the real rotor");
+  assert.match(css,new RegExp("\\."+layer+"\\{[\\s\\S]*?animation:hhEntryClockwiseOrbit \\d+s linear infinite;"));
+ }
+ assert.match(css,/@keyframes hhEntryClockwiseOrbit\s*\{\s*from\{transform:rotate\(0deg\)\}\s*to\{transform:rotate\(360deg\)\}/);
+ assert.match(css,/\[data-spinning=true\],\[data-motion=drag\],\[data-motion=settle\],\[data-focused=true\]/);
+ assert.match(css,/animation-play-state:paused/);
+ assert.match(css,/prefers-reduced-motion:reduce[\s\S]*animation:none!important/);
+ assert.ok(shared.includes("transform:rotate(var(--orbit-live-angle,var(--orbit-rest-angle,0deg)))"));
+ assert.ok(menu.includes('rotor.current?.style.setProperty("--orbit-live-angle",(m.rotation-m.start*ENTRY_ORBIT_STEP)+"deg")'));
+ assert.doesNotMatch(css,/animation-direction:\s*reverse/);
+});
+test("outer rim uses the same bidirectional pointer gesture and preserves Qibla focus",()=>{
+ const menu=read("app/search/HomeEntryOrbitMenu.tsx");
+ const css=read("app/search/hudhud-entry-orbit-motion.css");
+ assert.match(menu,/<circle className="hhEntryOrbitRimHit" cx="200" cy="200" r="210" fill="none" stroke="transparent" strokeWidth="36"/);
+ assert.match(css,/\.hhEntryOrbitRimHit\{pointer-events:stroke;touch-action:none;cursor:grab\}/);
+ assert.match(css,/\[data-focused=true\] \.hhEntryOrbitRimHit\{pointer-events:none!important\}/);
+ assert.equal(entryOrbitDelta(179,-179),2);
+ assert.equal(entryOrbitDelta(-179,179),-2);
+ for(const [angle,expected] of [[ENTRY_ORBIT_STEP,1],[-ENTRY_ORBIT_STEP,-1],[360,ENTRY_ORBIT_TOPICS.length],[-360,-ENTRY_ORBIT_TOPICS.length]])assert.equal(entrySpinStep(3,0,angle),expected);
+ assert.match(menu,/d\.rotation\+=entryOrbitDelta\(d\.angle,a\)/);
+ assert.match(menu,/if\(commit\)selectRef\.current/);
+ assert.ok(menu.includes('e.key==="ArrowLeft"||e.key==="ArrowRight"'));
 });
