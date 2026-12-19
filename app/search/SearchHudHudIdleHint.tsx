@@ -2,6 +2,8 @@
 import {useEffect,useState} from "react";
 import {HUDHUD_VOICE_INPUT_EVENT} from "../lib/hudhud-photo-dismiss";
 import "./search-hudhud-idle-hint.css";
+// Mount the signed-in Home safety rules without touching HudHud presentation owners.
+import "./hudhud-command-safe-motion.css";
 
 /** Silent Shahada-style typing nudge. Never suggests the mic is listening
  * unless its parent confirms a live recognition session. */
