@@ -1,12 +1,12 @@
 name: Messenger feature-enabled full-route QA
-# Isolated QA branch only; no deployment, hosted project link or secrets.
+# Isolated QA and Messenger release branches only; no deployment, hosted project link or secrets.
 on:
   push:
-    branches: ['qa/2193-feature-enabled-app']
+    branches: ['qa/2193-feature-enabled-app', 'fix/2193-messenger-menu-filters']
 permissions:
   contents: read
 concurrency:
-  group: messenger-2193-feature-enabled-app
+  group: messenger-2193-feature-enabled-app-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   full-route:
