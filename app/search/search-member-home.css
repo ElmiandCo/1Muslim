@@ -621,3 +621,27 @@ html[data-one-chrome="night"] .smhAudioIntroSpeaker,html[data-one-chrome="night"
 .smhPage.smhEditorialFit .smhVoiceLineListening[data-capture="ready"] .smhListenControl{
  background:rgba(122,157,143,.06);
 }
+
+/* Member Home: reset Safari's native button padding and intrinsic image sizing.
+ * Keep the signed-out companion and the existing dock/arrival behavior intact. */
+.smhPage .smhSearchForm > button.smhAvatar:not(.smhGuestAvatar){
+ --smh-avatar-size:40px;
+ -webkit-appearance:none;appearance:none;box-sizing:border-box;
+ width:var(--smh-avatar-size);height:var(--smh-avatar-size);
+ min-width:var(--smh-avatar-size);max-width:var(--smh-avatar-size);
+ min-height:var(--smh-avatar-size);max-height:var(--smh-avatar-size);
+ aspect-ratio:1 / 1;padding:0;margin:0;border:0;border-radius:50%;
+ display:grid;grid-template: minmax(0,1fr) / minmax(0,1fr);
+ overflow:hidden;line-height:0;
+}
+.smhPage .smhSearchForm > button.smhAvatar:not(.smhGuestAvatar) > img{
+ display:block;position:absolute;inset:0;width:100%;height:100%;
+ min-width:0;min-height:0;max-width:100%;max-height:100%;
+ padding:0;margin:0;border:0;border-radius:50%;
+ object-fit:cover;object-position:center;
+}
+@media(max-width:650px){
+ .smhPage .smhSearchForm > button.smhAvatar:not(.smhGuestAvatar){
+  --smh-avatar-size:38px;
+ }
+}
