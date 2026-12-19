@@ -1,0 +1,144 @@
+name: Messenger isolated browser component acceptance
+# Synthetic UI only. No hosted project, production credentials or deployed fixture.
+on:
+  push:
+    branches: ['qa/2193-supabase-http']
+permissions:
+  contents: read
+jobs:
+  browser-components:
+    # Playwright 1.51.1 supports Ubuntu 24.04, not the rolling 26.04 image.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install disposable browser test dependencies
+        run: |
+          mkdir -p "$RUNNER_TEMP/messenger-browser"
+          npm install --prefix "$RUNNER_TEMP/messenger-browser" --no-audit --no-fund react@19.1.0 react-dom@19.1.0 esbuild@0.25.2 playwright@1.51.1
+          "$RUNNER_TEMP/messenger-browser/node_modules/.bin/playwright" install --with-deps chromium webkit
+      - name: Exercise real portal and swipe components in Chromium and WebKit
+        run: |
+          cat > "$RUNNER_TEMP/messenger-browser/check.cjs" <<'JS'
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const http = require('node:http');
+          const {build} = require('esbuild');
+          const {chromium,webkit,devices} = require('playwright');
+          const source = `
+          import React,{useState} from 'react';
+          import {createRoot} from 'react-dom/client';
+          import Menu from './app/components/MessengerConversationMenu';
+          import Swipe from './app/components/MessengerSwipeRow';
+          import Avatar from './app/components/MessengerAvatar';
+          import {messengerAvatarUrl} from './app/lib/messenger-avatar';
+          function Harness(){
+            const [open,setOpen]=useState(null),[action,setAction]=useState('none'),[visits,setVisits]=useState(0);
+            return <>
+              <header style={{position:'relative',overflow:'hidden',height:50,transform:'translateZ(0)',display:'flex',alignItems:'center'}}>
+                <Menu><button onClick={()=>setAction('menu')}>Details</button><button>Report</button></Menu>
+              </header>
+              <div data-testid="messages" style={{height:150,position:'relative',zIndex:100,background:'#ddd'}}>Message content</div>
+              <div style={{height:240,overflowY:'auto'}} data-testid="inbox">
+                {['Alice','Bob','Carol','Dan','Eve','Frank'].map(name=><Swipe key={name} name={name}
+                  open={open?.name===name?open.side:null} onOpenChange={side=>setOpen(side?{name,side}:null)}
+                  onAction={a=>setAction(name+':'+a)} pinned={false} unread={false} muted={false}>
+                  <button style={{height:72,width:'100%',background:'white',border:'none',textAlign:'left'}} onClick={()=>setVisits(n=>n+1)}>Open {name}</button>
+                </Swipe>)}
+              </div>
+              <output data-testid="action">{action}</output><output data-testid="visits">{visits}</output>
+              <div className="mmDemo"><div className="mmRow" data-testid="photo"><Avatar className="omChatPeerAvatar" name="Actual Member" src={messengerAvatarUrl({avatar_config:{selectedAvatarUrl:'/assets/avatars/GoldenSister-female.jpg'}})}/></div><div data-testid="broken"><Avatar className="omChatPeerAvatar" name="Missing Member" src="/missing-avatar.jpg"/></div></div>
+            </>;
+          }
+          createRoot(document.getElementById('root')).render(<Harness/>);
+          `;
+          async function main(){
+            await build({stdin:{contents:source,resolveDir:process.cwd(),loader:'tsx'},bundle:true,jsx:'automatic',
+              nodePaths:[path.join(__dirname,'node_modules')],outfile:path.join(__dirname,'bundle.js')});
+            const server=http.createServer((req,res)=>{
+              if(req.url==='/bundle.js'||req.url==='/bundle.css'){
+                res.setHeader('Content-Type',req.url.endsWith('.css')?'text/css':'text/javascript');
+                return res.end(fs.readFileSync(path.join(__dirname,req.url.slice(1))));
+              }
+              if(req.url==='/assets/avatars/GoldenSister-female.jpg'){
+                res.setHeader('Content-Type','image/jpeg');return res.end(fs.readFileSync(path.join(process.cwd(),'public',req.url)));
+              }
+              if(req.url==='/missing-avatar.jpg'){res.statusCode=404;return res.end('missing');}
+              if(req.url==='/avatar.css'){
+                res.setHeader('Content-Type','text/css');return res.end(fs.readFileSync(path.join(process.cwd(),'app/messages/messenger-native-unified.css')));
+              }
+              res.setHeader('Content-Type','text/html');
+              res.end('<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/bundle.css"><link rel="stylesheet" href="/avatar.css"><style>body{margin:0;font-family:system-ui}button{font:inherit}[data-testid=photo] .omMessengerAvatarFrame,[data-testid=broken] .omMessengerAvatarFrame{width:49px;height:49px}</style><div id="root"></div><script src="/bundle.js"></script>');
+            });
+            await new Promise(r=>server.listen(0,'127.0.0.1',r));
+            const url='http://127.0.0.1:'+server.address().port;
+            try {
+              for(const [engine,options,label] of [[webkit,devices['iPhone 13'],'WebKit mobile emulation'],[chromium,{viewport:{width:1100,height:800}},'Chromium desktop'],[chromium,devices['Pixel 7'],'Chromium touch']]){
+                const browser=await engine.launch();
+                try{
+                  const ctx=await browser.newContext(options),page=await ctx.newPage();
+                  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+                  await page.goto(url);
+                  const trigger=page.getByRole('button',{name:'Conversation options',exact:true});
+                  const group=page.getByRole('group',{name:'Conversation options',exact:true});
+                  await trigger.click();
+                  await group.waitFor({state:'visible'});
+                  const anchor=await trigger.boundingBox(),menu=await group.boundingBox();
+                  assert.ok(menu.y>=anchor.y+anchor.height,'menu must anchor below trigger');
+                  assert.ok(menu.x>=0&&menu.x+menu.width<=page.viewportSize().width+1,'menu must fit viewport');
+                  assert.ok(await group.evaluate(el=>el.parentElement===document.body),'portal must escape clipping');
+                  assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Details');
+                  await page.keyboard.press('Escape');await group.waitFor({state:'hidden'});
+                  assert.ok(await trigger.evaluate(el=>el===document.activeElement),'escape returns focus');
+                  await trigger.click();await page.getByRole('button',{name:'Details',exact:true}).click();
+                  await group.waitFor({state:'hidden'});
+                  assert.equal(await page.getByTestId('action').textContent(),'menu');
+                  await trigger.click();await page.getByTestId('messages').click({position:{x:10,y:10}});await group.waitFor({state:'hidden'});
+                  const rows=page.locator('.omInboxSwipeSurface');
+                  async function swipe(row,dx,dy=0){
+                    const b=await row.boundingBox(),x=b.x+b.width/2,y=b.y+b.height/2;
+                    if(label==='Chromium touch'){
+                      const cdp=await ctx.newCDPSession(page);
+                      await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+                      for(let i=1;i<=8;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+dx*i/8,y:y+dy*i/8}]});
+                      await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+                      await cdp.detach();
+                    }else{
+                      await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+dx,y+dy,{steps:8});await page.mouse.up();
+                    }
+                  }
+                  const pin=page.getByRole('button',{name:'Pin conversation with Alice',exact:true});
+                  const mute=page.getByRole('button',{name:'Mute conversation with Bob',exact:true});
+                  await swipe(rows.nth(0),100);
+                  await pin.waitFor({state:'visible'});
+                  assert.equal(await page.getByTestId('visits').textContent(),'0');
+                  await swipe(rows.nth(1),-100);
+                  await mute.waitFor({state:'visible'});
+                  assert.equal(await pin.count(),0,'only one row can remain revealed');
+                  await mute.click();
+                  assert.equal(await page.getByTestId('action').textContent(),'Bob:mute');
+                  await page.getByRole('button',{name:'Actions for Alice',exact:true}).click();
+                  await page.getByRole('group',{name:'Conversation actions for Alice'}).getByRole('button',{name:'Pin conversation with Alice'}).click();
+                  assert.equal(await page.getByTestId('action').textContent(),'Alice:pin');
+                  await page.getByRole('button',{name:'Open Alice',exact:true}).click();
+                  assert.equal(await page.getByTestId('visits').textContent(),'1');
+                  const photo=page.getByTestId('photo').locator('img');
+                  await photo.waitFor({state:'visible'});
+                  await page.waitForFunction(()=>{const img=document.querySelector('[data-testid=photo] img');return img?.complete&&img.naturalWidth>0});
+                  const shape=await photo.evaluate(img=>({fit:getComputedStyle(img).objectFit,radius:getComputedStyle(img).borderRadius,width:img.getBoundingClientRect().width,height:img.getBoundingClientRect().height}));
+                  assert.equal(shape.fit,'cover');assert.equal(shape.radius,'50%');assert.equal(shape.width,shape.height);assert.ok(shape.width>0);
+                  await page.getByTestId('broken').locator('img').waitFor({state:'detached'});
+                  assert.equal(await page.getByTestId('broken').locator('.omMessengerAvatarInitials').textContent(),'MM');
+                  assert.deepEqual(errors,[]);
+                  console.log('PASS '+label+': anchored portal, focus, outside dismissal, actual pointer swipe, exclusive rail, accessible action, normal tap');
+                }finally{await browser.close()}
+              }
+            }finally{await new Promise(r=>server.close(r))}
+          }
+          main().catch(e=>{console.error(e);process.exitCode=1});
+          JS
+          node "$RUNNER_TEMP/messenger-browser/check.cjs"
