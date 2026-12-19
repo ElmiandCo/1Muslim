@@ -392,3 +392,34 @@ test("export checks interior coverage of longer sustained narration without reje
   assert.equal(coverage(buffer(d+.35,omitted.map(([a,b])=>[a+lead,b+lead])),[{duration:d,audio:buffer(d,complete)}]),false,`700ms interior omission ${d}/${lead}`);
  }
 });
+
+test("cumulative clipping ancestors cannot publish a fully concealed decoded photo",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const raw=readFileSync(new URL("../app/lib/hudhud-rendered-photo.ts",import.meta.url),"utf8");
+ const start=raw.indexOf("export function photoInView"),end=raw.indexOf("// A loaded DOM image",start);
+ assert.ok(start>=0&&end>start);
+ const visible=new Function("document","innerHeight","innerWidth","getComputedStyle",
+  raw.slice(start,end).replace("export function","function").replace("img:HTMLImageElement","img").replace("el:HTMLElement|null","el")+"return photoInView")({hidden:false},100,100,node=>node.style);
+ const rect=(left,top,right,bottom)=>({left,top,right,bottom,width:right-left,height:bottom-top});
+ const element=(bounds,style={},parentElement=null,extra={})=>({getBoundingClientRect:()=>bounds,parentElement,
+  style:{display:"block",visibility:"visible",opacity:"1",overflow:"visible",...style},classList:{contains:()=>false},dataset:{},...extra});
+ const clip=(bounds,parent=null,overflow="hidden")=>element(bounds,{overflow},parent);
+ const base=rect(0,0,100,100);
+ const img=(parent=null,bounds=base,extra={})=>element(bounds,{},parent,{isConnected:true,complete:true,naturalWidth:100,naturalHeight:100,...extra});
+ const cases=[
+  ["plain",img(),true],
+  ["horizontal disjoint",img(clip(rect(0,0,40,100),clip(rect(60,0,100,100)))),false],
+  ["vertical disjoint",img(clip(rect(0,0,100,40),clip(rect(0,60,100,100)))),false],
+  ["horizontal partial",img(clip(rect(0,0,70,100),clip(rect(50,0,100,100)))),true],
+  ["vertical partial",img(clip(rect(0,0,100,70),clip(rect(0,50,100,100)))),true],
+  ["touching only",img(clip(rect(0,0,50,100),clip(rect(50,0,100,100)))),false],
+  ["clip overflow",img(clip(rect(0,0,40,100),clip(rect(60,0,100,100),null,"clip"))),false],
+  ["unclipped parent",img(element(rect(60,0,100,100),{},clip(rect(0,0,40,100)))),true],
+  ["outside viewport",img(null,rect(100,0,200,100)),false],
+  ["hidden ancestor",img(element(base,{visibility:"hidden"})),false],
+  ["not decoded",img(null,base,{naturalWidth:0}),false],
+  ["viewport and ancestor disjoint",img(clip(rect(110,0,150,100)),rect(0,0,150,100)),false],
+  ["viewport and ancestor overlap",img(clip(rect(80,0,150,100)),rect(0,0,150,100)),true]
+ ];
+ for(const [name,node,expected] of cases)assert.equal(visible(node),expected,name);
+});
