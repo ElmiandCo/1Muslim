@@ -153,12 +153,11 @@ export function hudHudExportNarrationCoverage(decoded:AudioBuffer,segments:reado
     if(!hasAudibleSamples(decoded,offset+start-.2,offset+end+.5))return false;
    }
    if(!sectionVoiced)return false;
-   // A short, sustained narration can otherwise be "verified" entirely by
-   // neighboring speech inside the wide tolerance window. Sample the interior
-   // of its own scheduled interval in quarters; require evidence in at least
-   // half of the interior when the source itself voices most quarters.
+   // A short or medium-length sustained narration can otherwise be "verified"
+   // entirely by neighboring speech inside the wide tolerance window. Sample
+   // its own scheduled interior in quarters for sections up to 1.5 seconds.
    // This is an additional coverage guard, not word-for-word verification.
-   if(audio.duration<=.5){
+   if(audio.duration<=1.5){
     const inset=Math.min(.075,audio.duration/4),step=(audio.duration-2*inset)/4;
     let sourceVoiced=0,recordedVoiced=0;
     for(let i=0;i<4;i++){
@@ -167,6 +166,20 @@ export function hudHudExportNarrationCoverage(decoded:AudioBuffer,segments:reado
      if(hasAudibleSamples(decoded,offset+EXPORT_NARRATION_LEAD_SECONDS+from,offset+EXPORT_NARRATION_LEAD_SECONDS+to))recordedVoiced++;
     }
     if(sourceVoiced>=3&&recordedVoiced<2)return false;
+    // For very short sustained speech, two quarters can still contain only
+    // adjacent sections. Inspect a central overlap protected against the
+    // synthetic +/-100 ms lead variation. Only require it when the source
+    // is voiced throughout the relevant small windows, retaining the broader
+    // check for sparse or paused narration. Bound the minimum window size.
+    const coreStart=.1,coreEnd=audio.duration-.1;
+    if(audio.duration<=.5&&coreEnd-coreStart>=.02){
+     const coreStep=(coreEnd-coreStart)/2;
+     let sustained=true;
+     for(let from=0;from+coreStep<=audio.duration;from+=coreStep){
+      if(!hasAudibleSamples(audio,from,from+coreStep)){sustained=false;break}
+     }
+     if(sustained&&!hasAudibleSamples(decoded,offset+EXPORT_NARRATION_LEAD_SECONDS+coreStart,offset+EXPORT_NARRATION_LEAD_SECONDS+coreEnd))return false;
+    }
    }
   }
   offset+=segment.duration;
