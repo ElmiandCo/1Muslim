@@ -1,0 +1,29 @@
+/* Standalone shop deliberately reuses the real retailer search and product detail. */
+.oneShopPage{width:100%;max-width:1200px;margin:0 auto;min-height:100svh;box-sizing:border-box;padding:0 0 max(85px,env(safe-area-inset-bottom));background:#faf9f6;color:#17202d;font:500 14px/1.4 system-ui,sans-serif}
+.oneShopPage *{box-sizing:border-box}
+.oneShopTop{display:flex;align-items:center;gap:14px;background:#111318;color:#fff;padding:12px 16px;min-height:65px}
+.oneShopTop button{width:44px;height:44px;display:grid;place-items:center;background:transparent;border:1px solid #ffffff30;border-radius:12px;color:#fff;font-size:30px;cursor:pointer}
+.oneShopBrand{font-size:32px;font-weight:800;letter-spacing:-.07em}
+.oneShopBrand b{color:#e6b34e;font-weight:850}
+.oneShopTopNote{margin-left:auto;color:#d2c7b3;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.oneShopPage>.shcShopHero{height:auto;min-height:0;border:0;border-radius:0;container-type:inline-size;overflow:visible;box-shadow:none;--shop-accent:#8c621a;--shop-tint:#f6e8cc;--shop-bg:#faf9f6;--shop-ink:#17202d;--shop-line:#e7e2d8;--shop-card:#f0ede7}
+.oneShopPage .shcShopScroll{height:auto;overflow:visible;padding:12px 16px 20px}
+.oneShopPage .hhShopHome .shcShopClose{display:none}
+.oneShopHero{position:relative;isolation:isolate;min-height:205px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:10px;padding:22px 18px;overflow:hidden;border-radius:16px;background:linear-gradient(90deg,#12161eee 0%,#12161eb0 52%,#12161e25),url("/assets/decorations/background-mosque-day.PNG") center/cover,#1d2530;color:#fff}
+.oneShopHero small{font-size:10px;letter-spacing:.12em;font-weight:750;color:#e8c77d}
+.oneShopHero h1{font-size:clamp(25px,6.7vw,47px);font-weight:800;line-height:1.05;letter-spacing:-.055em;margin:0;color:white}
+.oneShopHero p{margin:0;font-size:12px;color:#fff}
+.oneShopHero a{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:8px 15px;background:#efbf62;color:#21190d;text-decoration:none;border-radius:24px;font-weight:750}
+.oneShopSearch{display:flex;gap:8px;margin:14px 0 6px}
+.oneShopSearch input{width:100%;min-width:0;border:1px solid var(--shop-line);border-radius:13px;padding:12px;font:inherit;background:#fff;color:#17202d}
+.oneShopSearch button{background:#242936;color:#fff;border:none}
+.oneShopSearchError{font-size:12px;color:var(--shop-muted)}
+.oneShopPage .hhShopCategoryGrid[data-filter=All]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible;gap:6px}
+.oneShopPage .hhShopCategoryGrid[data-filter=All] button{white-space:normal;min-height:44px;min-width:0;overflow-wrap:anywhere;padding:6px;font-size:11px}
+.oneShopPage .hhShopFeaturedCards{grid-auto-columns:minmax(100px,calc((100% - 14px)/3))}
+.oneShopPage .hhShopFeaturedProduct{border-radius:12px}
+.oneShopPage .shcShopImageArea{height:clamp(220px,42svh,460px)}
+.oneShopFooter{padding:8px 16px 20px;font-size:12px;color:#535a63}
+.oneShopPage :is(button,a,input):focus-visible{outline:2px solid #b68128;outline-offset:2px}
+@media(min-width:760px){.oneShopPage .shcShopScroll{padding:20px 26px}.oneShopHero{min-height:285px;padding:35px}.oneShopPage .hhShopCategoryGrid[data-filter=All]{grid-template-columns:repeat(6,minmax(0,1fr))}.oneShopPage .hhShopFeaturedCards{grid-auto-columns:minmax(150px,calc((100% - 14px)/3))}}
+@media(prefers-color-scheme:dark){.oneShopPage{background:#101318;color:#f4f1ea}.oneShopPage>.shcShopHero{--shop-bg:#101318;--shop-ink:#f4f1ea;--shop-muted:#b9bdc9;--shop-card:#202632;--shop-line:#39404b;--shop-accent:#e6ba69;--shop-tint:#393022}.oneShopSearch input{background:#202632;color:#f4f1ea}.oneShopFooter{color:#b9bdc9}}

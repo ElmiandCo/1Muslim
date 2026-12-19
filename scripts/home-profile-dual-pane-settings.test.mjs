@@ -41,13 +41,13 @@ test("Your World replaces the promotional strip without removing existing settin
  assert.match(slide,/className="hhProfileSettingsDisclosure"/);
  assert.match(slide,/openSettings\("profile"\)/);
  assert.match(slide,/profileSettingsTiles\.map/);
- const titles=["Messages","Notifications","DeepWatch","Qur’an Analytics","Shop","Prayer & Qibla","Regions","Game World"];
+ const titles=["Messages","Notifications","DeepWatch","1Shop","Prayer & Qibla","Regions","Qur’an Analytics","Game World"];
  let previous=-1;
  for(const title of titles){const index=world.indexOf('title:"'+title+'"');assert.ok(index>previous,title);previous=index;}
  assert.match(world,/aria-expanded=\{expanded\}/);
- assert.match(css,/grid-template-columns:repeat\(4,clamp\(138px,44%,214px\)\)/);
- assert.match(css,/grid-template-rows:repeat\(2,auto\)/);
- assert.match(css,/overflow-x:auto/);
+ assert.match(css,/\.hhWorldSection \.hhWorldRail,\.hhWorldSection \.hhWorldExpanded\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+ assert.match(world,/expanded\?WORLD:WORLD\.slice\(0,6\)/);
+ assert.doesNotMatch(world,/hudhud-messages\.PNG/);
  assert.match(css,/hhProfileSlide\[data-night=true\]/);
 });
 test("My Posts previews only authenticated owner's real posts and authorized thumbnails",()=>{
@@ -75,7 +75,7 @@ test("private destinations suppress both global chrome surfaces and restore the 
 });
 test("profile shop and games reuse real launchers, Regions uses the existing atlas",()=>{
  const world=read("app/search/HudHudProfileWorld.tsx"),home=read("app/search/SearchMemberHome.tsx");
- assert.ok(world.includes('action:"shop"'));assert.ok(home.includes('entryLaunch.open("shop")'));assert.ok(home.includes('runQuestion("open games","hudhud")'));assert.ok(world.includes("/maps/ummah-world-light.svg"));assert.ok(world.includes("/profile?section=muslimeen&filter=regions"));
+ assert.ok(world.includes('href:"/shop"'));assert.ok(home.includes('entryLaunch.open("shop")'));assert.ok(home.includes('runQuestion("open games","hudhud")'));assert.ok(world.includes("/profile?section=muslimeen&filter=regions"));
 });
 test("My Posts deletion has a separate accessible X and confirmed owner-only deletion, then collapse",()=>{
  const world=read("app/search/HudHudProfileWorld.tsx"),css=read("app/search/hudhud-profile-slide.css");
@@ -83,3 +83,5 @@ test("My Posts deletion has a separate accessible X and confirmed owner-only del
  assert.ok(world.includes("user?.id!==memberId"));assert.ok(world.includes('method:"DELETE"'));assert.ok(world.includes('result?.ok!==true'));assert.ok(world.includes('setRemoving(target.id)'));assert.ok(world.includes('posts:old.posts.filter'));
  assert.ok(css.includes("data-removing=true"));assert.ok(css.includes("flex-basis:0"));assert.ok(css.includes("prefers-reduced-motion"));
 });
+
+test("1Shop is a real route reusing the verified retailer product flow",()=>{const page=read("app/shop/page.tsx"),shop=read("app/search/HudHudShopHome.tsx"),css=read("app/shop/shop.css");assert.match(page,/<HudHudShopHome standalone/);assert.match(page,/speakerOn=\{false\}/);assert.match(shop,/hudHudShoppingIntent\("shop for "\+search\.trim\(\)\)/);assert.match(shop,/<HudHudShopHero/);assert.match(shop,/useHudHudShopResults/);assert.match(css,/oneShopHero/);assert.doesNotMatch(page,/checkout|add to cart/i)});

@@ -5,17 +5,16 @@ import {homeProfileDestination,rememberHomeProfile,readHomeProfileSnapshot,wants
 import {createClient} from "../../utils/supabase/client";
 
 type WorldTile={id:string;title:string;subtitle:string;art?:string;glyph?:string;href?:string;analytics?:boolean;action?:"shop"|"game"};
-// First-party artwork only. Static subtitles deliberately avoid fabricated activity or counts.
-// First-party destinations and the same Home shop/game launchers.
+// Compact first-party launcher; static labels never imply fabricated activity.
 const WORLD:ReadonlyArray<WorldTile>=[
- {id:"messages",title:"Messages",subtitle:"Your conversations",art:"/assets/hudhud-messages.PNG",glyph:"message",href:"/messages"},
- {id:"notifications",title:"Notifications",subtitle:"Your latest activity",glyph:"bell",href:"/notifications"},
- {id:"deepwatch",title:"DeepWatch",subtitle:"Watch & discover",art:"/assets/deepwatch-icon-2.PNG",glyph:"play",href:"/deepwatch"},
- {id:"quran",title:"Qur’an Analytics",subtitle:"Your reading journey",art:"/assets/HudHud-Quran.png",glyph:"chart",analytics:true},
- {id:"shop",title:"Shop",subtitle:"Explore products",glyph:"bag",action:"shop"},
- {id:"prayer",title:"Prayer & Qibla",subtitle:"Prayer times & direction",art:"/assets/decorations/background-mosque-day.PNG",glyph:"compass",href:"/widget-tools/prayer"},
- {id:"regions",title:"Regions",subtitle:"Explore the Ummah",art:"/maps/ummah-world-light.svg",glyph:"globe",href:"/profile?section=muslimeen&filter=regions"},
- {id:"game",title:"Game World",subtitle:"Play, learn & grow",glyph:"game",action:"game"}
+ {id:"messages",title:"Messages",subtitle:"Conversations",glyph:"message",href:"/messages"},
+ {id:"notifications",title:"Notifications",subtitle:"Latest activity",glyph:"bell",href:"/notifications"},
+ {id:"deepwatch",title:"DeepWatch",subtitle:"Watch & discover",glyph:"play",href:"/deepwatch"},
+ {id:"shop",title:"1Shop",subtitle:"Books & essentials",glyph:"bag",href:"/shop"},
+ {id:"prayer",title:"Prayer & Qibla",subtitle:"Times & direction",glyph:"compass",href:"/widget-tools/prayer"},
+ {id:"regions",title:"Regions",subtitle:"Explore the Ummah",glyph:"globe",href:"/profile?section=muslimeen&filter=regions"},
+ {id:"quran",title:"Qur’an Analytics",subtitle:"Reading journey",glyph:"chart",analytics:true},
+ {id:"game",title:"Game World",subtitle:"Play & learn",glyph:"game",action:"game"}
 ];
 
 function WorldGlyph({name}:{name:string}){
@@ -126,8 +125,8 @@ export default function HudHudProfileWorld({memberId,onOpenAnalytics,onOpenShop,
  return <>
   <section className="hhWorldSection" aria-label="Your World">
    <div className="hhWorldHead"><h2>Your World</h2><button type="button" aria-expanded={expanded} onClick={()=>setExpanded(value=>!value)}>{expanded?"Show less":"Show all"} <span aria-hidden="true">›</span></button></div>
-   <div className={"hhWorldRail"+(expanded?" hhWorldExpanded":"")} tabIndex={0} role="region" aria-label="Explore your apps">
-    {WORLD.map(tile=><WorldCard key={tile.id} tile={tile} onOpenAnalytics={onOpenAnalytics} onOpenShop={onOpenShop} onOpenGame={onOpenGame} memberId={memberId}/>)}
+   <div className={"hhWorldRail"+(expanded?" hhWorldExpanded":"")} role="region" aria-label="Explore your apps">
+    {(expanded?WORLD:WORLD.slice(0,6)).map(tile=><WorldCard key={tile.id} tile={tile} onOpenAnalytics={onOpenAnalytics} onOpenShop={onOpenShop} onOpenGame={onOpenGame} memberId={memberId}/>)}
    </div>
   </section>
   <section className="hhMyPosts" aria-label="My Posts">
