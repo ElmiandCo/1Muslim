@@ -87,3 +87,17 @@ body:has(.muslimMessengerFrame .gmNative),html:has(.muslimMessengerFrame .gmNati
 
 /* Route-scoped alternative to editing the shared HudHud launcher. */
 body:has(.muslimMessengerFrame) .hh-orb-living-tail{display:none!important}
+
+/* #2193 full-route regression: the decorative peer image must never cover
+ * header actions. Keep the flexible identity in its own clipped paint area,
+ * and reserve the fixed controls' hit targets even with long member names. */
+.muslimMessengerFrame .omNativeConversation .omChatHeader .omChatIdentity{
+ position:relative!important;flex:1 1 0!important;min-width:0!important;
+ overflow:hidden!important;isolation:isolate;
+}
+.muslimMessengerFrame .omNativeConversation .omChatHeader .omChatIdentityText{flex:1 1 0;min-width:0;overflow:hidden}
+.muslimMessengerFrame .omNativeConversation .omChatHeader .omChatPeerAvatar.omMessengerAvatarFrame{pointer-events:none}
+.muslimMessengerFrame .omNativeConversation .omChatHeader .omChatPeerAvatar.omMessengerAvatarFrame>*{pointer-events:none!important}
+.muslimMessengerFrame .omNativeConversation .omChatHeader :is(.omBackToChats,.omChatCallActions,.omThemeToggle,.omConversationMenuTrigger){
+ position:relative!important;z-index:2;flex-shrink:0!important;
+}
