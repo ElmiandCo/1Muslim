@@ -33,6 +33,22 @@ const filters=page=>page.getByRole('group',{name:'Filter conversations',exact:tr
 const row=(page,name)=>page.locator('.mmThreads .omInboxSwipe').filter({has:page.getByRole('button',{name:'Actions for '+name,exact:true})});
 const recovery=(page,name)=>page.locator('.mmRecentlyDeletedRow').filter({has:page.getByText(name,{exact:true})});
 const show=locator=>locator.waitFor({state:'visible',timeout:30000});
+// Use a real bundled image, explicitly saved on a synthetic profile. It differs
+// from the default male fallback and needs no external network or member data.
+const savedPhoto='/assets/avatars/Default-women.png';
+async function assertSavedPhoto(frame){
+ const image=frame.locator('img[src="'+savedPhoto+'"]');
+ await show(image);
+ const result=await image.evaluate(async el=>{
+  await el.decode();
+  const frame=el.parentElement,rect=frame.getBoundingClientRect();
+  return {width:rect.width,height:rect.height,radius:getComputedStyle(frame).borderRadius,fit:getComputedStyle(el).objectFit,pixels:el.naturalWidth};
+ });
+ assert.ok(result.pixels>0,'stored avatar actually decodes');
+ assert.ok(result.width>0&&Math.abs(result.width-result.height)<=1,'avatar frame is square');
+ assert.equal(result.radius,'50%','avatar frame is circular');
+ assert.equal(result.fit,'cover','avatar is cover-cropped');
+}
 const hide=locator=>locator.waitFor({state:'hidden',timeout:30000});
 async function action(page,name,label){
  await row(page,name).getByRole('button',{name:'Actions for '+name,exact:true}).click();
@@ -58,7 +74,7 @@ for(const [engine,options,label] of [[chromium,{viewport:{width:1100,height:800}
  const thread=randomUUID(),group=randomUUID(),groupName='QA Group '+label;
  const old=new Date(Date.now()-3600000).toISOString(),joined=new Date(Date.now()-7200000).toISOString();
  const directBody='QA direct history '+label,groupBody='QA group history '+label;
- await insert('profiles',[a,b,c].map(x=>({id:x.id,display_name:x.label,username:'qa_'+x.id.slice(0,8)})));
+ await insert('profiles',[a,b,c].map(x=>({id:x.id,display_name:x.label,username:'qa_'+x.id.slice(0,8),avatar_url:x.id===b.id?savedPhoto:null})));
  await insert('dm_conversations',{id:thread,request_status:'accepted',requested_by:a.id});
  await insert('dm_participants',[a,b].map(x=>({conversation_id:thread,user_id:x.id,joined_at:joined})));
  await insert('dm_messages',{id:randomUUID(),conversation_id:thread,sender_id:b.id,created_at:old,body:directBody});
@@ -74,6 +90,7 @@ for(const [engine,options,label] of [[chromium,{viewport:{width:1100,height:800}
   page.on('dialog',dialog=>dialog.accept());peer.on('dialog',dialog=>dialog.accept());
   await page.goto(site+'/messages',{waitUntil:'domcontentloaded'});
   await show(row(page,b.label));
+  await assertSavedPhoto(row(page,b.label).locator('.mmPortrait'));
   await show(filters(page).getByRole('button',{name:'Deleted',exact:true}));
   assert.equal(await filters(page).getByRole('button',{name:'Communities',exact:true}).count(),0);
   await filters(page).getByRole('button',{name:'Groups',exact:true}).click();
@@ -82,6 +99,8 @@ for(const [engine,options,label] of [[chromium,{viewport:{width:1100,height:800}
   await row(page,b.label).locator('button.mmRow').click();
   const conversation=page.locator('main.omNativeConversation');
   await show(conversation.locator('.omMessagesFeed .omMessageBubble').getByText(directBody,{exact:true}));
+  await assertSavedPhoto(conversation.locator('.omChatPeerAvatar'));
+  await assertSavedPhoto(conversation.locator('.omMessageSenderAvatar'));
   const trigger=conversation.getByRole('button',{name:'Conversation options',exact:true});
   await trigger.click();
   const menu=page.getByRole('group',{name:'Conversation options',exact:true});await show(menu);
@@ -120,6 +139,7 @@ for(const [engine,options,label] of [[chromium,{viewport:{width:1100,height:800}
   await row(page,groupName).locator('button.mmRow').click();
   await page.waitForURL(site+'/messages/groups?group='+group,{timeout:30000});
   await show(page.getByRole('log',{name:'Group messages',exact:true}).getByText(groupBody,{exact:true}));
+  await assertSavedPhoto(page.getByRole('log',{name:'Group messages',exact:true}).locator('.gmNativeSenderAvatar'));
   await page.goto(site+'/messages',{waitUntil:'domcontentloaded'});
   await show(row(page,groupName));await action(page,groupName,'Delete');await hide(row(page,groupName));
   await filters(page).getByRole('button',{name:'Deleted',exact:true}).click();
@@ -132,6 +152,6 @@ for(const [engine,options,label] of [[chromium,{viewport:{width:1100,height:800}
   await peer.goto(site+'/messages/groups?group='+group,{waitUntil:'domcontentloaded'});
   await show(peer.getByRole('log',{name:'Group messages',exact:true}).getByText(groupBody,{exact:true}));
   await ac.close();await bc.close();
-  console.log('PASS '+label+': real routes, local Auth, filters, portal, pin/mute/unread persistence, direct recovery, group permanent cutoff and peer isolation');
+  console.log('PASS '+label+': real routes, local Auth, filters, portal, pin/mute/unread persistence, direct recovery, group permanent cutoff, peer isolation and decoded circular stored avatars');
  }finally{await browser.close()}
 }
