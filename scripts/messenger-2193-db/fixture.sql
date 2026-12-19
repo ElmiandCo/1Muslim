@@ -15,8 +15,8 @@ create table public.dm_group_members(group_id uuid,user_id uuid,joined_at timest
 create table public.dm_messages(id uuid primary key,conversation_id uuid,sender_id uuid,created_at timestamptz,attachment_path text,reply_to_id uuid,deleted_at timestamptz);
 create table public.dm_conversations(id uuid primary key,request_status text);
 create table public.fixture_contact_blocks(sender uuid,peer uuid,primary key(sender,peer));
-create function public.dm_is_participant(p_thread uuid) returns boolean language sql stable security definer set search_path='' as $ select exists(select 1 from public.dm_participants p where p.conversation_id=p_thread and p.user_id=auth.uid()) $;
-create function public.dm_can_contact(p_sender uuid,p_peer uuid) returns boolean language sql stable security definer set search_path='' as $ select not exists(select 1 from public.fixture_contact_blocks b where b.sender=p_sender and b.peer=p_peer) $;
+create function public.dm_is_participant(p_thread uuid) returns boolean language sql stable security definer set search_path='' as $$ select exists(select 1 from public.dm_participants p where p.conversation_id=p_thread and p.user_id=auth.uid()) $$;
+create function public.dm_can_contact(p_sender uuid,p_peer uuid) returns boolean language sql stable security definer set search_path='' as $$ select not exists(select 1 from public.fixture_contact_blocks b where b.sender=p_sender and b.peer=p_peer) $$;
 grant select on public.dm_conversations to authenticated;
 create table public.dm_group_messages(id uuid primary key,group_id uuid,sender_id uuid,created_at timestamptz,attachment_url text);
 create table public.dm_group_message_reactions(message_id uuid,group_id uuid,user_id uuid default auth.uid());
