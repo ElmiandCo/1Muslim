@@ -38,7 +38,7 @@ revoke all on function public.messenger_my_inbox_state() from public,anon,authen
 grant execute on function public.messenger_my_inbox_state() to authenticated;
 
 create function public.messenger_set_inbox_state(p_kind text,p_thread uuid,p_action text)
-returns void language plpgsql security definer set search_path='' set messenger.freeze_deletion='off' as $
+returns void language plpgsql security definer set search_path='' set messenger.freeze_deletion='off' as $$
 declare
  me uuid:=auth.uid();
  t timestamptz;
