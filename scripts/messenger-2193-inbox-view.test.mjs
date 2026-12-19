@@ -1,0 +1,62 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {inboxVisibility,inboxUnread,recoveryLabel,inboxKey,RECOVERY_MS} from '../app/lib/messenger-inbox-state.ts';
+const deleted=Date.parse('2026-12-17T01:00:00Z'),until=deleted+RECOVERY_MS;
+const iso=n=>new Date(n).toISOString();
+const row={thread_kind:'direct',thread_id:'test',pinned:false,muted:false,manual_unread:false,read_at:null,recover_until:iso(until),history_hidden_before:null,server_now:iso(deleted)};
+test('recoverable rows never enter ordinary inbox; exact expiry hides old history even with stale snapshot',()=>{
+ assert.equal(inboxVisibility(row,iso(until+1),until-1).visible,false);
+ assert.deepEqual(inboxVisibility(row,iso(deleted),until),{recovering:false,cutoff:deleted,visible:false});
+ assert.equal(inboxVisibility(row,iso(deleted+1),until).visible,true);
+});
+test('previous irreversible cutoff survives restore; group and direct keys do not collide',()=>{
+ assert.equal(inboxVisibility({...row,recover_until:null,history_hidden_before:iso(deleted)},undefined,until).visible,false);
+ assert.notEqual(inboxKey('direct','same'),inboxKey('group','same'));
+});
+test('manual unread, read timestamp and recovery countdown',()=>{
+ assert.equal(inboxUnread({...row,manual_unread:true},undefined,0,0),true);
+ assert.equal(inboxUnread({...row,read_at:iso(deleted)},iso(deleted),3,0),false);
+ assert.equal(recoveryLabel(iso(until),until-1),'1m remaining');
+ assert.equal(recoveryLabel(iso(until),until),'Recovery ended');
+});
+
+import {readFileSync} from 'node:fs';
+test('direct conversation entry and cached history use the recovery state rather than only the inbox row',()=>{
+ const page=readFileSync(new URL('../app/messages/page.tsx',import.meta.url),'utf8');
+ assert.ok(page.includes('!threadState.ready||!threadView.visible'));
+ assert.ok(page.includes('threadView.recovering)setSelected(null)'));
+ assert.ok(page.includes('m.conversation_id===selected&&(!historyCutoff||dateMs(m.created_at)>historyCutoff)'));
+ assert.ok(page.includes('dateMs(loadedReply.created_at)>historyCutoff'));
+ assert.ok(page.includes('epoch===loadEpoch'));
+ assert.ok(page.includes('window.setInterval(revalidate,15000)'));
+ assert.ok(page.includes('p_kind:"direct",p_thread:selected,p_action:"mark_read"'));
+ assert.ok(page.includes('createSignedUrls(paths,INBOX_STATE_ENABLED?120:3600)'));
+});
+
+test('embedded Messenger applies the same caller-scoped recovery boundary and clears account caches',()=>{
+ const page=readFileSync(new URL('../app/components/HomeMessagesChooser.tsx',import.meta.url),'utf8');
+ assert.ok(page.includes('key={uid??"guest"}'));
+ assert.ok(page.includes('db.auth.onAuthStateChange'));
+ assert.ok(page.includes('useMessengerInboxState(uid??undefined)'));
+ assert.ok(page.includes('inbox.ready&&threadView(id).visible'));
+ assert.ok(page.includes('threadAllowed(t.conversation_id)'));
+ assert.ok(page.includes('m.conversation_id===selected&&(!historyCutoff||dateMs(m.created_at)>historyCutoff)'));
+ assert.ok(page.includes('if(authError||user?.id!==uid||!valid())return'));
+ assert.ok(page.includes('setMessages([]);setPhotoUrls({})'));
+ assert.ok(page.includes('p_kind:"direct",p_thread:id,p_action:"mark_read"'));
+ assert.ok(page.includes('createSignedUrl(p,INBOX_STATE_ENABLED?120:3600)'));
+ assert.ok(page.includes('disabled={!selectedAllowed||!draft.trim()||busy}'));
+});
+
+test('direct viewer cache is remounted on account changes and every alternate thread list uses recovery state',()=>{
+ const page=readFileSync(new URL('../app/messages/page.tsx',import.meta.url),'utf8');
+ assert.ok(page.includes('client.auth.onAuthStateChange'));
+ assert.ok(page.includes('key={uid??"guest"} uid={uid}'));
+ assert.ok(page.includes('subscription.unsubscribe()'));
+ assert.ok(page.includes('useMessengerInboxState(uid??undefined)'));
+ assert.ok(page.includes('threadState.ready&&inboxVisibility(threadState.rows[inboxKey("direct",id)],threadActivity[id],threadState.now).visible'));
+ assert.ok(page.includes('className="omMobileThreadStrip" aria-label="Switch conversations">{ordinaryThreadIds.map'));
+ assert.ok(page.includes('ordinaryThreadIds.slice(0,7).map'));
+ assert.ok(page.includes(':ordinaryThreadIds.filter(cid=>'));
+ assert.ok(page.includes('p.user_id!==uid&&own.has(p.conversation_id)'));
+});
