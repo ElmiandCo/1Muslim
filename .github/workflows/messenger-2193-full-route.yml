@@ -22,7 +22,7 @@ jobs:
           version: latest
       - name: Install app and disposable browser dependencies
         run: |
-          npm ci --no-audit --no-fund
+          npm install --no-audit --no-fund
           mkdir -p "$RUNNER_TEMP/messenger-route-browser"
           npm install --prefix "$RUNNER_TEMP/messenger-route-browser" --no-audit --no-fund playwright@1.51.1
           "$RUNNER_TEMP/messenger-route-browser/node_modules/.bin/playwright" install --with-deps chromium webkit
