@@ -7,7 +7,7 @@
 }
 .hhPanes .hhLightKeyboard[data-visible=true]{opacity:1;transform:none}
 .hhLightKeyboardDeck{
- width:min(100%,580px);display:grid;gap:5px;padding:8px 3px 4px;pointer-events:none;
+ width:min(100%,580px);max-height:100%;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;display:grid;gap:5px;padding:8px 3px 4px;pointer-events:none;
 }
 .hhLightKeyboard[data-visible=true] .hhLightKeyboardDeck{pointer-events:auto;animation:hhLightBuild 960ms ease-out both}
 .hhLightKeyboardTitle{display:flex;align-items:center;gap:7px;font:650 10px/1.2 system-ui;letter-spacing:.14em;opacity:.72;margin:0 5px 4px}
@@ -60,4 +60,23 @@
 @media(prefers-reduced-motion:reduce){
  .hhPanes .hhLightKeyboard,.hhLightKeyboardDeck,.hhLightKeyRow>button{transition:none!important;animation:none!important}
  .hhLightSweep{display:none!important}
+}
+
+/* Fit the actual lower pane, not the viewport: users can drag it or rotate the device.
+   Leave the native field available when there is not enough room for four usable rows. */
+@supports(container-type:size){
+ .hhPanes .hhLightKeyboard{container:hh-light / size}
+ @container hh-light (max-height:190px){
+  .hhLightKeyboardDeck{gap:3px;padding:2px 3px}
+  .hhLightKeyboardTitle{display:none}
+  .hhLightKeyRow>button{height:clamp(28px,calc((100cqh - 15px) / 4),38px)}
+ }
+ @container hh-light (max-height:131px){
+  .hhLightKeyboardDeck,.hhLightSweep{display:none}
+ }
+ @container hh-light (max-width:300px){
+  .hhLightKeyRow{gap:2px}
+  .hhLightKeyRow>button{font-size:13px;border-radius:6px}
+  .hhLightKeyRow>button.hhLightKeyAction{font-size:12px}
+ }
 }
