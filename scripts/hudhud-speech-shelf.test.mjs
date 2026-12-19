@@ -142,3 +142,15 @@ test("light keyboard reuses Home command routing and preserves the native input 
  assert.match(css,/\.shcSpeechShelf:not\(\[data-mode=hidden\]\)/);
  assert.doesNotMatch(keyboard,/fetch\(|localStorage|sessionStorage/);
 });
+
+test("active listening and short lower panes take precedence over quick keys",()=>{
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ const css=read("app/search/hudhud-light-keyboard.css");
+ assert.match(card,/<HudHudLightKeyboard idle=\{canCanvasMic&&!listening&&!micTapNotice/);
+ assert.match(css,/max-height:100%;box-sizing:border-box;overflow-y:auto/);
+ assert.match(css,/container:hh-light \/ size/);
+ assert.match(css,/@container hh-light \(max-height:190px\)/);
+ assert.match(css,/@container hh-light \(max-height:131px\)\{\s*\.hhLightKeyboardDeck,\.hhLightSweep\{display:none\}/);
+ assert.match(css,/@container hh-light \(max-width:300px\)/);
+ assert.match(read("app/search/HudHudLightKeyboard.tsx"),/<form className="hhOpenChatBar hhLightChatBar"/);
+});
