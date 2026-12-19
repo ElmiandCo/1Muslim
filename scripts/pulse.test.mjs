@@ -48,3 +48,20 @@ test("PuLsE controls use decorative SVG paths, never emoji or Unicode icon glyph
  assert.match(icon,/<svg[^>]*viewBox="0 0 24 24"[^>]*stroke="currentColor"[^>]*aria-hidden="true"[^>]*focusable="false"/);
  assert.match(css,/\.arrow,\.allTopics \.arrow\{[^}]*background:none/);
 });
+
+
+test("Home PuLsE topics reuse artwork and deep-link to real filtered feeds above Explore",()=>{
+ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const home=read("app/search/HomePulseTopics.tsx"),rail=read("app/search/SearchFeatureRails.tsx"),view=read("app/pulse/PulseExperience.tsx");
+ assert.match(home,/PULSE_TOPICS.map/);assert.match(home,/<PulseTopicArtwork topic=\{id\}/);assert.ok(home.includes('/pulse?topic=all'));assert.ok(home.includes('/pulse?topic="+id'));
+ assert.ok(rail.indexOf("<HomePulseTopics/>")<rail.indexOf('id="dsExploreFeatureTitle"'));
+ assert.ok(view.includes('validPulseTopic(topicParam)?topicParam:""'));assert.ok(view.includes('selectedTopic||topicParam==="all"'));assert.ok(view.includes('if(topic)p.set("topic",topic)'));
+});
+test("Publishing includes an un-discarded AI preview in the same durable upload path as manual media",()=>{
+ const view=readFileSync(new URL("../app/pulse/PulseExperience.tsx",import.meta.url),"utf8");
+ assert.ok(view.includes("const attachment=generated?await generatedImageFile(generated):file"));
+ assert.ok(view.includes('.upload(path,attachment,{contentType:attachment.type,upsert:false})'));
+ assert.ok(view.indexOf("const attachment=generated?")<view.indexOf('fetch("/api/community-posts",{method:"POST"'));
+ assert.ok(view.includes('if(upload.error)throw Error("Image upload failed. Your draft is safe.")'));
+ assert.ok(view.includes('setFile(f);setGenerated(null);setGeneratedFile(false)'));
+});
