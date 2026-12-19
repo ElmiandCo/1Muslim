@@ -48,16 +48,31 @@ create policy messenger_group_reaction_insert_visible_message on public.dm_group
 
 -- Correct the hosted reply policy's uncorrelated original.id=original.reply_to_id.
 -- Preserve all current sender, accepted conversation, contact and path checks.
--- The original message lookup runs under the caller's SELECT policies, so
--- hidden/deleted and cross-conversation targets cannot be referenced.
+-- A self-referencing subquery in an INSERT RLS policy recursively expands
+-- dm_messages RLS. The hosted SELECT policy requires dm_is_participant;
+-- explicitly enforce that same caller membership and the effective cutoff in
+-- a narrowly scoped SECURITY DEFINER boolean predicate. No message data is
+-- returned. row_security=off fails closed if the migration owner cannot bypass RLS.
+create function public.messenger_can_reply_to_direct_message(p_thread uuid,p_original uuid)
+returns boolean
+language sql stable security definer set search_path='' set row_security=off as $reply_guard$
+ select (select auth.uid()) is not null
+   and public.dm_is_participant(p_thread)
+   and exists(select 1 from public.dm_messages original
+     where original.id=p_original and original.conversation_id=p_thread
+       and original.deleted_at is null
+       and original.created_at > coalesce(public.messenger_my_history_cutoff('direct',p_thread),'-infinity'::timestamptz))
+$reply_guard$;
+revoke all on function public.messenger_can_reply_to_direct_message(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.messenger_can_reply_to_direct_message(uuid,uuid) to authenticated;
+
 alter policy dm_messages_send on public.dm_messages
  with check (
  sender_id=(select auth.uid()) and public.dm_is_participant(conversation_id)
  and exists(select 1 from public.dm_conversations c where c.id=dm_messages.conversation_id and c.request_status='accepted')
  and not exists(select 1 from public.dm_participants peer where peer.conversation_id=dm_messages.conversation_id and peer.user_id<>dm_messages.sender_id and not public.dm_can_contact(dm_messages.sender_id,peer.user_id))
  and (attachment_path is null or attachment_path like (conversation_id::text||'/'||sender_id::text||'/%'))
- and (reply_to_id is null or exists(select 1 from public.dm_messages original
-   where original.id=dm_messages.reply_to_id and original.conversation_id=dm_messages.conversation_id and original.deleted_at is null))
+ and (reply_to_id is null or public.messenger_can_reply_to_direct_message(conversation_id,reply_to_id))
 );
 
 -- Limit new signed URL issuance for old history after permanent deletion.

@@ -209,8 +209,12 @@ insert into public.dm_messages(id,conversation_id,sender_id,created_at,deleted_a
  ('20000000-0000-0000-0000-000000000010',:'t',:'a',now(),null),
  ('20000000-0000-0000-0000-000000000011','10000000-0000-0000-0000-000000000002',:'b',now(),null),
  ('20000000-0000-0000-0000-000000000012',:'t',:'a',now(),now());
+select public.fixture_assert(not has_function_privilege('anon','public.messenger_can_reply_to_direct_message(uuid,uuid)','EXECUTE'),'anonymous reply predicate denied');
 set role authenticated;
+select set_config('request.jwt.claim.sub', :'c', false);
+select public.fixture_assert(not public.messenger_can_reply_to_direct_message(:'t','20000000-0000-0000-0000-000000000010'),'nonmember cannot probe reply target');
 select set_config('request.jwt.claim.sub', :'b', false);
+select public.fixture_assert(public.messenger_can_reply_to_direct_message(:'t','20000000-0000-0000-0000-000000000010'),'member can reply to visible target');
 insert into public.dm_messages(id,conversation_id,sender_id,created_at,reply_to_id) values
  ('20000000-0000-0000-0000-000000000013',:'t',:'b',clock_timestamp(),'20000000-0000-0000-0000-000000000010');
 do $reply$ declare target uuid; begin

@@ -30,3 +30,13 @@ test('recoverable history cannot be read via ordinary routes until restoration o
 test('group reaction writes must reference a visible message in the declared group',()=>{
  assert.match(sql,/create policy messenger_group_reaction_insert_visible_message on public\.dm_group_message_reactions\s+as restrictive for insert to authenticated\s+with check \(exists\(select 1 from public\.dm_group_messages m\s+where m\.id=dm_group_message_reactions\.message_id and m\.group_id=dm_group_message_reactions\.group_id\)\)/);
 });
+
+test('reply check avoids recursive RLS and preserves explicit caller membership and cutoff',()=>{
+ assert.match(sql,/language sql stable security definer set search_path='' set row_security=off as \$reply_guard\$/);
+ assert.match(sql,/and public\.dm_is_participant\(p_thread\)/);
+ assert.match(sql,/original\.id=p_original and original\.conversation_id=p_thread/);
+ assert.match(sql,/original\.deleted_at is null/);
+ assert.match(sql,/original\.created_at > coalesce\(public\.messenger_my_history_cutoff\('direct',p_thread\)/);
+ assert.match(sql,/revoke all on function public\.messenger_can_reply_to_direct_message\(uuid,uuid\) from public,anon,authenticated/);
+ assert.match(sql,/and \(reply_to_id is null or public\.messenger_can_reply_to_direct_message\(conversation_id,reply_to_id\)\)/);
+});
