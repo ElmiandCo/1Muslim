@@ -1,0 +1,32 @@
+/* Scoped to the optional HudHud stage. The established photo director
+ * remains the only owner until Delivery explicitly wires this component. */
+.hudCinemaMatte{position:relative;isolation:isolate;width:100%;height:100%;min-height:120px;
+ display:grid;place-items:center;overflow:hidden;background:#fff;color:#26342e}
+.hudCinemaContent{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden;
+ opacity:1;transition:opacity 550ms ease,transform 550ms ease}
+.hudCinemaMatte[data-phase="exit"] .hudCinemaContent{opacity:0;transform:translate3d(0,10px,0)}
+.hudCinemaMatte[data-phase="enter"] .hudCinemaContent{animation:hudCinemaArrival 550ms cubic-bezier(.22,.7,.25,1) both}
+.hudCinemaVisual{display:block;max-width:100%;max-height:100%;width:100%;height:100%;
+ object-fit:contain;background:transparent}
+.hudCinemaContent[data-kind="photo"] .hudCinemaVisual{object-fit:cover}
+.hudCinemaContent[data-kind="icon"]{max-width:100%;padding:18px;
+ animation:hudCinemaIconRise 550ms ease-out both}
+.hudCinemaContent[data-kind="icon"] .hudCinemaVisual{object-fit:contain;
+ max-width:min(65%,340px);max-height:72%;
+ animation:hudCinemaGentleWiggle 1750ms ease-in-out 1 550ms}
+.hudCinemaCredit{position:absolute;bottom:7px;right:10px;max-width:72%;overflow:hidden;
+ text-overflow:ellipsis;white-space:nowrap;font-size:10px;line-height:1.4;
+ padding:2px 5px;border-radius:4px;background:rgba(255,255,255,.91);
+ color:#203d34;text-decoration:underline;text-underline-offset:2px}
+.hudCinemaCredit:focus-visible{outline:2px solid #197b56;outline-offset:2px}
+.hudCinemaUnavailable{position:absolute;bottom:10px;left:12px;font-size:12px;background:#fff}
+@keyframes hudCinemaArrival{from{opacity:0;transform:translate3d(0,10px,0)}
+ to{opacity:1;transform:none}}
+@keyframes hudCinemaIconRise{from{opacity:0;transform:translate3d(0,24px,0)}
+ to{opacity:1;transform:none}}
+@keyframes hudCinemaGentleWiggle{0%,100%{transform:none}
+ 30%{transform:rotate(-2deg)}65%{transform:rotate(2deg)}}
+@media(prefers-reduced-motion:reduce){
+ .hudCinemaMatte .hudCinemaContent,.hudCinemaMatte .hudCinemaVisual{
+  animation:none!important;transition:none!important;transform:none!important}
+}
