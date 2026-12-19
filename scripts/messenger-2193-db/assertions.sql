@@ -173,4 +173,32 @@ select public.fixture_assert((select count(*)=0 from storage.objects where bucke
 reset role;
 rollback;
 
+-- Exercise hosted-style reaction write policy with a member of two groups.
+begin;
+insert into public.dm_group_members(group_id,user_id,joined_at) values ('10000000-0000-0000-0000-000000000002',:'b',now());
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'b', false);
+insert into public.dm_group_message_reactions(message_id,group_id,user_id)
+ values ('30000000-0000-0000-0000-000000000002',:'t',:'b');
+do $reaction_check$ begin
+ begin
+  insert into public.dm_group_message_reactions(message_id,group_id,user_id)
+   values ('30000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002',auth.uid());
+  raise exception 'cross-group reaction unexpectedly succeeded';
+ exception when insufficient_privilege then null; end;
+end $reaction_check$;
+select public.messenger_set_inbox_state('group',:'t','delete');
+do $reaction_check$ begin
+ begin
+  insert into public.dm_group_message_reactions(message_id,group_id,user_id)
+   values ('30000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001',auth.uid());
+  raise exception 'reaction to recovering history unexpectedly succeeded';
+ exception when insufficient_privilege then null; end;
+end $reaction_check$;
+select public.messenger_set_inbox_state('group',:'t','restore');
+insert into public.dm_group_message_reactions(message_id,group_id,user_id)
+ values ('30000000-0000-0000-0000-000000000002',:'t',:'b');
+reset role;
+rollback;
+
 select 'Messenger synthetic PostgreSQL runtime assertions passed' as result;

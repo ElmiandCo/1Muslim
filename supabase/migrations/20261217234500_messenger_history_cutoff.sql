@@ -37,6 +37,15 @@ create policy messenger_group_reaction_visible_message on public.dm_group_messag
  using (exists(select 1 from public.dm_group_messages m
    where m.id=dm_group_message_reactions.message_id and m.group_id=dm_group_message_reactions.group_id));
 
+-- Hosted INSERT policy checks membership but its inner group comparison is
+-- tautological. Require the referenced message to belong to the declared group
+-- and to be visible under the caller's existing message RLS (including cutoff).
+-- Existing membership and own-user INSERT constraints remain mandatory.
+create policy messenger_group_reaction_insert_visible_message on public.dm_group_message_reactions
+ as restrictive for insert to authenticated
+ with check (exists(select 1 from public.dm_group_messages m
+   where m.id=dm_group_message_reactions.message_id and m.group_id=dm_group_message_reactions.group_id));
+
 -- Limit new signed URL issuance for old history after permanent deletion.
 -- Preserve existing behavior for members with no cutoff and all other buckets.
 -- These predicates use the verified existing <thread UUID>/<sender UUID>/file

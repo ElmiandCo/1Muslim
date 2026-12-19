@@ -26,3 +26,7 @@ test('recoverable history cannot be read via ordinary routes until restoration o
  assert.match(sql,/case when s\.recover_until>statement_timestamp\(\) then 'infinity'::timestamptz/);
  assert.match(sql,/else greatest\(s\.history_hidden_before/);
 });
+
+test('group reaction writes must reference a visible message in the declared group',()=>{
+ assert.match(sql,/create policy messenger_group_reaction_insert_visible_message on public\.dm_group_message_reactions\s+as restrictive for insert to authenticated\s+with check \(exists\(select 1 from public\.dm_group_messages m\s+where m\.id=dm_group_message_reactions\.message_id and m\.group_id=dm_group_message_reactions\.group_id\)\)/);
+});
