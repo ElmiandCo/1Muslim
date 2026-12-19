@@ -6,13 +6,18 @@ export function photoInView(img:HTMLImageElement){
  if(document.hidden||!img.isConnected||!img.complete||!img.naturalWidth||!img.naturalHeight)return false;
  const rect=img.getBoundingClientRect();
  if(!rect.width||!rect.height||rect.bottom<=0||rect.top>=innerHeight||rect.right<=0||rect.left>=innerWidth)return false;
+ // Each clipping ancestor further restricts the same visible area.
+ let left=Math.max(0,rect.left),right=Math.min(innerWidth,rect.right),
+  top=Math.max(0,rect.top),bottom=Math.min(innerHeight,rect.bottom);
  for(let el:HTMLElement|null=img;el;el=el.parentElement){
   const style=getComputedStyle(el);
   if(style.visibility==="hidden"||style.display==="none"||Number(style.opacity)<.05||el.hidden||el.inert)return false;
   if(style.overflow==="hidden"||style.overflow==="clip"){
    const bounds=el.getBoundingClientRect();
-   if(bounds.width<=0||bounds.height<=0||rect.right<=bounds.left||rect.left>=bounds.right||
-     rect.bottom<=bounds.top||rect.top>=bounds.bottom)return false;
+   if(bounds.width<=0||bounds.height<=0)return false;
+   left=Math.max(left,bounds.left);right=Math.min(right,bounds.right);
+   top=Math.max(top,bounds.top);bottom=Math.min(bottom,bounds.bottom);
+   if(right<=left||bottom<=top)return false;
   }
   if(el.classList.contains("shcStoryOverlay")&&el.dataset.active!=="true")return false;
  }
