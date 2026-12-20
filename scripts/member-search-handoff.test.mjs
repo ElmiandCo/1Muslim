@@ -44,7 +44,10 @@ test("All-results click commits the Home query into the shared search view",()=>
  const panel=read("app/components/WebSearchPanel.tsx");
  assert.match(home,/onOpenResults\(request\.query\)/);
  assert.match(home,/href=\{\"\/search\?q=\"\+encodeURIComponent\(request\.query\)\}/);
- assert.match(home,/const shortQuery=displayTopic\.trim\(\)\.slice\(0,90\)\|\|question/);
+ assert.match(home,/const resolvedPhoto=homePhotoRequest\(turn\)/);
+ assert.match(home,/const shortQuery=resolvedPhoto\|\|\(turn\.photoReference\?question:displayTopic\.trim\(\)\.slice\(0,90\)\|\|question\)/);
+ assert.match(home,/if\(mode!=="chat"&&!turn\.photoReference\)void prefetchMemberResults\(shortQuery\)/);
+ assert.match(home,/request\?\.turn\?\.photoReference\)\{setHomeWebResults\(null\);return\}/);
  assert.match(home,/prefetchMemberResults\(shortQuery\)/);
  assert.match(page,/onOpenResults=\{term=>commit\(term,\"push\"\)\}/);
  assert.match(page,/setSubmitted\(clean\);setTab\(\"All\"\)/);

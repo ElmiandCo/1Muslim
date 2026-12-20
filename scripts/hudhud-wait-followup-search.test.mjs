@@ -78,7 +78,13 @@ test("guest and member speech trigger existing search automatically and public p
  assert.match(guest,/hudHudResolveSpokenFollowup\(fresh,context\.current\)/);
  assert.match(guest,/hudHudAdaptiveSubmitPauseMs\(/);
  assert.match(guest,/smart\.silenceMs\+\(stable\?0:500\)/);
- assert.match(guestUI,/onVoiceQuestion\?\.\(hudHudTitle\(shortQuery\)\)/);
+ // Ordinary voice queries still publish their title; dependent photo requests
+ // publish the canonical title only when resolved, and clear it otherwise.
+ assert.match(guestUI,/if\(activeVoice&&!isPersonalChat&&\(!activeVoice\.topic\|\|turn\.photoReference\)\)onVoiceQuestion\?\.\(turn\.photoReference&&!resolvedPhoto\?"":hudHudTitle\(shortQuery\)\)/);
+ assert.match(guestUI,/const resolvedPhoto=homePhotoRequest\(turn\)/);
+ assert.match(guestUI,/const shortQuery=resolvedPhoto\|\|\(turn\.photoReference\?q:/);
+ assert.match(guestUI,/onPublicSearch\?\.\(turn\.photoReference\?resolvedPhoto\|\|"":shortQuery\)/);
+ assert.match(guestUI,/const result=isPersonalChat\|\|turn\.photoReference\?null:getPrefetchedMemberResults\(shortQuery\)\|\|prefetchMemberResults\(shortQuery\)/);
  assert.match(guest,/callbacks\.current\.onPreview\?\.\(hudHudVoiceLiveDraft\(full\)\)/);
  assert.match(landing,/onVoiceQuestion=\{onValueChange\}/);
  assert.match(stage,/hudHudPublicPersonCaptionMatches\(item\.title,livePerson\)/);
