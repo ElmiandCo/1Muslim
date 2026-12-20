@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {hudHudLivePhotoSubject} from "../app/lib/hudhud-live-photo-intent.mjs";
+import {hudHudLivePhotoSubject,hudHudUnresolvedPhotoReference} from "../app/lib/hudhud-live-photo-intent.mjs";
 const file=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 test("explicit photo speech exposes the subject before Search submits",()=>{
  for(const [utterance,subject] of [
@@ -204,4 +204,18 @@ test("singular media requests and corrected self references never leak into publ
   "cats"
  ]
 ])assert.equal(hudHudLivePhotoSubject(q),expected,q);
+});
+
+test("unresolved visual referents never enter the speculative photo lane",()=>{
+ for(const raw of ["Show me an image of him","Show me a picture of her","Show me photos of them both","Show me pictures of that actor","Show me a photo of his face","Show me images of the same character","Show me a picture of her in costume","Show me photos of cats, actually him","Show me it again","Show me that person"]){
+  assert.equal(hudHudLivePhotoSubject(raw),null,raw);
+ }
+ for(const raw of ["Show me an image of him","Could you show me a photo of her in costume?","Give me pictures of that actor","Pictures of them both","Show me a photo of his face","Show me an image of the same character"]){
+  assert.equal(hudHudUnresolvedPhotoReference(raw),true,raw);
+ }
+ for(const [raw,subject] of [["Show me the movie Her","movie Her"],["Show me the movie It Follows","movie It Follows"],["Show me Robert Downey Jr.","Robert Downey Jr"],["Show me a cat","cat"],["Show me photos of Doctor Doom","Doctor Doom"]]){
+  assert.equal(hudHudUnresolvedPhotoReference(raw),false,raw);
+  assert.equal(hudHudLivePhotoSubject(raw),subject,raw);
+ }
+ assert.equal(hudHudUnresolvedPhotoReference("What happened to him?"),false);
 });
