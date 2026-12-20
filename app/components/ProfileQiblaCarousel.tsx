@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import {launchStory} from "../qibla/newsroom/editorial";
 import {useEffect,useRef,useState} from "react";
 import {createClient} from "../../utils/supabase/client";
 
 type Article={id:string;title:string;description:string;cover:string|null;date:string};
 
 export default function ProfileQiblaCarousel(){
- const [articles,setArticles]=useState<Article[]>([]);
+ const [articles,setArticles]=useState<Article[]>([{...launchStory,cover:null}]);
  const [loading,setLoading]=useState(true);
  const rail=useRef<HTMLDivElement>(null);
  useEffect(()=>{
@@ -25,20 +26,20 @@ export default function ProfileQiblaCarousel(){
     ...(editorial.data||[]).filter(a=>kinds.get(a.id)!=="newsletter").map(a=>({id:a.id,title:a.title,description:a.subtitle||"",cover:a.cover_url||null,date:a.published_at||""})),
     ...(legacy.data||[]).filter(a=>kinds.get(a.id)!=="newsletter"&&!String(a.template_type||"").toLowerCase().includes("newsletter")).map(a=>({id:a.id,title:a.title,description:a.section_one?.text||"",cover:a.hero_media_path||null,date:a.created_at||""}))
    ];
-   setArticles(stories.sort((a,b)=>b.date.localeCompare(a.date)).slice(0,10));
+   setArticles([{...launchStory,cover:null},...stories.sort((a,b)=>b.date.localeCompare(a.date)).slice(0,9)]);
    setLoading(false);
   })();
   return()=>{active=false};
  },[]);
  if(!loading&&!articles.length)return null;
- return <section className="profileQibla" aria-label="Qibla news articles">
-  <div className="profileQiblaHeader"><div><span className="profileQiblaEyebrow">1MUSLIM · EDITORIAL</span><h2>Qibla <em>News &amp; Articles</em></h2><p>Stories, ideas and perspectives from the Ummah.</p></div><Link href="/qibla/newsroom" className="profileQiblaMore">More <span aria-hidden="true">↗</span></Link></div>
-  {loading?<div className="profileQiblaLoading">Loading published Qibla stories…</div>:<>
+ return <section className="profileQibla" aria-label="1News articles">
+  <div className="profileQiblaHeader"><div><span className="profileQiblaEyebrow">1MUSLIM · EDITORIAL</span><h2>1News <em>Stories &amp; Perspectives</em></h2><p>Stories, ideas and perspectives from the Ummah.</p></div><Link href="/qibla/newsroom" className="profileQiblaMore">More <span aria-hidden="true">↗</span></Link></div>
+  {loading?<div className="profileQiblaLoading">Loading published 1News stories…</div>:<>
    <div className="profileQiblaRail" ref={rail}>{articles.map((article,index)=><Link className="profileQiblaCard" key={article.id} href={`/qibla/newsroom/${encodeURIComponent(article.id)}`}>
-    <div className="profileQiblaCover">{article.cover?<img src={article.cover} alt="" loading="lazy"/>:<div className="profileQiblaFallback"><span>QIBLA</span><strong>THE 1MUSLIM EDITORIAL</strong></div>}<span className="profileQiblaIndex">{String(index+1).padStart(2,"0")}</span></div>
-    <div className="profileQiblaBody"><span className="profileQiblaCategory">QIBLA · FEATURE</span><h3>{article.title}</h3>{article.description&&<p>{article.description}</p>}<span className="profileQiblaRead">Read article <span aria-hidden="true">↗</span></span></div>
+    <div className="profileQiblaCover">{article.cover?<img src={article.cover} alt="" loading="lazy"/>:<div className="profileQiblaFallback"><span>1News</span><strong>THE 1MUSLIM EDITORIAL</strong></div>}<span className="profileQiblaIndex">{String(index+1).padStart(2,"0")}</span></div>
+    <div className="profileQiblaBody"><span className="profileQiblaCategory">1NEWS · EDITORIAL</span><h3>{article.title}</h3>{article.description&&<p>{article.description}</p>}<span className="profileQiblaRead">Read article <span aria-hidden="true">↗</span></span></div>
    </Link>)}</div>
-   <div className="profileQiblaControls"><span>Swipe to explore Qibla</span><div><button type="button" aria-label="Previous article" onClick={()=>rail.current?.scrollBy({left:-300,behavior:"smooth"})}>‹</button><button type="button" aria-label="Next article" onClick={()=>rail.current?.scrollBy({left:300,behavior:"smooth"})}>›</button></div></div>
+   <div className="profileQiblaControls"><span>Swipe to explore 1News</span><div><button type="button" aria-label="Previous article" onClick={()=>rail.current?.scrollBy({left:-300,behavior:"smooth"})}>‹</button><button type="button" aria-label="Next article" onClick={()=>rail.current?.scrollBy({left:300,behavior:"smooth"})}>›</button></div></div>
   </>}
   <style jsx>{`
    .profileQibla{padding:30px 18px 48px;background:linear-gradient(180deg,#fff 0%,#faf8f3 100%);border-top:1px solid #e7e4dd;color:#182b44}

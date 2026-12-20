@@ -13,11 +13,11 @@ export default function QiblaApplicationInformation() {
     <main className={styles.root}>
       <div style={{maxWidth:880,margin:"0 auto",padding:"clamp(20px,5vw,64px)"}}>
         <nav style={{display:"flex",gap:20,flexWrap:"wrap",marginBottom:38,fontSize:13}}>
-          <Link className={styles.homeLink} href="/qibla/newsroom">← 1Qibla Magazine</Link>
+          <Link className={styles.homeLink} href="/qibla/newsroom">← 1News</Link>
           <Link className={styles.homeLink} href="/">1Muslim Home</Link>
         </nav>
-        <span className={styles.eyebrow}>JOIN THE 1QIBLA EDITORIAL COMMUNITY</span>
-        <h1 style={{fontSize:"clamp(36px,6vw,68px)",letterSpacing:"-.05em",margin:"12px 0"}}>Find your place at 1Qibla.</h1>
+        <span className={styles.eyebrow}>JOIN THE 1NEWS EDITORIAL COMMUNITY</span>
+        <h1 style={{fontSize:"clamp(36px,6vw,68px)",letterSpacing:"-.05em",margin:"12px 0"}}>Find your place at 1News.</h1>
         <p className={styles.subhead} style={{lineHeight:1.7,maxWidth:650}}>Every member starts with a voice. Explore the editorial roles and the responsibilities that come with each level.</p>
         <section aria-label="Editorial levels" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(230px,1fr))",gap:14,marginTop:34}}>
           {roles.map(role => <article key={role.level} className={styles.railCard} style={{padding:22}}>
