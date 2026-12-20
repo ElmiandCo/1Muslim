@@ -34,6 +34,7 @@ test("No synthetic action when assistant did not actually ask, or when privacy i
 test("Member, guest and both recognition lanes use the pending offer",()=>{
  const member=src("app/search/SearchMemberHome.tsx"),guest=src("app/search/SearchGuestHudHudHome.tsx"),hook=src("app/lib/use-hudhud-guest-voice-caption.ts");
  assert.match(member,/pendingAssistantOffer\.current=hudHudOfferedFollowup/);
+ assert.match(member,/if\(request\?\.turn\?\.photoReference&&!homePhotoRequest\(request\.turn\)\)pendingAssistantOffer\.current=null/);
  assert.match(member,/if\(pendingAssistantOffer\.current&&hudHudChoiceReply\(raw\)\)/);
  assert.match(member,/const offerTurn=Boolean\(pendingAssistantOffer\.current&&hudHudChoiceReply\(spoken\)\)/);
  assert.match(guest,/followupExpected:Boolean\(pendingAssistantOffer\.current\)/);
