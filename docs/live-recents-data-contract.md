@@ -36,3 +36,14 @@ owner's authorized projection after successful pin/unpin; quiet producer
 metric updates cannot clear pins or recreate missing references. This is not
 wired to a UI, migration or database. Manual removal/replay tombstones and
 bounded exempt retention remain unresolved.
+
+### Disposable database validation
+Corrected single-dollar function-body delimiters in the trim and pin routines.
+The Node suite includes a delimiter regression assertion; that check is not a
+PostgreSQL parser. A separate `scripts/live-recents-disposable-db.sql` fixture
+is intended for a new isolated PostgreSQL cluster (never production), creates
+mock auth roles and two synthetic owners, applies the review SQL, and checks
+grants, owner isolation, 50-item trimming, pin ownership, quiet stale-event
+rejection and clear-generation isolation. Run it only in a fresh throwaway
+cluster/database named live_recents_test. The fixture is not a substitute for
+real Supabase RLS, concurrency and authenticated device integration tests.

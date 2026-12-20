@@ -1,0 +1,101 @@
+-- Disposable PostgreSQL only. Run from repository root:
+-- createdb live_recents_test
+-- psql -X -v ON_ERROR_STOP=1 -d live_recents_test -f scripts/live-recents-disposable-db.sql
+-- Never run against Supabase/live databases. Uses mock auth.uid() only.
+\set ON_ERROR_STOP on
+do $$begin
+ if current_database() <> 'live_recents_test' or to_regnamespace('auth') is not null
+ or to_regclass('public.live_recents_preferences') is not null then
+  raise exception 'Requires an empty disposable live_recents_test database';
+ end if;
+end$$;
+create schema auth;
+create table auth.users(id uuid primary key);
+create role live_recents_test_guard nologin;
+-- Fresh cluster only; these are deliberately non-production roles.
+create role anon nologin;
+create role authenticated nologin;
+create role service_role nologin;
+create function auth.uid() returns uuid language sql stable as $$
+ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid
+$$;
+grant usage on schema auth to authenticated,service_role,anon;
+grant execute on function auth.uid() to authenticated,service_role,anon;
+insert into auth.users values
+ ('00000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-000000000002');
+\ir ../supabase/schema-review/live-recents-owner-projection.sql
+begin;
+-- Permission checks before any fixture writes.
+do $$begin
+ if has_table_privilege('anon','public.live_recents_references','SELECT')
+ or has_table_privilege('authenticated','public.live_recents_references','INSERT')
+ or has_table_privilege('authenticated','public.live_recents_references','UPDATE')
+ or has_table_privilege('authenticated','public.live_recents_references','DELETE')
+ or has_function_privilege('authenticated','public.live_recents_record(uuid,uuid,uuid,text,text,bigint,timestamptz,timestamptz,boolean,integer,integer,numeric)','EXECUTE')
+ or has_function_privilege('anon','public.live_recents_set_pin(uuid,boolean)','EXECUTE')
+ or has_function_privilege('service_role','public.live_recents_trim_ordinary(uuid)','EXECUTE') then
+  raise exception 'Unexpected grants';
+ end if;
+end$$;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+select public.live_recents_set_consent(true);
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+select public.live_recents_set_consent(true);
+reset role;
+set local role service_role;
+do $$
+declare a uuid:='00000000-0000-0000-0000-000000000001';
+ b uuid:='00000000-0000-0000-0000-000000000002';
+ g uuid; gb uuid; i int; ts timestamptz:=transaction_timestamp()-interval '2 hours';
+begin
+ select generation into g from public.live_recents_preferences where owner_id=a;
+ select generation into gb from public.live_recents_preferences where owner_id=b;
+ if not public.live_recents_record(a,g,'10000000-0000-0000-0000-000000000001','image','running',1,ts,ts,true,null,null,20)
+ or not public.live_recents_record(b,gb,'10000000-0000-0000-0000-000000000002','post','ready',1,ts,ts,true,1,0,null) then
+  raise exception 'Initial events rejected';
+ end if;
+ for i in 1..52 loop
+  if not public.live_recents_record(a,g,('20000000-0000-0000-0000-'||lpad(i::text,12,'0'))::uuid,
+   'post','ready',1,ts+i*interval '1 second',ts+i*interval '1 second',true,0,0,null) then
+   raise exception 'Post insert rejected: %',i;
+  end if;
+ end loop;
+ if public.live_recents_record(a,g,'20000000-0000-0000-0000-000000000001','post','ready',2,ts,ts+interval '2 minutes',false,2,0,null) then
+  raise exception 'Quiet update recreated an expired reference';
+ end if;
+end$$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+do $$begin
+ if (select count(*) from public.live_recents_references)<>51
+ or exists(select 1 from public.live_recents_references where activity_id='20000000-0000-0000-0000-000000000001')
+ or exists(select 1 from public.live_recents_references where activity_id='10000000-0000-0000-0000-000000000002')
+ or public.live_recents_set_pin('10000000-0000-0000-0000-000000000002',true) then
+  raise exception 'Owner isolation or trim failed';
+ end if;
+ if not public.live_recents_set_pin('20000000-0000-0000-0000-000000000003',true) then
+  raise exception 'Own pin failed';
+ end if;
+end$$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+do $$begin
+ if (select count(*) from public.live_recents_references)<>1 then raise exception 'Owner B isolation failed'; end if;
+end$$;
+reset role;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+do $$
+declare a uuid:='00000000-0000-0000-0000-000000000001'; old_generation uuid; new_generation uuid;
+begin
+ select generation into old_generation from public.live_recents_preferences where owner_id=a;
+ new_generation:=public.live_recents_set_consent(true,true);
+ if new_generation=old_generation or exists(select 1 from public.live_recents_references where owner_id=a)
+ or public.live_recents_record(a,old_generation,'20000000-0000-0000-0000-000000000099','post','ready',1,now(),now(),true,0,0,null)
+ or (select count(*) from public.live_recents_references where owner_id<>a)<>1 then
+  raise exception 'Clear isolation or stale generation rejection failed';
+ end if;
+end$$;
+rollback;
+\echo 'Disposable role/retention/replay fixture passed. Drop the scratch database and cluster when finished.'

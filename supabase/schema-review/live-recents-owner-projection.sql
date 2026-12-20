@@ -72,13 +72,13 @@ grant execute on function public.live_recents_set_consent(boolean,boolean) to au
 -- Internal trim helper; all callers must hold the same preference-row lock.
 -- Nobody outside these security-definer functions receives EXECUTE.
 create function public.live_recents_trim_ordinary(p_owner uuid)
-returns void language sql set search_path='' as $
+returns void language sql set search_path='' as $$
  delete from public.live_recents_references r where r.owner_id=p_owner and r.activity_id in (
   select o.activity_id from public.live_recents_references o
    where o.owner_id=p_owner and not o.pinned and o.status in ('ready','failed','cancelled')
    order by o.activity_at desc,o.activity_id offset 50
  );
-$;
+$$;
 revoke all on function public.live_recents_trim_ordinary(uuid) from public,anon,authenticated,service_role;
 
 -- Pin is a user preference, not a producer event. No owner ID is accepted.
@@ -86,7 +86,7 @@ revoke all on function public.live_recents_trim_ordinary(uuid) from public,anon,
 -- its underlying file/post/conversation. Pin does not change source version,
 -- activity ordering or producer metrics; client reloads authoritative snapshot.
 create function public.live_recents_set_pin(p_id uuid,p_pinned boolean)
-returns boolean language plpgsql security definer set search_path='' as $
+returns boolean language plpgsql security definer set search_path='' as $$
 declare v_owner uuid := auth.uid(); v_pref public.live_recents_preferences%rowtype;
 begin
  if v_owner is null or p_id is null or p_pinned is null then return false; end if;
@@ -97,7 +97,7 @@ begin
  if not found then return false; end if;
  if not p_pinned then perform public.live_recents_trim_ordinary(v_owner); end if;
  return true;
-end; $;
+end; $$;
 revoke all on function public.live_recents_set_pin(uuid,boolean) from public,anon,authenticated,service_role;
 grant execute on function public.live_recents_set_pin(uuid,boolean) to authenticated;
 

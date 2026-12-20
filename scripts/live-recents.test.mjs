@@ -54,3 +54,13 @@ test("domain events cannot overwrite owner pin state; progress only belongs to c
  assert.equal(forged.find(r=>r.id==="post").progress,undefined);
  assert.equal(projectLiveRecents([row("file",20,{kind:"file",status:"running",progress:40})]).active[0].progress,undefined);
 });
+
+test("schema-review routines use matched PostgreSQL dollar-quoted bodies",async()=>{
+ const {readFile}=await import("node:fs/promises");
+ const sql=await readFile(new URL("../supabase/schema-review/live-recents-owner-projection.sql",import.meta.url),"utf8");
+ const names=[...sql.matchAll(/create function public\.(\w+)\(/g)].map(m=>m[1]);
+ const bodies=[...sql.matchAll(/create function public\.(\w+)\([\s\S]*?\bas (\$\$)([\s\S]*?)\2;/g)].map(m=>m[1]);
+ assert.deepEqual(bodies,names);
+ assert.equal(sql.split("$$").length-1,names.length*2);
+ assert.doesNotMatch(sql,/(?:as|;)\s+\$(?!\$)/);
+});
