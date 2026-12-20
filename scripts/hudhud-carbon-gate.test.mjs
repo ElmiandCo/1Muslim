@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {ENTRY_ORBIT_TOPICS,ENTRY_ORBIT_STEP,entryOrbitPoint,entrySpinStep,entryGateSettleAngle,qiblaMagneticCapture,entryOrbitDelta} from "../app/lib/hudhud-entry-launch.ts";
+import {ENTRY_STAR_LAYERS,entryStarOffset,entryStarPoints} from "../app/lib/hudhud-entry-stars.ts";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 test("mechanical gate settles monotonically at the magnetic detent",()=>{
  for(const [from,to] of [[-42,-36],[34,36],[0,-180],[100,72]]){
@@ -103,4 +104,34 @@ test("outer rim uses the same bidirectional pointer gesture and preserves Qibla 
  assert.match(menu,/d\.rotation\+=entryOrbitDelta\(d\.angle,a\)/);
  assert.match(menu,/if\(commit\)selectRef\.current/);
  assert.ok(menu.includes('e.key==="ArrowLeft"||e.key==="ArrowRight"'));
+});
+
+test("entrance stars are deterministic, bounded and use different depth layers",()=>{
+ assert.deepEqual(entryStarOffset(150,250,100,200,100,100),{x:0,y:0});
+ assert.deepEqual(entryStarOffset(0,0,100,200,100,100),{x:-16,y:-16});
+ assert.deepEqual(entryStarOffset(900,900,100,200,100,100),{x:16,y:16});
+ assert.deepEqual(entryStarOffset(NaN,0,0,0,100,100),{x:0,y:0});
+ assert.deepEqual(entryStarOffset(0,0,0,0,0,0),{x:0,y:0});
+ assert.deepEqual(ENTRY_STAR_LAYERS.map(layer=>layer.depth),[.22,.55,1]);
+ for(const layer of ENTRY_STAR_LAYERS){
+  const points=entryStarPoints(layer.count,layer.seed,layer.minSize,layer.maxSize);
+  assert.deepEqual(points,entryStarPoints(layer.count,layer.seed,layer.minSize,layer.maxSize));
+  assert.equal(points.length,layer.count);
+  assert.equal(new Set(points.map(p=>p.x+":"+p.y)).size,points.length);
+  assert.ok(points.every(p=>p.x>=0&&p.x<100&&p.y>=0&&p.y<100&&p.size>=layer.minSize&&p.size<=layer.maxSize&&p.opacity>=.35&&p.opacity<=.85));
+ }
+ assert.equal(entryStarPoints(1000).length,40);
+});
+test("entrance stars remain decorative, night-aware and preserve original gestures and consent",()=>{
+ const stars=read("app/search/HomeEntryStarfield.tsx"),css=read("app/search/hudhud-entry-stars.css"),menu=read("app/search/HomeEntryOrbitMenu.tsx");
+ assert.ok(menu.includes("<HomeEntryStarfield anchor={menu}/>"));
+ assert.ok(stars.includes('closest<HTMLElement>(".hhEntryOverlay")'));
+ assert.ok(stars.includes("createPortal")&&stars.includes('aria-hidden="true"'));
+ assert.ok(stars.includes("passive:true,capture:true")&&stars.includes("requestAnimationFrame")&&stars.includes("cancelAnimationFrame"));
+ assert.ok(stars.includes('removeEventListener("pointermove",sample,true)')&&stars.includes('removeEventListener("visibilitychange",visibility)'));
+ assert.doesNotMatch(stars,/preventDefault|stopPropagation|setPointerCapture|DeviceOrientation|DeviceMotion|geolocation|requestPermission|fetch\(/);
+ assert.match(css,/\.hhEntryStarfield\{[^}]*z-index:-1;[^}]*pointer-events:none/);
+ assert.match(css,/\[data-night=true\] \.hhEntryStarfield\{[^}]*opacity:\.88/);
+ assert.match(css,/prefers-reduced-motion:reduce[\s\S]*transform:none!important/);
+ assert.match(css,/\[data-state=ready\]/);
 });

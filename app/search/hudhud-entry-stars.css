@@ -1,0 +1,13 @@
+/* Entrance overlay has isolation:isolate and split background halves at -2.
+   Keep this layer above those halves but below every real UI control. */
+.hhEntryStarfield{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none;user-select:none;color:#697ba1;opacity:.15;transition:opacity .3s ease}
+.hhEntryOverlay[data-night=true] .hhEntryStarfield{color:#e2e8ff;opacity:.88}
+.hhEntryOverlay:not([data-state=ready]) .hhEntryStarfield{opacity:0}
+.hhEntryStarLayer{position:absolute;inset:-22px;pointer-events:none;transform:translate3d(calc(var(--entry-star-x,0px) * var(--entry-star-depth)),calc(var(--entry-star-y,0px) * var(--entry-star-depth)),0);transition:transform .18s ease-out}
+.hhEntryStar{position:absolute;display:block;border-radius:50%;background:currentColor;pointer-events:none}
+.hhEntryOverlay[data-night=true] .hhEntryStarLayer[data-depth="2"] .hhEntryStar{box-shadow:0 0 5px #b8c8ff80}
+.hhEntryOverlay[data-night=true] .hhEntryStar[data-gold=true]{background:#e6c995}
+@media(prefers-reduced-motion:reduce){
+ .hhEntryStarfield,.hhEntryStarLayer{transition:none!important}
+ .hhEntryStarLayer{transform:none!important}
+}

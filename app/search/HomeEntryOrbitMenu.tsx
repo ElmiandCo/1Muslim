@@ -2,6 +2,7 @@
 import {useEffect,useLayoutEffect,useRef,useState,type PointerEvent,type CSSProperties} from "react";
 import {ENTRY_ORBIT_TOPICS as ENTRY_TOPICS,ENTRY_ORBIT_STEP,entryTopicStep,entryOrbitPoint,entryOrbitDelta,entrySpinStep,entryGateSettleAngle,type EntryTopic} from "../lib/hudhud-entry-launch";
 import "./hudhud-entry-orbit-motion.css";
+import HomeEntryStarfield from "./HomeEntryStarfield";
 
 /** Consistent, recognizable vector icons. No external font or emoji glyph dependency. */
 export function EntryDestinationIcon({id}:{id:EntryTopic}){
@@ -191,6 +192,7 @@ export default function HomeEntryOrbitMenu({selected,onSelect,onSpinStart,onSpin
    if(focused||moving.current||Math.abs(e.deltaY)+Math.abs(e.deltaX)<12||performance.now()-wheelAt.current<160)return;
    wheelAt.current=performance.now();pick(entryTopicStep(active,(e.deltaX||e.deltaY)>0?1:-1));
   }}>
+  <HomeEntryStarfield anchor={menu}/>
   <div className="hhEntryGateMechanism" aria-hidden="true">
    <div className="hhEntryGateMist"/>
    <div ref={rotor} className="hhEntryGateRotor" style={{"--orbit-rest-angle":(-active*ENTRY_ORBIT_STEP)+"deg"} as CSSProperties}>
