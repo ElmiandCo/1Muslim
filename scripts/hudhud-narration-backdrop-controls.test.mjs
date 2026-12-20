@@ -17,7 +17,9 @@ test("the backdrop has a four second fade cycle, source credits and visibility c
  const reel=read("app/search/HudHudNarrationBackdrop.tsx");
  const css=read("app/search/hudhud-presentation-tracks.css");
  assert.match(reel,/CYCLE_MS=4000/);
- assert.match(reel,/sceneIndex>cursor\.current/);
+ assert.match(reel,/photo\.sceneIndex===sceneIndex/);
+ assert.match(reel,/!seen\.has\(photo\.src\)/);
+ assert.match(reel,/if\(!frame\|\|frame\.scope!==candidates\)return null/);
  assert.match(reel,/needsVisibleCredit\(photo\)/);
  assert.match(reel,/<UnsplashPhotoCredit photo=\{photo\}/);
  assert.match(reel,/document\.addEventListener\("visibilitychange",start\)/);
@@ -49,4 +51,15 @@ test("audio interruption uses the existing player, without overriding mute or br
  const guest=read("app/search/SearchGuestHudHudHome.tsx");
  assert.match(player,/ctx\.state!=="running"&&ctx\.state!=="closed"/);
  assert.match(guest,/if\(document\.hidden&&lastLine\.current\)stopOnHide\.current\(\)/);
+});
+
+test("the decorative reel waits for decode and rejects stale or failed candidates",()=>{
+ const reel=read("app/search/HudHudNarrationBackdrop.tsx");
+ assert.match(reel,/img\.decode\(\)\.then\(\(\)=>done\(img\.naturalWidth>0&&img\.naturalHeight>0\)/);
+ assert.match(reel,/run!==generation\|\|pending!==img/);
+ assert.match(reel,/loadTimer=window\.setTimeout\(\(\)=>done\(false\),5000\)/);
+ assert.match(reel,/failures>=candidates\.length/);
+ assert.match(reel,/if\(!ok\)\{img\.removeAttribute\("src"\);failures\+\+;advance\(\);return\}/);
+ assert.match(reel,/previous\?\.key===frame\.key\?null:previous/);
+ assert.doesNotMatch(reel,/img\.onload=\(\)=>done\(img\.naturalWidth>0\)/);
 });
