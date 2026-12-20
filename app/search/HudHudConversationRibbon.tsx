@@ -18,9 +18,9 @@ export default function HudHudConversationRibbon({response,transcript,listening,
  const userText=transcript||retained;
  const fading=Boolean(!transcript&&retained);
  const role=hudHudConversationRole({transcript:userText,preparing,listening,response});
- const text=role==="user"?userText:role==="thinking"?"Thinking…":role==="listening"?"I’m listening.":role==="answer"?response:"Tap to talk, or type below.";
+ const text=role==="user"?userText:role==="thinking"?"Thinking…":role==="listening"?"I’m listening.":role==="answer"?response:permissionReady?"Tap to talk, or type below.":"Type below, or enable your microphone.";
  const lines=role==="user"?hudHudConversationLines(text):[];
- useLayoutEffect(()=>{if(follow.current&&scroll.current)scroll.current.scrollTop=scroll.current.scrollHeight},[text,voiceMode]);
+ useLayoutEffect(()=>{if(follow.current&&scroll.current)scroll.current.scrollTop=role==="user"?scroll.current.scrollHeight:0},[text,voiceMode,role]);
  useEffect(()=>{if(!userText)follow.current=true},[userText]);
  const start=(event:TouchEvent<HTMLElement>)=>{
   const t=event.touches[0],el=scroll.current;
@@ -39,8 +39,6 @@ export default function HudHudConversationRibbon({response,transcript,listening,
   aria-label="HudHud conversation above the keyboard" onTouchStart={start} onTouchEnd={end} onTouchCancel={()=>{gesture.current=null}}>
   <header className="hhConversationHeader">
    <span className="hhConversationIdentity"><i aria-hidden="true"/>{role==="user"?"You":"HudHud"}</span>
-   <button type="button" className="hhConversationTalk" aria-label={voiceMode&&listening?"Return to keyboard":!permissionReady&&!listening?"Allow microphone":"Interrupt and talk to HudHud"}
-    onClick={onTalk}>{voiceMode&&listening?"Type":!permissionReady&&!listening?"Allow microphone":"Talk"}</button>
   </header>
   <div className="hhConversationText" ref={scroll} role="region" aria-label={role==="user"?"Your live transcript":"HudHud current response"}
    tabIndex={0} onScroll={event=>{const el=event.currentTarget;follow.current=el.scrollHeight-el.scrollTop-el.clientHeight<12}}
