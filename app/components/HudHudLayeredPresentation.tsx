@@ -3,6 +3,7 @@ import {topicalTitle,africaRequest} from "../lib/hudhud-continuity";
 
 import {createPortal} from "react-dom";
 import {HudHudVisualTrack} from "../search/HudHudPresentationTracks";
+import type {NarrationPhoto} from "../search/HudHudNarrationBackdrop";
 import {useHudHudPresentationExport} from "../search/useHudHudPresentationExport";
 import {hudHudIndependentVisualTrack,type HudHudTrackEntry} from "../lib/hudhud-independent-presentation-tracks";
 import HudHudImageCredits from "../search/HudHudImageCredits";
@@ -100,6 +101,7 @@ type Props={
   onPhotoSubjectQuery?:(subject:string)=>void;
   /** Search Home foreground reads this one director; never runs a second slideshow. */
   onDirectedPhotoChange?:(photo:Photo|null)=>void;
+  onNarrationPhotos?:(photos:NarrationPhoto[])=>void;
 };
 
 const compassRequested=(question:string)=>
@@ -133,7 +135,7 @@ const youtubeId=(value:string|null):string|null=>{
 };
 
 export default function HudHudLayeredPresentation({
- line,rejectedByOwner,creditHost,creditBylineHost,editorHost,homeOwnsBeat=false,creditHistory,presentationSession,onMediaPlayer,suspended=false,question="",privateConversation=false,motionEnabled=true,storyboard=null,speaking=false,listening=false,playbackPaused=false,portraitFrame,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onReset,onSpeakerToggle,speakerOn=true,onDescribeMedia,onPhotoSubjectQuery,onDirectedPhotoChange,gridViewRequest=0
+ line,rejectedByOwner,creditHost,creditBylineHost,editorHost,homeOwnsBeat=false,creditHistory,presentationSession,onMediaPlayer,suspended=false,question="",privateConversation=false,motionEnabled=true,storyboard=null,speaking=false,listening=false,playbackPaused=false,portraitFrame,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onReset,onSpeakerToggle,speakerOn=true,onDescribeMedia,onPhotoSubjectQuery,onDirectedPhotoChange,onNarrationPhotos,gridViewRequest=0
 }:Props){
  const ownCardDrag=useHudHudCardPositions("companion");
  const drag=cardDrag||ownCardDrag;
@@ -929,6 +931,13 @@ export default function HudHudLayeredPresentation({
  const alwaysVisualStage=mediaKind==="none"&&!explicitTextOnly&&Boolean(line.content.trim());
  const independentTrack=Boolean(staticHomeMedia&&homeOwnsBeat&&!privateConversation&&!explicitTextOnly&&!prophetSubject&&!verseData&&!line.profileAvatar&&!qibla&&!map&&!suspended&&(!gridOpen||!!editorHost)&&!videoMenuOpen&&!videoPlaying&&!videoCinema&&!mediaExpanded&&!showMediaInfo&&independentEntries.length);
  const unifiedTrack=independentTrack&&Boolean(editorHost);
+ const narrationPhotos=useMemo<NarrationPhoto[]>(()=>independentTrack?independentEntries.flatMap(entry=>{
+  if(entry.kind!=="photo"||!entry.src)return [];
+  const source=mediaPhotos.find(photo=>photo.imageUrl===entry.src||photo.thumbnailUrl===entry.src);
+  // Only the presenter's already approved photos with intact attribution.
+  return source?[{...source,src:entry.src,sceneIndex:entry.sceneIndex}]:[];
+ }):[],[independentTrack,independentEntries,mediaPhotos]);
+ useEffect(()=>{onNarrationPhotos?.(narrationPhotos)},[onNarrationPhotos,narrationPhotos]);
  const videoExport=useHudHudPresentationExport({session:presentationKey,enabled:staticHomeMedia&&!privateConversation&&!explicitTextOnly&&!suspended,scenes,entries:independentEntries,photos:mediaPhotos});
  const presenterActivity=()=>editorHost?.closest(".hhPanes")?.dispatchEvent(new Event("hudhud:presenter-activity"));
  const manualCard=independentTrack&&!gridOpen&&chosenVisual&&["text","app","result"].includes(chosenVisual.kind)&&chosenVisual.sceneIndex===chosen?chosenVisual:null;
@@ -1310,9 +1319,9 @@ export default function HudHudLayeredPresentation({
    onGrid={unifiedTrack?()=>{if(!gridOpen&&storyboard?.playing&&!playbackPaused)onPause?.();setGridOpen(open=>!open)}:undefined}
    gridOpen={gridOpen}
    onRotate={unifiedTrack?()=>editorHost?.closest(".hhPanes")?.dispatchEvent(new CustomEvent("hudhud:rotate",{detail:{angle:90,both:true}})):undefined}
-   playing={!!storyboard?.playing&&!playbackPaused}
-   onTogglePlayback={unifiedTrack?()=>{if(gridOpen)setGridOpen(false);if(playbackPaused||storyboard?.playing){onPause?.();return}setPinnedPhoto(null);setBrowsing(false);onPlayFrom?.(chosen)}:undefined}
-   onRestart={unifiedTrack?()=>{setGridOpen(false);setVisualSelection(null);setPinnedPhoto(null);setBrowsing(false);setShowVideo(false);setVideoMenuOpen(false);setViewIndex(0);setVisualIndex(0);onPlayFrom?.(0,true)}:undefined}
+   playing={!!storyboard?.playing&&!playbackPaused&&speakerOn}
+   onTogglePlayback={unifiedTrack?()=>{if(gridOpen)setGridOpen(false);if(speakerOn&&(playbackPaused||storyboard?.playing)){onPause?.();return}setPinnedPhoto(null);setBrowsing(false);onPlayFrom?.(chosen,false)}:undefined}
+   onRestart={unifiedTrack?()=>{setGridOpen(false);setVisualSelection(null);setPinnedPhoto(null);setBrowsing(false);setShowVideo(false);setVideoMenuOpen(false);setViewIndex(0);setVisualIndex(0);onPlayFrom?.(0,false)}:undefined}
    onSelect={chooseVisual} onError={imageLoadFailed}
    onPlay={onPlayFrom?entry=>{
     if(entry.kind==="photo"&&entry.src){setViewIndex(entry.sceneIndex);setBrowsing(true);
