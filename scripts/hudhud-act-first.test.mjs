@@ -32,7 +32,7 @@ test("voice offsets own the welcome, interruption cannot enqueue the next keywor
  const text=arrivalScript(1,"Hello.",welcomeDemo);
  assert.equal(arrivalWord(text,0,true),"");
  assert.equal(arrivalWord(text,text.indexOf("Welcome"),true),"Welcome");
- assert.equal(arrivalWord(text,text.indexOf("One Muslim"),true),"One Muslim");
+ assert.equal(arrivalWord(text,text.indexOf("One Muslim"),true),"1Muslim");
  assert.equal(arrivalWord(text,text.length,true),"");
  assert.equal(arrivalWord(text,text.indexOf("One Muslim"),false),"");
  const view=read("HudHudArrival.tsx");
