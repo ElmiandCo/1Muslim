@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {hudHudSpeechShelfNext,hudHudSpeechShelfHeight} from "../app/lib/hudhud-speech-shelf.mjs";
+import {hudHudConversationLines,hudHudConversationRole} from "../app/lib/hudhud-conversation-ribbon.mjs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 
 test("the history shelf has three stable detents with ordered up/down swipes",()=>{
@@ -155,15 +156,57 @@ test("active listening and short lower panes take precedence over quick keys",()
  assert.match(read("app/search/HudHudLightKeyboard.tsx"),/<form className="hhOpenChatBar hhLightChatBar"/);
 });
 
-test("keyboard v2 toggles only the lower visual mode and resets the local draft on search",()=>{
+test("keyboard v3 toggles only the lower visual mode and retains the unsent local draft across search",()=>{
  const keyboard=read("app/search/HudHudLightKeyboard.tsx");
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const css=read("app/search/hudhud-light-keyboard.css");
- assert.ok(keyboard.includes('mode==="keys"||(mode==="auto"&&idle)'));
+ assert.ok(keyboard.includes('mode==="keys"||(mode==="auto"&&(idle||compact&&!listening&&!preparing))'));
  assert.ok(keyboard.includes('setMode("voice")'));
- assert.ok(keyboard.includes('setDraft("");setShift(false);setSymbols(false);setMode("auto")},[searchKey]'));
+ assert.ok(keyboard.includes('setShift(false);setSymbols(false);setEmoji(false)},[searchKey]'));
+ assert.doesNotMatch(keyboard,/useEffect\(\(\)=>\{setDraft\(""\)/);
  assert.ok(card.includes('searchKey={question} listening={listening}'));
  assert.ok(css.includes('.shcRestoredCommandDock .hhLightKeyboard[data-visible=true])>.hvrRoot'));
  assert.ok(css.includes('hhLightBuildV2 960ms'));
  assert.doesNotMatch(keyboard,/getUserMedia|onMicrophone|stopListening/);
+});
+
+test("compact response uses existing voice state, local draft and explicit submission",()=>{
+ const keyboard=read("app/search/HudHudLightKeyboard.tsx"),ribbon=read("app/search/HudHudConversationRibbon.tsx"),card=read("app/search/SearchHudHudCardStack.tsx"),css=read("app/search/hudhud-light-keyboard.css");
+ assert.match(card,/compact=\{compactConversation\} response=\{compactResponse\}/);
+ assert.match(card,/transcript=\{liveSpeechFresh\?liveTranscript:""\}/);
+ assert.match(card,/const talkFromRibbon=\(\)=>\{/);
+ assert.match(card,/togglePanelMicrophone\(true\)/);
+ assert.match(keyboard,/voice\(\);onTalk\?\.\(\)/);
+ assert.match(keyboard,/if\(voiceMode&&listening\)\{keys\(\);return\}/);
+ assert.match(keyboard,/placeholder="Ask HudHud"/);
+ for(const label of ["Add a photo","Emoji keyboard","Return","Delete last character","Shift"])assert.ok(keyboard.includes(label));
+ assert.match(keyboard,/URL\.revokeObjectURL\(url\)/);
+ assert.match(keyboard,/if\(photo\)\{setNotice\(/);
+ assert.doesNotMatch(keyboard+ribbon,/fetch\(|getUserMedia|SpeechRecognition|speechSynthesis|localStorage|sessionStorage/);
+ assert.match(ribbon,/onExpand\(\)/);
+ assert.match(ribbon,/data-fading=\{fading/);
+ assert.match(ribbon,/hhConversationThinking" aria-hidden="true"/);
+ assert.match(css,/hhConversationWordYield/);
+ assert.match(css,/hhConversationThinkingPulse 3s/);
+ assert.match(css,/hhLightKeyboard\[data-compact=true\]\[data-visible=false\]/);
+ assert.match(css,/data-night=true\] \.hhConversationRibbon/);
+});
+test("decorative touch heartbeat is finite and never dispatches synthetic gestures",()=>{
+ const ripples=read("app/search/SearchCinematicRipples.tsx"),css=read("app/search/hudhud-conversation-heartbeat.css");
+ assert.match(ripples,/layer\.dataset\.heartbeat="true"/);
+ assert.match(ripples,/delete layer\.dataset\.heartbeat/);
+ assert.match(ripples,/clearTimeout\(pulseTimer\)/);
+ assert.doesNotMatch(ripples,/dispatchEvent|\.click\(|getUserMedia|fetch\(/);
+ assert.match(css,/hhQuietDoubleRipple 2400ms/);
+ assert.match(css,/47%\{opacity:0/);
+ assert.match(css,/prefers-reduced-motion:reduce/);
+});
+test("real transcript owns the ribbon until actual handoff; no guessed speech or submission",()=>{
+ assert.equal(hudHudConversationRole({transcript:"hello",preparing:true,listening:true,response:"old"}),"user");
+ assert.equal(hudHudConversationRole({preparing:true,response:"old"}),"thinking");
+ assert.equal(hudHudConversationRole({response:"current",listening:true}),"answer");
+ assert.equal(hudHudConversationRole({listening:true}),"listening");
+ assert.equal(hudHudConversationRole({}),"idle");
+ assert.deepEqual(hudHudConversationLines("one two three four five",2),["one two","three four","five"]);
+ assert.deepEqual(hudHudConversationLines("  "),[]);
 });
