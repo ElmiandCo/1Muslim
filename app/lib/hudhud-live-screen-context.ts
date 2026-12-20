@@ -27,14 +27,22 @@ export function trackHomePhotoWork(turn:object,pending:()=>boolean){
 }
 /** Wait only on an explicit picture request. Each distinct reply owns its
  * result, even if the next question and the provider URL are identical. */
-export async function waitForHomePhoto(turn:object,current:()=>boolean,graceMs=1250){
- let idleSince=performance.now();
+// Allow the existing provider/download recovery to finish, but never let a
+// stuck or continually rotating pending source hold the spoken reply forever.
+export const HOME_PHOTO_MAX_WAIT_MS=25000;
+export async function waitForHomePhoto(turn:object,current:()=>boolean,graceMs=1250,maxMs=HOME_PHOTO_MAX_WAIT_MS){
+ const started=performance.now();
+ const budget=Number.isFinite(maxMs)?Math.min(HOME_PHOTO_MAX_WAIT_MS,Math.max(0,maxMs)):HOME_PHOTO_MAX_WAIT_MS;
+ let idleSince=started;
  while(current()&&!document.hidden){
-  if(visiblePhotoFor(turn))return "visible";
+  // The mounted stage publishes a live visibility validator after decode.
+  // A URL or an unvalidated publication must never acknowledge a render.
   const now=performance.now();
+  if(now-started>=budget)return "failed";
+  if(visible?.turn===turn&&visible.valid&&visiblePhotoFor(turn))return "visible";
   if(pendingPhotos.get(turn)?.())idleSince=now;
   else if(now-idleSince>=graceMs)return "failed";
-  await new Promise(resolve=>setTimeout(resolve,50));
+  await new Promise(resolve=>setTimeout(resolve,Math.min(50,Math.max(0,budget-(now-started)))));
  }
  return "cancelled";
 }
