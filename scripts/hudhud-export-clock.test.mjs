@@ -59,3 +59,5 @@ test("cancelled preparation never prompts and missing photo source is an omissio
 // Exercise memory bounds and narration integrity in the existing CI presentation suite.
 import "./hudhud-export-audio-body.test.mjs";
 import "./hudhud-presentation-narration.test.mjs";
+
+import "./hudhud-presentation-job.test.mjs";
