@@ -16,7 +16,7 @@ export default function HudHudNarrationBackdrop({photos,sceneIndex}:{photos:read
  useEffect(()=>{
   let stopped=false,timer=0,loadTimer=0,pending:HTMLImageElement|null=null,generation=0;
   const reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
-  const stop=()=>{generation++;clearTimeout(timer);clearTimeout(loadTimer);if(pending){pending.onload=null;pending.onerror=null;pending=null}setFrame(null)};
+  const stop=()=>{generation++;clearTimeout(timer);clearTimeout(loadTimer);if(pending){pending.onload=null;pending.onerror=null;pending=null}if(!stopped)setFrame(null)};
   const start=()=>{
    stop();if(stopped||document.hidden||!photos.length)return;
    const run=generation;
