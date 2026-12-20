@@ -27,3 +27,21 @@ test('queued direct email is rechecked as the persisted recipient and fails clos
  assert.ok(route.indexOf('admin.rpc("messenger_can_email_direct_message"')<route.indexOf('fetch("https://api.resend.com/emails"'));
  assert.match(route,/if\(guardError\)return NextResponse\.json\(\{error:"Message notification check unavailable"\},\{status:503\}\)/);
 });
+
+test('hosted message type is accepted only for feature-enabled explicit direct entities',async()=>{
+ const {emailNotificationKind}=await import('../app/lib/messenger-email-notification.ts');
+ const direct={type:'message',entity_type:'dm_message',entity_id:'message-id'};
+ assert.equal(emailNotificationKind(direct,false),null);
+ assert.equal(emailNotificationKind(direct,true),'dm_message');
+ for(const entity_type of ['dm_group_message','message','dm_conversation',null])assert.equal(emailNotificationKind({...direct,entity_type},true),null);
+ assert.equal(emailNotificationKind({...direct,entity_id:null},true),null);
+ assert.equal(emailNotificationKind({...direct,type:'dm_reply'},true),'dm_reply');
+ assert.equal(emailNotificationKind({...direct,type:'dm_reply',entity_type:'dm_group_message'},true),null);
+ assert.equal(emailNotificationKind({type:'xp_tier'},true),'xp_tier');
+ assert.equal(emailNotificationKind({type:'unknown'},true),null);
+ const route=readFileSync(new URL('../app/api/notifications/email-webhook/route.ts',import.meta.url),'utf8');
+ assert.match(route,/let kind=emailNotificationKind\(notification,inboxEnabled\)/);
+ assert.match(route,/kind=message\.reply_to_id\?"dm_reply":"dm_message"/);
+ assert.match(route,/if\(inboxEnabled && \(kind==="dm_message"\|\|kind==="dm_reply"\)\)/);
+ assert.match(route,/kind==="dm_reply"\?"email_replies"/);
+});
