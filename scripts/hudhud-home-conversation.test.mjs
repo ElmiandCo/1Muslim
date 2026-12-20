@@ -100,3 +100,56 @@ test("referential photo turns retain bounded conversation context without becomi
  assert.equal(c.begin(photo,false,900).subject,"");
  assert.equal(createHomeConversation().begin(photo,false,900).history.length,0);
 });
+
+test("canonical settled photo candidates are exact, typed, bounded and do not rewrite the request yet",()=>{
+ const c=createHomeConversation();
+ c.complete(c.begin("Tell me about Albert Einstein",false,100),"A physicist.",200);
+ const q="show me an image of him",turn=c.begin(q,false,300);
+ assert.equal(turn.photoResolution?.kind,"resolved");
+ assert.equal(turn.photoResolution?.candidate.kind,"person");
+ assert.equal(turn.photoResolution?.candidate.query,"Albert Einstein");
+ assert.equal(turn.message,q);assert.equal(homeAskPayload(turn,q,"en").message,q);
+ c.complete(turn,"No verified image yet.",400);
+ const change=c.begin("Tell me about cats",false,500);
+ c.complete(change,"Cats are mammals.",600);
+ assert.equal(c.classify("show me an image of them",700).photoResolution?.candidate.query,"domestic cat animal");
+ assert.equal(c.classify("show me an image of him",700).photoResolution?.kind,"clarify");
+ assert.equal(c.classify("show me an image of them",999999).photoResolution?.kind,"clarify");
+ c.reset();assert.equal(c.classify(q,800).photoResolution?.kind,"clarify");
+});
+
+test("owner mixed film reproduction never invents the actor or substitutes a movie for a character",()=>{
+ const c=createHomeConversation();
+ c.complete(c.begin("who is dr doom in the new doomsday movie",false,100),"Unverified cast prose names Robert Downey Jr.",200);
+ const ambiguous=c.begin("show me an image of him",false,300);
+ assert.equal(ambiguous.photoResolution?.kind,"clarify");
+ assert.match(ambiguous.photoResolution?.question,/fictional character, the actor/);
+ c.complete(ambiguous,"Which one?",400);
+ assert.equal(c.classify("show me a photo of that character",500).photoResolution?.candidate.query,"Doctor Doom");
+ assert.equal(c.classify("show me a photo of that actor",500).photoResolution?.kind,"clarify");
+ assert.equal(c.classify("show me a photo of that movie",500).photoResolution?.kind,"clarify");
+ assert.equal(c.classify("show me an image of him in a red suit",500).photoResolution,null);
+ assert.match(homeReplyGuidance(ambiguous.history,ambiguous.message),/Never claim a picture is shown/);
+});
+
+test("source-backed actor and film are distinct; no unsupported or stale evidence is reused",()=>{
+ const c=createHomeConversation();
+ const actor="Show me an image of Robert Downey Jr actor portrait";
+ const evidence={presentation:{kind:"image",query:"Robert Downey Jr actor portrait"},images:[{title:"Robert Downey Jr actor portrait",source:"Example source fixture",pageUrl:"https://example.org/actor",imageUrl:"https://example.org/actor.jpg"}]};
+ c.complete(c.begin(actor,false,100),"Source-backed result fixture.",200,evidence);
+ assert.equal(c.classify("show me a photo of that actor",300).photoResolution?.candidate.kind,"actor");
+ assert.equal(c.classify("show me a photo of that movie",300).photoResolution?.kind,"clarify");
+ const film="Show me an image of Avengers: Doomsday movie poster";
+ const filmEvidence={presentation:{kind:"image",query:"Avengers: Doomsday movie poster"},images:[{title:"Avengers: Doomsday movie poster",source:"Example source fixture",pageUrl:"https://example.org/movie",imageUrl:"https://example.org/movie.jpg"}]};
+ c.complete(c.begin(film,false,400),"Source-backed result fixture.",500,filmEvidence);
+ assert.equal(c.classify("show me a photo of that movie",600).photoResolution?.candidate.kind,"movie");
+ assert.equal(c.classify("show me a photo of that actor",600).photoResolution?.kind,"clarify");
+ c.complete(c.begin(actor,false,700),"A generated name is not a source.",800,{...evidence,images:[{...evidence.images[0],title:"Different actor portrait"}]});
+ assert.equal(c.classify("show me a photo of that actor",900).photoResolution?.kind,"clarify");
+ c.complete(c.begin("Tell me about my friend Albert Einstein",true,1000),"Private conversation.",1100);
+ assert.equal(c.classify("show me an image of him",1200).photoResolution?.kind,"clarify");
+ const old=c.begin("Tell me about Albert Einstein",false,1300),next=c.begin("Tell me about cats",false,1400);
+ assert.equal(c.complete(old,"Late.",1500),false);
+ c.complete(next,"Cats.",1500);
+ assert.equal(c.classify("show me an image of them",1600).photoResolution?.candidate.query,"domestic cat animal");
+});
