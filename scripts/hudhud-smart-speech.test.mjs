@@ -101,12 +101,15 @@ test("concise public discovery and full private-in-session HudHud context are se
  const member=source("app/search/SearchMemberHome.tsx");
  const guest=source("app/search/SearchGuestHudHudHome.tsx");
  const stage=source("app/profile/ProfileImmersiveStage.tsx");
- assert.match(member,/setRequest\(\{query:shortQuery,voiceContext:displayTopic\?question:undefined/);
+ assert.match(member,/setRequest\(\{query:shortQuery,voiceContext:resolvedPhoto\|\|\(displayTopic&&!turn\.photoReference\?question:undefined\)/);
+ assert.match(member,/const resolvedPhoto=homePhotoRequest\(turn\)/);
+ assert.match(member,/if\(mode!=="chat"&&!turn\.photoReference\)void prefetchMemberResults\(shortQuery\)/);
  assert.match(stage,/const voiceMessage=request\.voiceContext\?\.trim\(\)\.slice\(0,1800\)\|\|q/);
  assert.match(stage,/request\.turn\?homeAskPayload\(request\.turn,q,hudHudResponseLanguage\(\)\)/);
  assert.match(guest,/body:JSON\.stringify\(homeAskPayload\(turn,shortQuery,hudHudResponseLanguage\(\)\)\)/);
  assert.doesNotMatch(guest,/history:\[\]/);
- assert.match(guest,/onVoiceQuestion\?\.\(hudHudTitle\(shortQuery\)\)/);
+ assert.match(guest,/onVoiceQuestion\?\.\(turn\.photoReference&&!resolvedPhoto\?"":hudHudTitle\(shortQuery\)\)/);
+ assert.match(guest,/onPublicSearch\?\.\(turn\.photoReference\?resolvedPhoto\|\|"":shortQuery\)/);
  assert.match(guest,/onOpenResults\(visualQuestion\)/);
 });
 
