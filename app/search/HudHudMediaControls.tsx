@@ -26,6 +26,7 @@ type Props = {
   onRotate: () => void;
   onTransfer: () => void;
   onExpand?: () => void;
+  onExit?: () => void;
 };
 
 function clock(seconds: number) {
@@ -39,7 +40,7 @@ function clock(seconds: number) {
 export default function HudHudMediaControls({
   pane, playing, currentTime, duration, canSeek, canPlay = true, activity, onEditorHost,
   unit = "seconds", nativeControls = false,
-  previewAt, onToggle, onScrubStart, onScrubEnd, onReset, onRotate, onTransfer, onExpand
+  previewAt, onToggle, onScrubStart, onScrubEnd, onReset, onRotate, onTransfer, onExpand, onExit
 }: Props) {
   const [visible, setVisible] = useState(true);
   const [preview, setPreview] = useState<number | null>(null);
@@ -70,6 +71,7 @@ export default function HudHudMediaControls({
     timer.current = unifiedNow.current ? window.setTimeout(() => setVisible(false), 2000) : window.setTimeout(() => setVisible(false), 3000);
   }, []);
   const dock=useHudHudControlDock("media","bottom",reveal);
+  const corner=useHudHudControlDock("corner","top",reveal);
   useEffect(() => {
     const started=playing&&(!priorPlaying.current||!priorUnified.current);
     priorPlaying.current=playing;priorUnified.current=unified;
@@ -133,7 +135,7 @@ export default function HudHudMediaControls({
     reveal();
   }
 
-  const open = visible || preview !== null || dock.holding;
+  const open = visible || preview !== null || dock.holding || (canPlay&&!playing);
   return <div className="hhMediaControls" role="group" aria-label="Media controls"
     data-visible={open} data-unified={unified} data-awaiting={canPlay&&!playing} data-native={nativeControls}
     style={{"--hh-progress": (total ? time / total * 100 : 0) + "%"} as CSSProperties}
@@ -144,10 +146,12 @@ export default function HudHudMediaControls({
         onError={event => {event.currentTarget.hidden = true;}}/>}
       <span>{slides ? label : clock(time)}</span>
     </div>}
-    {unified&&<div className="hhUnifiedCorner">
+    {(unified||onExit)&&<div ref={corner.bar} className="hhUnifiedCorner" data-dock={corner.edge} data-dock-dragging={corner.dragging} data-persistent={Boolean(onExit)} style={corner.style} role="group" aria-label="Movable presentation layout controls">
+      <button type="button" className="hhDockGrip" aria-label="Move layout controls; use arrow keys to choose an edge" {...corner.handle}>⠿</button>
       {onExpand&&<button type="button" aria-label="Expand or restore presentation pane" onClick={()=>{onExpand();reveal()}}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></svg></button>}
       <button type="button" aria-label="Move media to the other pane" onClick={()=>{onTransfer();reveal()}}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 20V4m-4 4 4-4 4 4m6-4v16m-4-4 4 4 4-4"/></svg></button>
       <button type="button" aria-label="Reset media framing" onClick={()=>{onReset();reveal()}}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="12" cy="12" r="3"/></svg></button>
+      {onExit&&<button type="button" aria-label="Exit presentation" onClick={onExit}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>}
     </div>}
     <div ref={dock.bar} className="hhControlDock" data-open={open} data-seekable={seekable} data-slides={slides}
      data-dock={dock.edge} data-dock-dragging={dock.dragging} style={dock.style}>
