@@ -71,7 +71,7 @@ test("4.2 welcome, opening pair, three-second breather, half-second white gap an
  assert.match(card,/Tap here for mic/);
 });
 test("4.2 photo speech and a single completed Play accept a contextual offer without seeking or repeating",()=>{
- assert.equal(photoIntroduction("the moon"),"Here’s an image of the moon. Would you like more detail about how the moon marks Islamic months?");
+ assert.equal(photoIntroduction("the moon"),"Let’s take a look at the moon. Would you like more detail about how the moon marks Islamic months?");
  assert.match(photoContinuation("moon"),/Al-Baqarah 2:189/);
  assert.equal(photoContinuation("my account"),"");
  assert.match(photoContinuation("Africa"),/only if directly relevant/);

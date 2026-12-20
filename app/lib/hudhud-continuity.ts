@@ -77,7 +77,7 @@ export function photoIntroduction(raw:string){
   "the "+named:/^(?:an?|the) /i.test(raw)?raw:named;
  const offer=moon?"Would you like more detail about how the moon marks Islamic months?":
   "Would you like to explore this in more detail?";
- return "Here’s an image of "+noun+". "+offer;
+ return "Let’s take a look at "+noun+". "+offer;
 }
 export function photoContinuation(raw:string){
  const subject=raw.trim().replace(/[.!?]+$/,"").slice(0,110);

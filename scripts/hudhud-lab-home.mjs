@@ -38,7 +38,7 @@ test("Home Lab • the brief photo offer stays in context without unsolicited ge
  const content="This image shows high heels. I can generate another one. Check licensing for commercial use.";
  const line=homeReply(question,{role:"assistant",content});
  assert.equal(line.homeVisual,"photo");
- assert.equal(line.content,"Here’s an image of blue high heels. Would you like to explore this in more detail?");
+ assert.equal(line.content,"Let’s take a look at blue high heels. Would you like to explore this in more detail?");
  const session=createHomeConversation();
  session.complete(session.begin(question,false),line.content);
  const intent=session.classify("Yes, please.");
