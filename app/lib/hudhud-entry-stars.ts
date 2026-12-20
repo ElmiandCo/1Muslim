@@ -18,3 +18,34 @@ export const ENTRY_STAR_LAYERS=[
  {count:26,seed:7349,depth:.55,minSize:.9,maxSize:1.7},
  {count:16,seed:5171,depth:1,minSize:1.2,maxSize:2.15}
 ];
+
+export const ENTRY_STAR_ORBIT_TURN="1muslim:entry-orbit-star-turn";
+export function wrapEntryStarYaw(degrees=0){
+ return Number.isFinite(degrees)?((degrees%360)+360)%360:0;
+}
+export function entryStarOrbitDelta(delta=0,detent=60){
+ return Number.isFinite(delta)&&Number.isFinite(detent)&&detent>0?delta*90/detent:0;
+}
+export function entryStarDrag(dx=0,dy=0,width=0,height=0){
+ if(![dx,dy,width,height].every(Number.isFinite)||width<=0||height<=0)return {yaw:0,pitch:0};
+ return {yaw:dx/width*360,pitch:dy/height*120};
+}
+export function clampEntryStarPitch(pitch=0){
+ return Number.isFinite(pitch)?Math.max(-75,Math.min(75,pitch)):0;
+}
+// Three deterministic celestial shells. No media or external assets.
+export function entrySphereStars(count=240,seed=1){
+ let state=seed>>>0;
+ const sample=()=>{state=(Math.imul(1664525,state)+1013904223)>>>0;return state/4294967296};
+ return Array.from({length:Math.max(0,Math.min(400,Math.floor(count)))},()=>{
+  const lon=sample()*Math.PI*2, y=sample()*2-1, radius=Math.sqrt(Math.max(0,1-y*y));
+  return {x:Math.sin(lon)*radius,y,z:Math.cos(lon)*radius,brightness:.35+.65*sample(),size:.6+sample()*.8,gold:sample()>.94};
+ });
+}
+// Project one unit-sphere star through a perspective camera, using cached trig.
+export function projectEntryStar(x=0,y=0,z=0,cy=1,sy=0,cp=1,sp=0,focal=1){
+ const ax=x*cy-z*sy,az=x*sy+z*cy;
+ const ay=y*cp-az*sp,depth=y*sp+az*cp;
+ if(depth<=.08)return null;
+ return {x:ax/depth*focal,y:-ay/depth*focal};
+}

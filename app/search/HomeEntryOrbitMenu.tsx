@@ -3,6 +3,7 @@ import {useEffect,useLayoutEffect,useRef,useState,type PointerEvent,type CSSProp
 import {ENTRY_ORBIT_TOPICS as ENTRY_TOPICS,ENTRY_ORBIT_STEP,entryTopicStep,entryOrbitPoint,entryOrbitDelta,entrySpinStep,entryGateSettleAngle,type EntryTopic} from "../lib/hudhud-entry-launch";
 import "./hudhud-entry-orbit-motion.css";
 import HomeEntryStarfield from "./HomeEntryStarfield";
+import {ENTRY_STAR_ORBIT_TURN,entryStarOrbitDelta} from "../lib/hudhud-entry-stars";
 
 /** Consistent, recognizable vector icons. No external font or emoji glyph dependency. */
 export function EntryDestinationIcon({id}:{id:EntryTopic}){
@@ -49,7 +50,7 @@ type Center={x:number;y:number;size:number};
 const centerOf=(node:HTMLElement):Center=>{const b=node.getBoundingClientRect();return {x:b.left+b.width/2,y:b.top+b.height/2,size:b.width}};
 /** The carbon ring and icon transforms share one frame clock. No React
  * render or left/top layout on each finger movement. */
-export default function HomeEntryOrbitMenu({selected,onSelect,onSpinStart,onSpinEnd,captured=false,focused=false}:{selected:EntryTopic;onSelect:(id:EntryTopic)=>void;onSpinStart?:()=>void;onSpinEnd?:()=>void;captured?:boolean;focused?:boolean}){
+export default function HomeEntryOrbitMenu({selected,onSelect,onBrowse,onSpinStart,onSpinEnd,captured=false,focused=false}:{selected:EntryTopic;onSelect:(id:EntryTopic)=>void;onBrowse:(id:EntryTopic)=>void;onSpinStart?:()=>void;onSpinEnd?:()=>void;captured?:boolean;focused?:boolean}){
  const active=Math.max(0,ENTRY_TOPICS.findIndex(x=>x.id===selected));
  const menu=useRef<HTMLDivElement>(null),rotor=useRef<HTMLDivElement>(null),latch=useRef<HTMLSpanElement>(null);
  const buttons=useRef<(HTMLButtonElement|null)[]>([]);
@@ -57,6 +58,8 @@ export default function HomeEntryOrbitMenu({selected,onSelect,onSpinStart,onSpin
  const [spinning,setSpinning]=useState(false);
  const moving=useRef(false),frame=useRef(0),suppressClickUntil=useRef(0),wheelAt=useRef(0);
  const selectRef=useRef(onSelect);selectRef.current=onSelect;
+ const browseRef=useRef(onBrowse);browseRef.current=onBrowse;
+ const starPainted=useRef(0);
  const startRef=useRef(onSpinStart);startRef.current=onSpinStart;
  const endRef=useRef(onSpinEnd);endRef.current=onSpinEnd;
  const cancelFrame=()=>{if(frame.current)cancelAnimationFrame(frame.current);frame.current=0};
@@ -72,6 +75,9 @@ export default function HomeEntryOrbitMenu({selected,onSelect,onSpinStart,onSpin
   const size=center.current?.size||0;
   if(!size)return;
   rotor.current?.style.setProperty("--orbit-live-angle",(m.rotation-m.start*ENTRY_ORBIT_STEP)+"deg");
+  const starDelta=entryStarOrbitDelta(m.rotation-starPainted.current,ENTRY_ORBIT_STEP);
+  starPainted.current=m.rotation;
+  if(starDelta)menu.current?.dispatchEvent(new CustomEvent(ENTRY_STAR_ORBIT_TURN,{detail:starDelta}));
   if(latch.current)latch.current.dataset.kaaba=String(visualTopic==="kaaba");
   for(let index=0;index<ENTRY_TOPICS.length;index++){
    const node=buttons.current[index];if(!node)continue;
@@ -82,6 +88,7 @@ export default function HomeEntryOrbitMenu({selected,onSelect,onSpinStart,onSpin
   }
  };
  const beginMotion=(m:Motion)=>{
+  if(!moving.current)starPainted.current=0;
   motion.current=m;moving.current=true;
   if(menu.current){menu.current.dataset.spinning="true";menu.current.dataset.motion=m.phase}
   setSpinning(true);
@@ -107,14 +114,17 @@ export default function HomeEntryOrbitMenu({selected,onSelect,onSpinStart,onSpin
   if(Math.hypot(dx,dy)<b.size*.12)return null;
   return Math.atan2(dy,dx)*180/Math.PI;
  };
- const settle=(start:number,from:number,steps:number,commit:boolean)=>{
+ const settle=(start:number,from:number,steps:number,commit:boolean,activate=false)=>{
   cancelFrame();beginMotion({start,rotation:from,steps,phase:"settle"});
   const target=steps*ENTRY_ORBIT_STEP;
   const duration=Math.min(380,Math.max(140,140+Math.abs(target-from)*1.25));
   const finish=()=>{
    paint({start,rotation:target,steps,phase:"settle"});
    frame.current=0;motion.current=null;moving.current=false;
-   if(commit)selectRef.current(ENTRY_TOPICS[entryTopicStep(start,-steps)].id);
+   if(commit){
+    const topic=ENTRY_TOPICS[entryTopicStep(start,-steps)].id;
+    if(activate)selectRef.current(topic);else browseRef.current(topic);
+   }
    endRef.current?.();setSpinning(false);
   };
   if(matchMedia("(prefers-reduced-motion: reduce)").matches||Math.abs(target-from)<.05){finish();return}
@@ -127,13 +137,13 @@ export default function HomeEntryOrbitMenu({selected,onSelect,onSpinStart,onSpin
   };
   paint({start,rotation:from,steps,phase:"settle"});frame.current=requestAnimationFrame(tick);
  };
- const pick=(index:number)=>{
+ const pick=(index:number,activate:boolean)=>{
   if(focused||moving.current||!menu.current)return;
-  if(index===active){selectRef.current(ENTRY_TOPICS[index].id);return}
+  if(index===active){if(activate)selectRef.current(ENTRY_TOPICS[index].id);return}
   center.current=centerOf(menu.current);
   const delta=entryOrbitDelta(-active*ENTRY_ORBIT_STEP,-index*ENTRY_ORBIT_STEP);
   startRef.current?.();
-  settle(active,0,Math.round(delta/ENTRY_ORBIT_STEP),true);
+  settle(active,0,Math.round(delta/ENTRY_ORBIT_STEP),true,activate);
  };
  const start=(e:PointerEvent<HTMLDivElement>)=>{
   if(focused||e.button!==0||!e.isPrimary||!menu.current)return;
@@ -183,14 +193,14 @@ export default function HomeEntryOrbitMenu({selected,onSelect,onSpinStart,onSpin
   suppressClickUntil.current=performance.now()+350;
   settle(d.start,d.rotation,commit?d.steps:0,commit);
  };
- return <div ref={menu} className="hhEntryOrbitMenu" aria-label="Rotate to choose an entrance destination"
+ return <div ref={menu} className="hhEntryOrbitMenu" aria-label="Rotate to browse; tap to select an entrance destination"
   data-soft-lock={selected!=="kaaba"} data-spinning={spinning} data-focused={focused}
   onPointerDown={start} onPointerMove={move} onPointerUp={e=>stop(e,true)} onPointerCancel={e=>stop(e,false)}
   onLostPointerCapture={e=>{if(e.target===e.currentTarget)stop(e,false)}}
   onClickCapture={e=>{if(e.detail>0&&(moving.current||performance.now()<suppressClickUntil.current)){e.preventDefault();e.stopPropagation()}}}
   onWheel={e=>{
    if(focused||moving.current||Math.abs(e.deltaY)+Math.abs(e.deltaX)<12||performance.now()-wheelAt.current<160)return;
-   wheelAt.current=performance.now();pick(entryTopicStep(active,(e.deltaX||e.deltaY)>0?1:-1));
+   wheelAt.current=performance.now();pick(entryTopicStep(active,(e.deltaX||e.deltaY)>0?1:-1),false);
   }}>
   <HomeEntryStarfield anchor={menu}/>
   <div className="hhEntryGateMechanism" aria-hidden="true">
@@ -220,8 +230,8 @@ export default function HomeEntryOrbitMenu({selected,onSelect,onSpinStart,onSpin
      aria-pressed={selected===item.id} aria-label={"Select "+item.label} title={item.label}
      data-collapsed={hidden} disabled={hidden} tabIndex={hidden?-1:0} aria-hidden={hidden||undefined}
      style={{"--orbit-x":pos.x+"%","--orbit-y":pos.y+"%","--orbit-rest-x":(pos.x-50)+"cqw","--orbit-rest-y":(pos.y-50)+"cqw","--float-x":vector.x+"px","--float-y":vector.y+"px","--float-time":(3.4+(index%5)*.67)+"s","--float-delay":(-index*.43)+"s"} as CSSProperties}
-     onClick={()=>pick(index)}
-     onKeyDown={e=>{if(!focused&&(e.key==="ArrowLeft"||e.key==="ArrowRight")){e.preventDefault();const next=entryTopicStep(active,e.key==="ArrowRight"?1:-1);pick(next);menu.current?.querySelector<HTMLButtonElement>('[data-topic="'+ENTRY_TOPICS[next].id+'"]')?.focus({preventScroll:true})}}}>
+     onClick={()=>pick(index,true)}
+     onKeyDown={e=>{if(!focused&&(e.key==="ArrowLeft"||e.key==="ArrowRight")){e.preventDefault();const next=entryTopicStep(active,e.key==="ArrowRight"?1:-1);pick(next,false);menu.current?.querySelector<HTMLButtonElement>('[data-topic="'+ENTRY_TOPICS[next].id+'"]')?.focus({preventScroll:true})}}}>
      <span className="hhEntryOrbitIcon"><EntryDestinationIcon id={item.id}/></span>
      <span className="hhEntryOrbitLabel">{item.label}</span>
     </button>
