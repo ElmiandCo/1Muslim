@@ -9,7 +9,7 @@
  * display must be separately verified; never label a linked image "CC" unless
  * its upstream provider supplies that license.
  */
-const MARVEL=/\b(?:the\s+avengers|avengers|iron[ -]?man|spider[ -]?man|captain america|black panther|doctor strange|ant[ -]?man|scarlet witch|hawkeye|hulk|thor|loki|thanos|guardians of the galaxy|marvel studios)\b/i;
+const MARVEL=/\b(?:the\s+avengers|avengers|iron[ -]?man|spider[ -]?man|captain america|black panther|doctor strange|(?:doctor|dr\.?)\s+doom|ant[ -]?man|scarlet witch|hawkeye|hulk|thor|loki|thanos|guardians of the galaxy|marvel studios)\b/i;
 const MERCH_INTENT=/\b(?:lego|legos|minifig(?:ure)?s?|action figures?|toy(?:s)?|figurines?|plush|funko|collectibles?|merch(?:andise)?|cosplay|costumes?|fan[ -]?art|wallpaper|fan[ -]?edit|moc|3d[ -]?print(?:ing|ed)?|models?|statues?|comic books?|comic covers?|comic issues?)\b/i;
 const PRIVATE=/\b(?:private|password|passcode|account|address|email|phone number|medical|my photos?|family album|personal pictures?)\b|@/i;
 const COMICS=/\b(?:comics?|comic books?|comic covers?|comic issues?)\b/i;
@@ -36,7 +36,7 @@ export function hudHudMarvelScreenSubject(query){
  const aliases={
   "iron man":"Iron Man","iron-man":"Iron Man","spider man":"Spider-Man","spider-man":"Spider-Man",
   "avengers":"Avengers","captain america":"Captain America","black panther":"Black Panther",
-  "doctor strange":"Doctor Strange","ant man":"Ant-Man","ant-man":"Ant-Man",
+  "doctor strange":"Doctor Strange","doctor doom":"Doctor Doom","dr doom":"Doctor Doom","dr. doom":"Doctor Doom","ant man":"Ant-Man","ant-man":"Ant-Man",
   "scarlet witch":"Scarlet Witch","hawkeye":"Hawkeye","hulk":"Hulk","thor":"Thor",
   "loki":"Loki","thanos":"Thanos","guardians of the galaxy":"Guardians of the Galaxy"
  };
@@ -85,7 +85,7 @@ export function hudHudScreenVisualPriority(photo,query){
   return EDITORIAL_HOST.test(host)?95:-1;
  }
  const subjectWords=normalize(subject);
- const evidence=normalize([title,url].join(" "));
+ const evidence=normalize([title,url].join(" ")).replace(/\bdr doom\b/g,"doctor doom");
  if(!(" "+evidence+" ").includes(" "+subjectWords+" "))return -1;
  // The official Marvel Entertainment channel's original video thumbnail may
  // appear only as a linked YouTube VIDEO preview, never an invented poster.
