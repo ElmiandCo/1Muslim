@@ -152,6 +152,14 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   player.current?.stop();setPaused(false);setSpeaking(false);
   setStoryboard(previous=>previous?{...previous,playing:false,activeChar:-1}:previous);
  };
+ // A mobile browser can suspend its audio route while another app or call
+ // owns it. Keep the selected scene; require a deliberate Play on return.
+ const stopOnHide=useRef(stop);stopOnHide.current=stop;
+ useEffect(()=>{
+  const hidden=()=>{if(document.hidden&&lastLine.current)stopOnHide.current()};
+  document.addEventListener("visibilitychange",hidden);
+  return()=>document.removeEventListener("visibilitychange",hidden);
+ },[]);
  const welcome=(entry=false,gesture=true)=>{
   if(entry&&gesture)player.current?.prime();
   if(entry&&entryStarted.current)return;

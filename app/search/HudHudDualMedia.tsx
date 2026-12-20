@@ -14,6 +14,8 @@ type Props = {
  onEditorHost?:(node:HTMLDivElement|null)=>void;
  cinema:boolean;
  pinned?:boolean;
+ speakerOn?:boolean;
+ onExit?:()=>void;
  idleFrame?:string;
  player:HudHudClipTransport|null;
  count:number;
@@ -72,7 +74,8 @@ export default function HudHudDualMedia(props:Props){
  function toggle(){
   if(player){
    if(player.snapshot().playing)player.pause();else if(player.playWithSound)player.playWithSound();else player.play();
-  }else if(playing||paused)togglePause?.();
+  }else if(count&&props.speakerOn===false)playFrom?.(index,false);
+  else if(playing||paused)togglePause?.();
   else if(count&&props.continueFinished?.())return;
   else if(count)playFrom?.(index,false);
   else if(!props.pinned)props.tapPhoto();
@@ -194,7 +197,7 @@ export default function HudHudDualMedia(props:Props){
  useEffect(()=>{if(!props.idleFrame)cancelReturn()},[props.idleFrame]);
  const transport=player?clock:null;
  return <HudHudMediaControls onEditorHost={props.onEditorHost} pane={pane} activity={activity}
-  playing={transport?.playing??playing} canPlay={player?transport?.ready!==false:Boolean(count&&playFrom)}
+  playing={transport?.playing??(playing&&props.speakerOn!==false)} onExit={props.onExit} canPlay={player?transport?.ready!==false:Boolean(count&&playFrom)}
   canSeek={player?!!transport?.canSeek:count>1&&!!select&&!!playFrom}
   unit={player?"seconds":"slides"} nativeControls={!!player}
   currentTime={player?transport?.currentTime??0:index+progress}
