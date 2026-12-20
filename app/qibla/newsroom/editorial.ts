@@ -7,7 +7,7 @@ export const launchStory = {
  category: "Technology & investigations",
  sections: [
   {heading:"",text:"A Stanford computer science student says artificial intelligence helped him reconstruct shredded records collected during the FBI’s 2019 investigation of Jeffrey Epstein. The experiment offers a striking example of how AI may assist digital investigations — but the results still require careful verification."},
-  {heading:"From paper fragments to digital evidence",text:"Federal investigators recovered shredded paper from Epstein’s private island in the U.S. Virgin Islands in 2019. Photographs of the fragments later became publicly available. On December 17, 2026, Thijs Simonian announced that his AI-assisted project had produced 182 reconstructed panels using 109 pages of those photographs."},
+  {heading:"From paper fragments to digital evidence",text:"Federal investigators recovered shredded paper from Epstein’s private island in the U.S. Virgin Islands in 2019. Photographs of the fragments later became publicly available. CBS News reported on December 17, 2026, that Thijs Simonian’s AI-assisted project had produced 182 reconstructed panels using 109 pages of those photographs."},
   {heading:"The student’s reported results",text:"The New York Post reported that Simonian claimed an 86 percent match rate in under six hours, compared with a reported 22 percent match rate over roughly 100 hours for the FBI’s earlier effort. Those figures are the reported results, not an independent forensic benchmark. The original investigation also involved physical evidence collection, preparation and scanning; the student's work used images that were already available."},
   {heading:"What the reconstructed material shows",text:"Reporting describes records related to household operations, receipts, staffing and correspondence. The available coverage has not established that the reconstruction uncovered major new evidence of criminal wrongdoing. A name appearing in a record is not evidence that the person committed a crime."},
   {heading:"Why this matters beyond the Epstein case",text:"AI-assisted visual matching could help archivists, journalists and forensic specialists analyze damaged material. It also presents privacy risks: information thought to be destroyed may become recoverable from surviving fragments or scans. Responsible use requires independent checks, protection of survivors’ identities and careful handling of sensitive material."},
@@ -16,6 +16,6 @@ export const launchStory = {
  sources:[
   {name:"New York Post",date:"Dec. 17, 2026",url:"https://nypost.com/2026/12/17/business/stanford-student-reassembles-shredded-documents-seized-from-jeffrey-epsteins-island-with-chatgpt-beating-the-fbi/"},
   {name:"Gizmodo",date:"Dec. 17, 2026",url:"https://gizmodo.com/online-sleuth-starts-reconstructing-shredded-epstein-files-with-chatgpt-6-3-astra-2000853796"},
-  {name:"CBS News",date:"Dec. 18, 2026",url:"https://www.cbsnews.com/news/ai-chatgpt-reconstructs-shredded-epstein-files/"}
+  {name:"CBS News",date:"Dec. 17, 2026",url:"https://www.cbsnews.com/news/ai-chatgpt-reconstructs-shredded-epstein-files/"}
  ]
 } as const;
