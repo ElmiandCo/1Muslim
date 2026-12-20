@@ -141,3 +141,42 @@
 .hhNarrationByline{font:500 10px/1.35 system-ui,sans-serif;overflow-wrap:anywhere;padding:3px 2px;border-top:1px solid #8195aa33}
 .hhNarrationByline a{color:inherit!important;text-decoration:underline;text-underline-offset:2px}
 .hhVisualExportStatus a{color:inherit!important;text-decoration:underline;font-weight:700;padding:5px}
+
+/* A separate decorative layer; narration stays readable and fully scrollable. */
+.hhPanes .hhNarrationTrack{position:relative;isolation:isolate}
+.hhNarrationBackdrop{position:absolute;inset:0;overflow:hidden;z-index:-1;pointer-events:none}
+.hhNarrationBackdrop img{width:100%;height:100%;object-fit:cover;opacity:0;animation:hhNarrationDissolve 4s linear both}
+.hhNarrationBackdrop img[data-still=true]{opacity:.25;animation:none}
+@keyframes hhNarrationDissolve{0%,100%{opacity:0}25%,75%{opacity:.25}}
+.hhNarrationBackdropCredit{flex:none;font:500 10px/1.35 system-ui,sans-serif;overflow-wrap:anywhere;padding:2px 0}
+.hhNarrationBackdropCredit a{color:inherit!important;text-decoration:underline}
+.hhNarrationTrackScroll{display:flex;flex-direction:column}
+.hhNarrationTrackScroll>.hhNarrationSection{flex:none}
+.hhNarrationTrackScroll>.hhNarrationSection:first-child{margin-top:auto}
+.hhNarrationTrackScroll>.hhNarrationSection:last-child{margin-bottom:auto}
+.hhPanes .hhNarrationText{text-align:center}
+.hhPanes .hhUnifiedCorner[data-dock]{inset:8px auto auto 8px;z-index:15;max-width:calc(100% - 16px)}
+.hhPanes .hhUnifiedCorner[data-dock=bottom]{inset:auto auto 8px 8px}
+.hhPanes .hhUnifiedCorner[data-dock=left]{inset:50% auto auto 8px;transform:translateY(-50%);flex-direction:column}
+.hhPanes .hhUnifiedCorner[data-dock=right]{inset:50% 8px auto auto;transform:translateY(-50%);flex-direction:column}
+.hhPanes .hhUnifiedCorner[data-dock-dragging=true]{inset:auto;left:var(--hh-dock-x,8px);top:var(--hh-dock-y,8px);transform:translate(-50%,-50%);flex-direction:row}
+.hhPanes .hhUnifiedCorner[data-persistent=true]{opacity:1!important;pointer-events:auto!important}
+.hhPanes .hhUnifiedCorner[data-persistent=true] button{pointer-events:auto!important}
+.hhPanes .hhUnifiedCorner .hhDockGrip{touch-action:none;cursor:grab}
+.hhPanes .hhUnifiedCorner button{min-width:34px;min-height:34px}
+.hhPanes .hhUnifiedCorner button:focus-visible{outline:2px solid #80b6ed!important;outline-offset:2px}
+.hhPanes .hhMediaControls :is(.hhUnifiedCorner,.hhControlDock) button{color:white!important;text-shadow:0 1px 2px #000,0 -1px 2px #000}
+.hhPanes .hhMediaControls :is(.hhUnifiedCorner,.hhControlDock) button svg{
+ filter:drop-shadow(0 1px 1px #000) drop-shadow(0 -1px 1px #000);
+}
+@supports(mix-blend-mode:difference){
+ .hhPanes .hhMediaControls :is(.hhUnifiedCorner,.hhVisualTrackHead,.hhMediaBar,.hhDividerTools){mix-blend-mode:difference}
+ .hhPanes .hhMediaControls :is(.hhUnifiedCorner,.hhVisualTrackHead,.hhMediaBar,.hhDividerTools) button{background:transparent!important}
+}
+@media(prefers-reduced-motion:reduce){.hhNarrationBackdrop img{animation:none;opacity:.25}}
+@media(forced-colors:active){
+ .hhNarrationBackdrop{display:none}
+ .hhPanes .hhMediaControls :is(.hhUnifiedCorner,.hhVisualTrackHead,.hhMediaBar,.hhDividerTools){mix-blend-mode:normal;background:Canvas!important}
+ .hhPanes .hhMediaControls :is(.hhUnifiedCorner,.hhControlDock) button{color:CanvasText!important;text-shadow:none!important}
+ .hhPanes .hhMediaControls button svg{filter:none!important}
+}
