@@ -207,3 +207,15 @@
 @container shop (min-width:650px){.oneShopAmazonGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @container shop (max-width:340px){.oneShopAmazon{padding:12px}.oneShopAmazonCard{padding:9px}.oneShopAmazonBadge{display:none}.oneShopAmazonGrid{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.hhShopFeaturedPlaceholder i{animation:none}}
+
+/* Merchant-specific purchase action stays legible in the active day/night theme. */
+.shcShopHero .shcShopActions .shcShopBuy{white-space:normal;overflow-wrap:anywhere;line-height:1.2;background:var(--shop-accent);color:var(--shop-bg);padding:9px 7px}
+.shcShopHero .shcShopActions .shcShopBuy:hover{background:var(--shop-accent);filter:brightness(.94)}
+.shcShopBuy span{min-width:0}
+.shcShopBuy[data-amazon=true] span{display:grid;gap:3px;text-align:center}
+.shcShopBuy[data-amazon=true] small{font-size:10px;font-weight:500}
+.shcShopAffiliateDisclosure{font-size:11px;line-height:1.45;margin:8px 2px;color:var(--shop-ink)}
+/* Enter from the left on product requests, and settle without a layout jump. */
+.shcShopHero:not(.hhShopHome){transform:translateX(-12px);transition:opacity .22s ease,transform .32s var(--shop-ease)}
+.shcShopHero:not(.hhShopHome)[data-open=true]{transform:none}
+@media(prefers-reduced-motion:reduce){.shcShopHero:not(.hhShopHome){transform:none;transition:none!important}}
