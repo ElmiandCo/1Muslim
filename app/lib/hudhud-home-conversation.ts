@@ -9,7 +9,7 @@ type Choice={label:string;text:string};
 type Prompt={question:string;choices:Choice[];quiz:boolean};
 export type HomeTurn={
  id:number;message:string;at:number;history:Message[];chat:boolean;subject:string;
- photoResolution?:ContextPhotoResolution|null;photoAnchor?:ContextPhotoAnchor|null;
+ photoReference?:boolean;photoResolution?:ContextPhotoResolution|null;photoAnchor?:ContextPhotoAnchor|null;
 };
 const tidy=(text:string)=>text.toLowerCase().normalize("NFKD").replace(/\p{M}/gu,"")
  .replace(/[^\p{L}\p{N}]+/gu," ").trim();
@@ -85,9 +85,17 @@ export function homeReplyGuidance(history:Message[],message:string){
  ].filter(Boolean).join(" ");
 }
 
+/** The canonical command is derived only from the same settled public turn.
+ * Keep the original user message in local history, and keep unresolved
+ * references out of the independent provider query. */
+export function homePhotoRequest(turn:HomeTurn):string|null{
+ return !turn.chat&&turn.photoReference&&turn.photoResolution?.kind==="resolved"?turn.photoResolution.request:null;
+}
 export function homeAskPayload(turn:HomeTurn,query:string,responseLanguage:string){
  const rating=turn.chat?undefined:activePresentationRating();
- return {message:turn.message,query:turn.chat?"":query.slice(0,90),history:turn.history,chat:turn.chat,responseLanguage,...(rating===undefined?{}:{presentationFeedback:rating})};
+ const resolved=homePhotoRequest(turn);
+ const dependent=turn.photoReference||hudHudUnresolvedPhotoReference(turn.message);
+ return {message:resolved||turn.message,query:turn.chat||dependent&&!resolved?"":(resolved||query).slice(0,90),history:turn.history,chat:turn.chat,responseLanguage,...(rating===undefined?{}:{presentationFeedback:rating})};
 }
 
 /** One instance per mounted, authenticated Home identity. No storage or audio. */
@@ -129,8 +137,11 @@ export function createHomeConversation(){
   // private chat. Keep the prior question only as bounded conversation context.
   // Retrieval still needs an independently resolved public entity.
   const subject=plan.photoReference?(last?.subject||""):plan.reply&&last?last.subject:message.slice(0,160);
-  active={id:++sequence,message,chat,subject,at:now,history:homeContext(context),photoResolution:plan.photoResolution,
-   photoAnchor:plan.photoResolution?last?.photoAnchor??null:null};
+  active={id:++sequence,message,chat,subject,at:now,history:homeContext(context),photoReference:plan.photoReference,photoResolution:chat?null:plan.photoResolution,
+   photoAnchor:!chat&&plan.photoResolution?last?.photoAnchor??null:null};
+  // Retire the previous public anchor immediately when a different or
+  // private turn begins, not only when its network response completes.
+  if(last&&(chat||!plan.photoReference||!plan.photoResolution))last={...last,photoAnchor:null};
   return active;
  }
  function complete(turn:HomeTurn,answer:string,now=Date.now(),photoEvidence?:ContextPhotoEvidence){
@@ -140,12 +151,12 @@ export function createHomeConversation(){
   const assistant:Message={role:"assistant",content:answer.trim().slice(0,12000)};
   context=homeContext([...turn.history,user,assistant]);
   // A clarification does not extend the original public anchor lifetime.
-  // Other intervening turns, private chat, reset and stale completions never
-  // resurrect an old image subject. Dispatch remains gated until both Home
-  // handlers carry this same settled resolution to the verified media lane.
+  // An explicit character selection disambiguates that same anchor without
+  // inventing a cast member or claiming that any photo has been rendered.
   const held=turn.photoAnchor;
+  const retained=held&&now>=held.at&&now-held.at<=HUDHUD_FOLLOWUP_TTL_MS?held:null;
   const photoAnchor=turn.chat?null:turn.photoResolution?
-   held&&now>=held.at&&now-held.at<=HUDHUD_FOLLOWUP_TTL_MS?held:null:
+   retained&&turn.photoResolution.kind==="resolved"?{...retained,candidate:turn.photoResolution.candidate,mixedScreen:false}:retained:
    homeContextPhotoAnchor(turn.message,now,photoEvidence);
   last={prompt:homePrompt(assistant.content,turn.subject),at:now,subject:turn.subject,chat:turn.chat,photoAnchor};
   const gap=turn.at-(review.at(-1)?.updatedAt??turn.at);

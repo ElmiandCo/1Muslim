@@ -101,14 +101,16 @@ test("referential photo turns retain bounded conversation context without becomi
  assert.equal(createHomeConversation().begin(photo,false,900).history.length,0);
 });
 
-test("canonical settled photo candidates are exact, typed, bounded and do not rewrite the request yet",()=>{
+test("canonical settled photo candidates dispatch only public commands while retaining original transcript",()=>{
  const c=createHomeConversation();
  c.complete(c.begin("Tell me about Albert Einstein",false,100),"A physicist.",200);
  const q="show me an image of him",turn=c.begin(q,false,300);
  assert.equal(turn.photoResolution?.kind,"resolved");
  assert.equal(turn.photoResolution?.candidate.kind,"person");
  assert.equal(turn.photoResolution?.candidate.query,"Albert Einstein");
- assert.equal(turn.message,q);assert.equal(homeAskPayload(turn,q,"en").message,q);
+ assert.equal(turn.message,q);
+ assert.equal(homeAskPayload(turn,q,"en").message,"Show me an image of Albert Einstein");
+ assert.equal(homeAskPayload(turn,q,"en").query,"Show me an image of Albert Einstein");
  c.complete(turn,"No verified image yet.",400);
  const change=c.begin("Tell me about cats",false,500);
  c.complete(change,"Cats are mammals.",600);
@@ -124,6 +126,8 @@ test("owner mixed film reproduction never invents the actor or substitutes a mov
  const ambiguous=c.begin("show me an image of him",false,300);
  assert.equal(ambiguous.photoResolution?.kind,"clarify");
  assert.match(ambiguous.photoResolution?.question,/fictional character, the actor/);
+ assert.equal(homeAskPayload(ambiguous,"unrelated stale search","en").query,"");
+ assert.equal(homeAskPayload(ambiguous,"unrelated stale search","en").message,ambiguous.message);
  c.complete(ambiguous,"Which one?",400);
  assert.equal(c.classify("show me a photo of that character",500).photoResolution?.candidate.query,"Doctor Doom");
  assert.equal(c.classify("show me a photo of that actor",500).photoResolution?.kind,"clarify");
@@ -152,4 +156,25 @@ test("source-backed actor and film are distinct; no unsupported or stale evidenc
  assert.equal(c.complete(old,"Late.",1500),false);
  c.complete(next,"Cats.",1500);
  assert.equal(c.classify("show me an image of them",1600).photoResolution?.candidate.query,"domestic cat animal");
+});
+
+test("a selected public character disambiguates the anchor without refreshing the original TTL",()=>{
+ const c=createHomeConversation();
+ c.complete(c.begin("who is dr doom in the new doomsday movie",false,100),"Doctor Doom is a character.",200);
+ const pick=c.begin("show me an image of that character",false,300);
+ assert.equal(homeAskPayload(pick,"that character","en").message,"Show me an image of Doctor Doom");
+ c.complete(pick,"No matching image yet.",400);
+ assert.equal(c.classify("show me an image of him",500).photoResolution?.candidate.query,"Doctor Doom");
+ assert.equal(c.classify("show me an image of him",999999).photoResolution?.kind,"clarify");
+});
+test("pending subject changes and private requests never dispatch the previous public referent",()=>{
+ const c=createHomeConversation();
+ c.complete(c.begin("Tell me about Albert Einstein",false,100),"A physicist.",200);
+ const privateTurn=c.begin("show me an image of him",true,300);
+ assert.equal(homeAskPayload(privateTurn,"Albert Einstein","en").query,"");
+ assert.equal(homeAskPayload(privateTurn,"Albert Einstein","en").message,privateTurn.message);
+ c.complete(privateTurn,"Private turn.",400);
+ c.complete(c.begin("Tell me about Albert Einstein",false,500),"A physicist.",600);
+ c.begin("Tell me about cats",false,700);
+ assert.equal(c.classify("show me an image of him",800).photoResolution?.kind,"clarify");
 });
