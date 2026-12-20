@@ -17,8 +17,6 @@ export function homeReply(question:string,line:HudHudLine):HudHudLine{
  // The existing successful metered turn chooses this reviewed local curriculum,
  // not generic photos or generated religious instructions.
  if(line.role==="assistant"&&!line.profileAvatar&&hudHudSalahGuideIntent(question))return {role:"assistant",content:hudHudSalahGuideContent(),homeVisual:"answer",salahGuide:true};
- if(line.profileAvatar||line.verses?.length||line.verifiedHadith||line.presentation?.kind==="verse"||
-   line.presentation?.kind==="results"||hudHudProphetVisual(question))return line;
  // Context retention alone does not identify a public image subject. Until
  // the canonical dispatch is integrated, fail closed on the shared Home lane:
  // no old image array, generic result card, or "here's an image" narration.
@@ -26,8 +24,10 @@ export function homeReply(question:string,line:HudHudLine):HudHudLine{
   const clarification=line.content.trim();
   const safeQuestion=/^(?:which|who|what|do you mean|did you mean|are you referring to|could you clarify)\b[^.!?\n]{0,180}\?$/i.test(clarification)&&
    !assumesPhoto.test(clarification)&&!mediaAdvice.test(clarification);
-  return {...line,homeVisual:"answer",content:safeQuestion?clarification:"Which person, character or subject did you mean? Tell me the name, and I can look for a matching image.",images:[],matches:[],presentation:{kind:"text"}};
+  return {role:line.role,homeVisual:"answer",content:safeQuestion?clarification:"Which person, character or subject did you mean? Tell me the name, and I can look for a matching image.",images:[],matches:[],presentation:{kind:"text"}};
  }
+ if(line.profileAvatar||line.verses?.length||line.verifiedHadith||line.presentation?.kind==="verse"||
+   line.presentation?.kind==="results"||hudHudProphetVisual(question))return line;
  const subject=imageQueryFromHudHud(question)||
    (line.presentation?.kind==="image"?line.presentation.query:"");
  const rights=requestedRights.test(question);

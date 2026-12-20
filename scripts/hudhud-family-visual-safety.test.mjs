@@ -230,3 +230,18 @@ test("settled referential photo commands cannot reach an unrelated image or dire
  const clarification=homeReply(cases[0],{role:"assistant",content:"Do you mean Doctor Doom or the actor?"});
  assert.equal(clarification.content,"Do you mean Doctor Doom or the actor?");
 });
+
+test("unresolved photo requests cannot bypass the guard via result or web metadata",()=>{
+ const question="Show me an image of him";
+ const stale={role:"assistant",content:"Here's an image of him.",presentation:{kind:"results",query:"old topic"},
+  images:[sample],matches:[{id:"old",kind:"post",title:"Old result",href:"/"}],
+  webResult:{title:"Old topic",url:"https://example.com/old",source:"Example",thumbnailUrl:"https://example.com/old.jpg"}};
+ const reply=homeReply(question,stale);
+ assert.equal(reply.homeVisual,"answer");
+ assert.deepEqual(reply.presentation,{kind:"text"});
+ assert.deepEqual(reply.images,[]);
+ assert.deepEqual(reply.matches,[]);
+ assert.equal(reply.webResult,undefined);
+ assert.match(reply.content,/Which person, character or subject/);
+ assert.equal(homeReply("Find posts about cats",stale),stale);
+});
