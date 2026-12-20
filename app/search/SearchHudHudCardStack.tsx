@@ -83,6 +83,7 @@ import {hudHudPublicPersonMention,hudHudPublicPersonCaptionMatches} from "../lib
 import type {HudHudImage} from "../hudhud/HudHudFocusStage";
 import HudHudLayeredPresentation from "../components/HudHudLayeredPresentation";
 import {HudHudNarrationTrack} from "./HudHudPresentationTracks";
+import type {NarrationPhoto} from "./HudHudNarrationBackdrop";
 import HudHudContinuousQuranReader from "./HudHudContinuousQuranReader";
 import HudHudQuranAnalyticsSlideshow from "../components/HudHudQuranAnalyticsSlideshow";
 import {HudHudDirectionLayer,useHudHudDirectionPreview} from "./HudHudDirectionPreview";
@@ -440,6 +441,8 @@ export default function SearchHudHudCardStack({
  const [editorHost,setEditorHost]=useState<HTMLDivElement|null>(null);
  const [creditHost,setCreditHost]=useState<HTMLDivElement|null>(null);
  const [creditFooterHost,setCreditFooterHost]=useState<HTMLDivElement|null>(null);
+ const [narrationReel,setNarrationReel]=useState<{session:string;photos:NarrationPhoto[]}|null>(null);
+ const acceptNarrationPhotos=useCallback((photos:NarrationPhoto[])=>setNarrationReel(previous=>previous?.session===presentationSession&&JSON.stringify(previous.photos)===JSON.stringify(photos)?previous:{session:presentationSession,photos}),[presentationSession]);
  const creditHistory=useMemo(creditBook,[presentationSession,hasReply]);
  const readerIdentity=readerSession+"|"+(requestedVerseKey||"");
  const reader=useHomeQuranSession(requestedVerseKey,readerIdentity,readerVoice,speakerOn,
@@ -1979,6 +1982,7 @@ export default function SearchHudHudCardStack({
          <QuranReturnButton running={Boolean(storyboard?.playing&&!playbackPaused)} embedded={embeddedStory} onReturn={returnToStory}/>
         </section>:independentNarration&&line?<HudHudNarrationTrack key={presentationSession}
         answer={line.content} scenes={scenes} sceneIndex={sceneIndex} activeChar={storyboard?.activeChar??-1}
+        backdropPhotos={narrationReel?.session===presentationSession?narrationReel.photos:undefined}
         onCreditHost={setCreditFooterHost} onReview={readerInteracted} onPlay={onPlayFrom?index=>onPlayFrom(index,true):undefined}/>:reviewingSlide?<div key={"review-"+sceneIndex} className="shcPausedSlideReview" role="region" aria-label="Read the complete current slide" tabIndex={0} onClick={event=>event.stopPropagation()}>
           <p dir="auto">{displayNarration}</p>
          </div>:liveCaption?<div className="shcKeyPassages shcLiveCaption" data-messenger-speaker="hudhud" aria-label="HudHud spoken words">
@@ -2459,7 +2463,7 @@ export default function SearchHudHudCardStack({
      // only after the second tap. No speculative provider request at preview.
      onIdlePhotoQuery("Tell me about "+subject.trim().slice(0,115));
     }}
-    onDirectedPhotoChange={acceptDirectedPhoto}/>
+    onDirectedPhotoChange={acceptDirectedPhoto} onNarrationPhotos={acceptNarrationPhotos}/>
    {!editorial&&!live&&presentationVisible&&<button type="button" className="shcStoryClose"
      onClick={()=>{setMembershipChoice({line,open:true})}}>View memberships</button>}
   </div>}
@@ -2540,11 +2544,13 @@ export default function SearchHudHudCardStack({
    index={completed&&slideCount>0?slideCount-1:Math.max(0,sceneIndex)} progress={slideProgress} playing={playing} paused={playbackPaused}
    previewAt={index=>{const part=scenes[index];return part?.kind==="passage"&&part.prayerStep?SALAH_ILLUSTRATIONS[part.prayerStep.pose].src:safeGalleryUrl(scenePhotos[index]?.imageUrl)||null}}
    select={onSelectSlide} playFrom={onPlayFrom} togglePause={onPause} continueFinished={continueFinished}
+   speakerOn={speakerOn} onExit={hasReply&&presentationVisible?requestPresentationReset:undefined}
    reveal={panes.reveal} tapPhoto={togglePhotoSpeaker} resetCamera={()=>panes.camera.current?.setZoom("top",1)}
    expandCamera={pane=>panes.camera.current?.expandMedia(pane)}
    interact={()=>{autoReturnInteracted.current=true;lastIdleInteraction.current=Date.now();panes.camera.current?.cancelLowerTap()}}/>}
  {dual&&!cinema.open&&!nasa.open&&<HudHudPaneControls host={panes.root} visible={suspended?null:panes.visible} reveal={panes.reveal}
    compact={interactiveMedia||!!requestedVerseKey} listening={listening} mic={toggleTransportMic} playing={playing}
+   onExit={!interactiveMedia&&hasReply&&presentationVisible?(requestedVerseKey?closeEntirePresentation:requestPresentationReset):undefined}
    play={verseLookupKey?(reader.playing?reader.pause:queryVerseVisible?(recitation.playing?playQuranVerse:reader.frame?.narration.phase==="paused"?reader.play:playQuranVerse):undefined):hasReply?(canToggleNarration?onPause:()=>{if(!continueFinished())onPlayFrom?.(Math.max(0,sceneIndex))}):undefined}
    previous={verseLookupKey?(priorVerse?()=>selectQuranVerse(priorVerse):undefined):
     quranAnalytics?()=>chartStep.current?.(-1):sceneIndex>0?()=>onSelectSlide?.(sceneIndex-1):undefined}
