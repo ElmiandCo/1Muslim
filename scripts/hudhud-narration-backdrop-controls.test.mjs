@@ -37,7 +37,12 @@ test("exit moves with the control cluster and explicit Play can restore sound",(
  assert.match(pane,/aria-label="Exit presentation"/);
  assert.match(dual,/props\.speakerOn===false\)playFrom\?\.\(index,false\)/);
  assert.match(css,/\.hhUnifiedCorner\[data-persistent=true\]\{opacity:1!important;pointer-events:auto!important\}/);
- assert.match(css,/mix-blend-mode:difference/);
+ assert.match(css,/\.hhMediaControls\{mix-blend-mode:normal\}/);
+ assert.doesNotMatch(css,/mix-blend-mode:difference/);
+ assert.match(css,/color:white!important;text-shadow:1px 0 #000,-1px 0 #000,0 1px #000,0 -1px #000/);
+ assert.match(css,/filter:drop-shadow\(1px 0 0 #000\) drop-shadow\(-1px 0 0 #000\) drop-shadow\(0 1px 0 #000\) drop-shadow\(0 -1px 0 #000\)/);
+ assert.match(css,/@container \(max-height:195px\)/);
+ assert.match(css,/flex-direction:row;flex-wrap:wrap;transform:none;top:8px;bottom:auto/);
 });
 test("audio interruption uses the existing player, without overriding mute or browser permissions on app return",()=>{
  const player=read("app/lib/hudhud-ai-voice-player.ts");
