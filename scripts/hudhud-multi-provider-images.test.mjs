@@ -116,3 +116,74 @@ test("source provider orchestration protects private queries, cache and provider
  assert.match(route,/claimSearchQuota\(req,"images",capture\)/);
  assert.doesNotMatch(core,/NEXT_PUBLIC_PEXELS|NEXT_PUBLIC_UNSPLASH|NEXT_PUBLIC_GOOGLE/);
 });
+
+
+// Serper tests use mocked provider requests and quota reservation; no live credits.
+const serperTs=read("lib/server/one-muslim-serper-images.ts");
+const serperJs=ts.transpileModule(serperTs,{compilerOptions:{
+ module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022
+}}).outputText;
+const serperModule={exports:{}};
+new Function("require","module","exports",serperJs)(name=>{
+ if(name==="./one-muslim-commons-images.ts")return {isPublicCommonsImageQuery:q=>typeof q==="string"&&q.trim().length>=2&&q.length<=120};
+ if(name==="./search-api-quota.ts")return {claimSerperImageUnit:async()=>false};
+ throw Error(name);
+},serperModule,serperModule.exports);
+const serper=serperModule.exports;
+const googleThumb="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcExample1234567890&s";
+const validSerper={title:"Saturn and its rings",link:"https://science.nasa.gov/saturn/",imageUrl:"https://images.example.org/saturn.jpg",thumbnailUrl:googleThumb,thumbnailWidth:300,thumbnailHeight:200};
+test("Serper only sends bounded public subjects; no private or conversational text",()=>{
+ for(const q of ["Saturn","Toyota Supra","solar system formation","Quran manuscript"])assert.equal(serper.serperSubjectAllowed(q),true,q);
+ for(const q of ["my account","what is my password","medical records","Jane@example.com","123456","https://example.org","Tell me about Saturn","no images","private photos","your address"])assert.equal(serper.serperSubjectAllowed(q),false,q);
+});
+test("Serper maps real publisher links; arbitrary origin images use Google thumbnail, never invented license",()=>{
+ const parsed=serper.parseSerperPhotos({images:[validSerper,validSerper,
+  {...validSerper,link:"https://127.0.0.1/private"},
+  {...validSerper,link:"https://a.local/pic"},
+  {...validSerper,thumbnailUrl:"https://encrypted-tbn0.gstatic.com.evil.org/images?q=tbn:ANd9GcExample1234567890"},
+  {...validSerper,thumbnailUrl:"https://encrypted-tbn0.gstatic.com/other?q=tbn:ANd9GcExample1234567890"},
+  {...validSerper,thumbnailUrl:"https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcExample1234567890&token=private"}]});
+ assert.equal(parsed.length,1);
+ const [photo]=parsed;
+ assert.equal(serper.parseSerperPhotos({images:[validSerper,validSerper]}).length,1);
+ assert.equal(photo.imageUrl,new URL(googleThumb).href);
+ assert.equal(photo.thumbnailUrl,photo.imageUrl);
+ assert.equal(photo.pageUrl,validSerper.link);
+ assert.equal(photo.source,"science.nasa.gov · Google Images via Serper");
+ assert.equal(photo.width,300);
+ assert.equal(photo.license,undefined);
+ assert.equal(photo.licenseUrl,undefined);
+ assert.deepEqual(serper.parseSerperPhotos({images:[null,{}, {...validSerper,thumbnailUrl:"http://example.org/image.jpg"}]}),[]);
+ const [trusted]=serper.parseSerperPhotos({images:[{...validSerper,imageUrl:"https://upload.wikimedia.org/wikipedia/commons/a/ab/Saturn.jpg",imageWidth:1200,imageHeight:800}]});
+ assert.equal(trusted.imageUrl,"https://upload.wikimedia.org/wikipedia/commons/a/ab/Saturn.jpg");
+ assert.equal(trusted.width,1200);
+});
+test("Serper requires budget, fixed endpoint, header credential, safe mode and bounded results; outages are nonfatal",async()=>{
+ const calls=[];let claims=0;
+ const fetchImpl=async(u,o)=>{calls.push({u,o});return {ok:true,status:200,json:async()=>({images:[validSerper]})}};
+ const options={key:"dummy-test-key",enabled:true,reserve:async()=>{claims++;return true},fetchImpl};
+ assert.deepEqual(await serper.searchSerperPhotos("my address",options),[]);
+ assert.equal(claims,0);
+ assert.deepEqual(await serper.searchSerperPhotos("Saturn",{...options,reserve:async()=>false}),[]);
+ assert.equal(calls.length,0);
+ assert.deepEqual(await serper.searchSerperPhotos("Saturn",{...options,enabled:false}),[]);
+ assert.equal((await serper.searchSerperPhotos("Saturn",options)).length,1);
+ assert.equal(calls.length,1);
+ assert.equal(calls[0].u,"https://google.serper.dev/images");
+ assert.equal(calls[0].o.headers["X-API-KEY"],"dummy-test-key");
+ assert.equal(calls[0].o.redirect,"error");
+ assert.deepEqual(JSON.parse(calls[0].o.body),{q:"Saturn",gl:"us",hl:"en",num:10,safe:"active"});
+ assert.deepEqual(await serper.searchSerperPhotos("Saturn",{...options,fetchImpl:async()=>{throw Error("network")}}),[]);
+ assert.deepEqual(await serper.searchSerperPhotos("Saturn",{...options,fetchImpl:async()=>({ok:false,status:500})}),[]);
+ assert.deepEqual(await serper.searchSerperPhotos("Saturn",{...options,fetchImpl:async()=>({ok:true,status:200,json:async()=>{throw Error("malformed")}})}),[]);
+});
+test("Google connector enters the same moderated source pipeline and shared pilot cap",()=>{
+ const core=read("lib/server/one-muslim-image-search.ts"),quota=read("lib/server/search-api-quota.ts"),vision=read("lib/server/hudhud-photo-verification.ts");
+ assert.match(core,/searchSerperPhotos\(normalized\)/);
+ assert.match(core,/community,serper,brave/);
+ assert.match(core,/moderateHudHudPublicImages\(ranked\)/);
+ assert.match(core,/Google Images \(Serper\)/);
+ assert.match(quota,/"images:serper:global",100,86400,650/);
+ assert.match(vision,/isSerperGoogleThumbnail\(raw\)/);
+ assert.doesNotMatch(serperTs,/NEXT_PUBLIC_SERPER/);
+});
