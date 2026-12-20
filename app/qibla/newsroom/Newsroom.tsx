@@ -30,7 +30,9 @@ export default function Newsroom(){
    ];
    const unique=new Map(items.map(s=>[s.id,s]));
    setStories([feature,...Array.from(unique.values()).sort((a,b)=>b.date.localeCompare(a.date))]);
-   if(legacy.error||editorial.error)setError("Some archived stories are temporarily unavailable.");
+   // Older deployments publish through qibla_pages; qibla_articles is an optional compatibility source.
+   const optionalEditorialMissing=editorial.error?.code==="PGRST205"||editorial.error?.code==="42P01";
+   if(legacy.error||(editorial.error&&!optionalEditorialMissing))setError("Some archived stories are temporarily unavailable.");
   }catch{if(active)setError("The archive is temporarily unavailable.");}finally{if(active)setLoading(false)}
  })();return()=>{active=false}},[]);
  useEffect(()=>{let active=true;const db=createClient();void(async()=>{try{const {data:{user}}=await db.auth.getUser();if(!user)return;const [staff,superAdmin,legacyAdmin]=await Promise.all([db.from("qibla_staff").select("role").eq("user_id",user.id).maybeSingle(),db.rpc("qibla_is_superadmin"),db.rpc("qibla_is_admin")]);if(active)setContributor(Boolean(staff.data?.role||superAdmin.data===true||legacyAdmin.data===true))}catch{}})();return()=>{active=false}},[]);
