@@ -53,6 +53,7 @@ import HudHudParallelResearch,{useHudHudParallelResearch} from "./HudHudParallel
 import {publishEmptyMediaStageSignal,singleHeroEmptyMode,singleHeroPhotoUnavailable,homePhotoAttemptMatches,revalidateRetainedHeroPhoto,retainScopedHeroPhoto,type HomePhotoAttempt} from "../lib/hudhud-empty-media-policy.mjs";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
 import HudHudMessengerComposer from "./HudHudMessengerComposer";
+import HudHudLightKeyboard from "./HudHudLightKeyboard";
 import HudHudCardComposer,{type HudHudInlineComposer} from "./HudHudCardComposer";
 import {hudHudTapClick} from "../lib/hudhud-tap-click.mjs";
 import HudHudTapStateIcon from "./HudHudTapStateIcon";
@@ -2021,7 +2022,7 @@ export default function SearchHudHudCardStack({
        </div>
        {!(dockedCommand&&editorial)&&speechHistoryContent}
       </div>
-      {dockedCommand&&editorial&&<><button type="button" className="hhChatExpand" onClick={()=>panes.camera.current?.chatToggle()} aria-label="Expand or close full chat">⛶</button><button type="button" className="hhOpenChatBar" onClick={()=>panes.root.current?.dispatchEvent(new CustomEvent("hudhud:shelf",{detail:"half"}))} aria-label="Open HudHud chat">Chat with HudHud <span aria-hidden="true">↑</span></button></>}
+      {dockedCommand&&editorial&&<><button type="button" className="hhChatExpand" onClick={()=>panes.camera.current?.chatToggle()} aria-label="Expand or close full chat">⛶</button><HudHudLightKeyboard idle={canCanvasMic&&!listening&&!micTapNotice&&!visualConfirmation.trim()&&gamePhase==="off"&&!inlineComposer?.active} onSend={text=>(onMessengerSend??onIdlePhotoQuery)?.(text)} onHistory={()=>panes.root.current?.dispatchEvent(new CustomEvent("hudhud:shelf",{detail:"half"}))}/></>}
       {dockedCommand&&editorial&&<HudHudSpeechShelf historyRef={speechHistoryScroll} onReviewSwipe={scrollSpeechReview}>
        {speechHistoryContent}
        <HudHudMessengerComposer
