@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {ENTRY_TOPICS,ENTRY_ORBIT_TOPICS,ENTRY_ORBIT_STEP,entrySpinStep,entryOrbitDelta,entryOrbitPoint,ENTRY_KAABA_WALLPAPER} from "../app/lib/hudhud-entry-launch.ts";
 import {SHOP_HOME_CATEGORIES,SHOP_HOME_FEATURED} from "../app/lib/hudhud-shop-home.ts";
-import {AMAZON_COLLECTIONS,AMAZON_ASSOCIATE_TAG,AMAZON_AFFILIATE_DISCLOSURE,amazonCollectionUrl} from "../app/lib/one-shop-amazon.ts";
+import {AMAZON_COLLECTIONS,AMAZON_ASSOCIATE_TAG,AMAZON_AFFILIATE_DISCLOSURE,amazonCollectionUrl,amazonProductAffiliateUrl} from "../app/lib/one-shop-amazon.ts";
 import {hudHudShoppingIntent} from "../app/lib/hudhud-shopping-intent.ts";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 test("spin is continuous in both directions, wraps around and prefers the real Kaaba stop",()=>{
@@ -70,4 +70,17 @@ test("Amazon collections are bounded editorial links with the approved tracking 
  assert.ok(home.includes("<AmazonCollections filter={filter}"));
  assert.ok(home.includes("useHudHudShopResults"));
  assert.ok(!home.includes("Checking stores…"));
+});
+
+test("merchant-specific Amazon CTA accepts only direct US product destinations",()=>{
+ const valid=amazonProductAffiliateUrl("https://www.amazon.com/Example/dp/B00003CWT6?tag=other-20","Amazon");
+ assert.equal(valid,"https://www.amazon.com/dp/B00003CWT6?tag=1muslimshop-20");
+ assert.equal(amazonProductAffiliateUrl("https://amazon.com/gp/product/B00003CWT6","Amazon.com"),valid);
+ for(const url of ["http://www.amazon.com/dp/B00003CWT6","https://amazon.com.example.org/dp/B00003CWT6","https://www.amazon.com/s?k=books","https://www.amazon.com/dp/short","https://user@amazon.com/dp/B00003CWT6","https://amazon.com:8443/dp/B00003CWT6"])assert.equal(amazonProductAffiliateUrl(url,"Amazon"),null,url);
+ assert.equal(amazonProductAffiliateUrl("https://www.amazon.com/dp/B00003CWT6","Other store"),null);
+ const hero=read("app/search/HudHudShopHero.tsx");
+ assert.ok(hero.includes("Available at Amazon"));
+ assert.ok(hero.includes("Shop at "));
+ assert.ok(hero.includes("sponsored noopener noreferrer"));
+ assert.ok(hero.includes("AMAZON_AFFILIATE_DISCLOSURE"));
 });
