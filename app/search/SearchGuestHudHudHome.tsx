@@ -9,7 +9,7 @@ import {hudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
 import {useHudHudInPlaceReply} from "./useHudHudInPlaceReply";
 import {hudHudOrbMovementIntent} from "../lib/hudhud-orb-movement";
 import {pausedSlideFollowup,answerInPlace,registerHudHudInPlaceAnswer,interruptSelectedShopNarration} from "../lib/hudhud-in-place-answer";
-import {createHomeConversation,homeAskPayload} from "../lib/hudhud-home-conversation";
+import {createHomeConversation,homeAskPayload,homePhotoRequest} from "../lib/hudhud-home-conversation";
 import {hudHudShoppingIntent} from "../lib/hudhud-shopping-intent";
 import type {HudHudShopVoice} from "../lib/hudhud-shop-presentation";
 import {continuousVoiceEnabled} from "../lib/hudhud-acoustic-turn";
@@ -85,14 +85,16 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
  const voiceSequence=useRef(0);
  const activeVoice=voiceRequest?.origin===requestId?voiceRequest:null;
  const activeQuestion=endedRequestId===requestId?"":activeVoice?.text??question;
- const visualQuestion=activeVoice?.topic||activeQuestion;
- const quranActive=Boolean(hudHudRequestedVerseKey(visualQuestion)||hudHudCitedVerseKey(line?.content||""));
+ const [settledPhoto,setSettledPhoto]=useState<{requestId:number;voiceId:number|null;message:string;request:string}|null>(null);
+ const canonicalPhoto=settledPhoto&&settledPhoto.requestId===requestId&&settledPhoto.voiceId===(activeVoice?.id??null)&&settledPhoto.message===activeQuestion.trim()?settledPhoto.request:"";
+ const quranActive=Boolean(hudHudRequestedVerseKey(activeVoice?.topic||activeQuestion)||hudHudCitedVerseKey(line?.content||""));
  const wasQuranOpen=useRef(false);
- if(!hudHudQuranCloseIntent(visualQuestion))wasQuranOpen.current=quranActive;
+ if(!hudHudQuranCloseIntent(activeVoice?.topic||activeQuestion))wasQuranOpen.current=quranActive;
  // Native compass requests remain visual even when a voice planner labels them chat.
  // Freeze the decision for this submission. Its own answer must never reclassify it.
  const intent=useMemo(()=>conversation.classify(activeQuestion),[conversation,requestId,activeVoice?.id,activeQuestion]);
- const isPersonalChat=(intent.chat||activeVoice?.kind==="chat"||hudHudVoiceSettledPlan(activeQuestion).kind==="chat")&&!hudHudDirectionScene(activeQuestion);
+ const isPersonalChat=!intent.photoResolution&&(intent.chat||activeVoice?.kind==="chat"||hudHudVoiceSettledPlan(activeQuestion).kind==="chat")&&!hudHudDirectionScene(activeQuestion);
+ const visualQuestion=canonicalPhoto||(intent.photoReference?activeQuestion:activeVoice?.topic||activeQuestion);
  const [storyboard,setStoryboard]=useState<HudHudStoryboardPlayback|null>(null);
  const [completedPresentation,setCompletedPresentation]=useState<{line:HudHudLine;at:number}|null>(null);
  const [speaking,setSpeaking]=useState(false);
@@ -422,6 +424,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
  };
  useLayoutEffect(()=>{
   const spokenQuestion=activeQuestion.trim();
+  setSettledPhoto(null);
   const captured=sceneAtSubmit.current;
   sceneAtSubmit.current=null;
   if(!activeVoice||!continuousVoiceEnabled()){
@@ -460,7 +463,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   }
   if(offered.kind==="new-turn")pendingAssistantOffer.current=null;
   const q=spokenQuestion;
-  if(!isPersonalChat&&activeVoice?.topic)onVoiceQuestion?.(hudHudTitle(activeVoice.topic));
+  if(!isPersonalChat&&!intent.photoReference&&activeVoice?.topic)onVoiceQuestion?.(hudHudTitle(activeVoice.topic));
   // App pages are real allowlisted actions, not keyword-only web searches.
   // A natural "Can you open Analytics?" navigates immediately, while a
   // general question "What is Analytics?" remains an ordinary AI answer.
@@ -481,7 +484,6 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
    setThinking(false);setError("");setFreeLimitReached(false);
    launchHudHudGame();return; // No paid request, sign-in or search required.
   }
-  const shortQuery=visualQuestion.trim().slice(0,90);
   const languageCommand=hudHudLanguageCommand(q);
   if(languageCommand){setHudHudLanguage(languageCommand);languageReply(hudHudLanguageAck(languageCommand));setWebData(null);return}
   if(!q){stop();setLine(null);setStoryboard(null);setWebData(null);setError("");setFreeLimitReached(false);setThinking(false);return}
@@ -504,7 +506,11 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
    return;
   }
   const turn=conversation.begin(q,isPersonalChat);
-  if(!isPersonalChat)onPublicSearch?.(shortQuery);
+  const resolvedPhoto=homePhotoRequest(turn);
+  const replyQuestion=resolvedPhoto||q;
+  const shortQuery=resolvedPhoto||(turn.photoReference?q:(activeVoice?.topic||q).trim().slice(0,90));
+  if(resolvedPhoto)setSettledPhoto({requestId,voiceId:activeVoice?.id??null,message:q,request:resolvedPhoto});
+  if(!isPersonalChat)onPublicSearch?.(turn.photoReference?resolvedPhoto||"":shortQuery);
   const controller=new AbortController();activeAsk.current=controller;
   let active=true;
   // Retire the old visual owner before paint, even when the next request fails.
@@ -516,7 +522,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
    player.current??=createHudHudAiVoicePlayer({allowNativeFallback:true});
    void player.current.play(cue,undefined,{onOutput:dictation.timing.output("ack")});
   }
-  const result=isPersonalChat?null:getPrefetchedMemberResults(shortQuery)||prefetchMemberResults(shortQuery);
+  const result=isPersonalChat||turn.photoReference?null:getPrefetchedMemberResults(shortQuery)||prefetchMemberResults(shortQuery);
   void result?.then(data=>{if(active&&data?.query.toLowerCase()===shortQuery.toLowerCase())setWebData(data)}).catch(()=>{});
   void (async()=>{
    try{
@@ -533,9 +539,9 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
      if(active&&!controller.signal.aborted){publishHudHudUsage(data,false);setFreeLimitReached(true);setError("");setThinking(false)}
      return;
     }
-    if(!response.ok&&!isPersonalChat&&data.code==="HUDHUD_REPLY_UNAVAILABLE"&&imageQueryFromHudHud(q)){
+    if(!response.ok&&!isPersonalChat&&data.code==="HUDHUD_REPLY_UNAVAILABLE"&&imageQueryFromHudHud(replyQuestion)){
      if(!active||controller.signal.aborted)return;
-     const local=homeReply(q,{role:"assistant",content:"",images:[]});
+     const local=homeReply(replyQuestion,{role:"assistant",content:"",images:[]});
      if(local.homeVisual==="photo"){
       conversation.complete(turn,local.content);lastLine.current=local;setLine(local);setThinking(false);void play(local);return;
      }
@@ -550,12 +556,13 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
      matches:Array.isArray(data.matches)?data.matches as HudHudLine["matches"]:[],
      presentation:data.presentation as HudHudLine["presentation"]
     };
-    const next:HudHudLine=data.maintenance===true?{...received,homeVisual:"answer",verses:Array.isArray(data.verses)?data.verses as HudHudLine["verses"]:undefined}:isPersonalChat?received:homeReply(q,received);
-    if(!conversation.complete(turn,next.content))return;
+    const clarification=turn.photoResolution?.kind==="clarify"?turn.photoResolution.question:null;
+    const next:HudHudLine=data.maintenance===true?{...received,homeVisual:"answer",verses:Array.isArray(data.verses)?data.verses as HudHudLine["verses"]:undefined}:isPersonalChat?received:homeReply(replyQuestion,clarification?{...received,content:clarification}:received);
+    if(!conversation.complete(turn,next.content,Date.now(),data.maintenance===true?undefined:next))return;
     if(data.maintenance!==true)publishHudHudUsage(data,!isPersonalChat);
-    if(activeVoice&&!isPersonalChat&&!activeVoice.topic)onVoiceQuestion?.(hudHudTitle(shortQuery));
+    if(activeVoice&&!isPersonalChat&&(!activeVoice.topic||turn.photoReference))onVoiceQuestion?.(turn.photoReference&&!resolvedPhoto?"":hudHudTitle(shortQuery));
     lastLine.current=next;
-    pendingAssistantOffer.current=isPersonalChat?null:hudHudOfferedFollowup(q,next.content,hudHudImageSubject(q,next.content)||"");
+    pendingAssistantOffer.current=isPersonalChat||turn.photoReference&&!resolvedPhoto?null:hudHudOfferedFollowup(replyQuestion,next.content,hudHudImageSubject(replyQuestion,next.content)||"");
     setLine(next);setFreeLimitReached(data.limitReached===true&&data.unlocked!==true);setThinking(false);
     void play(next);
    }catch(e){
@@ -609,7 +616,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   <SearchHudHudCardStack line={line} freeLimitReached={freeLimitReached} privateConversation={isPersonalChat} question={!isPersonalChat&&(line||thinking||error)?visualQuestion:""} storyboard={storyboard} completedPresentation={completedPresentation}
     speechHistory={conversation.review} shopSubject={shopSubject} onShopNarrate={narrateShop} onShopInteraction={inPlace.cancel} readerSession={"guest-"+requestId+"-"+(activeVoice?.id??0)}
     readerVoice={()=>readerPlayer.current??=createHudHudAiVoicePlayer()}
-    settledVoice={!isPersonalChat&&activeVoice?.kind==="search"&&activeQuestion?activeVoice.text:""}
+    settledVoice={!isPersonalChat&&activeVoice&&activeQuestion?canonicalPhoto||(intent.photoReference||activeVoice.kind!=="search"?"":activeVoice.text):""}
     actionQuery={isPersonalChat?"":visualQuestion} rawSpeech={dictation.caption.visible?dictation.rawTranscript.current:""}
     speaking={speaking} preparing={thinking} playbackPaused={paused}
     listening={dictation.active} liveTranscript={dictation.caption.visible?dictation.caption.text:""} heardText={activeVoice?.text||""} introPermissionReady={dictation.permissionResolved}
@@ -684,7 +691,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
      <a key={match.href+index} href={match.href} target="_blank" rel="noopener noreferrer">{match.title} ↗</a>)}
    </div>
   </details>}
-  {activeQuestion&&!isPersonalChat&&<button type="button" className="dsGuestAllResults" onClick={()=>onOpenResults(visualQuestion)}>
+  {activeQuestion&&!isPersonalChat&&(!intent.photoReference||!!canonicalPhoto)&&<button type="button" className="dsGuestAllResults" onClick={()=>onOpenResults(visualQuestion)}>
     All search results ↗
    </button>}
   {activeQuestion&&!isPersonalChat&&webData?.results?.length?<SearchHomeTopResults query={visualQuestion} data={webData} onOpenResults={onOpenResults}/>:null}
