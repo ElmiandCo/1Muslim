@@ -5,6 +5,7 @@ export const LIVE_RECENTS_LIMIT=50;
 export const LIVE_RECENTS_WARNING=45;
 const ACTIVE=new Set(["queued","running","action_required"]);
 const STATUSES=new Set(["queued","running","action_required","ready","failed","cancelled"]);
+const PROGRESS_KINDS=new Set(["image","video","character","presentation"]);
 const KINDS=new Set(["search","conversation","page","post","image","video","character","presentation","setup","file"]);
 const finiteTime=value=>Number.isSafeInteger(value)&&value>=0;
 const counter=value=>Number.isSafeInteger(value)&&value>=0?value:undefined;
@@ -21,9 +22,9 @@ function clean(raw){
   if(likes!==undefined)row.likes=likes;
   if(comments!==undefined)row.comments=comments;
  }
- if(ACTIVE.has(raw.status)&&Number.isFinite(raw.progress)&&raw.progress>=0&&raw.progress<100)
+ if(PROGRESS_KINDS.has(raw.kind)&&ACTIVE.has(raw.status)&&Number.isFinite(raw.progress)&&raw.progress>=0&&raw.progress<100)
   row.progress=raw.progress;
- if(raw.status==="ready"&&raw.progress===100)row.progress=100;
+ if(PROGRESS_KINDS.has(raw.kind)&&raw.status==="ready"&&raw.progress===100)row.progress=100;
  return row;
 }
 const compare=(a,b)=>b.activityAt-a.activityAt||(a.id<b.id?-1:a.id>b.id?1:0);
@@ -43,8 +44,14 @@ export function mergeLiveRecent(records,event){
  const rows=dedup(records),incoming=clean(event?.record);
  if(!incoming)return rows.sort(compare);
  const old=rows.find(row=>row.id===incoming.id);
+ // Quiet refreshes must not recreate a removed/trimmed reference. Full owner
+ // snapshots are projected separately; new rows require a meaningful event.
+ if(!old&&event.meaningful!==true)return rows.sort(compare);
  if(old&&(old.kind!==incoming.kind||old.version>=incoming.version||old.updatedAt>incoming.updatedAt))return rows.sort(compare);
  if(old){
+  // Owner pin state is changed by the authenticated pin RPC and re-read in
+  // an authoritative snapshot, not by asynchronous domain metric events.
+  incoming.pinned=old.pinned;
   const milestone=old.status!==incoming.status||event.meaningful===true;
   incoming.activityAt=milestone?Math.max(old.activityAt,incoming.activityAt):old.activityAt;
  }

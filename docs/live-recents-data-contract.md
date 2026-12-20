@@ -24,3 +24,15 @@ not capture user behavior. Implement the following in reviewed follow-up slices:
   announce status changes only when meaningful.
 - Coordinate #2207, #2184, #2211, #2163 and #2212 before writing their surfaces.
   No Supabase migrations or production data changes in this first PR.
+
+### Owner pin contract (review only)
+The schema review exposes `live_recents_set_pin(id, pinned)` to authenticated
+callers only. It derives the owner from `auth.uid()`, locks the same preference
+row as producers and consent changes, rejects unknown/disabled owners, changes
+only the reference's pin bit, and trims ordinary completed references on unpin.
+No arbitrary owner parameter, source version changes or domain deletion. An
+old reference may disappear from the ordinary list on unpin. Refresh the
+owner's authorized projection after successful pin/unpin; quiet producer
+metric updates cannot clear pins or recreate missing references. This is not
+wired to a UI, migration or database. Manual removal/replay tombstones and
+bounded exempt retention remain unresolved.

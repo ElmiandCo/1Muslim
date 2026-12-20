@@ -37,3 +37,20 @@ test("projection strips unknown fields and invalid metrics; no raw private data"
  for(const k of ["title","token","prompt","url"])assert.equal(Object.hasOwn(p.ordinary[0],k),false);
  assert.equal(projectLiveRecents([row("invalid/id",1)]).ordinary.length,0);
 });
+
+test("quiet missing references never reappear; real creation inserts once",()=>{
+ const before=[row("keep",10)];
+ assert.deepEqual(mergeLiveRecent(before,{record:row("removed",30,{version:9,likes:100})}),before.map(r=>({...r,pinned:false,unread:false})));
+ const next=mergeLiveRecent(before,{meaningful:true,record:row("new",20)});
+ assert.deepEqual(next.map(r=>r.id),["new","keep"]);
+ assert.equal(mergeLiveRecent(next,{meaningful:true,record:row("new",20)}).length,2);
+});
+test("domain events cannot overwrite owner pin state; progress only belongs to creative jobs",()=>{
+ const before=[row("pinned",10,{pinned:true}),row("post",20)];
+ const next=mergeLiveRecent(before,{record:row("pinned",30,{version:2,pinned:false,likes:8})});
+ assert.equal(projectLiveRecents(next).pinned[0].likes,8);
+ const forged=mergeLiveRecent(next,{record:row("post",40,{version:2,pinned:true,progress:100})});
+ assert.equal(projectLiveRecents(forged).pinned.length,1);
+ assert.equal(forged.find(r=>r.id==="post").progress,undefined);
+ assert.equal(projectLiveRecents([row("file",20,{kind:"file",status:"running",progress:40})]).active[0].progress,undefined);
+});

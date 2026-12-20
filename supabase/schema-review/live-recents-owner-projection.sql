@@ -2,8 +2,8 @@
 -- Trusted server producers must verify entity ownership, permitted activity,
 -- source revision, opaque reference mapping and current consent BEFORE calling.
 -- No text, URL, raw prompt, transcript, audio, credentials or payload columns.
--- First slice: consent, owner read, trusted upsert, clear and atomic ordinary trim.
--- Single-item removal/tombstones, pin controls, retention for exempt items,
+-- First slices: consent, owner read, trusted upsert, clear, authenticated pin and atomic ordinary trim.
+-- Single-item removal/tombstones, retention for exempt items,
 -- producer wiring, realtime publication and device tests are separate gates.
 begin;
 
@@ -69,7 +69,39 @@ end; $$;
 revoke all on function public.live_recents_set_consent(boolean,boolean) from public,anon,authenticated,service_role;
 grant execute on function public.live_recents_set_consent(boolean,boolean) to authenticated;
 
--- Atomic owner lock shared with consent/clear. Caller passes the generation
+-- Internal trim helper; all callers must hold the same preference-row lock.
+-- Nobody outside these security-definer functions receives EXECUTE.
+create function public.live_recents_trim_ordinary(p_owner uuid)
+returns void language sql set search_path='' as $
+ delete from public.live_recents_references r where r.owner_id=p_owner and r.activity_id in (
+  select o.activity_id from public.live_recents_references o
+   where o.owner_id=p_owner and not o.pinned and o.status in ('ready','failed','cancelled')
+   order by o.activity_at desc,o.activity_id offset 50
+ );
+$;
+revoke all on function public.live_recents_trim_ordinary(uuid) from public,anon,authenticated,service_role;
+
+-- Pin is a user preference, not a producer event. No owner ID is accepted.
+-- Unpin can age an old completed reference out of the newest 50, never delete
+-- its underlying file/post/conversation. Pin does not change source version,
+-- activity ordering or producer metrics; client reloads authoritative snapshot.
+create function public.live_recents_set_pin(p_id uuid,p_pinned boolean)
+returns boolean language plpgsql security definer set search_path='' as $
+declare v_owner uuid := auth.uid(); v_pref public.live_recents_preferences%rowtype;
+begin
+ if v_owner is null or p_id is null or p_pinned is null then return false; end if;
+ select * into v_pref from public.live_recents_preferences where owner_id=v_owner for update;
+ if not found or not v_pref.enabled then return false; end if;
+ update public.live_recents_references set pinned=p_pinned
+ where owner_id=v_owner and activity_id=p_id;
+ if not found then return false; end if;
+ if not p_pinned then perform public.live_recents_trim_ordinary(v_owner); end if;
+ return true;
+end; $;
+revoke all on function public.live_recents_set_pin(uuid,boolean) from public,anon,authenticated,service_role;
+grant execute on function public.live_recents_set_pin(uuid,boolean) to authenticated;
+
+-- Atomic owner lock shared with consent/clear/pin. Caller passes the generation
 -- captured when the authorized event originated, NOT refreshed at replay.
 -- p_activity_at is the authoritative original action or meaningful milestone,
 -- not the timestamp of a quiet metric refresh. No direct client writes.
@@ -114,11 +146,7 @@ begin
  end if;
  -- Exact per-owner order, stable tie-breaker; pinned/active never trimmed.
  -- The only DELETE target is this projection, never domain objects or files.
- delete from public.live_recents_references r where r.owner_id=p_owner and r.activity_id in (
-  select o.activity_id from public.live_recents_references o
-   where o.owner_id=p_owner and not o.pinned and o.status in ('ready','failed','cancelled')
-   order by o.activity_at desc,o.activity_id offset 50
- );
+ perform public.live_recents_trim_ordinary(p_owner);
  return true;
 end; $$;
 revoke all on function public.live_recents_record(uuid,uuid,uuid,text,text,bigint,timestamptz,timestamptz,boolean,integer,integer,numeric) from public,anon,authenticated,service_role;
@@ -135,4 +163,4 @@ commit;
 -- no trigger/FK modifies source posts, assets, chats, auth or Shahada data.
 -- Remaining review: authoritative producer identity/resolver, meaningful replay
 -- suppression after trim, item removal tombstones, bounded exempt retention,
--- user pin RPC and lifecycle, progress precision, indexes and publication scope.
+-- pin lifecycle/retention policy, progress precision, indexes and publication scope.
