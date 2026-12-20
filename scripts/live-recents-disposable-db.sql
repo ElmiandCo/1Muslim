@@ -11,11 +11,10 @@ do $$begin
 end$$;
 create schema auth;
 create table auth.users(id uuid primary key);
-create role live_recents_test_guard nologin;
 -- Fresh cluster only; these are deliberately non-production roles.
 create role anon nologin;
 create role authenticated nologin;
-create role service_role nologin;
+create role service_role nologin bypassrls;
 create function auth.uid() returns uuid language sql stable as $$
  select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid
 $$;
@@ -52,6 +51,7 @@ declare a uuid:='00000000-0000-0000-0000-000000000001';
 begin
  select generation into g from public.live_recents_preferences where owner_id=a;
  select generation into gb from public.live_recents_preferences where owner_id=b;
+ if g is null or gb is null then raise exception 'Missing service-role preference generations'; end if;
  if not public.live_recents_record(a,g,'10000000-0000-0000-0000-000000000001','image','running',1,ts,ts,true,null,null,20)
  or not public.live_recents_record(b,gb,'10000000-0000-0000-0000-000000000002','post','ready',1,ts,ts,true,1,0,null) then
   raise exception 'Initial events rejected';
