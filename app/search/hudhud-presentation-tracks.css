@@ -170,12 +170,15 @@
  filter:drop-shadow(0 1px 1px #000) drop-shadow(0 -1px 1px #000);
 }
 @supports(mix-blend-mode:difference){
- .hhPanes .hhMediaControls :is(.hhUnifiedCorner,.hhVisualTrackHead,.hhMediaBar,.hhDividerTools){mix-blend-mode:difference}
+ /* Blend at the overlay boundary, not inside its container-query stacking
+    context. Leave actual thumbnails, previews and export content unaltered. */
+ .hhPanes .hhMediaControls:not(:has(.hhSeekPreview,.hhVisualTrack[data-expanded=true],.hhVisualExportStatus)){mix-blend-mode:difference}
  .hhPanes .hhMediaControls :is(.hhUnifiedCorner,.hhVisualTrackHead,.hhMediaBar,.hhDividerTools) button{background:transparent!important}
 }
 @media(prefers-reduced-motion:reduce){.hhNarrationBackdrop img{animation:none;opacity:.25}}
 @media(forced-colors:active){
  .hhNarrationBackdrop{display:none}
+ .hhPanes .hhMediaControls{mix-blend-mode:normal!important}
  .hhPanes .hhMediaControls :is(.hhUnifiedCorner,.hhVisualTrackHead,.hhMediaBar,.hhDividerTools){mix-blend-mode:normal;background:Canvas!important}
  .hhPanes .hhMediaControls :is(.hhUnifiedCorner,.hhControlDock) button{color:CanvasText!important;text-shadow:none!important}
  .hhPanes .hhMediaControls button svg{filter:none!important}
