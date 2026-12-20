@@ -55,3 +55,7 @@ test("cancelled preparation never prompts and missing photo source is an omissio
  const p=hudHudExportPlan([{narration:"Real narration"}],[{id:"photo",sceneIndex:0,kind:"photo",title:"Missing",src:null}],[]);
  assert.match(p[0].visuals[0].note,/no permitted source available/);
 });
+
+// Exercise memory bounds and narration integrity in the existing CI presentation suite.
+import "./hudhud-export-audio-body.test.mjs";
+import "./hudhud-presentation-narration.test.mjs";
