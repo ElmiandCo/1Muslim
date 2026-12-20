@@ -34,6 +34,7 @@ export default function HudHudChatLauncher(){
   }catch{}
  },[pathname]);
  if(pathname==="/create"||pathname.startsWith("/create/"))return <ProfileActivityTracker/>;
+ if(/^\/(?:messages|notifications)(?:\/|$)/.test(pathname))return <ProfileActivityTracker/>;
  if(LEGACY_ORB_HIDDEN_ROUTES.some(root=>pathname===root||pathname.startsWith(root+"/")))return <ProfileActivityTracker/>;
  return <LegacyHudHudChatLauncher/>;
 }
@@ -69,7 +70,6 @@ function LegacyHudHudChatLauncher(){
  const [orbSpeaking,setOrbSpeaking]=useState(false);
  // Animate from existing speech output ONLY. Never request another microphone.
  useEffect(()=>{
-  if(/^\/(?:messages|notifications)(?:\/|$)/.test(pathname))return <ProfileActivityTracker/>;
  if(pathname==="/search"||pathname==="/hudhud")return;
   const update=()=>setOrbSpeaking(Boolean(window.speechSynthesis?.speaking));
   update();
