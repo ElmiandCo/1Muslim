@@ -51,7 +51,7 @@ test('transport guard binds exact owner, reference, shot, attempt and exposure',
   for(const bad of [{...c,ownerId:'other'},{...c,shot:1},{...c,jobId:'other'},{...c,attemptId:'other'},{...c,committedCents:0},{...c,reference:{...c.reference,version:'other'}}])assert.equal(await authorize(bad),false);
   assert.equal(await authorize(c),true);return {kind:'accepted',operation:'pred1'};
  };
- assert.equal((await submitAtlasPilotShot(f.deps,event,{},policy)).kind,'recorded');assert.equal(checks,2);
+ assert.equal((await submitAtlasPilotShot(f.deps,event,{},policy)).kind,'recorded');assert.equal(checks,4);
 });
 test('cancellation during durable authorization is detected before transport',async()=>{
  const f=fixture();f.deps.authorize=async()=>{f.cancel();return true};
@@ -59,10 +59,18 @@ test('cancellation during durable authorization is detected before transport',as
  assert.ok(!f.calls.includes('submit'));assert.equal(f.state.cancelled,true);
 });
 test('revocation between transport boundaries prevents accepted receipt',async()=>{
- const f=fixture();let checks=0;f.deps.authorize=async()=>++checks<3;
+ const f=fixture();let checks=0;f.deps.authorize=async()=>++checks<5;
  f.deps.submit=async(j,shot,p,policy,{authorize})=>{
   const c={jobId:j.id,ownerId:j.ownerId,shot,attemptId:j.shots[shot].attempt.id,reference:j.reference,committedCents:j.committedCents};
   assert.equal(await authorize(c),true);assert.equal(await authorize(c),false);return {kind:'blocked'};
  };
  assert.equal((await submitAtlasPilotShot(f.deps,event,{},policy)).kind,'recorded-uncertain');assert.equal(f.state.shots[0].attempt.phase,'unknown');assert.equal(f.state.committedCents,70);
+});
+test('revocation during post-authorization snapshot stops transport',async()=>{
+ const f=fixture();let checked=false,revoked=false;
+ const read=f.deps.store.get;
+ f.deps.authorize=async()=>{checked=true;return !revoked};
+ f.deps.store.get=async(...args)=>{const state=await read(...args);if(checked)revoked=true;return state};
+ assert.equal((await submitAtlasPilotShot(f.deps,event,{},policy)).kind,'recorded-uncertain');
+ assert.ok(!f.calls.includes('submit'));assert.equal(f.state.shots[0].attempt.phase,'unknown');assert.equal(f.state.committedCents,70);
 });

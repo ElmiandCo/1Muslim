@@ -42,13 +42,13 @@ test('real adapters connect claim, journal, durable authorization, quote and rec
  const f=fixture(),submit=createStoriesPilotSubmitter({...f,verifiedOwnerId:owner,policy});
  const result=await submit(event,prepared);assert.deepEqual(result,{kind:'recorded'});
  assert.equal(f.state.shots[0].attempt.operation,'pred1');assert.equal(f.entries.get('a1'),'pred1');
- assert.equal(f.calls.filter(x=>x==='stories_pilot_authorize_submission').length,4);
+ assert.equal(f.calls.filter(x=>x==='stories_pilot_authorize_submission').length,8);
  assert.ok(f.calls.indexOf('stories_pilot_journal_begin')<f.calls.indexOf('/api/v1/model/uploadMedia'));
  assert.deepEqual(await submit(event,prepared),{kind:'blocked'});
  assert.equal(f.calls.filter(x=>x.endsWith('/generateVideo')).length,1);
 }));
 test('missing grant or revoked grant after upload never invokes paid generation',()=>withFakeKey(async()=>{
- for(const options of [{grant:false},{denyAt:3},{denyAt:4}]){
+ for(const options of [{grant:false},{denyAt:3},{denyAt:4},{denyAt:5},{denyAt:6},{denyAt:7},{denyAt:8}]){
   const f=fixture(options),submit=createStoriesPilotSubmitter({...f,verifiedOwnerId:owner,policy});
   assert.deepEqual(await submit(event,prepared),{kind:'recorded-uncertain'});
   assert.equal(f.calls.filter(x=>x.endsWith('/generateVideo')).length,0);
