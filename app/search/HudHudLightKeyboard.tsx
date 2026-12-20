@@ -1,17 +1,24 @@
 "use client";
-import {useState,type FormEvent,type PointerEvent} from "react";
+import {useEffect,useRef,useState,type FormEvent,type PointerEvent} from "react";
 import "./hudhud-light-keyboard.css";
 
 const LETTERS=["qwertyuiop","asdfghjkl","zxcvbnm"];
 const SYMBOLS=["1234567890","@#$%&*()-","!?.,:;/'"];
 const LIMIT=900;
 
-export default function HudHudLightKeyboard({idle,onSend,onHistory}:{idle:boolean;onSend:(text:string)=>void;onHistory:()=>void}){
+export default function HudHudLightKeyboard({idle,available,searchKey,listening,onSend,onHistory}:{idle:boolean;available:boolean;searchKey:string;listening:boolean;onSend:(text:string)=>void;onHistory:()=>void}){
  const [draft,setDraft]=useState("");
  const [native,setNative]=useState(false);
  const [shift,setShift]=useState(false);
  const [symbols,setSymbols]=useState(false);
- const visible=idle&&!native;
+ const [mode,setMode]=useState<"auto"|"keys"|"voice">("auto");
+ const input=useRef<HTMLInputElement>(null);
+ const visible=available&&!native&&(mode==="keys"||(mode==="auto"&&idle));
+ useEffect(()=>{setDraft("");setShift(false);setSymbols(false);setMode("auto")},[searchKey]);
+ const toggle=()=>{
+  if(visible){setMode("voice");return}
+  input.current?.blur();setNative(false);setMode("keys");
+ };
  const append=(value:string)=>{
   setDraft(old=>(old+value).slice(0,LIMIT));
   if(shift&&!symbols)setShift(false);
@@ -29,6 +36,7 @@ export default function HudHudLightKeyboard({idle,onSend,onHistory}:{idle:boolea
   if(event.target instanceof Element&&event.target.closest("button"))event.preventDefault();
  };
  return <>
+  {available&&<button type="button" className="hhLightModeToggle" aria-label={visible?"Show HudHud voice visualizer":"Show HudHud keyboard"} aria-pressed={visible} onClick={toggle}><span aria-hidden="true">{visible?"≋":"⌨"}</span> HudHud {listening&&<i aria-label="Microphone listening"/>}</button>}
   <div className="hhLightKeyboard" data-visible={visible?"true":"false"}
    inert={!visible} aria-hidden={!visible} role="group" aria-label="HudHud quick keyboard"
    onPointerDown={keepFocus} onClick={event=>event.stopPropagation()}>
@@ -50,7 +58,7 @@ export default function HudHudLightKeyboard({idle,onSend,onHistory}:{idle:boolea
    <span className="hhLightSweep" aria-hidden="true"/>
   </div>
   <form className="hhOpenChatBar hhLightChatBar" onSubmit={send} onClick={event=>event.stopPropagation()}>
-   <input type="text" aria-label="Chat with HudHud using your device keyboard" placeholder="Chat with HudHud"
+   <input ref={input} type="text" aria-label="Chat with HudHud using your device keyboard" placeholder="Chat with HudHud"
     value={draft} maxLength={LIMIT} dir="auto" autoComplete="off"
     onChange={event=>setDraft(event.target.value)} onFocus={()=>setNative(true)} onBlur={()=>setNative(false)}
     onKeyDown={event=>{if(event.nativeEvent.isComposing&&event.key==="Enter"){event.preventDefault();event.stopPropagation()}}}/>
