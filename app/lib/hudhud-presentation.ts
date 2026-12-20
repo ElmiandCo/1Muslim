@@ -1,4 +1,5 @@
 import {hudHudSimpleVisualCommand,hudHudCommunityPhotoSubject} from "./hudhud-public-scene-topics.ts";
+import {hudHudUnresolvedPhotoReference,hudHudUnresolvedPhotoSubject} from "./hudhud-live-photo-intent.mjs";
 
 // A request chooses ONE appropriate presentation, not six unrelated search cards.
 // Keep this module independent from Next.js so it can be regression-tested.
@@ -25,6 +26,7 @@ export function imageQueryFromHudHud(text:string):string|null{
  // request, not a reason for the language model to refuse image display.
  const clean=text.trim().replace(/[?.!]+$/,"").replace(/\s+/g," ");
  if(!clean||/^(?:please\s+)?(?:do not|don't|never|stop|avoid)\s+(?:show|display|find|send|share)\b/i.test(clean))return null;
+ if(hudHudUnresolvedPhotoReference(clean))return null;
  const normalized=clean.replace(/^(?:(?:hey|okay|ok|hudhud|hud hud)[,:]?\s+)*(?:please\s+)?/i,"");
  const intent=/^(?:(?:(?:can|could|would|will)\s+you|(?:can|could|may)\s+(?:i|we))\s+|i\s+(?:want|would\s+like)\s+to\s+|let\s+me\s+)?(?:please\s+)?(?:show|find|display|pull\s+up|look\s+up|search\s+for|bring\s+up|fetch|get|give|send|see|view|look\s+at)\b/i;
  const requested=/\b(?:images?|pictures?|photos?|photographs?|pics?)\s+(?:of|showing|for|about)\s+(.+)$/i.exec(normalized);
@@ -51,6 +53,8 @@ export function imageQueryFromHudHud(text:string):string|null{
  }
  if(!subject)subject=hudHudSimpleVisualCommand(normalized);
  const value=subject?.trim().replace(/^(?:an?|the)\s+/i,"").replace(/[?.!]+$/,"").slice(0,110);
+ // A settled request must not bypass the speculative photo lane's referent guard.
+ if(value&&hudHudUnresolvedPhotoSubject(value))return null;
  // The new community route is deliberately broad and never a private-person lookup.
  if(value&&/\bmuslim\s+(?:school\s*)?(?:girls?|boys?|women|men)\b/i.test(value)&&/\b(?:near me|nearby|dating|contact|profile|address|phone|named)\b/i.test(value))return null;
  return value&&value.length>=2?(hudHudCommunityPhotoSubject(value)||value):null;
@@ -58,6 +62,9 @@ export function imageQueryFromHudHud(text:string):string|null{
 
 export function selectHudHudPresentation(message:string):HudHudPresentation{
  const text=message.trim();
+ // No subject has been resolved yet. In particular, "that movie" must not
+ // fall through to a generic directory or image-provider query.
+ if(hudHudUnresolvedPhotoReference(text))return {kind:"text"};
  const imageQuery=imageQueryFromHudHud(text);
  if(imageQuery)return {kind:"image",query:imageQuery};
  // A natural-language request for divine guidance should cite an exact,

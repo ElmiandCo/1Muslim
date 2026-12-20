@@ -13,7 +13,9 @@ function load(path){
   "app/lib/hudhud-civic-visuals.ts":{},
   "app/lib/hudhud-exact-public-entities.ts":{},
   "app/lib/hudhud-quick-greeting.ts":{},
+  "app/lib/hudhud-live-photo-intent.mjs":{},
   "app/lib/hudhud-family-visual-safety.ts":{
+   "./hudhud-live-photo-intent.mjs":"app/lib/hudhud-live-photo-intent.mjs",
    "./hudhud-quick-greeting.ts":"app/lib/hudhud-quick-greeting.ts",
    "./hudhud-official-screen-visual.mjs":"app/lib/hudhud-official-screen-visual.mjs"
   },
@@ -35,7 +37,10 @@ function load(path){
   "app/lib/hudhud-act-first.ts":{
    "./hudhud-public-scene-topics.ts":"app/lib/hudhud-public-scene-topics.ts"
   },
-  "app/lib/hudhud-presentation.ts":{"./hudhud-public-scene-topics.ts":"app/lib/hudhud-public-scene-topics.ts"},
+  "app/lib/hudhud-presentation.ts":{
+   "./hudhud-public-scene-topics.ts":"app/lib/hudhud-public-scene-topics.ts",
+   "./hudhud-live-photo-intent.mjs":"app/lib/hudhud-live-photo-intent.mjs"
+  },
   "app/lib/hudhud-footwear-visuals.ts":{},
   "app/lib/hudhud-public-scene-topics.ts":{},
   "app/lib/hudhud-visual-keyword-timeline.ts":{
