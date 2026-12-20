@@ -55,3 +55,21 @@ test("readiness rejects identical bytes, malformed timelines and unattested term
 test("duplicate bytes cannot complete a distinct shot; bounded rejection retains prior output",()=>{let j=initial();j=step(j,"claim",{shot:1,attemptId:"a3"});j=step(j,"accepted",{shot:1,attemptId:"a3",operation:"op3"});check(!advancePilotJob(j,ev(j,"stored",{shot:1,attemptId:"a3",operation:"op3",assetId:"clip3",sha256:j.shots[0].assetSha256})).ok);j=step(j,"media-rejected",{shot:1,attemptId:"a3",operation:"op3"});check(pilotExportAssets(j).join()==="clip1,clip2");check(j.committedCents===230);check(!advancePilotJob(j,ev(j,"claim",{shot:1,attemptId:"a4"})).ok);});
 
 test("a replacement with the same approved bytes is not a new render",()=>{let j=initial();j=step(j,"claim",{shot:1,attemptId:"a3"});j=step(j,"accepted",{shot:1,attemptId:"a3",operation:"op3"});check(!advancePilotJob(j,ev(j,"stored",{shot:1,attemptId:"a3",operation:"op3",assetId:"clip3",sha256:j.shots[1].assetSha256})).ok);j=step(j,"media-rejected",{shot:1,attemptId:"a3",operation:"op3"});check(pilotExportAssets(j).join()==="clip1,clip2");check(j.committedCents===230);check(!advancePilotJob(j,ev(j,"claim",{shot:1,attemptId:"a4"})).ok);});
+
+test("different-shot claim waits until first submission has a durable receipt",()=>{
+ let j=step(make(),"claim");
+ const before=JSON.stringify(j);
+ const blocked=advancePilotJob(j,ev(j,"claim",{shot:1,attemptId:"a2"}));
+ check(!blocked.ok&&blocked.reason==="submission-in-progress");
+ check(JSON.stringify(j)===before&&j.committedCents===70);
+ j=step(j,"accepted",{operation:"op1"});
+ j=step(j,"claim",{shot:1,attemptId:"a2"});
+ check(j.committedCents===150&&j.shots[0].attempt.operation==="op1");
+});
+test("same serialization applies when second shot starts first",()=>{
+ let j=step(make(),"claim",{shot:1,attemptId:"a2"});
+ check(!advancePilotJob(j,ev(j,"claim")).ok);
+ j=step(j,"uncertain",{shot:1,attemptId:"a2"});
+ j=step(j,"claim");
+ check(j.committedCents===150&&j.shots[1].attempt.phase==="unknown");
+});
