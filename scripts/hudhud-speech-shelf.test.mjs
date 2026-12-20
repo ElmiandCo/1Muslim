@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {hudHudSpeechShelfNext,hudHudSpeechShelfHeight} from "../app/lib/hudhud-speech-shelf.mjs";
 import {hudHudConversationLines,hudHudConversationRole} from "../app/lib/hudhud-conversation-ribbon.mjs";
+import {hudHudQuickReactionBeats,hudHudQuickReactionIndex} from "../app/lib/hudhud-quick-reaction.mjs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 
 test("the history shelf has three stable detents with ordered up/down swipes",()=>{
@@ -209,4 +210,44 @@ test("real transcript owns the ribbon until actual handoff; no guessed speech or
  assert.equal(hudHudConversationRole({}),"idle");
  assert.deepEqual(hudHudConversationLines("one two three four five",2),["one two","three four","five"]);
  assert.deepEqual(hudHudConversationLines("  "),[]);
+});
+
+test("settled brief replies choose native reaction semantics, not search terms",()=>{
+ const fixtures=[
+  ["hi","Hello! What’s on your mind?","👋"],
+  ["","Hello! What’s on your mind?","👋"],
+  ["Can a lion swim?","Yes, lions can swim.","👍"],
+  ["Is a lion the fastest cat?","No. A cheetah is faster.","👎"],
+  ["Is that correct?","Correct!","✅"],
+  ["Did I get that right?","Incorrect. Try again.","❌"],
+  ["Thank you","You’re welcome.","🙏"],
+  ["Is it certain?","Maybe.","🤔"],
+  ["Bye","Take care.","👋"],
+ ];
+ for(const [q,a,emoji] of fixtures)assert.equal(hudHudQuickReactionBeats(q,a)[0]?.emoji,emoji,q);
+ for(const [q,a] of [
+  ["Show me a photo of a lion","Yes, here is a lion."],
+  ["Tell me about Allah","Yes, of course."],
+  ["Is suicide dangerous?","Yes."],
+  ["Is it correct?","Yes and no."],
+  ["Explain cars","Cars use engines and motors."],
+  ["Is it correct?","Yes. "+ "A detailed explanation ".repeat(15)],
+ ])assert.deepEqual(hudHudQuickReactionBeats(q,a),[],q);
+ const beats=hudHudQuickReactionBeats("Did I get that right?","Yes. Correct!");
+ assert.deepEqual(beats.map(b=>b.emoji),["👍","✅"]);
+ assert.equal(hudHudQuickReactionIndex(beats,-1),0);
+ assert.equal(hudHudQuickReactionIndex(beats,beats[1].at-1),0);
+ assert.equal(hudHudQuickReactionIndex(beats,beats[1].at),1);
+});
+test("quick reactions mount in the existing upper canvas without a slide player or a new recorder",()=>{
+ const stack=read("app/search/SearchHudHudCardStack.tsx"),view=read("app/search/HudHudQuickReaction.tsx"),css=read("app/search/hudhud-quick-reaction.css");
+ assert.ok(stack.includes("quickReaction?<HudHudQuickReaction"));
+ assert.ok(stack.includes('line?.homeVisual!=="unavailable"&&!quickReaction'));
+ assert.ok(stack.includes("const noWebPhotos=quickReaction||"));
+ assert.ok(stack.includes("hasReply&&!quickReaction?"));
+ assert.ok(stack.includes("onDismiss={()=>{onStopForReset?.();if(!speakerOn)togglePhotoSpeaker();togglePanelMicrophone(true)}}"));
+ assert.ok(view.includes("hudHudQuickReactionIndex(beats,spokenChar)"));
+ assert.doesNotMatch(view,/fetch\(|getUserMedia|SpeechRecognition|speechSynthesis|localStorage/);
+ assert.ok(css.includes("hhQuickReactionFlight 3000ms"));
+ assert.ok(css.includes("prefers-reduced-motion:reduce"));
 });

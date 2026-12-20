@@ -1,0 +1,23 @@
+/* Native emoji. Fast arrival, two-second hold and accelerating upward exit. */
+.hhQuickReaction{position:absolute;inset:0;z-index:4;display:grid;place-items:center;overflow:hidden;isolation:isolate;container-type:size;background:#fff;color:#152333}
+.hhPanes[data-night=true] .hhQuickReaction{background:#111116;color:#f8f8ff}
+.hhQuickReactionTap{position:absolute;inset:0;width:100%;height:100%;display:grid;place-items:center;background:transparent;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.hhQuickReactionTap:focus-visible{outline:2px solid #647bd8;outline-offset:-5px}
+.hhQuickReactionGlyph{font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;font-size:clamp(90px,40vw,180px);font-size:clamp(90px,44cqh,180px);line-height:1;display:block;transform-origin:center;animation:hhQuickReactionFlight 3000ms linear both;will-change:transform,opacity}
+.hhQuickReactionRest{position:absolute;inset:0;display:grid;place-items:center;opacity:0;animation:hhQuickReactionRestIn 420ms ease 2580ms both;pointer-events:none}
+.hhQuickReactionRest img{width:70px;height:70px;object-fit:contain;opacity:.65}
+.hhQuickReaction[data-dismissed=true] .hhQuickReactionRest{animation:hhQuickReactionRestIn 350ms ease both}
+.hhQuickReaction[data-dismissed=true] .hhQuickReactionGlyph{visibility:hidden;animation:none}
+.hhPanes[data-quick-reaction=true]>.hhFlight,.hhPanes[data-quick-reaction=true]>.hhOrbHandle{visibility:hidden}
+@keyframes hhQuickReactionFlight{
+ 0%{opacity:0;transform:translateY(12px) scale(.88);animation-timing-function:cubic-bezier(.2,.8,.2,1)}
+ 8.33%{opacity:1;transform:translateY(0) scale(1)}
+ 74%{opacity:1;transform:translateY(0) scale(1);animation-timing-function:cubic-bezier(.52,.04,.85,.24)}
+ 100%{opacity:0;transform:translateY(-120vh) scale(.65)}
+}
+@keyframes hhQuickReactionRestIn{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .hhQuickReactionGlyph{animation:hhQuickReactionStill 3000ms linear both;will-change:auto}
+ @keyframes hhQuickReactionStill{0%,74%{opacity:1}100%{opacity:0}}
+ .hhQuickReactionRest{animation-duration:150ms}
+}
