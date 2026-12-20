@@ -9,6 +9,7 @@ import {
  searchOpenversePhotos,searchPexelsPhotos,searchUnsplashPhotos
 } from "./one-muslim-image-providers";
 import {rankHudHudImageResults} from "./hudhud-image-rank";
+import {searchSerperPhotos} from "./one-muslim-serper-images";
 import {hudHudOfficialScreenQuery} from "../../app/lib/hudhud-official-screen-visual.mjs";
 import {searchOfficialMarvelArtwork} from "./one-muslim-marvel-official-artwork";
 import {searchMarvelOfficialTrailerPreviews} from "./one-muslim-marvel-trailer-previews";
@@ -157,7 +158,7 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
  // one provider never starts a second serial round or invalidates the rest.
  const extraSources=discoverPhotos(normalized).catch(()=>[] as ImageSearchResult[]);
  const [{images:brave,error:braveFailure},openverse,preloadedCommons,{images:studio},studioArtwork,trailerPreviews,
-  pexels,unsplash,wikidata]=await Promise.all([
+  pexels,unsplash,wikidata,serper]=await Promise.all([
   searchBravePhotos(normalized),
   searchOpenversePhotos(normalized),
   searchCommonsImages(normalized),
@@ -165,18 +166,19 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
   officialQuery?searchOfficialMarvelArtwork(normalized):Promise.resolve([]),
   officialQuery?searchMarvelOfficialTrailerPreviews(normalized):Promise.resolve([]),
   searchPexelsPhotos(normalized).catch(()=>[]),searchUnsplashPhotos(normalized).catch(()=>[]),
-  searchWikidataPhoto(normalized).catch(()=>[])
+  searchWikidataPhoto(normalized).catch(()=>[]),
+  searchSerperPhotos(normalized)
  ]);
- const relevantBrave=countRelevant([...studioArtwork,...trailerPreviews,...studio,...brave],normalized);
+ const relevantBrave=countRelevant([...studioArtwork,...trailerPreviews,...studio,...serper,...brave],normalized);
  const providerMs=Date.now()-started;
  // Keep existing Commons contract for critical first-source misses, and
  // fall back also when ALL other sources still have fewer than six matches.
  const needsCommons=relevantBrave<6&&isPublicCommonsImageQuery(normalized);
- const commons=needsCommons||countRelevant(unique([brave,openverse,pexels,unsplash,wikidata]),normalized)<6?
+ const commons=needsCommons||countRelevant(unique([serper,brave,openverse,pexels,unsplash,wikidata]),normalized)<6?
   preloadedCommons:[];
  const curated=subjectOf(normalized)?reserves.filter(item=>matchesContext(item.title,normalized)):[];
  const community=hudHudCommunityPhotoSubject(normalized)?communityReserves.filter(p=>hudHudCommunityCaptionMatches(p.title,normalized)):[];
- const candidates=unique([studioArtwork,trailerPreviews,studio,community,brave,wikidata,openverse,pexels,unsplash,commons,curated])
+ const candidates=unique([studioArtwork,trailerPreviews,studio,community,serper,brave,wikidata,openverse,pexels,unsplash,commons,curated])
   .filter(p=>matchesContext(p.title,normalized));
  // The full-resolution picture, not only its caption or Brave SafeSearch
  // metadata, must pass family moderation before entering the response cache.
@@ -198,17 +200,17 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
  const discovered=await extraSources;
  const results=[...primary.slice(0,4),...additional,...primary.slice(4)].slice(0,15);
  console.info("[HH51] search",JSON.stringify({providerMs,totalMs:Date.now()-started,
-  brave:brave.length,openverse:openverse.length,commons:preloadedCommons.length,discovered:discovered.length,
+  serper:serper.length,brave:brave.length,openverse:openverse.length,commons:preloadedCommons.length,discovered:discovered.length,
   unsplash:unsplash.length,pexels:pexels.length,wikidata:wikidata.length,ranked:ranked.length,returned:results.length}));
  if(officialQuery)console.info("[HudHud film source] candidate counts",{
   official:studioArtwork.length,trailers:trailerPreviews.length,studio:studio.length,brave:brave.length,openverse:openverse.length,
   commons:commons.length,ranked:ranked.length,approved:results.length
  });
  if(!results.length&&braveFailure&&
-    !community.length&&!trailerPreviews.length&&!studioArtwork.length&&!studio.length&&!openverse.length&&!commons.length&&!pexels.length&&!unsplash.length&&!wikidata.length)
+    !serper.length&&!community.length&&!trailerPreviews.length&&!studioArtwork.length&&!studio.length&&!openverse.length&&!commons.length&&!pexels.length&&!unsplash.length&&!wikidata.length)
   throw braveFailure;
  const providers=[
-  ["Marvel.com official media",studioArtwork],["Marvel official YouTube previews",trailerPreviews],["Brave Studio Media",studio],["Brave Search",brave],["Openverse",[...openverse,...curated]],["Pexels",pexels],
+  ["Marvel.com official media",studioArtwork],["Marvel official YouTube previews",trailerPreviews],["Brave Studio Media",studio],["Google Images (Serper)",serper],["Brave Search",brave],["Openverse",[...openverse,...curated]],["Pexels",pexels],
   ["Unsplash",unsplash],["Wikimedia Commons",[...commons,...discovered].filter(p=>!wikidata.some(w=>p.pageUrl===w.pageUrl))],["Wikidata / Wikimedia Commons",wikidata],["Source-captioned community photos",community]
  ] as const;
  // Provider labels reflect actual USED image sources, not configured services.
