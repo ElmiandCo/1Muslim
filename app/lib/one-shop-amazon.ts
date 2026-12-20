@@ -25,3 +25,18 @@
   url.searchParams.set("tag",AMAZON_ASSOCIATE_TAG);
   return url.toString();
  }
+
+// Only direct US Amazon product links qualify for the product-specific CTA.
+// A caller must already have a verified listing; this does not verify inventory.
+export function amazonProductAffiliateUrl(productUrl:string,merchant:string):string|null {
+ if(!/^amazon(?:\.com)?$/i.test(merchant.trim()))return null;
+ try {
+  const url=new URL(productUrl);
+  if(url.protocol!=="https:"||!["amazon.com","www.amazon.com"].includes(url.hostname)||url.username||url.password||url.port)return null;
+  const match=url.pathname.match(/^\/(?:[^/]+\/)?(?:dp|gp\/product)\/([A-Z0-9]{10})\/?$/i);
+  if(!match)return null;
+  const canonical=new URL("https://www.amazon.com/dp/"+match[1].toUpperCase());
+  canonical.searchParams.set("tag",AMAZON_ASSOCIATE_TAG);
+  return canonical.toString();
+ }catch{return null}
+}
