@@ -6,6 +6,7 @@ import {INBOX_STATE_ENABLED,useMessengerInboxState} from "../../components/useMe
 import {dateMs,inboxKey,inboxVisibility} from "../../lib/messenger-inbox-state";
 import ExpressionKeyboard from "../../components/ExpressionKeyboard";
 import {messengerAvatarUrl} from "../../lib/messenger-avatar";
+import {isMessengerMessageId} from "../../lib/messenger-notification-link";
 import GroupMeeting from "../../../components/GroupMeeting";
 import {createClient} from "../../../utils/supabase/client";
 type Person={id:string;display_name:string|null;username:string|null;hide_1muslim_id?:boolean|null};
@@ -95,7 +96,8 @@ export default function GroupRooms(){
  const calls=roomDataVisible?roomCalls:[];
  const [joinedCall,setJoinedCall]=useState<Scheduled|null>(null);
  const [pendingCall,setPendingCall]=useState("");
- useEffect(()=>{const params=new URLSearchParams(window.location.search);const group=params.get("group");if(group&&/^[0-9a-f-]{36}$/i.test(group))setActive(group);if(params.get("create")==="1")window.location.replace("/messages/new?mode=group")},[]);
+ const [pendingMessage,setPendingMessage]=useState("");
+ useEffect(()=>{const params=new URLSearchParams(window.location.search);const group=params.get("group");if(group&&/^[0-9a-f-]{36}$/i.test(group))setActive(group);else if(!params.has("call")&&params.get("create")!=="1"){const message=params.get("message");if(isMessengerMessageId(message))setPendingMessage(message)}if(params.get("create")==="1")window.location.replace("/messages/new?mode=group")},[]);
  useEffect(()=>{const id=new URLSearchParams(window.location.search).get("call");if(id&&/^[0-9a-f-]{36}$/i.test(id))setPendingCall(id)},[]);
  useEffect(()=>{if(!pendingCall||!uid||!groups.length)return;let alive=true;void (async()=>{const {data,error}=await db.from("dm_group_calls").select("id,group_id,title,mode,starts_at,duration_minutes").eq("id",pendingCall).maybeSingle();if(!alive)return;if(error||!data||!groups.some(g=>g.id===data.group_id)){setError("This call is unavailable. Ask the organizer for a group invitation.");setPendingCall("");return}setActive(data.group_id);setJoinedCall({id:data.id,title:data.title,mode:data.mode,starts_at:data.starts_at,duration_minutes:data.duration_minutes});setPendingCall("");})() ;return()=>{alive=false}},[db,uid,groups,pendingCall]);
  const [clock,setClock]=useState(Date.now());
@@ -123,6 +125,28 @@ export default function GroupRooms(){
  },[db]);
  useEffect(()=>{let alive=true;let authEvent=false;const {data:{subscription}}=db.auth.onAuthStateChange((_event,session)=>{authEvent=true;if(alive)setUid(session?.user.id??"")});void db.auth.getUser().then(({data})=>{if(alive&&!authEvent)setUid(data.user?.id??"")});return()=>{alive=false;subscription.unsubscribe()}},[db]);
  useEffect(()=>{groupEpoch.current++;setGroupSnapshot({owner:"",groups:[],activity:{}});if(!uid)return;void loadGroups(uid);const refresh=()=>{if(!document.hidden)void loadGroups(uid)};const timer=INBOX_STATE_ENABLED?window.setInterval(refresh,15000):undefined;window.addEventListener("focus",refresh);document.addEventListener("visibilitychange",refresh);return()=>{groupEpoch.current++;window.clearInterval(timer);window.removeEventListener("focus",refresh);document.removeEventListener("visibilitychange",refresh)}},[uid,loadGroups]);
+ // A notification identifies a message, not a room. Resolve through the viewer's
+ // authenticated message SELECT policy (including recovery/history restrictions)
+ // and require a currently visible membership before opening the room.
+ useEffect(()=>{
+  if(!pendingMessage||!uid)return;
+  if(active){setPendingMessage("");return}
+  if(groupSnapshot.owner!==uid||INBOX_STATE_ENABLED&&!inbox.ready)return;
+  let alive=true;
+  const viewer=uid;
+  const valid=()=>alive&&ownerRef.current===viewer&&!activeRoom.current;
+  void (async()=>{
+   const {data:{user},error:authError}=await db.auth.getUser();
+   if(!valid())return;
+   if(authError||user?.id!==viewer){setPendingMessage("");setError("This group message is unavailable.");return}
+   const {data,error}=await db.from("dm_group_messages").select("group_id").eq("id",pendingMessage).maybeSingle();
+   if(!valid())return;
+   setPendingMessage("");
+   if(error||!data||!groups.some(group=>group.id===data.group_id)){setError("This group message is unavailable.");return}
+   setActive(data.group_id);
+  })();
+  return()=>{alive=false};
+ },[db,uid,active,pendingMessage,groupSnapshot.owner,inbox.ready,groups]);
  useEffect(()=>{if(!uid||!query.trim()){setResults([]);return}let valid=true;const timer=setTimeout(async()=>{const q=query.trim().replace(/[%_,]/g,"");if(q.length<2)return;const {data}=await db.from("profiles").select("id,display_name,username,hide_1muslim_id").or(`display_name.ilike.%${q}%,username.ilike.%${q}%`).neq("id",uid).limit(12);if(valid)setResults((data||[]).filter(p=>!picked.some(x=>x.id===p.id)&&(!p.hide_1muslim_id||p.display_name?.toLowerCase().includes(q.toLowerCase()))))},250);return()=>{valid=false;clearTimeout(timer)}},[db,uid,query,picked]);
  const loadRoom=useCallback(async(id:string)=>{
   const scope=accessRef.current;if(!scope.uid||scope.active!==id||!scope.roomAllowed)return;

@@ -25,3 +25,18 @@ test('group routes and cached messages are owner- and recovery-scoped',()=>{
  assert.ok(group.includes('p_kind:"group",p_thread:id,p_action:"mark_read"'));
  assert.ok(group.includes('!messages.some(m=>m.attachment_url===path)'));
 });
+
+test('group message notification links use message IDs and membership-scoped resolution',()=>{
+ const helper=readFileSync(new URL('../app/lib/messenger-notification-link.ts',import.meta.url),'utf8');
+ assert.ok(helper.includes('entityType === "dm_group_message" && isMessengerMessageId(entityId)'));
+ assert.ok(helper.includes('"/messages/groups?message="'));
+ for(const path of ['../app/notifications/page.tsx','../app/components/NotificationToaster.tsx','../app/components/ProfileNotificationsGallery.tsx']){
+  const consumer=readFileSync(new URL(path,import.meta.url),'utf8');
+  assert.ok(consumer.includes('groupMessageNotificationHref(n.entity_type,n.entity_id)'));
+ }
+ const group=readFileSync(new URL('../app/messages/groups/page.tsx',import.meta.url),'utf8');
+ assert.ok(group.includes('db.from("dm_group_messages").select("group_id").eq("id",pendingMessage).maybeSingle()'));
+ assert.ok(group.includes('groupSnapshot.owner!==uid||INBOX_STATE_ENABLED&&!inbox.ready'));
+ assert.ok(group.includes('!groups.some(group=>group.id===data.group_id)'));
+ assert.ok(group.includes('alive&&ownerRef.current===viewer&&!activeRoom.current'));
+});

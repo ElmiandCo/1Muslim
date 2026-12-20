@@ -71,7 +71,7 @@ async function context(browser,options,user){
 }
 for(const [engine,options,label] of [[chromium,{viewport:{width:1100,height:800}},'desktop'],[webkit,devices['iPhone 13'],'webkit-mobile']]){
  const a=await user('QA Alice '+label),b=await user('QA Bob '+label),c=await user('QA Outsider '+label);
- const thread=randomUUID(),group=randomUUID(),groupName='QA Group '+label;
+ const thread=randomUUID(),group=randomUUID(),groupMessage=randomUUID(),groupName='QA Group '+label;
  const old=new Date(Date.now()-3600000).toISOString(),joined=new Date(Date.now()-7200000).toISOString();
  const directBody='QA direct history '+label,groupBody='QA group history '+label;
  await insert('profiles',[a,b,c].map(x=>({id:x.id,display_name:x.label,username:'qa_'+x.id.slice(0,8),avatar_url:x.id===b.id?savedPhoto:null})));
@@ -80,7 +80,7 @@ for(const [engine,options,label] of [[chromium,{viewport:{width:1100,height:800}
  await insert('dm_messages',{id:randomUUID(),conversation_id:thread,sender_id:b.id,created_at:old,body:directBody});
  await insert('dm_groups',{id:group,group_name:groupName,created_by:b.id,group_description:'QA private group'});
  await insert('dm_group_members',[a,b].map(x=>({group_id:group,user_id:x.id,joined_at:joined,role:x.id===b.id?'owner':'member'})));
- await insert('dm_group_messages',{id:randomUUID(),group_id:group,sender_id:b.id,created_at:old,body:groupBody});
+ await insert('dm_group_messages',{id:groupMessage,group_id:group,sender_id:b.id,created_at:old,body:groupBody});
  assert.deepEqual(await request('/rest/v1/dm_participants?conversation_id=eq.'+thread,c.session.access_token),[]);
  assert.deepEqual(await request('/rest/v1/dm_groups?id=eq.'+group,c.session.access_token),[]);
  const browser=await engine.launch();
@@ -159,13 +159,30 @@ for(const [engine,options,label] of [[chromium,{viewport:{width:1100,height:800}
   await show(row(page,groupName));await action(page,groupName,'Delete');await hide(row(page,groupName));
   await filters(page).getByRole('button',{name:'Deleted',exact:true}).click();
   await show(recovery(page,groupName));
+  // A notification deep link cannot bypass an active recovery barrier.
+  const recoveringLink=await ac.newPage();
+  await recoveringLink.goto(site+'/messages/groups?message='+groupMessage,{waitUntil:'domcontentloaded'});
+  await show(recoveringLink.getByRole('alert').filter({hasText:'This group message is unavailable.'}));
+  assert.equal(await recoveringLink.getByText(groupBody,{exact:true}).count(),0);
+  await recoveringLink.close();
   await recovery(page,groupName).getByRole('button',{name:'Delete forever',exact:true}).click();await hide(recovery(page,groupName));
   current=(await state(a)).find(x=>x.thread_kind==='group'&&x.thread_id===group);
   assert.ok(current.history_hidden_before);assert.equal(current.recover_until,null);
   assert.deepEqual(await request('/rest/v1/dm_group_messages?group_id=eq.'+group,a.session.access_token),[]);
   assert.equal((await request('/rest/v1/dm_group_messages?group_id=eq.'+group,b.session.access_token)).length,1);
-  await peer.goto(site+'/messages/groups?group='+group,{waitUntil:'domcontentloaded'});
+  // The same message-ID link opens the authorized peer's room, but not
+  // the user who deleted history or a nonmember with a copied URL.
+  const link=site+'/messages/groups?message='+groupMessage;
+  await peer.goto(link,{waitUntil:'domcontentloaded'});
   await show(peer.getByRole('log',{name:'Group messages',exact:true}).getByText(groupBody,{exact:true}));
+  await page.goto(link,{waitUntil:'domcontentloaded'});
+  await show(page.getByRole('alert').filter({hasText:'This group message is unavailable.'}));
+  assert.equal(await page.getByText(groupBody,{exact:true}).count(),0);
+  const cc=await context(browser,options,c),outsider=await cc.newPage();
+  await outsider.goto(link,{waitUntil:'domcontentloaded'});
+  await show(outsider.getByRole('alert').filter({hasText:'This group message is unavailable.'}));
+  assert.equal(await outsider.getByText(groupBody,{exact:true}).count(),0);
+  await cc.close();
   await ac.close();await bc.close();
   console.log('PASS '+label+': real routes, local Auth, filters, portal, pin/mute/unread persistence, direct recovery, group permanent cutoff, peer isolation and decoded circular stored avatars');
  }finally{await browser.close()}
