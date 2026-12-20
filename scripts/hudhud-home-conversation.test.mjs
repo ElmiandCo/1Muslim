@@ -73,3 +73,30 @@ test("duplicate finals, races, canceled requests, bounded history and independen
  assert.equal(a.complete(current,"late"),false);assert.equal(a.review.length,0);
  assert.equal(b.review.length,0);
 });
+
+test("referential photo turns retain bounded conversation context without becoming private chat",()=>{
+ const c=createHomeConversation();
+ const initial="who is dr doom in the new doomsday movie";
+ c.complete(c.begin(initial,false,100),"Doctor Doom is the character. Would you like to see an image?",200);
+ const photo="show me an image of him";
+ assert.equal(c.classify(photo,300).photoReference,true);
+ assert.equal(c.classify(photo,300).chat,false);
+ const turn=c.begin(photo,false,300);
+ assert.equal(turn.subject,initial);
+ assert.equal(turn.history[0].content,initial);
+ assert.equal(turn.message,photo);
+ c.complete(turn,"No verified picture is available yet.",400);
+ const next=c.begin("give me a photo of that actor",false,500);
+ assert.equal(next.subject,initial);
+ assert.equal(next.history.length,4);
+ assert.equal(c.classify("give me a photo of that actor",500).chat,false);
+ c.complete(next,"Which actor do you mean?",600);
+ const change=c.begin("show me photos of Egypt",false,700);
+ assert.equal(change.subject,"show me photos of Egypt");
+ assert.equal(change.history.length,0);
+ c.complete(change,"Egypt is in Africa.",800);
+ assert.equal(c.begin("show me an image of it",false,1800000).subject,"");
+ c.reset();
+ assert.equal(c.begin(photo,false,900).subject,"");
+ assert.equal(createHomeConversation().begin(photo,false,900).history.length,0);
+});
