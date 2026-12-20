@@ -1,6 +1,6 @@
 import type {HudHudTrackEntry} from "../lib/hudhud-independent-presentation-tracks";
 import type {CreditPhoto} from "../lib/hudhud-slide-entry";
-import {readHudHudNarrationBody} from "./hudhud-export-audio-body";
+import {readHudHudNarrationBody} from "./hudhud-export-audio-body.ts";
 
 type Photo=CreditPhoto&{thumbnailUrl?:string};
 type Scene={narration:string};
