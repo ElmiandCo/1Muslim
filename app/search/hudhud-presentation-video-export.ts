@@ -6,6 +6,15 @@ type Scene={narration:string};
 type Visual={title:string;src?:string;credit?:string;note?:string;image?:HTMLImageElement};
 type Segment={text:string;visuals:Visual[];audio?:AudioBuffer;duration:number};
 const EXPORT_NARRATION_LEAD_SECONDS=.15;
+// Audio time is the only authority for rendered narration progress. Detect a
+// frozen clock independently of the frame loop; never substitute wall time.
+export function createHudHudExportClock(initialAudioTime:number,initialWallTime:number,stallMs=4000){
+ let lastAudio=initialAudioTime,lastAdvance=initialWallTime;
+ return (audioTime:number,wallTime:number)=>{
+  if(audioTime>lastAudio+.001){lastAudio=audioTime;lastAdvance=wallTime;}
+  return wallTime-lastAdvance>=stallMs;
+ };
+}
 const abortError=()=>new DOMException("Export cancelled","AbortError");
 const check=(signal:AbortSignal)=>{if(signal.aborted)throw abortError()};
 // MediaRecorder.stop() and browser decoding callbacks are not guaranteed to settle.
@@ -281,7 +290,12 @@ export async function exportHudHudVideo(scenes:readonly Scene[],entries:readonly
   }
   const rendered=new Promise<void>((resolve,reject)=>{
    let last=-1,lastDraw=-100,done=false;
-   const finish=(error?:Error)=>{if(done)return;done=true;clearTimeout(timeout);signal.removeEventListener("abort",abort);cancelAnimationFrame(frame);error?reject(error):resolve()};
+   const clockStalled=createHudHudExportClock(context.currentTime,performance.now());
+   const clockGuard=window.setInterval(()=>{
+    if(signal.aborted||document.hidden){finish(abortError());return}
+    if(context.state!=="running"||clockStalled(context.currentTime,performance.now()))finish(Error("Video rendering stopped advancing. Please retry while this page is open."));
+   },500);
+   const finish=(error?:Error)=>{if(done)return;done=true;clearTimeout(timeout);clearInterval(clockGuard);signal.removeEventListener("abort",abort);cancelAnimationFrame(frame);error?reject(error):resolve()};
    stopRender=()=>finish(abortError());
    const abort=()=>finish(abortError());
    const timeout=window.setTimeout(()=>finish(Error("Video encoding timed out.")),(total+8)*1000);
@@ -295,7 +309,7 @@ export async function exportHudHudVideo(scenes:readonly Scene[],entries:readonly
     while(index<segments.length-1&&local>=segments[index].duration){local-=segments[index].duration;index++}
     const segment=segments[index],vi=Math.min(segment.visuals.length-1,Math.floor(local/Math.max(.001,segment.duration)*segment.visuals.length));
     if(now-lastDraw>=30){paint(ctx,segment,segment.visuals[vi],index,segments.length);lastDraw=now}
-    const percent=Math.min(99,Math.floor(elapsed/total*20)*5);
+    const percent=Math.min(99,Math.floor(elapsed/total*100));
     if(percent!==last){last=percent;report("Rendering "+percent+"%"+(omitted?" · "+omitted+" media substitutions":""))}
     frame=requestAnimationFrame(tick);
    };frame=requestAnimationFrame(tick);
