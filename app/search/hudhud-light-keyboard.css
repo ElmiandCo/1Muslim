@@ -80,3 +80,21 @@
   .hhLightKeyRow>button.hhLightKeyAction{font-size:12px}
  }
 }
+
+/* V2: bottom dock only; keep the live audio meter mounted and microphone unchanged. */
+.hhPanes .hhLightModeToggle{position:absolute;top:8px;right:58px;z-index:26;display:flex;align-items:center;gap:6px;min-height:36px;padding:6px 12px;border:1px solid #a5b8ca55;border-radius:22px;background:var(--hh-chat-control,#fff);color:var(--hh-chat-ink,#243440);font:600 12px system-ui;cursor:pointer;transition:background .2s,transform .2s}
+.hhLightModeToggle:active{transform:scale(.94)}
+.hhLightModeToggle i{width:7px;height:7px;border-radius:50%;background:#16834b}
+.hhPanes .hhLightKeyboard{inset:46px 16px 66px;transition:opacity 360ms cubic-bezier(.2,.7,.2,1),transform 360ms cubic-bezier(.2,.7,.2,1)}
+.hhLightKeyboard[data-visible=true] .hhLightKeyboardDeck{animation:hhLightBuildV2 960ms cubic-bezier(.16,1,.3,1) both}
+@keyframes hhLightBuildV2{0%{opacity:0;transform:translateY(12px) scale(.97)}32%{opacity:.35}64%{opacity:.75}100%{opacity:1;transform:none}}
+.hhLightKeyboard[data-visible=false] .hhLightSweep{animation:hhLightScan 360ms ease-in reverse both}
+.hhLightKeyRow>button{transition:transform 160ms cubic-bezier(.2,.8,.2,1),background 160ms,box-shadow 160ms}
+.hhLightKeyRow>button:active{transform:scale(.86) translateY(2px);box-shadow:inset 0 2px 8px #527da533}
+.hhPanes>.hvrRoot{transition:opacity 300ms ease}
+.hhPanes:has(.shcRestoredCommandDock .hhLightKeyboard[data-visible=true])>.hvrRoot{opacity:0!important}
+.hhPanes .shcVoiceFloat:has(.hhLightKeyboard[data-visible=true]) .shcBars{opacity:0}
+.hhPanes .shcVoiceFloat:has(.shcSpeechShelf:not([data-mode=hidden]))>.hhLightModeToggle,
+.hhPanes .shcVoiceFloat[data-inline-compose=true]>.hhLightModeToggle,
+.hhPanes[data-focus-pane=top] .hhLightModeToggle{display:none!important}
+@media(prefers-reduced-motion:reduce){.hhPanes .hhLightModeToggle,.hhPanes .hhLightKeyboard,.hhPanes>.hvrRoot,.hhLightKeyRow>button{transition:none!important}.hhLightKeyboard[data-visible=true] .hhLightKeyboardDeck{animation:none!important}}
