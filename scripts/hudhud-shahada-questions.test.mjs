@@ -33,3 +33,30 @@ test("on-demand guidance is accessible and iPhone keyboard-safe",()=>{
  assert.match(css,/@media\(forced-colors:active\)/);
  assert.match(css, /@media\(prefers-reduced-motion:reduce\)/);
 });
+
+import {createShahadaCaptureAttempts} from "../app/lib/shahada-capture-attempts.ts";
+test("a cancelled microphone request cannot own a second attempt or save a stale clip",()=>{
+ const a=createShahadaCaptureAttempts();const first=a.begin();
+ assert.notEqual(first,null);assert.equal(a.begin(),null);
+ a.cancel();const second=a.begin();assert.notEqual(first,second);
+ assert.equal(a.owns(first),false);assert.equal(a.accept(first),false);
+ assert.equal(a.owns(second),true);assert.equal(a.accept(second),true);
+ assert.equal(a.begin(),null);assert.equal(a.consume(first),false);
+ assert.equal(a.consume(second),true);assert.equal(a.consume(second),false);
+ assert.notEqual(a.begin(),null);
+});
+test("accepted but cancelled recordings cannot save after a later restart",()=>{
+ const a=createShahadaCaptureAttempts();const first=a.begin();assert.equal(a.accept(first),true);
+ a.cancel();const second=a.begin();assert.equal(a.consume(first),false);
+ assert.equal(a.accept(second),true);assert.equal(a.consume(second),true);
+});
+test("canonical recorder uses actual attempt guards, explicit mic gesture and restart",()=>{
+ const source=readFileSync(new URL("../app/components/HudHudShahadaV2.tsx",import.meta.url),"utf8");
+ assert.match(source,/attempts\.current\.owns\(token\)/);
+ assert.match(source,/attempts\.current\.consume\(token\)/);
+ assert.match(source,/recognizer\.onresult=null;recognizer\.onerror=null;recognizer\.onend=null/);
+ assert.match(source,/Restart mic/);
+ assert.match(source,/Cancel microphone request/);
+ assert.match(source,/document\.addEventListener\("visibilitychange",visibility\)/);
+ assert.doesNotMatch(source,/voiceRef\.current/);
+});
