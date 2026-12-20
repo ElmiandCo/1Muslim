@@ -125,8 +125,8 @@ const serperJs=ts.transpileModule(serperTs,{compilerOptions:{
 }}).outputText;
 const serperModule={exports:{}};
 new Function("require","module","exports",serperJs)(name=>{
- if(name==="./one-muslim-commons-images")return {isPublicCommonsImageQuery:q=>typeof q==="string"&&q.trim().length>=2&&q.length<=120};
- if(name==="./search-api-quota")return {claimSerperImageUnit:async()=>false};
+ if(name==="./one-muslim-commons-images.ts")return {isPublicCommonsImageQuery:q=>typeof q==="string"&&q.trim().length>=2&&q.length<=120};
+ if(name==="./search-api-quota.ts")return {claimSerperImageUnit:async()=>false};
  throw Error(name);
 },serperModule,serperModule.exports);
 const serper=serperModule.exports;
@@ -137,12 +137,14 @@ test("Serper only sends bounded public subjects; no private or conversational te
  for(const q of ["my account","what is my password","medical records","Jane@example.com","123456","https://example.org","Tell me about Saturn","no images","private photos","your address"])assert.equal(serper.serperSubjectAllowed(q),false,q);
 });
 test("Serper maps real publisher links; arbitrary origin images use Google thumbnail, never invented license",()=>{
- const [photo]=serper.parseSerperPhotos({images:[validSerper,validSerper,
+ const parsed=serper.parseSerperPhotos({images:[validSerper,validSerper,
   {...validSerper,link:"https://127.0.0.1/private"},
   {...validSerper,link:"https://a.local/pic"},
   {...validSerper,thumbnailUrl:"https://encrypted-tbn0.gstatic.com.evil.org/images?q=tbn:ANd9GcExample1234567890"},
   {...validSerper,thumbnailUrl:"https://encrypted-tbn0.gstatic.com/other?q=tbn:ANd9GcExample1234567890"},
   {...validSerper,thumbnailUrl:"https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcExample1234567890&token=private"}]});
+ assert.equal(parsed.length,1);
+ const [photo]=parsed;
  assert.equal(serper.parseSerperPhotos({images:[validSerper,validSerper]}).length,1);
  assert.equal(photo.imageUrl,new URL(googleThumb).href);
  assert.equal(photo.thumbnailUrl,photo.imageUrl);

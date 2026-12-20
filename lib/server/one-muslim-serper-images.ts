@@ -1,6 +1,6 @@
 import type {ImageSearchResult} from "./one-muslim-image-search";
-import {isPublicCommonsImageQuery} from "./one-muslim-commons-images";
-import {claimSerperImageUnit} from "./search-api-quota";
+import {isPublicCommonsImageQuery} from "./one-muslim-commons-images.ts";
+import {claimSerperImageUnit} from "./search-api-quota.ts";
 
 /** Google Images discovery via Serper, not a Google license or direct Google API.
  * Never send account data, transcripts, or arbitrary remote image fetches.
