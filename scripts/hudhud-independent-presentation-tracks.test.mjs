@@ -423,3 +423,6 @@ test("cumulative clipping ancestors cannot publish a fully concealed decoded pho
  ];
  for(const [name,node,expected] of cases)assert.equal(visible(node),expected,name);
 });
+
+// Include the export-clock regression in the existing prebuild suite.
+import "./hudhud-export-clock.test.mjs";
