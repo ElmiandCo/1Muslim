@@ -74,3 +74,21 @@ test('revocation during post-authorization snapshot stops transport',async()=>{
  assert.equal((await submitAtlasPilotShot(f.deps,event,{},policy)).kind,'recorded-uncertain');
  assert.ok(!f.calls.includes('submit'));assert.equal(f.state.shots[0].attempt.phase,'unknown');assert.equal(f.state.committedCents,70);
 });
+
+test('first paid shot requires funds for both originals; later shots check only outstanding exposure',async()=>{
+ const f=fixture(),minimums=[];
+ f.deps.probe=async cents=>{minimums.push(cents);return {kind:cents>100?'insufficient-balance':'authenticated'}};
+ assert.deepEqual(await submitAtlasPilotShot(f.deps,event,{},policy),{kind:'blocked'});
+ assert.deepEqual(minimums,[150]);assert.equal(f.state.revision,0);assert.equal(f.entries.size,0);assert.ok(!f.calls.includes('submit'));
+ f.deps.probe=async cents=>{minimums.push(cents);return {kind:'authenticated'}};
+ assert.equal((await submitAtlasPilotShot(f.deps,event,{},policy)).kind,'recorded');
+ const next={...event,shot:1,attemptId:'b',expectedRevision:f.state.revision};
+ f.deps.submit=async()=>({kind:'accepted',operation:'pred2'});
+ assert.equal((await submitAtlasPilotShot(f.deps,next,{},policy)).kind,'recorded');
+ const completed=advancePilotJob(f.state,{kind:'stored',ownerId:'o',expectedRevision:f.state.revision,shot:1,attemptId:'b',operation:'pred2',assetId:'second',sha256:'b'.repeat(64)});
+ assert.equal(completed.ok,true);
+ assert.equal(await f.deps.store.compareAndSwap('j','o',f.state.revision,completed.job),true);
+ f.deps.submit=async()=>({kind:'accepted',operation:'pred3'});
+ assert.equal((await submitAtlasPilotShot(f.deps,{...next,attemptId:'c',expectedRevision:f.state.revision},{},policy)).kind,'recorded');
+ assert.deepEqual(minimums,[150,150,80,80]);assert.equal(f.state.committedCents,230);
+});
