@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {ENTRY_TOPICS,ENTRY_ORBIT_TOPICS,ENTRY_ORBIT_STEP,entrySpinStep,entryOrbitDelta,entryOrbitPoint,ENTRY_KAABA_WALLPAPER} from "../app/lib/hudhud-entry-launch.ts";
 import {SHOP_HOME_CATEGORIES,SHOP_HOME_FEATURED} from "../app/lib/hudhud-shop-home.ts";
+import {AMAZON_COLLECTIONS,AMAZON_ASSOCIATE_TAG,AMAZON_AFFILIATE_DISCLOSURE,amazonCollectionUrl} from "../app/lib/one-shop-amazon.ts";
 import {hudHudShoppingIntent} from "../app/lib/hudhud-shopping-intent.ts";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 test("spin is continuous in both directions, wraps around and prefers the real Kaaba stop",()=>{
@@ -42,4 +43,31 @@ test("shop landing has all supported categories and bounded verified mixed resul
  assert.ok(home.includes("initialProductUrl={selection.productUrl}"));
  assert.ok(stack.includes("entryShop?<HudHudShopHome"));
  assert.ok(!stack.includes('onIdlePhotoQuery("Shop for prayer mats")'));
+});
+
+test("Amazon collections are bounded editorial links with the approved tracking ID",()=>{
+ assert.equal(AMAZON_ASSOCIATE_TAG,"1muslimshop-20");
+ assert.equal(AMAZON_AFFILIATE_DISCLOSURE,"As an Amazon Associate I earn from qualifying purchases.");
+ assert.equal(AMAZON_COLLECTIONS.length,13);
+ assert.equal(new Set(AMAZON_COLLECTIONS.map(x=>x.id)).size,AMAZON_COLLECTIONS.length);
+ for(const item of AMAZON_COLLECTIONS){
+  const url=new URL(amazonCollectionUrl(item.id));
+  assert.equal(url.origin,"https://www.amazon.com");
+  assert.equal(url.pathname,"/s");
+  assert.equal(url.searchParams.get("tag"),AMAZON_ASSOCIATE_TAG);
+  assert.equal(url.searchParams.get("k"),item.query);
+  assert.deepEqual([...url.searchParams.keys()].sort(),["k","tag"]);
+  assert.ok(item.tip.length>20);
+  assert.ok(!("price" in item)&&!("imageUrl" in item)&&!("availability" in item));
+ }
+ assert.equal(amazonCollectionUrl("https://example.com/?tag=wrong"),null);
+ assert.equal(amazonCollectionUrl("private user query"),null);
+ const home=read("app/search/HudHudShopHome.tsx");
+ assert.ok(home.includes("AMAZON_AFFILIATE_DISCLOSURE"));
+ assert.ok(home.includes('rel="sponsored noopener"'));
+ assert.ok(home.includes("Paid link"));
+ assert.ok(home.includes("not individually reviewed listings"));
+ assert.ok(home.includes("<AmazonCollections filter={filter}"));
+ assert.ok(home.includes("useHudHudShopResults"));
+ assert.ok(!home.includes("Checking stores…"));
 });
