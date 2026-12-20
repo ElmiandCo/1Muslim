@@ -1279,7 +1279,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   if(request?.mode!=="chat")line=homeReply(request?.query||prior,clarification?{...line,content:clarification}:line);
   answer=line.content;
   if(request?.turn)conversation.complete(request.turn,answer,Date.now(),line);
-  if(request?.mode!=="chat")pendingAssistantOffer.current=request?.turn?.photoReference&&!homePhotoRequest(request.turn)?null:hudHudOfferedFollowup(prior,answer,hudHudImageSubject(prior,answer)||"");
+  if(request?.mode!=="chat"){
+   if(request?.turn?.photoReference&&!homePhotoRequest(request.turn))pendingAssistantOffer.current=null;
+   else pendingAssistantOffer.current=hudHudOfferedFollowup(prior,answer,hudHudImageSubject(prior,answer)||"");
+  }
   setClosingIllustration(null);setCardReply(line);
   setGalleryReplyImages(hudHudProphetVisual(request?.query||"",answer)?[]:Array.isArray(line.images)?line.images:[]);
   // A single TTS/storyboard controls both the image and spoken words.

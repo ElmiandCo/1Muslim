@@ -91,7 +91,7 @@ export function resolveHomeContextPhoto(raw:string,anchor:ContextPhotoAnchor|nul
  if(!anchor||!Number.isFinite(now)||now<anchor.at||now-anchor.at>ttlMs)return clarify();
  const c=anchor.candidate;
  if(anchor.mixedScreen&&type!=="character"){
-  if(type==="actor"||type==="actress")return clarify("Which actor do you mean? I don't have a verified cast name yet.");
+  if(type==="actor"||type==="actress")return clarify("Which actor do you mean?");
   if(type==="movie"||type==="film")return clarify("Which movie title do you mean?");
   return clarify("Do you mean the fictional character, the actor portraying them, or the movie?");
  }
