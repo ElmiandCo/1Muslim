@@ -1,7 +1,9 @@
 "use client";
-import {useEffect,useLayoutEffect,useRef,useSyncExternalStore,type RefObject} from "react";
+import {useEffect,useLayoutEffect,useRef,useState,useSyncExternalStore,type RefObject} from "react";
 import {createNasaPresentation,isNasaPresentationTopic,nasaCommand,NASA_REMINDER,NASA_SOLAR_SYSTEM_URL,NASA_EXIT_MS,registerNasaQuestionContext,NASA_NAVIGATION_GUIDE} from "../lib/hudhud-nasa";
 import type {HudHudClipTransport} from "../components/HudHudClipPlayer";
+import {isSpaceIntroQuestion} from "../lib/hudhud-space-intro";
+import HudHudSpaceIntro from "./HudHudSpaceIntro";
 import "./hudhud-nasa.css";
 
 type Options={
@@ -57,16 +59,27 @@ export function useHudHudNasa(options:Options){
  const seen=useRef("");
  const focus=useRef<HTMLElement|null>(null);
  const button=useRef<HTMLButtonElement>(null);
- const open=state.phase!=="off";
+ const [intro,setIntro]=useState<{session:string;question:string}|null>(null);
+ const introOwner=useRef<typeof intro>(null);
+ const open=state.phase!=="off"||!!intro;
+ function finishIntro(showMap:boolean,expand=false){
+  const active=introOwner.current;if(!active)return;
+  introOwner.current=null;setIntro(null);
+  const o=latest.current;
+  if(!showMap||!o.enabled||o.preparing||o.session!==active.session||o.question!==active.question)return;
+  model.begin(!reduced()&&!limited()||expand);
+  if(expand)model.expand();
+ }
  const questionOwner=useRef({});
  useLayoutEffect(()=>{if(!options.enabled||!state.expanded||state.phase==="closing")return;return registerNasaQuestionContext(questionOwner.current)},[options.enabled,state.expanded,state.phase]);
  useLayoutEffect(()=>{
-  model.reset();seen.current="";focus.current=null;
-  return()=>{model.reset()};
+  model.reset();seen.current="";focus.current=null;introOwner.current=null;setIntro(null);
+  return()=>{model.reset();introOwner.current=null};
  },[model,options.session]);
  useLayoutEffect(()=>{
   if(!options.enabled){model.reset();focus.current=null}
- },[model,options.enabled]);
+  if(!options.enabled||options.preparing||introOwner.current&&introOwner.current.question!==options.question){introOwner.current=null;setIntro(null)}
+ },[model,options.enabled,options.preparing,options.question]);
  useEffect(()=>{
   const sync=()=>model.suspend(document.hidden||(!latest.current.player&&latest.current.paused));
   sync();document.addEventListener("visibilitychange",sync);
@@ -74,13 +87,16 @@ export function useHudHudNasa(options:Options){
  },[model,options.paused,options.player]);
  useEffect(()=>{
   if(!options.enabled||options.preparing||!options.answered||open||seen.current===options.session||document.hidden)return;
-  if(!isNasaPresentationTopic(options.question)&&!isNasaPresentationTopic(options.narration))return;
+  const curated=isSpaceIntroQuestion(options.question);
+  if(!curated&&!isNasaPresentationTopic(options.question)&&!isNasaPresentationTopic(options.narration))return;
   seen.current=options.session;
-  model.begin(!reduced()&&!limited());
+  if(curated&&!reduced()&&!limited()){
+   const active={session:options.session,question:options.question};introOwner.current=active;setIntro(active);
+  }else model.begin(!reduced()&&!limited());
  },[model,options.enabled,options.preparing,options.answered,options.session,options.question,options.narration,open]);
  useEffect(()=>{
   if(!open)return;
-  const escape=(event:KeyboardEvent)=>{if(event.key==="Escape"){event.preventDefault();model.close()}};
+  const escape=(event:KeyboardEvent)=>{if(event.key==="Escape"){event.preventDefault();if(introOwner.current)finishIntro(false);else model.close()}};
   window.addEventListener("keydown",escape);
   return()=>window.removeEventListener("keydown",escape);
  },[model,open]);
@@ -96,6 +112,7 @@ export function useHudHudNasa(options:Options){
   if(!options.enabled)return false;
   const action=nasaCommand(text);
   if(!action)return false;
+  if(introOwner.current){finishIntro(action!=="continue",action!=="continue");return true}
   if(action==="continue"){
    if(!open)return false;
    model.close();return true;
@@ -109,7 +126,8 @@ export function useHudHudNasa(options:Options){
   if(action==="expand"||action==="open")model.expand();
   return true;
  }
- const layer=!options.enabled||!open?null:
+ const layer=!options.enabled||!open?null:state.phase==="off"&&intro?
+  <HudHudSpaceIntro key={intro.session} paused={options.paused} onFinish={()=>finishIntro(true)} onSkip={()=>finishIntro(true)} onClose={()=>finishIntro(false)}/>:
   <section className="hhNasa" aria-label="NASA space map" data-no-page-swipe="" data-state={state.phase}
    data-expanded={state.expanded} inert={state.phase==="closing"||undefined}
    onPointerDown={event=>event.stopPropagation()} onClick={event=>event.stopPropagation()}>
