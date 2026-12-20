@@ -174,3 +174,30 @@ test("community images use the published caption and known photo source, never p
  assert.ok(stack.includes("const showTextSlide=Boolean(!localIdentity&&!explicitPhotoTurn"));
  assert.ok(stack.includes("No matching picture yet"));
 });
+
+
+// The mounted guest/member explicit-photo path shares this bounded render gate.
+// Candidate metadata or a stale publication cannot trigger spoken success.
+test("Home photo acknowledgment requires current live proof and expires even with stuck pending work",async()=>{
+ const {setHudHudVisibleScene,trackHomePhotoWork,waitForHomePhoto}=await import("../app/lib/hudhud-live-screen-context.ts");
+ const previous=globalThis.document,turn={},obsolete={};
+ const scene={imageUrl:"https://example.org/photo.jpg",pageUrl:"https://example.org/source",title:"A sourced scene",source:"Fixture"};
+ const stop=trackHomePhotoWork(turn,()=>true);
+ try{
+  globalThis.document={hidden:false};
+  setHudHudVisibleScene("test-render",scene,obsolete,()=>true);
+  assert.equal(await waitForHomePhoto(turn,()=>true,0,20),"failed");
+  setHudHudVisibleScene("test-render",scene,turn);
+  assert.equal(await waitForHomePhoto(turn,()=>true,0,20),"failed");
+  let painted=false;
+  setHudHudVisibleScene("test-render",scene,turn,()=>painted);
+  assert.equal(await waitForHomePhoto(turn,()=>true,0,20),"failed");
+  painted=true;
+  assert.equal(await waitForHomePhoto(turn,()=>true,0,100),"visible");
+  painted=false;
+  assert.equal(await waitForHomePhoto(turn,()=>true,0,20),"failed");
+  assert.equal(await waitForHomePhoto(turn,()=>false,0,100),"cancelled");
+  globalThis.document.hidden=true;
+  assert.equal(await waitForHomePhoto(turn,()=>true,0,100),"cancelled");
+ }finally{stop();setHudHudVisibleScene("test-render",null);if(previous===undefined)delete globalThis.document;else globalThis.document=previous;}
+});

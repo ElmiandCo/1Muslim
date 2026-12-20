@@ -85,7 +85,7 @@ test("Home Lab • slow lookups and downloads survive the display grace period u
   globalThis.document={hidden:false};
   const delayed=waitForHomePhoto(turn,()=>current,0);
   assert.equal(await waitForHomePhoto({},()=>true,0),"failed");
-  setHudHudVisibleScene("slow",scene,turn);
+  setHudHudVisibleScene("slow",scene,turn,()=>true);
   assert.equal(await delayed,"visible");
   setHudHudVisibleScene("slow",null);
   const exhausted=waitForHomePhoto(turn,()=>current,0);
