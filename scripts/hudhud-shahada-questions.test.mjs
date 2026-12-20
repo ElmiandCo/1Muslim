@@ -60,3 +60,21 @@ test("canonical recorder uses actual attempt guards, explicit mic gesture and re
  assert.match(source,/document\.addEventListener\("visibilitychange",visibility\)/);
  assert.doesNotMatch(source,/voiceRef\.current/);
 });
+
+test("accepted capture timeout releases only its token, permitting a fresh attempt",()=>{
+ const a=createShahadaCaptureAttempts();const first=a.begin();
+ assert.equal(a.accept(first),true);assert.equal(a.consume(first),true);
+ const next=a.begin();assert.notEqual(next,first);assert.equal(a.consume(first),false);
+ assert.equal(a.owns(next),true);assert.equal(a.accept(next),true);assert.equal(a.consume(next),true);
+});
+test("browser capture failures have a bounded recovery and never start unsupported capture",()=>{
+ const source=readFileSync(new URL("../app/components/HudHudShahadaV2.tsx",import.meta.url),"utf8");
+ assert.match(source,/setTimeout\(failAccepted,3000\)/);
+ assert.match(source,/if\(!attempts.current.consume\(s.token\)\)return/);
+ assert.match(source,/recorder.onerror=failCapture/);
+ assert.match(source,/else if\(attempts.current.owns\(token\)\)\{\s*failCapture\(\)/);
+ assert.match(source,/typeof MediaRecorder==="undefined"\|\|!Voice/);
+ assert.match(source,/try\{recognizer.start\(\)\}catch\{failCapture\(\);return\}/);
+ assert.match(source,/state!=="checking"&&state!=="help"/);
+ assert.match(source,/if\(value\)\{heardSpeech=true;setTranscript\(value\)\}/);
+});
