@@ -245,7 +245,7 @@ test("quick reactions mount in the existing upper canvas without a slide player 
  const stack=read("app/search/SearchHudHudCardStack.tsx"),view=read("app/search/HudHudQuickReaction.tsx"),css=read("app/search/hudhud-quick-reaction.css");
  assert.ok(stack.includes("quickReaction?<HudHudQuickReaction"));
  assert.ok(stack.includes('line?.homeVisual!=="unavailable"&&!quickReaction'));
- assert.ok(stack.includes("hudHudConversationNeedsNoWebPhotos(question)||localIdentity||quickReaction;"));
+ assert.ok(stack.includes("const noWebPhotos=salahRequest||salahGuide||quickReaction||"));
  assert.ok(stack.includes("hasReply&&!quickReaction?"));
  assert.ok(stack.includes("onDismiss={()=>{onStopForReset?.();if(!speakerOn)togglePhotoSpeaker();togglePanelMicrophone(true)}}"));
  assert.ok(view.includes("hudHudQuickReactionIndex(beats,spokenChar)"));
