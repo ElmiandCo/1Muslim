@@ -1,0 +1,47 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+
+test("the lower reel is scoped to the existing approved visual track",()=>{
+ const director=read("app/components/HudHudLayeredPresentation.tsx");
+ const stack=read("app/search/SearchHudHudCardStack.tsx");
+ const tracks=read("app/search/HudHudPresentationTracks.tsx");
+ assert.match(director,/onNarrationPhotos\?\.\(narrationPhotos\)/);
+ assert.match(director,/entry\.kind!=="photo"/);
+ assert.match(director,/independentTrack\?independentEntries/);
+ assert.match(stack,/narrationReel\?\.session===presentationSession/);
+ assert.match(tracks,/<HudHudNarrationBackdrop photos=\{backdropPhotos\}/);
+});
+test("the backdrop has a four second fade cycle, source credits and visibility cleanup",()=>{
+ const reel=read("app/search/HudHudNarrationBackdrop.tsx");
+ const css=read("app/search/hudhud-presentation-tracks.css");
+ assert.match(reel,/CYCLE_MS=4000/);
+ assert.match(reel,/sceneIndex>cursor\.current/);
+ assert.match(reel,/needsVisibleCredit\(photo\)/);
+ assert.match(reel,/<UnsplashPhotoCredit photo=\{photo\}/);
+ assert.match(reel,/document\.addEventListener\("visibilitychange",start\)/);
+ assert.match(reel,/document\.removeEventListener\("visibilitychange",start\)/);
+ assert.match(css,/25%,75%\{opacity:\.25\}/);
+ assert.match(css,/\.hhNarrationText\{text-align:center\}/);
+ assert.match(css,/prefers-reduced-motion:reduce/);
+});
+test("exit moves with the control cluster and explicit Play can restore sound",()=>{
+ const control=read("app/search/HudHudMediaControls.tsx");
+ const dual=read("app/search/HudHudDualMedia.tsx");
+ const pane=read("app/search/HudHudPaneControls.tsx");
+ const css=read("app/search/hudhud-presentation-tracks.css");
+ assert.match(control,/\.\.\.corner\.handle/);
+ assert.match(control,/aria-label="Exit presentation" onClick=\{onExit\}/);
+ assert.match(control,/\(canPlay&&!playing\)/);
+ assert.match(pane,/aria-label="Exit presentation"/);
+ assert.match(dual,/props\.speakerOn===false\)playFrom\?\.\(index,false\)/);
+ assert.match(css,/\.hhUnifiedCorner\[data-persistent=true\]\{opacity:1!important;pointer-events:auto!important\}/);
+ assert.match(css,/mix-blend-mode:difference/);
+});
+test("audio interruption uses the existing player, without overriding mute or browser permissions on app return",()=>{
+ const player=read("app/lib/hudhud-ai-voice-player.ts");
+ const guest=read("app/search/SearchGuestHudHudHome.tsx");
+ assert.match(player,/ctx\.state!=="running"&&ctx\.state!=="closed"/);
+ assert.match(guest,/if\(document\.hidden&&lastLine\.current\)stopOnHide\.current\(\)/);
+});
