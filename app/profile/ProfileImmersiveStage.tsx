@@ -85,7 +85,7 @@ export default function ProfileImmersiveStage({request,prepareVoice,onReply,onEr
     return;
    }
    const isPersonalChat=request.mode==="chat";
-   const isPhoto=/\b(photo|photos|picture|pictures|image|images)\b/i.test(q);
+   const isPhoto=request.turn?.photoReference===true||/\b(photo|photos|picture|pictures|image|images)\b/i.test(q);
    // The web provider remains independent. No first-party or religious-domain boost.
    const webPromise=isPersonalChat||isPhoto?Promise.resolve(undefined):getHudHudTopWebResult(q,controller.signal).catch(()=>undefined);
    let ai:HudHudPayload|null=null,aiError="";

@@ -1,6 +1,6 @@
 "use client";
 import {parseParallelResearch} from "../lib/hudhud-parallel-research.mjs";
-import {createHomeConversation} from "../lib/hudhud-home-conversation";
+import {createHomeConversation,homePhotoRequest} from "../lib/hudhud-home-conversation";
 import {useHudHudQuotaRefresh} from "../lib/use-hudhud-quota-refresh";
 import {hudHudShoppingIntent} from "../lib/hudhud-shopping-intent";
 import type {HudHudShopVoice} from "../lib/hudhud-shop-presentation";
@@ -189,7 +189,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const [homeWebResults,setHomeWebResults]=useState<MemberWebSearchResults|null>(null);
  useEffect(()=>{
   const query=request?.query?.trim()||"";
-  if(!query||request?.mode==="chat"){setHomeWebResults(null);return}
+  if(!query||request?.mode==="chat"||request?.turn?.photoReference){setHomeWebResults(null);return}
   let active=true;
   setHomeWebResults(null);
   const promise=getPrefetchedMemberResults(query)||prefetchMemberResults(query);
@@ -197,7 +197,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    if(active&&result?.query.toLocaleLowerCase()===query.toLocaleLowerCase())setHomeWebResults(result);
   }).catch(()=>{});
   return()=>{active=false};
- },[request?.query,request?.mode]);
+ },[request?.query,request?.mode,request?.turn?.photoReference]);
  const [imageStudioPrompt,setImageStudioPrompt]=useState<string|null>(null);
  const [createdImage,setCreatedImage]=useState<HudHudCreatedImage|null>(null);
  const [storiesSelection,setStoriesSelection]=useState<StoriesHomeSelection|null>(null);
@@ -1045,7 +1045,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    else if(voiceOnRef.current)say(shown.answer);
    return;
   }
-  if(hudHudVoiceSettledPlan(question).kind==="chat")mode="chat";
+  // Safe, explicit photo follow-ups are visual even when the generic speech
+  // planner classified their pronoun as conversational chat.
+  if(conversation.classify(question).photoResolution)mode=mode==="search"?"search":"hudhud";
+  else if(hudHudVoiceSettledPlan(question).kind==="chat")mode="chat";
   const revising=hudHudRevisionIntent(question)&&Boolean(cardReply);
   setRevisionPending(revising);
   stopAudio();
@@ -1067,7 +1070,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    setRequest({query:question,mode:"profile-avatar",token:++requestSequence.current});
    return;
   }
-  const shortQuery=displayTopic.trim().slice(0,90)||question;
+  const turn=conversation.begin(question,mode==="chat");
+  const resolvedPhoto=homePhotoRequest(turn);
+  const shortQuery=resolvedPhoto||(turn.photoReference?question:displayTopic.trim().slice(0,90)||question);
   const cue=displayTopic&&mode==="hudhud"&&voiceOnRef.current&&!soundIntroGate.current?
    timing.cue(actAcknowledgment(actTopic(question))):"";
   if(cue&&!userSpeaking.current&&!document.hidden){
@@ -1075,9 +1080,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    voicePlayer.current??=createHudHudAiVoicePlayer({allowNativeFallback:true});
    void voicePlayer.current.play(cue,undefined,{onOutput:timing.output("ack")});
   }
-  const turn=conversation.begin(question,mode==="chat");
-  if(mode!=="chat")void prefetchMemberResults(shortQuery);
-  setRequest({query:shortQuery,voiceContext:displayTopic?question:undefined,
+  if(mode!=="chat"&&!turn.photoReference)void prefetchMemberResults(shortQuery);
+  setRequest({query:shortQuery,voiceContext:resolvedPhoto||(displayTopic&&!turn.photoReference?question:undefined),
    mode,turn,token:++requestSequence.current});
  };
  /** Pause/resume the real audio engine at its current sample or media time;
@@ -1273,10 +1277,14 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   setRevisionPending(false);setThinking(false);setPresentationQuestion(request?.query||"");
   // Only the last completed answer can offer an action, and it expires.
   const prior=request?.voiceContext||request?.query||"";
-  if(request?.mode!=="chat")line=homeReply(request?.query||prior,line);
+  const clarification=request?.turn?.photoResolution?.kind==="clarify"?request.turn.photoResolution.question:null;
+  if(request?.mode!=="chat")line=homeReply(request?.query||prior,clarification?{...line,content:clarification}:line);
   answer=line.content;
-  if(request?.turn)conversation.complete(request.turn,answer);
-  if(request?.mode!=="chat")pendingAssistantOffer.current=hudHudOfferedFollowup(prior,answer,hudHudImageSubject(prior,answer)||"");
+  if(request?.turn)conversation.complete(request.turn,answer,Date.now(),line);
+  if(request?.mode!=="chat"){
+   if(request?.turn?.photoReference&&!homePhotoRequest(request.turn))pendingAssistantOffer.current=null;
+   else pendingAssistantOffer.current=hudHudOfferedFollowup(prior,answer,hudHudImageSubject(prior,answer)||"");
+  }
   setClosingIllustration(null);setCardReply(line);
   setGalleryReplyImages(hudHudProphetVisual(request?.query||"",answer)?[]:Array.isArray(line.images)?line.images:[]);
   // A single TTS/storyboard controls both the image and spoken words.
@@ -2112,7 +2120,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      storyboard={homeStoryboard} onStoryboardInterrupt={stopAudio}
      onStoryboardReplay={()=>{if(homeImageReply.current)playHomeImageStory(homeImageReply.current.line,homeImageReply.current.index)}}/>
    </details>}
-   {request&&request.mode!=="chat"&&!createdImage&&!homeWebResults?.results?.length&&<Link className="smhAllResults" href={"/search?q="+encodeURIComponent(request.query)}
+   {request&&request.mode!=="chat"&&(!request.turn?.photoReference||!!homePhotoRequest(request.turn))&&!createdImage&&!homeWebResults?.results?.length&&<Link className="smhAllResults" href={"/search?q="+encodeURIComponent(request.query)}
     onClick={event=>{
      if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
      // The Home and results screens share /search. Next's client navigation
