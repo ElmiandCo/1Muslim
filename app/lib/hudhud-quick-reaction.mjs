@@ -21,8 +21,8 @@ export function hudHudQuickReactionBeats(question="",reply=""){
  if(!a||a.length>180||a.split(/\s+/u).length>30||q.length>160||
   media.test(q)||serious.test(q)||serious.test(a)||/https?:\/\/|[\n\r]|^\s*\d+[.)]/i.test(a))return [];
  // An intentionally withheld question is not permission to infer its topic.
- // Local greetings and standalone literal dialogue acts remain safe.
- if(!q&&!/^(?:(?:hello|hi|hey|good morning|good afternoon|good evening|wa alaykum as.salam|wa alaikum salam)[.!?,\s]|(?:yes|no|correct|incorrect|exactly|okay|ok|got it|maybe|not quite|thanks|thank you|you.re welcome|goodbye|bye)[.!?\s]*$)/i.test(a))return [];
+ // Only exact local greetings and acknowledgments are eligible.
+ if(!q&&!/^(?:Hello! What['’]s on your mind\?|Wa alaykum as-salam! How can I help\?|You['’]re welcome\.|Okay\.)$/i.test(a))return [];
  if(/^(?:yes|yeah|correct|exactly)\b[,.!\s]*(?:and no|but no|or no|not really|not correct|incorrect)\b/i.test(a))return [];
  const result=[];
  for(const part of a.matchAll(/[^.!?]+[.!?]?/g)){

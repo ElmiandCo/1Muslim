@@ -777,7 +777,7 @@ export default function SearchHudHudCardStack({
   hudHudQuickReactionBeats(question,line.content):[];
  const quickReaction=reactionBeats.length>0;
  const singleHero=salahGuide||line?.homeVisual==="photo"||line?.homeVisual==="reference"||line?.homeVisual==="unavailable"||localIdentity||quickReaction;
- const noWebPhotos=quickReaction||salahRequest||salahGuide||isHudHudSceneQuestion(question)||line?.homeVisual==="reference"||line?.homeVisual==="unavailable"||hudHudConversationNeedsNoWebPhotos(question)||localIdentity;
+ const noWebPhotos=salahRequest||salahGuide||isHudHudSceneQuestion(question)||line?.homeVisual==="reference"||line?.homeVisual==="unavailable"||hudHudConversationNeedsNoWebPhotos(question)||localIdentity||quickReaction;
  const topicSearching=useRef(false);
  const topicImages=useHudHudTopicImages(privateConversation||requestedVerseKey||directDirectionRequest||noWebPhotos?"private":question,
   privateConversation||requestedVerseKey||directDirectionRequest||noWebPhotos?"":line?.content||"",
@@ -2343,7 +2343,7 @@ export default function SearchHudHudCardStack({
         onAcceptOverview={()=>{reader.pause();onIdlePhotoQuery?.("Give me a fresh overview of Surah "+verseLookupKey.split(":")[0])}} onClose={closeEntirePresentation} onOpenLibrary={reader.pause}/>
       </div>:
      quickReaction?<HudHudQuickReaction key={presentationSession+"|"+line?.content} beats={reactionBeats}
-      spokenChar={storyboard?.sceneIndex===0&&scene?.narration===line?.content?storyboard.activeChar:-1}
+      spokenChar={storyboard&&storyboard.sceneIndex===0&&scene?.narration===line?.content?storyboard.activeChar:-1}
       onDismiss={()=>{onStopForReset?.();if(!speakerOn)togglePhotoSpeaker();togglePanelMicrophone(true)}}/>:
      prayerStep&&!resetFading?<HudHudSalahStage step={prayerStep}/>:
      selectedGallery.length>0&&!resetFading?
