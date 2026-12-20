@@ -30,3 +30,9 @@ test("existing access boundary and navigation preserved",()=>{
  assert.match(read("app/components/HomePullDownGallery.tsx"),/href="\/qibla\/newsroom"[^\n]*name="1News"/);
  assert.doesNotMatch(read("app/sitemap.ts"),/\/1news/);
 });
+
+test("optional editorial table absence does not falsely report a healthy archive as unavailable",()=>{
+ const page=read("app/qibla/newsroom/Newsroom.tsx");
+ assert.match(page,/optionalEditorialMissing=editorial\.error\?\.code==="PGRST205"\|\|editorial\.error\?\.code==="42P01"/);
+ assert.match(page,/if\(legacy\.error\|\|\(editorial\.error&&!optionalEditorialMissing\)\)setError/);
+});
