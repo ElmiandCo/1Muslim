@@ -95,7 +95,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
    if(!context)context=new WebAudio();
    const ctx=context;
    // resume() MUST run synchronously in the user's tap/keypress handler.
-   if(ctx.state==="suspended")void ctx.resume().catch(()=>{});
+   if(ctx.state!=="running"&&ctx.state!=="closed")void ctx.resume().catch(()=>{});
    if(!primed){
     const silent=ctx.createBuffer(1,128,24000);
     const source=ctx.createBufferSource();source.buffer=silent;
@@ -199,7 +199,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
   if(!playbackPaused)return;
   playbackPaused=false;thawWatch?.();
   // Called directly from the user tap: preserve Safari user activation.
-  const resumeContext=context?.state==="suspended"?context.resume().catch(()=>{}):null;
+  const resumeContext=context&&context.state!=="running"&&context.state!=="closed"?context.resume().catch(()=>{}):null;
   const resumeAudio=audio?.paused?audio.play().catch(()=>{}):null;
   if(fallback&&typeof window!=="undefined"&&"speechSynthesis" in window)window.speechSynthesis.resume();
   if(resumeContext)await resumeContext;
