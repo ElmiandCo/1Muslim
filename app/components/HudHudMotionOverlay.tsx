@@ -16,11 +16,17 @@ function MotionClip({motion,onStart,onComplete,maxVideoSeconds,paused=false}:{
  onCompleteRef.current=onComplete;onStartRef.current=onStart;
  const started=useRef(false);
  const stallTimer=useRef<number|null>(null);
+ const startupTimer=useRef<number|null>(null);
  const [phase,setPhase]=useState<"loading"|"playing"|"fading"|"finished">("loading");
  const ended=useRef(false);
  const fadeTimer=useRef<number|null>(null);
  const finishTimer=useRef<number|null>(null);
+ const clearStartup=()=>{
+  if(startupTimer.current!==null)window.clearTimeout(startupTimer.current);
+  startupTimer.current=null;
+ };
  const cancelTimers=()=>{
+  clearStartup();
   if(fadeTimer.current!==null)window.clearTimeout(fadeTimer.current);
   if(finishTimer.current!==null)window.clearTimeout(finishTimer.current);
   fadeTimer.current=null;finishTimer.current=null;
@@ -33,6 +39,12 @@ function MotionClip({motion,onStart,onComplete,maxVideoSeconds,paused=false}:{
   setPhase("finished");
   onCompleteRef.current?.();
  };
+ // A blocked autoplay or a clip that never produces its first playable
+ // frame must yield to the existing still. Do not call onStart optimistically.
+ const armStartup=()=>{
+  if(started.current||ended.current||pausedNow.current||document.hidden||startupTimer.current!==null)return;
+  startupTimer.current=window.setTimeout(finish,6000);
+ };
  const cutoff=(node:HTMLVideoElement)=>{
   // GIPHY delivers a real finite MP4 rendition: play EXACTLY one pass.
   // Long stock videos become one bounded idle scene, never a loop.
@@ -42,7 +54,7 @@ function MotionClip({motion,onStart,onComplete,maxVideoSeconds,paused=false}:{
  };
  const syncTimers=()=>{
   const node=video.current;
-  if(!node||node.paused||document.hidden||ended.current||pausedNow.current)return;
+  if(!node||!started.current||node.paused||document.hidden||ended.current||pausedNow.current)return;
   cancelTimers();
   const remaining=Math.max(0,cutoff(node)-node.currentTime);
   if(remaining<=1)setPhase("fading");
@@ -56,14 +68,14 @@ function MotionClip({motion,onStart,onComplete,maxVideoSeconds,paused=false}:{
   const node=video.current;
   if(!node||ended.current)return;
   if(paused){node.pause();cancelTimers();}
-  else if(!document.hidden)void node.play().catch(()=>{});
+  else if(!document.hidden){armStartup();void node.play().catch(()=>{});}
  },[paused]);
  useEffect(()=>{
   const onVisibility=()=>{
    const node=video.current;
    if(!node||ended.current)return;
    if(document.hidden){node.pause();cancelTimers();}
-   else if(!pausedNow.current)void node.play().catch(()=>{});
+   else if(!pausedNow.current){armStartup();void node.play().catch(()=>{});}
   };
   document.addEventListener("visibilitychange",onVisibility);
   return()=>{document.removeEventListener("visibilitychange",onVisibility);
@@ -74,7 +86,7 @@ function MotionClip({motion,onStart,onComplete,maxVideoSeconds,paused=false}:{
   <video ref={video} src={motion.src} poster={motion.poster}
    muted playsInline autoPlay preload="metadata" disablePictureInPicture
    controls={false} aria-label={motion.title}
-   onPlaying={()=>{if(ended.current)return;if(pausedNow.current){video.current?.pause();cancelTimers();return;}if(!started.current){started.current=true;onStartRef.current?.();}
+   onPlaying={()=>{if(ended.current)return;if(pausedNow.current){video.current?.pause();cancelTimers();return;}if(!started.current){clearStartup();started.current=true;onStartRef.current?.();}
     setPhase(current=>current==="fading"?"fading":"playing");syncTimers();}}
    onLoadedMetadata={syncTimers} onDurationChange={syncTimers}
    onTimeUpdate={event=>{
@@ -103,14 +115,18 @@ function MotionClip({motion,onStart,onComplete,maxVideoSeconds,paused=false}:{
 /** ONE muted motion layer in the existing photo window, never page-wide.
  * Preserve the still underneath while a clip loads or if none is verified. */
 export default function HudHudMotionOverlay({subject,enabled,paused=false,idleMode=false,onStart,onComplete,maxVideoSeconds}:Props){
- const [quiet,setQuiet]=useState(false);
+ // Fail closed until the browser has actually reported its preferences.
+ // Otherwise the first hook effect can start a metered request before
+ // reduced-motion or Save-Data has been checked.
+ const [quiet,setQuiet]=useState(true);
  const motion=useHudHudPublicMotion(subject,enabled&&!quiet,idleMode);
  useEffect(()=>{
   const reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
-  const update=()=>setQuiet(reduced.matches||Boolean(
-   (navigator as Navigator&{connection?:{saveData?:boolean}}).connection?.saveData));
+  const connection=(navigator as Navigator&{connection?:EventTarget&{saveData?:boolean}}).connection;
+  const update=()=>setQuiet(reduced.matches||Boolean(connection?.saveData));
   update();reduced.addEventListener("change",update);
-  return()=>reduced.removeEventListener("change",update);
+  connection?.addEventListener?.("change",update);
+  return()=>{reduced.removeEventListener("change",update);connection?.removeEventListener?.("change",update);};
  },[]);
  if(!motion||!enabled||quiet)return null;
  return <MotionClip key={(subject||"")+"|"+motion.src} motion={motion} paused={paused}

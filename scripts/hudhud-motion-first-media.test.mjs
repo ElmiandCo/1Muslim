@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {spawnSync} from "node:child_process";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 
 test("four real media providers, G-rated verified GIPHY, no client API keys",()=>{
@@ -73,4 +74,25 @@ test("motion-first replacement never moves Home UI or starts a second slideshow"
  assert.match(css,/data-provider="GIPHY"/);
  assert.doesNotMatch(css,/position:fixed|100vw|100dvh|z-index:9999/);
  assert.doesNotMatch(stage,/new Audio\(|SpeechRecognition|setInterval\(/);
+});
+
+
+test("settled public motion respects serious and sacred topics and explicit still preferences",()=>{
+ const moduleUrl=new URL("../app/lib/hudhud-motion-policy.ts",import.meta.url).href;
+ const fixtures=[["",true],["Tell me about lions",true],["Show a funny cat GIF",true],["How do rockets launch?",true],["Explain why the clouds are heavy",true],["Show me a GIF about the war",false],["What happened to the victims?",false],["A funny meme about grief",false],["Explain Quran 2:255",false],["Show a meme about the Prophet",false],["Explain Ramadan",false],["حديث",false],["Show my family",false],["my private account",false],["Don't show GIFs",false],["Don’t animate",false],["No memes",false],["still images only",false],["without GIFs",false],["text only",false]];
+ const program="import assert from 'node:assert/strict'; import {hudHudMayPresentPublicMotion as allowed} from "+JSON.stringify(moduleUrl)+"; const fixtures="+JSON.stringify(fixtures)+"; for (const [input,expected] of fixtures) assert.equal(allowed(input),expected,input);";
+ const run=spawnSync(process.execPath,["--experimental-strip-types","--input-type=module","-e",program],{encoding:"utf8"});
+ assert.equal(run.status,0,run.stderr||run.error?.message);
+});
+
+test("public motion waits for actual preferences and bounds a missing first playable frame",()=>{
+ const stage=read("app/components/HudHudMotionOverlay.tsx");
+ assert.ok(stage.includes("const [quiet,setQuiet]=useState(true)"));
+ assert.ok(stage.includes("useHudHudPublicMotion(subject,enabled&&!quiet,idleMode)"));
+ assert.ok(stage.includes('connection?.addEventListener?.("change",update)'));
+ assert.ok(stage.includes("startupTimer.current=window.setTimeout(finish,6000)"));
+ assert.ok(stage.includes("if(started.current||ended.current||pausedNow.current||document.hidden"));
+ assert.ok(stage.includes("if(!started.current){clearStartup();started.current=true;onStartRef.current?.();}"));
+ assert.ok(stage.includes("if(!node||!started.current||node.paused"));
+ assert.ok(stage.includes("ended.current=true;cancelTimers()"));
 });
