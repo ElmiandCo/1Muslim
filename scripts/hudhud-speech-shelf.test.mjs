@@ -154,3 +154,16 @@ test("active listening and short lower panes take precedence over quick keys",()
  assert.match(css,/@container hh-light \(max-width:300px\)/);
  assert.match(read("app/search/HudHudLightKeyboard.tsx"),/<form className="hhOpenChatBar hhLightChatBar"/);
 });
+
+test("keyboard v2 toggles only the lower visual mode and resets the local draft on search",()=>{
+ const keyboard=read("app/search/HudHudLightKeyboard.tsx");
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ const css=read("app/search/hudhud-light-keyboard.css");
+ assert.ok(keyboard.includes('mode==="keys"||(mode==="auto"&&idle)'));
+ assert.ok(keyboard.includes('setMode("voice")'));
+ assert.ok(keyboard.includes('setDraft("");setShift(false);setSymbols(false);setMode("auto")},[searchKey]'));
+ assert.ok(card.includes('searchKey={question} listening={listening}'));
+ assert.ok(css.includes('.shcRestoredCommandDock .hhLightKeyboard[data-visible=true])>.hvrRoot'));
+ assert.ok(css.includes('hhLightBuildV2 960ms'));
+ assert.doesNotMatch(keyboard,/getUserMedia|onMicrophone|stopListening/);
+});
