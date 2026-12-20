@@ -165,16 +165,25 @@
 .hhPanes .hhUnifiedCorner .hhDockGrip{touch-action:none;cursor:grab}
 .hhPanes .hhUnifiedCorner button{min-width:34px;min-height:34px}
 .hhPanes .hhUnifiedCorner button:focus-visible{outline:2px solid #80b6ed!important;outline-offset:2px}
-.hhPanes .hhMediaControls :is(.hhUnifiedCorner,.hhControlDock) button{color:white!important;text-shadow:0 1px 2px #000,0 -1px 2px #000}
-.hhPanes .hhMediaControls :is(.hhUnifiedCorner,.hhControlDock) button svg{
- filter:drop-shadow(0 1px 1px #000) drop-shadow(0 -1px 1px #000);
+/* Keep Exit inside the clipped physical media pane even in a short split
+   or landscape. Left/right docking becomes a horizontal anchored row. */
+@container (max-height:195px){
+ .hhPanes .hhUnifiedCorner:is([data-dock=left],[data-dock=right]):not([data-dock-dragging=true]){
+  flex-direction:row;flex-wrap:wrap;transform:none;top:8px;bottom:auto;
+ }
 }
-@supports(mix-blend-mode:difference){
- /* Blend at the overlay boundary, not inside its container-query stacking
-    context. Leave actual thumbnails, previews and export content unaltered. */
- .hhPanes .hhMediaControls:not(:has(.hhSeekPreview,.hhVisualTrack[data-expanded=true],.hhVisualExportStatus)){mix-blend-mode:difference}
- .hhPanes .hhMediaControls :is(.hhUnifiedCorner,.hhVisualTrackHead,.hhMediaBar,.hhDividerTools) button{background:transparent!important}
+.hhPanes .hhUnifiedCorner:not([data-dock-dragging=true]){flex-wrap:wrap}
+/* Difference blending at the overlay boundary disappears on middle gray.
+   A white glyph with a continuous black outline adapts to light/dark
+   pixels without inverting photographs, thumbnails or exported content. */
+.hhPanes .hhMediaControls{mix-blend-mode:normal}
+.hhPanes .hhMediaControls :is(.hhUnifiedCorner,.hhControlDock,.hhVisualTrackHead) button{
+ color:white!important;text-shadow:1px 0 #000,-1px 0 #000,0 1px #000,0 -1px #000;
 }
+.hhPanes .hhMediaControls :is(.hhUnifiedCorner,.hhControlDock,.hhVisualTrackHead) button svg{
+ filter:drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000) drop-shadow(0 1px 0 #000) drop-shadow(0 -1px 0 #000);
+}
+.hhPanes .hhMediaControls :is(.hhUnifiedCorner,.hhVisualTrackHead,.hhMediaBar,.hhDividerTools) button{background:transparent!important}
 @media(prefers-reduced-motion:reduce){.hhNarrationBackdrop img{animation:none;opacity:.25}}
 @media(forced-colors:active){
  .hhNarrationBackdrop{display:none}
