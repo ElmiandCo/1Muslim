@@ -50,6 +50,8 @@ export default function HudHudPublicConversation(){
  }
  function submit(event:FormEvent){event.preventDefault();void ask(draft)}
  const answer=turns.at(-1)?.content??intro;
+ const spokenAnswer=answer.trim().slice(0,1800);
+ const partialSpeech=answer.trim().length>1800;
  return <section className={styles.section} aria-labelledby="meet-hudhud">
   <p className={styles.eyebrow}>INTERACTIVE · POWERED BY HUDHUD AI</p>
   <h2 id="meet-hudhud">Meet HudHud. Ask me yourself.</h2>
@@ -64,7 +66,8 @@ export default function HudHudPublicConversation(){
     {turns.map((turn,index)=><p key={index} style={{flex:"none",margin:0,whiteSpace:"pre-wrap",padding:12,borderRadius:12,background:turn.role==="user"?"#edf5f0":"#f4f7fa",overflowWrap:"anywhere"}}><strong>{turn.role==="user"?"You":"HudHud"}: </strong>{turn.content}</p>)}
     {busy&&<p role="status" style={{flex:"none",margin:0}}>HudHud is thinking…</p>}
    </div>
-   <button type="button" onClick={()=>void speak(answer)} style={{alignSelf:"flex-start",border:"1px solid #b7cec4",borderRadius:24,padding:"10px 16px",background:"#fff",color:"#154b40",fontWeight:700}}>{speaking?"Stop speaking":turns.length?"Listen to HudHud’s answer":"Hear HudHud introduce itself"}</button>
+   <button type="button" onClick={()=>void speak(spokenAnswer)} style={{alignSelf:"flex-start",border:"1px solid #b7cec4",borderRadius:24,padding:"10px 16px",background:"#fff",color:"#154b40",fontWeight:700}}>{speaking?"Stop speaking":turns.length?(partialSpeech?"Listen to answer excerpt":"Listen to HudHud’s answer"):"Hear HudHud introduce itself"}</button>
+   {partialSpeech&&<p style={{flex:"none",margin:0}}>Audio covers the first 1,800 characters. The complete answer is available above.</p>}
    <div style={{display:"flex",flexWrap:"wrap",gap:8}}>
     {questions.map(question=><button type="button" key={question} disabled={busy} onClick={()=>void ask(question)} style={{border:"1px solid #cadbd4",borderRadius:20,padding:"9px 12px",background:"#fff",color:"#154b40"}}>{question}</button>)}
    </div>
