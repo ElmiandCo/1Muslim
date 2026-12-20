@@ -3,6 +3,7 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import {hudHudNarrationSections,type HudHudTrackEntry} from "../lib/hudhud-independent-presentation-tracks";
 import type {HudHudStoryScene} from "../lib/hudhud-storyboard";
 import "./hudhud-presentation-tracks.css";
+import HudHudNarrationBackdrop,{type NarrationPhoto} from "./HudHudNarrationBackdrop";
 
 export function HudHudVisualTrack({entries,activeId,onSelect,onPlay,onAuto,onError,onGrid,gridOpen=false,onRotate,onTogglePlayback,playing=false,onRestart,onInteraction,onExport,exportBusy=false,exportStatus="",exportHold=false,exportDownload,onDownloadSaved}:{
  entries:readonly HudHudTrackEntry[];activeId:string|null;onSelect:(entry:HudHudTrackEntry)=>void;
@@ -60,9 +61,10 @@ export function HudHudVisualTrack({entries,activeId,onSelect,onPlay,onAuto,onErr
   </aside>;
 }
 const plain=(value:string)=>value.replace(/\*\*|__/g,"");
-export function HudHudNarrationTrack({answer,scenes,sceneIndex,activeChar,onPlay,onReview,onCreditHost}:{
+export function HudHudNarrationTrack({answer,scenes,sceneIndex,activeChar,onPlay,onReview,onCreditHost,backdropPhotos}:{
  answer:string;scenes:readonly HudHudStoryScene[];sceneIndex:number;activeChar:number;onPlay?:(index:number)=>void;onReview?:()=>void;
  onCreditHost?:(node:HTMLDivElement|null)=>void;
+ backdropPhotos?:readonly NarrationPhoto[];
 }){
  const sections=useMemo(()=>hudHudNarrationSections(answer,scenes),[answer,scenes]);
  const [following,setFollowing]=useState(true);
@@ -80,12 +82,13 @@ export function HudHudNarrationTrack({answer,scenes,sceneIndex,activeChar,onPlay
   if(!row||!target)return;
   const a=row.getBoundingClientRect(),b=target.getBoundingClientRect();
   if(b.top<a.top+12||b.bottom>a.bottom-16){
-   row.scrollTo({top:Math.max(0,row.scrollTop+b.top-a.top-Math.min(45,a.height*.22)),behavior:"auto"});
+   row.scrollTo({top:Math.max(0,row.scrollTop+b.top-a.top-a.height*.42),behavior:"auto"});
   }
  },[following,at,activeChar]);
  return <section className="hhNarrationTrack" aria-label="Continuous written explanation"
   onTouchStart={event=>event.stopPropagation()} onTouchEnd={event=>event.stopPropagation()}
   onPointerDown={event=>event.stopPropagation()} onKeyDown={event=>event.stopPropagation()}>
+  {backdropPhotos?.length?<HudHudNarrationBackdrop photos={backdropPhotos} sceneIndex={sceneIndex}/>:null}
   <header><div><strong>Explanation</strong><small>{at>=0?(at+1)+" / "+sections.length:sections.length+" "+(sections.length===1?"section":"sections")}</small></div>
    <button type="button" aria-pressed={following} onClick={()=>{clearReturn();if(following){setFollowing(false);onReview?.()}else setFollowing(true)}}>{following?"Following HudHud":"Follow HudHud ↗"}</button>
   </header>
