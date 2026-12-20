@@ -136,6 +136,8 @@
 .hhConversationTalk{border:0;background:transparent;color:inherit;font:650 11px/1.2 system-ui;cursor:pointer;padding:2px 6px}
 .hhConversationText{overflow-y:auto;min-height:0;flex:1;overscroll-behavior:contain;scrollbar-width:thin;cursor:pointer}
 .hhConversationText p{margin:0!important;font:550 clamp(14px,3.7vw,18px)/1.35 system-ui,-apple-system,sans-serif!important;letter-spacing:-.02em;text-align:start;overflow-wrap:anywhere;color:inherit!important;white-space:pre-wrap}
+.hhConversationMicNotice{font:650 13px/1.35 system-ui,-apple-system,sans-serif;overflow-wrap:anywhere;color:inherit}
+.hhConversationMicNotice:not(:empty){margin-bottom:4px}
 .hhConversationRibbon[data-role=user]{color:#244e84;--hh-ribbon-accent:#286bad;background:transparent}
 .hhConversationRibbon[data-role=user] p{font-weight:520!important;letter-spacing:0}
 .hhConversationUserLine{display:block}
