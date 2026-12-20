@@ -1,5 +1,6 @@
 import type {HudHudTrackEntry} from "../lib/hudhud-independent-presentation-tracks";
 import type {CreditPhoto} from "../lib/hudhud-slide-entry";
+import {readHudHudNarrationBody} from "./hudhud-export-audio-body";
 
 type Photo=CreditPhoto&{thumbnailUrl?:string};
 type Scene={narration:string};
@@ -43,8 +44,7 @@ export async function fetchHudHudNarration(text:string,signal:AbortSignal,fetche
   return await awaitHudHudExportStep((async()=>{
    const response=await fetcher("/api/hudhud/speech",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({text,stream:false}),signal:request.signal});
    if(!response.ok||!response.headers.get("content-type")?.startsWith("audio/"))throw Error("HudHud narration is temporarily unavailable or has reached its voice allowance.");
-   const data=await response.arrayBuffer();if(!data.byteLength||data.byteLength>8_000_000)throw Error("Invalid narration audio.");
-   return data;
+   return await readHudHudNarrationBody(response);
   })(),signal,timeoutMs,"Narration preparation timed out. Please retry the export.");
  }finally{request.abort();signal.removeEventListener("abort",abort)}
 }
