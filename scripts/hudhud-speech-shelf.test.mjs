@@ -253,3 +253,16 @@ test("quick reactions mount in the existing upper canvas without a slide player 
  assert.ok(css.includes("hhQuickReactionFlight 3000ms"));
  assert.ok(css.includes("prefers-reduced-motion:reduce"));
 });
+
+test("P0 #2223: clean lower canvas retains native composer without floating voice controls",()=>{
+ const keyboard=read("app/search/HudHudLightKeyboard.tsx"),ribbon=read("app/search/HudHudConversationRibbon.tsx"),css=read("app/search/hudhud-light-keyboard.css");
+ assert.doesNotMatch(keyboard,/className="hhLightModeToggle"/);
+ assert.doesNotMatch(ribbon,/className="hhConversationTalk"/);
+ assert.doesNotMatch(keyboard,/inert=\{voiceMode\}/);
+ assert.ok(keyboard.includes("const visible=available&&compact&&!native&&"));
+ assert.ok(css.includes(".shcRestoredCommandDock .shcVoiceFloat .hhChatExpand{display:none!important}"));
+ assert.ok(css.includes("inset:10px 10px auto"));
+ assert.ok(css.includes("border:0;border-radius:0;background:transparent"));
+ assert.ok(css.includes(".hhPanes[data-night=true]>.hhWelcomeDemo[data-stage=welcome]{background:#000!important"));
+ assert.ok(css.includes(".hhPanes:not([data-night=true])>.hhWelcomeDemo[data-stage=welcome]{background:#fff!important"));
+});
