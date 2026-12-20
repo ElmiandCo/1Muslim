@@ -134,8 +134,23 @@ for(const [engine,options,label] of [[chromium,{viewport:{width:1100,height:800}
   await show(row(page,b.label));
   await row(page,b.label).locator('button.mmRow').click();
   await show(conversation.locator('.omMessagesFeed .omMessageBubble').getByText(directBody,{exact:true}));
+  // Mobile return to inbox: simulate a single transient membership read failure.
+  // Keep every existing route, visibility and isolation assertion intact.
+  let groupReadFailures=0;
+  if(label==='webkit-mobile'){
+   await page.route(url=>url.origin===api&&url.pathname==='/rest/v1/dm_groups',async route=>{
+    if(groupReadFailures===0){
+     groupReadFailures++;
+     await route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({message:'QA transient group read'})});
+    }else await route.continue();
+   });
+  }
   await page.goto(site+'/messages',{waitUntil:'domcontentloaded'});
-  await show(row(page,groupName));
+  try{await show(row(page,groupName))}catch(error){
+   console.error('Group return diagnostic',label,{injectedFailures:groupReadFailures,groupActions:await page.getByRole('button',{name:/^Actions for QA Group/}).count(),statuses:await page.locator('.mmThreads [role="status"], .mmThreads [role="alert"]').allTextContents()});
+   throw error;
+  }
+  if(label==='webkit-mobile')assert.equal(groupReadFailures,1,'transient membership failure actually exercised');
   await row(page,groupName).locator('button.mmRow').click();
   await page.waitForURL(site+'/messages/groups?group='+group,{timeout:30000});
   await show(page.getByRole('log',{name:'Group messages',exact:true}).getByText(groupBody,{exact:true}));
