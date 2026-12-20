@@ -11,7 +11,7 @@ export function nearestDock(x:number,y:number):DockEdge{
  const scores:[DockEdge,number][]=[["bottom",1-y],["left",x],["top",y],["right",1-x]];
  return scores.reduce((best,next)=>next[1]<best[1]?next:best)[0];
 }
-type Owner="media"|"mic"|"presentation";
+type Owner="media"|"mic"|"presentation"|"corner";
 const positions=new WeakMap<HTMLElement,Partial<Record<Owner,DockEdge>>>();
 export function useHudHudControlDock(owner:Owner,initial:DockEdge,reveal:()=>void){
  const bar=useRef<HTMLDivElement>(null);

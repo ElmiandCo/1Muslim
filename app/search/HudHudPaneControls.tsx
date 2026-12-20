@@ -43,9 +43,9 @@ export function useHomePanes(enabled:boolean,exhausted:boolean,scene:string){
 
 type Props={
  compact?:boolean;host:RefObject<HTMLDivElement|null>;visible:Pane|null;reveal:(pane:Pane)=>void;
- listening:boolean;mic:()=>void;playing:boolean;play?:()=>void;previous?:()=>void;restart?:()=>void;
+ listening:boolean;mic:()=>void;playing:boolean;play?:()=>void;previous?:()=>void;restart?:()=>void;onExit?:()=>void;
 };
-export default function HudHudPaneControls({compact,host,visible,reveal,listening,mic,playing,play,previous,restart}:Props){
+export default function HudHudPaneControls({compact,host,visible,reveal,listening,mic,playing,play,previous,restart,onExit}:Props){
  const meter=useRef<HTMLMeterElement>(null);
  const [testing,setTesting]=useState(false),[error,setError]=useState("");
  const cleanup=useRef<()=>void>(()=>{});
@@ -104,7 +104,7 @@ export default function HudHudPaneControls({compact,host,visible,reveal,listenin
  </div>
  <div ref={presentationDock.bar} className="hhTransport hhPresentationTools" role="group" aria-label="Presentation controls"
   data-dock={presentationDock.edge} data-dock-dragging={presentationDock.dragging} style={presentationDock.style}
-  data-visible={visible==="top"||presentationDock.holding} onPointerDown={()=>reveal("top")}>
+  data-visible={visible==="top"||presentationDock.holding||Boolean(onExit)} onPointerDown={()=>reveal("top")}>
   <button type="button" className="hhDockGrip" aria-label="Move presentation controls; use arrow keys to choose an edge" {...presentationDock.handle}>⠿</button>
   {!compact&&<>
   <button type="button" aria-label="Previous scene" disabled={!previous} onClick={previous}>❮</button>
@@ -116,5 +116,6 @@ export default function HudHudPaneControls({compact,host,visible,reveal,listenin
   <button type="button" aria-label="Restart presentation" disabled={!restart} onClick={restart}>↻</button>
   </>}
   <button type="button" aria-label="Toggle full screen" onClick={fullscreen}>⛶</button>
+  {onExit&&<button type="button" aria-label="Exit presentation" onClick={onExit}>×</button>}
  </div></>;
 }
