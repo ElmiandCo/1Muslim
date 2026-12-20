@@ -53,10 +53,10 @@ export function useHudHudPresentationExport({session,enabled,scenes,entries,phot
    document.body.append(link);link.click();link.remove();markSaved();return;
   }
   const controller=new AbortController();active.current=controller;
-  setState({busy:true,status:"Preparing a narrated video…",download:null,saved:false});
+  setState({busy:true,status:"Preparing on-device video — keep this page open…",download:null,saved:false});
   void exportHudHudVideo(scenes,entries,photos,controller.signal,status=>{
    if(active.current===controller)setState(old=>({...old,status}));
-  }).then(result=>{
+  },message=>active.current===controller&&!controller.signal.aborted&&!document.hidden&&window.confirm(message)).then(result=>{
    if(active.current!==controller)return;
    if(controller.signal.aborted){setState({busy:false,status:"Video export cancelled.",download:null,saved:false});return}
    const name="1Muslim-HudHud-presentation."+result.extension;

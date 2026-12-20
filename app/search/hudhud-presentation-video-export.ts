@@ -70,7 +70,8 @@ export function hudHudExportPlan(scenes:readonly Scene[],entries:readonly HudHud
  if(!totalChars||totalChars>8000||scenes.some(s=>s.narration.trim().length>1800))throw Error("This explanation is too long or has no narratable text for video export.");
  const plan:Segment[]=scenes.map((scene,index)=>{
   const visuals:Visual[]=entries.filter(e=>e.sceneIndex===index&&e.kind!=="text").map(e=>{
-   if(e.kind==="photo"&&e.src){
+   if(e.kind==="photo"){
+    if(!e.src)return {title:e.title,note:"Image omitted: no permitted source available."};
     const photo=photos.find(p=>p.src===e.src||p.imageUrl===e.src||p.thumbnailUrl===e.src);
     const credit=hudHudExportCredit(photo);
     if(credit&&https(e.src))return {title:e.title,src:e.src,credit};
@@ -103,6 +104,30 @@ function loadImage(src:string,signal:AbortSignal):Promise<HTMLImageElement|null>
   image.onload=()=>finish(image.naturalWidth>0&&image.naturalHeight>0&&image.naturalWidth*image.naturalHeight<=24_000_000?image:null);
   image.onerror=()=>finish(null);image.src=src;
  });
+}
+// Resolve permitted visuals and require consent to omissions before narration requests.
+export async function prepareHudHudExportVisuals(segments:readonly Pick<Segment,"visuals">[],signal:AbortSignal,load:(src:string,signal:AbortSignal)=>Promise<HTMLImageElement|null>,report:(message:string)=>void,confirmOmissions?:(message:string)=>boolean){
+ const omissions:string[]=[];
+ for(const segment of segments)for(const visual of segment.visuals){
+  check(signal);
+  if(visual.src){
+   report("Preparing permitted visuals…");
+   const image=await load(visual.src,signal);check(signal);
+   if(image)visual.image=image;else visual.note="Image omitted: browser access unavailable.";
+  }
+  if(!visual.image&&(visual.note?.startsWith("Image omitted:")||visual.note==="External video not included.")){
+   const title=visual.title.replace(/[\s\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g," ").trim().slice(0,120)||"Untitled visual";
+   omissions.push(title+" — "+visual.note);
+  }
+ }
+ check(signal);
+ if(omissions.length){
+  report("Review "+omissions.length+" media substitutions before export…");
+  const message="This on-device export will replace "+omissions.length+" visual(s) with text cards:\n\n"+omissions.map((note,i)=>(i+1)+". "+note).join("\n")+"\n\nContinue with these substitutions? Cancel to change the presentation instead.";
+  if(confirmOmissions?.(message)!==true)throw abortError();
+  check(signal);
+ }
+ return omissions.length;
 }
 function lines(ctx:CanvasRenderingContext2D,text:string,width:number){
  const out:string[]=[];let row="";
@@ -240,7 +265,7 @@ async function verifyVideo(blob:Blob,context:AudioContext,expected:number,segmen
   if(!hudHudExportNarrationCoverage(decoded,segments))throw Error("The exported video may be missing narration. No incomplete video was downloaded.");
  }finally{video.removeAttribute("src");video.load();URL.revokeObjectURL(url)}
 }
-export async function exportHudHudVideo(scenes:readonly Scene[],entries:readonly HudHudTrackEntry[],photos:readonly Photo[],signal:AbortSignal,report:(message:string)=>void){
+export async function exportHudHudVideo(scenes:readonly Scene[],entries:readonly HudHudTrackEntry[],photos:readonly Photo[],signal:AbortSignal,report:(message:string)=>void,confirmOmissions?:(message:string)=>boolean){
  check(signal);const segments=hudHudExportPlan(scenes,entries,photos);
  const canvas=document.createElement("canvas");canvas.width=1280;canvas.height=720;
  const ctx=canvas.getContext("2d");
@@ -248,9 +273,10 @@ export async function exportHudHudVideo(scenes:readonly Scene[],entries:readonly
  const mime=["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4;codecs=avc1,mp4a.40.2","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"].find(type=>MediaRecorder.isTypeSupported(type));
  if(!mime)throw Error("No compatible video encoder is available.");
  const context=new AudioContext();let stream:MediaStream|null=null,recorder:MediaRecorder|null=null,frame=0,stopRender:(()=>void)|null=null;
- const sources:AudioBufferSourceNode[]=[];let omitted=0,total=0;
+ const sources:AudioBufferSourceNode[]=[];let total=0;
  try{
   await awaitHudHudExportStep(context.resume(),signal,10000,"Audio processing could not start. Please retry the export.");check(signal);
+  const omitted=await prepareHudHudExportVisuals(segments,signal,loadImage,report,confirmOmissions);
   for(let index=0;index<segments.length;index++){
    const segment=segments[index];report("Preparing narration "+(index+1)+" / "+segments.length+"…");check(signal);
    if(segment.text){
@@ -260,14 +286,6 @@ export async function exportHudHudVideo(scenes:readonly Scene[],entries:readonly
     segment.duration=segment.audio.duration;
    }else segment.duration=1.5;
    total+=segment.duration;if(total>180)throw Error("Video export is limited to three minutes.");
-   for(const visual of segment.visuals){
-    check(signal);
-    if(visual.src){
-     report("Preparing permitted visuals…");
-     const image=await loadImage(visual.src,signal);
-     if(image)visual.image=image;else{visual.note="Image omitted: browser access unavailable.";omitted++}
-    }else if(visual.note?.startsWith("Image omitted")||visual.note?.startsWith("External video"))omitted++;
-   }
   }
   check(signal);await awaitHudHudExportStep(context.resume(),signal,10000,"Audio processing could not resume. Please retry the export.");if(context.state!=="running")throw Error("Audio processing is unavailable.");
   report("Rendering video"+(omitted?" · "+omitted+" restricted/unavailable media replaced by text cards":"")+"…");

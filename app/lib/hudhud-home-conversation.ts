@@ -1,6 +1,7 @@
 import {HUDHUD_FOLLOWUP_TTL_MS,hudHudChoiceReply,type HudHudPendingOffer} from "./hudhud-offered-followup.mjs";
 import type {HudHudSpeechEntry} from "./hudhud-command-speech-review";
 import {activePresentationRating} from "./hudhud-usage-rewards.mjs";
+import {hudHudUnresolvedPhotoReference} from "./hudhud-live-photo-intent.mjs";
 
 type Message={role:"assistant"|"user";content:string};
 type Choice={label:string;text:string};
@@ -98,7 +99,8 @@ export function createHomeConversation(){
   const q=tidy(text);
   const reset=homeConversationReset(q);
   const fresh=last&&now>=last.at&&now-last.at<=HUDHUD_FOLLOWUP_TTL_MS?last:null;
-  const nextTopic=change.test(q)||explicit.test(q)&&!backReference.test(q);
+  const photoReference=hudHudUnresolvedPhotoReference(text);
+  const nextTopic=change.test(q)||explicit.test(q)&&!backReference.test(q)&&!photoReference;
   const selected=fresh?selectedHomeChoice(fresh.prompt,q):-1;
   const askQuiz=quiz.test(q)&&(!explicit.test(q)||/^play (?:a )?(?:quiz|trivia)\b/.test(q))&&!change.test(q);
   const pending=!!fresh?.prompt.question;
@@ -106,20 +108,23 @@ export function createHomeConversation(){
   const short=pending&&q.split(" ").length<=12&&!incomplete&&!filler.test(q)&&
    !/^(?:who|what|when|why|how|where|which|tell me about|explain|describe|compare|give me|can you|is|are|does|did|i want|i wanna)\b/.test(q)&&
    !/\b(?:movie|video|photos?|images?|shopping|buy|search|quran|verse|surah)\b/.test(q);
-  const reference=!!fresh&&!incomplete&&!explicit.test(q)&&(correction.test(q)||follow.test(q)||backReference.test(q)||
+  const reference=!!fresh&&!incomplete&&!explicit.test(q)&&!photoReference&&(correction.test(q)||follow.test(q)||backReference.test(q)||
    fresh.chat&&/^(?:how (?:do|can|should) i|can you give me an example|please elaborate|and then|i (?:was|am|did|feel|think))\b/.test(q));
   const reply=!!q&&!reset&&!nextTopic&&(selected>=0||reference||short||
    !!fresh&&(pending||offer.current!==null)&&!!hudHudChoiceReply(q));
   const chat=reply||askQuiz||shortAnswer.test(q)||/^(?:option |letter )?[a-f]$/.test(q);
-  return {chat,reset,reply,settle:reset||reply||askQuiz,
-   clear:!!last&&(!fresh||nextTopic||askQuiz&&!reply||pending&&!chat)};
+  return {chat,reset,reply,photoReference,settle:reset||reply||askQuiz,
+   clear:!!last&&(!fresh||nextTopic||askQuiz&&!reply||pending&&!chat&&!photoReference)};
  }
  function begin(text:string,chat:boolean,now=Date.now()):HomeTurn{
   const message=text.trim().slice(0,1800);
   const plan=classify(message,now);
   if(plan.clear){last=null;context=[]}
   offer.current=null;
-  const subject=plan.reply&&last?last.subject:message.slice(0,160);
+  // A referential photo request is a visual turn, not a new subject or a
+  // private chat. Keep the prior question only as bounded conversation context.
+  // Retrieval still needs an independently resolved public entity.
+  const subject=plan.photoReference?(last?.subject||""):plan.reply&&last?last.subject:message.slice(0,160);
   active={id:++sequence,message,chat,subject,at:now,history:homeContext(context)};
   return active;
  }
