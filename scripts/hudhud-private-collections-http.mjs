@@ -12,7 +12,7 @@ import {runHudHudPresentationAttempt} from '../lib/server/hudhud-presentation-wo
 import {hudHudPresentationTransport} from '../lib/server/hudhud-presentation-transport.mjs';
 import {readHudHudPresentationStatus,cancelHudHudPresentation,listHudHudPresentationStatuses} from '../lib/server/hudhud-presentation-status.mjs';
 import {tickHudHudPresentationQueue} from '../lib/server/hudhud-presentation-queue.mjs';
-import {issuePrivateMediaLink} from '../lib/server/hudhud-private-media-sign.mjs';
+import {issuePrivateMediaLink,listPrivateMedia} from '../lib/server/hudhud-private-media-sign.mjs';
 const cfg=JSON.parse(readFileSync(process.argv[2],'utf8'));
 const api=cfg.API_URL;
 assert.match(api,/^http:\/\/(127\.0\.0\.1|localhost):\d+$/);
@@ -261,6 +261,21 @@ assert.ok(await issue(b.token,jpg));assert.equal(await issue(a.token,jpg),null);
 denied(await download(b.token,jpg),'JPEG direct owner read');denied(await download(a.token,jpg),'JPEG direct other read');denied(await download(anon,jpg),'JPEG direct anon read');denied(await sign(b.token,jpg,31536000),'JPEG arbitrary TTL');
 denied(await req('/storage/v1/object/public/'+bucket+'/'+jpg.object_path,anon),'JPEG public URL');
 console.log('PASS actual rendered MP4 private upload/readback, unlinked and deleted protection; JPEG isolation; all three currently supported media types.');
+
+
+ // Actual JWT-scoped recent private media projection; no service key for this read.
+const recentFor=token=>listPrivateMedia({accessToken:token},{verifyUser:deps.verifyUser,
+ listActiveItems:async(owner,limit)=>pass(await req(table+'?select=id,owner_id,media_type,object_path,byte_count,created_at,deleted_at&owner_id=eq.'+owner+'&deleted_at=is.null&order=created_at.desc,id.desc&limit='+limit,token),'JWT recent media list')
+});
+const recentA=await recentFor(a.token),recentB=await recentFor(b.token);
+assert.equal(recentA.kind,'list');assert.equal(recentB.kind,'list');
+assert.ok(recentA.items.some(i=>i.id===workerReady.itemId&&i.mediaType==='video/mp4'));
+assert.ok(recentB.items.some(i=>i.id===jpg.id&&i.mediaType==='image/jpeg'));
+assert.ok(!recentA.items.some(i=>i.id===jpg.id||i.id===orphan.id||i.id===staged.item.id));
+assert.ok(!recentB.items.some(i=>i.id===workerReady.itemId));
+assert.ok([...recentA.items,...recentB.items].every(i=>Object.keys(i).sort().join(',')==='bytes,createdAt,id,mediaType'));
+assert.equal((await recentFor(anon)).kind,'unauthorized');
+console.log('PASS JWT-scoped private recent media listing, deleted/unlinked exclusion, minimal metadata and anonymous/cross-account denial.');
 
 // Check the actual last signed URL after expiration, without retaining or logging it.
 await new Promise(resolve=>setTimeout(resolve,66000));

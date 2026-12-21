@@ -81,3 +81,21 @@ test('discovery fails closed for invalid, excessive, duplicate or cross-owner re
  const deleted=await listHudHudPresentationStatuses({accessToken:'owner'},{...deps(row,null),listJobIds:async()=>[id]});
  assert.equal(deleted.jobs[0].stage,'unavailable');assert.equal(deleted.jobs[0].percent,null);
 });
+
+import {listPrivateMedia} from '../lib/server/hudhud-private-media-sign.mjs';
+const mediaRow={...item,created_at:'2026-12-21T00:00:00.000Z'};
+test('private media listing uses verified identity and strips owner paths and bearer links',async()=>{
+ let queries=0;
+ const d={verifyUser:async t=>t==='owner'?{id:owner}:t==='anon-user'?{id:owner,is_anonymous:true}:null,
+  listActiveItems:async(o,n)=>{queries++;assert.equal(o,owner);assert.equal(n,51);return [{...mediaRow,signedUrl:'not returned'}]}};
+ assert.deepEqual(await listPrivateMedia({accessToken:'owner'},d),{kind:'list',items:[{id:itemId,mediaType:'video/mp4',bytes:200,createdAt:mediaRow.created_at}],hasMore:false});
+ for(const token of ['', 'anon-user','other'])assert.deepEqual(await listPrivateMedia({accessToken:token},d),{kind:'unauthorized'});
+ assert.equal(queries,1);
+});
+test('private media recent list fails closed on malformed, deleted or foreign records',async()=>{
+ const invoke=rows=>listPrivateMedia({accessToken:'owner'},{verifyUser:async()=>({id:owner}),listActiveItems:async()=>rows});
+ for(const bad of [null,[{...mediaRow,owner_id:other}],[{...mediaRow,deleted_at:'now'}],[{...mediaRow,object_path:'public/video.mp4'}],[{...mediaRow,byte_count:-1}],[mediaRow,mediaRow],Array(52).fill(mediaRow)])await assert.rejects(invoke(bad));
+ const rows=Array.from({length:51},(_,i)=>{const id='00000000-0000-4000-8000-'+String(i+100).padStart(12,'0');return {...mediaRow,id,object_path:owner+'/'+id+'.mp4'}});
+ const result=await invoke(rows);assert.equal(result.items.length,50);assert.equal(result.hasMore,true);
+ assert.deepEqual(await invoke([]),{kind:'list',items:[],hasMore:false});
+});
