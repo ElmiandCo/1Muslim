@@ -45,3 +45,15 @@ re-fetch on collection changes and do not treat a partial page as the whole
 library for reordering. Future work: folder pagination at scale, collection
 change revision/lifecycle coordination, UI and actual upload/delete/recover
 routes. This draft is not a hosted schema or a usable gallery yet.
+
+## Authenticated metadata mutation boundary (review candidate)
+POST /api/drive/metadata accepts only same-origin JSON up to 4096 actual bytes,
+verifies a nonanonymous user and calls the existing owner-derived folder/place
+RPCs with exact fields and a lossless decimal revision string. Folder create,
+rename, move and before-sibling reorder use kind=folder; existing shared-item
+placement uses kind=place. Success acknowledges the actual RPC result; refresh
+the authoritative snapshot. Invalid/stale/foreign targets receive the same
+409 response. No service credential, owner override, storage upload, removal,
+public fallback or UI activation. Unit tests cover the command boundary; actual
+Supabase HTTP parity, schema review, shared upload and lifecycle integration,
+accessible gallery, touch/device acceptance and release approval remain required.

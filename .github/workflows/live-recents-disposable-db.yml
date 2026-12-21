@@ -13,6 +13,9 @@ on:
       - 'supabase/schema-review/one-muslim-drive-metadata.sql'
       - 'scripts/one-muslim-drive-metadata-db.sql'
       - 'app/api/drive/snapshot/route.ts'
+      - 'app/api/drive/metadata/route.ts'
+      - 'app/lib/drive-metadata-command.ts'
+      - 'scripts/drive-metadata-command.test.mjs'
 permissions:
   contents: read
 jobs:
@@ -39,7 +42,7 @@ jobs:
         with:
           node-version: '22'
       - name: Exact-head projection tests
-        run: node --test scripts/live-recents.test.mjs
+        run: node --experimental-strip-types --test scripts/live-recents.test.mjs scripts/drive-metadata-command.test.mjs
       - name: Execute schema-review fixture in fresh disposable container
         env:
           SCRATCH_CONTAINER: ${{ job.services.postgres.id }}
