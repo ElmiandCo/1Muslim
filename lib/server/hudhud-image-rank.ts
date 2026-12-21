@@ -1,3 +1,4 @@
+import {hudHudGoogleThumbnailIdentity} from "../../app/lib/hudhud-smart-photo-filmstrip.ts";
 import {hudHudWeddingFlowerCaption} from "../../app/lib/hudhud-presentation-topic.ts";
 import {namedCompound,visualEvidence} from "../../app/lib/hudhud-open-visual-intent";
 import type {ImageSearchResult} from "./one-muslim-image-search";
@@ -43,7 +44,7 @@ export function rankHudHudImageResults(items:ImageSearchResult[],query:string):I
   const seen=new Set<string>();
   return items.filter(item=>{
    if(stock.test(item.source)||hudHudWeddingFlowerCaption(item.title,query)!==true)return false;
-   const id=item.imageUrl.split("?")[0].toLowerCase();if(seen.has(id))return false;seen.add(id);return true;
+   const id=(hudHudGoogleThumbnailIdentity(item.imageUrl)??item.imageUrl.split("?")[0].toLowerCase());if(seen.has(id))return false;seen.add(id);return true;
   }).slice(0,15);
  }
  // Source-captioned group scenes only; no profiles or inference of faith.
@@ -51,7 +52,7 @@ export function rankHudHudImageResults(items:ImageSearchResult[],query:string):I
   const seen=new Set<string>();
   return items.filter(item=>{
    if(stock.test(item.source)||!hudHudCommunityCaptionMatches(item.title,query)||!hudHudCommunitySourceAllowed(item.pageUrl,item.imageUrl))return false;
-   const id=item.imageUrl.split("?")[0].toLowerCase();if(seen.has(id))return false;seen.add(id);return true;
+   const id=(hudHudGoogleThumbnailIdentity(item.imageUrl)??item.imageUrl.split("?")[0].toLowerCase());if(seen.has(id))return false;seen.add(id);return true;
   }).slice(0,15);
  }
  // A verified alias can have zero token overlap ("cougar"). Apply the
@@ -61,7 +62,7 @@ export function rankHudHudImageResults(items:ImageSearchResult[],query:string):I
   const seen=new Set<string>();
   return items.filter(item=>{
    if(!visualEvidence(item.title,compound)||stock.test(item.source))return false;
-   const id=item.imageUrl.split("?")[0].toLowerCase();
+   const id=(hudHudGoogleThumbnailIdentity(item.imageUrl)??item.imageUrl.split("?")[0].toLowerCase());
    if(seen.has(id))return false;
    seen.add(id);return true;
   }).slice(0,15);
@@ -71,7 +72,7 @@ export function rankHudHudImageResults(items:ImageSearchResult[],query:string):I
   const seen=new Set<string>();
   return items.filter(item=>{
    if(stock.test(item.source)||!hudHudPublicPersonCaptionMatches(item.title,person))return false;
-   const id=item.imageUrl.split("?")[0].toLowerCase();
+   const id=(hudHudGoogleThumbnailIdentity(item.imageUrl)??item.imageUrl.split("?")[0].toLowerCase());
    if(seen.has(id))return false;seen.add(id);return true;
   }).slice(0,15);
  }
@@ -82,7 +83,7 @@ export function rankHudHudImageResults(items:ImageSearchResult[],query:string):I
    if(stock.test(item.source))return false;
    const caption=item.title+" "+new URL(item.pageUrl).pathname.replace(/[\/_-]/g," ");
    if(!hudHudScreenPortraitCaptionMatches(caption,actor))return false;
-   const id=item.imageUrl.split("?")[0].toLowerCase();
+   const id=(hudHudGoogleThumbnailIdentity(item.imageUrl)??item.imageUrl.split("?")[0].toLowerCase());
    if(seen.has(id))return false;seen.add(id);return true;
   }).slice(0,15);
  }
@@ -97,7 +98,7 @@ export function rankHudHudImageResults(items:ImageSearchResult[],query:string):I
    if(hudHudWarnerScreenSubject(query)&&hudHudScreenVisualPriority(item,query)<0)return false;
    const caption=item.title+" "+new URL(item.pageUrl).pathname.replace(/[\/_-]/g," ");
    if(!hudHudScreenPosterCaptionMatches(caption,poster))return false;
-   const id=item.imageUrl.split("?")[0].toLowerCase();
+   const id=(hudHudGoogleThumbnailIdentity(item.imageUrl)??item.imageUrl.split("?")[0].toLowerCase());
    if(seen.has(id))return false;
    seen.add(id);return true;
   }).sort((a,b)=>hudHudScreenVisualPriority(b,query)-hudHudScreenVisualPriority(a,query)).slice(0,15);
@@ -114,7 +115,7 @@ export function rankHudHudImageResults(items:ImageSearchResult[],query:string):I
    .sort((a,b)=>b.quality-a.quality||
     Math.min(b.pixels,4_000_000)-Math.min(a.pixels,4_000_000)||a.index-b.index)
    .map(hit=>hit.item).filter(item=>{
-    const id=item.imageUrl.split("?")[0].toLowerCase();
+    const id=(hudHudGoogleThumbnailIdentity(item.imageUrl)??item.imageUrl.split("?")[0].toLowerCase());
     if(seen.has(id))return false;seen.add(id);return true;
    }).slice(0,15);
  }
@@ -125,7 +126,7 @@ export function rankHudHudImageResults(items:ImageSearchResult[],query:string):I
   const seen=new Set<string>();
   return items.filter(item=>{
    if(stock.test(item.source)||hudHudCellScienceCaptionMatches(item.title,query)!==true)return false;
-   const id=item.imageUrl.split("?")[0].toLowerCase();
+   const id=(hudHudGoogleThumbnailIdentity(item.imageUrl)??item.imageUrl.split("?")[0].toLowerCase());
    if(seen.has(id))return false;
    seen.add(id);return true;
   }).slice(0,15);
@@ -186,7 +187,7 @@ export function rankHudHudImageResults(items:ImageSearchResult[],query:string):I
   .sort((a,b)=>b.score-a.score);
  const seen=new Set<string>();
  return candidates.map(x=>x.item).filter(item=>{
-  const id=item.imageUrl.split("?")[0].toLowerCase();
+  const id=(hudHudGoogleThumbnailIdentity(item.imageUrl)??item.imageUrl.split("?")[0].toLowerCase());
   if(seen.has(id))return false;seen.add(id);return true;
  }).slice(0,15);
 }

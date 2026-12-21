@@ -88,7 +88,8 @@ test("real photos hydrate concurrently, but a blank source is never a huge full 
  assert.match(hook,/if\(running&&!running\.controller\.signal\.aborted\)return subscribe\(running,signal\)/);
  assert.match(hook,/decision\.topics\.slice\(0,10\)/);
  assert.match(hook,/Math\.min\(3,subjects\.length\)/);
- assert.match(hook,/encodeURIComponent\(subject\)/);
+ assert.match(hook,/const fetchVerified=\(query=subject\)=>fetch\("\/api\/web-search\/images\?q="\+encodeURIComponent\(query\)/);
+ assert.match(hook,/return fetchVerified\(retry\)/);
  assert.doesNotMatch(hook,/encodeURIComponent\(question\)/);
  assert.match(component,/\.\.\.hudHudImageTopics\(question,line\.content\)\.slice\(1\)/);
  assert.match(component,/const hasLoadedPicture=Boolean\(photo&&/);

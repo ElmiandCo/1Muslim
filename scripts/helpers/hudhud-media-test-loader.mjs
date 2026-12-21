@@ -11,6 +11,7 @@ function load(path){
  const known={
   "app/lib/hudhud-live-followup.ts":{},
   "app/lib/hudhud-presentation-topic.ts":{},
+  "app/lib/hudhud-smart-photo-filmstrip.ts":{},
   "app/lib/hudhud-civic-visuals.ts":{},
   "app/lib/hudhud-exact-public-entities.ts":{},
   "app/lib/hudhud-quick-greeting.ts":{},
@@ -111,6 +112,7 @@ function load(path){
    "./hudhud-family-visual-safety.ts":"app/lib/hudhud-family-visual-safety.ts"
   },
   "lib/server/hudhud-image-rank.ts":{
+   "../../app/lib/hudhud-smart-photo-filmstrip.ts":"app/lib/hudhud-smart-photo-filmstrip.ts",
    "../../app/lib/hudhud-presentation-topic.ts":"app/lib/hudhud-presentation-topic.ts",
    "../../app/lib/hudhud-open-visual-intent":"app/lib/hudhud-open-visual-intent.ts",
    "../../app/lib/hudhud-live-followup":"app/lib/hudhud-live-followup.ts",
