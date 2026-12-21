@@ -153,6 +153,7 @@
    listing in the existing verified product detail experience. */
 .hhShopHome .shcShopScroll{padding:18px 14px}
 .hhShopHomeHeader{padding:3px 43px 10px 2px}
+.hhShopHomeHeader>img{display:block!important;margin-bottom:6px}
 .hhShopHomeHeader small{font-size:10px;font-weight:750;letter-spacing:.1em;color:var(--shop-accent)}
 .hhShopHomeHeader h2{font-size:clamp(19px,5.8vw,29px);line-height:1.08;margin:6px 0;letter-spacing:-.04em}
 .hhShopHomeHeader p{font-size:12px;color:var(--shop-muted);margin:0}

@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import OneShopLogo from "../components/OneShopLogo";
 import {useEffect,useRef,useState} from "react";
 import {homeProfileDestination,rememberHomeProfile,readHomeProfileSnapshot,wantsHomeProfile} from "../lib/home-profile-navigation";
 import {createClient} from "../../utils/supabase/client";
@@ -35,7 +36,7 @@ function WorldGlyph({name}:{name:string}){
 function WorldArtwork({tile}:{tile:WorldTile}){
  const [failed,setFailed]=useState(false);
  return <div className="hhWorldArt" aria-hidden="true">
-  <WorldGlyph name={tile.glyph||"chart"}/>
+  {tile.id==="shop"?<span className="hhWorldShopLogo"><OneShopLogo size={56} decorative/></span>:<WorldGlyph name={tile.glyph||"chart"}/>}
   {tile.art&&!failed&&<img src={tile.art} alt="" loading="lazy" decoding="async" onError={()=>setFailed(true)}/>}
  </div>;
 }

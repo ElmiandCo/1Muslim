@@ -1,5 +1,7 @@
 "use client";
 import Link from "next/link";
+import NewsLogo from "../components/NewsLogo";
+import OneShopLogo from "../components/OneShopLogo";
 import {useEffect,useState} from "react";
 import {createClient} from "../../utils/supabase/client";
 import {homeProfileDestination,rememberHomeProfile} from "../lib/home-profile-navigation";
@@ -78,7 +80,7 @@ export default function HudHudProfileDiscovery({memberId}:{memberId:string}){
  return <section className="hhProfileDiscovery" aria-label="Discover more within your profile">
   <div className="hhProfileDiscoverHeader"><span>YOUR WORLD · DISCOVER</span><h2>Explore what matters.</h2></div>
   <section className="hhProfileDiscoverCard" data-discovery="news" aria-label="Published 1News stories">
-   <header><Link href="/qibla/newsroom" onClick={remember} prefetch={false} className="hhDiscoverBrand">1<span>News</span></Link><Link href="/qibla/newsroom" onClick={remember} prefetch={false}>Read more ↗</Link></header>
+   <header><Link href="/qibla/newsroom" onClick={remember} prefetch={false} className="hhDiscoverBrand"><NewsLogo size={108}/></Link><Link href="/qibla/newsroom" onClick={remember} prefetch={false}>Read more ↗</Link></header>
    <p>Reporting, context and perspectives from 1Muslim.</p>
    {shown.news.length>0?<div className="hhDiscoverNewsRows">{shown.news.map(story=><Link href={"/qibla/newsroom/"+encodeURIComponent(story.id)} key={story.id} prefetch={false} onClick={remember}><strong>{story.title}</strong><span aria-hidden="true">↗</span></Link>)}</div>:
     <small role="status">{shown.loading?"Loading published stories…":"Explore published stories in the 1News newsroom."}</small>}
@@ -94,7 +96,7 @@ export default function HudHudProfileDiscovery({memberId}:{memberId:string}){
    </Link>
   </section>
   <Link className="hhProfileDiscoverCard hhDiscoverDestination" data-discovery="shop" href={homeProfileDestination("/shop")} onClick={remember} prefetch={false}>
-   <div><span className="hhDiscoverBrand">1<span>Shop</span></span><h3>Discover something useful.</h3><p>Explore books, essentials and the marketplace.</p></div><span aria-hidden="true" className="hhDiscoverArrow">↗</span>
+   <div><span className="hhDiscoverBrand"><OneShopLogo size={92}/></span><h3>Discover something useful.</h3><p>Explore books, essentials and the marketplace.</p></div><span aria-hidden="true" className="hhDiscoverArrow">↗</span>
   </Link>
   <Link className="hhProfileDiscoverCard hhDiscoverDestination" data-discovery="hudhud" href="/features/hudhud-ai" onClick={remember} prefetch={false}>
    <div><span className="hhDiscoverBrand">HudHud<span> AI</span></span><h3>Get to know HudHud.</h3><p>Learn about voice, conversation and the 1Muslim experience.</p></div><span aria-hidden="true" className="hhDiscoverArrow">↗</span>

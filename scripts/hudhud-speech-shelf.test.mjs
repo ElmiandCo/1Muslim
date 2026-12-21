@@ -266,3 +266,18 @@ test("P0 #2223: clean lower canvas retains native composer without floating voic
  assert.ok(css.includes(".hhPanes[data-night=true]>.hhWelcomeDemo[data-stage=welcome]{background:#000!important"));
  assert.ok(css.includes(".hhPanes:not([data-night=true])>.hhWelcomeDemo[data-stage=welcome]{background:#fff!important"));
 });
+
+
+test("compact ribbon preserves the real microphone failure/help status without duplicating recognition",()=>{
+ const stack=read("app/search/SearchHudHudCardStack.tsx"),keyboard=read("app/search/HudHudLightKeyboard.tsx"),ribbon=read("app/search/HudHudConversationRibbon.tsx"),css=read("app/search/hudhud-light-keyboard.css");
+ assert.ok(stack.includes('micNotice={micTapNotice&&!showInlineVoice&&!liveTranscript.trim()&&micTapNotice!=="Mic on"&&micTapNotice!=="Mic off"?micTapNotice:""}'));
+ assert.ok(stack.includes('className="shcMicTypewriterNotice"'));
+ assert.ok(keyboard.includes("micNotice={micNotice}"));
+ assert.ok(ribbon.includes('className="hhConversationMicNotice" role="status" aria-live="polite" aria-atomic="true"'));
+ assert.ok(ribbon.includes(">{micNotice}</div>"));
+ assert.ok(ribbon.includes("if(micNotice)event.stopPropagation()"));
+ assert.ok(ribbon.includes("if(micNotice&&scroll.current)scroll.current.scrollTop=0"));
+ assert.ok(css.includes(".hhConversationMicNotice:not(:empty)"));
+ assert.doesNotMatch(keyboard+ribbon,/getUserMedia|SpeechRecognition|speechSynthesis/);
+ assert.doesNotMatch(keyboard,/inert=\{voiceMode\}/);
+});

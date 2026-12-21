@@ -1,5 +1,6 @@
 "use client";
 import {useState} from "react";
+import OneShopLogo from "../components/OneShopLogo";
 import {SHOP_HOME_CATEGORIES,SHOP_HOME_FEATURED,type ShopHomeCategory} from "../lib/hudhud-shop-home";
 import {AMAZON_COLLECTIONS,AMAZON_AFFILIATE_DISCLOSURE,amazonCollectionUrl} from "../lib/one-shop-amazon";
 import {hudHudShoppingIntent,type HudHudShopProduct} from "../lib/hudhud-shopping-intent";
@@ -66,7 +67,7 @@ export default function HudHudShopHome({onClose,speakerOn,onNarrate,onInteractio
   <button type="button" className="shcShopClose" onClick={onClose} aria-label="Close shop homepage">×</button>
   <div className="shcShopScroll">
    {standalone?<><header className="oneShopHero"><small>1MUSLIM · MARKETPLACE</small><h1>Islamic essentials<br/>&amp; more.</h1><p>Books · Clothing · Prayer · Lifestyle</p><a href="#one-shop-categories">Shop now <span aria-hidden="true">›</span></a></header>
-   <form className="oneShopSearch" onSubmit={submitSearch} role="search"><input aria-label="Search 1Shop products" placeholder="Find prayer mats, books, hijabs…" maxLength={140} value={search} onChange={e=>{setSearch(e.target.value);setSearchError("")}}/><button type="submit">Search</button></form>{searchError&&<p role="status" className="oneShopSearchError">{searchError}</p>}</>:<header className="hhShopHomeHeader"><small>1MUSLIM · MARKETPLACE</small><h2>Discover your next favorite.</h2><p>Worship essentials, modest style, books and thoughtful gifts.</p></header>}
+   <form className="oneShopSearch" onSubmit={submitSearch} role="search"><input aria-label="Search 1Shop products" placeholder="Find prayer mats, books, hijabs…" maxLength={140} value={search} onChange={e=>{setSearch(e.target.value);setSearchError("")}}/><button type="submit">Search</button></form>{searchError&&<p role="status" className="oneShopSearchError">{searchError}</p>}</>:<header className="hhShopHomeHeader"><OneShopLogo size={96}/><small>1MUSLIM · MARKETPLACE</small><h2>Discover your next favorite.</h2><p>Worship essentials, modest style, books and thoughtful gifts.</p></header>}
    <nav id={standalone?"one-shop-categories":undefined} className="hhShopHomeFilters" aria-label="Product departments">{["All","Worship","Style","Learning","Home"].map(group=><button type="button" key={group} aria-pressed={filter===group} onClick={()=>setFilter(group)}>{group}</button>)}</nav>
    <div className="hhShopCategoryGrid" data-filter={filter} aria-label="Browse all supported product categories">{categories.map(category=><button key={category.query} type="button" onClick={()=>select(category)}><span>{category.label}</span><span aria-hidden="true">↗</span></button>)}</div>
    {filter==="All"&&<><h3 className="hhShopHomeHeading">Featured finds</h3>{SHOP_HOME_FEATURED.map(category=><FeaturedLane key={category.query} category={category} onChoose={select}/>)}</>}
