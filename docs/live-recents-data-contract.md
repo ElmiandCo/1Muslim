@@ -47,3 +47,12 @@ grants, owner isolation, 50-item trimming, pin ownership, quiet stale-event
 rejection and clear-generation isolation. Run it only in a fresh throwaway
 cluster/database named live_recents_test. The fixture is not a substitute for
 real Supabase RLS, concurrency and authenticated device integration tests.
+
+### Optional progress constraint
+The first disposable PostgreSQL run at 27de22a4 passed all eight Node tests but
+failed when a valid post with NULL progress hit the table CHECK. SQL three-valued
+logic makes false AND NULL false for non-creative kinds. The review schema now
+explicitly permits NULL for all kinds; measured non-NULL progress is still
+restricted to creative jobs and valid status ranges. The fixture also asserts
+indeterminate creative progress, measured running progress and rejected invalid
+progress inputs. This is a candidate fix, not evidence of passing database CI.

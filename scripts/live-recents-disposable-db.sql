@@ -56,6 +56,11 @@ begin
  or not public.live_recents_record(b,gb,'10000000-0000-0000-0000-000000000002','post','ready',1,ts,ts,true,1,0,null) then
   raise exception 'Initial events rejected';
  end if;
+ -- Ordinary references and indeterminate creative jobs MUST accept NULL progress.
+ if not public.live_recents_record(a,g,'10000000-0000-0000-0000-000000000003','video','running',1,ts,ts,true,null,null,null)
+ or public.live_recents_record(a,g,'10000000-0000-0000-0000-000000000004','post','ready',1,ts,ts,true,0,0,100)
+ or public.live_recents_record(a,g,'10000000-0000-0000-0000-000000000005','image','running',1,ts,ts,true,null,null,100)
+ then raise exception 'Invalid optional progress contract'; end if;
  for i in 1..52 loop
   if not public.live_recents_record(a,g,('20000000-0000-0000-0000-'||lpad(i::text,12,'0'))::uuid,
    'post','ready',1,ts+i*interval '1 second',ts+i*interval '1 second',true,0,0,null) then
@@ -70,7 +75,9 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
 do $$begin
- if (select count(*) from public.live_recents_references)<>51
+ if (select count(*) from public.live_recents_references)<>52
+ or not exists(select 1 from public.live_recents_references where activity_id='10000000-0000-0000-0000-000000000003' and progress is null)
+ or not exists(select 1 from public.live_recents_references where activity_id='10000000-0000-0000-0000-000000000001' and progress=20)
  or exists(select 1 from public.live_recents_references where activity_id='20000000-0000-0000-0000-000000000001')
  or exists(select 1 from public.live_recents_references where activity_id='10000000-0000-0000-0000-000000000002')
  or public.live_recents_set_pin('10000000-0000-0000-0000-000000000002',true) then

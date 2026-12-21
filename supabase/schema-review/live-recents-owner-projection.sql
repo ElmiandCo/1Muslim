@@ -23,11 +23,11 @@ create table public.live_recents_references (
  pinned boolean not null default false,
  likes integer check (likes >= 0 and kind = 'post'),
  comments integer check (comments >= 0 and kind = 'post'),
- progress numeric(5,2) check (
+ progress numeric(5,2) check (progress is null or (
    kind in ('image','video','character','presentation') and
    ((status in ('queued','running','action_required') and progress >= 0 and progress < 100)
    or (status = 'ready' and progress = 100))
- ),
+ )),
  primary key (owner_id,activity_id),
  check (updated_at >= activity_at)
 );
