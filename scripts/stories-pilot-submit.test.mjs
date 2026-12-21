@@ -92,3 +92,13 @@ test('first paid shot requires funds for both originals; later shots check only 
  assert.equal((await submitAtlasPilotShot(f.deps,{...next,attemptId:'c',expectedRevision:f.state.revision},{},policy)).kind,'recorded');
  assert.deepEqual(minimums,[150,150,80,80]);assert.equal(f.state.committedCents,230);
 });
+
+test('an invalid unstarted second original blocks either first shot before any probe or claim',async()=>{
+ for(const shot of [0,1]){
+  const f=fixture(),seen=[];
+  f.deps.preflight=(job,i)=>{seen.push(i);assert.equal(job.shots[i].attempt.phase,'submitting');return i===shot;};
+  assert.deepEqual(await submitAtlasPilotShot(f.deps,{...event,shot},{},policy),{kind:'blocked'});
+  assert.deepEqual(seen,[shot,1-shot]);assert.deepEqual(f.calls,[]);
+  assert.equal(f.state.revision,0);assert.equal(f.state.committedCents,0);assert.equal(f.entries.size,0);
+ }
+});

@@ -7,7 +7,8 @@ const owner='12345678-1234-1234-1234-123456789abc',id='87654321-4321-4321-4321-c
 const bytes=Buffer.from('UklGRiQAAABXRUJQVlA4TBcAAAAv/8A/AAcQ/Y/+BwAU6f9/iuh/6n//AQA=','base64'),reference={characterId:'fictional-1',version:id,sha256:createHash('sha256').update(bytes).digest('hex')};
 const policy={provider:'atlascloud',providerApproved:true,enabled:true,syntheticOnly:true,referenceConsent:true,temporaryProviderMediaConsent:true,pilotSpendApproved:true,tariffCentsPerSecond:10,maxAuthorizedCents:500};
 const event={kind:'claim',jobId:id,ownerId:owner,shot:0,attemptId:'a1',expectedRevision:0};
-const prepared={ok:true,reference,shots:[{model:'alibaba/wan-v2.7-r2v',duration:7,resolution:'1280x720',aspectRatio:'16:9',n:1,generateAudio:false,prompt:'character1 walks',inputReferences:[{data:bytes.toString('base64'),mediaType:'image/webp'}]}]};
+const firstShot={model:'alibaba/wan-v2.7-r2v',duration:7,resolution:'1280x720',aspectRatio:'16:9',n:1,generateAudio:false,prompt:'character1 walks',inputReferences:[{data:bytes.toString('base64'),mediaType:'image/webp'}]};
+const prepared={ok:true,reference,shots:[firstShot,{...firstShot,duration:8,prompt:'character1 reads'}]};
 function fixture({denyAt=Infinity,grant=true,reference:jobReference=reference,balance='10'}={}){
  let state=newPilotJob({id,ownerId:owner,reference:jobReference,seconds:[7,8],capCents:500}),checks=0;
  const calls=[],entries=new Map(),uploaded=[],paid=[];
@@ -102,4 +103,14 @@ test('two shot submissions and one replacement keep the exact approved portrait 
  assert.equal(f.state.replacementUsed,true);
  assert.deepEqual(await submit({...retry,attemptId:'a4',expectedRevision:f.state.revision},replacement),{kind:'blocked'});
  assert.equal(f.paid.length,3);assert.equal(f.uploaded.length,3);
+}));
+
+test('invalid or missing other original prevents any balance probe, debit, upload or paid call',()=>withFakeKey(async()=>{
+ for(const second of [undefined,{...prepared.shots[1],duration:7},{...prepared.shots[1],prompt:'unbound subject'},{...prepared.shots[1],inputReferences:[{data:'YQ==',mediaType:'image/webp'}]}]){
+  const f=fixture(),submit=createStoriesPilotSubmitter({...f,verifiedOwnerId:owner,policy});
+  const pair={...prepared,shots:second?[prepared.shots[0],second]:[prepared.shots[0]]};
+  assert.deepEqual(await submit(event,pair),{kind:'blocked'});
+  assert.deepEqual(f.calls,[]);assert.equal(f.state.revision,0);assert.equal(f.state.committedCents,0);
+  assert.equal(f.paid.length,0);assert.equal(f.uploaded.length,0);
+ }
 }));
