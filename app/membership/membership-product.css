@@ -75,3 +75,47 @@
 @media(prefers-reduced-motion:reduce){.mp-poolInteractive{cursor:pointer}.mp-poolRefreshing{animation:none!important}.mp-intentSwitch button,.mp-givePanel,.mp-receivePanel{transition:none!important}}
 
 .mp-guestLinkSignin{display:grid;gap:9px;margin-top:12px;padding:13px}.mp-guestLinkSignin h3,.mp-guestLinkSignin>p{margin:0}.mp-guestLinkSignin label{display:grid;gap:4px;font-size:12px;font-weight:700;color:#594a72}.mp-guestLinkSignin input{width:100%;min-height:44px;padding:10px 12px;border:1px solid #d7cbea;border-radius:11px;background:white;color:#302345;font:inherit;font-size:16px}.mp-guestLinkSignin input:focus-visible{outline:2px solid #ab8af7;outline-offset:2px}
+
+
+/* #2236: scoped tier themes, latest-selection typography and annual payment card. */
+.mp-checkoutPage{--mp-theme-ink:#6844b6;--mp-theme-bg:#eee7fc;--mp-theme-border:#d9ccec;--mp-theme-muted:#665583;background:radial-gradient(ellipse at 85% 0%,transparent,#fff9 55%),var(--mp-theme-bg);transition:background-color .84s ease;isolation:isolate}
+.mp-checkoutPage:has(.mp-liveOrder[data-plan="unlocked"]){--mp-theme-ink:#267552;--mp-theme-bg:#dff3e8;--mp-theme-border:#c6e1d2;--mp-theme-muted:#3c6853}
+.mp-checkoutPage:has(.mp-liveOrder[data-plan="pro"]){--mp-theme-ink:#33353d;--mp-theme-bg:#e3e4e8;--mp-theme-border:#c9cbd2;--mp-theme-muted:#555862}
+.mp-checkoutPage :is(.mp-brand span,.mp-kicker,.mp-accountOptions,.mp-securityRecord strong,.mp-secureLabel){color:var(--mp-theme-ink);transition:color .84s ease}
+.mp-checkoutPage .mp-securityRecord{border-color:var(--mp-theme-border);transition:border-color .84s ease}
+.mp-checkoutPage .mp-sponsorLink,.mp-checkoutPage .mp-secondary{color:var(--mp-theme-ink)!important;transition:color .84s ease,border-color .84s ease}
+.mp-checkoutPage .mp-secondary{border-color:var(--mp-theme-border)}
+.mp-checkoutPage :is(button,a):focus-visible{outline-color:var(--mp-theme-ink)}
+.mp-checkoutPage .mp-choice[data-plan="pro"],.mp-checkoutPage .mp-liveOrder[data-plan="pro"]{--mp-plan-ink:#34363e;--mp-plan-tint:#edf0f3;--mp-plan-edge:#a6a9b2;--mp-plan-halo:rgba(40,42,50,.16);--mp-plan-glint:rgba(135,139,151,.17)}
+.mp-checkoutPage .mp-choice[data-plan="pro"][aria-pressed=true]{background:linear-gradient(145deg,#363943,#14161b 65%,#353740);border-color:#62666e;color:#f8f9fb;box-shadow:inset 0 0 0 1px #777b85,0 7px 20px #15171e28}
+.mp-checkoutPage .mp-choice[data-plan="pro"][aria-pressed=true] small,.mp-checkoutPage .mp-choice[data-plan="pro"][aria-pressed=true] .mp-choiceState{color:#d6d8df}
+.mp-checkoutPage .mp-choice[data-plan="pro"][aria-pressed=true] .mp-choiceIcon{background:#ffffff20;color:#e4e7ee}
+.mp-checkoutPage .mp-choice[data-plan="pro"][aria-pressed=true] .mp-choiceCheck{background:#d6d9e1;color:#23252c;border-color:#d6d9e1}
+.mp-checkoutPage .mp-choice[data-plan]{transition:background-color .65s,border-color .65s,box-shadow .65s,color .65s,transform .25s}
+.mp-checkoutPage .mp-planSelector[data-switching=true] .mp-choice[aria-pressed=true]{animation:mp-tier-turn .68s cubic-bezier(.2,.72,.2,1) both;transform-origin:center;backface-visibility:hidden}
+@keyframes mp-tier-turn{0%{transform:perspective(700px) rotateY(0deg) scale(1)}42%{transform:perspective(700px) rotateY(89deg) scale(.95)}43%{transform:perspective(700px) rotateY(-89deg) scale(.95)}100%{transform:perspective(700px) rotateY(0deg) translateY(-1px)}}
+.mp-checkoutPage .mp-liveOrder[data-plan]{background:linear-gradient(155deg,transparent,#fff 40%),var(--mp-plan-tint);transition:background-color .84s,border-color .84s}
+.mp-changingText{display:inline-grid;max-width:100%;min-width:0;vertical-align:baseline;color:inherit!important;font-weight:inherit!important}
+.mp-changingText>.mp-textTarget,.mp-changingText>.mp-textVisual{grid-area:1/1;min-width:0;overflow-wrap:anywhere;color:inherit!important;font-weight:inherit!important}
+.mp-changingText>.mp-textTarget{color:transparent!important}
+.mp-checkoutPage .mp-features li>span:first-child{flex:none}
+.mp-checkoutPage .mp-features li>.mp-changingText{color:inherit!important;font-weight:inherit!important}
+.mp-payment{display:flow-root;margin-top:14px;border-radius:13px;position:relative;background-color:transparent;transition:background-color .65s,border-radius .65s,box-shadow .65s}
+.mp-payment .mp-quote{margin:0 0 11px;transition:margin .65s,background-color .65s,border-radius .65s}
+.mp-payment .mp-quote>div>span{min-width:0}
+.mp-payment .mp-quote strong{flex-shrink:0}
+.mp-payment .mp-primary{transition:background-color .65s,border-radius .65s,color .65s}
+.mp-payment .mp-primary[data-transitioning=true]:disabled{opacity:1;cursor:wait}
+.mp-payment[data-annual=true]{background:linear-gradient(125deg,#ffffff14,transparent 36%,#ffffff0c 70%,#ffffff19),#16181d;border-radius:19px;box-shadow:inset 0 0 0 1px #ffffff26,0 8px 22px #11131c24;overflow:hidden;z-index:2}
+.mp-payment[data-annual=true] .mp-quote{background:transparent;margin-bottom:0;padding:16px 16px 13px}
+.mp-payment[data-annual=true] .mp-quote>div,.mp-payment[data-annual=true] .mp-quote p{color:#d3d6de}
+.mp-payment[data-annual=true] .mp-quote strong{color:#fff;font-size:clamp(30px,7vw,42px);font-variant-numeric:tabular-nums}
+.mp-checkoutPage .mp-payment[data-annual=true] .mp-primary{background:transparent;border-top:1px solid #ffffff26;border-radius:0 0 19px 19px;justify-content:space-between;text-align:left;padding:14px 16px;min-height:52px;color:#f7f8fa!important}
+.mp-checkoutPage .mp-payment[data-annual=true] .mp-primary:hover:not(:disabled){background:#ffffff0e;filter:none}
+.mp-payment[data-annual=true] .mp-ctaArrow{flex:none;font-size:19px}
+.mp-payment[data-annual=true]::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 25%,#ffffff0c 42%,#ffffff38 50%,#ffffff0b 58%,transparent 75%);transform:translateX(-110%);animation:mp-metal-sweep .84s ease-out both}
+@keyframes mp-metal-sweep{to{transform:translateX(110%)}}
+.mp-checkoutPage::after{content:"";position:fixed;inset:0;pointer-events:none;background:#101218;opacity:0;z-index:1;transition:opacity .84s ease}
+.mp-checkoutPage:has(.mp-liveOrder[data-plan="pro"])::after{opacity:.045}
+.mp-checkoutPage .mp-payment[data-annual=true] :is(button,a):focus-visible{outline:2px solid #fff;outline-offset:-4px}
+@media(prefers-reduced-motion:reduce){.mp-changingText>.mp-textTarget{color:inherit!important}.mp-changingText>.mp-textVisual{display:none}.mp-checkoutPage .mp-planSelector[data-switching=true] .mp-choice[aria-pressed=true]{animation:none!important;transform:none}.mp-payment[data-annual=true]::after{animation:none;display:none}.mp-checkoutPage::after{transition:none}}
