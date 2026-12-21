@@ -148,3 +148,15 @@ export function homePulseDiscovery<T extends Pick<PulsePost,"id"|"created_at"|"v
  const score=(p:T)=>(p.view_count||0)/(1+age(p)/86400000);
  return viewed.length?{kind:"trending" as const,posts:viewed.sort((a,b)=>score(b)-score(a)||b.created_at.localeCompare(a.created_at)||a.id.localeCompare(b.id)).slice(0,6)}:{kind:"recent" as const,posts:recent.slice(0,6)};
 }
+
+/** Existing permission-scoped feed attachments only; prefer actual images, never invent covers. */
+export function pulsePublicImage(row:Record<string,unknown>):string|null{
+ const items:unknown[]=Array.isArray(row.media_items)?row.media_items:[];
+ for(const candidate of [{url:row.media_url,type:row.media_type},...items]){
+  if(!candidate||typeof candidate!=="object")continue;
+  const item=candidate as Record<string,unknown>;
+  if(typeof item.type!=="string"||!item.type.startsWith("image/")||typeof item.url!=="string")continue;
+  try{const url=new URL(item.url);if(url.protocol==="https:"&&!url.username&&!url.password)return url.href}catch{}
+ }
+ return null;
+}
