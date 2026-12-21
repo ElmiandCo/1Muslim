@@ -19,6 +19,7 @@ export default function GlobalNavigation(){
  const pathname=usePathname();
  // Payment pages own their navigation and must not mount global dock effects.
  if(pathname==="/membership"||pathname?.startsWith("/membership/"))return null;
+ if(pathname==="/shop"||pathname?.startsWith("/shop/"))return null;
  return <GlobalNavigationActive/>;
 }
 function GlobalNavigationActive(){
