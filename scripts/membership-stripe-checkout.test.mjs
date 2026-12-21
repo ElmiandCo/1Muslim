@@ -3,6 +3,7 @@ import test from "node:test";
 import {readFileSync} from "node:fs";
 import {MEMBERSHIP_LOOKUP_KEYS,verifyMembershipCatalog} from "../lib/server/membership-catalog.mjs";
 import {membershipPlanState,selectMembershipPlan} from "../app/lib/membership-plan-options.mjs";
+import {canClaimSponsoredAccess,parseSponsorIntent,sponsorDragPose,sponsorReleaseTarget,stepSponsorSpring,isSponsorSpringResting} from "../app/lib/sponsor-card-interaction.mjs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 
 test("approved server-owned $1/$5.99-first/$10.99-month/$100-year and separate sponsorship",()=>{
@@ -150,7 +151,7 @@ test("sponsorship is paid, reconciled and redeemable exactly once by a verified 
  assert.match(checkout,/plan==="sponsor"&&!sponsorPoolEnabled\(\)/);
  assert.match(ui,/plan:"sponsor",sponsorCount:count/);
  assert.match(ui,/data.amountCents!==count\*100/);
- assert.match(ui,/Use one sponsored place/);
+ assert.match(ui,/Claim Free Lifetime Access/);
  assert.match(ui,/Pay the \$1 yourself instead/);
  assert.match(ui,/cannot buy HudHud monthly or annual subscriptions/);
  assert.doesNotMatch(ui,/SUPABASE_SERVICE_ROLE_KEY|STRIPE_SECRET_KEY/);
@@ -270,7 +271,7 @@ test("purple membership keeps authentication local and retains payment provenanc
  assert.doesNotMatch(page,/membership2026|MembershipCommercialPreview/);
  assert.ok(ui.includes("returnTo={returnPath}"));
  assert.ok(ui.includes("securityFeePaid===true"));
- assert.ok(sponsor.includes('returnTo={"/membership/sponsor?count="+count}'));
+ assert.ok(sponsor.includes('returnTo={"/membership/sponsor?count="+count+"&intent="+intent}'));
  assert.ok(gate.includes("SearchAuthFlow"));
  assert.ok(gate.includes("window.location.replace(localReturn())"));
  assert.ok(gate.includes("url.origin!==window.location.origin"));
@@ -316,4 +317,47 @@ test("same-screen sign-in reverses into verified plan choices with distinct acce
  assert.ok(css.includes("ease-in reverse both"));
  for(const id of ["security","unlocked","pro"])assert.ok(css.includes('.mp-choice[data-plan="'+id+'"]'));
  assert.ok(css.includes("prefers-reduced-motion:reduce"));
+});
+
+test("sponsorship card resists ordinary dragging and a strong flick completes a spin then settles forward",()=>{
+ const gentle=sponsorDragPose(55,30,320);
+ assert.ok(gentle.yaw>0&&gentle.yaw<45);
+ assert.ok(gentle.pitch<0&&gentle.pitch>-14);
+ assert.ok(Math.abs(sponsorDragPose(2000,2000,320).yaw)<=78);
+ assert.equal(sponsorReleaseTarget(0,55,.2,320),0);
+ assert.equal(sponsorReleaseTarget(0,80,1.1,320),360);
+ assert.equal(sponsorReleaseTarget(0,-80,-1.1,320),-360);
+ assert.equal(sponsorReleaseTarget(0,260,.1,320),360);
+ for(const target of [-360,0,180,360]){
+  let state={position:37,velocity:250};
+  for(let i=0;i<240;i++)state=stepSponsorSpring(state,target,1000/60);
+  assert.ok(isSponsorSpringResting(state,target));
+ }
+});
+test("free shortcut selects the receiving action without paying or claiming and preserves intent across sign-in",()=>{
+ const ui=read("app/membership/sponsor/SponsorProduct.tsx");
+ const card=read("app/membership/sponsor/SponsorBalanceCard.tsx");
+ const page=read("app/membership/sponsor/page.tsx");
+ const css=read("app/membership/membership-product.css");
+ assert.equal(parseSponsorIntent("receive"),"receive");
+ assert.equal(parseSponsorIntent("external"),"give");
+ assert.equal(canClaimSponsoredAccess({enabled:true,available:1}),true);
+ for(const pool of [null,{enabled:false,available:2},{enabled:true,available:0},{enabled:true,available:null},{enabled:true,available:1.2}])assert.equal(canClaimSponsoredAccess(pool),false);
+ assert.ok(ui.includes('onClick={()=>chooseIntent("receive",true)}'));
+ assert.ok(ui.includes('freeAvailable?"Free":"Get sponsored"'));
+ assert.ok(ui.includes('returnTo={"/membership/sponsor?count="+count+"&intent="+intent}'));
+ assert.ok(ui.includes('scrollIntoView({behavior:'));
+ assert.ok(ui.indexOf('className="mp-primary mp-sponsorPay"')<ui.indexOf('<SponsorBalanceCard availableLabel='));
+ assert.ok(ui.indexOf('<SponsorBalanceCard availableLabel=')<ui.indexOf('id="receive-access"'));
+ assert.ok(ui.includes('Claim Free Lifetime Access'));
+ assert.ok(page.includes("mp-sponsorPage"));
+ assert.ok(card.includes("setPointerCapture"));
+ assert.ok(card.includes("suppressClick"));
+ assert.ok(card.includes('aria-label="Refresh confirmed sponsorship balance"'));
+ assert.ok(card.includes("prefers-reduced-motion: reduce"));
+ assert.ok(css.includes("backface-visibility:hidden"));
+ assert.ok(css.includes("touch-action:pan-y"));
+ const pick=ui.slice(ui.indexOf("const chooseIntent="),ui.indexOf("const refresh="));
+ assert.doesNotMatch(pick,/fetch\(|\/api\/|void buy|void claim/);
+ assert.doesNotMatch(card,/fetch\(|\/api\/|setPool/);
 });
