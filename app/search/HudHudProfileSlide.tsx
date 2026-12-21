@@ -5,6 +5,7 @@ import {restoreHomeProfileScroll,wantsHomeProfile} from "../lib/home-profile-nav
 import {createClient} from "../../utils/supabase/client";
 import ProfileNextPrayer from "../components/ProfileNextPrayer";
 import HudHudProfileWorld from "./HudHudProfileWorld";
+import HudHudProfileDiscovery from "./HudHudProfileDiscovery";
 import {profileSettingsTiles,type ProfileSettingsPanel} from "../components/profile-settings-tiles";
 import "./hudhud-profile-slide.css";
 
@@ -99,6 +100,7 @@ export default function HudHudProfileSlide({
     </button>)}
      </div>
     </details>
+    <HudHudProfileDiscovery key={memberId} memberId={memberId}/>
    </div>
   </section>
  </section>;

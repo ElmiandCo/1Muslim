@@ -118,3 +118,21 @@ test("My Posts deletion has a separate accessible X and confirmed owner-only del
 });
 
 test("1Shop is a real route reusing the verified retailer product flow",()=>{const page=read("app/shop/page.tsx"),shop=read("app/search/HudHudShopHome.tsx"),css=read("app/shop/shop.css");assert.match(page,/<HudHudShopHome standalone/);assert.match(page,/speakerOn=\{false\}/);assert.match(shop,/hudHudShoppingIntent\("shop for "\+search\.trim\(\)\)/);assert.match(shop,/<HudHudShopHero/);assert.match(shop,/useHudHudShopResults/);assert.match(css,/oneShopHero/);assert.doesNotMatch(page,/checkout|add to cart/i)});
+
+
+test("news, community topics, posting promotion, shop and HudHud learning mount only inside open profile",()=>{
+ const slide=read("app/search/HudHudProfileSlide.tsx"),home=read("app/search/SearchMemberHome.tsx"),discovery=read("app/search/HudHudProfileDiscovery.tsx");
+ assert.match(slide,/<HudHudProfileDiscovery key=\{memberId\} memberId=\{memberId\}/);
+ assert.match(home,/\{profileSlideOpen&&member&&<HudHudProfileSlide/);
+ assert.doesNotMatch(home,/<HudHudProfileDiscovery/);
+ assert.match(discovery,/\.eq\("published",true\)/);
+ assert.match(discovery,/\.eq\("status","published"\)/);
+ assert.match(discovery,/\/api\/community-posts\?pulse=1&post_type=pulse&limit=12/);
+ assert.match(discovery,/row.author_id===owner/);
+ assert.match(discovery,/user\?\.id!==memberId/);
+ assert.match(discovery,/controller.abort\(\);subscription.unsubscribe\(\)/);
+ assert.match(discovery,/state.owner===memberId/);
+ for(const route of ["/qibla/newsroom","/pulse?compose=1","/shop","/features/hudhud-ai"])assert.ok(discovery.includes(route),route);
+ const labels=["news","pulse","shop","hudhud"];let pos=-1;for(const label of labels){const next=discovery.indexOf('data-discovery="'+label+'"');assert.ok(next>pos,label);pos=next}
+ assert.doesNotMatch(discovery,/\.insert\(|\.update\(|\.delete\(|localStorage|NEXT_PUBLIC_/);
+});
