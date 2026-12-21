@@ -1,3 +1,4 @@
+import {hudHudGoogleThumbnailIdentity} from "../../app/lib/hudhud-smart-photo-filmstrip.ts";
 import {createHash} from "node:crypto";
 import {applyRules,learningContext} from "../../app/lib/hudhud-visual-learning";
 import {publication,initial} from "./hudhud-visual-releases";
@@ -36,7 +37,7 @@ export const reserves:ImageSearchResult[]=[
  }
 ];
 export const candidateId=(p:ImageSearchResult)=>createHash("sha256")
- .update(p.pageUrl.split("#")[0]+"\n"+p.imageUrl.split("?")[0]).digest("hex");
+ .update(p.pageUrl.split("#")[0]+"\n"+(hudHudGoogleThumbnailIdentity(p.imageUrl)??p.imageUrl.split("?")[0])).digest("hex");
 
 // No owner data in the public response or shared provider cache. Scores only
 // reorder eligible, independently moderated sources, never add new URLs.
