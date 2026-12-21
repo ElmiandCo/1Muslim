@@ -37,7 +37,8 @@ jobs:
           node --test scripts/hudhud-presentation-job.test.mjs scripts/hudhud-presentation-private-stage.test.mjs scripts/hudhud-presentation-snapshot.test.mjs scripts/hudhud-presentation-compose.test.mjs scripts/hudhud-presentation-multiple-slides.test.mjs scripts/hudhud-presentation-clips.test.mjs scripts/hudhud-presentation-narration.test.mjs scripts/hudhud-presentation-cancel.test.mjs scripts/hudhud-presentation-transport.test.mjs scripts/hudhud-presentation-status.test.mjs
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          # Pin the previously passing disposable CLI; avoid latest-release lookup throttling.
+          version: '3.7.0'
       - name: Start disposable local Auth REST and Storage
         run: |
           set -euo pipefail
