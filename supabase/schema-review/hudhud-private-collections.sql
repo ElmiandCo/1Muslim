@@ -21,18 +21,11 @@ create policy hudhud_collection_owner_read on public.hudhud_private_collection_i
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
  values ('hudhud-private-collections','hudhud-private-collections',false,67108863,
  array['image/png','image/jpeg','video/mp4']);
--- Both permissive and restrictive owner checks: an unrelated broad permissive
--- policy must not make this bucket accessible to another account.
-create policy hudhud_private_media_owner_read on storage.objects
- for select to authenticated using (
- bucket_id='hudhud-private-collections' and exists (
- select 1 from public.hudhud_private_collection_items i
- where i.object_path=storage.objects.name and i.owner_id=(select auth.uid()) and i.deleted_at is null));
+-- Direct Storage SELECT is denied even to the owner: otherwise the client
+-- can mint bearer URLs with arbitrary expiry. Metadata remains owner-readable.
+-- Only a trusted server may authorize and sign an active item for a fixed TTL.
 create policy hudhud_private_media_read_guard on storage.objects as restrictive
- for select to authenticated using (
- bucket_id<>'hudhud-private-collections' or exists (
- select 1 from public.hudhud_private_collection_items i
- where i.object_path=storage.objects.name and i.owner_id=(select auth.uid()) and i.deleted_at is null));
+ for select to authenticated using (bucket_id<>'hudhud-private-collections');
 create policy hudhud_private_media_anon_guard on storage.objects as restrictive
  for all to anon using (bucket_id<>'hudhud-private-collections')
  with check (bucket_id<>'hudhud-private-collections');
