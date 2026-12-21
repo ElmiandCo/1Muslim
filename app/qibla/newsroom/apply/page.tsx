@@ -1,3 +1,4 @@
+import NewsLogo from "../../../components/NewsLogo";
 import Link from "next/link";
 import styles from "../newsroom.module.css";
 
@@ -16,6 +17,7 @@ export default function QiblaApplicationInformation() {
           <Link className={styles.homeLink} href="/qibla/newsroom">← 1News</Link>
           <Link className={styles.homeLink} href="/">1Muslim Home</Link>
         </nav>
+        <div style={{marginBottom:24}}><NewsLogo size={180}/></div>
         <span className={styles.eyebrow}>JOIN THE 1NEWS EDITORIAL COMMUNITY</span>
         <h1 style={{fontSize:"clamp(36px,6vw,68px)",letterSpacing:"-.05em",margin:"12px 0"}}>Find your place at 1News.</h1>
         <p className={styles.subhead} style={{lineHeight:1.7,maxWidth:650}}>Every member starts with a voice. Explore the editorial roles and the responsibilities that come with each level.</p>
