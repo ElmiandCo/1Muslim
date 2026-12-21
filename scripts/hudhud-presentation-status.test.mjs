@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readHudHudPresentationStatus} from '../lib/server/hudhud-presentation-status.mjs';
+import {readHudHudPresentationStatus,cancelHudHudPresentation,isHudHudPresentationSameOrigin} from '../lib/server/hudhud-presentation-status.mjs';
 const owner='00000000-0000-4000-8000-000000000001',other='00000000-0000-4000-8000-000000000002';
 const id='00000000-0000-4000-8000-000000000003',itemId='00000000-0000-4000-8000-000000000004',sha='a'.repeat(64);
 const row={id,ownerId:owner,stage:'ready',format:'story',revision:3,frames:24,itemId,attemptId:itemId,outputSha256:sha,artifact:{sha256:sha,mediaType:'video/mp4',width:720,height:1280,frames:24,bytes:200}};
@@ -29,4 +29,39 @@ test('forged ready metadata and unavailable storage lookups fail closed',async()
  await assert.rejects(read(deps({...row,outputSha256:'b'.repeat(64)})));
  await assert.rejects(read(deps({...row,itemId:other})));
  await assert.rejects(read({...deps(),findActiveItem:async()=>{throw Error('offline')}}));
+});
+
+test('cancellation enforces a strict same-origin request',()=>{
+ const url='https://1muslim.live/api/drive/presentations/'+id;
+ assert.equal(isHudHudPresentationSameOrigin('https://1muslim.live',url),true);
+ for(const origin of [null,'null','https://other.test','http://1muslim.live','https://1muslim.live.evil.test','https://1muslim.live/','https://1muslim.live, https://other.test'])assert.equal(isHudHudPresentationSameOrigin(origin,url),false);
+});
+test('cancellation is owner scoped, anonymous denied, and terminal states never mutated',async()=>{
+ let calls=0;
+ const d={...deps(),cancelJob:async()=>{calls++;throw Error('unexpected mutation')}};
+ const cancel=(token='owner',rowOverride=row)=>cancelHudHudPresentation({accessToken:token,jobId:id},{...d,readJob:async()=>rowOverride});
+ assert.equal((await cancel('other')).kind,'not-found');
+ assert.equal((await cancel('anonymous')).kind,'unauthorized');
+ assert.equal((await cancel()).kind,'conflict');
+ assert.equal((await cancel('owner',{...row,stage:'failed'})).kind,'conflict');
+ assert.deepEqual(await cancel('owner',{...row,stage:'cancelled'}),{kind:'status',status:{id,stage:'cancelled',format:'story',revision:3,percent:null}});
+ assert.equal(calls,0);
+});
+test('cancellation retries a heartbeat race and returns only durable cancelled state',async()=>{
+ let current={...row,stage:'rendering'},calls=0;
+ const result=await cancelHudHudPresentation({accessToken:'owner',jobId:id},{...deps(),readJob:async()=>current,cancelJob:async(o,j,r)=>{
+  assert.equal(o,owner);assert.equal(j,id);assert.equal(r,current.revision);
+  calls++;current={...current,revision:r+1};
+  if(calls===1)return {ok:false,reason:'stale-or-unauthorized'};
+  current={...current,stage:'cancelled'};return {ok:true,job:current};
+ }});
+ assert.equal(calls,2);assert.deepEqual(result,{kind:'status',status:{id,stage:'cancelled',format:'story',revision:5,percent:null}});
+});
+test('completed publication wins race; repeated contention stays bounded and never fabricates cancellation',async()=>{
+ let current={...row,stage:'verifying'},calls=0;
+ const invoke=cancelJob=>cancelHudHudPresentation({accessToken:'owner',jobId:id},{...deps(),readJob:async()=>current,cancelJob});
+ assert.equal((await invoke(async()=>{current={...current,stage:'ready',revision:4};return {ok:false,reason:'terminal-job'}})).kind,'conflict');
+ current={...row,stage:'rendering'};
+ assert.equal((await invoke(async()=>{calls++;return {ok:false,reason:'stale-or-unauthorized'}})).kind,'conflict');assert.equal(calls,3);
+ await assert.rejects(invoke(async()=>({ok:true,job:{...current,stage:'ready',revision:4}})));
 });

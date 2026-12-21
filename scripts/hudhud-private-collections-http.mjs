@@ -10,7 +10,7 @@ import {hudHudPresentationStore} from '../lib/server/hudhud-presentation-store.m
 import {renderAndStageHudHudPresentation} from '../lib/server/hudhud-presentation-private-stage.mjs';
 import {runHudHudPresentationAttempt} from '../lib/server/hudhud-presentation-worker.mjs';
 import {hudHudPresentationTransport} from '../lib/server/hudhud-presentation-transport.mjs';
-import {readHudHudPresentationStatus} from '../lib/server/hudhud-presentation-status.mjs';
+import {readHudHudPresentationStatus,cancelHudHudPresentation} from '../lib/server/hudhud-presentation-status.mjs';
 import {issuePrivateMediaLink} from '../lib/server/hudhud-private-media-sign.mjs';
 const cfg=JSON.parse(readFileSync(process.argv[2],'utf8'));
 const api=cfg.API_URL;
@@ -181,7 +181,18 @@ const cancelQ={...q,id:randomUUID()};
 assert.equal((await store.create(cancelQ)).stage,'queued');
 const cancelClaim={jobId:cancelQ.id,ownerId:a.id,attemptId:randomUUID(),expectedRevision:0,kind:'claim'};
 assert.equal((await store.transition(cancelClaim)).ok,true);
-assert.equal((await store.transition({...cancelClaim,kind:'cancel',expectedRevision:1})).ok,true);
+const cancelFor=(token,id)=>cancelHudHudPresentation({accessToken:token,jobId:id},{
+ verifyUser:deps.verifyUser,
+ readJob:async(owner,job)=>pass(await rpc(service,'hudhud_presentation_read',{p_owner:owner,p_job:job,p_active:false}),'trusted cancel read'),
+ cancelJob:async(owner,job,revision)=>pass(await rpc(service,'hudhud_presentation_transition',{p_owner:owner,p_job:job,p_revision:revision,p_kind:'cancel'}),'trusted cancel transition')
+});
+assert.equal((await cancelFor(b.token,cancelQ.id)).kind,'not-found');
+assert.equal((await cancelFor(anon,cancelQ.id)).kind,'unauthorized');
+assert.equal((await store.read(cancelQ.id)).stage,'rendering');
+assert.deepEqual(await cancelFor(a.token,cancelQ.id),{kind:'status',status:{id:cancelQ.id,stage:'cancelled',format:'story',revision:2,percent:null}});
+assert.deepEqual(await cancelFor(a.token,cancelQ.id),{kind:'status',status:{id:cancelQ.id,stage:'cancelled',format:'story',revision:2,percent:null}});
+assert.equal((await cancelFor(a.token,jobId)).kind,'conflict','ready publication cannot be cancelled or deleted');
+console.log('PASS authenticated cancellation, owner isolation, repeat idempotence and completed job protection.');
 assert.equal((await store.transition({...cancelClaim,kind:'rendered',expectedRevision:2,snapshotSha256:q.snapshotSha256,outputSha256:staged.receipt.sha256})).ok,false);
 assert.equal((await store.read(cancelQ.id)).stage,'cancelled');
 // Execute one complete bounded worker attempt against the same real SQL and Storage.

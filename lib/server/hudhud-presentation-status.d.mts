@@ -4,3 +4,9 @@ export function readHudHudPresentationStatus(input:{accessToken:string;jobId:str
  readJob:(ownerId:string,jobId:string)=>Promise<unknown>;
  findActiveItem:(ownerId:string,itemId:string)=>Promise<unknown>;
 }):Promise<{kind:"unauthorized"|"not-found"}|{kind:"status";status:HudHudPresentationStatus}>;
+export function isHudHudPresentationSameOrigin(origin:string|null,requestUrl:string):boolean;
+export function cancelHudHudPresentation(input:{accessToken:string;jobId:string},deps:{
+ verifyUser:(token:string)=>Promise<{id:string;is_anonymous?:boolean}|null>;
+ readJob:(ownerId:string,jobId:string)=>Promise<unknown>;
+ cancelJob:(ownerId:string,jobId:string,revision:number)=>Promise<unknown>;
+}):Promise<{kind:"unauthorized"|"not-found"|"conflict"}|{kind:"status";status:HudHudPresentationStatus}>;
