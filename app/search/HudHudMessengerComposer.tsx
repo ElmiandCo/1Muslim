@@ -3,6 +3,7 @@ import Link from "next/link";
 import {useEffect,useId,useRef,useState,type ChangeEvent,type DragEvent,type FormEvent} from "react";
 import {hudHudLanguage,setHudHudLanguage,HUDHUD_LANGUAGE_EVENT,type HudHudLanguage} from "../lib/hudhud-language-preference";
 import {HOME_MESSENGER_DRAFT_KEY} from "../lib/home-messenger-draft";
+import {animateHudHudPage} from "./hudhud-page-motion";
 
 type Props={
  onSendMessage:(text:string)=>void;
@@ -72,6 +73,7 @@ export default function HudHudMessengerComposer({
   }
   const value=draft.trim().slice(0,1200);
   if(!value)return;
+  input.current?.blur();animateHudHudPage("scroll-top");
   onSendMessage(value);
   setDraft("");setNotice("");setToolsOpen(false);
  };

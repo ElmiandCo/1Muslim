@@ -18,7 +18,7 @@
  display:flex!important;flex-direction:column!important;
  box-sizing:border-box!important;
  height:var(--shc-shelf-half-height);
- max-height:100%!important;min-height:28px!important;
+ max-height:100%!important;min-height:44px!important;
  overflow:hidden!important;
  background:#fff!important;
  border-top:1px solid rgba(112,142,155,.18)!important;
@@ -31,7 +31,7 @@
  height:100%!important;
 }
 .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf[data-mode="hidden"]{
- height:28px!important;
+ height:44px!important;
  border-color:transparent!important;border-radius:0!important;
  box-shadow:none!important;background:#fff!important;
 }
@@ -40,9 +40,9 @@
  transition:none!important;
 }
 .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelfGrip{
- position:relative;display:flex;flex:0 0 29px;
+ position:relative;display:flex;flex:0 0 44px;
  align-items:center;justify-content:center;
- width:100%;min-height:29px;
+ width:100%;min-height:44px;
  padding:0;margin:0;border:0;background:transparent;
  outline-offset:-2px;cursor:ns-resize;
  touch-action:none!important;-webkit-user-select:none;user-select:none;
@@ -329,7 +329,7 @@
  --shc-shelf-half-height:clamp(232px,54%,340px);
 }
 .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf[data-mode="hidden"]{
- height:28px!important;
+ height:44px!important;
  background:transparent!important;
  border-radius:18px 18px 0 0!important;
 }
@@ -484,3 +484,48 @@
  }
  .shcChatViewControls>button:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
 }
+
+/* One stable, high-contrast control at the lower pane's top-right corner.
+   Unlike the previous in-history toolbar it never scrolls out of view. */
+@layer homePanes{
+ .hhPanes>.shcRestoredCommandDock .shcSpeechWindow:has(>.shcChatViewControls)>.shcChatViewControls{
+  position:absolute!important;z-index:44!important;inset:0 0 auto auto!important;
+  display:flex!important;align-items:center;gap:2px;pointer-events:auto;
+  padding:0!important;background:transparent!important;
+ }
+ .hhPanes>.shcRestoredCommandDock .shcChatViewControls>button{
+  display:grid;place-items:center;width:44px;height:44px;padding:0;
+  font:500 22px/1 system-ui;border:0;border-radius:12px;background:transparent;color:var(--chat-ink,#161616);
+ }
+ .hhPanes>.shcRestoredCommandDock .shcChatViewControls>.shcChatSplitArrow{color:#195743}
+ .hhPanes[data-night=true]>.shcRestoredCommandDock .shcChatViewControls>button{color:#d1ebdf}
+ .hhPanes>.shcRestoredCommandDock:has(.shcChatViewControls) :is(.shcCommandResizeHandle,.hhChatExpand){display:none!important}
+ .hhPanes>.shcRestoredCommandDock .shcSpeechShelf>.shcSpeechShelfGrip{
+  display:flex!important;flex:0 0 44px;min-height:44px;
+ }
+ .hhPanes>.shcRestoredCommandDock .shcSpeechShelf .shcSpeechShelfGripLine{
+  width:45px;height:4px;background:#4c5960!important;opacity:1!important;
+ }
+ .hhPanes[data-night=true]>.shcRestoredCommandDock .shcSpeechShelf .shcSpeechShelfGripLine{background:#bdc8cc!important}
+ .hhPanes>.shcRestoredCommandDock .shcSpeechShelf[data-mode="full"]{padding-top:44px!important}
+ .hhPanes>.shcRestoredCommandDock .shcSpeechShelf[data-mode="hidden"]>:not(.shcSpeechShelfGrip){display:none!important;pointer-events:none!important}
+ .hhPanes[data-focus-pane=top]>.shcRestoredCommandDock .shcChatViewControls{visibility:hidden;pointer-events:none}
+ @media(forced-colors:active){.hhPanes .shcChatViewControls>button{color:ButtonText!important;background:ButtonFace!important}.hhPanes .shcSpeechShelfGripLine{background:CanvasText!important}}
+}
+
+/* A real 44px touch target, independent of the compact moving visual pill. */
+@layer homePanes{
+ .hhPanes .shcSpeechShelf[data-mode=hidden]{height:44px!important;min-height:44px!important;overflow:visible!important;background:transparent!important}
+ .hhPanes .shcSpeechShelf[data-mode=hidden][data-dragging=true]{height:var(--shc-shelf-drag-height,44px)!important}
+ .hhPanes .shcSpeechShelf[data-mode=hidden][data-explanation-grip=true]{left:calc(50% - 42px)!important;right:auto!important;width:84px!important;bottom:-4px!important;z-index:32!important}
+ .hhPanes .shcSpeechShelf .shcSpeechShelfGripLine{
+  width:48px!important;height:5px!important;background:#475569!important;opacity:1!important;
+  box-shadow:0 2px 5px #10182844!important;transform:translateY(9px);
+ }
+ .hhPanes[data-night=true] .shcSpeechShelf .shcSpeechShelfGripLine{background:#a7b4c0!important;box-shadow:0 2px 5px #0008!important}
+ .hhPanes .shcSpeechShelf[data-mode=hidden] .shcSpeechShelfGripLine{animation:hhGripBreathe 12s ease-in-out infinite!important}
+ .hhPanes .shcSpeechShelf:is([data-dragging=true],:focus-within,:hover) .shcSpeechShelfGripLine{animation:none!important;transform:translateY(7px) scaleX(1.08)}
+ .hhPanes[data-chat-full=true] .shcSpeechShelf>.shcSpeechShelfGrip{display:flex!important;min-height:44px!important}
+ @media(prefers-reduced-motion:reduce),(update:slow){.hhPanes .shcSpeechShelf .shcSpeechShelfGripLine{animation:none!important;transition:none!important}}
+}
+@keyframes hhGripBreathe{0%,76%,100%{transform:translateY(9px) scaleX(1)}82%{transform:translateY(5px) scale(1.12,1.15)}90%{transform:translateY(9px) scale(.95,.9)}}

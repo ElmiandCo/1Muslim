@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useRef,useState,type ChangeEvent,type FormEvent,type PointerEvent} from "react";
 import HudHudConversationRibbon from "./HudHudConversationRibbon";
+import {animateHudHudPage} from "./hudhud-page-motion";
 import "./hudhud-light-keyboard.css";
 
 const LETTERS=["qwertyuiop","asdfghjkl","zxcvbnm"];
@@ -55,6 +56,7 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
   event?.preventDefault();
   if(photo){setNotice("Remove the photo to send text. Image sending is not connected here yet.");return}
   if(!draft.trim()){onHistory();return}
+  input.current?.blur();animateHudHudPage("scroll-top");
   onSend(draft.trim());setDraft("");setShift(false);setSymbols(false);setEmoji(false);setNotice("");
  };
  // Custom keys must not summon the OS keyboard. Native input remains available.
@@ -87,7 +89,7 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
    </div>
    <span className="hhLightSweep" aria-hidden="true"/>
   </div>
-  <form className="hhOpenChatBar hhLightChatBar" data-voice-mode={voiceMode?"true":"false"} data-compact={compact?"true":"false"}
+  <form className="hhOpenChatBar hhLightChatBar" data-voice-mode={voiceMode?"true":"false"} data-compact={compact?"true":"false"} data-speaking={speaking?"true":"false"}
    onSubmit={send} onClick={event=>event.stopPropagation()}>
    {available&&<><button type="button" className="hhLightPhotoAdd" aria-label="Add a photo" onClick={()=>fileInput.current?.click()}>＋</button>
    <input type="file" accept="image/*" ref={fileInput} hidden onChange={attach} aria-label="Choose a photo"/></>}

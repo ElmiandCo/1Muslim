@@ -102,8 +102,9 @@ export default function ProfileImmersiveStage({request,prepareVoice,onReply,onEr
     // must remain retry errors, never falsely accuse someone of running out.
     if(isHudHudFreeLimitError(payload,response.status)){
      if(request.turn)publishHudHudUsage(payload,false);
-     setError(HUDHUD_UNLOCKED_MESSAGE);
-     onErrorRef.current?.(HUDHUD_UNLOCKED_MESSAGE,q,{freeLimitReached:true});
+     const message=typeof payload.error==="string"?payload.error:HUDHUD_UNLOCKED_MESSAGE;
+     setError(message);
+     onErrorRef.current?.(message,q,{freeLimitReached:true});
      setBusy(false);onSettledRef.current?.();return;
     }
     if(!response.ok)throw Error(payload.error||"HudHud is temporarily unavailable.");

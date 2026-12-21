@@ -1,3 +1,4 @@
+import {hudHudWeddingFlowerCaption} from "./hudhud-presentation-topic.ts";
 import {hudHudCivicCaptionMatches} from "./hudhud-civic-visuals.ts";
 import {historicalImageEvidence} from "./hudhud-home-media.ts";
 import {hudHudVerifiedPlaceSubject,hudHudTitleMatchesHiraSite,HIRA_VISUAL_SUBJECT} from "./hudhud-visual-places";
@@ -92,6 +93,7 @@ export function hudHudPresentationSubject(question:string):string|null{
 /** Does source metadata actually describe the named object? E.g. dog ≠ cheetah.
  * Do not accept a generic wildlife/gallery caption as proof. */
 export function hudHudSourceMatchesSubject(title:string,question:string):boolean{
+ const floral=hudHudWeddingFlowerCaption(title,question);if(floral!==null)return floral;
  const community=hudHudCommunityCaptionMatches(title,question);
  if(community!==null)return community;
  const civic=hudHudCivicCaptionMatches(title,question);if(civic!==null)return civic;
@@ -171,6 +173,7 @@ export function hudHudPhotoRespectsUserSpecifications(title:string,question:stri
 }
 
 export function hudHudPhotoIsRelevant(title:string,question:string,passage:string):boolean{
+ const floral=hudHudWeddingFlowerCaption(title,question);if(floral!==null)return floral;
  const community=hudHudCommunityCaptionMatches(title,question);
  if(community!==null)return community;
  const civic=hudHudCivicCaptionMatches(title,question,passage);if(civic!==null)return civic;
