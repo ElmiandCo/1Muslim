@@ -7,6 +7,7 @@ on:
       - '.github/workflows/live-recents-disposable-db.yml'
       - 'supabase/schema-review/live-recents-owner-projection.sql'
       - 'scripts/live-recents-disposable-db.sql'
+      - 'scripts/live-recents-concurrency.sh'
       - 'scripts/live-recents.test.mjs'
       - 'app/lib/live-recents.mjs'
 permissions:
@@ -47,3 +48,11 @@ jobs:
           docker cp supabase/schema-review/live-recents-owner-projection.sql "$SCRATCH_CONTAINER:/tmp/recents-test/supabase/schema-review/"
           docker exec "$SCRATCH_CONTAINER" createdb -U postgres live_recents_test
           docker exec "$SCRATCH_CONTAINER" psql -X -U postgres -v ON_ERROR_STOP=1 -d live_recents_test -f /tmp/recents-test/scripts/live-recents-disposable-db.sql
+      - name: Verify two concurrent PostgreSQL sessions
+        env:
+          SCRATCH_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$SCRATCH_CONTAINER"
+          docker cp scripts/live-recents-concurrency.sh "$SCRATCH_CONTAINER:/tmp/recents-test/scripts/"
+          docker exec "$SCRATCH_CONTAINER" bash /tmp/recents-test/scripts/live-recents-concurrency.sh

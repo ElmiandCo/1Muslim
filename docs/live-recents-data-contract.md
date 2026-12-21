@@ -72,3 +72,15 @@ zero counts, rejects negative/post-inapplicable counts via the RPC, and
 asserts the exact table CHECK for invalid direct inserts in the disposable
 cluster. PostgreSQL CI at the new exact head must still pass. No production
 migration or permission changes are included.
+
+### Verified PostgreSQL baseline and concurrent race checks
+At exact head 82579353, PostgreSQL 16 CI job 156451687456 passed all 8
+Node tests and the disposable SQL role, retention, replay and count checks.
+The next candidate adds two real simultaneous connection tests: one producer
+waits on another producer's owner lock before trimming to 50 while preserving
+pinned/active rows, and a stale-generation producer waits on a clear operation
+before being rejected. Both tests require evidence of lock contention via
+pg_stat_activity; neither uses a production database. The new head must pass
+before these concurrency cases are considered verified. Explicit item removal,
+meaningful replay after trim, bounded exempt retention, real Supabase RLS and
+producer/resolver/UI remain open.
