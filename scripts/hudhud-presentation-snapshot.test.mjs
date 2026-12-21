@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
-import {describeApprovedHudHudSnapshot,composeApprovedHudHudSnapshot} from '../lib/server/hudhud-presentation-snapshot.mjs';
+import {describeApprovedHudHudSnapshot,composeApprovedHudHudSnapshot,describeApprovedHudHudManifest,resolveApprovedHudHudScenes} from '../lib/server/hudhud-presentation-snapshot.mjs';
 const pcm=()=>{const b=Buffer.alloc(48000);for(let i=0;i<24000;i++)b.writeInt16LE(Math.round(8000*Math.sin(2*Math.PI*440*i/24000)),i*2);return b;};
 const mock=()=>[{pcm:pcm(),narrationEvidenceId:'voice_1',slides:[{png:Buffer.alloc(40,1),frames:12,visualEvidenceId:'visual_1'},{png:Buffer.alloc(40,2),frames:12,visualEvidenceId:'visual_2'}]}];
 test('snapshot binds format, ordered bytes, narration, durations and evidence IDs',()=>{
@@ -25,4 +25,39 @@ test('actual offline MP4 returns exact input and output digests without reportin
   const result=await composeApprovedHudHudSnapshot(job,scenes,{ffmpeg,ffprobe,format:'invalid'});
   assert.equal(result.frames,24);assert.equal(result.snapshotSha256,approved.snapshotSha256);assert.equal(result.outputSha256,createHash('sha256').update(result.bytes).digest('hex'));assert.equal(result.mediaType,'video/mp4');assert.equal(result.stage,undefined);
  }
+});
+
+function durableFixture(){
+ const scenes=mock(),{manifest,snapshotSha256,frames}=describeApprovedHudHudManifest('story',scenes);
+ const ownerId='11111111-1111-4111-8111-111111111111',jobId='22222222-2222-4222-8222-222222222222';
+ const signal=new AbortController().signal,context={ownerId,jobId,snapshotSha256,frames,format:'story',signal};
+ const data=new Map([['voice_1',scenes[0].pcm],...scenes[0].slides.map(s=>[s.visualEvidenceId,s.png])]);
+ const calls=[];
+ const deps={readManifest:async scope=>{assert.deepEqual(scope,{ownerId,jobId,snapshotSha256,signal});return manifest;},
+  readApprovedEvidence:async scope=>{calls.push(scope);assert.equal(scope.ownerId,ownerId);assert.equal(scope.jobId,jobId);
+   assert.equal(scope.snapshotSha256,snapshotSha256);assert.equal(scope.signal,signal);assert.ok(scope.maxBytes<=8*1024*1024);return data.get(scope.evidenceId);}};
+ return {scenes,manifest,context,data,calls,deps};
+}
+test('durable resolver reauthorizes each exact owner/job evidence and restores canonical bytes',async()=>{
+ const f=durableFixture(),resolved=await resolveApprovedHudHudScenes(f.context,f.deps);
+ assert.deepEqual(resolved,f.scenes);assert.deepEqual(f.calls.map(c=>c.kind),['pcm','png','png']);
+ assert.deepEqual(describeApprovedHudHudSnapshot('story',resolved),{snapshotSha256:f.context.snapshotSha256,frames:24});
+ f.data.get('visual_1')[0]=8;assert.equal(resolved[0].slides[0].png[0],1);
+});
+test('durable resolver rejects changed manifests, foreign scope and paths before reading media',async()=>{
+ for(const mutate of [m=>m.scenes[0].slides.reverse(),m=>m.scenes[0].slides[0].url='https://untrusted.test/a',m=>m.scenes[0].frames++,m=>m.scenes[0].narrationEvidenceId='other']){
+  const f=durableFixture();mutate(f.manifest);
+  await assert.rejects(resolveApprovedHudHudScenes(f.context,f.deps));assert.equal(f.calls.length,0);
+ }
+ const f=durableFixture();await assert.rejects(resolveApprovedHudHudScenes({...f.context,ownerId:'not-an-owner'},f.deps));assert.equal(f.calls.length,0);
+});
+test('durable resolver fails closed on revoked, substituted, oversized or cancelled evidence',async()=>{
+ for(const value of [null,Buffer.alloc(40,9),Buffer.alloc(8*1024*1024+1)]){
+  const f=durableFixture();f.data.set('visual_1',value);
+  await assert.rejects(resolveApprovedHudHudScenes(f.context,f.deps),/approved-presentation-source-unavailable/);
+  assert.equal(f.calls.length,2);
+ }
+ const f=durableFixture();const ctl=new AbortController();
+ const deps={readManifest:async()=>f.manifest,readApprovedEvidence:async()=>{ctl.abort();return f.scenes[0].pcm;}};
+ await assert.rejects(resolveApprovedHudHudScenes({...f.context,signal:ctl.signal},deps),/approved-presentation-source-unavailable/);
 });
