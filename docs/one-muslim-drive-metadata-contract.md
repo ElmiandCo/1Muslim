@@ -60,3 +60,16 @@ accessible gallery, touch/device acceptance and release approval remain required
 
 ## Metadata browser review candidate
 `app/drive/DriveFolderBrowser.tsx` is an unmounted component, not an enabled user route. It reads the real authenticated snapshot, uses server acknowledgements and refreshes after mutation or conflict, has a two-column folder/file layout, nested navigation, folder creation/rename, accessible sibling ordering and move-to-child/parent for existing file references. Desktop drag of a displayed file to a displayed child folder uses only in-memory IDs from the current authorized snapshot; external drops are not accepted. The caller must bind the component to a verified owner-session key and unmount at sign-out. No actual file previews or upload, deletion, recovery, touch drag, category rails or complete pagination yet; first-page-only file reordering is disabled when the snapshot is truncated, and unplaced items cannot serve as reorder anchors. No public route or storage fallback. Device, auth-session and shared migration review remain required.
+
+## Explicit private preview (review candidate)
+The unmounted Drive browser can request one link for a selected PNG, JPEG or
+MP4 from the existing #2211 GET /api/drive/media/[id] route. The route still
+independently verifies the owner and active row. The UI accepts only HTTPS on
+the configured Supabase origin, the private signer bucket and matching item
+and extension, with the fixed 60-second server policy. No eager signing,
+automatic renewal, persistent URLs, public fallback, or automatic video
+playback. Close, account/folder/page change, mutation, tab hide or the
+conservative 55-second client deadline clears the preview; this does not
+revoke previously issued bearer URLs. The actual signer and combined
+authenticated browser/device acceptance must be present before mounting;
+this is not a thumbnail service, upload, document/audio or recovery flow.

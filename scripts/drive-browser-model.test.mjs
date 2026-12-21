@@ -1,4 +1,4 @@
-import test from "node:test";import assert from "node:assert/strict";import {parseDriveSnapshot,folderEdit,folderReorder,fileReorder,drivePointerDrop,folderMove,initialRootPlacement} from "../app/lib/drive-browser-model.ts";
+import test from "node:test";import assert from "node:assert/strict";import {parseDriveSnapshot,folderEdit,folderReorder,fileReorder,drivePointerDrop,folderMove,initialRootPlacement,drivePreviewExtension,parseDrivePreviewLink} from "../app/lib/drive-browser-model.ts";
 const a="11111111-1111-4111-8111-111111111111",b="22222222-2222-4222-8222-222222222222",c="33333333-3333-4333-8333-333333333333";
 const snapshot={revision:"4",folderId:null,folders:[{id:a,name:"Photos",position:0},{id:b,name:"Video",position:1}],items:[{id:a,mediaType:"image/png",bytes:4,createdAt:"2026-12-21T00:00:00Z",position:0},{id:b,mediaType:"image/png",bytes:4,createdAt:"2026-12-21T00:00:00Z",position:1},{id:c,mediaType:"image/png",bytes:4,createdAt:"2026-12-21T00:00:00Z",position:null}],totalItems:3,nextOffset:null};
 test("validate scope, revision and first-page shape",()=>{assert.deepEqual(parseDriveSnapshot(snapshot,null),snapshot);for(const x of [{...snapshot,folderId:a},{...snapshot,revision:4},{...snapshot,totalItems:5},{...snapshot,items:[...snapshot.items,snapshot.items[0]]},{...snapshot,folders:[{id:a,name:"",position:0}]}])assert.equal(parseDriveSnapshot(x,null),null);});
@@ -47,4 +47,30 @@ test("unplaced root items can enter the custom order without a fabricated siblin
  assert.equal(initialRootPlacement({...snapshot,totalItems:101,nextOffset:100},c),null);
  assert.equal(drivePointerDrop({...snapshot,totalItems:101,nextOffset:100},p(c),p(a)),null);
  assert.equal(initialRootPlacement({...snapshot,revision:"5"},c).revision,"5");
+});
+
+test("private preview accepts only exact shared signer origin, bucket, item, type and TTL",()=>{
+ const item=snapshot.items[0],base="https://example.supabase.co";
+ const signedUrl=base+"/storage/v1/object/sign/hudhud-private-collections/"+b+"/"+a+".png?token=fixture";
+ assert.equal(drivePreviewExtension("application/pdf"),null);
+ assert.equal(drivePreviewExtension("audio/mpeg"),null);
+ assert.equal(parseDrivePreviewLink({signedUrl,expiresIn:60},item,base),signedUrl);
+ for(const bad of [
+  signedUrl.replace(base,"https://other.example"),
+  signedUrl.replace("https:","http:"),
+  signedUrl.replace("hudhud-private-collections","public"),
+  signedUrl.replace(a+".png",c+".png"),
+  signedUrl.replace(a+".png",a+".mp4"),
+  signedUrl.replace(b+"/","not-an-owner/"),
+  signedUrl.replace("?token=fixture",""),
+  signedUrl+"&token=second",signedUrl+"&redirect=1",signedUrl+"#frag",
+  signedUrl.replace("https://","https://user@example.org@")
+ ])assert.equal(parseDrivePreviewLink({signedUrl:bad,expiresIn:60},item,base),null);
+ assert.equal(parseDrivePreviewLink({signedUrl,expiresIn:600},item,base),null);
+ assert.equal(parseDrivePreviewLink({signedUrl,expiresIn:60},item,undefined),null);
+ assert.equal(parseDrivePreviewLink({signedUrl,expiresIn:60},{...item,mediaType:"application/pdf"},base),null);
+ for(const [mediaType,ext] of [["image/jpeg",".jpg"],["video/mp4",".mp4"]]){
+  const url=signedUrl.replace(".png?token",ext+"?token");
+  assert.equal(parseDrivePreviewLink({signedUrl:url,expiresIn:60},{...item,mediaType},base),url);
+ }
 });
