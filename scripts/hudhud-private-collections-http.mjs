@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
-import {describeApprovedHudHudSnapshot} from '../lib/server/hudhud-presentation-snapshot.mjs';
+import {describeApprovedHudHudSnapshot,describeApprovedHudHudManifest,resolveApprovedHudHudScenes} from '../lib/server/hudhud-presentation-snapshot.mjs';
 import {newHudHudPresentationJob} from '../lib/server/hudhud-presentation-job.mjs';
 import {hudHudPresentationStore} from '../lib/server/hudhud-presentation-store.mjs';
 import {renderAndStageHudHudPresentation} from '../lib/server/hudhud-presentation-private-stage.mjs';
@@ -199,10 +199,83 @@ assert.equal((await store.read(cancelQ.id)).stage,'cancelled');
 // Execute one complete bounded worker attempt against the same real SQL and Storage.
 const workerQ={...q,id:randomUUID()};
 assert.equal((await store.create(workerQ)).stage,'queued');
+// Disposable-only source fixture: real private local Storage, not a hosted
+// source schema or production rights/admission adapter. Seed once, then create
+// fresh resolver adapters that never return the original in-memory scene array.
+const sourceBucket='hudhud-test-approved-sources';
+pass(await req('/storage/v1/bucket',service,'POST',{id:sourceBucket,name:sourceBucket,public:false}),'create disposable source bucket');
+const sourcePath=(scope,name)=>[scope.ownerId,scope.jobId??scope.id,scope.snapshotSha256,name].join('/');
+const sourceUrl=(scope,name)=>'/storage/v1/object/authenticated/'+sourceBucket+'/'+sourcePath(scope,name);
+const putSource=async(scope,name,bytes)=>pass(await req('/storage/v1/object/'+sourceBucket+'/'+sourcePath(scope,name),service,'POST',bytes,{'Content-Type':'application/octet-stream','x-upsert':'false'}),'seed disposable source');
+const seedApprovedFixture=async job=>{
+ const approved=describeApprovedHudHudManifest(job.format,scenes);
+ assert.equal(approved.snapshotSha256,job.snapshotSha256);
+ assert.equal(approved.frames,job.frames);
+ await putSource(job,'manifest.json',Buffer.from(JSON.stringify(approved.manifest)));
+ await putSource(job,'fixture_voice.pcm',pcm);
+ await putSource(job,'fixture_visual.png',png);
+};
+await seedApprovedFixture(workerQ);
+for(const token of [a.token,b.token,anon]){
+ denied(await req(sourceUrl(workerQ,'manifest.json'),token),'direct source manifest read');
+ denied(await req(sourceUrl(workerQ,'fixture_voice.pcm'),token),'direct source narration read');
+ denied(await req(sourceUrl(workerQ,'fixture_visual.png'),token),'direct source visual read');
+ denied(await req('/storage/v1/object/sign/'+sourceBucket+'/'+sourcePath(workerQ,'fixture_visual.png'),token,'POST',{expiresIn:60}),'direct source signing');
+}
+denied(await req('/storage/v1/object/public/'+sourceBucket+'/'+sourcePath(workerQ,'fixture_visual.png'),anon),'public source read');
+const sourceReads=[];
+function freshFixtureResolver(){
+ const ownerStores=new Map([[a.id,hudHudPresentationStore({db:hudHudPresentationTransport({supabaseUrl:api,serviceRoleKey:service,verifiedOwnerId:a.id,allowLocal:true}).db,verifiedOwnerId:a.id})],
+  [b.id,hudHudPresentationStore({db:hudHudPresentationTransport({supabaseUrl:api,serviceRoleKey:service,verifiedOwnerId:b.id,allowLocal:true}).db,verifiedOwnerId:b.id})]]);
+ const check=async scope=>{
+  if(scope.signal?.aborted)return false;
+  const ownerStore=ownerStores.get(scope.ownerId);
+  if(!ownerStore)return false;
+  const row=await ownerStore.read(scope.jobId);
+  return !scope.signal?.aborted&&row?.ownerId===scope.ownerId&&row?.id===scope.jobId&&row?.snapshotSha256===scope.snapshotSha256;
+ };
+ const read=async(scope,name,maxBytes)=>{
+  if(!await check(scope))return null;
+  sourceReads.push({ownerId:scope.ownerId,jobId:scope.jobId,name});
+  const signal=AbortSignal.any([scope.signal??new AbortController().signal,AbortSignal.timeout(20000)]);
+  const response=await fetch(api+sourceUrl(scope,name),{headers:{apikey:service,Authorization:'Bearer '+service},redirect:'error',signal});
+  if(!response.ok||!response.body){await response.body?.cancel();return null;}
+  const reader=response.body.getReader(),chunks=[];
+  let total=0;
+  try{
+   while(true){
+    const {done,value}=await reader.read();
+    if(done)break;
+    total+=value.byteLength;
+    if(total>maxBytes){await reader.cancel();return null;}
+    chunks.push(Buffer.from(value));
+   }
+   return Buffer.concat(chunks,total);
+  }finally{reader.releaseLock();}
+ };
+ return binding=>resolveApprovedHudHudScenes(binding,{
+  readManifest:async scope=>{const bytes=await read(scope,'manifest.json',128*1024);return bytes?JSON.parse(bytes.toString('utf8')):null;},
+  // These are explicit disposable fixture evidence IDs, NOT a real rights catalog.
+  readApprovedEvidence:async scope=>{
+   const name=scope.evidenceId==='fixture_voice'&&scope.kind==='pcm'?'fixture_voice.pcm':
+    scope.evidenceId==='fixture_visual'&&scope.kind==='png'?'fixture_visual.png':null;
+   return name?read(scope,name,scope.maxBytes):null;
+  }
+ });
+}
+const fixtureContext={ownerId:a.id,jobId:workerQ.id,snapshotSha256:workerQ.snapshotSha256,format:workerQ.format,frames:workerQ.frames,signal:new AbortController().signal};
+await assert.rejects(freshFixtureResolver()({...fixtureContext,ownerId:b.id}),/approved-presentation-source-unavailable/);
+assert.equal(sourceReads.length,0,'valid foreign account cannot read manifest or media through scoped adapter');
+await assert.rejects(freshFixtureResolver()({...fixtureContext,jobId}),/approved-presentation-source-unavailable/);
+assert.deepEqual(sourceReads.map(x=>x.name),['manifest.json'],'same digest and owner but different job cannot read evidence');
+sourceReads.length=0;
 const workerOptions={store,verifiedOwnerId:a.id,jobId:workerQ.id,storage:localStorage,ffmpeg,ffprobe,
- resolveApprovedScenes:async binding=>{assert.equal(binding.ownerId,a.id);assert.equal(binding.jobId,workerQ.id);assert.equal(binding.snapshotSha256,q.snapshotSha256);return scenes;}};
+ resolveApprovedScenes:freshFixtureResolver()};
 const workerResults=await Promise.all([runHudHudPresentationAttempt(workerOptions),runHudHudPresentationAttempt(workerOptions)]);
 assert.equal(workerResults.filter(x=>x.kind==='ready').length,1,'one complete worker wins');
+assert.deepEqual(sourceReads.map(x=>x.name),['manifest.json','fixture_voice.pcm','fixture_visual.png'],'one worker recovered persisted manifest and evidence');
+assert.ok(sourceReads.every(x=>x.ownerId===a.id&&x.jobId===workerQ.id));
+console.log('PASS worker recovers immutable source from disposable private Storage, exact valid owner/job scope, no direct client access or foreign evidence reads.');
 const workerReady=await store.read(workerQ.id);
 assert.equal(workerReady.stage,'ready');assert.equal(workerReady.artifact.mediaType,'video/mp4');
 assert.ok(await issue(a.token,{id:workerReady.itemId}));
@@ -212,6 +285,7 @@ assert.equal((await runHudHudPresentationAttempt(workerOptions)).kind,'unresolve
 assert.equal((await runHudHudPresentationAttempt({...workerOptions,store:otherStore,verifiedOwnerId:b.id})).kind,'unresolved','other owner cannot claim');
 console.log('PASS actual bounded worker claim, render, verify, atomic private publish, duplicate and cross-owner denial.');
 const activeQ={...q,id:randomUUID()};assert.equal((await store.create(activeQ)).stage,'queued');
+await seedApprovedFixture(activeQ);
 const otherQ={...q,id:randomUUID(),ownerId:b.id};assert.equal((await otherStore.create(otherQ)).stage,'queued');
 for(const token of [a.token,b.token,anon])denied(await rpc(token,'hudhud_presentation_list_ids',{p_owner:a.id}),'direct job list RPC');
 const listFor=token=>listHudHudPresentationStatuses({accessToken:token},{verifyUser:deps.verifyUser,
@@ -229,10 +303,7 @@ console.log('PASS owner-scoped discovery, active-first ordering, verified readin
 const nextCandidate=()=>rpc(service,'hudhud_presentation_next_candidate',{});
 const queueDeps={selectCandidate:async()=>pass(await nextCandidate(),'trusted candidate'),
  transportForOwner:async owner=>{assert.ok([a.id,b.id].includes(owner));return owner===a.id?transport:otherTransport;},
- ffmpeg,ffprobe,resolveApprovedScenes:async binding=>{
-  assert.equal(binding.ownerId,a.id);assert.equal(binding.jobId,activeQ.id);
-  assert.equal(binding.snapshotSha256,q.snapshotSha256);return scenes;
- }};
+ ffmpeg,ffprobe,resolveApprovedScenes:freshFixtureResolver()};
 for(const token of [a.token,b.token,anon])denied(await rpc(token,'hudhud_presentation_next_candidate',{}),'direct scheduler RPC');
 assert.deepEqual(pass(await nextCandidate(),'first candidate'),{id:activeQ.id,ownerId:a.id,action:'render'});
 assert.equal((await tickHudHudPresentationQueue(queueDeps)).kind,'ready');
