@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync} from "node:fs";
 import {MEMBERSHIP_LOOKUP_KEYS,verifyMembershipCatalog} from "../lib/server/membership-catalog.mjs";
+import {membershipPlanState,selectMembershipPlan} from "../app/lib/membership-plan-options.mjs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 
 test("approved server-owned $1/$5.99-first/$10.99-month/$100-year and separate sponsorship",()=>{
@@ -279,4 +280,40 @@ test("purple membership keeps authentication local and retains payment provenanc
  assert.ok(status.includes("securityVerifiedAt:access?.security_verified_at||null"));
  assert.ok(callback.includes('target.searchParams.set("signin","1")'));
  assert.doesNotMatch(gate,/1muslim\.live|STRIPE_SECRET_KEY|service_role/);
+});
+
+test("signed-in plan options reflect existing lifetime and recurring entitlements without another charge",()=>{
+ const unpaid={securityAccess:false,unlocked:false};
+ const lifetime={securityAccess:true,unlocked:false};
+ const monthly={securityAccess:true,unlocked:true,plan:"unlocked"};
+ const annual={securityAccess:true,unlocked:true,plan:"pro"};
+ const legacy={securityAccess:true,unlocked:true,plan:null};
+ assert.equal(selectMembershipPlan(unpaid,null),"security");
+ assert.equal(selectMembershipPlan(lifetime,null),"unlocked");
+ assert.equal(selectMembershipPlan(monthly,null),"unlocked");
+ assert.equal(selectMembershipPlan(annual,null),"pro");
+ assert.equal(selectMembershipPlan(unpaid,"pro"),"pro");
+ assert.equal(selectMembershipPlan(lifetime,"security"),"security");
+ assert.equal(membershipPlanState(lifetime,"security"),"included");
+ assert.equal(membershipPlanState(lifetime,"pro"),"available");
+ assert.equal(membershipPlanState(monthly,"unlocked"),"current");
+ assert.equal(membershipPlanState(monthly,"pro"),"manage");
+ assert.equal(membershipPlanState(annual,"pro"),"current");
+ assert.equal(membershipPlanState(annual,"unlocked"),"manage");
+ assert.equal(membershipPlanState(legacy,"unlocked"),"manage");
+ assert.equal(membershipPlanState(legacy,"pro"),"manage");
+ assert.equal(membershipPlanState(unpaid,"security"),"available");
+});
+test("same-screen sign-in reverses into verified plan choices with distinct accessible lighting",()=>{
+ const ui=read("app/membership/MembershipCheckoutPreview.tsx");
+ const gate=read("app/membership/MembershipAccountGate.tsx");
+ const css=read("app/membership/membership-product.css");
+ assert.ok(ui.includes("onVerified={onVerifiedSignin}"));
+ assert.ok(ui.includes("selectMembershipPlan(member,new URLSearchParams(window.location.search).get"));
+ assert.ok(ui.includes('owns?"$0.00"'));
+ assert.ok(ui.includes('data-plan={option.id}'));
+ assert.ok(gate.includes("if(onVerified)onVerified();else window.location.replace(localReturn())"));
+ assert.ok(css.includes("ease-in reverse both"));
+ for(const id of ["security","unlocked","pro"])assert.ok(css.includes('.mp-choice[data-plan="'+id+'"]'));
+ assert.ok(css.includes("prefers-reduced-motion:reduce"));
 });

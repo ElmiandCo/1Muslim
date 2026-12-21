@@ -27,3 +27,25 @@
 .mp-inlineAccount h3,.mp-inlineAccount>p{margin:0 8px 9px}.mp-inlineAccount h3{font-size:17px}.mp-inlineAccount>p{font-size:12px;color:#665c79}
 .mp-inlineAccount .dsInlineAuth{width:100%;max-width:none;margin:0 auto}.mp-inlineAccount .dsInlineAuthPrimary{background:#6844be;border-color:#6844be;color:white}.mp-inlineAccount .dsInlineAuthFields input{font-size:16px}.mp-inlineAccount .dsInlineAuthMode{background:#eee7fa}
 .mp-securityRecord{display:grid;gap:5px;padding:12px 14px;margin-top:12px;border:1px solid #e3dded;border-radius:15px;background:white}.mp-securityRecord strong{display:block;font-size:15px;color:#342451;margin-top:3px}.mp-securityRecord small{color:#665c79;font-size:11px}.mp-sponsorSignin{margin:12px auto 0;display:flex;justify-content:center;min-height:44px;align-items:center;width:100%;cursor:pointer;font:inherit}
+
+/* Quiet product lighting: Lifetime purple, Monthly green, Annual blue. */
+.mp-choice[data-plan="security"],.mp-liveOrder[data-plan="security"]{--mp-plan-ink:#6844b6;--mp-plan-tint:#f3edff;--mp-plan-edge:#b39be5;--mp-plan-halo:rgba(120,82,205,.17);--mp-plan-glint:rgba(163,131,240,.16)}
+.mp-choice[data-plan="unlocked"],.mp-liveOrder[data-plan="unlocked"]{--mp-plan-ink:#267552;--mp-plan-tint:#edf9f2;--mp-plan-edge:#95cdb1;--mp-plan-halo:rgba(41,153,105,.15);--mp-plan-glint:rgba(117,212,160,.18)}
+.mp-choice[data-plan="pro"],.mp-liveOrder[data-plan="pro"]{--mp-plan-ink:#315da6;--mp-plan-tint:#edf4ff;--mp-plan-edge:#a0bae8;--mp-plan-halo:rgba(65,111,192,.16);--mp-plan-glint:rgba(128,174,244,.18)}
+.mp-choice[data-plan]{background:radial-gradient(ellipse at 16% 0%,var(--mp-plan-glint),transparent 75%),#fff;border-color:color-mix(in srgb,var(--mp-plan-edge) 50%,white);transition:background .25s,border-color .25s,box-shadow .25s,transform .25s}
+.mp-choice[data-plan][aria-pressed=true]{background:radial-gradient(ellipse at 15% 0%,white 0%,transparent 75%),var(--mp-plan-tint);border-color:var(--mp-plan-ink);box-shadow:inset 0 0 0 1px var(--mp-plan-ink),0 5px 18px var(--mp-plan-halo);transform:translateY(-1px)}
+.mp-choice[data-plan] .mp-choiceIcon{background:var(--mp-plan-tint);color:var(--mp-plan-ink)}
+.mp-choice[data-plan][aria-pressed=true] .mp-choiceCheck{background:var(--mp-plan-ink);border-color:var(--mp-plan-ink);color:white}
+.mp-choice[data-plan]:active:not(:disabled){transform:scale(.98)}
+.mp-choiceState{font-size:9px;line-height:1.3;max-width:100%;font-weight:750;color:var(--mp-plan-ink);padding-top:3px;overflow-wrap:anywhere}
+.mp-accountOptions{font-size:12px;font-weight:650;color:#665583;margin:0 2px 10px;animation:mp-options-enter .26s ease-out both}
+.mp-planSelector[data-account="member"] .mp-choice{animation:mp-options-enter .36s cubic-bezier(.22,.72,.22,1) both}
+.mp-planSelector[data-account="member"] .mp-choice:nth-child(2){animation-delay:.055s}.mp-planSelector[data-account="member"] .mp-choice:nth-child(1){animation-delay:.11s}
+.mp-liveOrder[data-plan]{border-color:color-mix(in srgb,var(--mp-plan-edge) 45%,white);background:linear-gradient(155deg,var(--mp-plan-tint),white 38%);transition:background .25s,border-color .25s}
+.mp-liveOrder[data-plan] .mp-quote{background:var(--mp-plan-tint)}.mp-liveOrder[data-plan] .mp-quote strong,.mp-liveOrder[data-plan] .mp-features li span{color:var(--mp-plan-ink)}
+.mp-liveOrder[data-plan] .mp-primary{background:var(--mp-plan-ink)}.mp-liveOrder[data-plan] .mp-primary:hover:not(:disabled){filter:brightness(.9);background:var(--mp-plan-ink)}
+.mp-inlineAccount{transform-origin:top center;animation:mp-account-enter .21s cubic-bezier(.2,.7,.3,1) both}
+.mp-inlineAccount.mp-accountLeaving{pointer-events:none;animation:mp-account-enter .21s ease-in reverse both}
+@keyframes mp-account-enter{from{opacity:0;transform:translateY(9px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes mp-options-enter{from{opacity:0;translate:0 7px}to{opacity:1;translate:0 0}}
+@media(prefers-reduced-motion:reduce){.mp-choice[data-plan],.mp-choice[data-plan][aria-pressed=true],.mp-choice[data-plan]:active:not(:disabled){transform:none;translate:none}.mp-inlineAccount,.mp-inlineAccount.mp-accountLeaving,.mp-planSelector[data-account="member"] .mp-choice,.mp-accountOptions{animation:none!important;transition:none!important}}
