@@ -8,14 +8,14 @@ import {renderAndStageHudHudPresentation} from '../lib/server/hudhud-presentatio
 const ffmpeg=process.env.HUDHUD_TEST_FFMPEG||'/usr/bin/ffmpeg',ffprobe=process.env.HUDHUD_TEST_FFPROBE||'/usr/bin/ffprobe';
 const id='11111111-1111-4111-8111-111111111111',ownerId='22222222-2222-4222-8222-222222222222',attemptId='33333333-3333-4333-8333-333333333333';
 const bucket='hudhud-private-collections';
-function fixture({publicBucket=false,corrupt=false,cancelAfterUpload=false,wrongUpload=false,conflict=false}={}){
+function fixture({publicBucket=false,corrupt=false,cancelAfterUpload=false,wrongUpload=false,conflict=false,renew=false}={}){
  const png=execFileSync(ffmpeg,['-v','error','-f','lavfi','-i','color=blue:s=320x240','-frames:v','1','-threads','1','-c:v','png','-f','image2pipe','pipe:1']);
  const pcm=Buffer.alloc(48000);for(let i=0;i<24000;i++)pcm.writeInt16LE(Math.round(8000*Math.sin(2*Math.PI*440*i/24000)),i*2);
  const scenes=[{narrationEvidenceId:'approved_voice',pcm,slides:[{png,frames:24,visualEvidenceId:'approved_visual'}]}];
  const q=newHudHudPresentationJob({id,ownerId,format:'story',...describeApprovedHudHudSnapshot('story',scenes)});
  const event=(j,kind,extra={})=>({jobId:id,ownerId,attemptId,expectedRevision:j.revision,kind,...extra});
  let row=transitionHudHudPresentationLease(q,event(q,'claim'),'worker',1000).job;
- let bytes=null,uploads=0,downloads=0;
+ let bytes=null,uploads=0,downloads=0,reads=0;
  const storage={getBucket:async b=>({data:{id:b,public:publicBucket}}),from:b=>{
   assert.equal(b,bucket);
   return {upload:async(path,data,options)=>{
@@ -25,7 +25,11 @@ function fixture({publicBucket=false,corrupt=false,cancelAfterUpload=false,wrong
   },download:async path=>{downloads++;assert.equal(path,ownerId+'/'+attemptId+'.mp4');const data=Buffer.from(bytes);if(corrupt)data[20]^=1;return {data:new Blob([data])};}};
  }};
  const options={job:row,scenes,storage,ffmpeg,ffprobe,
-  isCurrent:async b=>row.id===b.id&&row.ownerId===b.ownerId&&row.attemptId===b.attemptId&&row.stage===b.stage&&row.revision===b.revision,
+  readCurrent:async b=>{
+   reads++;
+   if(renew&&(reads===2||reads===5))row=transitionHudHudPresentationLease(row,event(row,'renew'),'worker',reads===2?1500:2500).job;
+   return row.id===b.id&&row.ownerId===b.ownerId&&row.attemptId===b.attemptId&&['rendering','verifying'].includes(row.stage)?row:null;
+  },
   markRendered:async e=>{if(conflict)return {ok:false};const next=transitionHudHudPresentationLease(row,e,'worker',2000);if(next.ok)row=next.job;return next;}
  };
  return {options,row:()=>row,counts:()=>[uploads,downloads],event};
@@ -50,5 +54,12 @@ test('corrupt readback, mismatched path and cancellation cannot produce a ready 
  }
 });
 test('stale worker fails before rendering or storage',async()=>{
- const f=fixture();f.options.isCurrent=async()=>false;assert.equal((await renderAndStageHudHudPresentation(f.options)).kind,'unresolved');assert.deepEqual(f.counts(),[0,0]);
+ const f=fixture();f.options.readCurrent=async()=>null;assert.equal((await renderAndStageHudHudPresentation(f.options)).kind,'unresolved');assert.deepEqual(f.counts(),[0,0]);
+});
+
+test('same-attempt lease renewals during render and upload preserve fencing',async()=>{
+ const f=fixture({renew:true}),result=await renderAndStageHudHudPresentation(f.options);
+ assert.equal(result.kind,'verified-unlinked');assert.equal(result.revision,4);assert.equal(result.revision,f.row().revision);assert.deepEqual(f.counts(),[1,1]);
+ const next=transitionHudHudPresentationLease(f.row(),f.event(f.row(),'verified-storage',{receipt:result.receipt}),'worker',3000);
+ assert.equal(next.ok,true);
 });

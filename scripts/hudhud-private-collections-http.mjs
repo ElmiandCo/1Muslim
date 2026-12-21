@@ -3,6 +3,11 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import {describeApprovedHudHudSnapshot} from '../lib/server/hudhud-presentation-snapshot.mjs';
+import {newHudHudPresentationJob} from '../lib/server/hudhud-presentation-job.mjs';
+import {transitionHudHudPresentationLease} from '../lib/server/hudhud-presentation-lease.mjs';
+import {renderAndStageHudHudPresentation} from '../lib/server/hudhud-presentation-private-stage.mjs';
 import {issuePrivateMediaLink} from '../lib/server/hudhud-private-media-sign.mjs';
 const cfg=JSON.parse(readFileSync(process.argv[2],'utf8'));
 const api=cfg.API_URL;
@@ -91,6 +96,56 @@ denied(await sign(a.token,one),'deleted artifact sign');
 denied(await download(a.token,one),'deleted artifact download');
 assert.equal(await issue(a.token,one),null,'deleted item cannot receive new server URL');
 assert.ok(await issue(b.token,two),'other account unaffected');
+// Execute the actual compositor and private staging adapter against local
+// Storage. The lease is an in-memory fixture, not durable worker proof.
+const ffmpeg='/usr/bin/ffmpeg',ffprobe='/usr/bin/ffprobe';
+const pcm=Buffer.alloc(48000);for(let i=0;i<24000;i++)pcm.writeInt16LE(Math.round(8000*Math.sin(2*Math.PI*440*i/24000)),i*2);
+const scenes=[{pcm,narrationEvidenceId:'fixture_voice',slides:[{png,frames:24,visualEvidenceId:'fixture_visual'}]}];
+const jobId=randomUUID(),attemptId=randomUUID();
+const q=newHudHudPresentationJob({id:jobId,ownerId:a.id,format:'story',...describeApprovedHudHudSnapshot('story',scenes)});
+let job=transitionHudHudPresentationLease(q,{jobId,ownerId:a.id,attemptId,expectedRevision:0,kind:'claim'},'worker',1000).job;
+const localStorage={
+ getBucket:async name=>{const r=await req('/storage/v1/bucket/'+name,service);return r.ok?{data:r.data}:{error:true};},
+ from:name=>({
+  upload:async(path,bytes,options)=>{
+   assert.equal(name,bucket);assert.deepEqual(options,{contentType:'video/mp4',upsert:false});
+   const r=await req('/storage/v1/object/'+name+'/'+path,service,'POST',bytes,{'Content-Type':options.contentType,'x-upsert':'false'});
+   return r.ok&&r.data?.Key===name+'/'+path?{data:{path}}:{error:true};
+  },
+  download:async path=>{
+   const response=await fetch(api+'/storage/v1/object/authenticated/'+name+'/'+path,{headers:{apikey:service,Authorization:'Bearer '+service},redirect:'error',signal:AbortSignal.timeout(20000)});
+   return response.ok?{data:await response.blob()}:{error:true};
+  }
+ })
+};
+const staged=await renderAndStageHudHudPresentation({job,scenes,ffmpeg,ffprobe,storage:localStorage,
+ readCurrent:async binding=>job.id===binding.id&&job.ownerId===binding.ownerId&&job.attemptId===binding.attemptId?job:null,
+ markRendered:async event=>{const next=transitionHudHudPresentationLease(job,event,'worker',2000);if(next.ok)job=next.job;return next;}
+});
+assert.equal(staged.kind,'verified-unlinked');assert.equal(job.stage,'verifying');
+assert.equal(await issue(a.token,staged.item),null,'unlinked staged MP4 cannot be signed');
+denied(await download(a.token,staged.item),'unlinked MP4 owner direct read');
+denied(await download(b.token,staged.item),'unlinked MP4 other direct read');
+denied(await download(anon,staged.item),'unlinked MP4 anonymous direct read');
+// Test-only metadata insertion, not the future atomic job+item publisher.
+pass(await req(table,service,'POST',staged.item,{Prefer:'return=minimal'}),'attach staged test MP4');
+assert.ok(await issue(a.token,staged.item),'owner can sign attached MP4');
+assert.equal(await issue(b.token,staged.item),null,'other owner cannot sign attached MP4');
+assert.equal(await issue(anon,staged.item),null,'anon cannot sign attached MP4');
+denied(await sign(a.token,staged.item,31536000),'MP4 arbitrary owner TTL');
+denied(await req('/storage/v1/object/public/'+bucket+'/'+staged.item.object_path,anon),'MP4 public URL');
+pass(await req(table+'?id=eq.'+staged.item.id,service,'PATCH',{deleted_at:new Date().toISOString()}),'soft delete MP4');
+assert.equal(await issue(a.token,staged.item),null,'deleted MP4 cannot be signed');
+// JPEG is the third allowed type; exercise the same owner isolation with actual bytes.
+const jpeg=execFileSync(ffmpeg,['-v','error','-f','lavfi','-i','color=green:s=64x64','-frames:v','1','-threads','1','-c:v','mjpeg','-f','image2pipe','pipe:1']);
+const jpegId=randomUUID(),jpg={id:jpegId,owner_id:b.id,media_type:'image/jpeg',object_path:b.id+'/'+jpegId+'.jpg',byte_count:jpeg.length};
+pass(await req('/storage/v1/object/'+bucket+'/'+jpg.object_path,service,'POST',jpeg,{'Content-Type':'image/jpeg','x-upsert':'false'}),'service JPEG upload');
+pass(await req(table,service,'POST',jpg,{Prefer:'return=minimal'}),'service JPEG metadata');
+assert.ok(await issue(b.token,jpg));assert.equal(await issue(a.token,jpg),null);assert.equal(await issue(anon,jpg),null);
+denied(await download(b.token,jpg),'JPEG direct owner read');denied(await download(a.token,jpg),'JPEG direct other read');denied(await download(anon,jpg),'JPEG direct anon read');denied(await sign(b.token,jpg,31536000),'JPEG arbitrary TTL');
+denied(await req('/storage/v1/object/public/'+bucket+'/'+jpg.object_path,anon),'JPEG public URL');
+console.log('PASS actual rendered MP4 private upload/readback, unlinked and deleted protection; JPEG isolation; all three currently supported media types.');
+
 // Check the actual last signed URL after expiration, without retaining or logging it.
 await new Promise(resolve=>setTimeout(resolve,66000));
 const expired=await fetch(expiringUrl,{redirect:'error',signal:AbortSignal.timeout(20000)});
