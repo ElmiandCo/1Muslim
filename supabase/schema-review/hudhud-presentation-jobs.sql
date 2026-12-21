@@ -151,12 +151,12 @@ grant execute on function public.hudhud_presentation_job_json(public.hudhud_pres
  public.hudhud_presentation_read(uuid,uuid,boolean),
  public.hudhud_presentation_transition(uuid,uuid,bigint,text,uuid,text,text,jsonb) to service_role;
 create function public.hudhud_presentation_list_ids(p_owner uuid)
-returns jsonb language sql stable set search_path=pg_catalog as $
+returns jsonb language sql stable set search_path=pg_catalog as $$
  select coalesce(jsonb_agg(id order by active desc,created_at desc,id desc),'[]'::jsonb)
  from (select id,created_at,stage in ('queued','rendering','verifying') as active
  from public.hudhud_presentation_jobs where owner_id=p_owner
  order by active desc,created_at desc,id desc limit 20) recent
-$;
+$$;
 revoke all on function public.hudhud_presentation_list_ids(uuid) from public,anon,authenticated;
 grant execute on function public.hudhud_presentation_list_ids(uuid) to service_role;
 commit;
