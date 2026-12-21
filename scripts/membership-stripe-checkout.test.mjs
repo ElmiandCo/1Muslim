@@ -417,5 +417,8 @@ test("paid guest test receipt binds to a verified account without modifying real
  assert.ok(route.includes("!charge.refunded&&!charge.disputed"));
  assert.ok(route.includes('idempotencyKey:"1muslim-test-account-link-v1:"+id'));
  assert.ok(route.includes("decision?.linked"));
- assert.doesNotMatch(route,/adminDb\(|fulfillPaidMembershipSession|\.from\(|auth\.signUp|\.auth\.admin/);
+ // The route uses Buffer.from only to perform constant-time token verification.
+ assert.ok(route.includes('timingSafeEqual(Buffer.from(a,"hex"),Buffer.from(b,"hex"))'));
+ const withoutHashDecoding=route.replace('timingSafeEqual(Buffer.from(a,"hex"),Buffer.from(b,"hex"))','constantTimeHashCompare(a,b)');
+ assert.doesNotMatch(withoutHashDecoding,/adminDb\(|fulfillPaidMembershipSession|\.from\(|auth\.signUp|\.auth\.admin|\.rpc\(|\.auth\.updateUser/);
 });
