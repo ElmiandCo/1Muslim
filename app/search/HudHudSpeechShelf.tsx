@@ -41,6 +41,13 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe}:Pr
   });
   return()=>window.cancelAnimationFrame(frame);
  },[mode,historyRef]);
+ const restoreSplit=(next:"half"|"full")=>{
+  const host=sheet.current?.closest(".hhPanes");
+  if(!host)return;
+  host.dispatchEvent(new CustomEvent("hudhud:restore-chat-split",{detail:next}));
+ };
+ // Full chat geometry is not a separate conversation. Leaving it must not
+ // unmount the visible composer (and its unsent text or selected local photo).
  const move=(deltaY:number)=>setMode(current=>hudHudSpeechShelfNext(current,deltaY));
  const pointerDown=(event:ReactPointerEvent<HTMLDivElement>)=>{
   if(event.pointerType==="mouse"&&event.button!==0)return;
@@ -84,6 +91,7 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe}:Pr
   if(target instanceof Element&&target.closest(".shcSpeechShelfGrip"))return;
   if(!first||!point)return;
   const deltaY=point.clientY-first.y,deltaX=point.clientX-first.x;
+  if(target instanceof Element&&target.closest(".shcChatViewControls"))return;
   if(Math.abs(deltaX)>58&&Math.abs(deltaX)>Math.abs(deltaY)*1.35){
    onReviewSwipe?.(deltaX<0?1:-1);return;
   }
@@ -118,6 +126,10 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe}:Pr
     onLostPointerCapture={pointerCancel} onKeyDown={keyDown}>
     <span className="shcSpeechShelfGripLine" aria-hidden="true"/>
    </div>
+   {mode==="full"&&<div className="shcChatViewControls" role="group" aria-label="Conversation view controls" onClick={event=>event.stopPropagation()}>
+    <button type="button" aria-label="Restore equal visual and conversation panes" title="Restore visual pane" onClick={()=>restoreSplit("full")}>↓</button>
+    <button type="button" aria-label="Close expanded conversation view" title="Close expanded view" onClick={()=>restoreSplit("half")}>×</button>
+   </div>}
    {/* Do not merely clip the chat with CSS: remove its entire DOM while
         closed. Browser ASR and streaming React renders cannot expose it. */}
    {mode==="hidden"?null:children}

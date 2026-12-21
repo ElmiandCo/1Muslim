@@ -79,8 +79,14 @@ export function mountPaneCamera(root:HTMLElement,reveal:(pane:Pane)=>void,onLowe
   if(restore){delete root.dataset.focusPane;clearUserSplit();return}
   setUserSplit(nextPaneSplit(false,pane),"expanded");
  }
- function exitChat(){delete root.dataset.chatFull;delete root.dataset.full;root.dispatchEvent(new CustomEvent("hudhud:shelf",{detail:"half"}))}
- function openChat(){if(root.dataset.expandedPane==="bottom"){clearUserSplit();root.dataset.focusPane="bottom"}if(root.dataset.focusPane!=="bottom")return;root.dataset.chatFull="true";root.dispatchEvent(new CustomEvent("hudhud:shelf",{detail:"full"}))}
+ function restoreChatSplit(mode:"half"|"full"="half"){
+  cancelLowerTap();delete root.dataset.chatFull;delete root.dataset.full;delete root.dataset.focusPane;clearUserSplit();
+  root.dispatchEvent(new CustomEvent("hudhud:shelf",{detail:mode}));
+ }
+ function exitChat(){restoreChatSplit("half")}
+ function restoreChatEvent(event:Event){const mode=(event as CustomEvent).detail;restoreChatSplit(mode==="full"?"full":"half")}
+
+ function openChat(){if(root.dataset.expandedPane==="bottom"){clearUserSplit();root.dataset.focusPane="bottom"}if(root.dataset.focusPane!=="bottom")return;root.dataset.chatFull="true";delete root.dataset.focusPane;root.dispatchEvent(new CustomEvent("hudhud:shelf",{detail:"full"}))}
  function reset(){clearUserSplit();root.dispatchEvent?.(new Event("hudhud:reset-framing"));setZoom("top",1);setZoom("bottom",1);selected="top";delete root.dataset.focusPane;delete root.dataset.full;delete root.dataset.chatFull}
  function chatToggle(){if(root.dataset.chatFull)exitChat();else openChat()}
  function expand(pane:Pane){
@@ -192,10 +198,10 @@ export function mountPaneCamera(root:HTMLElement,reveal:(pane:Pane)=>void,onLowe
  function key(e:KeyboardEvent){if(e.key==="Escape"){if(root.dataset.chatFull)exitChat();else reset()}}
  const events=["touchstart","touchmove","touchend","touchcancel"] as const;
  for(const name of events)root.addEventListener(name,touch,{capture:true,passive:false});
- root.addEventListener("click",click,true);root.addEventListener("hudhud:reset-split",clearUserSplit);window.addEventListener("keydown",key);
+ root.addEventListener("click",click,true);root.addEventListener("hudhud:reset-split",clearUserSplit);root.addEventListener("hudhud:restore-chat-split",restoreChatEvent);window.addEventListener("keydown",key);
  return {command,reset,expand,expandMedia:toggleUserSplit,setZoom,chatToggle,cancelLowerTap,dispose(){
   cancelLowerTap();
-  wide.removeEventListener?.("change",measure);observer.disconnect();window.removeEventListener("keydown",key);root.removeEventListener("click",click,true);root.removeEventListener("hudhud:reset-split",clearUserSplit);
+  wide.removeEventListener?.("change",measure);observer.disconnect();window.removeEventListener("keydown",key);root.removeEventListener("click",click,true);root.removeEventListener("hudhud:reset-split",clearUserSplit);root.removeEventListener("hudhud:restore-chat-split",restoreChatEvent);
   for(const name of events)root.removeEventListener(name,touch,true);
  }};
 }
