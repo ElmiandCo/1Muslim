@@ -73,3 +73,19 @@ test("1News uses a single white vector mark across existing app and editorial ro
  assert.ok(read("app/qibla/newsroom/Newsroom.tsx").includes('href="/qibla/newsroom"'));
  assert.ok(read("app/qibla/command/command.module.css").includes("object-fit:contain!important"));
 });
+
+test("spoken One Muslim arrival includes both canonical logos within the same lifetime",()=>{
+ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const arrival=read("app/search/HudHudArrival.tsx"),brands=read("app/search/HudHudArrivalBrands.tsx");
+ const styles=read("app/search/hudhud-arrival.css"),shop=read("app/components/OneShopLogo.tsx");
+ assert.ok(arrival.includes('held==="1Muslim"&&<HudHudArrivalBrands/>'));
+ assert.ok(arrival.includes('key={held} ref={label}'));
+ assert.ok(arrival.includes('setHeld(""),motion?1350:0'));
+ assert.ok(brands.includes('data-arrival-brands="1Shop 1News"'));
+ assert.ok(brands.includes("<OneShopLogo size={150}/>")&&brands.includes("<NewsLogo size={150}/>"));
+ assert.doesNotMatch(brands,/setTimeout|setInterval|useEffect|onClick|navigator\./);
+ assert.ok(shop.includes('"/assets/1shop-logo.png"'));
+ assert.ok(styles.includes("@keyframes hhArrivalBrandsIn")&&styles.includes(".hhArrivalBrands{animation:none}"));
+ const png=readFileSync(new URL("../public/assets/1shop-logo.png",import.meta.url));
+ assert.equal(png.subarray(0,8).toString("hex"),"89504e470d0a1a0a");
+});
