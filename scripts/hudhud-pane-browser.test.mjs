@@ -13,7 +13,7 @@ test("Home camera in Chrome • portrait and landscape, taps, pinch, voice and r
  {skip:!chrome?"Chrome unavailable on this host":false},()=>{
  const dir=mkdtempSync(join(tmpdir(),"hudhud-panes-"));
  try{
-  const js=["lib/hudhud-pane-command.ts","search/hudhud-pane-camera.ts"].map(path=>
+  const js=["lib/hudhud-pane-command.ts","search/hudhud-page-motion.ts","search/hudhud-pane-camera.ts"].map(path=>
    stripTypeScriptTypes(read(path)).replace(/^import .*$/gm,"").replaceAll("export ","")).join("\n");
   const css=read("components/hudhud-voice-ribbon.css")+read("search/hudhud-messenger-home.css")+read("components/hudhud-nanotech-orb.css")+"\n"+["search-hudhud-cards","search-fixed-home-media","hudhud-transparent-command-captions","search-hudhud-stable-presentation","search-hudhud-quran-layout","search-hudhud-speech-shelf","hudhud-dual-home"].map(file=>read("search/"+file+".css")).join("\n");
   const file=join(dir,"test.html");
@@ -60,7 +60,14 @@ test("Home camera in Chrome • portrait and landscape, taps, pinch, voice and r
     camera.expandMedia("bottom");camera.chatToggle();
     root.dispatchEvent(new CustomEvent("hudhud:restore-chat-split",{detail:"half"}));
     check(!root.dataset.chatFull&&!root.dataset.focusPane&&!root.dataset.userSplit&&shelfMode==="half","close leaves readable conversation in normal split");
-    second.querySelector(".shcSpeechShelf").remove();
+    const shelf=second.querySelector(".shcSpeechShelf");
+    root.dispatchEvent(new Event("hudhud:toggle-conversation-pane"));
+    check(root.dataset.expandedPane==="bottom"&&!root.dataset.chatFull&&shelfMode==="full"&&half(first[size],initialFirst),"one arrow uses double-tap split");
+    root.dispatchEvent(new Event("hudhud:toggle-conversation-pane"));
+    check(!root.dataset.userSplit&&shelfMode==="full"&&Math.abs(first[size]-initialFirst)<=2,"second arrow restores equal split, keeps chat");
+    root.dispatchEvent(new CustomEvent("hudhud:restore-chat-split",{detail:"hidden"}));
+    check(!root.dataset.userSplit&&shelfMode==="hidden","close returns to presentation");
+    shelf.remove();
     function pinch(type,d,el=first){
      const e=new Event(type,{bubbles:true,cancelable:true});Object.defineProperty(e,"touches",{value:d?[{target:el,clientX:20,clientY:50},{target:el,clientX:20+d,clientY:50}]:[]});el.dispatchEvent(e);
     }

@@ -15,6 +15,7 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe}:Pr
  // Never reveal live speech or chat on landing. Only a deliberate gesture opens it.
  const [mode,setMode]=useState<HudHudShelfMode>("hidden");
  const [dragHeight,setDragHeight]=useState<number|null>(null);
+ const [expanded,setExpanded]=useState(false);
  const sheet=useRef<HTMLElement>(null);
  useEffect(()=>{
   const host=sheet.current?.closest(".hhPanes");if(!host)return;
@@ -24,8 +25,10 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe}:Pr
     grip.current=null;touch.current=null;setDragHeight(null);setMode(value);
    }
   };
+  const sync=()=>setExpanded(host instanceof HTMLElement&&(host.dataset.expandedPane==="bottom"||host.dataset.focusPane==="bottom"||host.dataset.chatFull==="true"));
+  const observer=new MutationObserver(sync);observer.observe(host,{attributes:true,attributeFilter:["data-expanded-pane","data-focus-pane","data-chat-full","data-user-split"]});sync();
   host.addEventListener("hudhud:shelf",moveTo);
-  return()=>host.removeEventListener("hudhud:shelf",moveTo);
+  return()=>{host.removeEventListener("hudhud:shelf",moveTo);observer.disconnect()};
  },[]);
  const grip=useRef<Grip|null>(null);
  const touch=useRef<Touch|null>(null);
@@ -43,12 +46,21 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe}:Pr
  },[mode,historyRef]);
  useLayoutEffect(()=>{
   const host=sheet.current?.closest<HTMLElement>(".hhPanes");
-  if(host?.dataset.chatFull&&mode!=="full")host.dispatchEvent(new CustomEvent("hudhud:restore-chat-split",{detail:"half"}));
- },[mode]);
- const restoreSplit=(next:"half"|"full")=>{
+  if(host&&(host.dataset.chatFull||host.dataset.expandedPane==="bottom")&&mode==="hidden")host.dispatchEvent(new CustomEvent("hudhud:restore-chat-split",{detail:"hidden"}));
+  // Preserve the local unsent message and attachment across layout changes.
+  // Hidden history/composer stay out of pointer and keyboard navigation.
+  for(const child of Array.from(sheet.current?.children||[])){
+   if(child instanceof HTMLElement&&!child.classList.contains("shcSpeechShelfGrip")){child.inert=mode==="hidden";}
+  }
+ },[mode,children]);
+ const restoreSplit=(next:HudHudShelfMode)=>{
   const host=sheet.current?.closest(".hhPanes");
   if(!host)return;
   host.dispatchEvent(new CustomEvent("hudhud:restore-chat-split",{detail:next}));
+ };
+ const toggleConversation=()=>{
+  const host=sheet.current?.closest(".hhPanes");if(!host)return;
+  host.dispatchEvent(new Event("hudhud:toggle-conversation-pane"));
  };
  // Full chat geometry is not a separate conversation. Leaving it must not
  // unmount the visible composer (and its unsent text or selected local photo).
@@ -85,14 +97,14 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe}:Pr
  const touchStart=(event:ReactTouchEvent<HTMLElement>)=>{
   const target=event.target;
   // The grip owns its pointer gesture; do not process it twice via touch.
-  if(target instanceof Element&&target.closest(".shcSpeechShelfGrip"))return;
+  if(target instanceof Element&&target.closest(".shcSpeechShelfGrip,button,input,textarea,a"))return;
   const first=event.touches[0];if(!first)return;
   touch.current={x:first.clientX,y:first.clientY,scrollTop:historyRef.current?.scrollTop||0,from:mode};
  };
  const touchEnd=(event:ReactTouchEvent<HTMLElement>)=>{
   const first=touch.current,point=event.changedTouches[0];touch.current=null;
   const target=event.target;
-  if(target instanceof Element&&target.closest(".shcSpeechShelfGrip"))return;
+  if(target instanceof Element&&target.closest(".shcSpeechShelfGrip,button,input,textarea,a"))return;
   if(!first||!point)return;
   const deltaY=point.clientY-first.y,deltaX=point.clientX-first.x;
   if(target instanceof Element&&target.closest(".shcChatViewControls"))return;
@@ -115,7 +127,12 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe}:Pr
   else if(event.key==="Home"){event.preventDefault();event.stopPropagation();setMode(current=>current==="full"?"half":"hidden")}
   else if(event.key==="End"){event.preventDefault();event.stopPropagation();setMode("full")}
  };
- return <section className="shcSpeechShelf" data-mode={mode} ref={sheet}
+ return <>
+  <div className="shcChatViewControls" role="group" aria-label="Conversation view controls" onClick={event=>event.stopPropagation()}>
+   <button type="button" className="shcChatSplitArrow" aria-label={expanded&&mode==="full"?"Restore equal visual and conversation panes":"Expand conversation pane"} aria-expanded={expanded&&mode==="full"} title={expanded&&mode==="full"?"Restore equal panes":"Expand conversation"} onClick={toggleConversation}>{expanded&&mode==="full"?"↓":"↑"}</button>
+   {mode!=="hidden"&&<button type="button" aria-label="Close conversation and return to presentation" title="Return to presentation" onClick={()=>restoreSplit("hidden")}>×</button>}
+  </div>
+  <section className="shcSpeechShelf" data-mode={mode} ref={sheet}
    data-dragging={dragHeight!==null?"true":"false"}
    style={dragHeight!==null?({"--shc-shelf-drag-height":dragHeight+"px"} as CSSProperties):undefined}
    role="region" aria-label="Earlier speech history. Swipe up to expand or down to hide."
@@ -130,12 +147,8 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe}:Pr
     onLostPointerCapture={pointerCancel} onKeyDown={keyDown}>
     <span className="shcSpeechShelfGripLine" aria-hidden="true"/>
    </div>
-   {mode==="full"&&<div className="shcChatViewControls" role="group" aria-label="Conversation view controls" onClick={event=>event.stopPropagation()}>
-    <button type="button" aria-label="Restore equal visual and conversation panes" title="Restore visual pane" onClick={()=>restoreSplit("full")}>↓</button>
-    <button type="button" aria-label="Close expanded conversation view" title="Close expanded view" onClick={()=>restoreSplit("half")}>×</button>
-   </div>}
-   {/* Do not merely clip the chat with CSS: remove its entire DOM while
-        closed. Browser ASR and streaming React renders cannot expose it. */}
-   {mode==="hidden"?null:children}
-  </section>;
+   {/* Existing hidden-mode display:none and inert keep the mounted draft private. */}
+   {children}
+  </section>
+ </>;
 }

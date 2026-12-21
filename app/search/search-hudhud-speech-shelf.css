@@ -484,3 +484,31 @@
  }
  .shcChatViewControls>button:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
 }
+
+/* One stable, high-contrast control at the lower pane's top-right corner.
+   Unlike the previous in-history toolbar it never scrolls out of view. */
+@layer homePanes{
+ .hhPanes>.shcRestoredCommandDock .shcSpeechWindow:has(>.shcChatViewControls)>.shcChatViewControls{
+  position:absolute!important;z-index:44!important;inset:0 0 auto auto!important;
+  display:flex!important;align-items:center;gap:2px;pointer-events:auto;
+  padding:0!important;background:transparent!important;
+ }
+ .hhPanes>.shcRestoredCommandDock .shcChatViewControls>button{
+  display:grid;place-items:center;width:44px;height:44px;padding:0;
+  font:500 22px/1 system-ui;border:0;border-radius:12px;background:transparent;color:var(--chat-ink,#161616);
+ }
+ .hhPanes>.shcRestoredCommandDock .shcChatViewControls>.shcChatSplitArrow{color:#195743}
+ .hhPanes[data-night=true]>.shcRestoredCommandDock .shcChatViewControls>button{color:#d1ebdf}
+ .hhPanes>.shcRestoredCommandDock:has(.shcChatViewControls) :is(.shcCommandResizeHandle,.hhChatExpand){display:none!important}
+ .hhPanes>.shcRestoredCommandDock .shcSpeechShelf>.shcSpeechShelfGrip{
+  display:flex!important;flex:0 0 28px;min-height:28px;
+ }
+ .hhPanes>.shcRestoredCommandDock .shcSpeechShelf .shcSpeechShelfGripLine{
+  width:45px;height:4px;background:#4c5960!important;opacity:1!important;
+ }
+ .hhPanes[data-night=true]>.shcRestoredCommandDock .shcSpeechShelf .shcSpeechShelfGripLine{background:#bdc8cc!important}
+ .hhPanes>.shcRestoredCommandDock .shcSpeechShelf[data-mode="full"]{padding-top:44px!important}
+ .hhPanes>.shcRestoredCommandDock .shcSpeechShelf[data-mode="hidden"]>:not(.shcSpeechShelfGrip){display:none!important;pointer-events:none!important}
+ .hhPanes[data-focus-pane=top]>.shcRestoredCommandDock .shcChatViewControls{visibility:hidden;pointer-events:none}
+ @media(forced-colors:active){.hhPanes .shcChatViewControls>button{color:ButtonText!important;background:ButtonFace!important}.hhPanes .shcSpeechShelfGripLine{background:CanvasText!important}}
+}

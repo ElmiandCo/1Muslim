@@ -1,4 +1,5 @@
 import {paneCommand} from "../lib/hudhud-pane-command.ts";
+import {animateHudHudPage} from "./hudhud-page-motion.ts";
 export type Pane="top"|"bottom";
 export const clamp=(n:number,min:number,max:number)=>Math.min(max,Math.max(min,n));
 /** Logical media share, not a physical top/left coordinate. */
@@ -79,14 +80,25 @@ export function mountPaneCamera(root:HTMLElement,reveal:(pane:Pane)=>void,onLowe
   if(restore){delete root.dataset.focusPane;clearUserSplit();return}
   setUserSplit(nextPaneSplit(false,pane),"expanded");
  }
- function restoreChatSplit(mode:"half"|"full"="half"){
+ function restoreChatSplit(mode:"hidden"|"half"|"full"="half"){
   cancelLowerTap();delete root.dataset.chatFull;delete root.dataset.full;delete root.dataset.focusPane;clearUserSplit();
   root.dispatchEvent(new CustomEvent("hudhud:shelf",{detail:mode}));
  }
  // Preserve the existing focus-toggle/keyboard exit contract. The new explicit
  // restore controls use restoreChatSplit instead, returning to an equal split.
  function exitChat(){delete root.dataset.chatFull;delete root.dataset.full;root.dataset.focusPane="bottom";root.dispatchEvent(new CustomEvent("hudhud:shelf",{detail:"half"}))}
- function restoreChatEvent(event:Event){const mode=(event as CustomEvent).detail;restoreChatSplit(mode==="full"?"full":"half")}
+ function restoreChatEvent(event:Event){const mode=(event as CustomEvent).detail;restoreChatSplit(mode==="full"||mode==="hidden"?mode:"half")}
+ // The arrow and the double tap use the same logical split and 700ms grid
+ // transition. No fullscreen remount, no separate camera, no change to audio.
+ function toggleConversationPane(){
+  cancelLowerTap();last=null;
+  const full=!!root.querySelector('.shcSpeechShelf[data-mode="full"]');
+  const expanded=full&&(root.dataset.expandedPane==="bottom"||root.dataset.focusPane==="bottom"||root.dataset.chatFull==="true");
+  delete root.dataset.chatFull;delete root.dataset.full;delete root.dataset.focusPane;
+  if(expanded)clearUserSplit();
+  else setUserSplit(nextPaneSplit(false,"bottom"),"expanded");
+  root.dispatchEvent(new CustomEvent("hudhud:shelf",{detail:"full"}));
+ }
 
  function openChat(){if(root.dataset.expandedPane==="bottom"){clearUserSplit();root.dataset.focusPane="bottom"}if(root.dataset.focusPane!=="bottom")return;root.dataset.chatFull="true";delete root.dataset.focusPane;root.dispatchEvent(new CustomEvent("hudhud:shelf",{detail:"full"}))}
  function reset(){clearUserSplit();root.dispatchEvent?.(new Event("hudhud:reset-framing"));setZoom("top",1);setZoom("bottom",1);selected="top";delete root.dataset.focusPane;delete root.dataset.full;delete root.dataset.chatFull}
@@ -99,6 +111,7 @@ export function mountPaneCamera(root:HTMLElement,reveal:(pane:Pane)=>void,onLowe
  function command(words:string,subject:string){
   const intent=paneCommand(words);if(!intent)return false;
   if(intent==="reset"){reset();return true}
+  if(intent==="scroll-top"||intent==="scroll-bottom"||intent==="scroll-up"||intent==="scroll-down"){animateHudHudPage(intent);return true}
   if(intent==="top"||intent==="bottom"){clearUserSplit();root.dataset.focusPane=selected=intent;return true}
   if(intent==="verse"){
    if(!root.querySelector(".shcQuranLanding"))return false;
@@ -200,10 +213,10 @@ export function mountPaneCamera(root:HTMLElement,reveal:(pane:Pane)=>void,onLowe
  function key(e:KeyboardEvent){if(e.key==="Escape"){if(root.dataset.chatFull)exitChat();else reset()}}
  const events=["touchstart","touchmove","touchend","touchcancel"] as const;
  for(const name of events)root.addEventListener(name,touch,{capture:true,passive:false});
- root.addEventListener("click",click,true);root.addEventListener("hudhud:reset-split",clearUserSplit);root.addEventListener("hudhud:restore-chat-split",restoreChatEvent);window.addEventListener("keydown",key);
+ root.addEventListener("click",click,true);root.addEventListener("hudhud:reset-split",clearUserSplit);root.addEventListener("hudhud:restore-chat-split",restoreChatEvent);root.addEventListener("hudhud:toggle-conversation-pane",toggleConversationPane);window.addEventListener("keydown",key);
  return {command,reset,expand,expandMedia:toggleUserSplit,setZoom,chatToggle,cancelLowerTap,dispose(){
   cancelLowerTap();
-  wide.removeEventListener?.("change",measure);observer.disconnect();window.removeEventListener("keydown",key);root.removeEventListener("click",click,true);root.removeEventListener("hudhud:reset-split",clearUserSplit);root.removeEventListener("hudhud:restore-chat-split",restoreChatEvent);
+  wide.removeEventListener?.("change",measure);observer.disconnect();window.removeEventListener("keydown",key);root.removeEventListener("click",click,true);root.removeEventListener("hudhud:reset-split",clearUserSplit);root.removeEventListener("hudhud:restore-chat-split",restoreChatEvent);root.removeEventListener("hudhud:toggle-conversation-pane",toggleConversationPane);
   for(const name of events)root.removeEventListener(name,touch,true);
  }};
 }
