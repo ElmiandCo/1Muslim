@@ -112,6 +112,9 @@ jobs:
           # Inject intentionally broad permissive policies into local fixture to
           # verify restrictive guards still prevent cross-account access.
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c "create policy disposable_broad_storage on storage.objects for all to authenticated, anon using (true) with check (true);"
+          # The source bucket is a disposable fixture, not a hosted migration.
+          # Deny all client object operations even under the broad adversarial policy.
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c "create policy disposable_source_fixture_guard on storage.objects as restrictive for all to authenticated, anon using (bucket_id <> 'hudhud-test-approved-sources') with check (bucket_id <> 'hudhud-test-approved-sources');"
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c "notify pgrst, 'reload schema';"
           sleep 3
       - name: Real local JWT and Storage HTTP acceptance

@@ -221,6 +221,22 @@ for(const token of [a.token,b.token,anon]){
  denied(await req(sourceUrl(workerQ,'fixture_voice.pcm'),token),'direct source narration read');
  denied(await req(sourceUrl(workerQ,'fixture_visual.png'),token),'direct source visual read');
  denied(await req('/storage/v1/object/sign/'+sourceBucket+'/'+sourcePath(workerQ,'fixture_visual.png'),token,'POST',{expiresIn:60}),'direct source signing');
+ const objectRoute='/storage/v1/object/'+sourceBucket+'/';
+ const newPath=sourcePath(workerQ,'client-'+randomUUID()+'.bin');
+ const manifestPath=sourcePath(workerQ,'manifest.json');
+ const mutationHeaders={'Content-Type':'application/octet-stream','x-upsert':'false'};
+ denied(await req(objectRoute+newPath,token,'POST',Buffer.from('unauthorized'),mutationHeaders),'direct source insert');
+ denied(await req(objectRoute+manifestPath,token,'PUT',Buffer.from('unauthorized'),mutationHeaders),'direct source update');
+ denied(await req(objectRoute+manifestPath,token,'POST',Buffer.from('unauthorized'),{...mutationHeaders,'x-upsert':'true'}),'direct source upsert');
+ const deletion=await req('/storage/v1/object/'+sourceBucket,token,'DELETE',{prefixes:[manifestPath]});
+ assert.ok(deletion.status<500,'source deletion endpoint did not fail server-side');
+ // Storage can return success with zero visible rows. Prove the bytes survive.
+ const original=Buffer.from(JSON.stringify(describeApprovedHudHudManifest(workerQ.format,scenes).manifest));
+ const remaining=await fetch(api+sourceUrl(workerQ,'manifest.json'),{headers:{apikey:service,Authorization:'Bearer '+service},redirect:'error',signal:AbortSignal.timeout(20000)});
+ assert.ok(remaining.ok,'client mutation did not remove source');
+ assert.deepEqual(Buffer.from(await remaining.arrayBuffer()),original,'client mutation did not alter source');
+ const listed=pass(await req('/storage/v1/object/list/'+sourceBucket,token,'POST',{prefix:sourcePath(workerQ,'').slice(0,-1),limit:100}),'client source list');
+ assert.deepEqual(listed,[],'client source listing reveals no evidence');
 }
 denied(await req('/storage/v1/object/public/'+sourceBucket+'/'+sourcePath(workerQ,'fixture_visual.png'),anon),'public source read');
 const sourceReads=[];
