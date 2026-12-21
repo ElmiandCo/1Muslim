@@ -2,9 +2,9 @@
 import {useEffect,useLayoutEffect,useRef,useState,type TouchEvent} from "react";
 import {hudHudConversationLines,hudHudConversationRole} from "../lib/hudhud-conversation-ribbon.mjs";
 
-type Props={response:string;transcript:string;listening:boolean;speaking:boolean;preparing:boolean;permissionReady:boolean;voiceMode:boolean;onTalk:()=>void;onExpand:()=>void};
+type Props={response:string;transcript:string;listening:boolean;speaking:boolean;preparing:boolean;permissionReady:boolean;micNotice?:string;voiceMode:boolean;onTalk:()=>void;onExpand:()=>void};
 /** A display of the existing turn, never another recognizer or submit timer. */
-export default function HudHudConversationRibbon({response,transcript,listening,speaking,preparing,permissionReady,voiceMode,onTalk,onExpand}:Props){
+export default function HudHudConversationRibbon({response,transcript,listening,speaking,preparing,permissionReady,micNotice="",voiceMode,onTalk,onExpand}:Props){
  const [retained,setRetained]=useState("");
  const scroll=useRef<HTMLDivElement>(null),follow=useRef(true);
  const gesture=useRef<{x:number;y:number;top:number;overflow:boolean}|null>(null);
@@ -20,7 +20,8 @@ export default function HudHudConversationRibbon({response,transcript,listening,
  const role=hudHudConversationRole({transcript:userText,preparing,listening,response});
  const text=role==="user"?userText:role==="thinking"?"Thinking…":role==="listening"?"I’m listening.":role==="answer"?response:permissionReady?"Tap to talk, or type below.":"Type below, or enable your microphone.";
  const lines=role==="user"?hudHudConversationLines(text):[];
- useLayoutEffect(()=>{if(follow.current&&scroll.current)scroll.current.scrollTop=role==="user"?scroll.current.scrollHeight:0},[text,voiceMode,role]);
+ useLayoutEffect(()=>{if(follow.current&&scroll.current)scroll.current.scrollTop=role==="user"&&!micNotice?scroll.current.scrollHeight:0},[text,voiceMode,role,micNotice]);
+ useLayoutEffect(()=>{if(micNotice&&scroll.current)scroll.current.scrollTop=0},[micNotice]);
  useEffect(()=>{if(!userText)follow.current=true},[userText]);
  const start=(event:TouchEvent<HTMLElement>)=>{
   const t=event.touches[0],el=scroll.current;
@@ -43,6 +44,7 @@ export default function HudHudConversationRibbon({response,transcript,listening,
   <div className="hhConversationText" ref={scroll} role="region" aria-label={role==="user"?"Your live transcript":"HudHud current response"}
    tabIndex={0} onScroll={event=>{const el=event.currentTarget;follow.current=el.scrollHeight-el.scrollTop-el.clientHeight<12}}
    onClick={event=>{event.stopPropagation();if(Date.now()>=ignoreClickUntil.current)onTalk()}}>
+   <div className="hhConversationMicNotice" role="status" aria-live="polite" aria-atomic="true" onClick={event=>{if(micNotice)event.stopPropagation()}}>{micNotice}</div>
    {role==="user"?<p aria-label={text} dir="auto">{lines.map((line,index)=><span key={index} className="hhConversationUserLine" style={{animationDelay:Math.min(index,7)*75+"ms"}} aria-hidden="true">{line}</span>)}</p>:
     <p dir="auto">{role==="thinking"&&<span className="hhConversationThinking" aria-hidden="true">🤔 </span>}{text}</p>}
   </div>
