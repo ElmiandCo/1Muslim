@@ -1,0 +1,24 @@
+/* One real background tap; two soft visual beats on the existing helix. */
+.smhCinematicBackdrop[data-heartbeat=true]>.smhFormHelix>path{animation:hhHelixHeartPulse 2400ms cubic-bezier(.2,.7,.22,1) both;transform-origin:center}
+.smhCinematicBackdrop[data-heartbeat=true]>.smhCinematicDepthOrb{animation:hhDepthHeartPulse 2400ms ease both}
+:is(.smhCinematicDay,.smhCinematicNight) .smhCinematicRipple{animation:hhQuietDoubleRipple 2400ms cubic-bezier(.16,.72,.24,1) forwards}
+@keyframes hhHelixHeartPulse{
+ 0%,100%{stroke-opacity:1;transform:none}
+ 11%{stroke-opacity:1;transform:scale(1.035,1.012)}
+ 32%{stroke-opacity:.12;transform:scale(1.06,1.018)}
+ 46%{stroke-opacity:.48;transform:none}
+ 57%{stroke-opacity:1;transform:scale(1.017,1.006)}
+ 76%{stroke-opacity:.28;transform:scale(1.035,1.01)}
+}
+@keyframes hhDepthHeartPulse{0%,100%{scale:1}12%{scale:1.14}31%{opacity:0;scale:.93}48%{opacity:.17;scale:1}58%{scale:1.07}76%{opacity:.04;scale:.97}}
+@keyframes hhQuietDoubleRipple{
+ 0%{opacity:0;transform:translate3d(-50%,-50%,0) scale(.45)}
+ 9%{opacity:.42}
+ 41%{opacity:0;transform:translate3d(-50%,-50%,0) scale(9)}
+ 47%{opacity:0;transform:translate3d(-50%,-50%,0) scale(.7)}
+ 57%{opacity:.2}
+ 100%{opacity:0;transform:translate3d(-50%,-50%,0) scale(6)}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhCinematicBackdrop[data-heartbeat=true]>.smhFormHelix>path,.smhCinematicBackdrop[data-heartbeat=true]>.smhCinematicDepthOrb,.smhCinematicBackdrop .smhCinematicRipple{animation:none!important}
+}

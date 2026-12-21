@@ -1,6 +1,6 @@
 "use client";
 
-import {useEffect,useRef,useState,type RefObject,type CSSProperties,type ReactNode,type PointerEvent as ReactPointerEvent,type TouchEvent as ReactTouchEvent,type KeyboardEvent as ReactKeyboardEvent} from "react";
+import {useEffect,useLayoutEffect,useRef,useState,type RefObject,type CSSProperties,type ReactNode,type PointerEvent as ReactPointerEvent,type TouchEvent as ReactTouchEvent,type KeyboardEvent as ReactKeyboardEvent} from "react";
 import {hudHudSpeechShelfNext,hudHudSpeechShelfHeight,type HudHudShelfMode} from "../lib/hudhud-speech-shelf.mjs";
 
 type Props={children:ReactNode;historyRef:RefObject<HTMLElement|null>;onReviewSwipe?:(direction:number)=>void};
@@ -41,6 +41,17 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe}:Pr
   });
   return()=>window.cancelAnimationFrame(frame);
  },[mode,historyRef]);
+ useLayoutEffect(()=>{
+  const host=sheet.current?.closest<HTMLElement>(".hhPanes");
+  if(host?.dataset.chatFull&&mode!=="full")host.dispatchEvent(new CustomEvent("hudhud:restore-chat-split",{detail:"half"}));
+ },[mode]);
+ const restoreSplit=(next:"half"|"full")=>{
+  const host=sheet.current?.closest(".hhPanes");
+  if(!host)return;
+  host.dispatchEvent(new CustomEvent("hudhud:restore-chat-split",{detail:next}));
+ };
+ // Full chat geometry is not a separate conversation. Leaving it must not
+ // unmount the visible composer (and its unsent text or selected local photo).
  const move=(deltaY:number)=>setMode(current=>hudHudSpeechShelfNext(current,deltaY));
  const pointerDown=(event:ReactPointerEvent<HTMLDivElement>)=>{
   if(event.pointerType==="mouse"&&event.button!==0)return;
@@ -65,7 +76,7 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe}:Pr
   grip.current=null;setDragHeight(null);
   const delta=event.clientY-current.startY;
   // A short tap on the tiny visible tab also reveals the drawer.
-  if(Math.abs(delta)<7)setMode(current.from==="hidden"?"half":current.from==="half"?"full":"hidden");
+  if(Math.abs(delta)<7)setMode(current.from==="hidden"?"half":current.from==="half"?"full":"half");
   else setMode(hudHudSpeechShelfNext(current.from,delta));
   try{event.currentTarget.releasePointerCapture(event.pointerId)}catch{}
   event.stopPropagation();
@@ -84,6 +95,7 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe}:Pr
   if(target instanceof Element&&target.closest(".shcSpeechShelfGrip"))return;
   if(!first||!point)return;
   const deltaY=point.clientY-first.y,deltaX=point.clientX-first.x;
+  if(target instanceof Element&&target.closest(".shcChatViewControls"))return;
   if(Math.abs(deltaX)>58&&Math.abs(deltaX)>Math.abs(deltaY)*1.35){
    onReviewSwipe?.(deltaX<0?1:-1);return;
   }
@@ -98,9 +110,9 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe}:Pr
   else if(event.key==="ArrowDown"){event.preventDefault();event.stopPropagation();move(70)}
   else if(event.key==="Enter"||event.key===" "){
    event.preventDefault();event.stopPropagation();
-   setMode(current=>current==="hidden"?"half":current==="half"?"full":"hidden");
+   setMode(current=>current==="hidden"?"half":current==="half"?"full":"half");
   }
-  else if(event.key==="Home"){event.preventDefault();event.stopPropagation();setMode("hidden")}
+  else if(event.key==="Home"){event.preventDefault();event.stopPropagation();setMode(current=>current==="full"?"half":"hidden")}
   else if(event.key==="End"){event.preventDefault();event.stopPropagation();setMode("full")}
  };
  return <section className="shcSpeechShelf" data-mode={mode} ref={sheet}
@@ -118,6 +130,10 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe}:Pr
     onLostPointerCapture={pointerCancel} onKeyDown={keyDown}>
     <span className="shcSpeechShelfGripLine" aria-hidden="true"/>
    </div>
+   {mode==="full"&&<div className="shcChatViewControls" role="group" aria-label="Conversation view controls" onClick={event=>event.stopPropagation()}>
+    <button type="button" aria-label="Restore equal visual and conversation panes" title="Restore visual pane" onClick={()=>restoreSplit("full")}>↓</button>
+    <button type="button" aria-label="Close expanded conversation view" title="Close expanded view" onClick={()=>restoreSplit("half")}>×</button>
+   </div>}
    {/* Do not merely clip the chat with CSS: remove its entire DOM while
         closed. Browser ASR and streaming React renders cannot expose it. */}
    {mode==="hidden"?null:children}
