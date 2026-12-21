@@ -906,3 +906,12 @@ html[data-one-chrome="night"]{--one-chrome-bg:#090c0b;color-scheme:dark}
 html{background-color:var(--one-chrome-bg,#fff)}
 body{background-color:var(--one-chrome-bg,#fff)}
 body::after{background:var(--one-chrome-bg,#fff)}
+
+/* Private utility pages are destination screens, not docked Home surfaces. */
+html[data-one-private-page=true] body{padding-bottom:0!important}
+html[data-one-private-page=true] :is(.oneGlobalNav,.oneGlobalNavPinnedEmblem,.hh-chat-orb,.hh-restore-tab,.hh-orb-observation,.hh-trail-layer,.hh-magnetic-signal,.hh-dismiss-target,.hh-dismiss-poof){display:none!important}
+.privateUtilityBack{display:grid;place-items:center;flex:0 0 44px;min-width:44px;height:44px;padding:0;border:0!important;border-radius:0;background:transparent!important;box-shadow:none!important;color:inherit!important;cursor:pointer}
+.privateUtilityBack:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.notificationsPage .nmBack{display:grid;place-items:center;min-width:44px;min-height:44px}
+.mmEditorialHeader:has(.privateUtilityBack){display:flex;align-items:center;gap:9px}
+.mmEditorialHeader:has(.privateUtilityBack)>div{flex:1;min-width:0}

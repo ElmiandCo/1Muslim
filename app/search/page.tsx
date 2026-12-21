@@ -104,7 +104,7 @@ export default function SearchHub() {
   useEffect(()=>{
     const params=new URLSearchParams(window.location.search);
     const mode=params.get("auth");
-    if(mode||params.has("q")||params.has("code"))suppressHomeIntro();
+    if(mode||params.has("q")||params.has("code")||params.get("profile")==="1")suppressHomeIntro();
     if(!GUEST_MAINTENANCE&&["signin","signup","shahada","recover"].includes(mode||""))setAuthMode(mode as SearchAuthMode);
     const next=params.get("next")||"/search";
     if(next.startsWith("/")&&!next.startsWith("//")&&!next.startsWith("/\\")&&!next.includes("://"))setAuthReturn(next);

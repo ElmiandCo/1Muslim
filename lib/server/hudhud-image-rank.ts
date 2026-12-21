@@ -1,3 +1,4 @@
+import {hudHudWeddingFlowerCaption} from "../../app/lib/hudhud-presentation-topic.ts";
 import {namedCompound,visualEvidence} from "../../app/lib/hudhud-open-visual-intent";
 import type {ImageSearchResult} from "./one-muslim-image-search";
 import {hudHudPublicPersonMention,hudHudPublicPersonCaptionMatches} from "../../app/lib/hudhud-live-followup";
@@ -37,6 +38,14 @@ function matchingTerm(term:string,haystack:string):boolean{
  return (synonyms[term]||[]).some(alias=>padded.includes(" "+alias+" "));
 }
 export function rankHudHudImageResults(items:ImageSearchResult[],query:string):ImageSearchResult[]{
+ // Preserve all requested wedding, floral and color constraints even when a source uses bridal/bouquet synonyms.
+ if(hudHudWeddingFlowerCaption("",query)!==null){
+  const seen=new Set<string>();
+  return items.filter(item=>{
+   if(stock.test(item.source)||hudHudWeddingFlowerCaption(item.title,query)!==true)return false;
+   const id=item.imageUrl.split("?")[0].toLowerCase();if(seen.has(id))return false;seen.add(id);return true;
+  }).slice(0,15);
+ }
  // Source-captioned group scenes only; no profiles or inference of faith.
  if(hudHudCommunityPhotoSubject(query)){
   const seen=new Set<string>();

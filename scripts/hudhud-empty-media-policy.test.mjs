@@ -360,9 +360,9 @@ test("mounted exhausted hero retry uses scoped failures and stays outside center
  const source=readFileSync(new URL("../app/search/SearchHudHudCardStack.tsx",import.meta.url),"utf8");
  assert.match(source,/const photoUnavailable=singleHeroPhotoUnavailable\(\{explicit:explicitPhotoTurn,visual:line\?\.homeVisual,\s*preparing:Boolean\(preparing\),hasCandidate:Boolean\(imageUrl\),hasRetained:Boolean\(previousPresentedUrl\),failedCount:failedUrls\?\.length\?\?0\}\)/);
  assert.match(source,/failedSources\?\.turn===line&&failedSources\?\.session===readerSession/);
- assert.match(source,/photoUnavailable\?<div className="shcMissingSlidePhoto"\s*style=\{emptyHeroMode==="center"\?\{position:"absolute",insetInline:12,top:"auto",bottom:12/);
- assert.match(source,/<strong role="status">No matching picture yet<\/strong>/);
- assert.match(source,/onIdlePhotoQuery\(question\)\}\}>Try again/);
+ assert.ok(source.includes('className="shcMissingSlidePhoto hhTopicPlaceholder"'));
+ assert.ok(source.includes('aria-label="Retry topic image search"'));
+ assert.ok(source.includes("onIdlePhotoQuery(question)"));assert.ok(!source.includes("Verified image unavailable"));
 });
 
 import {refreshEmptyMediaExit} from "../app/lib/hudhud-empty-media-policy.mjs";

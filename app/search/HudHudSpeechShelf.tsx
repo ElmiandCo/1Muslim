@@ -3,7 +3,7 @@
 import {useEffect,useLayoutEffect,useRef,useState,type RefObject,type CSSProperties,type ReactNode,type PointerEvent as ReactPointerEvent,type TouchEvent as ReactTouchEvent,type KeyboardEvent as ReactKeyboardEvent} from "react";
 import {hudHudSpeechShelfNext,hudHudSpeechShelfHeight,type HudHudShelfMode} from "../lib/hudhud-speech-shelf.mjs";
 
-type Props={children:ReactNode;historyRef:RefObject<HTMLElement|null>;onReviewSwipe?:(direction:number)=>void};
+type Props={children:ReactNode;historyRef:RefObject<HTMLElement|null>;onReviewSwipe?:(direction:number)=>void;onExplanationExpand?:(desired?:boolean)=>void;explanationExpanded?:boolean};
 type Grip={id:number;startY:number;startHeight:number;parentHeight:number;from:HudHudShelfMode};
 type Touch={x:number;y:number;scrollTop:number;from:HudHudShelfMode};
 
@@ -11,11 +11,12 @@ type Touch={x:number;y:number;scrollTop:number;from:HudHudShelfMode};
  * It moves only inside the Command Center speech viewport. The photo,
  * prices, mic, composer, and the Command Center itself never shift.
  */
-export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe}:Props){
+export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe,onExplanationExpand,explanationExpanded=false}:Props){
  // Never reveal live speech or chat on landing. Only a deliberate gesture opens it.
  const [mode,setMode]=useState<HudHudShelfMode>("hidden");
  const [dragHeight,setDragHeight]=useState<number|null>(null);
  const [expanded,setExpanded]=useState(false);
+ const explanationGrip=Boolean(onExplanationExpand&&mode==="hidden");
  const previousMode=useRef<HudHudShelfMode>("hidden");
  const sheet=useRef<HTMLElement>(null);
  useEffect(()=>{
@@ -83,7 +84,8 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe}:Pr
   const current=grip.current;
   if(!current||event.pointerId!==current.id)return;
   event.stopPropagation();
-  setDragHeight(hudHudSpeechShelfHeight(current.startHeight,event.clientY-current.startY,current.parentHeight));
+  if(explanationGrip){setDragHeight(Math.max(44,Math.min(64,44-(event.clientY-current.startY)*.16)));return}
+  setDragHeight(Math.max(44,hudHudSpeechShelfHeight(current.startHeight,event.clientY-current.startY,current.parentHeight)));
  };
  const pointerUp=(event:ReactPointerEvent<HTMLDivElement>)=>{
   const current=grip.current;
@@ -91,7 +93,8 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe}:Pr
   grip.current=null;setDragHeight(null);
   const delta=event.clientY-current.startY;
   // A short tap on the tiny visible tab also reveals the drawer.
-  if(Math.abs(delta)<7)setMode(current.from==="hidden"?"half":current.from==="half"?"full":"half");
+  if(explanationGrip){if(Math.abs(delta)<7)onExplanationExpand?.();else if(Math.abs(delta)>=32)onExplanationExpand?.(delta<0)}
+  else if(Math.abs(delta)<7)setMode(current.from==="hidden"?"half":current.from==="half"?"full":"half");
   else setMode(hudHudSpeechShelfNext(current.from,delta));
   try{event.currentTarget.releasePointerCapture(event.pointerId)}catch{}
   event.stopPropagation();
@@ -112,7 +115,7 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe}:Pr
   const deltaY=point.clientY-first.y,deltaX=point.clientX-first.x;
   if(target instanceof Element&&target.closest(".shcChatViewControls"))return;
   if(Math.abs(deltaX)>58&&Math.abs(deltaX)>Math.abs(deltaY)*1.35){
-   onReviewSwipe?.(deltaX<0?1:-1);return;
+   if(!onExplanationExpand)onReviewSwipe?.(deltaX<0?1:-1);return;
   }
   if(Math.abs(deltaY)<52||Math.abs(deltaY)<Math.abs(deltaX)*1.3)return;
   // If reviewing older messages, a downward swipe scrolls history first.
@@ -121,6 +124,7 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe}:Pr
   move(deltaY);
  };
  const keyDown=(event:ReactKeyboardEvent<HTMLDivElement>)=>{
+  if(explanationGrip){if(["ArrowUp","ArrowDown","Enter"," ","Home","End"].includes(event.key)){event.preventDefault();event.stopPropagation();onExplanationExpand?.(event.key==="ArrowUp"||event.key==="End"?true:event.key==="ArrowDown"||event.key==="Home"?false:undefined)}return}
   if(event.key==="ArrowUp"){event.preventDefault();event.stopPropagation();move(-70)}
   else if(event.key==="ArrowDown"){event.preventDefault();event.stopPropagation();move(70)}
   else if(event.key==="Enter"||event.key===" "){
@@ -131,20 +135,20 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe}:Pr
   else if(event.key==="End"){event.preventDefault();event.stopPropagation();setMode("full")}
  };
  return <>
-  <div className="shcChatViewControls" role="group" aria-label="Conversation view controls" onClick={event=>event.stopPropagation()}>
+  <div className="shcChatViewControls" data-explanation-grip={explanationGrip} role="group" aria-label="Conversation view controls" onClick={event=>event.stopPropagation()}>
    <button type="button" className="shcChatSplitArrow" aria-label={expanded&&mode==="full"?"Restore equal visual and conversation panes":"Expand conversation pane"} aria-expanded={expanded&&mode==="full"} title={expanded&&mode==="full"?"Restore equal panes":"Expand conversation"} onClick={toggleConversation}>{expanded&&mode==="full"?"↓":"↑"}</button>
    {mode!=="hidden"&&<button type="button" aria-label="Close conversation and return to presentation" title="Return to presentation" onClick={()=>restoreSplit("hidden")}>×</button>}
   </div>
-  <section className="shcSpeechShelf" data-mode={mode} ref={sheet}
+  <section className="shcSpeechShelf" data-mode={mode} data-explanation-grip={explanationGrip} ref={sheet}
    data-dragging={dragHeight!==null?"true":"false"}
    style={dragHeight!==null?({"--shc-shelf-drag-height":dragHeight+"px"} as CSSProperties):undefined}
    role="region" aria-label="Earlier speech history. Swipe up to expand or down to hide."
    onTouchStart={touchStart} onTouchEnd={touchEnd} onTouchCancel={()=>{touch.current=null}}>
    <div className="shcSpeechShelfGrip" role="slider" tabIndex={0}
-    aria-label="Open or close message history and controls" aria-orientation="vertical"
-    aria-valuemin={0} aria-valuemax={2}
-    aria-valuenow={mode==="hidden"?0:mode==="half"?1:2}
-    aria-valuetext={mode==="hidden"?"Hidden":mode==="half"?"Half open":"Expanded"}
+    aria-label={explanationGrip?"Expand or collapse explanation":"Open or close message history and controls"} aria-orientation="vertical"
+    aria-valuemin={0} aria-valuemax={explanationGrip?1:2}
+    aria-valuenow={explanationGrip?Number(explanationExpanded):mode==="hidden"?0:mode==="half"?1:2}
+    aria-valuetext={explanationGrip?(explanationExpanded?"Expanded":"Collapsed"):mode==="hidden"?"Hidden":mode==="half"?"Half open":"Expanded"}
     onPointerDown={pointerDown} onPointerMove={pointerMove}
     onPointerUp={pointerUp} onPointerCancel={pointerCancel}
     onLostPointerCapture={pointerCancel} onKeyDown={keyDown}>

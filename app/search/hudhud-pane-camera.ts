@@ -100,6 +100,15 @@ export function mountPaneCamera(root:HTMLElement,reveal:(pane:Pane)=>void,onLowe
   root.dispatchEvent(new CustomEvent("hudhud:shelf",{detail:"full"}));
  }
 
+ function setExplanationExpanded(desired?:boolean){
+  cancelLowerTap();last=null;
+  const expanded=root.dataset.expandedPane==="bottom"||root.dataset.focusPane==="bottom";
+  const next=desired??!expanded;
+  if(next===expanded&&(!root.dataset.focusPane||root.dataset.focusPane==="bottom"))return;
+  delete root.dataset.chatFull;delete root.dataset.full;delete root.dataset.focusPane;
+  if(next)setUserSplit(25,"expanded");else clearUserSplit();
+  reveal("bottom");
+ }
  function openChat(){if(root.dataset.expandedPane==="bottom"){clearUserSplit();root.dataset.focusPane="bottom"}if(root.dataset.focusPane!=="bottom")return;root.dataset.chatFull="true";delete root.dataset.focusPane;root.dispatchEvent(new CustomEvent("hudhud:shelf",{detail:"full"}))}
  function reset(){clearUserSplit();root.dispatchEvent?.(new Event("hudhud:reset-framing"));setZoom("top",1);setZoom("bottom",1);selected="top";delete root.dataset.focusPane;delete root.dataset.full;delete root.dataset.chatFull}
  function chatToggle(){if(root.dataset.chatFull)exitChat();else openChat()}
@@ -214,7 +223,7 @@ export function mountPaneCamera(root:HTMLElement,reveal:(pane:Pane)=>void,onLowe
  const events=["touchstart","touchmove","touchend","touchcancel"] as const;
  for(const name of events)root.addEventListener(name,touch,{capture:true,passive:false});
  root.addEventListener("click",click,true);root.addEventListener("hudhud:reset-split",clearUserSplit);root.addEventListener("hudhud:restore-chat-split",restoreChatEvent);root.addEventListener("hudhud:toggle-conversation-pane",toggleConversationPane);window.addEventListener("keydown",key);
- return {command,reset,expand,expandMedia:toggleUserSplit,setZoom,chatToggle,cancelLowerTap,dispose(){
+ return {command,reset,expand,expandMedia:toggleUserSplit,setExplanationExpanded,setZoom,chatToggle,cancelLowerTap,dispose(){
   cancelLowerTap();
   wide.removeEventListener?.("change",measure);observer.disconnect();window.removeEventListener("keydown",key);root.removeEventListener("click",click,true);root.removeEventListener("hudhud:reset-split",clearUserSplit);root.removeEventListener("hudhud:restore-chat-split",restoreChatEvent);root.removeEventListener("hudhud:toggle-conversation-pane",toggleConversationPane);
   for(const name of events)root.removeEventListener(name,touch,true);

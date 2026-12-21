@@ -168,6 +168,7 @@ export default function GlobalNavigation(){
  useEffect(()=>()=>{if(railFrame.current)cancelAnimationFrame(railFrame.current)},[]);
  // DeepWatch and every Qur’an experience are immersive screens with their own controls.
  // Keep the global bottom dock off both destinations (including reader/studio aliases).
+ if(/^\/(?:messages|notifications)(?:\/|$)/.test(pathname||""))return null;
  if(pathname?.startsWith("/deepwatch")||pathname?.startsWith("/quran")||pathname?.startsWith("/elm-tent/quran"))return null;
  // Stories owns its studio navigation, including its subroutes.
  if(pathname==="/stories"||pathname?.startsWith("/stories/"))return null;

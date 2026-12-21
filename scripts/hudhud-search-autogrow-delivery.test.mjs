@@ -34,7 +34,7 @@ test("real member Search textarea wraps with focus and form submission preserved
  // The draft stays in exactly one editable textarea; never mirror interim speech.
  const card=get("app/search/HudHudCardComposer.tsx");
  assert.match(home,/value=\{composerOpen\?"":manualDraft\}/);
- assert.match(home,/onFocus=\{\(\)=>\{setProfileSlideOpen\(false\);setFocused\(true\);setComposerOpen\(true\)\}\} readOnly/);
+ assert.match(home,/onFocus=\{\(\)=>\{setProfileSlideOpen\(false\);setFocused\(true\);clearHomeProfileMarker\(\);setComposerOpen\(true\)\}\} readOnly/);
  assert.match(home,/inlineComposer=\{\{active:composerOpen,draft:manualDraft,speechText:liveTranscript,listening,/);
  assert.match(home,/onChange:next=>\{setManualDraft\(next\);setSearch\(next\)\}/);
  assert.match(home,/onSend:\(\)=>\{const message=manualDraft\.trim\(\);if\(message\)\{setComposerOpen\(false\);triggerSubmitPulse\(\);runQuestion\(message,"search"\)\}\}/);

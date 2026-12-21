@@ -1,3 +1,4 @@
+import {hudHudWeddingFlowerTopics} from "./hudhud-presentation-topic.ts";
 import {hudHudPublicPersonMention} from "./hudhud-live-followup";
 import {hudHudVerifiedPlaceSubject,HIRA_VISUAL_SUBJECT} from "./hudhud-visual-places";
 import {hudHudNamedSceneSubject,hudHudNamedSceneTopics,hudHudPublicMediaSubject} from "./hudhud-scene-topics";
@@ -31,6 +32,7 @@ const GENERIC=/\b(artificial intelligence|machine learning|smartphones?|computer
 export function hudHudImageSubject(question:string,answer=""):string|null{
  const q=question.trim().slice(0,320);
  if(!q||PRIVATE.test(q)||BLOCKED.test(q)||/\b\d{6,}\b|@/.test(q))return null;
+ const floral=hudHudWeddingFlowerTopics(q);if(floral.length)return floral[0];
  const science=hudHudCellScienceQuery(q);
  if(science)return science;
  // A public person's full name is the EXACT image subject, even if the
@@ -166,6 +168,7 @@ export function hudHudImageSubject(question:string,answer=""):string|null{
  * Never sends the spoken answer; extracts at most two named public places.
  */
 export function hudHudImageTopics(question:string,answer:string):string[]{
+ const floral=hudHudWeddingFlowerTopics(question);if(floral.length)return floral;
  // Source search for a franchise AND each actually narrated numbered film.
  // No hand-curated film catalog or unverified invented plot stills.
  const screenTitles=hudHudScreenPosterTopics(question,answer);
