@@ -457,3 +457,28 @@ test("Managed Payments checkout omits unsupported overrides and preserves quote 
  assert.match(route,/s\.checkout\.sessions\.expire\(session\.id\)/);
  assert.ok(route.indexOf('const {error}=await db.from("membership_orders").insert(')<route.lastIndexOf('return NextResponse.json({url:session.url,amountCents:expected'));
 });
+
+test("HudHud welcomes only a confirmed member with the correct purchased benefits",async()=>{
+ const {membershipWelcome}=await import("../app/membership/complete/membership-welcome.mjs");
+ for(const status of ["checking","pending","signin","expired","error"])assert.equal(membershipWelcome("security",status),null);
+ const lifetime=membershipWelcome("security","paid");
+ assert.match(lifetime,/Lifetime Security Access is now active/);
+ assert.match(lifetime,/no recurring payment for Security Access/);
+ assert.match(lifetime,/total allowance of 150 HudHud responses, including your previous usage/);
+ assert.doesNotMatch(lifetime,/unlimited/i);
+ assert.match(membershipWelcome("unlocked","paid"),/while your subscription stays active/);
+ assert.match(membershipWelcome("pro","paid"),/annual HudHud Pro/);
+ assert.match(membershipWelcome("sponsor","paid",3),/3 lifetime Security Access places/);
+ assert.equal(membershipWelcome("sponsor","paid",0),null);
+ assert.equal(membershipWelcome("unknown","paid"),null);
+ const ui=read("app/membership/complete/MembershipCompleteClient.tsx"),voice=read("app/membership/complete/MembershipWelcome.tsx");
+ assert.ok(ui.includes('response.ok&&payload.status==="paid"'));
+ assert.ok(ui.includes("{speech&&<MembershipWelcome"));
+ assert.ok(voice.includes("hudHudSpeakerOptedIn()"));
+ assert.ok(voice.includes("if(manual)voice.prime()"));
+ assert.ok(voice.includes("allowNativeFallback:false"));
+ assert.ok(voice.includes("onOutput:"));
+ assert.ok(voice.includes("player.current?.dispose()"));
+ assert.ok(voice.includes('window.addEventListener("pagehide",stop)'));
+ assert.doesNotMatch(voice,/getUserMedia|MediaRecorder|SpeechRecognition|api\/membership\/checkout|stripe\.|setHudHudVoiceEnabled/);
+});
