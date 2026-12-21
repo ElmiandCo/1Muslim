@@ -7,6 +7,8 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'app/lib/hudhud-shahada-quick-guidance.ts'
+      - 'app/lib/shahada-return.ts'
+      - 'app/search/page.tsx'
       - 'app/components/HudHudShahadaV2.tsx'
       - 'app/components/hudhud-shahada-v2.css'
       - 'scripts/hudhud-shahada-questions.test.mjs'

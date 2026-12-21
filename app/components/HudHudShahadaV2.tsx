@@ -6,6 +6,7 @@ import HudHudShahadaGuide from "./HudHudShahadaGuide";
 import {HUDHUD_SHAHADA_QUESTION_LIMIT,hudHudShahadaQuickAnswer} from "../lib/hudhud-shahada-quick-guidance";
 import {hasShahada,SHAHADA_ARABIC,SHAHADA_ENGLISH,type ShahadaLanguage} from "../lib/shahada-recognition";
 import {createShahadaCaptureAttempts} from "../lib/shahada-capture-attempts";
+import {safeShahadaReturn as safeDestination} from "../lib/shahada-return";
 import "./hudhud-shahada-v2.css";
 
 type WebRecognition={
@@ -17,9 +18,6 @@ type WebRecognition={
 };
 type Status="checking"|"ready"|"permission"|"listening"|"recognized"|"saving"|"help"|"unavailable"|"complete";
 type Props={embedded?:boolean;returnTo?:string;onComplete?:()=>void;onExit?:()=>void};
-function safeDestination(value:string){
- return value.startsWith("/")&&!value.startsWith("//")&&!value.startsWith("/\\")&&!value.includes("://")&&!value.startsWith("/auth")?value:"/search";
-}
 export default function HudHudShahadaV2({embedded=false,returnTo="/search",onComplete,onExit}:Props){
  const router=useRouter();
  const [state,setState]=useState<Status>("checking");

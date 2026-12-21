@@ -104,3 +104,23 @@ test("recording disclosure precedes Start and the guide separates speech recogni
  assert.doesNotMatch(guide,/state==="recognized"\|\|state==="complete"/);
  assert.match(guide,/state==="saving"\?<span>Saving your Shahada step…<\/span>/);
 });
+
+
+import {safeShahadaReturn} from "../app/lib/shahada-return.ts";
+test("post-Shahada return is local, canonical and cannot reopen admission",()=>{
+ for(const path of ["/profile","/search?q=hello%20world","/hudhud?q=Qur%27an","/messenger#inbox","/stories/abc","/search?profile=1"]){
+  assert.equal(safeShahadaReturn(path),path);
+ }
+ for(const path of [null,undefined,"","https://evil.example","//evil.example","/\\evil.example","/\t/evil.example","/%2f/evil.example","/%5c/evil.example","/%252f/evil.example","/%00/evil.example","/a/../auth","/%2e%2e/auth","/auth","/auth/callback","/%61uth","/onboarding","/ONBOARDING/","/api/anything","/_next/data","/search?auth=shahada","/search?%61uth=signin","/?code=abc","/search?next=%2Fsearch","/search?shahada=1","/%zz"]){
+  assert.equal(safeShahadaReturn(path),"/search",String(path));
+ }
+});
+test("embedded Home and standalone admission use the same guarded return",()=>{
+ const home=readFileSync(new URL("../app/search/page.tsx",import.meta.url),"utf8");
+ const recorder=readFileSync(new URL("../app/components/HudHudShahadaV2.tsx",import.meta.url),"utf8");
+ assert.match(home,/setAuthReturn\(safeShahadaReturn\(next\)\)/);
+ assert.match(home,/const next=safeShahadaReturn\(authReturn\)/);
+ assert.match(home,/<HudHudShahadaV2 embedded returnTo=/);
+ assert.match(recorder,/safeShahadaReturn as safeDestination/);
+ assert.match(recorder,/router\.replace\(safeDestination\(next\)\)/);
+});
