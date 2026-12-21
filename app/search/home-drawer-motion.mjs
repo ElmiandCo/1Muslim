@@ -6,3 +6,8 @@ export function syncHomeDrawerMotion(previous, open) {
     : previous.side;
   return { open, side, hasOpened: previous.hasOpened || open };
 }
+
+/** A mount guard only; server-side auth/RLS is still authoritative. */
+export function drawerPrivateScope(open, guest, ownerId) {
+  return open && !guest && typeof ownerId === "string" && ownerId.trim() ? ownerId : null;
+}

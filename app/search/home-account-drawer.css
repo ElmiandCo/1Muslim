@@ -1,13 +1,14 @@
-/* Partial smoked-glass overlay; Home stays mounted and only compositing moves.
-   Leave the header clear so the same toggle can close the panel. */
-.smhPage[data-home-drawer-open],.smhDrawerHost{--smh-account-width:min(58vw,340px);--smh-drawer-drift:clamp(10px,3vw,28px);--smh-drawer-top:calc(env(safe-area-inset-top,0px) + 70px)}
-.smhPage[data-home-drawer-open]{transition:translate 320ms cubic-bezier(.2,.8,.2,1),scale 320ms cubic-bezier(.2,.8,.2,1);translate:0 0;scale:1;transform-origin:center top}
-.smhPage[data-home-drawer-open="false"]{translate:none;scale:none}
-.smhPage[data-home-drawer-open="true"]{scale:.96}
-body:has(.smhDrawerHost[data-open="true"][data-side="left"]) .smhPage[data-home-drawer-open="true"]{translate:var(--smh-drawer-drift) 0}
-body:has(.smhDrawerHost[data-open="true"][data-side="right"]) .smhPage[data-home-drawer-open="true"]{translate:calc(-1 * var(--smh-drawer-drift)) 0}
-body:has(.smhPage[data-home-drawer-open="true"]){overflow-x:hidden}
-.smhDrawerHost{position:fixed;inset:0;z-index:2147482000;pointer-events:none;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--drawer-bg:rgba(255,255,255,.66);--drawer-ink:#203137;--drawer-muted:#445b62;--drawer-line:rgba(66,90,98,.18);--drawer-soft:rgba(255,255,255,.48);--drawer-entry-x:-108%;--drawer-shadow:8px 9px 32px rgba(19,35,46,.19)}
+/* Partial smoked-glass overlay. Only explicitly reviewed in-flow visual
+   surfaces move; never transform the Home root or a fullscreen/modal ancestor.
+   The header and existing presenter remain mounted in their original positions. */
+.smhDrawerHost{--smh-account-width:min(58vw,340px);--smh-drawer-top:calc(env(safe-area-inset-top,0px) + 70px)}
+.smhPage [data-home-drawer-motion-surface="true"]{--smh-drawer-drift:clamp(8px,1.5vw,20px);transition:translate 320ms cubic-bezier(.2,.8,.2,1),scale 320ms cubic-bezier(.2,.8,.2,1);translate:none;scale:none;transform-origin:center top}
+body:not(:has(.hhPanes[data-full],.smhDialogBackdrop,.smhAudioIntroOverlay)):has(.smhDrawerHost[data-open="true"][data-side="left"]) .smhPage [data-home-drawer-motion-surface="true"]{translate:var(--smh-drawer-drift) 0;scale:.96}
+body:not(:has(.hhPanes[data-full],.smhDialogBackdrop,.smhAudioIntroOverlay)):has(.smhDrawerHost[data-open="true"][data-side="right"]) .smhPage [data-home-drawer-motion-surface="true"]{translate:calc(-1 * var(--smh-drawer-drift)) 0;scale:.96}
+body:has(.hhPanes[data-full],.smhDialogBackdrop,.smhAudioIntroOverlay) .smhPage [data-home-drawer-motion-surface="true"]{translate:none!important;scale:none!important;transition:none!important}
+body:has(.hhPanes[data-full],.smhDialogBackdrop,.smhAudioIntroOverlay) .smhDrawerHost{visibility:hidden!important;pointer-events:none!important}
+body:has(.hhPanes[data-full],.smhDialogBackdrop,.smhAudioIntroOverlay) .smhDrawerHost :is(.smhDrawer,.smhDrawerDismiss){visibility:hidden!important;pointer-events:none!important}
+.smhDrawerHost{position:fixed;inset:0;z-index:2147482000;pointer-events:none;overflow:clip;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--drawer-bg:rgba(255,255,255,.66);--drawer-ink:#203137;--drawer-muted:#445b62;--drawer-line:rgba(66,90,98,.18);--drawer-soft:rgba(255,255,255,.48);--drawer-entry-x:-108%;--drawer-shadow:8px 9px 32px rgba(19,35,46,.19)}
 .smhDrawerHost[data-night="true"]{--drawer-bg:rgba(18,27,39,.72);--drawer-ink:#eef3f6;--drawer-muted:#d0dbe2;--drawer-line:rgba(206,222,231,.19);--drawer-soft:rgba(41,53,68,.5);--drawer-shadow:8px 9px 32px rgba(0,0,0,.36)}
 .smhDrawerHost[data-side="right"]{--drawer-entry-x:108%;--drawer-shadow:-8px 9px 32px rgba(19,35,46,.19)}
 .smhDrawerHost[data-night="true"][data-side="right"]{--drawer-shadow:-8px 9px 32px rgba(0,0,0,.36)}
@@ -50,4 +51,4 @@ body:has(.smhPage[data-home-drawer-open="true"]){overflow-x:hidden}
  .smhPage[data-home-drawer-open] .smhHeader .smhOrb,.smhPage[data-home-drawer-open] .smhHeaderSpeaker{width:29px;height:34px;min-height:34px;flex-basis:29px}
  .smhPage[data-home-drawer-open] .smhLogo{font-size:19px}
 }
-@media(prefers-reduced-motion:reduce){.smhDrawer,.smhPage[data-home-drawer-open]{transition:none!important;animation:none!important}.smhPage[data-home-drawer-open="true"]{translate:none!important;scale:none!important}}
+@media(prefers-reduced-motion:reduce){.smhDrawer,.smhPage [data-home-drawer-motion-surface="true"]{transition:none!important;animation:none!important}.smhPage [data-home-drawer-motion-surface="true"]{translate:none!important;scale:none!important}}

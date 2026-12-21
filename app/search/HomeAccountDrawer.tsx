@@ -2,43 +2,100 @@
 import {useEffect,useRef,useState,type ReactNode,type RefObject} from "react";
 import {createPortal} from "react-dom";
 import SocialConnectionsWidget from "../components/SocialConnectionsWidget";
-import {syncHomeDrawerMotion,type HomeDrawerMotion} from "./home-drawer-motion.mjs";
-type Props={open:boolean;night:boolean;avatarUrl:string;name:string;opener:RefObject<HTMLButtonElement|null>;onClose:()=>void;onProfile:()=>void;children?:ReactNode};
+import {syncHomeDrawerMotion,drawerPrivateScope,type HomeDrawerMotion} from "./home-drawer-motion.mjs";
+type Props={open:boolean;night:boolean;avatarUrl:string;name:string;opener:RefObject<HTMLButtonElement|null>;onClose:()=>void;onProfile:()=>void;children?:ReactNode;guest?:boolean;privateOwnerId?:string|null;privateContent?:ReactNode};
+
+const homeDrawerBlockingSurface=".hhPanes[data-full],.smhDialogBackdrop,.smhAudioIntroOverlay";
+function homeDrawerIsBlocked(){
+ return Boolean(document.fullscreenElement||document.querySelector(homeDrawerBlockingSurface));
+}
 
 /** Compact abstract side-panel glyph; current Home header owner mounts beside the theme control. */
 export function HomeDrawerToggleIcon(){
  return <svg className="smhDrawerToggleGlyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8.5 4.5 4.8 8.2a5.4 5.4 0 0 0 0 7.6l3.7 3.7M15.5 4.5l3.7 3.7a5.4 5.4 0 0 1 0 7.6l-3.7 3.7M10 9.5l4 2.5-4 2.5"/></svg>;
 }
 
+type HeaderEntryProps={
+ night:boolean;
+ account:{id:string;name:string;avatarUrl:string}|null;
+ onSignIn:()=>void;
+ onOpenProfile:()=>void;
+ /** Only actual authorized Drive/ReCents content from the existing content owner. */
+ privateContent?:ReactNode;
+ blocked?:boolean;
+};
+/** Single existing-drawer entry for either Home header. Account changes reset
+ * the drawer session, and the guest path never mounts private content.
+ * Place beside HudHudHomeTheme without changing any presenter state. */
+export function HomeDrawerHeaderEntry(props:HeaderEntryProps){
+ return <HomeDrawerHeaderSession key={props.account?.id?"member:"+props.account.id:"guest"} {...props}/>;
+}
+function HomeDrawerHeaderSession({night,account,onSignIn,onOpenProfile,privateContent,blocked=false}:HeaderEntryProps){
+ const [open,setOpen]=useState(false);
+ const opener=useRef<HTMLButtonElement>(null);
+ const visible=open&&!blocked;
+ useEffect(()=>{if(blocked)setOpen(false)},[blocked]);
+ const toggle=()=>{if(open){setOpen(false);return}if(!blocked&&!homeDrawerIsBlocked())setOpen(true)};
+ return <>
+  <button type="button" ref={opener} className="smhOrb hhHomeTheme smhHomeDrawerToggle" aria-label={visible?"Close Home drawer":"Open Home drawer"} title={visible?"Close menu":"Open menu"} aria-expanded={visible} aria-controls="smhAccountDrawer" disabled={blocked} onClick={toggle}><HomeDrawerToggleIcon/></button>
+  <HomeAccountDrawer open={visible} night={night} avatarUrl={account?.avatarUrl||""} name={account?.name||"Guest"} guest={!account} privateOwnerId={account?.id||null}
+   opener={opener} onClose={()=>setOpen(false)} onProfile={()=>{setOpen(false);if(account)onOpenProfile();else onSignIn()}}
+   privateContent={privateContent}/>
+ </>;
+}
+
 /** A navigation surface, not a second HudHud session. It never touches the
  * presenter, recognition, playback, volume state or search lifecycle. */
-export default function HomeAccountDrawer({open,night,avatarUrl,name,opener,onClose,onProfile,children}:Props){
+export default function HomeAccountDrawer({open,night,avatarUrl,name,opener,onClose,onProfile,children,guest=false,privateOwnerId=null,privateContent}:Props){
  const [motion,setMotion]=useState<HomeDrawerMotion>(()=>({open,side:"left",hasOpened:open}));
  // Adjust on a prop transition before commit, not after an entrance frame.
  // Opening alternates the edge; closing preserves the edge. Home is never remounted.
- if(motion.open!==open)setMotion(syncHomeDrawerMotion(motion,open));
  const [mounted,setMounted]=useState(false);
  const [plugins,setPlugins]=useState(false);
+ if(motion.open!==open){
+  setMotion(syncHomeDrawerMotion(motion,open));
+  if(!open)setPlugins(false);
+ }
+ // UI mount gating only. Every content endpoint must still authorize the owner.
+ const privateScope=drawerPrivateScope(open,guest,privateOwnerId);
  const closeButton=useRef<HTMLButtonElement>(null);
  const drawer=useRef<HTMLElement>(null);
  const closeRef=useRef(onClose);closeRef.current=onClose;
  useEffect(()=>{setMounted(true)},[]);
  useEffect(()=>{
   if(!open)return;
-  const frame=requestAnimationFrame(()=>closeButton.current?.focus({preventScroll:true}));
+  let closingForSurface=false;
+  const closeForBlockingSurface=()=>{
+   if(!closingForSurface&&homeDrawerIsBlocked()){closingForSurface=true;closeRef.current()}
+  };
+  closeForBlockingSurface();
+  const frame=requestAnimationFrame(()=>{if(!closingForSurface)closeButton.current?.focus({preventScroll:true})});
   const keyboard=(event:KeyboardEvent)=>{
+   if(homeDrawerIsBlocked()){closeForBlockingSurface();return}
    if(document.querySelector("dialog[open],.gscSheet[aria-modal=true]"))return;
    if(event.key==="Escape"){event.preventDefault();closeRef.current();return}
    if(event.key!=="Tab")return;
    const nodes=Array.from(drawer.current?.querySelectorAll<HTMLElement>("button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex=\"0\"]")||[]).filter(node=>node.getClientRects().length>0);
-   if(opener.current?.getClientRects().length)nodes.unshift(opener.current);
-   const first=nodes[0],last=nodes[nodes.length-1];
-   if(!first||!last)return;
-   if(event.shiftKey&&(document.activeElement===first||!drawer.current?.contains(document.activeElement))){event.preventDefault();last.focus()}
-   else if(!event.shiftKey&&(document.activeElement===last||!drawer.current?.contains(document.activeElement))){event.preventDefault();first.focus()}
+   if(opener.current?.getClientRects().length&&!opener.current.disabled)nodes.unshift(opener.current);
+   if(!nodes.length)return;
+   const current=nodes.findIndex(node=>node===document.activeElement);
+   const next=current<0?(event.shiftKey?nodes.length-1:0):(current+(event.shiftKey?-1:1)+nodes.length)%nodes.length;
+   event.preventDefault();nodes[next]?.focus({preventScroll:true});
   };
+  // Only observe potential fullscreen/modal additions and attributes while open.
+  // Ignore text-node/transcript churn, never move/reparent or pause the presenter.
+  const observer=new MutationObserver(records=>{
+   if(records.some(record=>record.type==="attributes"||Array.from(record.addedNodes).some(node=>node instanceof Element&&(node.matches(homeDrawerBlockingSurface)||Boolean(node.querySelector(homeDrawerBlockingSurface))))))closeForBlockingSurface();
+  });
+  observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["data-full","open","aria-modal"]});
+  document.addEventListener("fullscreenchange",closeForBlockingSurface);
   window.addEventListener("keydown",keyboard);
-  return()=>{cancelAnimationFrame(frame);window.removeEventListener("keydown",keyboard);opener.current?.focus({preventScroll:true})};
+  return()=>{
+   cancelAnimationFrame(frame);observer.disconnect();
+   document.removeEventListener("fullscreenchange",closeForBlockingSurface);
+   window.removeEventListener("keydown",keyboard);
+   if(!closingForSurface&&!homeDrawerIsBlocked()&&opener.current?.isConnected)opener.current.focus({preventScroll:true});
+  };
  },[open,opener]);
  const settings=(section:string)=>{
   onClose();
@@ -48,19 +105,22 @@ export default function HomeAccountDrawer({open,night,avatarUrl,name,opener,onCl
  return createPortal(<div className="smhDrawerHost" data-open={open?"true":"false"} data-side={motion.side} data-night={night?"true":"false"}>
   <aside ref={drawer} id="smhAccountDrawer" className="smhDrawer" aria-label="Account and plugins" aria-hidden={!open} inert={!open}>
    <header className="smhDrawerHeader">
-    <button type="button" className="smhDrawerAvatar" onClick={onProfile} aria-label="Open your profile"><img src={avatarUrl} alt=""/><span><strong>{name}</strong><small>Your 1Muslim account</small></span></button>
+    <button type="button" className="smhDrawerAvatar" onClick={onProfile} aria-label={guest?"Sign in to 1Muslim":"Open your profile"}>{!guest&&avatarUrl&&<img src={avatarUrl} alt=""/>}<span><strong>{name}</strong><small>{guest?"Sign in for private files and activity":"Your 1Muslim account"}</small></span></button>
     <button type="button" ref={closeButton} className="smhDrawerClose" onClick={onClose} aria-label="Close account menu">×</button>
    </header>
-   <nav aria-label="Your HudHud account">
+   {privateScope&&<nav aria-label="Your HudHud account">
     <button type="button" className="smhDrawerRow" aria-expanded={plugins} aria-controls="smhDrawerPlugins" onClick={()=>setPlugins(value=>!value)}>
      <span className="smhDrawerIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M9 3v5m6-5v5M7 8h10v3a5 5 0 0 1-10 0V8Zm5 8v5"/></svg></span><span>Plugins<small>Connect your own apps</small></span><i aria-hidden="true">{plugins?"⌄":"›"}</i>
     </button>
-    {plugins&&<section id="smhDrawerPlugins" className="smhDrawerPluginPanel" aria-label="Plugin availability"><SocialConnectionsWidget/></section>}
+    {open&&plugins&&<section key={privateScope} id="smhDrawerPlugins" className="smhDrawerPluginPanel" aria-label="Plugin availability"><SocialConnectionsWidget/></section>}
     <button type="button" className="smhDrawerRow" onClick={()=>settings("live")}><span className="smhDrawerIcon" aria-hidden="true">◎</span><span>Connected accounts<small>Manage connections</small></span><i aria-hidden="true">›</i></button>
     <button type="button" className="smhDrawerRow" onClick={()=>settings("app")}><span className="smhDrawerIcon" aria-hidden="true">⌘</span><span>Permissions & privacy<small>Control your app preferences</small></span><i aria-hidden="true">›</i></button>
     <button type="button" className="smhDrawerRow" onClick={()=>settings("home")}><span className="smhDrawerIcon" aria-hidden="true">⚙</span><span>Account settings<small>Your profile and HudHud</small></span><i aria-hidden="true">›</i></button>
-   </nav>
-   <div className="smhDrawerAdmin">{children}</div>
+   </nav>}
+   {privateScope&&privateContent&&<section key={privateScope} className="smhDrawerPrivateContent" aria-label="Your private files and activity">{privateContent}</section>}
+   {/* Legacy non-private controls may stay mounted on this draft. The integrated
+       header entry never reparents live HudHud controls into this slot. */}
+   {!guest&&<div className="smhDrawerAdmin">{children}</div>}
    <footer>1Muslim.Live · HudHud</footer>
   </aside>
   {open&&<button type="button" className="smhDrawerDismiss" onClick={onClose} aria-label="Return to the ongoing presentation"/>}

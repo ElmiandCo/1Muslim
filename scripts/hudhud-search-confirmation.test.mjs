@@ -81,7 +81,14 @@ test("Home drawer shifts the mounted screen without a media lifecycle callback",
  assert.match(drawer,/syncHomeDrawerMotion\(motion,open\)/);
  assert.match(drawer,/HomeDrawerToggleIcon/);
  assert.match(css,/--smh-account-width:min\(58vw,340px\)/);
- assert.match(css,/scale:\.96/);
+ assert.match(css,/\[data-home-drawer-motion-surface="true"\][^{}]*\{[^{}]*scale:\.96/);
+ assert.doesNotMatch(css,/\.smhPage\[data-home-drawer-open(?:="true")?\]\s*\{[^}]*\b(?:scale|translate|transform)\s*:/);
+ assert.match(css,/body:not\(:has\(\.hhPanes\[data-full\],\.smhDialogBackdrop,\.smhAudioIntroOverlay\)\)/);
+ assert.match(drawer,/function HomeDrawerHeaderEntry/);
+ assert.match(drawer,/className="smhOrb hhHomeTheme smhHomeDrawerToggle"/);
+ assert.match(drawer,/key=\{props.account\?\.id\?"member:"\+props.account.id:"guest"\}/);
+ assert.match(drawer,/privateScope&&privateContent&&<section key=\{privateScope\}/);
+ assert.match(drawer,/observer.disconnect\(\)/);
  assert.match(css,/data-side="left"[\s\S]*?translate:var\(--smh-drawer-drift\) 0/);
  assert.match(css,/data-side="right"[\s\S]*?translate:calc\(-1 \* var\(--smh-drawer-drift\)\) 0/);
  assert.match(css,/backdrop-filter:blur\(12px\)/);
@@ -120,5 +127,13 @@ test("drawer alternates edges only when opened and closes on its current edge",a
   state=syncHomeDrawerMotion(state,open);
   assert.equal(state.open,open);assert.equal(state.side,side);
   assert.equal(syncHomeDrawerMotion(state,open),state);
+ }
+});
+
+
+test("drawer private content is fail-closed on close, guest or absent owner",async()=>{
+ const {drawerPrivateScope}=await import("../app/search/home-drawer-motion.mjs");
+ for(const [open,guest,ownerId,expected] of [[true,false,"member-a","member-a"],[true,false,"member-b","member-b"],[false,false,"member-a",null],[true,true,"member-a",null],[true,false,null,null],[true,false,"",null],[true,false,"  ",null]]){
+  assert.equal(drawerPrivateScope(open,guest,ownerId),expected);
  }
 });
