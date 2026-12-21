@@ -9,9 +9,9 @@ const EMOJI=["😊","❤️","😂","👍","✨","🤔","🤲","☝️","🌙","
 const LIMIT=900;
 const MAX_IMAGE=10*1024*1024;
 type Props={idle:boolean;available:boolean;searchKey:string;listening:boolean;onSend:(text:string)=>void;onHistory:()=>void;
- compact?:boolean;response?:string;transcript?:string;preparing?:boolean;speaking?:boolean;permissionReady?:boolean;onTalk?:()=>void;onExpand?:()=>void};
+ compact?:boolean;response?:string;transcript?:string;preparing?:boolean;speaking?:boolean;permissionReady?:boolean;micNotice?:string;onTalk?:()=>void;onExpand?:()=>void};
 
-export default function HudHudLightKeyboard({idle,available,searchKey,listening,onSend,onHistory,compact=false,response="",transcript="",preparing=false,speaking=false,permissionReady=true,onTalk,onExpand}:Props){
+export default function HudHudLightKeyboard({idle,available,searchKey,listening,onSend,onHistory,compact=false,response="",transcript="",preparing=false,speaking=false,permissionReady=true,micNotice="",onTalk,onExpand}:Props){
  const [draft,setDraft]=useState("");
  const [native,setNative]=useState(false);
  const [shift,setShift]=useState(false);
@@ -64,7 +64,7 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
  };
  return <>
   {available&&compact&&<HudHudConversationRibbon response={response} transcript={transcript} listening={listening} speaking={speaking} preparing={preparing}
-   permissionReady={permissionReady} voiceMode={voiceMode} onTalk={talk} onExpand={onExpand??onHistory}/>}
+   permissionReady={permissionReady} micNotice={micNotice} voiceMode={voiceMode} onTalk={talk} onExpand={onExpand??onHistory}/>}
   <div className="hhLightKeyboard" data-visible={visible?"true":"false"} data-compact={compact?"true":"false"}
    inert={!visible} aria-hidden={!visible} role="group" aria-label="HudHud quick keyboard"
    onPointerDown={keepFocus} onClick={event=>event.stopPropagation()}>
