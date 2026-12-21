@@ -4,6 +4,7 @@ begin;
 create table public.hudhud_presentation_jobs (
  id uuid primary key,
  owner_id uuid not null references auth.users(id),
+ created_at timestamptz not null default clock_timestamp(),
  snapshot_sha256 text not null check(snapshot_sha256 ~ '^[a-f0-9]{64}$'),
  format text not null check(format in ('landscape','story','square')),
  frames integer not null check(frames between 6 and 4320),
@@ -24,6 +25,7 @@ create table public.hudhud_presentation_jobs (
 );
 create unique index hudhud_presentation_one_active on public.hudhud_presentation_jobs(owner_id)
  where stage in ('queued','rendering','verifying');
+create index hudhud_presentation_owner_recent on public.hudhud_presentation_jobs(owner_id,created_at desc,id desc);
 create table public.hudhud_presentation_attempts (
  id uuid primary key, job_id uuid not null references public.hudhud_presentation_jobs(id)
 );
@@ -148,4 +150,13 @@ grant execute on function public.hudhud_presentation_job_json(public.hudhud_pres
  public.hudhud_presentation_create(uuid,uuid,text,text,integer),
  public.hudhud_presentation_read(uuid,uuid,boolean),
  public.hudhud_presentation_transition(uuid,uuid,bigint,text,uuid,text,text,jsonb) to service_role;
+create function public.hudhud_presentation_list_ids(p_owner uuid)
+returns jsonb language sql stable set search_path=pg_catalog as $
+ select coalesce(jsonb_agg(id order by active desc,created_at desc,id desc),'[]'::jsonb)
+ from (select id,created_at,stage in ('queued','rendering','verifying') as active
+ from public.hudhud_presentation_jobs where owner_id=p_owner
+ order by active desc,created_at desc,id desc limit 20) recent
+$;
+revoke all on function public.hudhud_presentation_list_ids(uuid) from public,anon,authenticated;
+grant execute on function public.hudhud_presentation_list_ids(uuid) to service_role;
 commit;

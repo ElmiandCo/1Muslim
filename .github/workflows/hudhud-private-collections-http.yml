@@ -12,6 +12,7 @@ on:
       - '.github/workflows/hudhud-private-collections-http.yml'
       - 'lib/server/hudhud-private-media-sign*'
       - 'app/api/drive/media/**'
+      - 'app/api/drive/presentations/**'
       - 'lib/server/hudhud-presentation-*.mjs'
       - 'lib/server/hudhud-narration-verification.mjs'
       - 'scripts/hudhud-presentation-*.test.mjs'

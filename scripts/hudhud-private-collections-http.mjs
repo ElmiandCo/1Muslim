@@ -10,7 +10,7 @@ import {hudHudPresentationStore} from '../lib/server/hudhud-presentation-store.m
 import {renderAndStageHudHudPresentation} from '../lib/server/hudhud-presentation-private-stage.mjs';
 import {runHudHudPresentationAttempt} from '../lib/server/hudhud-presentation-worker.mjs';
 import {hudHudPresentationTransport} from '../lib/server/hudhud-presentation-transport.mjs';
-import {readHudHudPresentationStatus,cancelHudHudPresentation} from '../lib/server/hudhud-presentation-status.mjs';
+import {readHudHudPresentationStatus,cancelHudHudPresentation,listHudHudPresentationStatuses} from '../lib/server/hudhud-presentation-status.mjs';
 import {issuePrivateMediaLink} from '../lib/server/hudhud-private-media-sign.mjs';
 const cfg=JSON.parse(readFileSync(process.argv[2],'utf8'));
 const api=cfg.API_URL;
@@ -210,6 +210,20 @@ assert.equal(await issue(anon,{id:workerReady.itemId}),null);
 assert.equal((await runHudHudPresentationAttempt(workerOptions)).kind,'unresolved','terminal job not rendered twice');
 assert.equal((await runHudHudPresentationAttempt({...workerOptions,store:otherStore,verifiedOwnerId:b.id})).kind,'unresolved','other owner cannot claim');
 console.log('PASS actual bounded worker claim, render, verify, atomic private publish, duplicate and cross-owner denial.');
+const activeQ={...q,id:randomUUID()};assert.equal((await store.create(activeQ)).stage,'queued');
+const otherQ={...q,id:randomUUID(),ownerId:b.id};assert.equal((await otherStore.create(otherQ)).stage,'queued');
+for(const token of [a.token,b.token,anon])denied(await rpc(token,'hudhud_presentation_list_ids',{p_owner:a.id}),'direct job list RPC');
+const listFor=token=>listHudHudPresentationStatuses({accessToken:token},{verifyUser:deps.verifyUser,
+ listJobIds:async owner=>pass(await rpc(service,'hudhud_presentation_list_ids',{p_owner:owner}),'trusted job list'),
+ readJob:async(owner,id)=>pass(await rpc(service,'hudhud_presentation_read',{p_owner:owner,p_job:id,p_active:false}),'trusted list status'),
+ findActiveItem:async(owner,id)=>{const rows=pass(await req(table+'?select=id,owner_id,media_type,object_path,byte_count,deleted_at&id=eq.'+id+'&owner_id=eq.'+owner+'&deleted_at=is.null',service),'trusted list item');return rows.length===1?rows[0]:null;}
+});
+const discovered=await listFor(a.token);assert.equal(discovered.kind,'list');assert.equal(discovered.jobs[0].id,activeQ.id);
+assert.equal(discovered.jobs.find(j=>j.id===workerQ.id).percent,100);assert.equal(discovered.jobs.find(j=>j.id===jobId).stage,'unavailable');
+assert.ok(!discovered.jobs.some(j=>j.id===otherQ.id));
+assert.deepEqual((await listFor(b.token)).jobs.map(j=>j.id),[otherQ.id]);assert.equal((await listFor(anon)).kind,'unauthorized');
+console.log('PASS owner-scoped discovery, active-first ordering, verified readiness, deleted media and direct RPC denial.');
+
 // JPEG is the third allowed type; exercise the same owner isolation with actual bytes.
 const jpeg=execFileSync(ffmpeg,['-v','error','-f','lavfi','-i','color=green:s=64x64','-frames:v','1','-threads','1','-c:v','mjpeg','-f','image2pipe','pipe:1']);
 const jpegId=randomUUID(),jpg={id:jpegId,owner_id:b.id,media_type:'image/jpeg',object_path:b.id+'/'+jpegId+'.jpg',byte_count:jpeg.length};

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readHudHudPresentationStatus,cancelHudHudPresentation,isHudHudPresentationSameOrigin} from '../lib/server/hudhud-presentation-status.mjs';
+import {readHudHudPresentationStatus,cancelHudHudPresentation,isHudHudPresentationSameOrigin,listHudHudPresentationStatuses} from '../lib/server/hudhud-presentation-status.mjs';
 const owner='00000000-0000-4000-8000-000000000001',other='00000000-0000-4000-8000-000000000002';
 const id='00000000-0000-4000-8000-000000000003',itemId='00000000-0000-4000-8000-000000000004',sha='a'.repeat(64);
 const row={id,ownerId:owner,stage:'ready',format:'story',revision:3,frames:24,itemId,attemptId:itemId,outputSha256:sha,artifact:{sha256:sha,mediaType:'video/mp4',width:720,height:1280,frames:24,bytes:200}};
@@ -64,4 +64,20 @@ test('completed publication wins race; repeated contention stays bounded and nev
  current={...row,stage:'rendering'};
  assert.equal((await invoke(async()=>{calls++;return {ok:false,reason:'stale-or-unauthorized'}})).kind,'conflict');assert.equal(calls,3);
  await assert.rejects(invoke(async()=>({ok:true,job:{...current,stage:'ready',revision:4}})));
+});
+
+test('job discovery authenticates once and returns only durable projected status',async()=>{
+ let auth=0,listed=0;
+ const d={...deps(),verifyUser:async token=>{auth++;return token==='owner'?{id:owner}:null},listJobIds:async o=>{listed++;assert.equal(o,owner);return [id]}};
+ assert.deepEqual(await listHudHudPresentationStatuses({accessToken:'owner'},d),{kind:'list',jobs:[{id,stage:'ready',format:'story',revision:3,percent:100,itemId}]});
+ assert.equal(auth,1);assert.equal(listed,1);
+ assert.deepEqual(await listHudHudPresentationStatuses({accessToken:'anon'},d),{kind:'unauthorized'});assert.equal(listed,1);
+ assert.deepEqual(await listHudHudPresentationStatuses({accessToken:'owner'},{...d,listJobIds:async()=>[]}),{kind:'list',jobs:[]});
+});
+test('discovery fails closed for invalid, excessive, duplicate or cross-owner results',async()=>{
+ const invoke=(ids,job=row)=>listHudHudPresentationStatuses({accessToken:'owner'},{...deps(job),listJobIds:async()=>ids});
+ for(const ids of [null,['bad'],[id,id],Array(21).fill(id)])await assert.rejects(invoke(ids));
+ await assert.rejects(invoke([id],{...row,ownerId:other}));
+ const deleted=await listHudHudPresentationStatuses({accessToken:'owner'},{...deps(row,null),listJobIds:async()=>[id]});
+ assert.equal(deleted.jobs[0].stage,'unavailable');assert.equal(deleted.jobs[0].percent,null);
 });
