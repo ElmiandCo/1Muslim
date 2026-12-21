@@ -33,3 +33,19 @@ test("independent camera, scene guards and reset leave external playback untouch
   assert.equal(a.style["--hh-zoom"],"1");assert.equal(b.style["--hh-zoom"],"1");c.dispose();
  }finally{delete globalThis.window;delete globalThis.matchMedia;delete globalThis.ResizeObserver}
 });
+
+
+import {HUDHUD_PAGE_RETURN_MS,hudHudPageTarget,hudHudPageProgress} from "../app/search/hudhud-page-motion.ts";
+test("explicit page camera directions are local, bounded and distinct from research questions",()=>{
+ for(const [input,action] of [["Go to the top","scroll-top"],["Scroll down","scroll-down"],["Zoom upwards","scroll-up"],["Scroll to the bottom of the page","scroll-bottom"]]){
+  assert.equal(paneCommand(input),action);assert.equal(fusionIntent(input),"camera");
+ }
+ for(const input of ["What is scrolling?","How do I scroll down?","Go to the top restaurants in Paris"])assert.equal(paneCommand(input),null);
+ assert.equal(HUDHUD_PAGE_RETURN_MS,2000);
+ assert.equal(hudHudPageTarget("scroll-top",700,500,1600),0);
+ assert.equal(hudHudPageTarget("scroll-bottom",700,500,1600),1600);
+ assert.equal(hudHudPageTarget("scroll-down",1400,500,1600),1600);
+ assert.equal(hudHudPageTarget("scroll-up",100,500,1600),0);
+ assert.equal(hudHudPageTarget("scroll-down",400,400,1600),700);
+ assert.equal(hudHudPageProgress(0),0);assert.equal(hudHudPageProgress(.5),.5);assert.equal(hudHudPageProgress(1),1);
+});

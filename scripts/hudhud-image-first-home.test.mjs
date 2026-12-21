@@ -172,7 +172,7 @@ test("community images use the published caption and known photo source, never p
  assert.ok(verification.includes("hudHudCommunityPhotoSubject(target)?Promise.resolve([] as boolean[])"));
  const stack=read("app/search/SearchHudHudCardStack.tsx");
  assert.ok(stack.includes("const showTextSlide=Boolean(!localIdentity&&!explicitPhotoTurn"));
- assert.ok(stack.includes("No matching picture yet"));
+ assert.ok(stack.includes('data-topic-placeholder="true"'));assert.ok(stack.includes("Retry topic image search"));assert.ok(!stack.includes("Verified image unavailable"));
 });
 
 
