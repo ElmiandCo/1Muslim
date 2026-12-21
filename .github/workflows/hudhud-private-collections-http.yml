@@ -43,7 +43,15 @@ jobs:
           mkdir -p "$RUNNER_TEMP/hudhud-local"
           cd "$RUNNER_TEMP/hudhud-local"
           supabase init
-          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor
+          # Test users are admin-created with email_confirm=true; no mail
+          # delivery is tested. Exclude the unused email catcher to avoid
+          # host port 54324 collisions. Keep Auth, REST and Storage running.
+          help="$(supabase start --help)"
+          if grep -qw mailpit <<< "$help"; then mail_service=mailpit
+          elif grep -qw inbucket <<< "$help"; then mail_service=inbucket
+          else echo 'Cannot identify disposable email catcher service'; exit 1
+          fi
+          supabase start -x "studio,imgproxy,edge-runtime,logflare,vector,supavisor,$mail_service"
           supabase status -o json > "$RUNNER_TEMP/hudhud-local-status.json"
       - name: Apply review-only SQL to disposable local database
         run: |

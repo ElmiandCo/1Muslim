@@ -148,8 +148,12 @@ export async function POST(req:Request){
    mode:recurring?"subscription":"payment",customer,client_reference_id:user.id,
    line_items:items,metadata,allow_promotion_codes:false,
    ...(couponId?{discounts:[{coupon:couponId}]}:{}),
-   payment_method_types:["card"],billing_address_collection:"auto",
-   ...(plan==="sponsor"?{custom_text:{submit:{message:"Each $1 funds lifetime Security Access for another member. This does not purchase a personal subscription."}}}:{}),
+   // Stripe Managed Payments uses dynamic payment methods. A static card
+   // list and custom submit message are both rejected by its Checkout API.
+   // Preserve the merchant's existing Managed Payments settings; no
+   // account-wide payment method, tax, or price settings are modified.
+   // Sponsor copy stays on the product page: This does not purchase a personal subscription.
+   billing_address_collection:"auto",
    ...(recurring?{subscription_data:{metadata}}:{payment_intent_data:{metadata}}),
    success_url:origin(req)+"/membership/complete?session_id={CHECKOUT_SESSION_ID}",
    cancel_url:origin(req)+(plan==="sponsor"?"/membership/sponsor?count="+sponsorCount:"/membership?plan="+encodeURIComponent(plan))+"&checkout=cancel"
