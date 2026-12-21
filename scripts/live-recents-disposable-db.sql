@@ -10,7 +10,7 @@ do $$begin
  end if;
 end$$;
 create schema auth;
-create table auth.users(id uuid primary key);
+create table auth.users(id uuid primary key,is_anonymous boolean not null default false);
 -- Fresh cluster only; these are deliberately non-production roles.
 create role anon nologin;
 create role authenticated nologin;
@@ -18,11 +18,16 @@ create role service_role nologin bypassrls;
 create function auth.uid() returns uuid language sql stable as $$
  select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid
 $$;
+create function auth.jwt() returns jsonb language sql stable as $
+ select coalesce(nullif(current_setting('request.jwt.claims',true),'')::jsonb,'{}'::jsonb)
+$;
+grant execute on function auth.jwt() to authenticated,service_role,anon;
 grant usage on schema auth to authenticated,service_role,anon;
 grant execute on function auth.uid() to authenticated,service_role,anon;
-insert into auth.users values
+insert into auth.users(id) values
  ('00000000-0000-0000-0000-000000000001'),
  ('00000000-0000-0000-0000-000000000002');
+insert into auth.users(id,is_anonymous) values ('00000000-0000-0000-0000-000000000003',true);
 \ir ../supabase/schema-review/live-recents-owner-projection.sql
 begin;
 -- Permission checks before any fixture writes.
@@ -42,6 +47,15 @@ select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001'
 select public.live_recents_set_consent(true);
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
 select public.live_recents_set_consent(true);
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
+select set_config('request.jwt.claims','{"is_anonymous":true}',true);
+do $begin
+ if public.live_recents_set_consent(true) is not null then raise exception 'Guest consent accepted'; end if;
+end$;
+select set_config('request.jwt.claims','{}',true);
+do $begin
+ if public.live_recents_set_consent(true) is not null then raise exception 'Guest consent accepted without claim'; end if;
+end$;
 reset role;
 -- Exercise the named table constraints independently of the trusted RPC
 -- guards. Every rejected INSERT is rolled back by the exception block.
@@ -121,8 +135,15 @@ do $$begin
   raise exception 'Own pin failed';
  end if;
 end$$;
+select set_config('request.jwt.claims','{"is_anonymous":true}',true);
+do $begin
+ if exists(select 1 from public.live_recents_references) or exists(select 1 from public.live_recents_preferences)
+ or public.live_recents_set_pin('20000000-0000-0000-0000-000000000003',false)
+ or public.live_recents_set_consent(false) is not null then raise exception 'Guest claim accessed owner history'; end if;
+end$;
+select set_config('request.jwt.claims','{}',true);
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
-do $$begin
+do $begin
  if (select count(*) from public.live_recents_references)<>1 then raise exception 'Owner B isolation failed'; end if;
 end$$;
 reset role;
@@ -138,5 +159,16 @@ begin
   raise exception 'Clear isolation or stale generation rejection failed';
  end if;
 end$$;
+-- Even a legacy preference cannot let a guest receive durable producer events.
+insert into public.live_recents_preferences(owner_id,enabled) values ('00000000-0000-0000-0000-000000000003',true);
+set local role service_role;
+do $
+declare a uuid:='00000000-0000-0000-0000-000000000003'; g uuid;
+begin
+ select generation into g from public.live_recents_preferences where owner_id=a;
+ if public.live_recents_record(a,g,'20000000-0000-0000-0000-000000000099','post','ready',1,now(),now(),true,0,0,null)
+ then raise exception 'Guest producer accepted'; end if;
+end$;
+reset role;
 rollback;
 \echo 'Disposable role/retention/replay fixture passed. Drop the scratch database and cluster when finished.'

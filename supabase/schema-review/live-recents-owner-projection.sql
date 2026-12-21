@@ -41,9 +41,9 @@ revoke all on public.live_recents_preferences,public.live_recents_references fro
 grant select on public.live_recents_preferences,public.live_recents_references to authenticated;
 grant select on public.live_recents_preferences to service_role;
 create policy live_recents_preferences_own on public.live_recents_preferences
- for select to authenticated using (owner_id=(select auth.uid()));
+ for select to authenticated using (owner_id=(select auth.uid()) and coalesce((select auth.jwt())->>'is_anonymous','false') <> 'true');
 create policy live_recents_references_own on public.live_recents_references
- for select to authenticated using (owner_id=(select auth.uid()) and exists (
+ for select to authenticated using (owner_id=(select auth.uid()) and coalesce((select auth.jwt())->>'is_anonymous','false') <> 'true' and exists (
   select 1 from public.live_recents_preferences p
   where p.owner_id=live_recents_references.owner_id and p.enabled
  ));
@@ -55,7 +55,9 @@ create function public.live_recents_set_consent(p_enabled boolean,p_clear boolea
 returns uuid language plpgsql security definer set search_path='' as $$
 declare v_owner uuid := auth.uid(); v_pref public.live_recents_preferences%rowtype;
 begin
- if v_owner is null or p_enabled is null or p_clear is null then return null; end if;
+ if v_owner is null or p_enabled is null or p_clear is null
+ or coalesce(auth.jwt()->>'is_anonymous','false') = 'true'
+ or not exists(select 1 from auth.users u where u.id=v_owner and u.is_anonymous is false) then return null; end if;
  insert into public.live_recents_preferences(owner_id) values(v_owner)
  on conflict(owner_id) do nothing;
  select * into v_pref from public.live_recents_preferences where owner_id=v_owner for update;
@@ -89,7 +91,9 @@ create function public.live_recents_set_pin(p_id uuid,p_pinned boolean)
 returns boolean language plpgsql security definer set search_path='' as $$
 declare v_owner uuid := auth.uid(); v_pref public.live_recents_preferences%rowtype;
 begin
- if v_owner is null or p_id is null or p_pinned is null then return false; end if;
+ if v_owner is null or p_id is null or p_pinned is null
+ or coalesce(auth.jwt()->>'is_anonymous','false') = 'true'
+ or not exists(select 1 from auth.users u where u.id=v_owner and u.is_anonymous is false) then return false; end if;
  select * into v_pref from public.live_recents_preferences where owner_id=v_owner for update;
  if not found or not v_pref.enabled then return false; end if;
  update public.live_recents_references set pinned=p_pinned
@@ -128,7 +132,8 @@ begin
    or p_progress <> pg_catalog.round(p_progress,2)))
  then return false; end if;
  select * into v_pref from public.live_recents_preferences where owner_id=p_owner for update;
- if not found or not v_pref.enabled or v_pref.generation is distinct from p_generation then return false; end if;
+ if not found or not v_pref.enabled or v_pref.generation is distinct from p_generation
+ or not exists(select 1 from auth.users u where u.id=p_owner and u.is_anonymous is false) then return false; end if;
  select * into v_old from public.live_recents_references where owner_id=p_owner and activity_id=p_id;
  if found then
   if v_old.kind<>p_kind or v_old.source_version>=p_version or v_old.updated_at>p_updated_at then return false; end if;
