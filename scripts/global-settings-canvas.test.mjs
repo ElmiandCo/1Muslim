@@ -19,10 +19,11 @@ test("Real signed-in Search Home opens settings as a local overlay, not a route"
 test("All six original profile editors render inside the global glass sheet",()=>{
  const canvas=read("app/components/GlobalSettingsCanvas.tsx");
  const profile=read("app/profile/page.tsx");
+ const tiles=read("app/components/profile-settings-tiles.ts");
  assert.match(canvas,/<SettingsEmbedContext.Provider value=\{panel as ProfileTab\}>/);
  assert.match(canvas,/<ProfileEditor\/>/);
  for(const entry of ["profile","avatar","header","live","shahada","analytics"]){
-  assert.match(canvas,new RegExp('id:"'+entry+'"'));
+  assert.match(tiles,new RegExp('id:"'+entry+'"'));
  }
  assert.match(profile,/useContext\(SettingsEmbedContext\)/);
  assert.match(profile,/setTab\(embeddedEditorTab\);setSearchProfileExpanded\(true\);setEditing\(true\)/);

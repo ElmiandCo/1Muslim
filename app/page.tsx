@@ -1,9 +1,10 @@
-import {redirect} from "next/navigation";
+import SearchLayout from "./search/layout";
+import SearchHub from "./search/page";
 
-/** The public entrance is the exact Search Home used by signed-in members.
- * A server redirect avoids flashing an obsolete guest landing or auth loader.
- * The /search route owns the shared UI, search APIs and account-aware shortcuts.
- */
+export {metadata} from "./search/layout";
+
+// Render the same Search experience at both URLs, including the swipe navigator.
+// Keeping the original request preserves query, auth and arrival parameters.
 export default function HomePage(){
-  redirect("/search");
+  return <SearchLayout><SearchHub /></SearchLayout>;
 }

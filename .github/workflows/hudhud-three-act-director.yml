@@ -1,0 +1,31 @@
+name: HudHud Three-Act Story Director
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
+    paths:
+      - app/lib/hudhud-cinematic-acts.ts
+      - app/lib/hudhud-storyboard.ts
+      - scripts/hudhud-three-act-director.test.mjs
+      - .github/workflows/hudhud-three-act-director.yml
+permissions:
+  contents: read
+jobs:
+  three-act-story:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - name: Exact narration acts, images, original voice, Shahada captions
+        run: node --experimental-strip-types --test scripts/hudhud-three-act-director.test.mjs scripts/hudhud-cinematic-glide.test.mjs scripts/hudhud-home-story-handoff.test.mjs scripts/hudhud-presenter-journey.test.mjs scripts/hudhud-live-words.test.mjs
+      - name: TypeScript
+        run: npx tsc --noEmit
+      - name: Production build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://example.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'ci-placeholder-anon-key' }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'ci-placeholder-publishable-key' }}

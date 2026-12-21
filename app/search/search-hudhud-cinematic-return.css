@@ -1,0 +1,92 @@
+/* HudHud cinematic timing, Dec 3 owner-approved.
+ * Transitions affect scenes, NOT touch responsiveness, live speech progress,
+ * photo provenance, billing, authentication or Qur'an verse content.
+ * Keep the same sized Home media, tiers and command center.
+ *
+ * Source-backed photos remain on the previous decoded frame until the next
+ * one has completed loading. Every scene visual dissolves for 1.5 seconds.
+ * Text scene arrivals/departures take >=1 second. At SIX SECONDS after true
+ * narration completion (not pause/error/manual selection), dissolve Home
+ * media and spoken text to the ORIGINAL idle photo and white glass card.
+ */
+.hldDeck .hldPhotoCrossfade .hldPhotoCurrent{
+ animation:none!important;
+ transition:opacity 1500ms cubic-bezier(.22,.73,.24,1)!important;
+}
+.hldDeck .hldPhotoCrossfade .hldPhotoCurrent[data-ready="true"]{opacity:1}
+.hldDeck .hldPhotoCrossfade .hldPhotoCurrent[data-ready="false"]{opacity:0}
+
+/* A photograph swap or silent idle rotation never cuts through a half frame. */
+.smhPage.smhEditorialFit .shcStableRoot .shcPhotoFloat img.shcCycleCurrent,
+.dsGuestEditorialFit .shcStableRoot .shcPhotoFloat img.shcCycleCurrent{
+ animation-duration:1500ms!important;
+ animation-timing-function:cubic-bezier(.22,.73,.24,1)!important;
+}
+
+/* The existing Home overlay still occupies exactly its locked image slot. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStoryOverlay,
+.dsGuestEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStoryOverlay{
+ transition:opacity 1500ms cubic-bezier(.22,.73,.24,1),
+  visibility 0s linear 1500ms!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-presenting="true"]>.shcStoryOverlay,
+.dsGuestEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-presenting="true"]>.shcStoryOverlay{
+ transition:opacity 1500ms cubic-bezier(.22,.73,.24,1),
+  visibility 0s linear 0s!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-reset-fading="true"]>.shcStoryOverlay,
+.dsGuestEditorialFit .shcStableRoot[data-reset-fading="true"]>.shcStoryOverlay{
+ opacity:0!important;pointer-events:none!important;
+ transition:opacity 1500ms cubic-bezier(.22,.73,.24,1),
+  visibility 0s linear 1500ms!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .shcLiveNarratedText,
+.dsGuestEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .shcLiveNarratedText{
+ animation-duration:1150ms!important;
+ animation-timing-function:cubic-bezier(.22,.73,.24,1)!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot .shcSlideDeparting,
+.dsGuestEditorialFit .shcStableRoot .shcSlideDeparting{
+ animation-duration:1150ms!important;
+ animation-timing-function:cubic-bezier(.22,.73,.24,1)!important;
+}
+
+/* Keep the outgoing, ALREADY-MOUNTED image element in place and dissolve
+ * the original Home photo above it. Replacing the outgoing <img> node at the
+ * start of a fade can create a single blank Safari paint: never remount it. */
+.shcStableRoot .shcPhotoFloat>img.shcHomeReturnOriginal{
+ position:absolute;inset:0;z-index:2;
+ display:block;width:100%;height:100%;
+ object-fit:cover;object-position:center;background:transparent;
+ animation:shcCinematicOriginalReturn 1500ms
+  cubic-bezier(.22,.73,.24,1) both;
+}
+@keyframes shcCinematicOriginalReturn{
+ from{opacity:0}to{opacity:1}
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-reset-fading="true"] .shcCommandCopy,
+.dsGuestEditorialFit .shcStableRoot[data-reset-fading="true"] .shcCommandCopy{
+ animation:shcCaptionReset 1500ms cubic-bezier(.22,.73,.24,1) both!important;
+ pointer-events:none;
+}
+/* Plain glass beneath outgoing words; its original height and layout remain. */
+.smhPage.smhEditorialFit .shcStableRoot[data-reset-fading="true"] .shcVoiceFloat,
+.dsGuestEditorialFit .shcStableRoot[data-reset-fading="true"] .shcVoiceFloat{
+ background:#fff!important;
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .hldDeck .hldPhotoCrossfade .hldPhotoCurrent{transition:none!important}
+ .smhPage.smhEditorialFit .shcStableRoot .shcPhotoFloat img.shcCycleCurrent,
+ .dsGuestEditorialFit .shcStableRoot .shcPhotoFloat img.shcCycleCurrent,
+ .smhPage.smhEditorialFit .shcStableRoot .shcLiveNarratedText,
+ .smhPage.smhEditorialFit .shcStableRoot .shcSlideDeparting,
+ .dsGuestEditorialFit .shcStableRoot .shcLiveNarratedText,
+ .dsGuestEditorialFit .shcStableRoot .shcSlideDeparting,
+ .shcStableRoot .shcHomeReturnOriginal{animation:none!important;opacity:1}
+ .smhPage.smhEditorialFit .shcStableRoot>.shcStoryOverlay,
+ .dsGuestEditorialFit .shcStableRoot>.shcStoryOverlay{transition:none!important}
+ .smhPage.smhEditorialFit .shcStableRoot[data-reset-fading="true"] .shcCommandCopy,
+ .dsGuestEditorialFit .shcStableRoot[data-reset-fading="true"] .shcCommandCopy{
+  animation:none!important;opacity:0
+ }
+}

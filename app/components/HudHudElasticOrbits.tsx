@@ -1,4 +1,5 @@
 "use client";
+import NewsLogo from "./NewsLogo";
 import {useEffect,useState} from "react";
 import Link from "next/link";
 
@@ -6,7 +7,7 @@ type Point={x:number;y:number};
 const actions=[
  {name:"DeepWatch",href:"/deepwatch",icon:<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2.2"><rect x="3" y="6" width="26" height="20" rx="5"/><path d="m13 11 9 5-9 5z"/></svg>},
  {name:"Go Live",href:"/streaming",icon:<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2.2"><circle cx="16" cy="16" r="5"/><path d="M8 8a11 11 0 0 0 0 16M24 8a11 11 0 0 1 0 16"/></svg>},
- {name:"Qibla",href:"/qibla/newsroom",icon:<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M16 3 28 10v12L16 29 4 22V10Z"/><path d="m10 12 6-4 6 4v8l-6 4-6-4zM16 8v16"/></svg>}
+ {name:"1News",href:"/qibla/newsroom",icon:<NewsLogo size={55} square decorative/>}
 ];
 const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
 export default function HudHudElasticOrbits({position,open,onClose}:{position:Point;open:boolean;onClose:()=>void}){

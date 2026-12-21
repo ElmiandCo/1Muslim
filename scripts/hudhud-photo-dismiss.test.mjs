@@ -53,20 +53,26 @@ test("touching or swiping photos resets the countdown and interrupts the fade if
  assert.match(stage,/photoEngagement\]\);/);
  assert.match(stage,/historyOpen\|\|imageInfoOpen\|\|photoFading/);
 });
-test("green microphone live-interim text arrives immediately in both visible input fields",()=>{
+test("green microphone interim speech dismisses photos and previews recognized words in Search",()=>{
  assert.equal(HUDHUD_VOICE_INPUT_EVENT,"1muslim:hudhud-voice-input");
  const stage=read("app/hudhud/HudHudFocusStage.tsx");
  const home=read("app/search/SearchMemberHome.tsx");
  const chat=read("app/hudhud/page.tsx");
  assert.match(home,/rec\.interimResults=true/);
- assert.match(home,/setSearch\(spoken\)/);
+ assert.match(home,/setLiveTranscript\(spoken\)/);
+ assert.match(home,/setSearch\(correctedPreview\)/);
+  assert.match(home,/const correctedPreview=hudHudVoiceLiveDraft\(smartInterim.context\|\|spoken\)/);
  assert.match(home,/if\(spoken\)window\.dispatchEvent\(new CustomEvent\(HUDHUD_VOICE_INPUT_EVENT/);
- assert.match(home,/if\(final&&!completed&&spoken\.length>2\)/);
- assert.ok(home.indexOf("setSearch(spoken)")<home.indexOf('if(spoken)window.dispatchEvent'));
+ assert.match(home,/rec\.continuous=true/);
+ assert.match(home,/hudHudAdaptiveSubmitPauseMs\(/);
+ assert.match(home,/plan\.silenceMs\+\(allFinal\?0:500\)/);
+ assert.match(home,/dictationSilence\.current/);
+ assert.ok(home.indexOf("setLiveTranscript(spoken)")<home.indexOf('if(spoken)window.dispatchEvent'));
+ assert.doesNotMatch(home,/setSearch\(final\?cleanQuery:existingText\)/);
  assert.match(chat,/rec\.interimResults=true/);
- assert.match(chat,/setDraft\(normalized\)/);
- assert.match(chat,/if\(transcript\.trim\(\)\)window\.dispatchEvent\(new CustomEvent\(HUDHUD_VOICE_INPUT_EVENT/);
- assert.ok(chat.indexOf("setDraft(normalized)")<chat.indexOf('if(transcript.trim())window.dispatchEvent'));
+ assert.match(chat,/setDraft\(hudHudVoiceSearchQuery\(normalized\)\)/);
+ assert.match(chat,/window\.dispatchEvent\(new CustomEvent\(HUDHUD_VOICE_INPUT_EVENT,\{detail:\{text:normalized/);
+ assert.ok(chat.indexOf("setDraft(hudHudVoiceSearchQuery(normalized))")<chat.indexOf('window.dispatchEvent(new CustomEvent(HUDHUD_VOICE_INPUT_EVENT,{detail:{text:normalized'));
  assert.match(stage,/window\.addEventListener\(HUDHUD_VOICE_INPUT_EVENT,onVoice\)/);
  assert.match(stage,/if\(detail\?\.text\?\.trim\(\)\)dismissPhoto\(\)/);
  assert.match(stage,/window\.removeEventListener\(HUDHUD_VOICE_INPUT_EVENT,onVoice\)/);

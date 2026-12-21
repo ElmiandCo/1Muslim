@@ -63,7 +63,10 @@ test("long narrated overviews retain key causal bridges, all source exact and in
   "Finally the conclusion connects their actions and the outcome."
  ].join(" ");
  const picked=planHudHudSpokenPassages(full);
- assert.ok(picked.length>=5);
+ // The owner's newer storyboard groups every full sentence into three
+ // uninterrupted chapters, not five disjoint sentence cards.
+ assert.equal(picked.length,3);
+ assert.equal(picked.map(p=>p.text).join(" "),full);
  assert.ok(picked.some(p=>/because/.test(p.text)));
  assert.ok(picked.some(p=>/However/.test(p.text)));
  assert.equal(picked[0].start,0);

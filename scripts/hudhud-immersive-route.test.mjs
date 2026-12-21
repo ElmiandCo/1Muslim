@@ -1,0 +1,54 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+
+test("dedicated /hudhud is an edge-to-edge interactive AI surface with no visible buttons",()=>{
+ const page=read("app/hudhud/page.tsx");
+ const css=read("app/hudhud/hudhud-immersive.css");
+ assert.match(page,/import "\.\/hudhud-immersive\.css"/);
+ assert.match(page,/className=\{"hudPage hudImmersive"/);
+ assert.match(page,/className="hudGestureSurface"/);
+ assert.match(page,/role="button" aria-label="Tap to speak with HudHud/);
+ assert.match(page,/onPointerDown=\{gestureDown\}/);
+ assert.match(page,/onPointerMove=\{gestureMove\}/);
+ assert.match(page,/onPointerUp=\{gestureUp\}/);
+ assert.match(css,/\.hudPage\.hudImmersive\{[^}]*position:fixed!important;[^}]*inset:0!important/);
+ assert.match(css,/height:100dvh!important/);
+ assert.match(css,/\.hudPage\.hudImmersive \.hudComposer :is\(\.hudMic,\.hudEnd,\.hudPlus\)\{\s*display:none!important/);
+ assert.match(css,/\.hudPage\.hudImmersive>\.hudHeader/);
+ assert.match(css,/\.hudPage\.hudImmersive>\.hudAlwaysExit/);
+ assert.doesNotMatch(css,/\.smhPage|\.shcStableRoot|\.dsGuestHudHome/);
+});
+test("tap starts a real permission-aware microphone, drag pans only bounded layers and release recenters",()=>{
+ const page=read("app/hudhud/page.tsx");
+ const css=read("app/hudhud/hudhud-immersive.css");
+ assert.match(page,/if\(micAccess==="denied"\|\|micAccess==="needs-tap"\)\{void requestMicrophonePermission\(\);return\}/);
+ assert.match(page,/startVoice\("manual"\)/);
+ assert.match(page,/const bound=\(n:number\)=>Math\.max\(-54,Math\.min\(54,n\)\)/);
+ assert.match(page,/gestureReset\(surface\)/);
+ assert.match(page,/scene\.style\.setProperty\("--hud-pan-x","0px"\)/);
+ assert.match(page,/if\(drag\)\{if\(gesture\.x<window\.innerWidth\*\.13/);
+ assert.match(page,/event\.key==="Escape"/);
+ assert.match(css,/\.hudGestureSurface\{[^}]*touch-action:none/);
+ assert.match(css,/\.hudPresentationAtmosphere::before/);
+ assert.match(css,/\.hudPresentationAtmosphere::after/);
+ assert.match(css,/\.hudPresentationParticles/);
+ assert.match(css,/\.hudPresentationWaveFar/);
+ assert.match(css,/\.hudPresentationWaveNear/);
+ assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
+});
+test("voice, slide director, keyboard submit and safe return remain operational",()=>{
+ const page=read("app/hudhud/page.tsx");
+ const css=read("app/hudhud/hudhud-immersive.css");
+ assert.match(page,/<HudHudFocusStage lines=\{lines\}/);
+ assert.match(page,/<HudHudHeardReview listening=\{listening\|\|bargeInActive\}/);
+ assert.match(page,/onSubmit=\{ask\}/);
+ assert.match(page,/enterKeyHint="send"/);
+ assert.match(page,/const safeReturn=hudHudSafeExitHref/);
+ assert.match(page,/window\.location\.replace\(next\)/);
+ assert.match(page,/href=\{HUDHUD_EXIT_HOME\}/);
+ assert.match(css,/\.hudHeader:focus-within/);
+ assert.match(css,/\.hudAlwaysExit:focus-visible/);
+ assert.doesNotMatch(page,/sessionStorage\.setItem\("1muslim:hudhud:immersive/);
+});

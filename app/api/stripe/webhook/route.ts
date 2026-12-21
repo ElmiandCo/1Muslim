@@ -1,6 +1,7 @@
 import Stripe from "stripe";
 import {NextResponse} from "next/server";
 import {adminDb,PRICE_ID,stripe} from "../../../../lib/stripe-unlocked";
+import {fulfillPaidMembershipSession,syncNewMembershipSubscription} from "../../../../lib/server/membership-payment";
 export const runtime="nodejs";
 export async function POST(req:Request) {
  const signature=req.headers.get("stripe-signature"), secret=process.env.STRIPE_WEBHOOK_SECRET;
@@ -9,15 +10,20 @@ export async function POST(req:Request) {
  try {event=stripe().webhooks.constructEvent(await req.text(),signature,secret);}catch{return NextResponse.json({error:"Invalid signature"},{status:400});}
  try {
  const db=adminDb(), s=stripe();
- if(event.type==="checkout.session.completed"){
+ if(["checkout.session.completed","checkout.session.async_payment_succeeded"].includes(event.type)){
   const session=event.data.object as Stripe.Checkout.Session;
-  if(session.mode==="subscription"&&session.subscription&&session.client_reference_id){
+  if(session.metadata?.membership_checkout==="v1"){
+   // No access until Stripe reports a paid session; the DB transaction
+   // enforces exact amount, recipient and one-time sponsorship counting.
+   await fulfillPaidMembershipSession(session);
+  }else if(event.type==="checkout.session.completed"&&session.mode==="subscription"&&session.subscription&&session.client_reference_id){
    const sub=await s.subscriptions.retrieve(String(session.subscription));
    await sync(sub,session.client_reference_id,String(session.customer),db);
   }
  }
  if(["customer.subscription.created","customer.subscription.updated","customer.subscription.deleted"].includes(event.type)){
   const sub=event.data.object as Stripe.Subscription;
+  await syncNewMembershipSubscription(sub);
   let userId=sub.metadata.supabase_user_id;
   if(!userId){const {data}=await db.from("unlocked_subscriptions").select("user_id").eq("stripe_subscription_id",sub.id).maybeSingle();userId=data?.user_id;}
   if(userId)await sync(sub,userId,String(sub.customer),db);

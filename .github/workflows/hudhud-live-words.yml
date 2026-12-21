@@ -1,0 +1,25 @@
+name: HudHud spoken-word captions regression
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/lib/hudhud-live-words.ts'
+      - 'app/search/SearchHudHudCardStack.tsx'
+      - 'app/search/search-hudhud-live-words.css'
+      - 'app/search/SearchGuestHudHudHome.tsx'
+      - 'app/search/SearchMemberHome.tsx'
+      - 'scripts/hudhud-live-words.test.mjs'
+      - 'scripts/hudhud-command-center-media.test.mjs'
+  workflow_dispatch:
+jobs:
+  word-sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Word timing and progressive captions
+        run: node --experimental-strip-types --test scripts/hudhud-live-words.test.mjs
+      - name: Existing presentation and Command Center contracts
+        run: node scripts/hudhud-command-center-media.test.mjs

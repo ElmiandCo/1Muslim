@@ -1,4 +1,5 @@
 import type {HudHudLine} from "../hudhud/HudHudFocusStage";
+import {hudHudFamilyPhotoMetadataAllowed} from "./hudhud-family-visual-safety.ts";
 
 export type HudHudTabSession={id:string;title:string;lines:HudHudLine[]};
 export type HudHudTabHistory={sessions:HudHudTabSession[];activeId:string};
@@ -50,7 +51,8 @@ function validLine(value:unknown):HudHudLine|null{
     if(!raw||typeof raw!=="object")return [];
     const img=raw as Record<string,unknown>;
     if(!isSafeHudHudWebsiteUrl(img.imageUrl)||!isSafeHudHudWebsiteUrl(img.thumbnailUrl)
-      ||!isSafeHudHudWebsiteUrl(img.pageUrl)||typeof img.title!=="string"||typeof img.source!=="string")return [];
+      ||!isSafeHudHudWebsiteUrl(img.pageUrl)||typeof img.title!=="string"||typeof img.source!=="string"
+      ||!hudHudFamilyPhotoMetadataAllowed(img))return [];
     return [{imageUrl:img.imageUrl,thumbnailUrl:img.thumbnailUrl,pageUrl:img.pageUrl,
       title:img.title.slice(0,160),source:img.source.slice(0,120)}];
    });

@@ -1,0 +1,48 @@
+/* Photo-canvas-only playback interaction. Does not style the HudHud orb,
+   Command Center typography, source imagery, tiers, or other destinations. */
+.hldDeck[data-static-home-media="true"] .hldMedia[data-canvas-playback="true"]{
+ cursor:pointer;
+ -webkit-tap-highlight-color:transparent;
+}
+.hldMedia>.hldCanvasPlaybackSignal{
+ position:absolute;inset:0;z-index:28;
+ display:grid;place-items:center;
+ pointer-events:none;
+ animation:hldCanvasPlaybackSignal 950ms cubic-bezier(.2,.8,.2,1) both;
+}
+.hldMedia>.hldCanvasPlaybackSignal svg{
+ display:block;width:clamp(30px,9vw,52px);height:clamp(30px,9vw,52px);
+ fill:currentColor;
+}
+.hldMedia>.hldCanvasPlaybackSignal::before{
+ content:"";grid-area:1/1;z-index:-1;
+ width:clamp(72px,20vw,98px);aspect-ratio:1;
+ background:rgba(15,36,36,.56);
+ border:1px solid rgba(255,255,255,.24);
+ border-radius:50%;
+ box-shadow:0 10px 30px rgba(0,0,0,.16);
+ -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+}
+.hldMedia>.hldCanvasPlaybackSignal{color:white}
+.hldMedia>.hldCanvasPlaybackSignal svg{grid-area:1/1}
+@keyframes hldCanvasPlaybackSignal{
+ 0%{opacity:0;transform:scale(.82)}
+ 16%{opacity:1;transform:scale(1)}
+ 72%{opacity:1;transform:scale(1)}
+ 100%{opacity:0;transform:scale(1.06)}
+}
+@media(prefers-reduced-motion:reduce){
+ .hldMedia>.hldCanvasPlaybackSignal{animation:none!important;opacity:1;transform:none}
+}
+@media(forced-colors:active){
+ .hldMedia>.hldCanvasPlaybackSignal::before{background:Canvas;border:2px solid CanvasText}
+ .hldMedia>.hldCanvasPlaybackSignal{color:CanvasText}
+}
+
+/* The current numbered/bullet white-rise stays at the exact visual frame
+   during narration pause. Resume continues the same animation, not a reset.
+   The passive HudHud orb retains its own unrelated animation lifecycle. */
+.hldDeck[data-static-home-media="true"] .hldMedia[data-playback-paused="true"]
+ :is(.shcNumberedBeatWhite,.shcNumberedBeatWords){
+ animation-play-state:paused!important;
+}

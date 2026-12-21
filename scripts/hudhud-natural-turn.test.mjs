@@ -1,4 +1,6 @@
 import {buildHudHudSceneVisuals,safeHudHudSceneImage} from "../app/lib/hudhud-scene-visual.ts";
+// Run the full new voice, reward and relationship contracts in existing CI.
+import "./hudhud-natural-voice-demo-checkout.test.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -69,7 +71,8 @@ test("typed, pasted and dictated drafts grow smoothly to viewport-safe height",(
  assert.match(page,/node\.style\.overflowY=contentHeight>height\?"auto":"hidden"/);
  assert.match(page,/setComposerExpanded\(height>62\)/);
  assert.match(page,/node\.selectionStart===node\.value\.length/);
- assert.match(page,/setDraft\(normalized\)/);
+ assert.match(page,/setDraft\(hudHudVoiceSearchQuery\(normalized\)\)/);
+ assert.match(page,/setLiveTranscript\(fresh\)/);
  assert.match(page,/className=\{"hudInputPill"\+\(composerExpanded/);
  assert.match(css,/\.hudPage \.hudInputPill textarea\{/);
  assert.match(css,/max-height:320px/);
@@ -103,8 +106,9 @@ test("HudHud layered presentation persists while typing and overlays real photos
  assert.match(page,/function HudHudWelcome\(\)/);
  assert.match(page,/<h1>HudHud<\/h1>/);
  assert.match(page,/>YOUR INTELLIGENT ASSISTANT<\/p>/);
- assert.doesNotMatch(page,/hudWelcomeBird|hudDoveBody|hudDoveWing/);
- assert.doesNotMatch(css,/hudWelcomeBird|hudWelcomeFloat/);
+ assert.match(page,/className="hudWelcomeBird"/);
+ assert.match(page,/src="\/assets\/hudhud-logo\.PNG"/);
+ assert.match(css,/\.hudPage \.hudWelcomeBird/);
  assert.match(page,/<h1>HudHud<\/h1>/);
  assert.match(page,/<HudHudPresentationAtmosphere\/>/);
  assert.match(page,/<HudHudWelcome\/>/);

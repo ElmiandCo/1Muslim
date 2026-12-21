@@ -137,3 +137,61 @@
   .dsResultsMode .dsHomeUtilities .dsUtilityButton{width:35px;height:35px;flex-basis:35px}
   .dsResultsMode .dsHomeUtilities .dsResultsBrand{font-size:clamp(14px,4.3vw,17px)}
 }
+
+
+/* Premium results skin, NOT a new landing page. Search form, sticky tabs,
+ * standard result metadata, and the independently ranked web index remain. */
+.dsPage.dsResultsMode{
+ --ds-results-link:#1765aa;--ds-results-muted:#647a70;
+ background:#fff;color:#1e3028;
+}
+.dsResultsMode .dsHeader{
+ background:rgba(255,255,255,.97)!important;
+ border-bottom:1px solid #e7ede9!important;
+ box-shadow:0 1px 6px rgba(11,38,26,.035)!important;
+}
+.dsResultsMode .dsSearchForm{
+ background:#fff!important;
+ border:1px solid #e2eae5!important;
+ box-shadow:0 3px 18px rgba(15,48,31,.065)!important;
+}
+.dsResultsMode .dsSearchForm:focus-within{
+ border-color:#93baa5!important;
+ box-shadow:0 0 0 3px rgba(40,138,87,.09),0 4px 17px #113b2314!important;
+}
+.dsResultsMode .dsTabs button.active{
+ color:#155b38!important;border-bottom-color:#12683e!important;
+}
+.dsResultsMode .dsCategoryBar .dsHudTab{
+ border-left-color:#e7eee8;color:#17543c;
+}
+.dsResultsMode .dsContent{width:min(1100px,100%);padding-bottom:55px}
+.dsResultsMode .dsSearchSubmit{color:#27654c}
+.dsResultsMode .dsBack{color:#28533e!important}
+.dsResultsMode .dsSearchWithHud{
+ background:#ecf7f0;color:#24684a;border-color:#d9ebde;
+}
+.dsResultsMode .dsSectionKicker{color:#2a7350}
+.dsResultsMode .dsOrganicCopy h3 a{color:#1765aa}
+.dsResultsNight.dsResultsMode{
+ background:#202124!important;color:#e8eaed;
+}
+.dsResultsNight.dsResultsMode .dsHeader{
+ background:#202124!important;border-bottom-color:#44474f!important;
+}
+.dsResultsNight.dsResultsMode .dsSearchForm{
+ background:#383b40!important;border-color:#535960!important;box-shadow:none!important;
+}
+.dsResultsNight.dsResultsMode .dsTabs button.active{
+ color:#bcebd1!important;border-bottom-color:#73bd96!important;
+}
+.dsResultsNight.dsResultsMode .dsSearchSubmit,
+.dsResultsNight.dsResultsMode .dsBack{color:#dce9df!important}
+@media(max-width:767px){
+ .dsResultsMode .dsHeaderRow{gap:5px}
+ .dsResultsMode .dsContent{padding:0 13px 40px}
+ .dsResultsMode .dsTabs button{min-height:46px}
+}
+@media(max-width:370px){
+ .dsResultsMode .dsContent{padding-inline:10px}
+}

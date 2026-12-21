@@ -14,8 +14,8 @@ const full=[
 
 test("narrated explanation preserves causal middle points in original source order",()=>{
  const parts=planHudHudSpokenPassages(full);
- assert.ok(parts.length>=5&&parts.length<=22);
- assert.equal(parts[0].text,"Assalamu alaikum, it sounds like you are asking about a major moment in the Prophet's life.");
+ assert.ok(parts.length>=3&&parts.length<=5);
+ assert.ok(parts[0].text.startsWith("Assalamu alaikum, it sounds like you are asking about a major moment in the Prophet's life."));
  assert.ok(parts.some(p=>/If you mean the first revelation/.test(p.text)));
  assert.match(parts.at(-1).text,/Could you clarify/);
  assert.ok(parts.some(p=>/historical setting/.test(p.text)),"context must not vanish");
@@ -63,20 +63,18 @@ test("animated green marker persists between narrated passages and scrolls insid
  assert.match(css,/prefers-reduced-motion:reduce/);
 });
 
-test("subtle slide wind uses existing primed audio context, never bypasses mute, never runs on reduced motion",()=>{
+test("storyboard movement is silent, only contextual questions can chirp",()=>{
  const player=read("app/lib/hudhud-ai-voice-player.ts");
  const page=read("app/hudhud/page.tsx");
- assert.match(player,/async function playTransitionWhoosh/);
- assert.match(player,/const ctx=context;/);
+ const home=read("app/search/SearchMemberHome.tsx");
+ assert.match(player,/function playExcitedChirp/);
  assert.match(player,/ctx\.state!=="running"/);
- assert.match(player,/const seconds=\.25/);
- assert.match(player,/linearRampToValueAtTime\(\.043/);
- assert.match(player,/sources\.add\(source\)/);
- assert.match(player,/playTransitionWhoosh,dispose/);
- assert.match(page,/if\(index>0&&audible&&hudHudVoiceEnabled\(\)/);
- assert.match(page,/matchMedia\("\(prefers-reduced-motion: reduce\)"\)/);
- assert.match(page,/await player\.playTransitionWhoosh\(\)/);
- assert.match(page,/if\(storyRun\.current!==run\|\|document\.hidden\)return/);
+ assert.match(player,/prefers-reduced-motion: reduce/);
+ assert.match(player,/playExcitedChirp,dispose/);
+ assert.doesNotMatch(page,/await player\.playTransitionWhoosh\(\)/);
+ assert.doesNotMatch(home,/await player\.playTransitionWhoosh\(\)/);
+ assert.doesNotMatch(page,/\.playExcitedChirp\(\)/);
+ assert.match(page,/chooseHudHudThinkingAck\(message/);
  assert.match(page,/setSpeechPending\(true\)/);
  assert.doesNotMatch(player,/\/api\/hudhud\/whoosh|new Audio\(["']\/.*wind/i);
 });

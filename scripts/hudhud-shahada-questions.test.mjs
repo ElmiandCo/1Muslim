@@ -78,3 +78,15 @@ test("browser capture failures have a bounded recovery and never start unsupport
  assert.match(source,/state!=="checking"&&state!=="help"/);
  assert.match(source,/if\(value\)\{heardSpeech=true;setTranscript\(value\)\}/);
 });
+
+
+test("cancelled Shahada attempts discard audio and invalidate stale speech guidance",()=>{
+ const source=readFileSync(new URL("../app/components/HudHudShahadaV2.tsx",import.meta.url),"utf8");
+ assert.match(source,/guidanceEpoch\.current\+\+;\s*try\{window\.speechSynthesis\?\.cancel\(\)\}/);
+ assert.match(source,/active\.current=false;resetTimers\(\);stopGuidance\(\)/);
+ assert.match(source,/if\(!accept\)\{[\s\S]*?s\.recorder\.ondataavailable=null;s\.recorder\.onerror=null;s\.recorder\.onstop=null;\s*s\.chunks\.length=0/);
+ assert.match(source,/u\.onstart=\(\)=>\{if\(mounted\.current&&guidanceEpoch\.current===epoch\)/);
+ assert.match(source,/sample\.onstart=\(\)=>\{if\(mounted\.current&&guidanceEpoch\.current===epoch\)/);
+ assert.match(source,/const visibility=\(\)=>\{[\s\S]*?stopGuidance\(\);\s*if\(!attempts\.current\.capturing\(\)\)return/);
+ assert.match(source,/const back=\(\)=>\{stopGuidance\(\);setState\("ready"\)/);
+});

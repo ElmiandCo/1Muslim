@@ -41,19 +41,26 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
  const timer=useRef<ReturnType<typeof setInterval>|null>(null);
  const reminders=useRef<Array<ReturnType<typeof setTimeout>>>([]);
  const saved=useRef(false),mounted=useRef(true),userId=useRef("");
- const stopGuidance=()=>{try{window.speechSynthesis?.cancel()}catch{};setSpeaking(false)};
+ const guidanceEpoch=useRef(0);
+ const stopGuidance=useCallback(()=>{
+  // Invalidate queued callbacks BEFORE cancel; a browser may deliver them late.
+  guidanceEpoch.current++;
+  try{window.speechSynthesis?.cancel()}catch{}
+  if(mounted.current)setSpeaking(false);
+ },[]);
  const guide=useCallback((sentence:string)=>{
   if(mutedRef.current||document.hidden||!("speechSynthesis" in window))return;
   try{
-   window.speechSynthesis.cancel();
+   stopGuidance();
+   const epoch=guidanceEpoch.current;
    const u=new SpeechSynthesisUtterance(sentence);
    u.lang="en-US";u.rate=1.06;u.pitch=1;u.volume=.75;
-   u.onstart=()=>{if(mounted.current)setSpeaking(true)};
-   u.onend=()=>{if(mounted.current)setSpeaking(false)};
-   u.onerror=()=>{if(mounted.current)setSpeaking(false)};
+   u.onstart=()=>{if(mounted.current&&guidanceEpoch.current===epoch)setSpeaking(true)};
+   u.onend=()=>{if(mounted.current&&guidanceEpoch.current===epoch)setSpeaking(false)};
+   u.onerror=u.onend;
    window.speechSynthesis.speak(u);
-  }catch{setSpeaking(false)}
- },[]);
+  }catch{if(mounted.current)setSpeaking(false)}
+ },[stopGuidance]);
  const resetTimers=()=>{
   if(timer.current){clearInterval(timer.current);timer.current=null}
   reminders.current.forEach(clearTimeout);reminders.current=[];
@@ -62,8 +69,13 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
   const s=session.current;
   if(accept&&(!s||!attempts.current.accept(s.token)))return;
   if(!accept){attempts.current.cancel();session.current=null}
-  active.current=false;resetTimers();
+  active.current=false;resetTimers();stopGuidance();
   if(!s)return;
+  if(!accept){
+   // Discard cancelled audio and detach queued recorder callbacks before stop.
+   s.recorder.ondataavailable=null;s.recorder.onerror=null;s.recorder.onstop=null;
+   s.chunks.length=0;
+  }
   if(s.recognition){
    const recognizer=s.recognition;s.recognition=null;
    recognizer.onresult=null;recognizer.onerror=null;recognizer.onend=null;
@@ -75,13 +87,15 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
    if(!attempts.current.consume(s.token))return;
    resetTimers();
    if(session.current===s)session.current=null;
+   s.recorder.ondataavailable=null;s.recorder.onerror=null;s.recorder.onstop=null;
+   s.chunks.length=0;
    if(mounted.current){setState("unavailable");setMessage("Couldn't finish the recording. Tap Start to retry.")}
   };
   if(accept)reminders.current.push(setTimeout(failAccepted,3000));
   if(s.recorder.state!=="inactive"){try{s.recorder.stop()}catch{if(accept)failAccepted()}}
   else if(accept)failAccepted();
   s.stream.getTracks().forEach(t=>t.stop());
- },[]);
+ },[stopGuidance]);
  const finalize=useCallback(async(method:"speech-recognition-semantic-match"|"self-attested-checkbox",clip?:Blob)=>{
   if(saved.current)return;saved.current=true;setState("saving");setMessage("Saving your Shahada securely…");
   const db=createClient();
@@ -144,15 +158,17 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
    setMessage("Tap Start recording when you're ready.");
   })().catch(()=>{if(activeComponent){setState("unavailable");setMessage("We couldn't prepare HudHud. Please refresh or retry.")}});
   const visibility=()=>{
-   if(!document.hidden||!attempts.current.capturing())return;
-   stop(false);try{window.speechSynthesis?.cancel()}catch{}
-   setSpeaking(false);setState("ready");setMessage("Recording stopped while you were away. Tap Start to retry.");
+   if(!document.hidden)return;
+   // Help/sample speech must also stop on background, even without a mic.
+   stopGuidance();
+   if(!attempts.current.capturing())return;
+   stop(false);setState("ready");setMessage("Recording stopped while you were away. Tap Start to retry.");
   };
   document.addEventListener("visibilitychange",visibility);
   return()=>{
    activeComponent=false;mounted.current=false;
    document.removeEventListener("visibilitychange",visibility);
-   stop(false);resetTimers();try{window.speechSynthesis?.cancel()}catch{}
+   stop(false);resetTimers();
   };
  // The session initializer must run once; language changes restart by choice.
  // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -160,8 +176,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
  const begin=useCallback(async()=>{
   if(active.current||saved.current||!userId.current||!mounted.current||document.hidden)return;
   const token=attempts.current.begin();if(token===null)return;
-  try{window.speechSynthesis?.cancel()}catch{}
-  setSpeaking(false);setHeardError(false);setTranscript("");setSeconds(60);setState("permission");setMessage("");
+  stopGuidance();setHeardError(false);setTranscript("");setSeconds(60);setState("permission");setMessage("");
   const navigatorMedia=navigator.mediaDevices;
   const w=window as Window&{SpeechRecognition?:new()=>WebRecognition;webkitSpeechRecognition?:new()=>WebRecognition};
   const Voice=w.SpeechRecognition||w.webkitSpeechRecognition;
@@ -259,23 +274,26 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
    const permission=e instanceof DOMException&&["NotAllowedError","PermissionDeniedError"].includes(e.name);
    setMessage(permission?"Allow microphone access in your browser, then tap Start to try again. You can also use Help.":"The microphone isn’t ready. Tap Start to retry or open Help.");
   }
- },[guide,language,stop]);
+ },[guide,language,stop,stopGuidance]);
  const openHelp=()=>{
   // Explicitly stop capture before accepting a procedural question.
   stop(false);stopGuidance();setState("help");setManual(false);setTerms(false);setMessage("");
   setHelpQuestion("");setHelpAnswer("");
  };
- const back=()=>{setState("ready");setMessage("");setManual(false);setTerms(false)};
+ const back=()=>{stopGuidance();setState("ready");setMessage("");setManual(false);setTerms(false)};
  const reciteExample=()=>{
   // Only recite the full declaration inside Help after microphone capture
   // has stopped. This prevents HudHud's own speech from verifying itself.
   stop(false);
   if(muted||!("speechSynthesis" in window))return;
   try{
-   window.speechSynthesis.cancel();
+   stopGuidance();
+   const epoch=guidanceEpoch.current;
    const sample=new SpeechSynthesisUtterance(language==="ar"?SHAHADA_ARABIC:SHAHADA_ENGLISH);
    sample.lang=language==="ar"?"ar-SA":"en-US";sample.rate=.88;sample.volume=.84;
-   sample.onstart=()=>setSpeaking(true);sample.onend=()=>setSpeaking(false);sample.onerror=()=>setSpeaking(false);
+   sample.onstart=()=>{if(mounted.current&&guidanceEpoch.current===epoch)setSpeaking(true)};
+   sample.onend=()=>{if(mounted.current&&guidanceEpoch.current===epoch)setSpeaking(false)};
+   sample.onerror=sample.onend;
    window.speechSynthesis.speak(sample);
   }catch{setSpeaking(false)}
  };

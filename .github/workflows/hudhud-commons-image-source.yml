@@ -1,0 +1,34 @@
+name: HudHud Licensed Image Provider Fallback
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
+    paths:
+      - lib/server/one-muslim-commons-images.ts
+      - lib/server/one-muslim-image-search.ts
+      - app/api/web-search/images/route.ts
+      - scripts/hudhud-commons-source.test.mjs
+      - .github/workflows/hudhud-commons-image-source.yml
+permissions:
+  contents: read
+jobs:
+  licensed-source-qa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - name: Public-only search, correct rights and attribution, existing quota
+        run: node --experimental-strip-types --test scripts/hudhud-commons-source.test.mjs
+      - name: Full search regression
+        run: node --experimental-strip-types --test scripts/web-search-experiences.test.mjs
+      - name: TypeScript
+        run: npx tsc --noEmit
+      - name: Next.js production build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://example.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'ci-placeholder-anon-key' }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'ci-placeholder-publishable-key' }}

@@ -10,7 +10,8 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: "*",
-      allow: ["/", "/about", "/platform", "/features", "/growth", "/privacy", "/terms", "/data-policy", "/llms.txt"],
+      // The root redirects here. Keep the exact public URL crawlable, excluding queries and subpaths.
+      allow: ["/", "/search$", "/about", "/platform", "/features", "/growth", "/privacy", "/terms", "/data-policy", "/llms.txt"],
       disallow: [
         "/api/", "/admin", "/auth", "/settings", "/messages", "/profile",
         "/notifications", "/onboarding", "/posts", "/ummah", "/community",

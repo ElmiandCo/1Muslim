@@ -1,17 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync} from "node:fs";
-import {HOME_GALLERY_PHOTOS,HOME_GALLERY_SEARCH_KEY,safeGalleryUrl,galleryPhotosFromSource,buildHomeGalleryPhotos,photoQuickHudHudQuery}
+import {HOME_GALLERY_PHOTOS,HOME_AMBIENT_PHOTOS,HOME_GALLERY_SEARCH_KEY,safeGalleryUrl,galleryPhotosFromSource,buildHomeGalleryPhotos,photoQuickHudHudQuery}
  from "../app/search/search-home-gallery-data.ts";
 
 test("first visit has fifteen varied, source-linked real photos and no fabricated scripture",()=>{
- assert.equal(HOME_GALLERY_PHOTOS.length,15);
+ assert.ok(HOME_GALLERY_PHOTOS.length>=15);
  assert.ok(HOME_GALLERY_PHOTOS.some(p=>p.topic==="Cars"));
  assert.ok(HOME_GALLERY_PHOTOS.some(p=>p.topic==="Qibla"));
  assert.ok(HOME_GALLERY_PHOTOS.some(p=>p.topic==="Qur’an"));
  assert.ok(HOME_GALLERY_PHOTOS.some(p=>p.topic==="Technology"));
  assert.match(HOME_GALLERY_SEARCH_KEY,/home-explore:last-search/);
- assert.equal(new Set(HOME_GALLERY_PHOTOS.map(p=>p.imageUrl)).size,15);
+ assert.equal(new Set(HOME_GALLERY_PHOTOS.map(p=>p.imageUrl)).size,HOME_GALLERY_PHOTOS.length);
  assert.ok(HOME_GALLERY_PHOTOS.every(p=>safeGalleryUrl(p.imageUrl)&&safeGalleryUrl(p.pageUrl)));
  assert.ok(HOME_GALLERY_PHOTOS.every(p=>!p.title.includes("﷽")&&!/Surah \d+/.test(p.title)));
 });
@@ -40,7 +40,7 @@ test("HudHud/search images appear first, HTML is stripped, duplicates dropped an
 test("missing image results never fabricate sources, and curated photos are the fallback",()=>{
  assert.deepEqual(galleryPhotosFromSource({error:"quota limit"}),[]);
  assert.equal(buildHomeGalleryPhotos([]).length,15);
- assert.deepEqual(buildHomeGalleryPhotos([]),HOME_GALLERY_PHOTOS);
+ assert.deepEqual(buildHomeGalleryPhotos([]),HOME_GALLERY_PHOTOS.slice(0,15));
 });
 
 test("tapping first-visit Cars and Wildlife tiles creates concise topic-specific image questions",()=>{
@@ -71,10 +71,24 @@ test("all three Explore surfaces submit photo taps into HudHud; source remains a
  assert.match(rail,/type="button"/);
  assert.match(member,/onPhotoQuery=\{question=>runQuestion\(question,"hudhud"\)\}/);
  assert.match(profile,/onPhotoQuery=\{question=>runStage\("hudhud",question\)\}/);
- assert.match(guest,/onPhotoQuery=\{question=>router\.push\("\/hudhud\?q="\+encodeURIComponent\(question\)\+"&submit=1"\)\}/);
+ assert.match(guest,/onPhotoQuery=\{question=>\{setQuery\(question\);setGuestQuestion\(old=>\(\{text:question,id:old\.id\+1\}\)\)\}\}/);
  assert.match(hud,/params\.get\("submit"\)!=="1"/);
  assert.match(hud,/tabHistoryReady/);
  assert.match(hud,/askRef\.current\(question\)/);
  assert.match(hud,/url\.searchParams\.delete\("submit"\)/);
  assert.match(css,/\.dsGalleryQuickCard \.dsGalleryAsk/);
+});
+
+test("idle media selects sharp editorial ambience, not the last blurry search-result thumbnail",()=>{
+ assert.ok(HOME_AMBIENT_PHOTOS.length>=6);
+ assert.ok(HOME_AMBIENT_PHOTOS.every(photo=>photo.topic!=="Search result"));
+ assert.ok(HOME_AMBIENT_PHOTOS.every(photo=>photo.source==="Unsplash"));
+ assert.ok(HOME_AMBIENT_PHOTOS.every(photo=>photo.imageUrl.includes("w=1600")&&photo.imageUrl.includes("q=86")));
+ assert.ok(HOME_AMBIENT_PHOTOS.every(photo=>safeGalleryUrl(photo.imageUrl)&&safeGalleryUrl(photo.pageUrl)));
+ const card=readFileSync(new URL("../app/search/SearchHudHudCardStack.tsx",import.meta.url),"utf8");
+ const layered=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
+ assert.match(card,/HOME_AMBIENT_PHOTOS\.filter\(photo=>/);
+ assert.doesNotMatch(card,/useHomeInterestReel\(/);
+ assert.match(card,/const photoUrl=safeGalleryUrl\(currentPhoto\?\.imageUrl\)\|\|safeGalleryUrl\(currentPhoto\?\.thumbnailUrl\)/);
+ assert.match(layered,/safeGalleryUrl\(item\.imageUrl\)\|\|safeGalleryUrl\(item\.thumbnailUrl\)/);
 });

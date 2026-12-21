@@ -1,0 +1,117 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {readFileSync} from "node:fs";
+const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+
+test("the entire existing HudHud Command Center activates the same mic from a tap",()=>{
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ const member=read("app/search/SearchMemberHome.tsx");
+ const guest=read("app/search/SearchGuestHudHudHome.tsx");
+ assert.match(card,/onCommandCenterTap\?:\(\)=>void/);
+ assert.match(card,/className="shcVoiceFloat" data-mic-bounce=\{micBounce\?"true":"false"\} data-tap-to-speak=/);
+ assert.match(card,/role=\{onCommandCenterTap\|\|onMessengerMicrophone\?"group":undefined\}/);
+ assert.match(card,/onClick=\{event=>\{/);
+ assert.match(card,/if\(!\(onMessengerMicrophone\|\|onCommandCenterTap\|\|canToggleNarration\)\)return/);
+ assert.match(card,/if\(canToggleNarration\)\{onPause\?\.\(\);return\}/);
+ assert.match(card,/target\.closest\("button,a,input,textarea,select,summary,\[contenteditable=true\],\.shcSpeechHistory,\.shcSpeechShelf,\.shcCommandResizeHandle"\)/);
+ assert.match(card,/event\.key==="Enter"\|\|event\.key===" "/);
+ assert.match(member,/onCommandCenterTap=\{ensureMicListening\}/);
+ assert.match(member,/const ensureMicListening=\(\)=>\{/);
+ assert.match(member,/if\(listening\)return;/);
+ assert.match(member,/const startRecognition=\(fromTap=false\)=>/);
+ assert.match(member,/startRecognition\(true\)/);
+ assert.match(member,/\(!fromTap&&paused\)/); // Explicit user tap resumes a previously paused mic.
+ assert.match(guest,/onCommandCenterTap=\{activateCommandMic\}/);
+ assert.match(guest,/const activateCommandMic=\(\)=>\{/);
+ assert.match(guest,/className="dsGuestExtendedTalkSurface"/);
+ assert.match(guest,/onClick=\{activateCommandMic\}/);
+ assert.match(guest,/onIdlePhotoQuery=/);
+});
+test("recognized live user words and HudHud narration stay distinct in the one docked Command Center",()=>{
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ const guest=read("app/search/SearchGuestHudHudHome.tsx");
+ const css=read("app/search/search-hudhud-cards.css");
+ assert.match(card,/const interimWords=liveTranscript\.trim\(\)/);
+ assert.match(card,/const showInlineVoice=Boolean\(interimWords\);/);
+ assert.match(card,/const inlineVoiceText=interimWords;/);
+ assert.doesNotMatch(card,/const inlineVoiceText=[^;]*(?:retainedUserWords|speechEcho)/);
+ assert.match(card,/userOwnsSpeechStage&&<div className="shcInlineSpeech shcSpeakerUser shcUserTopSpeech"/);
+ assert.match(card,/hudHudUnexpiredTopWords\(userWordTrail,topWordFirstSeen\.current,now\)/);
+ assert.match(card,/const voiceCard=\(/);
+ assert.match(card,/shcRestoredCommandDock/);
+ assert.match(card,/liveSecondWait\?hudHudGuestSecondWaitParts\(inlineVoiceText\)/);
+ assert.match(card,/const idleCommand=commandCenter&&!hasReply/);
+ assert.doesNotMatch(card,/shcSpeechTether/);
+ assert.doesNotMatch(guest,/dsGuestLiveWords/);
+ assert.match(css,/\.shcVoiceFloat\[data-tap-to-speak="true"\]/);
+ assert.match(css,/\.shcInlineSpeech p/);
+ assert.doesNotMatch(css,/\.shcSpeechTether/);
+});
+test("existing narration controls, pricing, resizing and scroll remain separate from the mic tap",()=>{
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ const guest=read("app/search/SearchGuestHudHudHome.tsx");
+ assert.match(card,/onWheel=\{readerInteracted\}/);
+ assert.match(card,/onTouchStart=\{event=>\{readerInteracted\(\)/);
+ assert.match(card,/onPointerDown=\{readerInteracted\}/);
+ assert.match(card,/onKeyDown=\{event=>\{/);
+ assert.match(card,/className="shcNarrationControl"/);
+ assert.match(card,/className="shcCommandResizeHandle"/);
+ assert.match(card,/className="shcTierChooser"/);
+ assert.match(card,/className="shcInlineSpeechLabel"/);
+ assert.match(guest,/dictation\.caption\.secondWait/);
+ assert.match(guest,/role="group" aria-label="HudHud live speech input"/);
+});
+
+test("all Command Center taps only re-arm recognition and do not claim mic before native start",()=>{
+ const home=read("app/search/SearchMemberHome.tsx");
+ const guest=read("app/lib/use-hudhud-guest-voice-caption.ts");
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ const css=read("app/search/search-hudhud-cards.css");
+ assert.match(card,/const firstCanvasTap=useRef\(true\)/);
+ assert.match(card,/if\(listening\)\{announceMic\("Mic on"\);return/);
+ assert.match(card,/expectedMicState\.current=true/);
+ assert.match(card,/pulseMicCanvas\(\);hudHudTapClick\(speakerOn\)/);
+ assert.match(card,/>Tap here to talk<\/p>/);
+ assert.match(card,/pulseMicCanvas\(\)/);
+ assert.match(css,/@keyframes shcMicCanvasBounce/);
+ assert.match(home,/rec\.onstart=\(\)=>\{[\s\S]*?if\(recognition\.current!==rec\)return;[\s\S]*?nativeStarted=true;clearLaunchTimeout\(\)/);
+ assert.match(guest,/rec\.onstart=\(\)=>\{/);
+ assert.doesNotMatch(guest,/rec\.start\(\);setActive\(true\)/);
+ assert.match(home,/setFocused\(false\);setSearch\(""\)/);
+});
+
+test("Search → blank Analytics → HudHud supports two right swipes and safe leftward return",async()=>{
+ const {hudHudSwipeDestination}=await import("../app/lib/hudhud-swipe-navigation.mjs");
+ assert.equal(hudHudSwipeDestination("search",110,4,250,80,390),"/analytics");
+ assert.equal(hudHudSwipeDestination("analytics",120,3,240,200,390),"/hudhud");
+ assert.equal(hudHudSwipeDestination("analytics",-120,2,240,200,390),"/search");
+ assert.equal(hudHudSwipeDestination("hudhud",-130,5,230,315,390),"/analytics");
+ assert.equal(hudHudSwipeDestination("search",110,130,240,80,390),null);
+ assert.equal(hudHudSwipeDestination("search",110,2,240,320,390),null);
+ const route=read("app/analytics/page.tsx");
+ const shell=read("app/search/layout.tsx");
+ const hudhud=read("app/hudhud/layout.tsx");
+ const gestures=read("app/components/HudHudSwipeNavigator.tsx");
+ assert.match(route,/backgroundColor:"#ffffff"/);
+ assert.doesNotMatch(route,/<h[1-6]|<button|<section/);
+ assert.match(shell,/<HudHudSwipeNavigator mode="search"\/>/);
+ assert.match(hudhud,/<HudHudSwipeNavigator mode="hudhud"\/>/);
+ assert.match(gestures,/touchstart/);
+ assert.match(gestures,/touchend/);
+ assert.match(gestures,/BLOCKED="button,a,input,textarea/);
+});
+test("microphone tap is a 1-second waterbed with a soft user-gesture click",()=>{
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ const css=read("app/search/hudhud-mic-waterbed.css");
+ const guest=read("app/search/SearchGuestHudHudHome.tsx");
+ const hook=read("app/lib/use-hudhud-guest-voice-caption.ts");
+ assert.match(card,/micBounceTimer\.current=null\},1040/);
+ assert.match(card,/hudHudTapClick\(speakerOn\)/);
+ assert.match(card,/if\(listening\)\{announceMic\("Mic on"\);return/);
+ assert.match(read("app/lib/hudhud-tap-click.mjs"),/if\(!allowed/);
+ assert.match(css,/animation:shcMicWaterbedTap 1040ms/);
+ assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
+ assert.match(guest,/onMessengerMicrophone=\{activateCommandMic\}/);
+ assert.match(hook,/const ensureListening=useCallback\(\(\)=>\{/);
+ assert.match(hook,/startRecognition\(\); \/\/ iOS user activation/);
+});

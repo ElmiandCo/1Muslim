@@ -127,3 +127,18 @@
 .gscNight .gscHudPanel .scAiSection{border-color:#263132!important}
 .gscNight .gscInlineProfile .scEmbeddedProfile :is(.profileEditor,.avatarEditor,.headerEditor,.profileEditorToolbar,.avatarSettingsCard,.headerSettingsCard){background:transparent!important}
 @media(prefers-reduced-motion:reduce){.gscSheet{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
+
+/* Compact page-appearance control inside the existing profile editor header. */
+.gscThemeSwitch{display:flex;align-items:center;gap:3px;padding:3px;border-radius:999px;
+ border:1px solid rgba(79,121,122,.22);background:rgba(141,165,160,.08);
+ flex:0 0 auto}
+.gscThemeSwitch button{display:grid;place-items:center;width:35px;height:35px;
+ border:0;border-radius:50%;color:#395d64;background:transparent;font-size:21px;
+ cursor:pointer;transition:transform .25s ease,background .25s ease,color .25s ease}
+.gscThemeSwitch button[aria-pressed="true"]{background:#fff;color:#153f53;box-shadow:0 2px 9px #093d4a22}
+.gscThemeSwitch button:hover{transform:scale(1.06)}
+.gscThemeSwitch button:focus-visible{outline:2px solid #2f897f;outline-offset:2px}
+.gscNight .gscThemeSwitch button{color:#ecf4ff}
+.gscNight .gscThemeSwitch button[aria-pressed="true"]{background:#213748;color:#fff}
+@media(max-width:390px){.gscThemeSwitch button{width:29px;height:29px;font-size:17px}}
+@media(prefers-reduced-motion:reduce){.gscThemeSwitch button{transition:none}}

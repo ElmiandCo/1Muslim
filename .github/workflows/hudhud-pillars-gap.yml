@@ -1,0 +1,39 @@
+name: HudHud Pillars Source Images and Search Home Gap
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
+    paths:
+      - app/lib/hudhud-scene-topics.ts
+      - app/lib/hudhud-public-scene-topics.ts
+      - app/lib/hudhud-pillar-card.ts
+      - app/components/HudHudPillarStage.tsx
+      - app/components/hudhud-pillar-stage.css
+      - app/components/HudHudLayeredPresentation.tsx
+      - app/search/SearchHudHudCardStack.tsx
+      - app/search/search-member-home.css
+      - scripts/hudhud-pillars-visual-gap.test.mjs
+      - .github/workflows/hudhud-pillars-gap.yml
+permissions:
+  contents: read
+jobs:
+  context-photo-gap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - name: Exact Pillars topic/photo identity and no blank-screen regression
+        run: node --experimental-strip-types --test scripts/hudhud-pillars-visual-gap.test.mjs
+      - name: Existing visual source and home command regressions
+        run: node --experimental-strip-types --test scripts/hudhud-exact-photo-first.test.mjs scripts/hudhud-command-center-resize.test.mjs scripts/hudhud-spoken-photo-sync.test.mjs
+      - name: TypeScript
+        run: npx tsc --noEmit
+      - name: Next production build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://example.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'ci-placeholder-anon-key' }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'ci-placeholder-publishable-key' }}

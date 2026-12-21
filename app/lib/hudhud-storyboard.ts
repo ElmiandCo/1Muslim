@@ -1,5 +1,11 @@
 import type {HudHudLine,HudHudImage,HudHudMatch} from "../hudhud/HudHudFocusStage";
+import {hudHudProphetVisual} from "./hudhud-prophet-visual.ts";
+import {hudHudSalahPassages,type HudHudSalahVisual} from "./hudhud-salah-guide.ts";
+import {hudHudFamilyPhotoMetadataAllowed,hudHudConversationNeedsNoWebPhotos} from "./hudhud-family-visual-safety.ts";
 import {hudHudSlideWindow,selectHudHudNarrationBeats} from "./hudhud-slide-timeline.ts";
+import {hudHudNaturalMediaIntro} from "./hudhud-natural-voice-guidance.ts";
+import {planHudHudCinematicPassages,hudHudCinematicRecapImages,
+ type HudHudCinematicAct} from "./hudhud-cinematic-acts.ts";
 
 /** Visual scenes may only present evidence already returned by trusted HudHud
  * endpoints. A language-model citation is NOT a verified hadith. */
@@ -15,7 +21,10 @@ export type HudHudStoryScene=
  | {kind:"hadith";hadith:HudHudVerifiedHadith;narration:string}
  | {kind:"results";matches:HudHudMatch[];narration:string}
  | {kind:"answer";text:string;narration:string}
- | {kind:"passage";fullText:string;range:{start:number;end:number};narration:string};
+ | {kind:"passage";fullText:string;range:{start:number;end:number};narration:string;
+    /** Presentation act is metadata, not an extra photo slide or new speech. */
+    act?:HudHudCinematicAct;actIndex?:number;actLength?:number;
+    actPhotoCap?:3|20;actVideoCap?:0|3;prayerStep?:HudHudSalahVisual};
 
 const https=(value:unknown):value is string=>{
  if(typeof value!=="string"||value.length>2048)return false;
@@ -78,6 +87,41 @@ export type HudHudSelectedPassage={start:number;end:number;text:string};
 export function planHudHudSpokenPassages(fullText:string):HudHudSelectedPassage[]{
  const source=fullText.trim();
  if(!source)return [];
+ // Numbered point headings each introduce an independently illustrated beat.
+ // Keep every original character in order; never truncate or paraphrase a list
+ // just to satisfy a fixed three-slide template.
+ const itemMarkers=[...source.matchAll(/(?:^|\n)\s*(?:[-*]\s*)?(?:\*{1,2})?(\d{1,2})[.)]\s+/gm)];
+ if(itemMarkers.length>=2&&itemMarkers.length<=40){
+  const starts=itemMarkers.map(match=>(match.index||0)+(match[0].startsWith("\n")?1:0));
+  if(starts[0]>0)starts.unshift(0);
+  const points:HudHudSelectedPassage[]=[];
+  for(let i=0;i<starts.length;i++){
+   const rawStart=starts[i],rawEnd=starts[i+1]??source.length;
+   const raw=source.slice(rawStart,rawEnd);
+   const start=rawStart+(raw.length-raw.trimStart().length);
+   const end=rawEnd-(raw.length-raw.trimEnd().length);
+   if(end>start)points.push({start,end,text:source.slice(start,end)});
+  }
+  if(points.length>=2)return points;
+ }
+ // Unnumbered bullet points and distinct paragraphs are equally valid
+ // subject changes. Preserve exact spoken ranges and show their own imagery.
+ const bullet=[...source.matchAll(/(?:^|\n)[ \t]*[-•*][ \t]+/gm)]
+  .map(match=>(match.index||0)+(match[0].startsWith("\n")?1:0));
+ const breaks=bullet.length>=2?bullet:
+  [...source.matchAll(/\n[ \t]*\n/g)].map(match=>(match.index||0)+match[0].length);
+ if(breaks.length>=2&&breaks.length<=40){
+  const begins=breaks[0]>0?[0,...breaks]:breaks;
+  const separate:HudHudSelectedPassage[]=[];
+  for(let i=0;i<begins.length;i++){
+   const from=begins[i],to=begins[i+1]??source.length;
+   const raw=source.slice(from,to);
+   const start=from+(raw.length-raw.trimStart().length);
+   const end=to-(raw.length-raw.trimEnd().length);
+   if(end>start)separate.push({start,end,text:source.slice(start,end)});
+  }
+  if(separate.length>=3)return separate;
+ }
  const parts=[...source.matchAll(/[^.!?]+[.!?]+(?=\s|$)|[^.!?]+$/g)].flatMap(match=>{
   const raw=match[0];if(!raw.trim())return [];
   const leading=raw.length-raw.trimStart().length;
@@ -85,7 +129,33 @@ export function planHudHudSpokenPassages(fullText:string):HudHudSelectedPassage[
   const text=raw.trim();
   return [{start,end:start+text.length,text}];
  }).filter(part=>part.text.length>=3);
- if(parts.length<3||source.length<190)return [];
+ if(parts.length<3||source.length<145)return [];
+ // Short explanations keep three source-exact chapters. Richer, longer
+ // explanations deserve 5–12 real information chapters, which the act
+ // director labels as 5–10 deep lessons plus their intro/outro. Every
+ // original sentence in the bounded response remains narrated.
+ // Group by approximate length without breaking a sentence or dropping context.
+ if(source.length<=7000&&parts.length>=3){
+  const target=Math.min(parts.length,source.length<1550?3:
+   source.length<2600?5:source.length<3800?8:12);
+  const chapters:HudHudSelectedPassage[]=[];
+  let from=0;
+  for(let group=0;group<target;group++){
+   const remaining=target-group;
+   const limit=parts.length-(remaining-1);
+   let end=from+1;
+   if(remaining===1)end=parts.length;
+   else{
+    const desired=source.length*(group+1)/target;
+    while(end<limit&&parts[end-1].end<desired)end++;
+   }
+   const first=parts[from],last=parts[end-1];
+   const text=source.slice(first.start,last.end);
+   if(text.trim())chapters.push({start:first.start,end:last.end,text});
+   from=end;
+  }
+  if(chapters.length===target)return chapters;
+ }
  const first=parts[0],last=parts[parts.length-1];
  const middle=parts.slice(1,-1).map((part,index)=>{
   const relevant=/\b(?:if you mean|if you meant|for example|specifically|because|however|revelation|central|important|in other words|this means|in islam|therefore)\b/i.test(part.text);
@@ -102,6 +172,7 @@ export function planHudHudSpokenPassages(fullText:string):HudHudSelectedPassage[
 }
 export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
  if(line.role!=="assistant")return [];
+ if(line.salahGuide)return hudHudSalahPassages();
  // Own-profile preview is privileged first-party data fetched by auth-bound
  // client code; never mix it with a generic provider image/gallery.
  if(line.profileAvatar){
@@ -113,16 +184,23 @@ export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
  // provider are displayed. One featured photo opens the response; the final
  // gallery stays on screen instead of a large, redundant "Swipe to see more"
  // text scene. No invented or AI-generated replacement images.
- const verifiedImages=(line.images||[]).slice(0,15).filter((image):image is HudHudImage=>
+ // Home resolves the visible frame independently. Never turn an array of
+ // unrendered URLs into a spoken introduction or speculative follow-up.
+ const verifiedImages=(line.homeVisual||hudHudProphetVisual(
+  line.presentation?.kind==="image"?line.presentation.query:line.content)||hudHudConversationNeedsNoWebPhotos(
+  line.presentation?.kind==="image"?line.presentation.query:line.content)?[]:line.images||[])
+  .slice(0,15).filter((image):image is HudHudImage=>
   Boolean(image&&https(image.imageUrl)&&https(image.thumbnailUrl)&&https(image.pageUrl)
+   &&hudHudFamilyPhotoMetadataAllowed(image)
    &&typeof image.title==="string"&&typeof image.source==="string"));
  if(verifiedImages.length){
   // The opening photo stays factual; follow-ups are short and relevant, not
   // stock narration. A quiet or unknown subject never needs an extra slide.
   const subject=line.presentation?.kind==="image"?line.presentation.query.trim():"";
   const spokenSubject=storyExcerpt(subject||verifiedImages[0].title,13).replace(/[.!?]+$/,"");
+  const naturalOpening=hudHudNaturalMediaIntro(verifiedImages.length>1?"gallery":"featured",spokenSubject);
   scenes.push({kind:"image",image:verifiedImages[0],
-   narration:"Here is "+spokenSubject+"."});
+   narration:naturalOpening});
   const briefReply=line.content.trim();
   const imageOnly=line.presentation?.kind==="image"&&briefReply.length<=200
    &&(!briefReply||/^(?:Here (?:are real photos|is a photo)(?: of\b|\.)|Let['’]s explore\b)/i.test(briefReply))
@@ -131,17 +209,22 @@ export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
   // Preserve the cinematic image expansion without requiring filler
   // speech. When a useful question exists, ask it just once here; the
   // following gallery is a quiet beat before the existing mic resumes.
-  scenes.push({kind:"image-expanded",image:verifiedImages[0],
+  scenes.push({kind:"image-expanded",image:verifiedImages[1]||verifiedImages[0],
    narration:followUp||""});
-  if(verifiedImages.length>1)
-   scenes.push({kind:"gallery",images:verifiedImages.slice(1),narration:""});
+  // A substantive explanation uses its written intro/deep/outro information
+  // cards before a quiet sourced-media recap; photo-only searches retain
+  // the existing immediate gallery. Intro media itself is not a text slide.
+  const hasSubstantiveAnswer=wordList(line.content||"").length>=35;
+  if(verifiedImages.length>1&&!hasSubstantiveAnswer)
+   scenes.push({kind:"gallery",images:verifiedImages.slice(verifiedImages.length>2?2:1),narration:""});
  }
  const verse=line.verses?.[0];
  if(verse&&/^\d{1,3}:\d{1,3}$/.test(verse.key)&&Number(verse.key.split(":")[0])>=1&&Number(verse.key.split(":")[0])<=114
    &&Number(verse.key.split(":")[1])>=1&&Number(verse.key.split(":")[1])<=286&&verse.arabic?.trim()
    &&verse.english?.trim()&&verse.translation?.trim()){
-  scenes.push({kind:"verse",verse,narration:
-   "Here is the verified Qur'an verse. The Arabic and its English meaning are on screen."});
+  // Narrate exactly the English words displayed beside Arabic calligraphy,
+  // so TTS word positions correspond to visible highlights.
+  scenes.push({kind:"verse",verse,narration:verse.english});
  }
  // Hadith require an independently verified, explicit citation. Never
  // construct a narration or authentic grading from a generic search result.
@@ -149,8 +232,7 @@ export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
  if(hadith?.verified===true&&/^\d+(?::\d+)?$/.test(hadith.number)
    &&hadith.collection?.trim()&&hadith.excerpt?.trim()&&https(hadith.sourceUrl)
    &&new URL(hadith.sourceUrl).hostname==="sunnah.com"){
-  scenes.push({kind:"hadith",hadith,narration:
-   "This cited hadith is available to review at its original source."});
+  scenes.push({kind:"hadith",hadith,narration:hadith.excerpt});
  }
  if(line.presentation?.kind==="results"&&line.matches?.length){
   const matches=line.matches.filter(m=>m.title&&m.href&&
@@ -166,17 +248,24 @@ export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
  if(reply&&!imageOnlyInstruction){
   const passages=planHudHudSpokenPassages(reply);
   if(passages.length){
+   const cinematic=planHudHudCinematicPassages(reply,passages);
+   const scripted=cinematic.length?cinematic:passages.map(passage=>({
+    ...passage,act:"informative" as const,actIndex:0,actLength:1,
+    actPhotoCap:20 as const,actVideoCap:0 as const
+   }));
    // Keep the entire response visible while spoken anchors jump across it.
    // Convert narration into bounded windows. The current first-party player
    // already advances scene by scene in sync with audio; no new permissions,
    // media sources, player, or stored audio are introduced here.
-   const slides=passages.map((passage,index)=>({id:"spoken-"+index,kind:"text" as const,text:passage.text}));
+   const slides=scripted.map((passage,index)=>({id:"spoken-"+index,kind:"text" as const,text:passage.text}));
    for(let offset=0;offset<slides.length;){
     const window=hudHudSlideWindow(slides,offset,6);
     for(let index=0;index<window.slides.length;index++){
-     const passage=passages[offset+index];
+     const passage=scripted[offset+index];
      scenes.push({kind:"passage",fullText:reply,range:{start:passage.start,end:passage.end},
-      narration:passage.text});
+      narration:passage.text,act:passage.act,actIndex:passage.actIndex,
+      actLength:passage.actLength,actPhotoCap:passage.actPhotoCap,
+      actVideoCap:passage.actVideoCap});
     }
     if(window.nextOffset===null)break;
     offset=window.nextOffset;
@@ -186,6 +275,13 @@ export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
    if(summary)scenes.push({kind:"answer",text:summary,narration:summary});
   }
  }
+ // The outro may revisit up to three of the SAME already retrieved,
+ // source-credited visuals. An approved video clip is a separate first-party
+ // DeepWatch action, never synthesized or autoplayed by this planner.
+ if(verifiedImages.length>1&&wordList(reply).length>=35){
+  const images=hudHudCinematicRecapImages(verifiedImages,3);
+  if(images.length>1)scenes.push({kind:"gallery",images,narration:""});
+ }
  // A long answer may have multiple six-scene windows; do not discard
  // verified Qur’an, hadith, images or concluding passages at scene eight.
  return scenes;
@@ -193,7 +289,7 @@ export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
 /** Timed fallbacks respect a sensible minimum for reading when muted or
  * speech events are not reported by iOS. No elapsed timer runs off-screen. */
 export function storySceneHoldMs(scene:HudHudStoryScene):number{
- if(!scene.narration.trim())return 700; // Quiet visual beat; no fake speech or microphone state.
+ if(!scene.narration.trim())return 2400; // Quiet visual beat; no fake speech or microphone state.
  const reading=scene.kind==="verse"?wordList(scene.verse.english).length:
   scene.kind==="hadith"?wordList(scene.hadith.excerpt).length:
   scene.kind==="answer"?wordList(scene.text).length:wordList(scene.narration).length;

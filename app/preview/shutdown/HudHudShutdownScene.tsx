@@ -29,7 +29,7 @@ const SCRIPTS:Record<Phase,{eyebrow:string;headline:string;body:string;spoken:st
   eyebrow:"ONE MUSLIM · SECURITY ACCESS",
   headline:"$1.00. For life.",
   body:"One dollar, one lifetime. How many Muslims would you like to sponsor?",
-  spoken:"Assalamu alaikum. Security Access is only one dollar for life, with lifetime basic access. 1Muslim Unlocked, powered by HudHud Unlimited, is fifteen dollars and ninety-nine cents per month for additional presentations, DeepWatch categories, and more. 1Muslim Pro is one hundred dollars per year for annual premium membership. These are optional upgrades separate from the one dollar lifetime access. Explore HudHud and DeepWatch, and you may sponsor other Muslims too. Masha Allah."
+  spoken:"Assalamu alaikum. Security Access is only one dollar for life, with lifetime basic access. 1Muslim Unlocked, powered by HudHud Unlimited, starts at five dollars and ninety-nine cents for the first month, then nine dollars and ninety-nine cents monthly, for additional presentations, DeepWatch categories, and more. 1Muslim Pro is one hundred dollars per year for annual premium membership. Both upgrades include the one dollar lifetime Security Access. You can explore without paying. Explore HudHud and DeepWatch, and you may sponsor other Muslims too. Masha Allah."
  },
  reason:{
   eyebrow:"YOUR CHOICE MATTERS",
@@ -73,7 +73,8 @@ const FRAMES=[
 const EXTRAS=[1,5,10,25,100,1000,10000,1000000] as const;
 const SHADE:Record<Phase,string>={intro:"quiet",interrupted:"urgent",warning:"urgent",offer:"offer",reason:"reason",unlocked:"open"};
 const ONE_MUSLIM_LIFETIME_DOLLARS=1;
-const UNLOCKED_MONTHLY_DOLLARS=15.99;
+const UNLOCKED_MONTHLY_DOLLARS=9.99;
+const UNLOCKED_INTRO_DOLLARS=5.99;
 const PRO_ANNUAL_DOLLARS=100;
 type OptionalPlan="none"|"unlocked"|"pro";
 const price=(dollars:number)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",minimumFractionDigits:2}).format(dollars);
@@ -248,6 +249,7 @@ export default function HudHudShutdownScene({onExit,celebration=false}:{onExit?:
  const showRefusalVerses=noThanks>0&&(phase==="reason"||phase==="unlocked");
  const visibleFrame=celebration?CELEBRATION_FRAME:phase==="intro"?FRAMES[0]:(phase==="interrupted"||phase==="warning")?FRAMES[frame===0?1:frame]:FRAMES[1];
  const lifetimeTotal=ONE_MUSLIM_LIFETIME_DOLLARS*(extra+1);
+ const previewTotal=extra+(optionalPlan==="unlocked"?UNLOCKED_INTRO_DOLLARS:optionalPlan==="pro"?PRO_ANNUAL_DOLLARS:ONE_MUSLIM_LIFETIME_DOLLARS);
  const sponsorCount=12;
  const changeSponsors=(delta:number)=>setExtra(current=>Math.max(0,Math.min(1_000_000,current+delta)));
  const submitSceneSearch=(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();const value=sceneSearch.trim().slice(0,900);if(!value)return;window.speechSynthesis?.cancel();window.location.assign("/search?q="+encodeURIComponent(value))};
@@ -374,11 +376,11 @@ export default function HudHudShutdownScene({onExit,celebration=false}:{onExit?:
        <p>Lifetime basic access</p>
        <small>Your membership · Optional sponsorship above</small>
       </div>
-      <button type="button" className={"hsRateCard hsHudHudPlan hsRateUnlocked"+(optionalPlan==="unlocked"?" hsHudHudPlanSelected":"")} onClick={()=>setOptionalPlan(v=>v==="unlocked"?"none":"unlocked")} aria-pressed={optionalPlan==="unlocked"} aria-label="Select optional 1Muslim Unlocked for $15.99 per month">
+      <button type="button" className={"hsRateCard hsHudHudPlan hsRateUnlocked"+(optionalPlan==="unlocked"?" hsHudHudPlanSelected":"")} onClick={()=>setOptionalPlan(v=>v==="unlocked"?"none":"unlocked")} aria-pressed={optionalPlan==="unlocked"} aria-label="Preview HudHud Unlocked: $5.99 first month then $9.99 monthly including lifetime access">
        <span className="hsRateHeading"><span className="hsRateGlyph hsHudHudPlanGlyphAI" aria-hidden="true">H</span><strong>1MUSLIM UNLOCKED</strong><span className="hsRateBadge hsRateCheck" aria-hidden="true">{optionalPlan==="unlocked"?"✓":"+"}</span></span>
-       <span className="hsRateAmount"><strong>{price(UNLOCKED_MONTHLY_DOLLARS)}</strong><span>PER<br/>MONTH</span></span>
-       <span className="hsRateDescription">Extra HudHud requests and submissions</span>
-       <small>Optional monthly subscription</small>
+       <span className="hsRateAmount"><strong>{price(UNLOCKED_INTRO_DOLLARS)}</strong><span>FIRST<br/>MONTH</span></span>
+       <span className="hsRateDescription">Then {price(UNLOCKED_MONTHLY_DOLLARS)}/month · Lifetime basic access included</span>
+       <small>Monthly after introductory price</small>
       </button>
       <button type="button" className={"hsRateCard hsHudHudPlan hsProPlan hsRateBusiness"+(optionalPlan==="pro"?" hsHudHudPlanSelected":"")} onClick={()=>setOptionalPlan(v=>v==="pro"?"none":"pro")} aria-pressed={optionalPlan==="pro"} aria-label="Select optional 1Muslim Pro for $100 per year">
        <span className="hsRateHeading"><span className="hsRateGlyph hsHudHudPlanGlyphPro" aria-hidden="true">✦</span><strong>1MUSLIM PRO</strong><span className="hsRateBadge hsRateCheck" aria-hidden="true">{optionalPlan==="pro"?"✓":"+"}</span></span>
@@ -388,9 +390,9 @@ export default function HudHudShutdownScene({onExit,celebration=false}:{onExit?:
       </button>
      </div>
      <div className="hsPriceSummary" aria-live="polite">
-      <span>{extra?"You + "+extra.toLocaleString("en-US")+" sponsored":"Just you"} · lifetime</span>
-      <strong>{price(lifetimeTotal)}</strong>
-      <small>{optionalPlan==="unlocked"?"Plus "+price(UNLOCKED_MONTHLY_DOLLARS)+"/month for Unlocked":optionalPlan==="pro"?"Plus "+price(PRO_ANNUAL_DOLLARS)+"/year for 1Muslim Pro":"Optional plans billed separately"}</small>
+      <span>{extra?"You + "+extra.toLocaleString("en-US")+" sponsored":"Just you"} · preview only</span>
+      <strong>{price(previewTotal)}</strong>
+      <small>{optionalPlan==="unlocked"?"Then "+price(UNLOCKED_MONTHLY_DOLLARS)+"/month (lifetime access included)":optionalPlan==="pro"?"Then "+price(PRO_ANNUAL_DOLLARS)+"/year (lifetime access included)":"One-time access; sponsorships are $1 each"}</small>
       <small>No payment is collected on this screen</small>
      </div>
      <div className="hsOfferActions">

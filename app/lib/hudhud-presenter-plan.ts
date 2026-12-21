@@ -9,13 +9,15 @@ const ART={
  nature:{day:"/assets/decorations/background-nature-day.PNG",night:"/assets/decorations/background-nature-night.PNG",label:"Decorative nature photograph",role:"decorative"},
  valley:{day:"/assets/decorations/background-valley-day.PNG",night:"/assets/decorations/background-valley-night.PNG",label:"Decorative landscape photograph",role:"decorative"},
  mosque:{day:"/assets/decorations/background-mosque-day.PNG",night:"/assets/decorations/background-mosque-night.PNG",label:"Decorative mosque artwork, not an image of a historical event",role:"decorative"},
- technology:{day:"/assets/profile-backgrounds/sapphire-home.PNG",night:"/assets/profile-backgrounds/obsidian.PNG",label:"Decorative abstract technology-themed artwork",role:"decorative"}
+ technology:{day:"/assets/profile-backgrounds/sapphire-home.PNG",night:"/assets/profile-backgrounds/obsidian.PNG",label:"Decorative abstract technology-themed artwork",role:"decorative"},
+ business:{day:"https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200&q=80",night:"https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200&q=80",label:"Decorative office photography, not evidence of a particular business",role:"decorative"}
 } as const satisfies Record<string,HudHudAmbientVisual>;
 
 /** Locally hosted, known artwork guarantees a visual when live photo search
  * has no source-backed result. Never invent a scene or upload Qur'an art. */
 export function chooseHudHudAmbientVisual(answer:string):HudHudAmbientVisual{
  const text=answer.slice(0,7000).toLowerCase();
+ if(/\b(?:business|startup|company|entrepreneur|llc|revenue|marketing|sales|profit|invest|finance|budget|pricing|customer|clients?|branding|logo|accounting|small enterprise)\b/u.test(text))return ART.business;
  if(/\b(?:qur['’]?an|quran|allah|salah|mosque|prayer|hadith|prophet|surah|sunnah|islam)\b/u.test(text))return ART.mosque;
  if(/\b(?:code|software|powerapps|technology|computer|ai|artificial intelligence|robot|digital|internet|science)\b/u.test(text))return ART.technology;
  if(/\b(?:car|road|travel|mountain|journey|adventure|drive|driving|city)\b/u.test(text))return ART.valley;

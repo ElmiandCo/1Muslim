@@ -1,0 +1,61 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {
+ HOME_SEARCH_MIN_HEIGHT,HOME_SEARCH_MAX_HEIGHT,homeSearchComposerHeight,
+ homeSearchLift,homeSearchEnterSubmits
+} from "../app/search/home-search-composer.ts";
+const get=(path)=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+test("Search expands upward only to double its original height",()=>{
+ assert.equal(HOME_SEARCH_MIN_HEIGHT,40);
+ assert.equal(HOME_SEARCH_MAX_HEIGHT,80);
+ assert.equal(homeSearchComposerHeight(10),40);
+ assert.equal(homeSearchComposerHeight(75),75);
+ assert.equal(homeSearchComposerHeight(600),80);
+ assert.equal(homeSearchLift(40),0);
+ assert.equal(homeSearchLift(80),40);
+ assert.equal(homeSearchLift(600),40);
+});
+test("desktop Enter submits; Shift+Enter or iPhone Return wraps",()=>{
+ assert.equal(homeSearchEnterSubmits("Enter",false,false,true),true);
+ for(const [key,shift,composing,desktop] of [
+  ["Enter",true,false,true],["Enter",false,true,true],
+  ["Enter",false,false,false],["Escape",false,false,true]
+ ]){
+  assert.equal(homeSearchEnterSubmits(key,shift,composing,desktop),false);
+ }
+});
+test("real member Search textarea wraps with focus and form submission preserved",()=>{
+ const home=get("app/search/SearchMemberHome.tsx"),css=get("app/search/search-home-autogrow.css");
+ assert.match(home,/import "\.\/search-home-autogrow\.css"/);
+ assert.match(home,/const userInput=useRef<HTMLTextAreaElement>\(null\)/);
+ assert.match(home,/<textarea ref=\{userInput\}/);
+ // The search pill is a launcher after the approved inline composer change.
+ // The draft stays in exactly one editable textarea; never mirror interim speech.
+ const card=get("app/search/HudHudCardComposer.tsx");
+ assert.match(home,/value=\{composerOpen\?"":manualDraft\}/);
+ assert.match(home,/onFocus=\{\(\)=>\{setProfileSlideOpen\(false\);setFocused\(true\);clearHomeProfileMarker\(\);setComposerOpen\(true\)\}\} readOnly/);
+ assert.match(home,/inlineComposer=\{\{active:composerOpen,draft:manualDraft,speechText:liveTranscript,listening,/);
+ assert.match(home,/onChange:next=>\{setManualDraft\(next\);setSearch\(next\)\}/);
+ assert.match(home,/onSend:\(\)=>\{const message=manualDraft\.trim\(\);if\(message\)\{setComposerOpen\(false\);triggerSubmitPulse\(\);runQuestion\(message,"search"\)\}\}/);
+ assert.match(card,/<form className="hhInlineComposer"[^>]*onSubmit=\{send\}/);
+ assert.match(card,/<textarea ref=\{input\} rows=\{5\}/);
+ assert.match(card,/value=\{draft\}/);
+ assert.match(card,/onChange=\{event=>onChange\(event\.target\.value\)\}/);
+ assert.match(card,/input\.current\?\.focus\(\{preventScroll:true\}\)/);
+ assert.match(card,/if\(draft\.trim\(\)&&!disabled\)onSend\(\)/);
+ assert.match(card,/disabled=\{!draft\.trim\(\)\|\|disabled\}/);
+ assert.match(home,/const submitted=manualDraft\.trim\(\)\|\|pendingSearchReview\.current/);
+ assert.doesNotMatch(home,/setManualDraft\((spoken|correctedPreview|raw)\)/);
+ assert.match(home,/rows=\{1\}/);
+ assert.match(home,/onChange=\{e=>\{landingVoiceInterrupted\.current=true;setManualDraft\(e\.target\.value\);setSearch\(e\.target\.value\)\}\}/);
+ assert.match(home,/data-search-expanded=\{composerHeight>40\?"true":"false"\}/);
+ assert.match(home,/homeSearchLift\(composerHeight\)/);
+ assert.match(home,/\.form\?\.requestSubmit\(\)/);
+ assert.match(home,/const submit=\(e:FormEvent<HTMLFormElement>\)=>\{/);
+ assert.match(home,/triggerSubmitPulse\(\);runQuestion\(submitted,"search"\)/);
+ assert.doesNotMatch(home,/<input ref=\{userInput\}/);
+ assert.match(css,/max-height:80px/);
+ assert.match(css,/\.smhWelcome\[data-search-expanded="true"\]> :first-child/);
+ assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
+});

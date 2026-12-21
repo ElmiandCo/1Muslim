@@ -1,4 +1,7 @@
 import {HOME_GALLERY_PHOTOS,safeGalleryUrl,type GalleryPhoto} from "../search/search-home-gallery-data.ts";
+import {hudHudFamilyPhotoMetadataAllowed} from "./hudhud-family-visual-safety.ts";
+import {HUDHUD_PUBLIC_PHOTO_TOPICS,hudHudPublicBeatFocus,hudHudDomesticBeatFocus} from "./hudhud-public-scene-topics.ts";
+import {hudHudNamedSceneSubject} from "./hudhud-scene-topics.ts";
 
 /** Topic-grounded, source-attributed editorial visuals. Never imply a modern
  * photograph is documentation of a Prophet, revelation or historical event.
@@ -47,12 +50,18 @@ const SUNRISE=verifiedPhoto("Sunrise over clouds","photo-1777659026007-83a8be798
 // "trust", "digital" and generic scenery. Their editorial fallback photos
 // depict the named subject, even when image search is down or rate-limited.
 const TOPICS:Topic[]=[
+ // Concrete narration subjects override broad History/Faith categories.
+ // Preserve the separately reviewed bird/hoopoe and cat/dog visual sets.
+ ...HUDHUD_PUBLIC_PHOTO_TOPICS.filter(t=>t.id!=="birds").map(t=>({
+  id:t.id,query:t.query,caption:t.id,photos:[],
+  pattern:t.spoken,imagePattern:t.caption
+ })),
  {id:"cats",query:"domestic cat pet feline kitten photography",
   caption:"Domestic cats",photos:[CAT_PORTRAIT,CAT_TABBY],
   pattern:/\b(?:cats?|kittens?|kitties|kitty|felines?|tabby|muezza)\b/i,
   imagePattern:/\b(?:cats?|kittens?|kitties|kitty|felines?|tabby)\b/i},
  {id:"dogs",query:"domestic dog puppy pet canine photography",
-  caption:"Domestic dogs",photos:[7],
+  caption:"Domestic dogs",photos:[8],
   pattern:/\b(?:dogs?|puppies|puppy|canines?|retrievers?|poodles?|huskies|husky)\b/i,
   imagePattern:/\b(?:dogs?|puppies|puppy|canines?|retrievers?|poodles?|huskies|husky)\b/i},
  {id:"finance_banking",query:"central bank federal reserve bank of england monetary policy",
@@ -75,7 +84,7 @@ const TOPICS:Topic[]=[
   imagePattern:/\b(?:money|banknote|cash|dollar|euro|currency|coin|bank|financial|finance|econom|inflation|investment)\b/i},
  {id:"birds",query:"hoopoe bird wildlife photo",caption:"Hoopoe and wildlife",
   photos:[HOOPOE,HOOPOE_CLOSE],pattern:/\b(?:hoopoe|hud\s?hud\s+bird|birds?|wings?|feathers?|flocks?|nesting)\b/i,
-  imagePattern:/\b(?:hoopoe|bird|wildlife|avian)\b/i},
+  imagePattern:HUDHUD_PUBLIC_PHOTO_TOPICS.find(t=>t.id==="birds")!.caption},
  {id:"sun",query:"sunrise sunlight sky nature photograph",caption:"Sunlight and sky",
   photos:[SUNRISE],pattern:/\b(?:sun|sunlight|sunrise|sunset|solar|sun[- ]worship|worshipped the sun)\b/i,
   imagePattern:/\b(?:sun|sunrise|sunset|sky|sunlight|solar)\b/i},
@@ -94,25 +103,42 @@ const TOPICS:Topic[]=[
   pattern:/\b(?:letter|wrote|writing|message|invitation|correspondence|delivered|sent a reply)\b/i,
   imagePattern:/\b(?:letter|manuscript|parchment|writing|document)\b/i},
  {id:"faith",query:"mosque Islamic architecture photograph",caption:"Faith and worship",
-  photos:[4],pattern:/\b(?:allah|faith|prayer|mosque|salah|worship|islam|muslim|dua|sunnah|hadith)\b/i,
+  photos:[5],pattern:/\b(?:allah|faith|prayer|mosque|salah|worship|islam|muslim|dua|sunnah|hadith)\b/i,
   imagePattern:/\b(?:mosque|masjid|islam|prayer|quran|worship)\b/i,weak:true},
  {id:"animals",query:"wild animals wildlife nature photograph",caption:"Animals",
-  photos:[1,7],pattern:/\b(?:animals?|cats?|dogs?|wildlife|creatures?)\b/i,
+  photos:[2,16],pattern:/\b(?:animals?|cats?|dogs?|wildlife|creatures?)\b/i,
   imagePattern:/\b(?:animals?|cats?|dogs?|wildlife)\b/i},
  {id:"technology",query:"technology electronics innovation photography",caption:"Technology",
-  photos:[3,11],pattern:/\b(?:technology|computer|software|coding|powerapps|artificial intelligence|devices?|phones?|robots?)\b/i,
+  photos:[4,12],pattern:/\b(?:technology|computer|software|coding|powerapps|artificial intelligence|devices?|phones?|robots?)\b/i,
   imagePattern:/\b(?:technology|computer|software|electronics|devices|robot|digital)\b/i},
  {id:"car",query:"modern cars highway transportation photograph",caption:"Transportation",
-  photos:[0,10],pattern:/\b(?:cars?|vehicles?|driving|highway|engine|automobile)\b/i,
+  photos:[1,11],pattern:/\b(?:cars?|vehicles?|driving|highway|engine|automobile|toyota|supra|porsche|mustang|nissan|lamborghini|ferrari|bmw|mercedes|sedan|sports\s*car)\b/i,
   imagePattern:/\b(?:cars?|vehicles?|automobile|driving)\b/i},
  {id:"travel",query:"mountain journey landscape photography",caption:"Places and journeys",
-  photos:[2,9],pattern:/\b(?:travel|journey|desert|mountains?|roads?|landscape|migration|sea|oceans?)\b/i,
+  photos:[3,9],pattern:/\b(?:travel|journey|desert|mountains?|roads?|landscape|migration|sea|oceans?)\b/i,
   imagePattern:/\b(?:mountain|landscape|travel|road|journey|desert|ocean)\b/i},
  {id:"community",query:"city people community photography",caption:"Community and places",
-  photos:[8],pattern:/\b(?:people|nation|community|cities|city|society|leaders?|country)\b/i,
+  photos:[0],pattern:/\b(?:people|nation|community|cities|city|society|leaders?|country)\b/i,
   imagePattern:/\b(?:community|people|crowd|city|neighborhood)\b/i,weak:true}
 ];
 const BY_ID=new Map(TOPICS.map(topic=>[topic.id,topic]));
+
+/** Keep every narrated point in its own visual category. A photo about an
+ * earlier bullet must not silently illustrate the next one. A missing
+ * category match is preferable to an unrelated source. */
+export function hudHudPhotoMatchesBeatCategory(title:string,topicId:string):boolean{
+ if(topicId==="unmatched"||!topicId)return true;
+ const topic=BY_ID.get(topicId);
+ if(!topic)return true;
+ // A source caption naming a precise vehicle make/model (e.g. Maserati,
+ // Audi R8) is stronger evidence than a generic word like "car".
+ if(topicId==="car")return /\b(?:cars?|automobiles?|vehicles?|sedans?|coupes?|suvs?|trucks?|roadsters?|hatchbacks?|sports\s*car|maserati|ferrari|lamborghini|audi|bmw|mercedes|ford|mustang|porsche|tesla|toyota|honda|nissan|volkswagen|chevrolet|mazda|hyundai|kia|jaguar|bentley|rolls[- ]royce|mclaren|bugatti|aston\s*martin|pagani)\b/i.test(title);
+ if(!topic.imagePattern.test(title))return false;
+ if(topicId==="cats"&&/\b(?:dogs?|puppies?|moose|deer|stags?|elk|lions?|tigers?)\b/i.test(title))return false;
+ if(topicId==="dogs"&&/\b(?:cats?|kittens?|moose|deer|stags?|elk|lions?|tigers?)\b/i.test(title))return false;
+ return true;
+}
+
 const FINANCE_SIGNAL=/\b(?:money|monies|currenc(?:y|ies)|cash|dollars?|banknotes?|financial|finance|econom(?:y|ies|ics|ic)|central banks?|federal reserve|bank of england|banking|inflation|monetary policy|interest rates?|goods and services)\b/i;
 const SCENE_OVERRIDES:Record<string,string>={verse:"revelation",hadith:"faith"};
 const CAT_SIGNAL=/\b(?:cats?|kittens?|kitties|kitty|felines?|tabby|muezza)\b/i;
@@ -121,12 +147,22 @@ function topicFor(scene:HudHudVisualScene,previous:Topic|null,financeContext:boo
  const override=SCENE_OVERRIDES[scene.kind];
  if(override)return BY_ID.get(override)!;
  const narration=scene.narration.slice(0,950);
+ // Named verified landmarks outrank generic nearby concepts. Return
+ // unmatched so the existing exact-landmark title check can select a real
+ // Niagara Falls photo instead of a generic waterfall caption category.
+ if(hudHudNamedSceneSubject(narration))return null;
  // "Prophet Muhammad and his cat" is about a cat, not "historical places".
  // The current species and the overall answer's species context override
  // weak generic "animal", "people", "Islam" and "history" keyword matches.
- if(CAT_SIGNAL.test(narration))return BY_ID.get("cats")!;
- if(DOG_SIGNAL.test(narration))return BY_ID.get("dogs")!;
- if(speciesContext)return BY_ID.get(speciesContext)!;
+ const domestic=hudHudDomesticBeatFocus(narration);
+ if(domestic)return BY_ID.get(domestic)!;
+ // Reuse the precise first-mentioned PUBLIC visual subject resolver already
+ // used by hudHudPhotoIsRelevant. A sentence about elephants then lions
+ // must have the SAME category in both stage and source-caption gates.
+ const publicFocus=hudHudPublicBeatFocus(narration);
+ if(publicFocus)return BY_ID.get(publicFocus.id)||null;
+ // Carry implicit cat/dog context ONLY after searching the current passage
+ // for its own explicitly named subject (car, technology, prayer, etc.).
  // A concrete letter/message is more illustrative than a generic mention
  // of a queen or country in the same sentence.
  const messageTopic=BY_ID.get("message")!;
@@ -134,6 +170,11 @@ function topicFor(scene:HudHudVisualScene,previous:Topic|null,financeContext:boo
  const direct=TOPICS.find(topic=>topic.pattern.test(narration)&&
   (!topic.financeOnly||financeContext||FINANCE_SIGNAL.test(narration)));
  if(direct&&!direct.weak)return direct;
+ // A newly named mosque/prayer or community is a real category switch even
+ // when an earlier bullet discussed a pet; do not let implicit species win.
+ if(direct?.id==="faith"&&/\b(?:mosque|masjid|prayer|salah|worship)\b/i.test(narration))return direct;
+ if(direct?.id==="community"&&/\b(?:community|neighborhood|crowds?|cities|city|towns?)\b/i.test(narration))return direct;
+ if(speciesContext)return BY_ID.get(speciesContext)!;
  // Generic words such as "people" and "trust" must not jump from money
  // into unrelated crowd, selfie, nature, faith, or lifestyle photographs.
  if(financeContext){
@@ -193,7 +234,8 @@ export function safeHudHudSceneImage(result:unknown,query:string):{imageUrl:stri
  const image=result as Record<string,unknown>;
  const imageUrl=safeGalleryUrl(image.thumbnailUrl)||safeGalleryUrl(image.imageUrl);
  const pageUrl=safeGalleryUrl(image.pageUrl);
- if(!imageUrl||!pageUrl||typeof image.title!=="string"||typeof image.source!=="string")return null;
+ if(!imageUrl||!pageUrl||typeof image.title!=="string"||typeof image.source!=="string"||
+  !hudHudFamilyPhotoMetadataAllowed({title:image.title,source:image.source,imageUrl,pageUrl}))return null;
  const title=image.title.trim();
  if(title.length<4||STOCK_OR_WATERMARK.test(title+" "+image.source+" "+pageUrl+" "+imageUrl))return null;
  // Species validation must be exact. "Deer in the wild" never satisfies a
