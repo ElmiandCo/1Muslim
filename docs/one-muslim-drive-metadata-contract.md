@@ -1,0 +1,33 @@
+# One Muslim Drive metadata companion (#2220 / #2211)
+
+Review only, not deployed. This is the owner-scoped folder and ordering half of
+the shared Private Collections architecture. The existing private collection
+item is the sole authoritative file row; this companion has no file bytes,
+bucket, object path, upload, public post or signed-URL mechanism.
+
+* The authenticated RPCs derive the owner from auth.uid(), serialize changes
+  on that owner's revision row, reject stale revisions and validate every
+  parent/target. Three user-created root folders maximum, nested folders,
+  cycle prevention, rename and deterministic before-sibling reorder.
+* Folder and file orders are separate. A null before ID means append; the
+  same RPC supports drag/drop or an accessible Move/up/down action. Clients
+  must load the authoritative snapshot and revision after a successful write
+  or conflict, not pretend an optimistic order persisted. Unplaced files
+  remain in the shared library and can be placed by ID. Active file placement
+  requires the real source owner and non-deleted row; deletion hides placement
+  through RLS. No file deletion is performed here. Restore ordering still
+  needs coordinated review (restored hidden placements may share an order
+  index; tie-break by stable ID).
+* Test fixture uses only a synthetic source table exposing the actual
+  id/owner_id/deleted_at contract in a disposable PostgreSQL database.
+  It is not proof of hosted Supabase Auth/Storage isolation or migration safety.
+* No system folders/protected record deletion, favorites, category ordering,
+  file rename, thumbnails, upload, type expansion, recovery, API wiring or
+  user-visible UI in this slice. #2211 owns secure storage/upload/signing and
+  currently supports only PNG/JPEG/MP4; documents and audio must not be enabled
+  before validated expansion. Integration and sensitive review required before
+  promotion. No public fallback, localStorage, demo rows, or new storage.
+* Next: review shared lifecycle/locking (including deletion and restore),
+  real two-account Supabase HTTP parity, owner-scoped snapshot API, persistent
+  category ordering and accessible Files/Gallery component wired to authorized
+  rows and validated uploads. Do not run hosted migrations without approval.

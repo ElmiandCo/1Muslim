@@ -10,6 +10,8 @@ on:
       - 'scripts/live-recents-concurrency.sh'
       - 'scripts/live-recents.test.mjs'
       - 'app/lib/live-recents.mjs'
+      - 'supabase/schema-review/one-muslim-drive-metadata.sql'
+      - 'scripts/one-muslim-drive-metadata-db.sql'
 permissions:
   contents: read
 jobs:
@@ -56,3 +58,14 @@ jobs:
           test -n "$SCRATCH_CONTAINER"
           docker cp scripts/live-recents-concurrency.sh "$SCRATCH_CONTAINER:/tmp/recents-test/scripts/"
           docker exec "$SCRATCH_CONTAINER" bash /tmp/recents-test/scripts/live-recents-concurrency.sh
+
+      - name: Verify shared Drive metadata in a separate disposable database
+        env:
+          SCRATCH_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$SCRATCH_CONTAINER"
+          docker cp scripts/one-muslim-drive-metadata-db.sql "$SCRATCH_CONTAINER:/tmp/recents-test/scripts/"
+          docker cp supabase/schema-review/one-muslim-drive-metadata.sql "$SCRATCH_CONTAINER:/tmp/recents-test/supabase/schema-review/"
+          docker exec "$SCRATCH_CONTAINER" createdb -U postgres drive_metadata_test
+          docker exec "$SCRATCH_CONTAINER" psql -X -U postgres -v ON_ERROR_STOP=1 -d drive_metadata_test -f /tmp/recents-test/scripts/one-muslim-drive-metadata-db.sql
