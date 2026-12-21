@@ -84,3 +84,31 @@ test("Home trending uses existing permission-scoped Pulse feed and links to the 
  assert.ok(home.includes('discovery.kind==="trending"?"Trending on PuLsE":"Recent on PuLsE"'));
  assert.ok(home.indexOf("<HomePulseTrending/>")>home.indexOf("</nav>"));
 });
+
+import {pulsePublicImage} from "../app/lib/pulse.ts";
+test("Profile Pulse uses actual HTTPS image attachments, including images following video; rejects unsafe URLs",()=>{
+ const image="https://example.com/storage/v1/object/public/community-media/a.png";
+ assert.equal(pulsePublicImage({media_url:image,media_type:"image/png"}),image);
+ assert.equal(pulsePublicImage({media_url:"https://example.com/movie.mp4",media_type:"video/mp4",media_items:[null,{url:image,type:"image/webp"}]}),image);
+ assert.equal(pulsePublicImage({media_url:"javascript:alert(1)",media_type:"image/png"}),null);
+ assert.equal(pulsePublicImage({media_url:"https://user:pass@example.com/a.png",media_type:"image/png"}),null);
+ assert.equal(pulsePublicImage({media_url:"http://example.com/a.png",media_type:"image/png"}),null);
+ assert.equal(pulsePublicImage({}),null);
+});
+test("Marked Home profile PuLsE section retains auth and navigation, uses actual covers and honest trending fallback",()=>{
+ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const view=read("app/search/HudHudProfileDiscovery.tsx"),css=read("app/search/ProfilePulseDiscovery.module.css");
+ assert.ok(view.includes('data-discovery="pulse"'));
+ assert.ok(view.includes("<ProfilePulseBrand/>"));
+ assert.ok(view.includes('href={"/pulse?topic="+id}'));
+ assert.ok(view.includes('href={"/pulse?post="+encodeURIComponent(post.id)}'));
+ assert.ok(view.includes('href="/pulse?compose=1"'));
+ assert.ok(view.includes('image:pulsePublicImage(row)'));
+ assert.ok(view.includes('<PulseTopicArtwork topic={post.topic}/>'));
+ assert.ok(view.includes('trend.kind==="trending"?"Trending posts":"Recent posts"'));
+ assert.ok(view.includes('row.author_id===owner'));
+ assert.ok(view.includes('user?.id!==memberId'));
+ assert.ok(view.includes('controller.abort();subscription.unsubscribe()'));
+ assert.ok(css.includes('.panel .creatorCopy>strong')&&css.includes('color:#fff!important'));
+ assert.ok(css.includes('data-lead=true')&&css.includes('prefers-reduced-motion:reduce')&&css.includes('forced-colors:active'));
+});
