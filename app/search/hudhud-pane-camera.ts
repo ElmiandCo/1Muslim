@@ -83,7 +83,9 @@ export function mountPaneCamera(root:HTMLElement,reveal:(pane:Pane)=>void,onLowe
   cancelLowerTap();delete root.dataset.chatFull;delete root.dataset.full;delete root.dataset.focusPane;clearUserSplit();
   root.dispatchEvent(new CustomEvent("hudhud:shelf",{detail:mode}));
  }
- function exitChat(){restoreChatSplit("half")}
+ // Preserve the existing focus-toggle/keyboard exit contract. The new explicit
+ // restore controls use restoreChatSplit instead, returning to an equal split.
+ function exitChat(){delete root.dataset.chatFull;delete root.dataset.full;root.dataset.focusPane="bottom";root.dispatchEvent(new CustomEvent("hudhud:shelf",{detail:"half"}))}
  function restoreChatEvent(event:Event){const mode=(event as CustomEvent).detail;restoreChatSplit(mode==="full"?"full":"half")}
 
  function openChat(){if(root.dataset.expandedPane==="bottom"){clearUserSplit();root.dataset.focusPane="bottom"}if(root.dataset.focusPane!=="bottom")return;root.dataset.chatFull="true";delete root.dataset.focusPane;root.dispatchEvent(new CustomEvent("hudhud:shelf",{detail:"full"}))}
