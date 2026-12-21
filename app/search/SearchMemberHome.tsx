@@ -31,6 +31,7 @@ import {hudHudExplanationPrompt,hudHudReleaseIntroForAnswer,hudHudCommitRecogniz
 import {homeReply,photoFailure} from "../lib/hudhud-home-reply";
 import {imageQueryFromHudHud} from "../lib/hudhud-presentation";
 import {useHomeEntryReady,useHomeEntryMic} from "./HomeIntroBoundary";
+import {wantsHomeProfile,clearHomeProfileMarker} from "../lib/home-profile-navigation";
 import {HOME_ENTRY_WELCOME,HOME_ENTRY_STORIES_WELCOME,listenForHomeEntryNarration,listenForHomeEntryAudio,publishHomeEntryProgress} from "./hudhud-entry";
 import {GUEST_MAINTENANCE} from "../lib/guest-maintenance";
 import {useHudHudInPlaceReply} from "./useHudHudInPlaceReply";
@@ -316,6 +317,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  // Silence starts at page mount, NOT at the end of an authentication fetch.
  const landingSilentUntil=useRef(Date.now()+4000);
  const landingVoiceInterrupted=useRef(false);
+ useEffect(()=>{if(member?.id&&wantsHomeProfile()){setProfileSlideOpen(true);landingVoiceInterrupted.current=true;setArriving(false)}},[member?.id]);
  // A browser recognition restart must not discard an unfinished long thought.
  const rawTranscript=useRef("");
  const unfinishedVoice=useRef("");
@@ -409,7 +411,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    if(!fresh)landingVoiceInterrupted.current=true;
    // The first greeting stays one-time; the docking choreography now replays
    // whenever the signed-in Home is entered again.
-   setArriving(!reduced());
+   setArriving(!wantsHomeProfile()&&!reduced());
   }).catch(()=>{});
   return()=>{live=false};
  },[]);
@@ -592,7 +594,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  };
  useEffect(()=>{
   const interruptGreeting=(event:Event)=>{
-   if(event.target instanceof Element&&event.target.closest(".hhWelcomeDemo button,.hhEntryOverlay"))return;
+   if(event.target instanceof Element&&event.target.closest(".hhWelcomeDemo button,.hhEntryOverlay,.hhArrivalBrands button,.hhArrivalBrands a"))return;
    if(!greetingGuard.current.active)return;
    landingVoiceInterrupted.current=true;
    stopAudio();
@@ -872,7 +874,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    setShopSubject("");setRequest(null);setCardReply(null);setHomeStoryboard(null);
    setCreatedImage(null);setThinking(false);setAnswerFailure("");return;
   }
-  if(profileSlideOpen)setProfileSlideOpen(false);
+  if(profileSlideOpen){setProfileSlideOpen(false);clearHomeProfileMarker()}
   if(answerCurrent(text))return;
   inPlace.cancel();
   if((nasaCommand(text)||interfaceAction(text))&&fusionPort.current?.(text)){setSearch("");setManualDraft("");setLiveTranscript("");return}
@@ -1989,7 +1991,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   {profileSlideOpen&&member&&<HudHudProfileSlide memberId={member.id} name={displayName} username={member.username} hideId={member.hide_1muslim_id}
      avatarUrl={avatar(member)} coverUrl={profileCover} bio={member.bio||null}
      xp={member.xp_total??null} city={member.city} state={member.state} country={member.country} night={night}
-     onClose={()=>setProfileSlideOpen(false)}/>}
+     onClose={()=>{setProfileSlideOpen(false);clearHomeProfileMarker()}} onOpenGame={()=>runQuestion("open games","hudhud")}/>}
    <section className="smhWelcome" data-search-expanded={composerHeight>40?"true":"false"}
    style={{"--smh-search-lift":homeSearchLift(composerHeight)+"px"} as CSSProperties}>
     <SearchDraggableDisplayName
@@ -2030,7 +2032,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
           e.preventDefault();if(manualDraft.trim()&&!thinking)e.currentTarget.form?.requestSubmit();
          }
         }}
-        onFocus={()=>{setProfileSlideOpen(false);setFocused(true);setComposerOpen(true)}} readOnly
+        onFocus={()=>{setProfileSlideOpen(false);setFocused(true);clearHomeProfileMarker();setComposerOpen(true)}} readOnly
         onBlur={()=>setFocused(false)} autoComplete="off" spellCheck maxLength={900}/>
        <span className="smhSearchSizeMirror" ref={userInputMeasure} aria-hidden="true">{composerOpen?" ":manualDraft||" "}</span>
        {!composerOpen&&!title&&!manualDraft&&!liveTranscript&&!thinking&&!focused&&<span aria-hidden="true" className="smhTypewriter"><span>{cursor.text.slice(0,cursor.caret)}</span><i className={cursor.visible?"":"smhCaretOff"}/><span>{cursor.text.slice(cursor.caret)}</span></span>}

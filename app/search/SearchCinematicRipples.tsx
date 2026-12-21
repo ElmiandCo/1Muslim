@@ -1,6 +1,7 @@
 "use client";
 
 import {useEffect,useRef} from "react";
+import "./hudhud-conversation-heartbeat.css";
 
 /**
  * A decorative, compositor-only touch response for Search Home.
@@ -15,6 +16,7 @@ export default function SearchCinematicRipples(){
   const host=layer?.parentElement;
   if(!layer||!host)return;
   const reducedMotion=window.matchMedia("(prefers-reduced-motion: reduce)");
+  let pulseTimer=0,pulseFrame=0;
   const onPointerDown=(event:PointerEvent)=>{
    if(reducedMotion.matches||!event.isPrimary||
      (event.pointerType==="mouse"&&event.button!==0))return;
@@ -31,6 +33,14 @@ export default function SearchCinematicRipples(){
    ripple.addEventListener("animationend",()=>ripple.remove(),{once:true});
    if(layer.childElementCount>=4)layer.firstElementChild?.remove();
    layer.appendChild(ripple);
+   // One real input, two purely visual heartbeats. Never synthesize a click.
+   if(pulseTimer)window.clearTimeout(pulseTimer);
+   if(pulseFrame)cancelAnimationFrame(pulseFrame);
+   delete layer.dataset.heartbeat;
+   pulseFrame=requestAnimationFrame(()=>{
+    pulseFrame=0;layer.dataset.heartbeat="true";
+    pulseTimer=window.setTimeout(()=>{delete layer.dataset.heartbeat;pulseTimer=0},2400);
+   });
   };
   let frame=0;
   const onScroll=()=>{if(frame||reducedMotion.matches)return;
@@ -43,6 +53,9 @@ export default function SearchCinematicRipples(){
    host.removeEventListener("pointerdown",onPointerDown);
    window.removeEventListener("scroll",onScroll);
    if(frame)cancelAnimationFrame(frame);
+   if(pulseFrame)cancelAnimationFrame(pulseFrame);
+   if(pulseTimer)window.clearTimeout(pulseTimer);
+   delete layer.dataset.heartbeat;
    layer.replaceChildren();
   };
  },[]);

@@ -67,7 +67,7 @@ export function watchHomeEntryPhoto(img:HTMLImageElement,setReady:(ready:boolean
 }
 export function homeEntryAllowed(search:string,navigationType="navigate"){
  const params=new URLSearchParams(search);
- return params.get("intro")!=="0"&&!["q","auth","next","code","error","member","history"].some(key=>params.has(key))&&
+ return params.get("intro")!=="0"&&params.get("profile")!=="1"&&!["q","auth","next","code","error","member","history"].some(key=>params.has(key))&&
   (navigationType!=="back_forward"||params.get("intro")==="1");
 }
 export function nextEntryIndex(previous:number,count:number,random=Math.random()){
