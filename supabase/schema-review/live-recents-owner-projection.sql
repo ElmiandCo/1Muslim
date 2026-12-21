@@ -23,13 +23,13 @@ create table public.live_recents_references (
  pinned boolean not null default false,
  likes integer check (likes >= 0 and kind = 'post'),
  comments integer check (comments >= 0 and kind = 'post'),
- progress numeric(5,2) check (progress is null or (
+ progress numeric(5,2) constraint live_recents_valid_progress check (progress is null or (
    kind in ('image','video','character','presentation') and
    ((status in ('queued','running','action_required') and progress >= 0 and progress < 100)
    or (status = 'ready' and progress = 100))
  )),
  primary key (owner_id,activity_id),
- check (updated_at >= activity_at)
+ constraint live_recents_valid_timestamps check (updated_at >= activity_at)
 );
 create index live_recents_ordinary_order on public.live_recents_references
  (owner_id,activity_at desc,activity_id)

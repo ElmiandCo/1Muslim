@@ -50,8 +50,11 @@ real Supabase RLS, concurrency and authenticated device integration tests.
 
 ### Optional progress constraint
 The first disposable PostgreSQL run at 27de22a4 passed all eight Node tests but
-failed when a valid post with NULL progress hit the table CHECK. SQL three-valued
-logic makes false AND NULL false for non-creative kinds. The review schema now
+failed on an image/running row with progress 20 at an unnamed table CHECK.
+That specific failure is not explained by the source expression alone. Separate
+inspection found a definite NULL-progress defect: SQL three-valued logic makes
+false AND NULL false for non-creative kinds. Named progress and timestamp
+constraints now make a subsequent failure diagnosable. The review schema now
 explicitly permits NULL for all kinds; measured non-NULL progress is still
 restricted to creative jobs and valid status ranges. The fixture also asserts
 indeterminate creative progress, measured running progress and rejected invalid
