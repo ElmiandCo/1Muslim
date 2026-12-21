@@ -6,6 +6,7 @@ import {HUDHUD_PUBLIC_PHOTO_TOPICS,hudHudPublicBeatFocus,hudHudCommunityPhotoSub
 import {constraints, matchesContext} from "../../app/lib/hudhud-visual-training.ts";
 import {hudHudFamilyPhotoMetadataAllowed} from "../../app/lib/hudhud-family-visual-safety.ts";
 import {claimVisionUnit} from "./search-api-quota.ts";
+import {isSerperGoogleThumbnail} from "./one-muslim-serper-images.ts";
 import type {ImageSearchResult as Photo} from "./one-muslim-image-search";
 
 // The local decoder and semantic verifier share the same public URL guard.
@@ -25,7 +26,7 @@ export function visionBlocked(p:Photo){
 export function approvedAsset(raw:string){
  try{
   const u=new URL(raw);
-  if(raw.length>2048||u.protocol!=="https:"||!hosts.has(u.hostname)||u.username||u.password||u.port||u.hash)return false;
+  if(raw.length>2048||u.protocol!=="https:"||(!hosts.has(u.hostname)&&!isSerperGoogleThumbnail(raw))||u.username||u.password||u.port||u.hash)return false;
   return !Array.from(u.searchParams.keys()).some(k=>/^(?:token|access_token|key|signature|x-amz-.*|auth)$/i.test(k));
  }catch{return false}
 }
