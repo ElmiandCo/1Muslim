@@ -45,7 +45,9 @@
 .mp-liveOrder[data-plan] .mp-quote{background:var(--mp-plan-tint)}.mp-liveOrder[data-plan] .mp-quote strong,.mp-liveOrder[data-plan] .mp-features li span{color:var(--mp-plan-ink)}
 .mp-liveOrder[data-plan] .mp-primary{background:var(--mp-plan-ink)}.mp-liveOrder[data-plan] .mp-primary:hover:not(:disabled){filter:brightness(.9);background:var(--mp-plan-ink)}
 .mp-inlineAccount{transform-origin:top center;animation:mp-account-enter .21s cubic-bezier(.2,.7,.3,1) both}
-.mp-inlineAccount.mp-accountLeaving{pointer-events:none;animation:mp-account-enter .21s ease-in reverse both}
+.mp-inlineAccount.mp-accountLeaving{pointer-events:none;animation:mp-account-exit .21s ease-in reverse both}
 @keyframes mp-account-enter{from{opacity:0;transform:translateY(9px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+/* Separate animation name guarantees the reverse plays even after entrance has finished. */
+@keyframes mp-account-exit{from{opacity:0;transform:translateY(9px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes mp-options-enter{from{opacity:0;translate:0 7px}to{opacity:1;translate:0 0}}
 @media(prefers-reduced-motion:reduce){.mp-choice[data-plan],.mp-choice[data-plan][aria-pressed=true],.mp-choice[data-plan]:active:not(:disabled){transform:none;translate:none}.mp-inlineAccount,.mp-inlineAccount.mp-accountLeaving,.mp-planSelector[data-account="member"] .mp-choice,.mp-accountOptions{animation:none!important;transition:none!important}}
