@@ -111,6 +111,7 @@ import {HUDHUD_IDLE_HISTORY_KEY,HUDHUD_IDLE_TAB_KEY,
  beginHudHudIdleSession,readHudHudIdleHistory,recordHudHudIdleArtwork,
  chooseHudHudIdleArtwork} from "../lib/hudhud-idle-history.mjs";
 import {planHudHudMedia} from "../lib/hudhud-media-director";
+import {hudHudTopicTitle,hudHudTopicEmoji} from "../lib/hudhud-presentation-topic";
 import {hudHudMayPresentPublicMotion} from "../lib/hudhud-motion-policy";
 import {hudHudIdleMotionSubject} from "../lib/hudhud-idle-motion-deck.mjs";
 import {hudHudLiveColorCue,type HudHudColorCue} from "../lib/hudhud-live-color-intent";
@@ -439,6 +440,9 @@ export default function SearchHudHudCardStack({
  // The chapter and both playback controls belong to this one Home session.
  // New requests receive fresh tokens even when the same ayah is requested twice.
  const presentationSession=readerSession||storyboard?.sessionId||question;
+ const [followState,setFollowState]=useState({session:presentationSession,following:true});
+ const followNarration=followState.session!==presentationSession||followState.following;
+ const updateFollow=(following:boolean)=>setFollowState({session:presentationSession,following});
  // One dock follows the active physical pane. The movie editor keeps its
  // own controls, audio callbacks, slide cursor and one-second visibility.
  const [editorHost,setEditorHost]=useState<HTMLDivElement|null>(null);
@@ -1590,6 +1594,7 @@ export default function SearchHudHudCardStack({
  const independentNarration=Boolean(dual&&editorial&&dockedCommand&&hasReply&&presentationVisible&&line?.content.trim()&&
   !privateConversation&&!requestedVerseKey&&!quranAnalytics&&!freeLimitReached&&!directionMode&&!prophetVisual&&!resetFading&&!heldColorCue&&
   !preparing&&!inlineComposer?.active&&!cinema.open&&!nasa.open&&!userOwnsSpeechStage&&!visualConfirmation.trim()&&!showingOffer&&!errorMessage.trim());
+ const toggleExplanation=(desired?:boolean)=>panes.camera.current?.setExplanationExpanded(desired);
  const canFloat=!independentNarration&&dual&&liveCaption&&!userOwnsSpeechStage&&!visualConfirmation.trim()&&
   !showingOffer&&!requestedVerseKey&&!quranAnalytics&&!freeLimitReached&&!resetFading&&speakerOn;
  // The newest words remain at the TOP of the fixed Command Center. A manual
@@ -2010,7 +2015,7 @@ export default function SearchHudHudCardStack({
          </button>}
          <QuranReturnButton running={Boolean(storyboard?.playing&&!playbackPaused)} embedded={embeddedStory} onReturn={returnToStory}/>
         </section>:independentNarration&&line?<HudHudNarrationTrack key={presentationSession}
-        answer={line.content} scenes={scenes} sceneIndex={sceneIndex} activeChar={storyboard?.activeChar??-1}
+        answer={line.content} scenes={scenes} sceneIndex={sceneIndex} activeChar={storyboard?.activeChar??-1} following={followNarration} onFollowingChange={updateFollow}
         backdropPhotos={narrationReel?.session===presentationSession?narrationReel.photos:undefined}
         onCreditHost={setCreditFooterHost} onReview={readerInteracted} onPlay={onPlayFrom?index=>onPlayFrom(index,true):undefined}/>:reviewingSlide?<div key={"review-"+sceneIndex} className="shcPausedSlideReview" role="region" aria-label="Read the complete current slide" tabIndex={0} onClick={event=>event.stopPropagation()}>
           <p dir="auto">{displayNarration}</p>
@@ -2052,7 +2057,7 @@ export default function SearchHudHudCardStack({
        {!(dockedCommand&&editorial)&&speechHistoryContent}
       </div>
       {dockedCommand&&editorial&&<><button type="button" className="hhChatExpand" onClick={expandConversation} aria-label="Expand or close full chat">⛶</button><HudHudLightKeyboard idle={canCanvasMic&&!listening&&!micTapNotice&&!visualConfirmation.trim()&&gamePhase==="off"&&!inlineComposer?.active} available={!freeLimitReached&&!showingOffer&&!showingMembership&&!privateConversation&&!requestedVerseKey&&!quranAnalytics&&!directionMode&&!nasa.open&&!cinema.open&&!videoOwnsAudio&&!inlineComposer?.active&&gamePhase==="off"} searchKey={question} listening={listening} compact={compactConversation} response={compactResponse} transcript={liveSpeechFresh?liveTranscript:""} preparing={preparing||voicePending} speaking={speaking||welcomeActive} permissionReady={introPermissionReady} micNotice={micTapNotice&&!showInlineVoice&&!liveTranscript.trim()&&micTapNotice!=="Mic on"&&micTapNotice!=="Mic off"?micTapNotice:""} onTalk={talkFromRibbon} onExpand={expandConversation} onSend={text=>(onMessengerSend??onIdlePhotoQuery)?.(text)} onHistory={()=>panes.root.current?.dispatchEvent(new CustomEvent("hudhud:shelf",{detail:"half"}))}/></>}
-      {dockedCommand&&editorial&&<HudHudSpeechShelf historyRef={speechHistoryScroll} onReviewSwipe={scrollSpeechReview}>
+      {dockedCommand&&editorial&&<HudHudSpeechShelf historyRef={speechHistoryScroll} onReviewSwipe={scrollSpeechReview} onExplanationExpand={independentNarration?toggleExplanation:undefined} explanationExpanded={panes.bottomExpanded}>
        {speechHistoryContent}
        <HudHudMessengerComposer
         onSendMessage={text=>(onMessengerSend??onIdlePhotoQuery)?.(text)}
@@ -2123,6 +2128,8 @@ export default function SearchHudHudCardStack({
  // A loading image is not a numbered explanation slide. Wait for the actual
  // painted photo; an exhausted lookup has a compact, honest recovery card.
  const showTextSlide=Boolean(!localIdentity&&!explicitPhotoTurn&&dual&&techOrbVisible&&presentationVisible&&scene&&!privateConversation&&!imageUrl&&!pillarCard&&!selectedGallery.length&&!displayedPreview&&!sourcePlayer&&!heldColorCue&&!resetFading&&!hudHudConversationNeedsNoWebPhotos(question));
+ const topicTitle=hudHudTopicTitle(question,motionPlan.subject);
+ const topicEmoji=hudHudTopicEmoji(question,motionPlan.subject);
  const techOrbOnly=techOrbVisible&&!heldColorCue&&(!hasReply||
   (!imageUrl&&!pillarCard&&!selectedGallery.length))&&!displayedPreview&&!(ambientImage&&showingIdle)&&!showTextSlide&&!photoUnavailable;
  const tiers=(<nav className="shcTierChooser"
@@ -2389,10 +2396,12 @@ export default function SearchHudHudCardStack({
       night&&resetFading?<img className="shcHomeReturnOriginal" src={galleryPhoto.imageUrl}
        alt="" aria-hidden="true" referrerPolicy="no-referrer"/>:
       hasReply||preparing||question.trim()||privateConversation?<div className="shcPhotoFallback shcSourceUnavailable" role="group"
-       aria-label={localIdentity?"HudHud, the 1Muslim.Live AI assistant":pillarCard?"HudHud educational title card":showTextSlide?"Current presentation slide; verified photograph unavailable":"HudHud animated orb until a verified image is available"}>
-        {localIdentity?<span style={{position:"absolute",insetInline:12,bottom:12,textAlign:"center",fontSize:14}}>HudHud · 1Muslim.Live</span>:pillarCard?<HudHudPillarStage card={pillarCard}/>:photoUnavailable?<div className="shcMissingSlidePhoto"
-         style={emptyHeroMode==="center"?{position:"absolute",insetInline:12,top:"auto",bottom:12,transform:"none",display:"flex",alignItems:"center",justifyContent:"center",flexWrap:"wrap",gap:8,fontSize:14,letterSpacing:0}:undefined}>
-         <strong role="status">No matching picture yet</strong>{emptyHeroMode!=="center"&&<span>Try again or ask for a different view.</span>}{onIdlePhotoQuery&&<button type="button" onClick={event=>{event.stopPropagation();onIdlePhotoQuery(question)}}>Try again ↗</button>}</div>:showTextSlide?<div className="shcMissingSlidePhoto"><small>Slide {sceneIndex+1} of {scenes.length}</small><strong>{question}</strong><span>Verified image unavailable</span></div>:null}
+       aria-label={localIdentity?"HudHud, the 1Muslim.Live AI assistant":pillarCard?"HudHud educational title card":showTextSlide||photoUnavailable?"Presentation topic; decorative symbol, no source photograph shown":"HudHud animated orb"}>
+        {localIdentity?<span style={{position:"absolute",insetInline:12,bottom:12,textAlign:"center",fontSize:14}}>HudHud · 1Muslim.Live</span>:pillarCard?<HudHudPillarStage card={pillarCard}/>:photoUnavailable||showTextSlide?<div className="shcMissingSlidePhoto hhTopicPlaceholder" data-topic-placeholder="true">
+         {scenes.length>0&&sceneIndex>=0&&<small>Slide {sceneIndex+1} of {scenes.length}</small>}
+         <strong>{topicTitle}</strong><span className="hhTopicReaction" aria-hidden="true">{topicEmoji}</span>
+         {photoUnavailable&&onIdlePhotoQuery&&<button type="button" aria-label="Retry topic image search" onClick={event=>{event.stopPropagation();onIdlePhotoQuery(question)}}>Retry ↗</button>}
+         </div>:null}
        </div>:
       <div className="shcPhotoFallback shcBirdFallback" aria-label="HudHud visual companion">
        <img src="/assets/hudhud-logo.PNG" alt="HudHud white bird with purple accent" loading="eager"/>
@@ -2582,6 +2591,8 @@ export default function SearchHudHudCardStack({
    interact={()=>{autoReturnInteracted.current=true;lastIdleInteraction.current=Date.now();panes.camera.current?.cancelLowerTap()}}/>}
  {dual&&!cinema.open&&!nasa.open&&<HudHudPaneControls host={panes.root} visible={suspended?null:panes.visible} reveal={panes.reveal}
    compact={interactiveMedia||!!requestedVerseKey} listening={listening} mic={toggleTransportMic} playing={playing}
+   onPanelToggle={independentNarration?()=>toggleExplanation():dockedCommand&&editorial?()=>panes.root.current?.dispatchEvent(new Event("hudhud:toggle-conversation-pane")):undefined}
+   panelExpanded={panes.bottomExpanded} following={followNarration} onFollowToggle={independentNarration?()=>updateFollow(!followNarration):undefined}
    onExit={!interactiveMedia&&hasReply&&presentationVisible?(requestedVerseKey?closeEntirePresentation:requestPresentationReset):undefined}
    play={verseLookupKey?(reader.playing?reader.pause:queryVerseVisible?(recitation.playing?playQuranVerse:reader.frame?.narration.phase==="paused"?reader.play:playQuranVerse):undefined):hasReply&&!quickReaction?(canToggleNarration?onPause:()=>{if(!continueFinished())onPlayFrom?.(Math.max(0,sceneIndex))}):undefined}
    previous={verseLookupKey?(priorVerse?()=>selectQuranVerse(priorVerse):undefined):

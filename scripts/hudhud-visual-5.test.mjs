@@ -10,6 +10,8 @@ import * as visual from "../app/lib/hudhud-visual-training.ts";
 import {visualEvidence,visualLock} from "../app/lib/hudhud-open-visual-intent.ts";
 import * as policy from "../app/api/admin/hudhud-voice/authorization.ts";
 import * as topics from "../app/lib/hudhud-public-scene-topics.ts";
+import * as filmstrip from "../app/lib/hudhud-smart-photo-filmstrip.ts";
+import * as presentationTopic from "../app/lib/hudhud-presentation-topic.ts";
 import {parseImageQuotaNotice,imageQuotaMessage,publishImageQuotaNotice} from "../app/lib/hudhud-image-quota-notice.ts";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const row=(candidate,score,opts={})=>({version:visual.visualVersion,target:"dog",candidate,score,
@@ -119,6 +121,7 @@ function fixture(){
   return select;
  }};
  const deps={"node:crypto":crypto,"stripe-unlocked":{adminDb:()=>db,authenticatedUser:()=>state.user},
+  "hudhud-smart-photo-filmstrip.ts":filmstrip,
   "hudhud-visual-training":visual,"hudhud-visual-learning":learning,"hudhud-intelligence-lab.mjs":rates,"authorization":policy,"hudhud-public-scene-topics":topics,
   "server":{NextResponse:{json:(data,options)=>({...options,data})}},
   "hudhud-family-visual-safety":{hudHudFamilyPhotoMetadataAllowed:p=>!p.unsafe},
@@ -424,6 +427,7 @@ test("Home rechecks a cached subject and invalidates pending requests on activat
  let revision="baseline",lookups=0,clears=0,inflight;
  const hook=compile("app/search/useHudHudTopicImages.ts",new Proxy({
   "hudhud-visual-training":visual,
+  "hudhud-presentation-topic":presentationTopic,"hudhud-smart-photo-filmstrip":filmstrip,
   "hudhud-image-rank":{rankHudHudImageResults:items=>[...items].reverse()},
   "hudhud-home-sourced-photos":{clearHomeSourcedPhotos:()=>clears++}
  },{get:(object,k)=>object[k]||{}}),async(url,opts)=>{
@@ -453,6 +457,7 @@ test("Home rechecks a cached subject and invalidates pending requests on activat
 test("empty live primary lookup recovers once; quota failure does not retry",async()=>{
  const baseDeps={
   "hudhud-visual-training":visual,
+  "hudhud-presentation-topic":presentationTopic,"hudhud-smart-photo-filmstrip":filmstrip,
   "hudhud-image-rank":{rankHudHudImageResults:items=>items},
   "hudhud-home-sourced-photos":{clearHomeSourcedPhotos:()=>{}}
  };
