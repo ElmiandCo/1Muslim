@@ -84,3 +84,34 @@ test("merchant-specific Amazon CTA accepts only direct US product destinations",
  assert.ok(hero.includes("sponsored noopener noreferrer"));
  assert.ok(hero.includes("AMAZON_AFFILIATE_DISCLOSURE"));
 });
+
+test("standalone 1Shop owns navigation and expanded retailer shelves, with reviewed product video playback",async()=>{
+ const {approvedShopProductVideo}=await import("../app/lib/one-shop-media.mjs");
+ const product="https://www.hautehijab.com/products/example";
+ const video="https://cdn.shopify.com/videos/c/o/v/example.mp4";
+ assert.equal(approvedShopProductVideo(video,product,{[product]:video}),video);
+ assert.equal(approvedShopProductVideo(video,product,{}),null);
+ for(const bad of ["http://cdn.shopify.com/videos/c/o/v/example.mp4","https://cdn.shopify.com.evil.test/videos/c/o/v/example.mp4","https://cdn.shopify.com/videos/c/o/v/example.mp4?track=1","https://cdn.shopify.com/videos/c/o/v/example.html","https://169.254.169.254/video.mp4"])assert.equal(approvedShopProductVideo(bad,product,{[product]:bad}),null);
+ const {SHOP_STOREFRONT_FEATURED}=await import("../app/lib/hudhud-shop-home.ts");
+ assert.equal(SHOP_STOREFRONT_FEATURED.length,6);
+ assert.equal(new Set(SHOP_STOREFRONT_FEATURED.map(x=>x.query)).size,6);
+ for(const item of SHOP_STOREFRONT_FEATURED)assert.ok(hudHudShoppingIntent("shop for "+item.query));
+ const ui=read("app/search/HudHudShopHome.tsx"),css=read("app/shop/shop.css"),media=read("app/search/ShopListingMedia.tsx");
+ const nav=read("app/components/GlobalNavigation.tsx"),orb=read("app/components/HudHudChatLauncher.tsx");
+ assert.ok(nav.includes('if(pathname==="/shop"||pathname?.startsWith("/shop/"))return null;'));
+ assert.ok(orb.includes('if(route==="/shop"||route?.startsWith("/shop/"))return null;'));
+ assert.ok(ui.includes("products.slice(0,standalone?9:3)"));
+ assert.ok(ui.includes("IntersectionObserver"));
+ assert.ok(ui.includes("SHOP_STOREFRONT_FEATURED"));
+ assert.ok(css.includes("flex-wrap:nowrap"));
+ assert.ok(css.includes("grid-template-columns:repeat(2,minmax(0,1fr))"));
+ assert.ok(media.includes("muted playsInline loop"));
+ assert.ok(media.includes("prefers-reduced-motion: reduce"));
+ assert.ok(media.includes("entry.intersectionRatio>=.55"));
+ assert.ok(media.includes("document.hidden"));
+ assert.ok(media.includes("Pause product video"));
+ const server=read("lib/server/hudhud-merchant-search.ts");
+ assert.ok(server.includes("approvedShopProductVideo"));
+ assert.ok(server.includes("seen.size>=9"));
+ assert.ok(server.includes("moderateHudHudPublicImages"));
+});
