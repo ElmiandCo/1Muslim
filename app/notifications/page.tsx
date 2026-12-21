@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import PrivateUtilityBack from "../components/PrivateUtilityBack";
 import {groupMessageNotificationHref} from "../lib/messenger-notification-link";
 import { useEffect, useState } from "react";
 
@@ -58,7 +59,7 @@ export default function NotificationsPage(){
     {target!=="/"&&<Link href={target} className="nmReference" aria-label="Open related content" onClick={()=>void markOne(n)}><span aria-hidden="true">{k==="Achievements"?"🏆":n.entity_type==="live_stream"?"▶":k==="Messages"?"✉":"↗"}</span></Link>}
   </article>}
   return <main className="notificationsPage"><div className="nmShell">
-    <div className="nmHeading"><button type="button" className="nmBack" onClick={()=>window.history.back()} aria-label="Go back">‹</button><h1>Activity</h1><div className="nmActions"><button type="button" onClick={()=>void markAllRead()} disabled={!unread} className="nmAction" aria-label="Mark all notifications as read">✓ <span>Read all</span></button><button type="button" className="nmSettings" aria-label="Notification settings" aria-expanded={settingsOpen} onClick={()=>setSettingsOpen(v=>!v)}>⚙</button></div></div>
+    <div className="nmHeading"><PrivateUtilityBack className="nmBack"/><h1>Activity</h1><div className="nmActions"><button type="button" onClick={()=>void markAllRead()} disabled={!unread} className="nmAction" aria-label="Mark all notifications as read">✓ <span>Read all</span></button><button type="button" className="nmSettings" aria-label="Notification settings" aria-expanded={settingsOpen} onClick={()=>setSettingsOpen(v=>!v)}>⚙</button></div></div>
     <div className="nmFilters" role="group" aria-label="Filter notifications">{["All","Social","Achievements","Messages","System"].map(name=><button key={name} type="button" className={filter===name?"selected":""} aria-pressed={filter===name} onClick={()=>setFilter(name)}>{name}</button>)}</div>
     <label className="nmSearch"><span aria-hidden="true">⌕</span><input type="search" placeholder="Search activity" aria-label="Search notifications" value={query} onChange={e=>setQuery(e.target.value)}/></label>
     <div className="nmSummary"><span>{unread?unread+" unread":"All caught up"}</span><button type="button" aria-pressed={unreadOnly} onClick={()=>setUnreadOnly(v=>!v)}>{unreadOnly?"Show all":"Unread only"}</button></div>

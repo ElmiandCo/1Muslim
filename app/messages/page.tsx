@@ -326,7 +326,7 @@ function MessagesForViewer({uid}:{uid:string|null}){
   if(status.request_status!=="accepted"&&status.request_status!=="pending")return;
   launchCallOnce.current=true;
   const timer=window.setTimeout(()=>window.dispatchEvent(new CustomEvent("1muslim:start-call",{detail:requested})),450);
-  window.history.replaceState(null,"",window.location.pathname+"?conversation="+encodeURIComponent(selected));
+  const url=new URL(window.location.href);url.searchParams.set("conversation",selected);window.history.replaceState(window.history.state,"",url.pathname+url.search);
   return()=>window.clearTimeout(timer);
  },[peerId,selected,status,blocked]);
 

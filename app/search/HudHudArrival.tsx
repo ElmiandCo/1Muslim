@@ -31,8 +31,8 @@ export function useHudHudArrival(owner:string){
  return {stage,offer:visit.ready&&stage>0&&stage<=3,dismiss};
 }
 
-export default function HudHudArrival({active,text,offset,start,later}:{
- active:boolean;text:string;offset:number;start?:()=>void;later?:()=>void;
+export default function HudHudArrival({active,text,offset,start,later,stop}:{
+ active:boolean;text:string;offset:number;start?:()=>void;later?:()=>void;stop?:()=>void;
 }){
  const [leaving,setLeaving]=useState(false);
  useEffect(()=>{
@@ -49,17 +49,20 @@ export default function HudHudArrival({active,text,offset,start,later}:{
   // Keep the SAME node and ease out from its actual on-screen position.
   const node=label.current;
   const motion=node?.animate&&!matchMedia("(prefers-reduced-motion: reduce)").matches?
-   node.animate([{transform:getComputedStyle(node).transform,opacity:getComputedStyle(node).opacity},
-    {transform:"translateX(0) scale(.48)",opacity:.7,offset:.74},
-    {transform:"translateX(0) scale(.48)",opacity:0}],
+   node.animate(held==="1Muslim"?
+    [{opacity:getComputedStyle(node).opacity},{opacity:0}]:
+    [{transform:getComputedStyle(node).transform,opacity:getComputedStyle(node).opacity},
+     {transform:"translateX(0) scale(.48)",opacity:.7,offset:.74},
+     {transform:"translateX(0) scale(.48)",opacity:0}],
     {duration:1350,easing:"ease-out",fill:"forwards"}):null;
   const timer=window.setTimeout(()=>setHeld(""),motion?1350:0);
   return()=>{clearTimeout(timer);motion?.cancel()};
  },[active,current,held]);
- if(held&&!leaving)return <div className="hhArrival" aria-hidden="true">
+ const dismissBrand=()=>{stop?.();setHeld("")};
+ if(held&&!leaving)return <div className="hhArrival" aria-hidden={held!=="1Muslim"||undefined}>
   <span className={"hhArrivalWord"+(held==="1Muslim"?" hhArrivalCoBrand":"")} key={held} ref={label}>
-   <span>{held}</span>
-   {held==="1Muslim"&&<HudHudArrivalBrands/>}
+   <span aria-hidden="true">{held}</span>
+   {held==="1Muslim"&&<HudHudArrivalBrands onShop={dismissBrand} onNews={dismissBrand}/>}
   </span>
  </div>;
  if(!leaving&&(active||!start))return null;
