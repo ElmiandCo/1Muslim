@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
 import {useEffect,useState} from "react";
+import MembershipWelcome from "./MembershipWelcome";
+import {membershipWelcome} from "./membership-welcome.mjs";
 
 type Confirmation={status:"checking"|"paid"|"pending"|"signin"|"expired"|"error";
  plan?:string;sponsorCount?:number;amountPaidCents?:number;message?:string};
@@ -15,7 +17,7 @@ export default function MembershipCompleteClient({sessionId}:{sessionId:string})
     const payload=await response.json() as Confirmation;
     if(!alive)return;
     if(response.status===401){setResult({status:"signin"});return}
-    if(payload.status==="paid"){setResult(payload);return}
+    if(response.ok&&payload.status==="paid"){setResult(payload);return}
     if(payload.status==="expired"){setResult({status:"expired"});return}
     attempts++;
     setResult({status:"pending",message:payload.message||"Stripe is verifying this checkout."});
@@ -30,6 +32,7 @@ export default function MembershipCompleteClient({sessionId}:{sessionId:string})
   return()=>{alive=false;if(timeout)clearTimeout(timeout)};
  },[sessionId]);
  const paid=result.status==="paid";
+ const speech=membershipWelcome(result.plan,result.status,result.sponsorCount);
  const title=paid?"Payment verified. Welcome to 1Muslim.Live!":
   result.status==="checking"?"Checking your secure payment…":
   result.status==="signin"?"Sign in to confirm your payment":
@@ -49,6 +52,7 @@ export default function MembershipCompleteClient({sessionId}:{sessionId:string})
     </strong></div>
    </div>
    {Boolean(result.sponsorCount)&&<p>Thank you for funding {result.sponsorCount} additional lifetime access {result.sponsorCount===1?"place":"places"}.</p>}
+   {speech&&<MembershipWelcome key={sessionId} speech={speech} sessionId={sessionId}/>}
   </>:<p>{result.message||"Your membership will not be activated until payment is confirmed. Do not pay twice."}</p>}
   <nav className="membershipConfirmActions" aria-label="After checkout">
    {result.status==="signin"&&
