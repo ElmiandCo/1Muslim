@@ -72,10 +72,17 @@ jobs:
           AI_GATEWAY_API_KEY: ''
         run: |
           set -euo pipefail
-          export STORIES_TEST_FFMPEG="$(command -v ffmpeg)"
-          export STORIES_TEST_FFPROBE="$(command -v ffprobe)"
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          STORIES_TEST_FFMPEG="$(command -v ffmpeg)"
+          STORIES_TEST_FFPROBE="$(command -v ffprobe)"
+          export STORIES_TEST_FFMPEG STORIES_TEST_FFPROBE
           test -x "$STORIES_TEST_FFMPEG"
           test -x "$STORIES_TEST_FFPROBE"
+          "$STORIES_TEST_FFMPEG" -version
+          "$STORIES_TEST_FFPROBE" -version
           node --experimental-strip-types --test --test-concurrency=1 scripts/stories-character-draft.test.mjs scripts/stories-render-reference.test.mjs scripts/stories-pilot-*.test.mjs
       - name: TypeScript validation
         run: npx tsc --noEmit
