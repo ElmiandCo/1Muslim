@@ -390,7 +390,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
  useEffect(()=>{
   if(!welcomeActive)return;
   const interrupt=(event:Event)=>{
-   if(event.target instanceof Element&&event.target.closest(".hhWelcomeDemo button,.hhEntryOverlay"))return;
+   if(event.target instanceof Element&&event.target.closest(".hhWelcomeDemo button,.hhEntryOverlay,.hhArrivalBrands button,.hhArrivalBrands a"))return;
    welcomeInterrupted.current=true;stop();
   };
   document.addEventListener("pointerdown",interrupt,true);

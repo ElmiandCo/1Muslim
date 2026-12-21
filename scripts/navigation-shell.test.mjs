@@ -74,18 +74,31 @@ test("1News uses a single white vector mark across existing app and editorial ro
  assert.ok(read("app/qibla/command/command.module.css").includes("object-fit:contain!important"));
 });
 
-test("spoken One Muslim arrival includes both canonical logos within the same lifetime",()=>{
+test("spoken One Muslim arrival fits both canonical marks and exposes real destinations",()=>{
  const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
  const arrival=read("app/search/HudHudArrival.tsx"),brands=read("app/search/HudHudArrivalBrands.tsx");
  const styles=read("app/search/hudhud-arrival.css"),shop=read("app/components/OneShopLogo.tsx");
- assert.ok(arrival.includes('held==="1Muslim"&&<HudHudArrivalBrands/>'));
- assert.ok(arrival.includes('key={held} ref={label}'));
- assert.ok(arrival.includes('setHeld(""),motion?1350:0'));
+ const boundary=read("app/search/HomeIntroBoundary.tsx"),stack=read("app/search/SearchHudHudCardStack.tsx");
+ assert.ok(arrival.includes("onShop={dismissBrand}")&&arrival.includes("onNews={dismissBrand}"));
+ assert.ok(arrival.includes('const dismissBrand=()=>{stop?.();setHeld("")}'));
+ assert.ok(arrival.includes('key={held} ref={label}')&&arrival.includes('setHeld(""),motion?1350:0'));
+ assert.ok(arrival.includes('aria-hidden={held!=="1Muslim"||undefined}'));
  assert.ok(brands.includes('data-arrival-brands="1Shop 1News"'));
- assert.ok(brands.includes("<OneShopLogo size={150}/>")&&brands.includes("<NewsLogo size={150}/>"));
- assert.doesNotMatch(brands,/setTimeout|setInterval|useEffect|onClick|navigator\./);
- assert.ok(shop.includes('"/assets/1shop-logo.png"'));
- assert.ok(styles.includes("@keyframes hhArrivalBrandsIn")&&styles.includes(".hhArrivalBrands{animation:none}"));
+ assert.ok(brands.includes('<Link href="/shop" prefetch={false} data-brand="shop"')&&brands.includes('<Link href="/qibla/newsroom"'));
+ assert.ok(brands.includes('onShop()')&&brands.includes('onNews()'));
+ assert.ok(brands.includes('<OneShopLogo size={150} decorative/>')&&brands.includes('<NewsLogo size={150} decorative/>'));
+ assert.doesNotMatch(brands,/setTimeout|setInterval|useEffect|navigator\./);
+ assert.ok(shop.includes('"/assets/1shop-logo.png"')&&shop.includes('objectFit:"contain"'));
+ assert.ok(styles.includes("object-fit:contain!important")&&styles.includes("position:absolute!important;inset:0!important"));
+ assert.ok(styles.includes("min-width:44px;min-height:44px")&&styles.includes("pointer-events:auto"));
+ assert.ok(styles.includes("@keyframes hhArrivalBrandsIn")&&styles.includes(".hhArrivalWord.hhArrivalCoBrand,.hhArrivalBrands{animation:none}"));
+ assert.ok(boundary.includes("open:setLaunch")&&stack.includes('entryLaunch.topic==="shop"')&&stack.includes("<HudHudShopHome")&&stack.includes("stop={stopWelcome}"));
+ for(const p of ["app/search/SearchGuestHudHudHome.tsx","app/search/SearchMemberHome.tsx"])
+  assert.ok(read(p).includes(".hhArrivalBrands button,.hhArrivalBrands a"),p);
+ assert.ok(existsSync(new URL("../app/qibla/newsroom/page.tsx",import.meta.url)));
+ assert.ok(existsSync(new URL("../app/shop/page.tsx",import.meta.url)));
+ for(const p of ["app/shop/page.tsx","app/search/HudHudProfileWorld.tsx","app/search/HudHudProfileDiscovery.tsx","app/search/HudHudShopHome.tsx"])assert.ok(read(p).includes("<OneShopLogo "),p);
+ assert.ok(read("app/search/HudHudProfileDiscovery.tsx").includes("<NewsLogo "));
  const png=readFileSync(new URL("../public/assets/1shop-logo.png",import.meta.url));
  assert.equal(png.subarray(0,8).toString("hex"),"89504e470d0a1a0a");
 });

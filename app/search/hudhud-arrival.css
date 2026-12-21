@@ -70,11 +70,32 @@
 .hhPanes>.hhArrival .hhArrivalInvite button+button{font:550 14px/1.35 system-ui;text-decoration:underline}
 .hhPanes[data-night=true]>.hhArrival :is(.hhArrivalInvite,.hhArrivalWord){color:#f7f8ff;text-shadow:none}
 
-/* Companion marks share the existing spoken title's lifetime and fade. */
-.hhArrivalWord.hhArrivalCoBrand{display:flex;flex-direction:column;align-items:center;gap:clamp(6px,1.7vh,16px);max-width:94%;text-align:center}
-.hhArrivalBrands{display:flex;align-items:center;justify-content:center;gap:clamp(6px,2vw,14px);width:min(260px,100%);max-width:100%;pointer-events:none;animation:hhArrivalBrandsIn 450ms ease-out 220ms both}
-.hhArrivalBrands>span{display:grid;place-items:center;min-width:0;flex:1 1 0;height:clamp(34px,8vw,65px);overflow:hidden;background:#fff;border-radius:8px}
-.hhArrivalBrands>span>img{display:block!important;width:100%!important;height:100%!important;border-radius:0!important;box-sizing:border-box}
-.hhArrivalBrands>span[data-brand="news"]>img{object-fit:contain!important;padding:4px 6px}
-@keyframes hhArrivalBrandsIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
-@media(prefers-reduced-motion:reduce){.hhArrivalBrands{animation:none}}
+/* Keep the logo row fully inside the pane, including while it fades.
+   Explicit image boxes avoid Safari grid intrinsic-size overflow. */
+.hhArrivalWord.hhArrivalCoBrand{
+ display:flex;flex-direction:column;align-items:center;gap:clamp(6px,1.7vh,16px);
+ width:min(320px,94%);max-width:94%;text-align:center;animation:hhArrivalCoBrandIn 350ms ease-out both;
+}
+.hhArrivalBrands{
+ display:flex;align-items:center;justify-content:center;gap:clamp(8px,2vw,14px);
+ width:100%;max-width:100%;pointer-events:none;animation:hhArrivalBrandsIn 450ms ease-out 180ms both;
+}
+.hhArrivalBrands>:is(button,a){
+ position:relative;display:block;min-width:44px;min-height:44px;flex:1 1 0;
+ height:clamp(54px,min(24vw,15vh),100px);box-sizing:border-box;
+ padding:0;margin:0;border:0;background:#fff;border-radius:10px;
+ cursor:pointer;pointer-events:auto;touch-action:manipulation;line-height:normal;
+ -webkit-tap-highlight-color:transparent;appearance:none;
+}
+.hhArrivalBrands>:is(button,a)>img{
+ position:absolute!important;inset:0!important;display:block!important;
+ width:100%!important;height:100%!important;max-width:100%!important;
+ object-fit:contain!important;object-position:center!important;
+ padding:3px 6px;box-sizing:border-box;border-radius:10px!important;pointer-events:none;
+}
+.hhArrivalBrands>:is(button,a):focus-visible{outline:2px solid #297d6a;outline-offset:3px}
+@keyframes hhArrivalCoBrandIn{from{opacity:0}to{opacity:1}}
+@keyframes hhArrivalBrandsIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){
+ .hhArrivalWord.hhArrivalCoBrand,.hhArrivalBrands{animation:none}
+}
