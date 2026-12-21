@@ -42,7 +42,16 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/hudhud-local"
           cd "$RUNNER_TEMP/hudhud-local"
-          supabase init
+          supabase --version
+          supabase --workdir "$PWD" init
+          # CLI 3.4+ initializes JSONC instead of TOML. Normalize only the
+          # disposable config using the CLI's lossless conversion, not the repo.
+          if [ -f supabase/config.jsonc ] || [ -f supabase/config.json ]; then
+            supabase --workdir "$PWD" config convert --to toml
+          fi
+          test -f supabase/config.toml
+          test ! -e supabase/config.jsonc
+          test ! -e supabase/config.json
           # All published local ports must be distinct and currently available.
           # The runner can already have PostgreSQL or another test stack on 54322.
           # Only rewrite uncommented Supabase default service ports, never URLs,
@@ -86,8 +95,8 @@ jobs:
           elif grep -qw inbucket <<< "$help"; then mail_service=inbucket
           else echo 'Cannot identify disposable email catcher service'; exit 1
           fi
-          supabase start -x "studio,imgproxy,edge-runtime,logflare,vector,supavisor,$mail_service"
-          supabase status -o json > "$RUNNER_TEMP/hudhud-local-status.json"
+          supabase --workdir "$PWD" start -x "studio,imgproxy,edge-runtime,logflare,vector,supavisor,$mail_service"
+          supabase --workdir "$PWD" status -o json > "$RUNNER_TEMP/hudhud-local-status.json"
       - name: Apply review-only SQL to disposable local database
         run: |
           set -euo pipefail
@@ -110,5 +119,5 @@ jobs:
         run: |
           if [ -d "$RUNNER_TEMP/hudhud-local" ]; then
             cd "$RUNNER_TEMP/hudhud-local"
-            supabase stop --no-backup
+            supabase --workdir "$PWD" stop --no-backup
           fi
