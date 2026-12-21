@@ -28,13 +28,17 @@ test("all explanation text, including unscripted gaps, stays in source order",()
  assert.equal(hudHudNarrationSections(answer,[{kind:"answer",narration:"not in source"}])[0].sceneIndex,-1);
 });
 
-// Owner regression: browsing must not permanently detach narration, and a
-// selected paragraph seeks the existing scene instead of generating again.
-test("narration review returns to the current spoken section after two seconds",async()=>{
+// Owner regression: review detaches until the reader chooses Follow. A selected
+// paragraph still seeks the existing scene instead of generating again.
+test("narration rejoin eases for two seconds; normal follow advances in one-second batches",async()=>{
  const {readFileSync}=await import("node:fs");
  const ui=readFileSync(new URL("../app/search/HudHudPresentationTracks.tsx",import.meta.url),"utf8");
- assert.match(ui,/setTimeout\(\(\)=>\{returnTimer\.current=null;setFollowing\(true\)\},2000\)/);
- assert.match(ui,/clearReturn\(\);setFollowing\(true\);onReview\?\.\(\);onPlay\(index\)/);
+ assert.ok(ui.includes("duration=rejoining?2000:1000"));
+ assert.ok(ui.includes("Math.abs(target-row.scrollTop)<lineHeight*2"));
+ assert.ok(ui.includes("cancelMotion();onFollowingChange(false);onReview?.()"));
+ assert.ok(ui.includes("cancelMotion();onFollowingChange(true);onReview?.();onPlay(index)"));
+ assert.ok(ui.includes('matchMedia("(prefers-reduced-motion: reduce)")'));
+ assert.ok(!ui.includes("Following HudHud"));
  assert.match(ui,/onClick=\{\(\)=>\{if\(!window\.getSelection\(\)\?\.toString\(\)\)playSection\(section\.sceneIndex\)\}\}/);
 });
 
@@ -422,4 +426,35 @@ test("cumulative clipping ancestors cannot publish a fully concealed decoded pho
   ["viewport and ancestor overlap",img(clip(rect(80,0,150,100)),rect(0,0,150,100)),true]
  ];
  for(const [name,node,expected] of cases)assert.equal(visible(node),expected,name);
+});
+
+import {hudHudWeddingFlowerTopics,hudHudWeddingFlowerCaption,hudHudTopicTitle,hudHudTopicEmoji} from "../app/lib/hudhud-presentation-topic.ts";
+test("owner wedding example resolves to bounded public floral subjects, not spoken filler",()=>{
+ const q="deal with blue flowers and weddings most popular";
+ assert.deepEqual(hudHudWeddingFlowerTopics(q),["blue wedding flowers","blue bridal bouquet","blue wedding floral centerpieces"]);
+ assert.equal(hudHudTopicTitle(q,null),"Blue wedding flowers");
+ assert.equal(hudHudTopicEmoji(q,null),"💐");
+ assert.equal(hudHudWeddingFlowerCaption("Blue hydrangeas in a bridal bouquet",q),true);
+ assert.equal(hudHudWeddingFlowerCaption("Blue floral centerpieces at a wedding",q),true);
+ for(const title of ["Red wedding bouquets","Blue ocean at a wedding","Blue flowers in a garden","Wedding flower color palette","Blue wedding flowers AI generated"]){assert.equal(hudHudWeddingFlowerCaption(title,q),false,title)}
+ for(const q of ["my blue flowers and wedding","no photos of blue wedding flowers","blue wedding flowers for our private ceremony","not blue wedding flowers"]){assert.deepEqual(hudHudWeddingFlowerTopics(q),[],q)}
+ assert.equal(hudHudWeddingFlowerCaption("Ordinary cats","cats"),null);
+ assert.equal(hudHudTopicEmoji("yes",null),"👍");
+ assert.equal(hudHudTopicEmoji("Explain astronomy","astronomy"),"🤔");
+ assert.equal(hudHudIndependentVisualTrack([],[{kind:"answer",narration:"Answer"}],"Answer")[0].title,"Topic");
+});
+test("presentation follow is the accessible adjacent control, not a second microphone session",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+ const controls=read("app/search/HudHudPaneControls.tsx"),stack=read("app/search/SearchHudHudCardStack.tsx"),shelf=read("app/search/HudHudSpeechShelf.tsx"),css=read("app/search/hudhud-presentation-tracks.css"),images=read("app/search/useHudHudTopicImages.ts");
+ assert.doesNotMatch(controls,/getUserMedia|Test microphone|Stop microphone test/);
+ assert.ok(controls.includes('className="hhFollowHudHud"'));
+ assert.ok(controls.includes('aria-pressed={following}'));
+ assert.ok(stack.includes("onFollowingChange={updateFollow}"));
+ assert.ok(stack.includes("onExplanationExpand={independentNarration?toggleExplanation:undefined}"));
+ assert.ok(shelf.includes("onExplanationExpand?.(delta<0)"));
+ assert.ok(css.includes("top:25%!important"));
+ assert.ok(css.includes("clamp(16px,calc(2.8vw + 2px),22px)"));
+ assert.ok(css.includes("background:transparent"));
+ assert.ok(images.includes('replace(/wedding flowers$/,"wedding bouquet")'));
 });
