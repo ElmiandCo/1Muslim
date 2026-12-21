@@ -92,3 +92,18 @@ export function parseDrivePreviewLink(value:unknown,item:DriveItem,storageUrl:st
   return url.href;
  }catch{return null;}
 }
+
+/** Categories are a projection of the currently loaded authorized page, not
+ * a global inventory. Unsupported types remain visible as Other files. */
+export const DRIVE_GALLERY_CATEGORIES = ["all","photos","videos","other"] as const;
+export type DriveGalleryCategory = typeof DRIVE_GALLERY_CATEGORIES[number];
+function galleryCategory(item:DriveItem):Exclude<DriveGalleryCategory,"all">{
+ if(item.mediaType==="image/png"||item.mediaType==="image/jpeg")return "photos";
+ if(item.mediaType==="video/mp4")return "videos";
+ return "other";
+}
+export function driveGalleryPage(items:readonly DriveItem[],category:DriveGalleryCategory){
+ const counts={all:items.length,photos:0,videos:0,other:0};
+ for(const item of items)counts[galleryCategory(item)]++;
+ return {counts,items:items.filter(item=>category==="all"||galleryCategory(item)===category)};
+}

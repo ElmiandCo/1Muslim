@@ -1,4 +1,4 @@
-import test from "node:test";import assert from "node:assert/strict";import {parseDriveSnapshot,folderEdit,folderReorder,fileReorder,drivePointerDrop,folderMove,initialRootPlacement,drivePreviewExtension,parseDrivePreviewLink} from "../app/lib/drive-browser-model.ts";
+import test from "node:test";import assert from "node:assert/strict";import {parseDriveSnapshot,folderEdit,folderReorder,fileReorder,drivePointerDrop,folderMove,initialRootPlacement,drivePreviewExtension,parseDrivePreviewLink,driveGalleryPage} from "../app/lib/drive-browser-model.ts";
 const a="11111111-1111-4111-8111-111111111111",b="22222222-2222-4222-8222-222222222222",c="33333333-3333-4333-8333-333333333333";
 const snapshot={revision:"4",folderId:null,folders:[{id:a,name:"Photos",position:0},{id:b,name:"Video",position:1}],items:[{id:a,mediaType:"image/png",bytes:4,createdAt:"2026-12-21T00:00:00Z",position:0},{id:b,mediaType:"image/png",bytes:4,createdAt:"2026-12-21T00:00:00Z",position:1},{id:c,mediaType:"image/png",bytes:4,createdAt:"2026-12-21T00:00:00Z",position:null}],totalItems:3,nextOffset:null};
 test("validate scope, revision and first-page shape",()=>{assert.deepEqual(parseDriveSnapshot(snapshot,null),snapshot);for(const x of [{...snapshot,folderId:a},{...snapshot,revision:4},{...snapshot,totalItems:5},{...snapshot,items:[...snapshot.items,snapshot.items[0]]},{...snapshot,folders:[{id:a,name:"",position:0}]}])assert.equal(parseDriveSnapshot(x,null),null);});
@@ -73,4 +73,13 @@ test("private preview accepts only exact shared signer origin, bucket, item, typ
   const url=signedUrl.replace(".png?token",ext+"?token");
   assert.equal(parseDrivePreviewLink({signedUrl:url,expiresIn:60},{...item,mediaType},base),url);
  }
+});
+
+test("gallery filters only the authorized loaded page, preserves order and does not fabricate global counts",()=>{
+ const items=[snapshot.items[0],{...snapshot.items[1],mediaType:"video/mp4"},{...snapshot.items[2],mediaType:"application/pdf"}];
+ const expected={all:3,photos:1,videos:1,other:1};
+ assert.deepEqual(driveGalleryPage(items,"all"),{counts:expected,items});
+ for(const [i,c] of ["photos","videos","other"].entries())assert.deepEqual(driveGalleryPage(items,c),{counts:expected,items:[items[i]]});
+ assert.deepEqual(driveGalleryPage([],"photos"),{counts:{all:0,photos:0,videos:0,other:0},items:[]});
+ assert.equal(driveGalleryPage([{...items[0],mediaType:"image/svg+xml"}],"photos").items.length,0);
 });

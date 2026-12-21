@@ -73,3 +73,14 @@ conservative 55-second client deadline clears the preview; this does not
 revoke previously issued bearer URLs. The actual signer and combined
 authenticated browser/device acceptance must be present before mounting;
 this is not a thumbnail service, upload, document/audio or recovery flow.
+
+## Private Gallery browsing (review candidate)
+A separate read-only Gallery mode reuses the exact authorized folder snapshot,
+with folder rails, page-local counts and photo/video/other filters. It retains
+server ordering and uses the existing explicit single-item private preview;
+no background signing, mock thumbnails, extra storage or global count claims.
+Switching mode/category clears the selected preview; edits remain in Files
+so filtered ordering cannot be mistaken for complete sibling ordering. This
+is a folder/page projection, not a recursive library search, persisted category
+order or thumbnail service. Upload, lifecycle, integrated device and migration
+review remain gates before mounting.

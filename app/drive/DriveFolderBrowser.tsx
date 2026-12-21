@@ -2,8 +2,8 @@
 import {useEffect,useRef,useState} from "react";
 import type {PointerEvent as ReactPointerEvent,DragEvent as ReactDragEvent} from "react";
 import type {DriveCommand} from "../lib/drive-metadata-command";
-import {parseDriveSnapshot,folderEdit,folderReorder,fileReorder,drivePointerDrop,folderMove,initialRootPlacement,drivePreviewExtension,parseDrivePreviewLink} from "../lib/drive-browser-model";
-import type {DriveSnapshot,DriveFolder,DriveItem} from "../lib/drive-browser-model";
+import {parseDriveSnapshot,folderEdit,folderReorder,fileReorder,drivePointerDrop,folderMove,initialRootPlacement,drivePreviewExtension,parseDrivePreviewLink,driveGalleryPage,DRIVE_GALLERY_CATEGORIES} from "../lib/drive-browser-model";
+import type {DriveSnapshot,DriveFolder,DriveItem,DriveGalleryCategory} from "../lib/drive-browser-model";
 import styles from "./DriveFolderBrowser.module.css";
 
 /** Review-only metadata browser. Mount only after reviewed shared migration and
@@ -26,6 +26,10 @@ function OwnerBrowser(){
  const dragging=useRef<{kind:"folder"|"file";id:string;revision:string;folderId:string|null}|null>(null);
  const [movingFolder,setMovingFolder]=useState<string|null>(null);
  const [previewId,setPreviewId]=useState<string|null>(null);
+ const [view,setView]=useState<"files"|"gallery">("files");
+ const [category,setCategory]=useState<DriveGalleryCategory>("all");
+ const changeView=(next:"files"|"gallery")=>{if(inFlight.current||next===view)return;setPreviewId(null);cancelPointer();dragging.current=null;setMoving(null);setMovingFolder(null);setRename(null);setName("");setView(next);setCategory("all");};
+ const changeCategory=(next:DriveGalleryCategory)=>{if(inFlight.current||next===category)return;setPreviewId(null);setCategory(next);};
  const browser=useRef<HTMLElement|null>(null);
  const pointerDrag=useRef<{pointer:number;kind:"folder"|"file";id:string;revision:string;folderId:string|null;x:number;y:number}|null>(null);
  function cancelPointer(){pointerDrag.current=null;}
@@ -99,12 +103,16 @@ function OwnerBrowser(){
  }
  const canCreate=folderId!==null||(current?.folders.length??3)<3;
  const previewItem=current?.items.find(item=>item.id===previewId);
+ const gallery=driveGalleryPage(current?.items??[],category);
+ const categoryLabels={all:"All files",photos:"Photos",videos:"Videos",other:"Other files"};
  return <section ref={browser} className={styles.browser} aria-label="Private files">
-  <header className={styles.header}><div><h2>One Muslim Drive</h2><p>Private files · folders</p></div><button type="button" disabled={busy} onClick={refresh}>Refresh</button></header>
+  <header className={styles.header}><div><h2>One Muslim Drive</h2><p>{view==="files"?"Private files · folders":"Private Gallery · current folder"}</p></div><button type="button" disabled={busy} onClick={refresh}>Refresh</button></header>
+  <nav className={styles.actions} aria-label="Drive view"><button type="button" aria-pressed={view==="files"} disabled={busy} onClick={()=>changeView("files")}>Files</button><button type="button" aria-pressed={view==="gallery"} disabled={busy} onClick={()=>changeView("gallery")}>Private Gallery</button></nav>
   <nav className={styles.crumbs} aria-label="Folder path"><button type="button" disabled={busy} onClick={()=>open([])}>Files</button>{trail.map((f,i)=><button type="button" key={f.id} disabled={busy} onClick={()=>open(trail.slice(0,i+1))}>{f.name}</button>)}</nav>
   {notice&&<p role="status">{notice}</p>}{error&&<p role="alert">{error}</p>}
   {!current&&!error&&<p role="status">Loading private files…</p>}
   {current&&<>
+   {view==="files"&&<>
    <form className={styles.form} onSubmit={e=>{e.preventDefault();void mutate(rename?folderEdit(current,rename,name):{kind:"folder",id:null,parent:folderId,name,before:null,revision:current.revision});}}>
     <label>{rename?"Rename folder":"New folder"}<input value={name} maxLength={160} required onChange={e=>setName(e.target.value)} disabled={busy||(!rename&&!canCreate)}/></label>
     <button type="submit" disabled={busy||!name.trim()||(!rename&&!canCreate)}>{rename?"Save name":"Create"}</button>
@@ -137,7 +145,20 @@ function OwnerBrowser(){
     <button type="button" aria-label="Move file up" disabled={busy||!fileReorder(current,item.id,-1)} onClick={()=>void mutate(fileReorder(current,item.id,-1))}>↑</button>
     <button type="button" aria-label="Move file down" disabled={busy||!fileReorder(current,item.id,1)} onClick={()=>void mutate(fileReorder(current,item.id,1))}>↓</button></div>
    </article>)}</div>
-   <p className={styles.note}>Private PNG, JPEG and MP4 previews use the shared signer when integrated. Uploads, additional file types and recovery are not enabled in this candidate.</p>
+   </>}
+   {view==="gallery"&&<>
+    <h3>Albums / folders</h3>
+    <div className={styles.galleryRail} aria-label="Albums and folders">{current.folders.map(f=><button type="button" key={f.id} disabled={busy} onClick={()=>open([...trail,f])}><span aria-hidden="true">▰</span><strong>{f.name}</strong></button>)}</div>
+    {!current.folders.length&&<p>No folders here.</p>}
+    <h3>Browse by category</h3>
+    <div className={styles.galleryRail} role="group" aria-label="Current page categories">{DRIVE_GALLERY_CATEGORIES.map(c=><button key={c} type="button" aria-pressed={category===c} onClick={()=>changeCategory(c)}><strong>{categoryLabels[c]}</strong><small>{gallery.counts[c]} on this page</small></button>)}</div>
+    <p className={styles.note}>Categories describe this loaded page, not the entire library. Switch to Files to move or reorder items.</p>
+    {previewItem&&<PrivateDrivePreview key={previewItem.id} item={previewItem} onClose={()=>setPreviewId(null)}/>}
+    <div className={styles.grid}>{gallery.items.map(item=><article key={item.id} className={styles.card}><div className={styles.galleryTile}><span aria-hidden="true">{item.mediaType.startsWith("image/")?"▧":item.mediaType==="video/mp4"?"▷":"▤"}</span><strong>{item.mediaType}</strong><small>{item.bytes.toLocaleString()} bytes · {new Date(item.createdAt).toLocaleDateString()}</small></div>{drivePreviewExtension(item.mediaType)&&<button type="button" aria-pressed={previewId===item.id} onClick={()=>setPreviewId(v=>v===item.id?null:item.id)}>Open private preview</button>}</article>)}</div>
+    {!gallery.items.length&&<p>No matching files on this page.</p>}
+    {(offset>0||current.nextOffset!==null)&&<nav className={styles.actions} aria-label="Gallery pages"><button type="button" disabled={offset===0} onClick={()=>page(offset-100)}>Previous</button><span>{offset+1}–{offset+current.items.length} of {current.totalItems} files</span><button type="button" disabled={current.nextOffset===null||current.nextOffset>1000000} onClick={()=>{if(current.nextOffset!==null)page(current.nextOffset);}}>Next</button></nav>}
+   </>}
+   <p className={styles.note}>Private PNG, JPEG and MP4 previews use the shared signer when integrated. Automatic thumbnails, uploads, additional file types and recovery are not enabled in this candidate.</p>
   </>}
  </section>;
 }
