@@ -6,9 +6,10 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==="object"&&!Array.isArray(v);
 const id=(v:unknown):v is string=>typeof v==="string"&&UUID.test(v);
 const integer=(v:unknown):v is number=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=0;
-export function parseDriveSnapshot(value:unknown,folderId:string|null):DriveSnapshot|null {
- if(!record(value)||value.folderId!==folderId||typeof value.revision!=="string"||!/^(0|[1-9][0-9]{0,18})$/.test(value.revision)||(value.revision.length===19&&value.revision>="9223372036854775807")||!Array.isArray(value.folders)||!Array.isArray(value.items)||value.items.length>100||!integer(value.totalItems)||value.totalItems<value.items.length||!(value.nextOffset===null||value.nextOffset===100))return null;
- if(value.nextOffset===null&&value.totalItems!==value.items.length||value.nextOffset!==null&&(value.items.length!==100||value.totalItems<=100))return null;
+export function parseDriveSnapshot(value:unknown,folderId:string|null,offset=0):DriveSnapshot|null {
+ if(!integer(offset)||offset>1000000||offset%100!==0)return null;
+ if(!record(value)||value.folderId!==folderId||typeof value.revision!=="string"||!/^(0|[1-9][0-9]{0,18})$/.test(value.revision)||(value.revision.length===19&&value.revision>="9223372036854775807")||!Array.isArray(value.folders)||!Array.isArray(value.items)||value.items.length>100||!integer(value.totalItems)||value.totalItems<value.items.length||!(value.nextOffset===null||value.nextOffset===offset+100))return null;
+ if(value.items.length!==Math.min(100,Math.max(0,value.totalItems-offset))||value.nextOffset!==(value.totalItems>offset+100?offset+100:null))return null;
  const folders:DriveFolder[]=[],items:DriveItem[]=[];
  for(const f of value.folders){if(!record(f)||!id(f.id)||f.id===folderId||typeof f.name!=="string"||!f.name.trim()||!integer(f.position)||folders.some(x=>x.id===f.id))return null;folders.push({id:f.id,name:f.name,position:f.position});}
  for(const f of value.items){if(!record(f)||!id(f.id)||typeof f.mediaType!=="string"||!integer(f.bytes)||typeof f.createdAt!=="string"||!Number.isFinite(Date.parse(f.createdAt))||!(f.position===null||integer(f.position))||items.some(x=>x.id===f.id))return null;items.push({id:f.id,mediaType:f.mediaType,bytes:f.bytes,createdAt:f.createdAt,position:f.position});}
@@ -24,7 +25,7 @@ export function folderReorder(snapshot:DriveSnapshot,id:string,direction:-1|1):D
  const folder=snapshot.folders[index];return {kind:"folder",id,parent:snapshot.folderId,name:folder.name,before:direction===-1?snapshot.folders[target].id:snapshot.folders[target+1]?.id??null,revision:snapshot.revision};
 }
 export function fileReorder(snapshot:DriveSnapshot,id:string,direction:-1|1):DriveCommand|null{
- if(snapshot.nextOffset!==null)return null;
+ if(snapshot.nextOffset!==null||snapshot.totalItems!==snapshot.items.length)return null;
  const placed=snapshot.items.filter(x=>x.position!==null),index=placed.findIndex(x=>x.id===id),target=index+direction;
  if(index<0||target<0||target>=placed.length)return null;
  return {kind:"place",item:id,folder:snapshot.folderId,before:direction===-1?placed[target].id:placed[target+1]?.id??null,revision:snapshot.revision};

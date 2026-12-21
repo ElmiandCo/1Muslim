@@ -15,6 +15,7 @@ function OwnerBrowser(){
  const [trail,setTrail]=useState<DriveFolder[]>([]);
  const folderId=trail[trail.length-1]?.id??null;
  const [snapshot,setSnapshot]=useState<DriveSnapshot|null>(null);
+ const [offset,setOffset]=useState(0);
  const [epoch,setEpoch]=useState(0),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [busy,setBusy]=useState(false),[name,setName]=useState("");
  const [rename,setRename]=useState<DriveFolder|null>(null);
@@ -24,20 +25,22 @@ function OwnerBrowser(){
  const dragging=useRef<string|null>(null);
  useEffect(()=>{
   const controller=new AbortController();setSnapshot(null);setError("");
-  const query=folderId?"?folder="+encodeURIComponent(folderId):"";
+  const params=new URLSearchParams({offset:String(offset)});if(folderId)params.set("folder",folderId);
+  const query="?"+params.toString();
   void (async()=>{try{
    const response=await fetch("/api/drive/snapshot"+query,{credentials:"same-origin",cache:"no-store",signal:controller.signal});
    if(!response.ok)throw new Error("Unavailable");
-   const body=await response.json(),data=parseDriveSnapshot(body.snapshot,folderId);
+   const body=await response.json(),data=parseDriveSnapshot(body.snapshot,folderId,offset);
    if(!data)throw new Error("Invalid snapshot");
-   if(!controller.signal.aborted)setSnapshot(data);
+   if(!controller.signal.aborted){if(offset>0&&data.items.length===0){setOffset(0);setNotice("Files changed. Returned to the first page.");}else setSnapshot(data);}
   }catch{if(!controller.signal.aborted)setError("Your private files are unavailable. Refresh to try again.");}})();
   return ()=>controller.abort();
- },[folderId,epoch]);
+ },[folderId,epoch,offset]);
  useEffect(()=>()=>request.current?.abort(),[]);
  const current=snapshot?.folderId===folderId?snapshot:null;
- const refresh=()=>{setSnapshot(null);setEpoch(v=>v+1);};
- function open(next:DriveFolder[]){if(inFlight.current)return;dragging.current=null;if((next[next.length-1]?.id??null)===folderId)return;setSnapshot(null);setTrail(next);setMoving(null);setRename(null);setName("");setNotice("");}
+ const refresh=()=>{dragging.current=null;setMoving(null);setSnapshot(null);setOffset(0);setEpoch(v=>v+1);};
+ function page(next:number){if(inFlight.current||next<0||next>1000000||next===offset)return;dragging.current=null;setMoving(null);setRename(null);setName("");setNotice("");setSnapshot(null);setOffset(next);}
+ function open(next:DriveFolder[]){if(inFlight.current)return;dragging.current=null;if((next[next.length-1]?.id??null)===folderId)return;setSnapshot(null);setOffset(0);setTrail(next);setMoving(null);setRename(null);setName("");setNotice("");}
  async function mutate(command:DriveCommand|null){
   if(!command||!current||inFlight.current)return;
   inFlight.current=true;dragging.current=null;setBusy(true);setError("");setNotice("");
@@ -77,7 +80,8 @@ function OwnerBrowser(){
    <h3>Files <small>{current.totalItems}</small></h3>
    {moving&&<div className={styles.actions}><span role="status">Choose a folder for the selected file.</span>{folderId&&<button disabled={busy} type="button" onClick={()=>void mutate({kind:"place",item:moving,folder:trail[trail.length-2]?.id??null,before:null,revision:current.revision})}>Move to parent</button>}<button type="button" disabled={busy} onClick={()=>setMoving(null)}>Cancel move</button></div>}
    {!current.items.length&&<p>No files here.</p>}
-   {current.nextOffset!==null&&<p>Showing first {current.items.length} of {current.totalItems} files. Full-list ordering is disabled until pagination is integrated.</p>}
+   {(offset>0||current.nextOffset!==null)&&<p>Showing {offset+1}–{offset+current.items.length} of {current.totalItems} files. Pages reflect the latest available files; refresh after changes. File ordering requires a single complete page.</p>}
+   {(offset>0||current.nextOffset!==null)&&<nav className={styles.actions} aria-label="File pages"><button type="button" disabled={busy||offset===0} onClick={()=>page(offset-100)}>Previous</button><button type="button" disabled={busy||current.nextOffset===null||current.nextOffset>1000000} onClick={()=>{if(current.nextOffset!==null)page(current.nextOffset);}}>Next</button></nav>}
    <div className={styles.grid}>{current.items.map(item=><article key={item.id} className={styles.card} draggable={!busy} onDragStart={e=>{if(busy){e.preventDefault();return;}dragging.current=item.id;e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain","One Muslim Drive file");}} onDragEnd={()=>{dragging.current=null;}}>
     <div className={styles.file}><span aria-hidden="true">{item.mediaType.startsWith("image/")?"▧":item.mediaType.startsWith("video/")?"▷":"▤"}</span><strong>{item.mediaType}</strong><small>{item.bytes.toLocaleString()} bytes · {new Date(item.createdAt).toLocaleDateString()}</small></div>
     <div className={styles.actions}><button type="button" disabled={busy} aria-pressed={moving===item.id} onClick={()=>setMoving(item.id)}>Move</button>
