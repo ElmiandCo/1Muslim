@@ -33,7 +33,7 @@ jobs:
         run: |
           set -euo pipefail
           if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y ffmpeg; fi
-          node --test scripts/hudhud-presentation-job.test.mjs scripts/hudhud-presentation-private-stage.test.mjs scripts/hudhud-presentation-snapshot.test.mjs scripts/hudhud-presentation-compose.test.mjs scripts/hudhud-presentation-multiple-slides.test.mjs scripts/hudhud-presentation-clips.test.mjs scripts/hudhud-presentation-narration.test.mjs scripts/hudhud-presentation-cancel.test.mjs
+          node --test scripts/hudhud-presentation-job.test.mjs scripts/hudhud-presentation-private-stage.test.mjs scripts/hudhud-presentation-snapshot.test.mjs scripts/hudhud-presentation-compose.test.mjs scripts/hudhud-presentation-multiple-slides.test.mjs scripts/hudhud-presentation-clips.test.mjs scripts/hudhud-presentation-narration.test.mjs scripts/hudhud-presentation-cancel.test.mjs scripts/hudhud-presentation-transport.test.mjs
       - uses: supabase/setup-cli@v1
         with:
           version: latest

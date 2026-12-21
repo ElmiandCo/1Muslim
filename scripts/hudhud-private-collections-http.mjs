@@ -9,6 +9,7 @@ import {newHudHudPresentationJob} from '../lib/server/hudhud-presentation-job.mj
 import {hudHudPresentationStore} from '../lib/server/hudhud-presentation-store.mjs';
 import {renderAndStageHudHudPresentation} from '../lib/server/hudhud-presentation-private-stage.mjs';
 import {runHudHudPresentationAttempt} from '../lib/server/hudhud-presentation-worker.mjs';
+import {hudHudPresentationTransport} from '../lib/server/hudhud-presentation-transport.mjs';
 import {issuePrivateMediaLink} from '../lib/server/hudhud-private-media-sign.mjs';
 const cfg=JSON.parse(readFileSync(process.argv[2],'utf8'));
 const api=cfg.API_URL;
@@ -105,9 +106,10 @@ const scenes=[{pcm,narrationEvidenceId:'fixture_voice',slides:[{png,frames:24,vi
 const jobId=randomUUID(),attemptId=randomUUID();
 const q=newHudHudPresentationJob({id:jobId,ownerId:a.id,format:'story',...describeApprovedHudHudSnapshot('story',scenes)});
 const rpc=(token,name,args)=>req('/rest/v1/rpc/'+name,token,'POST',args);
-const serviceDb={rpc:async(name,args)=>{const r=await rpc(service,name,args);return r.ok?{data:r.data}:{error:true};}};
-const store=hudHudPresentationStore({db:serviceDb,verifiedOwnerId:a.id});
-const otherStore=hudHudPresentationStore({db:serviceDb,verifiedOwnerId:b.id});
+const transport=hudHudPresentationTransport({supabaseUrl:api,serviceRoleKey:service,verifiedOwnerId:a.id,allowLocal:true});
+const otherTransport=hudHudPresentationTransport({supabaseUrl:api,serviceRoleKey:service,verifiedOwnerId:b.id,allowLocal:true});
+const store=hudHudPresentationStore({db:transport.db,verifiedOwnerId:a.id});
+const otherStore=hudHudPresentationStore({db:otherTransport.db,verifiedOwnerId:b.id});
 const jobArgs={p_owner:a.id,p_job:jobId,p_snapshot:q.snapshotSha256,p_format:q.format,p_frames:q.frames};
 const readArgs={p_owner:a.id,p_job:jobId,p_active:false};
 const transitionArgs={p_owner:a.id,p_job:jobId,p_revision:0,p_kind:'claim',p_attempt:attemptId};
@@ -130,20 +132,7 @@ assert.equal(job.stage,'rendering');assert.equal(job.revision,1);
 const renewed=await store.transition({...claim,kind:'renew',expectedRevision:job.revision});
 assert.equal(renewed.ok,true);job=renewed.job;
 assert.equal(job.leaseExpiresAtMs-job.leaseIssuedAtMs,90000);
-const localStorage={
- getBucket:async name=>{const r=await req('/storage/v1/bucket/'+name,service);return r.ok?{data:r.data}:{error:true};},
- from:name=>({
-  upload:async(path,bytes,options)=>{
-   assert.equal(name,bucket);assert.deepEqual(options,{contentType:'video/mp4',upsert:false});
-   const r=await req('/storage/v1/object/'+name+'/'+path,service,'POST',bytes,{'Content-Type':options.contentType,'x-upsert':'false'});
-   return r.ok&&r.data?.Key===name+'/'+path?{data:{path}}:{error:true};
-  },
-  download:async path=>{
-   const response=await fetch(api+'/storage/v1/object/authenticated/'+name+'/'+path,{headers:{apikey:service,Authorization:'Bearer '+service},redirect:'error',signal:AbortSignal.timeout(20000)});
-   return response.ok?{data:await response.blob()}:{error:true};
-  }
- })
-};
+const localStorage=transport.storage;
 const staged=await renderAndStageHudHudPresentation({job,scenes,ffmpeg,ffprobe,storage:localStorage,
  readCurrent:async binding=>store.read(binding.id,true),
  markRendered:async event=>{const next=await store.transition(event);if(next.ok)job=next.job;return next;}
