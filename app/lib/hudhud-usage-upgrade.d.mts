@@ -1,0 +1,10 @@
+export type UpgradePlan="unlocked"|"pro";
+export type UpgradeOffer={plan:UpgradePlan;sessionId:string;url:string;amountCents:number};
+export type UpgradeCatalog={enabled:boolean;reason:string;plans:{id:UpgradePlan;cents:number;firstMonthCents:number|null;interval:"month"|"year"}[]};
+export declare const HUDHUD_MEMBERSHIP_ACTIVE:string,HUDHUD_PAYMENT_CHECK_MS:number,HUDHUD_PAYMENT_MAX_CHECKS:number;
+export declare function isUpgradePlan(plan:unknown):plan is UpgradePlan;
+export declare function isCheckoutId(id:unknown):id is string;
+export declare function checkoutOffer(payload:unknown,plan:unknown):UpgradeOffer|null;
+export declare function parseUpgradeCatalog(data:unknown):UpgradeCatalog|null;
+export declare function paidUpgradeConfirmed(session:unknown,member:unknown,usage:unknown,expected:unknown):boolean;
+export declare function upgradeCongratulations(plan:unknown):string;
