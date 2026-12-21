@@ -592,7 +592,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  };
  useEffect(()=>{
   const interruptGreeting=(event:Event)=>{
-   if(event.target instanceof Element&&event.target.closest(".hhWelcomeDemo button,.hhEntryOverlay"))return;
+   if(event.target instanceof Element&&event.target.closest(".hhWelcomeDemo button,.hhEntryOverlay,.hhArrivalBrands button,.hhArrivalBrands a"))return;
    if(!greetingGuard.current.active)return;
    landingVoiceInterrupted.current=true;
    stopAudio();
