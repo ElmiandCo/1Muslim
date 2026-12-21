@@ -232,3 +232,28 @@ test("guests can browse public membership and sponsorship pricing, but payment a
  assert.ok(checkout.includes('if(!user)return NextResponse.json'));
  assert.ok(sponsor.includes('if(!user)return json'));
 });
+
+test("focused payment routes hide the dock and use accessible plan icons",()=>{
+ const nav=read("app/components/GlobalNavigation.tsx");
+ const ui=read("app/membership/MembershipCheckoutPreview.tsx");
+ assert.ok(nav.includes('if(pathname==="/membership"||pathname?.startsWith("/membership/"))return null;'));
+ assert.ok(nav.indexOf('if(pathname==="/membership"')<nav.indexOf("return <GlobalNavigationActive/>"));
+ assert.ok(ui.includes("<PlanIcon tier={option.id}/>"));
+ assert.doesNotMatch(ui,/icon:"(?:◇|H|✦)"/);
+ assert.ok(ui.includes("Card payments are temporarily unavailable. No payment has been taken."));
+});
+test("sponsor heart adds only to the chosen quantity; real pool changes only after verified payment",()=>{
+ const ui=read("app/membership/sponsor/SponsorProduct.tsx");
+ const css=read("app/membership/membership-product.css");
+ assert.ok(ui.includes("useState(0)"));
+ assert.ok(ui.includes("onClick={addPlace}"));
+ assert.ok(ui.includes("setCount(n=>Math.min(100,n+1))"));
+ assert.ok(ui.includes("setHeartPulse(n=>n+1)"));
+ assert.ok(ui.includes("one eligible Muslim lifetime basic access"));
+ assert.ok(ui.includes("count<1||!pool?.checkoutEnabled"));
+ assert.ok(ui.includes('pool?.available==null?"—":cash(pool.available)'));
+ assert.ok(css.includes("@keyframes mp-heart-bounce"));
+ assert.ok(css.includes(".mp-heartBounce{animation:none!important}"));
+ const action=ui.slice(ui.indexOf("const addPlace="),ui.indexOf("const signin="));
+ assert.doesNotMatch(action,/setPool|fetch\(/);
+});

@@ -32,9 +32,9 @@
 .hhUsagePlanLabel strong{display:inline;font-size:12px}
 .hhUsagePlans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 .hhUsageUpgrade :is(button,a){box-sizing:border-box;min-height:44px;border:1px solid #d8ccff75;border-radius:12px;background:#ffffff14;color:#fff;font:inherit;font-size:12px;padding:6px 8px;display:flex;align-items:center;justify-content:center;text-decoration:none;cursor:pointer}
-.hhUsagePlans button{flex-direction:column;gap:3px;background:#6957c966}
-.hhUsagePlans button b{font-size:12px}
-.hhUsagePlans button span{font-size:13px}
+.hhUsagePlans :is(button,a){flex-direction:column;gap:3px;background:#6957c966}
+.hhUsagePlans :is(button,a) b{font-size:12px}
+.hhUsagePlans :is(button,a) span{font-size:13px}
 .hhUsageUpgrade button:disabled{opacity:.55;cursor:default}
 .hhUsageUpgrade .hhUpgradePrimary{background:#6c52c6;border-color:#baabff}
 .hhUsageUpgrade .hhUsageDismiss{background:transparent}

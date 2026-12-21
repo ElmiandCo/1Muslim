@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
-import {checkoutOffer,isCheckoutId,isUpgradePlan,parseUpgradeCatalog,paidUpgradeConfirmed,upgradeCongratulations,
- HUDHUD_PAYMENT_CHECK_MS,HUDHUD_PAYMENT_MAX_CHECKS,type UpgradePlan,type UpgradeOffer,type UpgradeCatalog} from "../lib/hudhud-usage-upgrade.mjs";
+import {isCheckoutId,isUpgradePlan,parseUpgradeCatalog,paidUpgradeConfirmed,upgradeCongratulations,
+ HUDHUD_PAYMENT_CHECK_MS,HUDHUD_PAYMENT_MAX_CHECKS,type UpgradePlan,type UpgradeCatalog} from "../lib/hudhud-usage-upgrade.mjs";
 import {publishHudHudUsage} from "../lib/hudhud-usage-rewards.mjs";
 type Member={unlocked?:boolean;securityAccess?:boolean;plan?:string|null;subscriptionStatus?:string|null;welcomeEligible?:boolean|null};
 type Pending={sessionId:string;plan:UpgradePlan;at:number};
@@ -17,14 +17,14 @@ function recover(scope:string):Pending|null{
 }
 export default function HudHudUsageUpgrade({scope,unlimited,onVerified,onClose}:{scope:string;unlimited:boolean;onVerified:(plan:UpgradePlan,text:string)=>void;onClose:()=>void}){
  const [catalog,setCatalog]=useState<UpgradeCatalog|null>(null),[member,setMember]=useState<Member|null>(null);
- const [loaded,setLoaded]=useState(false),[offer,setOffer]=useState<UpgradeOffer|null>(null);
- const [pending,setPending]=useState<Pending|null>(null),[busy,setBusy]=useState(false),[checking,setChecking]=useState(false);
+ const [loaded,setLoaded]=useState(false);
+ const [pending,setPending]=useState<Pending|null>(null),[checking,setChecking]=useState(false);
  const [message,setMessage]=useState("");
- const alive=useRef(false),preparing=useRef(false),activeCheck=useRef(false);
+ const alive=useRef(false),activeCheck=useRef(false);
  const activeSession=useRef<Pending|null>(null),checks=useRef(0),timer=useRef(0),controller=useRef<AbortController|null>(null);
  const callback=useRef(onVerified);callback.current=onVerified;
  const clearPending=()=>{
-  activeSession.current=null;setPending(null);setOffer(null);
+  activeSession.current=null;setPending(null);
   try{sessionStorage.removeItem(storageKey(scope))}catch{}
  };
  const check=async()=>{
@@ -87,32 +87,6 @@ export default function HudHudUsageUpgrade({scope,unlimited,onVerified,onClose}:
   return()=>{alive.current=false;ac.abort();controller.current?.abort();controller.current=null;activeCheck.current=false;clearTimeout(timer.current);
    window.removeEventListener("focus",wake);document.removeEventListener("visibilitychange",wake)};
  },[scope]);
- const quotedCents=(plan:UpgradePlan)=>{const p=catalog?.plans.find(p=>p.id===plan);if(!p)return null;return plan==="unlocked"?(member?.welcomeEligible===true?p.firstMonthCents:member?.welcomeEligible===false?p.cents:null):p.cents;};
- const prepare=async(plan:UpgradePlan)=>{
-  if(preparing.current||activeSession.current||offer||!catalog?.enabled||!member||member.unlocked||unlimited)return;
-  const expected=quotedCents(plan);if(expected===null)return;
-  preparing.current=true;setBusy(true);setMessage("");
-  try{
-   const response=await fetch("/api/membership/checkout",{method:"POST",credentials:"same-origin",
-    headers:{"Content-Type":"application/json"},body:JSON.stringify({plan,sponsorCount:0})});
-   const payload=await response.json();
-   if(!alive.current)return;
-   if(!response.ok){setMessage(typeof payload.error==="string"?payload.error:"Secure checkout is unavailable.");return}
-   const next=checkoutOffer(payload,plan);
-   if(!next||next.amountCents!==expected){setMessage("The verified quote changed. Reopen the plans to review the price before payment.");return}
-   setOffer(next);
-  }catch{if(alive.current)setMessage("Secure checkout is unavailable. Please try again.")}
-  finally{preparing.current=false;if(alive.current)setBusy(false)}
- };
- const start=()=>{
-  if(!offer||activeSession.current)return;
-  const p={sessionId:offer.sessionId,plan:offer.plan,at:Date.now()};
-  activeSession.current=p;setPending(p);checks.current=0;
-  try{sessionStorage.setItem(storageKey(scope),JSON.stringify(p))}catch{}
-  setMessage("Your presentation stays here. Return from Stripe after payment.");
-  // Native link opens a separate tab with noopener. No automatic charge or navigation.
-  clearTimeout(timer.current);timer.current=window.setTimeout(()=>void check(),HUDHUD_PAYMENT_CHECK_MS);
- };
  const current=member?.unlocked?member.plan==="pro"?"HudHud Pro · annual":member.plan==="unlocked"?"HudHud Unlocked · monthly":"Unlimited membership":
   unlimited?"Unlimited access":member?.securityAccess?"Security Access · free HudHud allowance":"Free access";
  return <div className="hhUsageUpgrade" onPointerDown={e=>e.stopPropagation()} onClick={e=>e.stopPropagation()}>
@@ -120,22 +94,18 @@ export default function HudHudUsageUpgrade({scope,unlimited,onVerified,onClose}:
   {!loaded?<small role="status">Checking current plans…</small>:
    pending?<><small role="status">{checking?"Checking payment…":message||"Payment confirmation pending."}</small>
     <button type="button" disabled={checking} onClick={wake}>Check payment</button>
-    {offer&&<a href={offer.url} target="_blank" rel="noopener noreferrer">Return to Stripe checkout ↗</a>}
     <a href={"/membership/complete?session_id="+encodeURIComponent(pending.sessionId)} target="_blank" rel="noopener noreferrer">Open verification ↗</a>
-   </>:offer?<><small>Today's verified Stripe total: {money(offer.amountCents)}. Recurring subscription — review the renewal terms at Stripe.</small>
-    <a className="hhUpgradePrimary" href={offer.url} target="_blank" rel="noopener noreferrer" onClick={start}>Continue to secure Stripe payment ↗</a>
-    <button type="button" onClick={()=>{setOffer(null);setMessage("")}}>Back to plans</button>
    </>:unlimited||member?.unlocked?<a href="/unlocked" target="_blank" rel="noopener noreferrer">Manage membership ↗</a>:
    <><div className="hhUsagePlans">
-    {(catalog?.plans||[]).map(plan=><button type="button" key={plan.id} disabled={busy||!catalog?.enabled||!member||quotedCents(plan.id)===null} onClick={()=>void prepare(plan.id)}>
+    {(catalog?.plans||[]).map(plan=><a className="hhUpgradePrimary" key={plan.id} href={"/membership?plan="+plan.id} target="_blank" rel="noopener noreferrer">
      <b>{plan.id==="pro"?"Go Pro":"Upgrade to Unlocked"}</b><span>{plan.id==="unlocked"&&member?.welcomeEligible!==false&&plan.firstMonthCents!==null?money(plan.firstMonthCents)+" eligible first month · then "+money(plan.cents)+"/month":money(plan.cents)+"/"+plan.interval}</span>
-    </button>)}
+    </a>)}
    </div>
    {member&&!member.securityAccess&&<a href="/membership?plan=security" target="_blank" rel="noopener noreferrer">$1 lifetime access · 100 additional responses ↗</a>}
    {member&&!member.securityAccess&&<a href="/membership/sponsor" target="_blank" rel="noopener noreferrer">View sponsored lifetime places ↗</a>}
    <small>Unlimited while subscribed, subject to fair use and availability. Review renewal terms before paying.</small>
-   {!member&&<a href={"/auth?next="+encodeURIComponent("/search")}>Sign in to upgrade</a>}
-   {!catalog?.enabled&&<small role="status">{catalog?.reason||"Secure checkout is currently unavailable."}</small>}
+   {!member&&<a href="/membership" target="_blank" rel="noopener noreferrer">View plans and sign in ↗</a>}
+   {!catalog?.enabled&&<small role="status">Card payments are temporarily unavailable.</small>}
    <a href="/membership" target="_blank" rel="noopener noreferrer">Review membership plans ↗</a>
    </>}
   {!pending&&message&&<small role="alert">{message}</small>}

@@ -16,6 +16,12 @@ const entries:{id:GlobalNavDestination;label:string;href?:string}[]=[
 {id:"signout",label:"Sign Out"}];
 type Entry=typeof entries[number];
 export default function GlobalNavigation(){
+ const pathname=usePathname();
+ // Payment pages own their navigation and must not mount global dock effects.
+ if(pathname==="/membership"||pathname?.startsWith("/membership/"))return null;
+ return <GlobalNavigationActive/>;
+}
+function GlobalNavigationActive(){
  const pathname=usePathname(),router=useRouter();
  const railRef=useRef<HTMLElement|null>(null);
  const settleTimer=useRef<ReturnType<typeof setTimeout>|null>(null);

@@ -88,14 +88,14 @@ test("celebrate only exact paid plan plus verified active entitlement and unlimi
  assert.equal(upgradeCongratulations("security"),"");
  assert.equal(HUDHUD_PAYMENT_MAX_CHECKS,8);
 });
-test("upgrade card reuses guarded endpoints and does not navigate the active presentation",()=>{
+test("upgrade card opens the common membership hub without disturbing the presentation; old pending payments still verify",()=>{
  const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
  const ui=read("app/search/HudHudUsageUpgrade.tsx");
- assert.match(ui,/fetch\("\/api\/membership\/checkout",\{method:"POST"/);
+ assert.doesNotMatch(ui,/fetch\("\/api\/membership\/checkout"/);
  assert.match(ui,/fetch\("\/api\/membership\/status\?session_id="/);
  assert.match(ui,/m\.ok&&u\.ok&&paidUpgradeConfirmed/);
- assert.match(ui,/target="_blank" rel="noopener noreferrer" onClick=\{start\}/);
- assert.match(ui,/if\(preparing\.current\|\|activeSession\.current\|\|offer\|\|!catalog\?\.enabled/);
+ assert.ok(ui.includes('href={"/membership?plan="+plan.id} target="_blank" rel="noopener noreferrer"'));
+ assert.match(ui,/recover\(scope\)/);
  assert.doesNotMatch(ui,/window\.location\.(assign|replace)/);
  const offers=read("app/api/membership/hudhud-offers/route.ts");
  assert.match(offers,/membershipConfig\(\)/);

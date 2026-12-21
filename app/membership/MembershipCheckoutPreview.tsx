@@ -4,10 +4,15 @@ import Link from "next/link";
 type Tier="security"|"unlocked"|"pro";
 type AuthState="loading"|"guest"|"member"|"error";
 const plans=[
- {id:"security" as const,label:"Security Access",short:"Lifetime",amount:"$1",cents:100,period:"One-time payment",description:"Your lifetime 1Muslim ID and basic access.",features:["Lifetime Security Access","100 additional HudHud responses (150 total after sign-in)","No recurring payment"],icon:"◇"},
- {id:"unlocked" as const,label:"HudHud Unlocked",short:"Monthly",amount:"$10.99",cents:1099,period:"Per month",description:"Unlock unlimited HudHud with a flexible subscription.",features:["Unlimited HudHud while subscribed","Lifetime Security Access included","Cancel future renewals anytime"],icon:"H"},
- {id:"pro" as const,label:"HudHud Pro",short:"Annual",amount:"$100",cents:10000,period:"Per year",description:"A full year of unlimited HudHud at the annual rate.",features:["Unlimited HudHud while subscribed","Lifetime Security Access included","Save $31.88 vs 12 standard monthly payments"],icon:"✦"}
+ {id:"security" as const,label:"Security Access",short:"Lifetime",amount:"$1",cents:100,period:"One-time payment",description:"Your lifetime 1Muslim ID and basic access.",features:["Lifetime Security Access","100 additional HudHud responses (150 total after sign-in)","No recurring payment"]},
+ {id:"unlocked" as const,label:"HudHud Unlocked",short:"Monthly",amount:"$10.99",cents:1099,period:"Per month",description:"Unlock unlimited HudHud with a flexible subscription.",features:["Unlimited HudHud while subscribed","Lifetime Security Access included","Cancel future renewals anytime"]},
+ {id:"pro" as const,label:"HudHud Pro",short:"Annual",amount:"$100",cents:10000,period:"Per year",description:"A full year of unlimited HudHud at the annual rate.",features:["Unlimited HudHud while subscribed","Lifetime Security Access included","Save $31.88 vs 12 standard monthly payments"]}
 ];
+function PlanIcon({tier}:{tier:Tier}){
+ return <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  {tier==="security"?<><path d="M12 3 5 6v6c0 4 2.9 7.4 7 9 4.1-1.6 7-5 7-9V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></>:tier==="unlocked"?<><rect x="5" y="11" width="14" height="10" rx="3"/><path d="M8 11V7a4 4 0 0 1 8 0M12 15v2"/></>:<><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4m8-4v4M4 10h16m-11 5 2 2 4-4"/></>}
+ </svg>;
+}
 type MemberStatus={unlocked?:boolean;securityAccess?:boolean;welcomeEligible?:boolean|null};
 const money=(cents:number)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(cents/100);
 function validStripeCheckout(url:string){try{const parsed=new URL(url);return parsed.protocol==="https:"&&parsed.hostname==="checkout.stripe.com"}catch{return false}}
@@ -18,7 +23,6 @@ export default function MembershipCheckoutPreview(){
  const [auth,setAuth]=useState<AuthState>("loading");
  const [checkoutReady,setCheckoutReady]=useState<boolean|null>(null);
  const [poolAvailable,setPoolAvailable]=useState<number|null>(null);
- const [checkoutReason,setCheckoutReason]=useState("");
  const [message,setMessage]=useState("");
  const [busy,setBusy]=useState(false);
  const [refreshKey,setRefreshKey]=useState(0);
@@ -35,8 +39,8 @@ export default function MembershipCheckoutPreview(){
   setCheckoutReady(null);setAuth("loading");setStatus(null);
   void fetch("/api/membership/checkout",{cache:"no-store",credentials:"same-origin"}).then(async r=>{
    const config=await r.json();
-   if(alive){setCheckoutReady(r.ok&&config.enabled===true);setCheckoutReason(typeof config.reason==="string"?config.reason:"")}
-  }).catch(()=>{if(alive){setCheckoutReady(false);setCheckoutReason("Unable to verify secure checkout availability.")}});
+   if(alive)setCheckoutReady(r.ok&&config.enabled===true)
+  }).catch(()=>{if(alive)setCheckoutReady(false)});
   void fetch("/api/stripe/status",{cache:"no-store",credentials:"same-origin"}).then(async r=>{
    if(!alive)return;
    if(r.status===401){setAuth("guest");return}
@@ -75,7 +79,7 @@ export default function MembershipCheckoutPreview(){
  return <>
   <section className="mp-planSelector" aria-label="Choose your membership">
    {plans.map(option=><button type="button" className="mp-choice" key={option.id} aria-pressed={option.id===tier} disabled={busy} onClick={()=>choose(option.id)}>
-    <span className="mp-choiceTop"><span aria-hidden="true" className={"mp-choiceIcon "+option.id}>{option.icon}</span><span className="mp-choiceCheck" aria-hidden="true">{option.id===tier?"✓":""}</span></span>
+    <span className="mp-choiceTop"><span aria-hidden="true" className={"mp-choiceIcon "+option.id}><PlanIcon tier={option.id}/></span><span className="mp-choiceCheck" aria-hidden="true">{option.id===tier?"✓":""}</span></span>
     <span className="mp-choiceLabel">{option.short}</span>
     <strong>{option.id==="unlocked"?monthlyPrice:option.amount}</strong>
     <small>{option.id==="unlocked"?(status?.welcomeEligible===false?"/ month":status?.welcomeEligible===true?"First month":"From · first month"):option.id==="pro"?"/ year":"Once"}</small>
@@ -90,7 +94,7 @@ export default function MembershipCheckoutPreview(){
     <p>{tier==="security"?"One payment. No renewal.":tier==="unlocked"?(status?.welcomeEligible===true?"$5.99 today; then $10.99/month.":status?.welcomeEligible===false?"$10.99/month.":"Eligible first month $5.99; standard $10.99/month."):"Renews at $100/year."}</p>
    </div>
    {owns?<><div className="mp-owned" role="status">✓ Already included in your access</div>{alreadySubscription&&<Link className="mp-secondary" href="/unlocked">Manage existing billing ↗</Link>}</>:auth==="guest"?<Link className="mp-primary" href={signinHref}>Sign in to continue →</Link>:<button type="button" className="mp-primary" disabled={!canPay} onClick={()=>void startCheckout()}>{busy?"Opening Stripe…":auth==="loading"||checkoutReady===null?"Checking secure checkout…":auth==="error"?"Membership status unavailable":checkoutReady===false?"Secure checkout unavailable":!quoteKnown?"Checking offer eligibility…":"Continue to Stripe · "+money(plan.cents)+" →"}</button>}
-   {checkoutReady===false&&<div className="mp-checkoutNote" role="status"><span>{checkoutReason||"Secure checkout is temporarily unavailable."} No payment has been taken.</span><button type="button" className="mp-retry" disabled={busy} onClick={()=>setRefreshKey(n=>n+1)}>Retry</button></div>}
+   {checkoutReady===false&&<div className="mp-checkoutNote" role="status"><span>Card payments are temporarily unavailable. No payment has been taken.</span><button type="button" className="mp-retry" disabled={busy} onClick={()=>setRefreshKey(n=>n+1)}>Retry</button></div>}
    {auth==="error"||auth==="member"&&!quoteKnown?<div className="mp-checkoutNote" role="status"><span>We could not confirm your membership or introductory price.</span><button type="button" className="mp-retry" disabled={busy} onClick={()=>setRefreshKey(n=>n+1)}>Refresh</button></div>:null}
    {message&&<p className="mp-notice" role="alert">{message}</p>}
    <p className="mp-fine">Stripe verifies payment before membership activation. Apple Pay may appear where supported.</p>
