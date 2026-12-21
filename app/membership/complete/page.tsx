@@ -32,7 +32,23 @@ export default async function MembershipComplete({searchParams}:{
     padding:12px 19px;min-height:47px;text-decoration:none;border-radius:999px;
     border:1px solid #bdd6cb;background:#f4fcf7;color:#0b6950;font-weight:750}
    .membershipConfirmActions a:first-child{background:#0e7556;color:white}
-   @media(max-width:450px){.membershipConfirmCard{padding:29px 18px;margin-top:46px}}
+   .membershipWelcome{margin:22px 0 0;padding:18px;border:1px solid #d6e7e0;border-radius:20px;background:linear-gradient(140deg,#f0fbf6,#fff 75%);text-align:left}
+   .membershipWelcomeHeader{display:flex;align-items:center;gap:12px}
+   .membershipWelcomeHeader strong{display:block;font-size:17px;letter-spacing:-.03em;color:#164b3e}
+   .membershipWelcomeHeader small{display:block;margin-top:3px;color:#58766b;font-size:12px}
+   .membershipWelcomeOrb{width:48px;height:48px;flex:0 0 48px;display:flex;align-items:center;justify-content:center;gap:3px;background:#157a5e;border-radius:50%;box-shadow:0 5px 16px #157a5e24}
+   .membershipWelcomeOrb i{width:3px;height:14px;border-radius:3px;background:#fff;transform-origin:center}
+   .membershipWelcomeOrb i:nth-child(2),.membershipWelcomeOrb i:nth-child(4){height:21px}
+   .membershipWelcomeOrb i:nth-child(3){height:29px}
+   .membershipWelcomeOrb[data-playing=true] i{animation:membershipWelcomeWave .85s ease-in-out infinite alternate}
+   .membershipWelcomeOrb i:nth-child(2){animation-delay:.16s}.membershipWelcomeOrb i:nth-child(3){animation-delay:.32s}.membershipWelcomeOrb i:nth-child(4){animation-delay:.24s}
+   @keyframes membershipWelcomeWave{from{transform:scaleY(.42)}to{transform:scaleY(1.1)}}
+   .membershipWelcomeButton{margin-left:auto;border:1px solid #acd1c1;color:#11654d;background:white;min-height:44px;border-radius:999px;padding:8px 14px;font:inherit;font-size:13px;font-weight:750;cursor:pointer;white-space:nowrap}
+   .membershipWelcomeButton:focus-visible{outline:3px solid #157a5e;outline-offset:3px}
+   .membershipConfirmCard .membershipWelcomeSpeech{font-size:14px;line-height:1.65;color:#365c4f;margin:15px 0 9px}
+   .membershipWelcomeStatus{display:block;color:#58766b;font-size:11px}
+   @media(prefers-reduced-motion:reduce){.membershipWelcomeOrb[data-playing=true] i{animation:none}}
+   @media(max-width:450px){.membershipConfirmCard{padding:29px 18px;margin-top:46px}.membershipWelcome{padding:14px}.membershipWelcomeHeader{gap:9px}}
   `}</style>
  </main>;
 }

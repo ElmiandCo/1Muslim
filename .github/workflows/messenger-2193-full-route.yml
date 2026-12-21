@@ -17,9 +17,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - uses: supabase/setup-cli@v1
+      # Pin the existing action and CLI release to avoid unauthenticated latest-release discovery.
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1
         with:
-          version: latest
+          version: '3.7.0'
+          github-token: ${{ github.token }}
       - name: Install app and disposable browser dependencies
         run: |
           npm install --no-audit --no-fund
