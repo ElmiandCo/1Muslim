@@ -43,6 +43,41 @@ jobs:
           mkdir -p "$RUNNER_TEMP/hudhud-local"
           cd "$RUNNER_TEMP/hudhud-local"
           supabase init
+          # All published local ports must be distinct and currently available.
+          # The runner can already have PostgreSQL or another test stack on 54322.
+          # Only rewrite uncommented Supabase default service ports, never URLs,
+          # credentials, or any hosted configuration. Keep all acceptance tests.
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          import socket
+          import tomllib
+
+          path = Path("supabase/config.toml")
+          original = path.read_text()
+          pattern = re.compile(r"(?m)^([ \t]*(?:port|shadow_port|smtp_port|pop3_port)[ \t]*=[ \t]*)(5432[0-9])([ \t]*(?:#[^\n]*)?)$")
+          sockets = []
+          used = set()
+          def assign(match):
+              sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+              sockets.append(sock)
+              sock.bind(("0.0.0.0", 0))
+              port = sock.getsockname()[1]
+              if port in used:
+                  raise RuntimeError("duplicate disposable port")
+              used.add(port)
+              return match[1] + str(port) + match[3]
+          try:
+              rewritten, count = pattern.subn(assign, original)
+              cfg = tomllib.loads(rewritten)
+              if count < 3 or any(cfg[section]["port"] not in used for section in ("api", "db")) or cfg["db"]["shadow_port"] not in used:
+                  raise RuntimeError("unexpected Supabase local port configuration")
+              path.write_text(rewritten)
+              print(f"Assigned {count} distinct disposable service ports")
+          finally:
+              for sock in sockets:
+                  sock.close()
+          PY
           # Test users are admin-created with email_confirm=true; no mail
           # delivery is tested. Exclude the unused email catcher to avoid
           # host port 54324 collisions. Keep Auth, REST and Storage running.
