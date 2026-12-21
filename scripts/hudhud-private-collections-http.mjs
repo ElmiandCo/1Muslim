@@ -16,7 +16,7 @@ async function req(path,token,method='GET',body,extra={}){
  return {ok:response.ok,status:response.status,data};
 }
 function pass(r,label){assert.ok(r.ok,label+' HTTP '+r.status);return r.data;}
-function denied(r,label){assert.ok(!r.ok,label+' unexpectedly succeeded');}
+function denied(r,label){assert.ok(!r.ok&&r.status>=400&&r.status<500,label+' expected client denial, HTTP '+r.status);}
 async function user(label){
  const email=label+'@example.test',password=randomUUID()+'Aa1!';
  const created=pass(await req('/auth/v1/admin/users',service,'POST',{email,password,email_confirm:true}),'create local user');
@@ -38,7 +38,14 @@ for(const [owner,row,other,otherRow] of [[a,one,b,two],[b,two,a,one]]){
  assert.deepEqual(pass(await req(table+'?select=id',owner.token),'owner rows'),[{id:row.id}]);
  pass(await download(owner.token,row),'owner downloads');
  const signed=pass(await sign(owner.token,row),'owner signs');
- assert.ok(typeof (signed.signedURL??signed.signedUrl)==='string');
+ const rawUrl=signed.signedURL??signed.signedUrl;
+ assert.equal(typeof rawUrl,'string');
+ const signedUrl=new URL(rawUrl.startsWith('/object/')?'/storage/v1'+rawUrl:rawUrl,api);
+ assert.equal(signedUrl.origin,api);
+ assert.equal(signedUrl.pathname,'/storage/v1/object/sign/'+bucket+'/'+row.object_path);
+ const bearerRead=await fetch(signedUrl,{redirect:'error',signal:AbortSignal.timeout(20000)});
+ assert.ok(bearerRead.ok,'signed URL bytes are accessible before expiry');
+ assert.deepEqual(Buffer.from(await bearerRead.arrayBuffer()),png);
  denied(await download(other.token,row),'cross-account download');
  denied(await sign(other.token,row),'cross-account sign');
  denied(await download(anon,row),'anonymous download');
@@ -46,10 +53,16 @@ for(const [owner,row,other,otherRow] of [[a,one,b,two],[b,two,a,one]]){
  denied(await req('/storage/v1/object/public/'+bucket+'/'+row.object_path,anon),'public URL');
  const listed=pass(await req('/storage/v1/object/list/'+bucket,owner.token,'POST',{prefix:other.id,limit:100}),'cross-account list');
  assert.deepEqual(listed,[]);
- denied(await req(table,owner.token,'POST',otherRow),'client inserts metadata');
+ denied(await req(table,owner.token,'POST',key(other)),'client inserts other owner metadata');
+ denied(await req(table,owner.token,'POST',key(owner)),'client inserts own metadata');
+ const ownList=pass(await req('/storage/v1/object/list/'+bucket,owner.token,'POST',{prefix:owner.id,limit:100}),'owner list');
+ assert.deepEqual(ownList.map(x=>x.name),[row.object_path.split('/')[1]]);
+ const deletion=await req('/storage/v1/object/'+bucket,other.token,'DELETE',{prefixes:[row.object_path]});
+ assert.ok(deletion.status<500,'delete endpoint did not fail server-side');
+ pass(await download(owner.token,row),'cross-account deletion did not remove object');
  denied(await req(table+'?id=eq.'+row.id,owner.token,'PATCH',{deleted_at:new Date().toISOString()}),'client metadata mutation');
 }
-const anonymousRows=await req(table+'?select=id',anon);assert.ok(!anonymousRows.ok||Array.isArray(anonymousRows.data)&&anonymousRows.data.length===0);
+const anonymousRows=await req(table+'?select=id',anon);assert.ok((!anonymousRows.ok&&anonymousRows.status>=400&&anonymousRows.status<500)||Array.isArray(anonymousRows.data)&&anonymousRows.data.length===0);
 denied(await upload(a.token,spoof),'spoofed owner path');
 denied(await upload(a.token,direct),'direct owner upload');
 denied(await upload(anon,key(a)),'anonymous upload');
