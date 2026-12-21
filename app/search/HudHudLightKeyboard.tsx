@@ -9,9 +9,9 @@ const EMOJI=["😊","❤️","😂","👍","✨","🤔","🤲","☝️","🌙","
 const LIMIT=900;
 const MAX_IMAGE=10*1024*1024;
 type Props={idle:boolean;available:boolean;searchKey:string;listening:boolean;onSend:(text:string)=>void;onHistory:()=>void;
- compact?:boolean;response?:string;transcript?:string;preparing?:boolean;speaking?:boolean;permissionReady?:boolean;onTalk?:()=>void;onExpand?:()=>void};
+ compact?:boolean;response?:string;transcript?:string;preparing?:boolean;speaking?:boolean;permissionReady?:boolean;micNotice?:string;onTalk?:()=>void;onExpand?:()=>void};
 
-export default function HudHudLightKeyboard({idle,available,searchKey,listening,onSend,onHistory,compact=false,response="",transcript="",preparing=false,speaking=false,permissionReady=true,onTalk,onExpand}:Props){
+export default function HudHudLightKeyboard({idle,available,searchKey,listening,onSend,onHistory,compact=false,response="",transcript="",preparing=false,speaking=false,permissionReady=true,micNotice="",onTalk,onExpand}:Props){
  const [draft,setDraft]=useState("");
  const [native,setNative]=useState(false);
  const [shift,setShift]=useState(false);
@@ -22,7 +22,7 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
  const [preview,setPreview]=useState("");
  const [notice,setNotice]=useState("");
  const input=useRef<HTMLTextAreaElement>(null),fileInput=useRef<HTMLInputElement>(null);
- const visible=available&&!native&&(mode==="keys"||(mode==="auto"&&(idle||compact&&!listening&&!preparing)));
+ const visible=available&&compact&&!native&&(mode==="keys"||(mode==="auto"&&(idle||compact&&!listening&&!preparing)));
  const voiceMode=compact&&!native&&(mode==="voice"||mode==="auto"&&listening&&!visible);
  // A voice query or response does not own or erase the unsent local draft.
  useEffect(()=>{setShift(false);setSymbols(false);setEmoji(false)},[searchKey]);
@@ -38,7 +38,8 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
   if(voiceMode&&listening){keys();return}
   voice();onTalk?.(); // existing synchronous user-gesture mic action
  };
- const toggle=()=>{if(visible){if(compact){voice();onTalk?.()}else voice();return}keys()};
+ // Return to the ordinary keyboard after a completed voice turn; the native composer remains usable during it.
+ useEffect(()=>{if(!listening&&!speaking&&!preparing)setMode(old=>old==="voice"?"auto":old)},[listening,speaking,preparing]);
  const append=(value:string)=>{
   setDraft(old=>(old+value).slice(0,LIMIT));
   if(shift&&!symbols)setShift(false);
@@ -62,9 +63,8 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
   if(event.target instanceof Element&&event.target.closest("button"))event.preventDefault();
  };
  return <>
-  {available&&<button type="button" className="hhLightModeToggle" aria-label={visible?"Show HudHud voice visualizer":"Show HudHud keyboard"} aria-pressed={visible} onClick={toggle}><span aria-hidden="true">{visible?"≋":"⌨"}</span> {visible?"Voice":"Type"} {listening&&<i aria-label="Microphone listening"/>}</button>}
   {available&&compact&&<HudHudConversationRibbon response={response} transcript={transcript} listening={listening} speaking={speaking} preparing={preparing}
-   permissionReady={permissionReady} voiceMode={voiceMode} onTalk={talk} onExpand={onExpand??onHistory}/>}
+   permissionReady={permissionReady} micNotice={micNotice} voiceMode={voiceMode} onTalk={talk} onExpand={onExpand??onHistory}/>}
   <div className="hhLightKeyboard" data-visible={visible?"true":"false"} data-compact={compact?"true":"false"}
    inert={!visible} aria-hidden={!visible} role="group" aria-label="HudHud quick keyboard"
    onPointerDown={keepFocus} onClick={event=>event.stopPropagation()}>
@@ -88,7 +88,7 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
    <span className="hhLightSweep" aria-hidden="true"/>
   </div>
   <form className="hhOpenChatBar hhLightChatBar" data-voice-mode={voiceMode?"true":"false"} data-compact={compact?"true":"false"}
-   inert={voiceMode} aria-hidden={voiceMode} onSubmit={send} onClick={event=>event.stopPropagation()}>
+   onSubmit={send} onClick={event=>event.stopPropagation()}>
    {available&&<><button type="button" className="hhLightPhotoAdd" aria-label="Add a photo" onClick={()=>fileInput.current?.click()}>＋</button>
    <input type="file" accept="image/*" ref={fileInput} hidden onChange={attach} aria-label="Choose a photo"/></>}
    <textarea ref={input} rows={1} aria-label="Ask HudHud using your device keyboard" placeholder="Ask HudHud"

@@ -102,12 +102,12 @@
 /* Conversation ribbon v3: ordinary lower canvas only, not a new screen. */
 @layer homePanes{
  .hhPanes .hhChatExpand{left:50%;right:auto!important;translate:-50% 0;width:34px!important;height:34px!important;top:5px!important}
- .hhPanes .shcVoiceFloat:has(.hhConversationRibbon) .hhChatExpand{display:grid!important;z-index:28}
- .hhPanes[data-focus-pane=top] .shcVoiceFloat:has(.hhConversationRibbon) .hhChatExpand{display:none!important}
+ .hhPanes .shcRestoredCommandDock .shcVoiceFloat .hhChatExpand{display:none!important}
+ .hhPanes[data-chat-full=true] .shcRestoredCommandDock .hhChatExpand{display:none!important}
  .hhPanes[data-orb-mode=listening]:not([data-focus-pane=top])>.shcRestoredCommandDock:has(.hhConversationRibbon[data-compact=true]){visibility:visible!important;opacity:1!important;pointer-events:auto!important}
  .hhPanes .hhLightChatBar[data-compact=true]{left:10px;right:10px;bottom:7px;min-height:34px;padding:3px 7px;border-radius:18px;gap:4px}
 }
-.hhPanes .hhLightKeyboard[data-compact=true]{inset:calc(33px + clamp(44px,25%,72px)) 9px 43px;transition:opacity 980ms cubic-bezier(.2,.7,.2,1),transform 980ms cubic-bezier(.2,.7,.2,1)}
+.hhPanes .hhLightKeyboard[data-compact=true]{inset:calc(10px + clamp(44px,25%,88px) + 8px) 9px 49px;transition:opacity 980ms cubic-bezier(.2,.7,.2,1),transform 980ms cubic-bezier(.2,.7,.2,1)}
 .hhPanes .hhLightKeyboard[data-compact=true][data-visible=false]{transform:translateY(24px) scale(.97)}
 .hhLightKeyboard[data-compact=true] .hhLightKeyboardDeck{gap:3px;padding:2px}
 .hhLightKeyboard[data-compact=true] .hhLightKeyRow{gap:3px}
@@ -118,7 +118,7 @@
 .hhLightChatBar[data-compact=true]>button[type=submit]{background:var(--hh-ribbon-accent,#176b4e);color:white;border-radius:10px;font-size:19px}
 .hhLightChatBar .hhLightPhotoAdd{font-size:22px}
 .hhLightChatBar>button:disabled{opacity:.4;cursor:default}
-.hhLightChatBar[data-voice-mode=true]{opacity:0;pointer-events:none!important;transform:translateY(28px);transition:opacity 1s ease,transform 1s cubic-bezier(.2,.7,.2,1)}
+.hhLightChatBar[data-voice-mode=true]{opacity:1;transform:none;transition:opacity .25s ease}
 .hhLightChatBar[data-voice-mode=false]{opacity:1;transition:opacity .96s ease,transform .96s ease}
 .hhLightPhotoPreview,.hhLightNotice{position:absolute;bottom:calc(100% + 4px);left:4px;right:4px;background:var(--hh-chat-control,#fff);color:inherit;border:1px solid #81998855;border-radius:12px;padding:5px 8px;font:500 11px/1.3 system-ui;z-index:2}
 .hhLightPhotoPreview{display:flex;align-items:center;gap:6px;bottom:calc(100% + 36px)}
@@ -127,8 +127,8 @@
 .hhLightPhotoPreview button{border:0;background:transparent;color:inherit;font-size:20px;cursor:pointer}
 .hhLightEmojiGrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
 .hhLightEmojiGrid button{height:clamp(27px,5vw,38px);border:1px solid #82988844;border-radius:7px;background:var(--hh-chat-control,#fff);font:17px system-ui;color:inherit;cursor:pointer}
-.hhConversationRibbon{position:absolute;box-sizing:border-box;inset:33px 10px auto;z-index:18;height:clamp(44px,25%,72px);display:flex;flex-direction:column;gap:2px;min-width:0;padding:4px 10px 5px;border:1px solid #54896d38;border-radius:14px;background:linear-gradient(125deg,#f7fff9ed,#f1faf5d9);color:#163d2c;--hh-ribbon-accent:#176b4e;box-shadow:0 3px 14px #176b4e0c;transition:height 1s cubic-bezier(.2,.7,.2,1)}
-.hhConversationRibbon[data-voice-mode=true]{height:calc(100% - 47px);background:linear-gradient(130deg,#f7fff9c9,#f1faf590)}
+.hhConversationRibbon{position:absolute;box-sizing:border-box;inset:10px 10px auto;z-index:18;height:clamp(44px,25%,88px);display:flex;flex-direction:column;gap:2px;min-width:0;padding:0;border:0;border-radius:0;background:transparent;color:#18322e;--hh-ribbon-accent:#176b4e;box-shadow:none;transition:height 1s cubic-bezier(.2,.7,.2,1)}
+.hhConversationRibbon[data-voice-mode=true]{height:calc(100% - 65px);background:transparent}
 .hhConversationHeader{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:16px}
 .hhConversationIdentity{display:flex;align-items:center;gap:6px;font:700 10px/1.2 system-ui;letter-spacing:.06em;text-transform:uppercase;color:var(--hh-ribbon-accent)}
 .hhConversationIdentity i{width:6px;height:6px;border-radius:50%;background:currentColor}
@@ -136,7 +136,9 @@
 .hhConversationTalk{border:0;background:transparent;color:inherit;font:650 11px/1.2 system-ui;cursor:pointer;padding:2px 6px}
 .hhConversationText{overflow-y:auto;min-height:0;flex:1;overscroll-behavior:contain;scrollbar-width:thin;cursor:pointer}
 .hhConversationText p{margin:0!important;font:550 clamp(14px,3.7vw,18px)/1.35 system-ui,-apple-system,sans-serif!important;letter-spacing:-.02em;text-align:start;overflow-wrap:anywhere;color:inherit!important;white-space:pre-wrap}
-.hhConversationRibbon[data-role=user]{color:#244e84;--hh-ribbon-accent:#286bad;background:linear-gradient(125deg,#f1f7ffdb,#eff6ffb0)}
+.hhConversationMicNotice{font:650 13px/1.35 system-ui,-apple-system,sans-serif;overflow-wrap:anywhere;color:inherit}
+.hhConversationMicNotice:not(:empty){margin-bottom:4px}
+.hhConversationRibbon[data-role=user]{color:#244e84;--hh-ribbon-accent:#286bad;background:transparent}
 .hhConversationRibbon[data-role=user] p{font-weight:520!important;letter-spacing:0}
 .hhConversationUserLine{display:block}
 .hhConversationRibbon[data-fading=true] .hhConversationUserLine{animation:hhConversationWordYield 390ms ease-in forwards}
@@ -147,11 +149,11 @@
 .hhPanes:not([data-focus-pane=top],[data-chat-full=true]) .shcVoiceFloat:has(.hhConversationRibbon):not(:has(.shcSpeechShelf:not([data-mode=hidden]))) .shcVoiceHeading{visibility:hidden!important}
 .hhPanes[data-chat-full=true] .shcVoiceFloat .hhConversationRibbon,.hhPanes[data-focus-pane=top] .shcVoiceFloat .hhConversationRibbon,
 .hhPanes .shcVoiceFloat:has(.shcSpeechShelf:not([data-mode=hidden])) .hhConversationRibbon{display:none!important}
-.hhPanes[data-night=true] .hhConversationRibbon{background:linear-gradient(125deg,#261b43ed,#17162edb);border-color:#a08de255;color:#f0e9ff;--hh-ribbon-accent:#c9b3ff;box-shadow:0 3px 18px #51377e22}
-.hhPanes[data-night=true] .hhConversationRibbon[data-role=user]{color:#b8dcff;--hh-ribbon-accent:#91bfff;background:linear-gradient(125deg,#16253cdb,#18213bd1)}
-.hhPanes[data-night=true] .hhLightKeyRow>button{background:linear-gradient(145deg,#352b50,#211e38);border-color:#b5a5ed33;color:#f6f1ff}
-.hhPanes:not([data-night=true]) .hhLightKeyRow>button{background:linear-gradient(145deg,#fff,#eef6f1);color:#244336;border-color:#82a38b40}
-.hhPanes[data-night=true] .hhLightChatBar[data-compact=true]{--hh-ribbon-accent:#7957c5;background:#221a37;color:#f6f1ff;border-color:#a18bd855}
+.hhPanes[data-night=true] .hhConversationRibbon{background:transparent;border:0;color:#f4f5fa;--hh-ribbon-accent:#c1c9f8;box-shadow:none}
+.hhPanes[data-night=true] .hhConversationRibbon[data-role=user]{color:#b8dcff;--hh-ribbon-accent:#91bfff;background:transparent}
+.hhPanes[data-night=true] .hhLightKeyRow>button{background:linear-gradient(155deg,#242a35,#12171f);border-color:#8396bb35;color:#f4f7ff;box-shadow:inset 0 1px 0 #c5d7ff14,0 2px 5px #0004}
+.hhPanes:not([data-night=true]) .hhLightKeyRow>button{background:linear-gradient(155deg,#fff,#edf3fa);color:#203348;border-color:#8ea6c443;box-shadow:inset 0 1px 0 #fff,0 2px 5px #50648012}
+.hhPanes[data-night=true] .hhLightChatBar[data-compact=true]{--hh-ribbon-accent:#557bb2;background:#171e28;color:#f4f7ff;border-color:#8396bb44}
 .hhPanes:not([data-night=true]) .hhLightChatBar[data-compact=true]{background:#fff;color:#183d2e;border-color:#70998255}
 .hhPanes>.hvrRoot[data-output=true] path{filter:hue-rotate(18deg)}
 .hhPanes>.hvrRoot[data-output=false] path{filter:hue-rotate(-28deg)}
@@ -164,3 +166,11 @@
  .hhConversationRibbon,.hhConversationUserLine,.hhConversationThinking,.hhLightChatBar,.hhPanes .hhLightKeyboard[data-compact=true]{animation:none!important;transition:none!important}
  .hhConversationRibbon[data-fading=true] .hhConversationUserLine{opacity:0}
 }
+
+/* P0 #2223: opaque welcome plane follows the live Home theme; no milky veil. */
+.hhPanes[data-night=true]>.hhWelcomeDemo[data-stage=welcome]{background:#000!important;color:#f7f8ff}
+.hhPanes:not([data-night=true])>.hhWelcomeDemo[data-stage=welcome]{background:#fff!important;color:#10131b}
+.hhPanes .shcRestoredCommandDock .hhLightModeToggle{display:none!important}
+.hhPanes .hhLightKeyboard[data-compact=true] .hhLightKeyRow>button{border-radius:9px}
+.hhPanes .hhLightChatBar[data-compact=true]{border-radius:20px}
+@media(forced-colors:active){.hhPanes .hhLightKeyRow>button{border:1px solid ButtonText!important;background:ButtonFace!important;color:ButtonText!important}}
