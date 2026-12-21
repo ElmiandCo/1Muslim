@@ -8,6 +8,7 @@ import {describeApprovedHudHudSnapshot} from '../lib/server/hudhud-presentation-
 import {newHudHudPresentationJob} from '../lib/server/hudhud-presentation-job.mjs';
 import {hudHudPresentationStore} from '../lib/server/hudhud-presentation-store.mjs';
 import {renderAndStageHudHudPresentation} from '../lib/server/hudhud-presentation-private-stage.mjs';
+import {runHudHudPresentationAttempt} from '../lib/server/hudhud-presentation-worker.mjs';
 import {issuePrivateMediaLink} from '../lib/server/hudhud-private-media-sign.mjs';
 const cfg=JSON.parse(readFileSync(process.argv[2],'utf8'));
 const api=cfg.API_URL;
@@ -181,6 +182,21 @@ assert.equal((await store.transition(cancelClaim)).ok,true);
 assert.equal((await store.transition({...cancelClaim,kind:'cancel',expectedRevision:1})).ok,true);
 assert.equal((await store.transition({...cancelClaim,kind:'rendered',expectedRevision:2,snapshotSha256:q.snapshotSha256,outputSha256:staged.receipt.sha256})).ok,false);
 assert.equal((await store.read(cancelQ.id)).stage,'cancelled');
+// Execute one complete bounded worker attempt against the same real SQL and Storage.
+const workerQ={...q,id:randomUUID()};
+assert.equal((await store.create(workerQ)).stage,'queued');
+const workerOptions={store,verifiedOwnerId:a.id,jobId:workerQ.id,storage:localStorage,ffmpeg,ffprobe,
+ resolveApprovedScenes:async binding=>{assert.equal(binding.ownerId,a.id);assert.equal(binding.jobId,workerQ.id);assert.equal(binding.snapshotSha256,q.snapshotSha256);return scenes;}};
+const workerResults=await Promise.all([runHudHudPresentationAttempt(workerOptions),runHudHudPresentationAttempt(workerOptions)]);
+assert.equal(workerResults.filter(x=>x.kind==='ready').length,1,'one complete worker wins');
+const workerReady=await store.read(workerQ.id);
+assert.equal(workerReady.stage,'ready');assert.equal(workerReady.artifact.mediaType,'video/mp4');
+assert.ok(await issue(a.token,{id:workerReady.itemId}));
+assert.equal(await issue(b.token,{id:workerReady.itemId}),null);
+assert.equal(await issue(anon,{id:workerReady.itemId}),null);
+assert.equal((await runHudHudPresentationAttempt(workerOptions)).kind,'unresolved','terminal job not rendered twice');
+assert.equal((await runHudHudPresentationAttempt({...workerOptions,store:otherStore,verifiedOwnerId:b.id})).kind,'unresolved','other owner cannot claim');
+console.log('PASS actual bounded worker claim, render, verify, atomic private publish, duplicate and cross-owner denial.');
 // JPEG is the third allowed type; exercise the same owner isolation with actual bytes.
 const jpeg=execFileSync(ffmpeg,['-v','error','-f','lavfi','-i','color=green:s=64x64','-frames:v','1','-threads','1','-c:v','mjpeg','-f','image2pipe','pipe:1']);
 const jpegId=randomUUID(),jpg={id:jpegId,owner_id:b.id,media_type:'image/jpeg',object_path:b.id+'/'+jpegId+'.jpg',byte_count:jpeg.length};
