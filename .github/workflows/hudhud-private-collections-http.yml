@@ -1,0 +1,58 @@
+name: HudHud private media disposable HTTP acceptance
+# Review-only branch; never link to hosted Supabase. Remove or explicitly review
+# this workflow before production integration.
+on:
+  push:
+    branches: ['fix/hudhud-export-clock-2210']
+    paths:
+      - 'supabase/schema-review/hudhud-private-collections.sql'
+      - 'scripts/hudhud-private-collections-http.mjs'
+      - '.github/workflows/hudhud-private-collections-http.yml'
+permissions:
+  contents: read
+concurrency:
+  group: hudhud-private-collections-local-http
+  cancel-in-progress: true
+jobs:
+  disposable-http:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start disposable local Auth REST and Storage
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/hudhud-local"
+          cd "$RUNNER_TEMP/hudhud-local"
+          supabase init
+          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor
+          supabase status -o json > "$RUNNER_TEMP/hudhud-local-status.json"
+      - name: Apply review-only SQL to disposable local database
+        run: |
+          set -euo pipefail
+          DB_URL="$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).DB_URL' "$RUNNER_TEMP/hudhud-local-status.json")"
+          case "$DB_URL" in
+            postgresql://*@127.0.0.1:*|postgresql://*@localhost:*) ;;
+            *) echo 'Refusing nonlocal database URL'; exit 1 ;;
+          esac
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/schema-review/hudhud-private-collections.sql
+          # Inject intentionally broad permissive policies into local fixture to
+          # verify restrictive guards still prevent cross-account access.
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c "create policy disposable_broad_storage on storage.objects for all to authenticated, anon using (true) with check (true);"
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c "notify pgrst, 'reload schema';"
+          sleep 3
+      - name: Real local JWT and Storage HTTP acceptance
+        run: node scripts/hudhud-private-collections-http.mjs "$RUNNER_TEMP/hudhud-local-status.json"
+      - name: Stop local stack
+        if: always()
+        run: |
+          if [ -d "$RUNNER_TEMP/hudhud-local" ]; then
+            cd "$RUNNER_TEMP/hudhud-local"
+            supabase stop --no-backup
+          fi
