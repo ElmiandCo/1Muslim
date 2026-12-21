@@ -69,3 +69,12 @@
 .hhPanes>.hhArrival .hhArrivalInvite button span{animation:none;white-space:normal}
 .hhPanes>.hhArrival .hhArrivalInvite button+button{font:550 14px/1.35 system-ui;text-decoration:underline}
 .hhPanes[data-night=true]>.hhArrival :is(.hhArrivalInvite,.hhArrivalWord){color:#f7f8ff;text-shadow:none}
+
+/* Companion marks share the existing spoken title's lifetime and fade. */
+.hhArrivalWord.hhArrivalCoBrand{display:flex;flex-direction:column;align-items:center;gap:clamp(6px,1.7vh,16px);max-width:94%;text-align:center}
+.hhArrivalBrands{display:flex;align-items:center;justify-content:center;gap:clamp(6px,2vw,14px);width:min(260px,100%);max-width:100%;pointer-events:none;animation:hhArrivalBrandsIn 450ms ease-out 220ms both}
+.hhArrivalBrands>span{display:grid;place-items:center;min-width:0;flex:1 1 0;height:clamp(34px,8vw,65px);overflow:hidden;background:#fff;border-radius:8px}
+.hhArrivalBrands>span>img{display:block!important;width:100%!important;height:100%!important;border-radius:0!important;box-sizing:border-box}
+.hhArrivalBrands>span[data-brand="news"]>img{object-fit:contain!important;padding:4px 6px}
+@keyframes hhArrivalBrandsIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.hhArrivalBrands{animation:none}}
