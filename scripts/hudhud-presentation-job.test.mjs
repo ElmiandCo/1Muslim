@@ -57,3 +57,18 @@ test("ready requires full existing storage receipt before lease expiry",()=>{
  assert.equal(go(verifying,"verified-storage",91000,a,{receipt}).ok,false);assert.equal(go(verifying,"verified-storage",90000,a,{receipt:{...receipt,private:false}}).ok,false);
  const ready=go(verifying,"verified-storage",90000,a,{receipt}).job;assert.equal(ready.stage,"ready");assert.equal(ready.leaseExpiresAtMs,null);assert.equal(go(ready,"renew",90001,a).ok,false);
 });
+
+import {tickHudHudPresentationQueue} from '../lib/server/hudhud-presentation-queue.mjs';
+test('queue tick idle on empty and fails closed on malformed candidates',async()=>{
+ let selected=0,opened=0;
+ const transportForOwner=()=>{opened++;throw Error('unexpected transport');};
+ const resolveApprovedScenes=()=>{throw Error('unexpected scene access');};
+ for(const data of [null,undefined,[],{}, {id,ownerId,action:'bad'}, {id:'bad',ownerId,action:'render'}]){
+  const selectCandidate=async()=>{selected++;return data;};
+  assert.deepEqual(await tickHudHudPresentationQueue({selectCandidate,transportForOwner,resolveApprovedScenes}),{kind:data===null?'idle':'unresolved'});
+ }
+ assert.equal(selected,6);assert.equal(opened,0);
+ const selectCandidate=async()=>{throw Error('unavailable');};
+ assert.deepEqual(await tickHudHudPresentationQueue({selectCandidate,transportForOwner,resolveApprovedScenes}),{kind:'unresolved'});
+ assert.deepEqual(await tickHudHudPresentationQueue({selectCandidate,transportForOwner,resolveApprovedScenes,signal:AbortSignal.abort()}),{kind:'unresolved'});
+});

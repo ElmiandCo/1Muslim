@@ -159,4 +159,20 @@ returns jsonb language sql stable set search_path=pg_catalog as $$
 $$;
 revoke all on function public.hudhud_presentation_list_ids(uuid) from public,anon,authenticated;
 grant execute on function public.hudhud_presentation_list_ids(uuid) to service_role;
+
+-- Trusted service role discovery only. Candidate is not a claim; DB-time
+-- lease/CAS still arbitrates ownership, expiry and concurrent workers.
+create index hudhud_presentation_pending_order on public.hudhud_presentation_jobs(created_at,id)
+ where stage in ('queued','rendering','verifying');
+create function public.hudhud_presentation_next_candidate()
+returns jsonb language sql volatile set search_path=pg_catalog as $$
+ select jsonb_build_object('id',id,'ownerId',owner_id,'action',
+   case when stage<>'queued' and cardinality(attempt_history)>=3 then 'expire' else 'render' end)
+ from public.hudhud_presentation_jobs
+ where stage='queued' or (stage in ('rendering','verifying') and
+   lease_expires_at_ms<=floor(extract(epoch from clock_timestamp())*1000)::bigint)
+ order by created_at,id limit 1
+$$;
+revoke all on function public.hudhud_presentation_next_candidate() from public,anon,authenticated;
+grant execute on function public.hudhud_presentation_next_candidate() to service_role;
 commit;

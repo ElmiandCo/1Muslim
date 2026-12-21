@@ -11,6 +11,7 @@ import {renderAndStageHudHudPresentation} from '../lib/server/hudhud-presentatio
 import {runHudHudPresentationAttempt} from '../lib/server/hudhud-presentation-worker.mjs';
 import {hudHudPresentationTransport} from '../lib/server/hudhud-presentation-transport.mjs';
 import {readHudHudPresentationStatus,cancelHudHudPresentation,listHudHudPresentationStatuses} from '../lib/server/hudhud-presentation-status.mjs';
+import {tickHudHudPresentationQueue} from '../lib/server/hudhud-presentation-queue.mjs';
 import {issuePrivateMediaLink} from '../lib/server/hudhud-private-media-sign.mjs';
 const cfg=JSON.parse(readFileSync(process.argv[2],'utf8'));
 const api=cfg.API_URL;
@@ -223,6 +224,33 @@ assert.equal(discovered.jobs.find(j=>j.id===workerQ.id).percent,100);assert.equa
 assert.ok(!discovered.jobs.some(j=>j.id===otherQ.id));
 assert.deepEqual((await listFor(b.token)).jobs.map(j=>j.id),[otherQ.id]);assert.equal((await listFor(anon)).kind,'unauthorized');
 console.log('PASS owner-scoped discovery, active-first ordering, verified readiness, deleted media and direct RPC denial.');
+
+
+const nextCandidate=()=>rpc(service,'hudhud_presentation_next_candidate',{});
+const queueDeps={selectCandidate:async()=>pass(await nextCandidate(),'trusted candidate'),
+ transportForOwner:async owner=>{assert.ok([a.id,b.id].includes(owner));return owner===a.id?transport:otherTransport;},
+ ffmpeg,ffprobe,resolveApprovedScenes:async binding=>{
+  assert.equal(binding.ownerId,a.id);assert.equal(binding.jobId,activeQ.id);
+  assert.equal(binding.snapshotSha256,q.snapshotSha256);return scenes;
+ }};
+for(const token of [a.token,b.token,anon])denied(await rpc(token,'hudhud_presentation_next_candidate',{}),'direct scheduler RPC');
+assert.deepEqual(pass(await nextCandidate(),'first candidate'),{id:activeQ.id,ownerId:a.id,action:'render'});
+assert.equal((await tickHudHudPresentationQueue(queueDeps)).kind,'ready');
+assert.equal((await store.read(activeQ.id)).stage,'ready');
+assert.deepEqual(pass(await nextCandidate(),'other queued candidate'),{id:otherQ.id,ownerId:b.id,action:'render'});
+for(let attempt=0;attempt<3;attempt++){
+ const before=await otherStore.read(otherQ.id);
+ assert.equal((await otherStore.transition({jobId:otherQ.id,ownerId:b.id,expectedRevision:before.revision,attemptId:randomUUID(),kind:'claim'})).ok,true);
+ assert.equal(pass(await nextCandidate(),'active lease excluded'),null);
+ // Disposable fixture only; preserve the lease duration constraint.
+ const past=Date.now()-120000;
+ pass(await req('/rest/v1/hudhud_presentation_jobs?id=eq.'+otherQ.id,service,'PATCH',{lease_issued_at_ms:past,lease_expires_at_ms:past+90000}),'expire local fixture');
+ assert.deepEqual(pass(await nextCandidate(),'expired candidate'),{id:otherQ.id,ownerId:b.id,action:attempt===2?'expire':'render'});
+}
+assert.deepEqual(await tickHudHudPresentationQueue(queueDeps),{kind:'expired',jobId:otherQ.id});
+assert.equal((await otherStore.read(otherQ.id)).stage,'failed');
+assert.deepEqual(await tickHudHudPresentationQueue(queueDeps),{kind:'idle'});
+console.log('PASS trusted one-candidate scheduler tick, actual worker dispatch, active lease exclusion, retry exhaustion and direct RPC denial.');
 
 // JPEG is the third allowed type; exercise the same owner isolation with actual bytes.
 const jpeg=execFileSync(ffmpeg,['-v','error','-f','lavfi','-i','color=green:s=64x64','-frames:v','1','-threads','1','-c:v','mjpeg','-f','image2pipe','pipe:1']);
