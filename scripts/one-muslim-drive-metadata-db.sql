@@ -122,7 +122,8 @@ begin
  or exists(select 1 from public.one_muslim_drive_placements)
  then raise exception 'Expected unplaced root library'; end if;
  if not public.one_muslim_drive_place_item(x,null,null,0)
- or public.one_muslim_drive_snapshot(null,0)->'items'->0->>'id'<>x::text
+ then raise exception 'Initial root placement failed'; end if;
+ if public.one_muslim_drive_snapshot(null,0)->'items'->0->>'id'<>x::text
  then raise exception 'Initial root order not persisted'; end if;
 end$$;
 reset role;
