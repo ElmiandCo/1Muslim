@@ -113,7 +113,10 @@ test("overlay preserves one mounted Home, existing voice, source loading, primar
  assert.match(overlay,/useState\(true\)/);assert.doesNotMatch(overlay,/useState\(claim\)/);
  assert.match(overlay,/if\(exit\.current\)return;exit\.current=true/);
  assert.match(overlay,/inert=\{open\|\|undefined\}/);
- assert.match(overlay,/<HomeEntryTopicWallpaper topic=\{selectedTopic\}/);
+ assert.match(overlay,/<HomeEntryTopicWallpaper topic=\{wallpaperTopic\}/);
+ assert.match(overlay,/const \[wallpaperTopic,setWallpaperTopic\]=useState<EntryTopic>\("kaaba"\)/);
+ const browse=overlay.slice(overlay.indexOf(" const browseTopic="),overlay.indexOf(" const selectTopic="));
+ assert.match(browse,/setSelectedTopic\(topic\)/);assert.doesNotMatch(browse,/setWallpaperTopic|setAdActive|chooseManually/);
  assert.match(read("app/search/HomeEntryTopicWallpaper.tsx"),/href=\{displayed.photo.pageUrl\}/);
  assert.match(overlay,/className="hhEntrySpeaker"/);assert.match(overlay,/className="hhEntryMic"/);assert.match(overlay,/setMicRequested\(true\);mic.start\(\)/);assert.match(read("app/search/SearchGuestHudHudHome.tsx"),/useHomeEntryMic\(\{active:dictation.active/);assert.match(read("app/search/SearchMemberHome.tsx"),/start:ensureMicListening,stop:disarmMic/);assert.match(overlay,/onSignOut\?<[a-z]+/);assert.match(overlay,/hhEntryWaveField/);
  assert.match(overlay,/aria-label="Enter Home"/);

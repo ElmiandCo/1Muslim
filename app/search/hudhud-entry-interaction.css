@@ -1,0 +1,5 @@
+/* Absolute grid children use their specified grid area as containing block,
+   and do not take a layout slot. The persistent promo dock is z-index 12;
+   the offer stays above its video without raising the opaque photo itself. */
+.hhEntryBody>.hhEntryQiblaOfferAboveMedia{position:absolute;grid-area:1/1/2/2;z-index:13;inset:auto 10px 11px;pointer-events:auto}
+.hhEntryOverlay[data-state=exiting] .hhEntryQiblaOfferAboveMedia{pointer-events:none}

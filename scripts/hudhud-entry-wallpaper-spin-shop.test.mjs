@@ -21,10 +21,11 @@ test("spin is continuous in both directions, wraps around and prefers the real K
  assert.ok(css.includes("touch-action:none!important"));
  assert.ok(css.includes("background:none!important;border:0!important;box-shadow:none!important"));
 });
-test("every selected feature owns its wallpaper and credits; photo decodes before a 200ms handoff",()=>{
+test("every explicitly activated feature owns its wallpaper and credits; photo decodes before a 200ms handoff",()=>{
  const gate=read("app/search/HomeIntroBoundary.tsx"),wall=read("app/search/HomeEntryTopicWallpaper.tsx"),css=read("app/search/hudhud-entry.css");
  assert.ok(gate.includes("chooseManually();setSelectedTopic(topic)"));
- assert.ok(gate.includes("topic={selectedTopic}"));
+ assert.ok(gate.includes("topic={wallpaperTopic}"));
+ assert.ok(gate.includes("setWallpaperTopic(topic)"));
  assert.ok(!gate.includes("setPhoto(index)"));
  for(const {id} of ENTRY_TOPICS)assert.ok(wall.includes(id+":["),id);
  assert.ok(wall.includes("img.decode"));

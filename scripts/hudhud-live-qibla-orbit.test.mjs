@@ -49,5 +49,5 @@ test("finger follows compositor transforms, not React frame renders, with regrab
  assert.ok(menu.includes("paint(current)"));
  assert.ok(!menu.includes("setMotion("));
  assert.ok(css.includes("transform:translate3d(var(--orbit-live-x"));
- assert.ok(menu.includes("if(commit)selectRef.current"));
+ assert.ok(menu.includes("if(activate)selectRef.current(topic);else browseRef.current(topic)"));
 });

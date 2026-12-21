@@ -1,0 +1,39 @@
+/* The existing rotor owns signed finger movement. Independently animated
+   child layers create clockwise idle motion without changing layout. */
+.hhEntryOrbitMenu .hhEntryGateRotor > .hhEntryCarbonRim{
+ opacity:.56;animation:hhEntryClockwiseOrbit 76s linear infinite;
+}
+.hhEntryOrbitMenu .hhEntryGateRotor > .hhEntryGateTrack{
+ opacity:.72;animation:hhEntryClockwiseOrbit 49s linear infinite;
+}
+.hhEntryOrbitMenu .hhEntryGateRotor > .hhEntryGateSegments{
+ opacity:.92;animation:hhEntryClockwiseOrbit 31s linear infinite;
+}
+.hhEntryOrbitMenu .hhEntryGateRotor > .hhEntryGateOrbitHalo{
+ position:absolute;inset:.1%;border-radius:50%;pointer-events:none;
+ background:conic-gradient(from 0deg,
+  transparent 0deg 24deg,#b0a1e5b8 24deg 27deg,transparent 27deg 84deg,
+  #8c77d8c9 84deg 87deg,transparent 87deg 157deg,
+  #c8b7fa 157deg 161deg,transparent 161deg 231deg,
+  #9b84e6c9 231deg 234deg,transparent 234deg 304deg,
+  #d7c9ff 304deg 307deg,transparent 307deg 360deg);
+ -webkit-mask-image:radial-gradient(circle closest-side,transparent 98%,#000 98.5%,#000 99.4%,transparent 100%);
+ mask-image:radial-gradient(circle closest-side,transparent 98%,#000 98.5%,#000 99.4%,transparent 100%);
+ animation:hhEntryClockwiseOrbit 22s linear infinite;opacity:.85;
+}
+@keyframes hhEntryClockwiseOrbit{
+ from{transform:rotate(0deg)}
+ to{transform:rotate(360deg)}
+}
+/* Preserve each idle phase during drag and magnetic settle. The common
+   parent follows the user's signed motion, in either direction. */
+.hhEntryOrbitMenu:is([data-spinning=true],[data-motion=drag],[data-motion=settle],[data-focused=true]) .hhEntryGateRotor > :is(.hhEntryCarbonRim,.hhEntryGateTrack,.hhEntryGateSegments,.hhEntryGateOrbitHalo){
+ animation-play-state:paused;
+}
+.hhEntryOrbitMenu .hhEntryOrbitGesture{overflow:visible}
+.hhEntryOrbitMenu .hhEntryOrbitRimHit{pointer-events:stroke;touch-action:none;cursor:grab}
+.hhEntryOrbitMenu[data-spinning=true] .hhEntryOrbitRimHit{cursor:grabbing}
+.hhEntryOrbitMenu[data-focused=true] .hhEntryOrbitRimHit{pointer-events:none!important}
+@media(prefers-reduced-motion:reduce){
+ .hhEntryOrbitMenu .hhEntryGateRotor > :is(.hhEntryCarbonRim,.hhEntryGateTrack,.hhEntryGateSegments,.hhEntryGateOrbitHalo){animation:none!important;transition:none!important}
+}

@@ -1,0 +1,9 @@
+/* The entrance overlay is isolated. Above its split backdrop, below real UI. */
+.hhEntryStarfield{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none;user-select:none;opacity:.15;transition:opacity .3s ease}
+.hhEntryOverlay[data-night=true] .hhEntryStarfield{opacity:.88}
+.hhEntryOverlay:not([data-state=ready]) .hhEntryStarfield{opacity:0}
+.hhEntryStarfield canvas{display:block;width:100%;height:100%;pointer-events:none}
+@media(prefers-reduced-motion:reduce){
+ .hhEntryStarfield{transition:none!important}
+ .hhEntryStarfield canvas{transform:none!important}
+}
