@@ -270,12 +270,12 @@ function freshFixtureResolver(){
   if(scope.signal?.aborted)return false;
   const ownerStore=ownerStores.get(scope.ownerId);
   if(!ownerStore)return false;
-  const row=await ownerStore.read(scope.jobId);
-  return !scope.signal?.aborted&&row?.ownerId===scope.ownerId&&row?.id===scope.jobId&&row?.snapshotSha256===scope.snapshotSha256;
+  const row=await ownerStore.read(scope.jobId,true);
+  return !scope.signal?.aborted&&row?.ownerId===scope.ownerId&&row?.id===scope.jobId&&row?.attemptId===scope.attemptId&&row?.snapshotSha256===scope.snapshotSha256;
  };
  const read=async(scope,name,maxBytes)=>{
   if(!await check(scope))return null;
-  sourceReads.push({ownerId:scope.ownerId,jobId:scope.jobId,name});
+  sourceReads.push({ownerId:scope.ownerId,jobId:scope.jobId,attemptId:scope.attemptId,name});
   const signal=AbortSignal.any([scope.signal??new AbortController().signal,AbortSignal.timeout(20000)]);
   const response=await fetch(api+sourceUrl(scope,name),{headers:{apikey:service,Authorization:'Bearer '+service},redirect:'error',signal});
   if(!response.ok||!response.body){await response.body?.cancel();return null;}
@@ -289,7 +289,7 @@ function freshFixtureResolver(){
     if(total>maxBytes){await reader.cancel();return null;}
     chunks.push(Buffer.from(value));
    }
-   return Buffer.concat(chunks,total);
+   return await check(scope)?Buffer.concat(chunks,total):null;
   }finally{reader.releaseLock();}
  };
  return binding=>resolveApprovedHudHudScenes(binding,{
@@ -302,14 +302,21 @@ function freshFixtureResolver(){
   }
  });
 }
-const fixtureContext={ownerId:a.id,jobId:workerQ.id,snapshotSha256:workerQ.snapshotSha256,format:workerQ.format,frames:workerQ.frames,signal:new AbortController().signal};
+const fixtureContext={ownerId:a.id,jobId:workerQ.id,attemptId:randomUUID(),snapshotSha256:workerQ.snapshotSha256,format:workerQ.format,frames:workerQ.frames,signal:new AbortController().signal};
 await assert.rejects(freshFixtureResolver()({...fixtureContext,ownerId:b.id}),/approved-presentation-source-unavailable/);
 assert.equal(sourceReads.length,0,'valid foreign account cannot read manifest or media through scoped adapter');
 await assert.rejects(freshFixtureResolver()({...fixtureContext,jobId}),/approved-presentation-source-unavailable/);
-assert.deepEqual(sourceReads.map(x=>x.name),['manifest.json'],'same digest and owner but different job cannot read evidence');
+assert.equal(sourceReads.length,0,'same digest and owner but different job cannot read manifest or evidence');
+await assert.rejects(freshFixtureResolver()(fixtureContext),/approved-presentation-source-unavailable/);
+assert.equal(sourceReads.length,0,'queued job cannot read source bytes before an authorized lease');
 sourceReads.length=0;
 const workerOptions={store,verifiedOwnerId:a.id,jobId:workerQ.id,storage:localStorage,ffmpeg,ffprobe,
- resolveApprovedScenes:freshFixtureResolver()};
+ resolveApprovedScenes:async binding=>{
+  const before=sourceReads.length;
+  await assert.rejects(freshFixtureResolver()({...binding,attemptId:randomUUID()}),/approved-presentation-source-unavailable/);
+  assert.equal(sourceReads.length,before,'foreign attempt cannot read any source bytes under a valid active lease');
+  return freshFixtureResolver()(binding);
+ }};
 const workerResults=await Promise.all([runHudHudPresentationAttempt(workerOptions),runHudHudPresentationAttempt(workerOptions)]);
 assert.equal(workerResults.filter(x=>x.kind==='ready').length,1,'one complete worker wins');
 assert.deepEqual(sourceReads.map(x=>x.name),['manifest.json','fixture_voice.pcm','fixture_visual.png'],'one worker recovered persisted manifest and evidence');
@@ -317,6 +324,10 @@ assert.ok(sourceReads.every(x=>x.ownerId===a.id&&x.jobId===workerQ.id));
 console.log('PASS worker recovers immutable source from disposable private Storage, exact valid owner/job scope, no direct client access or foreign evidence reads.');
 const workerReady=await store.read(workerQ.id);
 assert.equal(workerReady.stage,'ready');assert.equal(workerReady.artifact.mediaType,'video/mp4');
+assert.ok(sourceReads.every(x=>x.attemptId===workerReady.itemId),'every source read bound to the winning attempt');
+const readsBeforeTerminal=sourceReads.length;
+await assert.rejects(freshFixtureResolver()({...fixtureContext,attemptId:workerReady.itemId}),/approved-presentation-source-unavailable/);
+assert.equal(sourceReads.length,readsBeforeTerminal,'terminal attempt cannot read source bytes');
 assert.ok(await issue(a.token,{id:workerReady.itemId}));
 assert.equal(await issue(b.token,{id:workerReady.itemId}),null);
 assert.equal(await issue(anon,{id:workerReady.itemId}),null);

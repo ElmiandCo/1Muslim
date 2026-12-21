@@ -30,12 +30,13 @@ test('actual offline MP4 returns exact input and output digests without reportin
 function durableFixture(){
  const scenes=mock(),{manifest,snapshotSha256,frames}=describeApprovedHudHudManifest('story',scenes);
  const ownerId='11111111-1111-4111-8111-111111111111',jobId='22222222-2222-4222-8222-222222222222';
- const signal=new AbortController().signal,context={ownerId,jobId,snapshotSha256,frames,format:'story',signal};
+ const attemptId='33333333-3333-4333-8333-333333333333';
+ const signal=new AbortController().signal,context={ownerId,jobId,attemptId,snapshotSha256,frames,format:'story',signal};
  const data=new Map([['voice_1',scenes[0].pcm],...scenes[0].slides.map(s=>[s.visualEvidenceId,s.png])]);
  const calls=[];
- const deps={readManifest:async scope=>{assert.deepEqual(scope,{ownerId,jobId,snapshotSha256,signal});return manifest;},
+ const deps={readManifest:async scope=>{assert.deepEqual(scope,{ownerId,jobId,attemptId,snapshotSha256,signal});return manifest;},
   readApprovedEvidence:async scope=>{calls.push(scope);assert.equal(scope.ownerId,ownerId);assert.equal(scope.jobId,jobId);
-   assert.equal(scope.snapshotSha256,snapshotSha256);assert.equal(scope.signal,signal);assert.ok(scope.maxBytes<=8*1024*1024);return data.get(scope.evidenceId);}};
+   assert.equal(scope.attemptId,attemptId);assert.equal(scope.snapshotSha256,snapshotSha256);assert.equal(scope.signal,signal);assert.ok(scope.maxBytes<=8*1024*1024);return data.get(scope.evidenceId);}};
  return {scenes,manifest,context,data,calls,deps};
 }
 test('durable resolver reauthorizes each exact owner/job evidence and restores canonical bytes',async()=>{
@@ -60,4 +61,12 @@ test('durable resolver fails closed on revoked, substituted, oversized or cancel
  const f=durableFixture();const ctl=new AbortController();
  const deps={readManifest:async()=>f.manifest,readApprovedEvidence:async()=>{ctl.abort();return f.scenes[0].pcm;}};
  await assert.rejects(resolveApprovedHudHudScenes({...f.context,signal:ctl.signal},deps),/approved-presentation-source-unavailable/);
+});
+
+test('durable resolver requires a valid attempt before any source reads',async()=>{
+ for(const attemptId of [undefined,null,'not-an-attempt']){
+  const f=durableFixture();let manifestReads=0;
+  await assert.rejects(resolveApprovedHudHudScenes({...f.context,attemptId},{...f.deps,readManifest:async()=>{manifestReads++;return f.manifest;}}),/approved-presentation-source-unavailable/);
+  assert.equal(manifestReads,0);assert.equal(f.calls.length,0);
+ }
 });
