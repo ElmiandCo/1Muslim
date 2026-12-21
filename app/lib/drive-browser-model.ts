@@ -52,3 +52,13 @@ export function drivePointerDrop(snapshot:DriveSnapshot,source:{kind:"folder"|"f
  if(i<0||j<0)return null;
  return {kind:"place",item:source.id,folder:snapshot.folderId,before:i<j?placed[j+1]?.id??null:target.id,revision:snapshot.revision};
 }
+
+/** Move a visible folder into a visible sibling or one level up. The server
+ * independently checks ownership, ancestry, root capacity and revision. */
+export function folderMove(snapshot:DriveSnapshot,sourceId:string,destination:{kind:"sibling";id:string}|{kind:"parent";id:string|null}):DriveCommand|null {
+ const source=snapshot.folders.find(f=>f.id===sourceId);if(!source)return null;
+ if(destination.kind==="sibling"){
+  if(destination.id===sourceId||!snapshot.folders.some(f=>f.id===destination.id))return null;
+ }else if(snapshot.folderId===null||destination.id===snapshot.folderId||destination.id===sourceId||(destination.id!==null&&!id(destination.id)))return null;
+ return {kind:"folder",id:sourceId,parent:destination.id,name:source.name,before:null,revision:snapshot.revision};
+}

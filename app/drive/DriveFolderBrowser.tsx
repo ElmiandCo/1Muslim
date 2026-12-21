@@ -1,8 +1,8 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
-import type {PointerEvent as ReactPointerEvent} from "react";
+import type {PointerEvent as ReactPointerEvent,DragEvent as ReactDragEvent} from "react";
 import type {DriveCommand} from "../lib/drive-metadata-command";
-import {parseDriveSnapshot,folderEdit,folderReorder,fileReorder,drivePointerDrop} from "../lib/drive-browser-model";
+import {parseDriveSnapshot,folderEdit,folderReorder,fileReorder,drivePointerDrop,folderMove} from "../lib/drive-browser-model";
 import type {DriveSnapshot,DriveFolder} from "../lib/drive-browser-model";
 import styles from "./DriveFolderBrowser.module.css";
 
@@ -23,7 +23,8 @@ function OwnerBrowser(){
  const [moving,setMoving]=useState<string|null>(null);
  const request=useRef<AbortController|null>(null);
  const inFlight=useRef(false);
- const dragging=useRef<string|null>(null);
+ const dragging=useRef<{kind:"folder"|"file";id:string;revision:string;folderId:string|null}|null>(null);
+ const [movingFolder,setMovingFolder]=useState<string|null>(null);
  const browser=useRef<HTMLElement|null>(null);
  const pointerDrag=useRef<{pointer:number;kind:"folder"|"file";id:string;revision:string;folderId:string|null;x:number;y:number}|null>(null);
  function cancelPointer(){pointerDrag.current=null;}
@@ -43,6 +44,23 @@ function OwnerBrowser(){
   if((kind!=="folder"&&kind!=="file")||!id)return;
   void mutate(drivePointerDrop(current,drag,{kind,id}));
  }
+ function desktopStart(e:ReactDragEvent<HTMLElement>,kind:"folder"|"file",id:string){
+  if(!current||inFlight.current){e.preventDefault();return;}
+  dragging.current={kind,id,revision:current.revision,folderId:current.folderId};
+  e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain","One Muslim Drive item");
+ }
+ function desktopCommand(kind:"folder"|"file",id:string){
+  const drag=dragging.current;
+  if(!drag||!current||inFlight.current||drag.revision!==current.revision||drag.folderId!==current.folderId)return null;
+  return drivePointerDrop(current,drag,{kind,id});
+ }
+ function desktopOver(e:ReactDragEvent<HTMLElement>,kind:"folder"|"file",id:string){
+  if(desktopCommand(kind,id)){e.preventDefault();e.dataTransfer.dropEffect="move";}
+ }
+ function desktopDrop(e:ReactDragEvent<HTMLElement>,kind:"folder"|"file",id:string){
+  const command=desktopCommand(kind,id);if(!command)return;
+  e.preventDefault();dragging.current=null;void mutate(command);
+ }
  function touchHandle(kind:"folder"|"file",id:string){
   return <button type="button" className={styles.touchHandle} aria-label={kind==="folder"?"Touch drag folder; or use the move up and down buttons":"Touch drag file; or use the Move and order buttons"} disabled={busy} draggable={false} onDragStart={e=>e.preventDefault()} onPointerDown={e=>startPointer(e,kind,id)} onPointerUp={endPointer} onPointerCancel={cancelPointer} onLostPointerCapture={cancelPointer}>↕ Drag</button>;
  }
@@ -61,9 +79,9 @@ function OwnerBrowser(){
  },[folderId,epoch,offset]);
  useEffect(()=>()=>request.current?.abort(),[]);
  const current=snapshot?.folderId===folderId?snapshot:null;
- const refresh=()=>{cancelPointer();dragging.current=null;setMoving(null);setSnapshot(null);setOffset(0);setEpoch(v=>v+1);};
- function page(next:number){if(inFlight.current||next<0||next>1000000||next===offset)return;cancelPointer();dragging.current=null;setMoving(null);setRename(null);setName("");setNotice("");setSnapshot(null);setOffset(next);}
- function open(next:DriveFolder[]){if(inFlight.current)return;cancelPointer();dragging.current=null;if((next[next.length-1]?.id??null)===folderId)return;setSnapshot(null);setOffset(0);setTrail(next);setMoving(null);setRename(null);setName("");setNotice("");}
+ const refresh=()=>{cancelPointer();dragging.current=null;setMoving(null);setMovingFolder(null);setSnapshot(null);setOffset(0);setEpoch(v=>v+1);};
+ function page(next:number){if(inFlight.current||next<0||next>1000000||next===offset)return;cancelPointer();dragging.current=null;setMoving(null);setMovingFolder(null);setRename(null);setName("");setNotice("");setSnapshot(null);setOffset(next);}
+ function open(next:DriveFolder[]){if(inFlight.current)return;cancelPointer();dragging.current=null;if((next[next.length-1]?.id??null)===folderId)return;setSnapshot(null);setOffset(0);setTrail(next);setMoving(null);setMovingFolder(null);setRename(null);setName("");setNotice("");}
  async function mutate(command:DriveCommand|null){
   if(!command||!current||inFlight.current)return;
   inFlight.current=true;cancelPointer();dragging.current=null;setBusy(true);setError("");setNotice("");
@@ -92,12 +110,15 @@ function OwnerBrowser(){
    </form>
    {!canCreate&&<p>Three top-level folders are allowed. Open a folder to create a nested folder.</p>}
    <h3>Folders</h3>
+   {movingFolder&&<div className={styles.actions}><span role="status">Choose a destination for the selected folder.</span>{folderId&&<button type="button" disabled={busy} onClick={()=>void mutate(folderMove(current,movingFolder,{kind:"parent",id:trail[trail.length-2]?.id??null}))}>Move folder to parent</button>}<button type="button" disabled={busy} onClick={()=>setMovingFolder(null)}>Cancel folder move</button></div>}
    {current.folders.length===0&&<p>No folders here.</p>}
-   <div className={styles.grid}>{current.folders.map((f,i)=><article key={f.id} data-drive-drop-kind="folder" data-drive-drop-id={f.id} className={styles.card} onDragOver={e=>{if(!busy&&dragging.current&&current.items.some(item=>item.id===dragging.current)){e.preventDefault();e.dataTransfer.dropEffect="move";}}} onDrop={e=>{if(!dragging.current||busy)return;e.preventDefault();const item=dragging.current;dragging.current=null;if(current.items.some(row=>row.id===item))void mutate({kind:"place",item,folder:f.id,before:null,revision:current.revision});}}>
+   <div className={styles.grid}>{current.folders.map((f,i)=><article key={f.id} data-drive-drop-kind="folder" data-drive-drop-id={f.id} className={styles.card} draggable={!busy} onDragStart={e=>desktopStart(e,"folder",f.id)} onDragEnd={()=>{dragging.current=null;}} onDragOver={e=>desktopOver(e,"folder",f.id)} onDrop={e=>desktopDrop(e,"folder",f.id)}>
     <button type="button" className={styles.folder} disabled={busy} onClick={()=>open([...trail,f])}><span aria-hidden="true">▰</span><strong>{f.name}</strong></button>
     <div className={styles.actions}>{touchHandle("folder",f.id)}<button type="button" disabled={busy} onClick={()=>{setRename(f);setName(f.name);}}>Rename</button>
     <button type="button" aria-label={"Move "+f.name+" up"} disabled={busy||i===0} onClick={()=>void mutate(folderReorder(current,f.id,-1))}>↑</button>
     <button type="button" aria-label={"Move "+f.name+" down"} disabled={busy||i===current.folders.length-1} onClick={()=>void mutate(folderReorder(current,f.id,1))}>↓</button>
+    <button type="button" disabled={busy} aria-pressed={movingFolder===f.id} onClick={()=>{setMoving(null);setMovingFolder(f.id);}}>Move folder</button>
+    {movingFolder&&movingFolder!==f.id&&<button type="button" disabled={busy} onClick={()=>void mutate(folderMove(current,movingFolder,{kind:"sibling",id:f.id}))}>Move selected folder here</button>}
     {moving&&<button type="button" disabled={busy} onClick={()=>void mutate({kind:"place",item:moving,folder:f.id,before:null,revision:current.revision})}>Move file here</button>}</div>
    </article>)}</div>
    <h3>Files <small>{current.totalItems}</small></h3>
@@ -105,9 +126,9 @@ function OwnerBrowser(){
    {!current.items.length&&<p>No files here.</p>}
    {(offset>0||current.nextOffset!==null)&&<p>Showing {offset+1}–{offset+current.items.length} of {current.totalItems} files. Pages reflect the latest available files; refresh after changes. File ordering requires a single complete page.</p>}
    {(offset>0||current.nextOffset!==null)&&<nav className={styles.actions} aria-label="File pages"><button type="button" disabled={busy||offset===0} onClick={()=>page(offset-100)}>Previous</button><button type="button" disabled={busy||current.nextOffset===null||current.nextOffset>1000000} onClick={()=>{if(current.nextOffset!==null)page(current.nextOffset);}}>Next</button></nav>}
-   <div className={styles.grid}>{current.items.map(item=><article key={item.id} data-drive-drop-kind="file" data-drive-drop-id={item.id} className={styles.card} draggable={!busy} onDragStart={e=>{if(busy){e.preventDefault();return;}dragging.current=item.id;e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain","One Muslim Drive file");}} onDragEnd={()=>{dragging.current=null;}}>
+   <div className={styles.grid}>{current.items.map(item=><article key={item.id} data-drive-drop-kind="file" data-drive-drop-id={item.id} className={styles.card} draggable={!busy} onDragStart={e=>desktopStart(e,"file",item.id)} onDragEnd={()=>{dragging.current=null;}} onDragOver={e=>desktopOver(e,"file",item.id)} onDrop={e=>desktopDrop(e,"file",item.id)}>
     <div className={styles.file}><span aria-hidden="true">{item.mediaType.startsWith("image/")?"▧":item.mediaType.startsWith("video/")?"▷":"▤"}</span><strong>{item.mediaType}</strong><small>{item.bytes.toLocaleString()} bytes · {new Date(item.createdAt).toLocaleDateString()}</small></div>
-    <div className={styles.actions}>{touchHandle("file",item.id)}<button type="button" disabled={busy} aria-pressed={moving===item.id} onClick={()=>setMoving(item.id)}>Move</button>
+    <div className={styles.actions}>{touchHandle("file",item.id)}<button type="button" disabled={busy} aria-pressed={moving===item.id} onClick={()=>{setMovingFolder(null);setMoving(item.id);}}>Move</button>
     <button type="button" aria-label="Move file up" disabled={busy||!fileReorder(current,item.id,-1)} onClick={()=>void mutate(fileReorder(current,item.id,-1))}>↑</button>
     <button type="button" aria-label="Move file down" disabled={busy||!fileReorder(current,item.id,1)} onClick={()=>void mutate(fileReorder(current,item.id,1))}>↓</button></div>
    </article>)}</div>

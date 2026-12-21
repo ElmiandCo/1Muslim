@@ -1,4 +1,4 @@
-import test from "node:test";import assert from "node:assert/strict";import {parseDriveSnapshot,folderEdit,folderReorder,fileReorder,drivePointerDrop} from "../app/lib/drive-browser-model.ts";
+import test from "node:test";import assert from "node:assert/strict";import {parseDriveSnapshot,folderEdit,folderReorder,fileReorder,drivePointerDrop,folderMove} from "../app/lib/drive-browser-model.ts";
 const a="11111111-1111-4111-8111-111111111111",b="22222222-2222-4222-8222-222222222222",c="33333333-3333-4333-8333-333333333333";
 const snapshot={revision:"4",folderId:null,folders:[{id:a,name:"Photos",position:0},{id:b,name:"Video",position:1}],items:[{id:a,mediaType:"image/png",bytes:4,createdAt:"2026-12-21T00:00:00Z",position:0},{id:b,mediaType:"image/png",bytes:4,createdAt:"2026-12-21T00:00:00Z",position:1},{id:c,mediaType:"image/png",bytes:4,createdAt:"2026-12-21T00:00:00Z",position:null}],totalItems:3,nextOffset:null};
 test("validate scope, revision and first-page shape",()=>{assert.deepEqual(parseDriveSnapshot(snapshot,null),snapshot);for(const x of [{...snapshot,folderId:a},{...snapshot,revision:4},{...snapshot,totalItems:5},{...snapshot,items:[...snapshot.items,snapshot.items[0]]},{...snapshot,folders:[{id:a,name:"",position:0}]}])assert.equal(parseDriveSnapshot(x,null),null);});
@@ -19,4 +19,17 @@ test("touch drop uses only displayed sibling targets and authoritative revisions
  assert.equal(drivePointerDrop({...snapshot,totalItems:101,nextOffset:100},p(a),p(b)),null);
  assert.deepEqual(drivePointerDrop({...snapshot,totalItems:101,nextOffset:100},p(c),f(a)),{kind:"place",item:c,folder:a,before:null,revision:"4"});
  assert.equal(drivePointerDrop(snapshot,p(c),f(c)),null);
+});
+
+test("folder move accepts only visible source and sibling or one-level parent intent",()=>{
+ assert.deepEqual(folderMove(snapshot,a,{kind:"sibling",id:b}),{kind:"folder",id:a,parent:b,name:"Photos",before:null,revision:"4"});
+ assert.equal(folderMove(snapshot,a,{kind:"sibling",id:a}),null);
+ assert.equal(folderMove(snapshot,a,{kind:"sibling",id:c}),null);
+ assert.equal(folderMove(snapshot,c,{kind:"sibling",id:a}),null);
+ assert.equal(folderMove(snapshot,a,{kind:"parent",id:null}),null);
+ const nested={...snapshot,folderId:c};
+ assert.deepEqual(folderMove(nested,b,{kind:"parent",id:null}),{kind:"folder",id:b,parent:null,name:"Video",before:null,revision:"4"});
+ assert.equal(folderMove(nested,b,{kind:"parent",id:c}),null);
+ assert.equal(folderMove(nested,b,{kind:"parent",id:b}),null);
+ assert.equal(folderMove(nested,b,{kind:"parent",id:"invalid"}),null);
 });
