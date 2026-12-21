@@ -6,7 +6,7 @@ import {randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {describeApprovedHudHudSnapshot} from '../lib/server/hudhud-presentation-snapshot.mjs';
 import {newHudHudPresentationJob} from '../lib/server/hudhud-presentation-job.mjs';
-import {transitionHudHudPresentationLease} from '../lib/server/hudhud-presentation-lease.mjs';
+import {hudHudPresentationStore} from '../lib/server/hudhud-presentation-store.mjs';
 import {renderAndStageHudHudPresentation} from '../lib/server/hudhud-presentation-private-stage.mjs';
 import {issuePrivateMediaLink} from '../lib/server/hudhud-private-media-sign.mjs';
 const cfg=JSON.parse(readFileSync(process.argv[2],'utf8'));
@@ -97,13 +97,38 @@ denied(await download(a.token,one),'deleted artifact download');
 assert.equal(await issue(a.token,one),null,'deleted item cannot receive new server URL');
 assert.ok(await issue(b.token,two),'other account unaffected');
 // Execute the actual compositor and private staging adapter against local
-// Storage. The lease is an in-memory fixture, not durable worker proof.
+// Storage and the review-only durable DB job store, through actual local HTTP.
 const ffmpeg='/usr/bin/ffmpeg',ffprobe='/usr/bin/ffprobe';
 const pcm=Buffer.alloc(48000);for(let i=0;i<24000;i++)pcm.writeInt16LE(Math.round(8000*Math.sin(2*Math.PI*440*i/24000)),i*2);
 const scenes=[{pcm,narrationEvidenceId:'fixture_voice',slides:[{png,frames:24,visualEvidenceId:'fixture_visual'}]}];
 const jobId=randomUUID(),attemptId=randomUUID();
 const q=newHudHudPresentationJob({id:jobId,ownerId:a.id,format:'story',...describeApprovedHudHudSnapshot('story',scenes)});
-let job=transitionHudHudPresentationLease(q,{jobId,ownerId:a.id,attemptId,expectedRevision:0,kind:'claim'},'worker',1000).job;
+const rpc=(token,name,args)=>req('/rest/v1/rpc/'+name,token,'POST',args);
+const serviceDb={rpc:async(name,args)=>{const r=await rpc(service,name,args);return r.ok?{data:r.data}:{error:true};}};
+const store=hudHudPresentationStore({db:serviceDb,verifiedOwnerId:a.id});
+const otherStore=hudHudPresentationStore({db:serviceDb,verifiedOwnerId:b.id});
+const jobArgs={p_owner:a.id,p_job:jobId,p_snapshot:q.snapshotSha256,p_format:q.format,p_frames:q.frames};
+const readArgs={p_owner:a.id,p_job:jobId,p_active:false};
+const transitionArgs={p_owner:a.id,p_job:jobId,p_revision:0,p_kind:'claim',p_attempt:attemptId};
+for(const token of [a.token,b.token,anon]){
+ denied(await rpc(token,'hudhud_presentation_create',jobArgs),'client direct job creation');
+ denied(await rpc(token,'hudhud_presentation_read',readArgs),'client direct private job read');
+ denied(await rpc(token,'hudhud_presentation_transition',transitionArgs),'client direct worker transition');
+ denied(await req('/rest/v1/hudhud_presentation_jobs?select=id',token),'client direct private job table');
+}
+assert.equal((await store.create(q)).stage,'queued');
+assert.equal((await store.create(q)).revision,0,'exact idempotent creation');
+assert.equal(await store.create({...q,snapshotSha256:'0'.repeat(64)}),null,'changed snapshot cannot replace job');
+assert.equal(await otherStore.read(jobId),null,'another owner cannot read job even through service adapter');
+assert.equal(await store.create({...q,id:randomUUID()}),null,'one active job per owner');
+const claim={jobId,ownerId:a.id,attemptId,expectedRevision:0,kind:'claim'};
+const claims=await Promise.all([store.transition(claim),store.transition(claim)]);
+assert.equal(claims.filter(x=>x.ok).length,1,'exactly one claimant');
+let job=await store.read(jobId,true);
+assert.equal(job.stage,'rendering');assert.equal(job.revision,1);
+const renewed=await store.transition({...claim,kind:'renew',expectedRevision:job.revision});
+assert.equal(renewed.ok,true);job=renewed.job;
+assert.equal(job.leaseExpiresAtMs-job.leaseIssuedAtMs,90000);
 const localStorage={
  getBucket:async name=>{const r=await req('/storage/v1/bucket/'+name,service);return r.ok?{data:r.data}:{error:true};},
  from:name=>({
@@ -119,16 +144,29 @@ const localStorage={
  })
 };
 const staged=await renderAndStageHudHudPresentation({job,scenes,ffmpeg,ffprobe,storage:localStorage,
- readCurrent:async binding=>job.id===binding.id&&job.ownerId===binding.ownerId&&job.attemptId===binding.attemptId?job:null,
- markRendered:async event=>{const next=transitionHudHudPresentationLease(job,event,'worker',2000);if(next.ok)job=next.job;return next;}
+ readCurrent:async binding=>store.read(binding.id,true),
+ markRendered:async event=>{const next=await store.transition(event);if(next.ok)job=next.job;return next;}
 });
 assert.equal(staged.kind,'verified-unlinked');assert.equal(job.stage,'verifying');
 assert.equal(await issue(a.token,staged.item),null,'unlinked staged MP4 cannot be signed');
 denied(await download(a.token,staged.item),'unlinked MP4 owner direct read');
 denied(await download(b.token,staged.item),'unlinked MP4 other direct read');
 denied(await download(anon,staged.item),'unlinked MP4 anonymous direct read');
-// Test-only metadata insertion, not the future atomic job+item publisher.
-pass(await req(table,service,'POST',staged.item,{Prefer:'return=minimal'}),'attach staged test MP4');
+// Actual atomic publisher. No direct service metadata insertion.
+const readyEvent={jobId,ownerId:a.id,attemptId,expectedRevision:staged.revision,kind:'verified-storage',receipt:staged.receipt};
+assert.equal((await store.transition({...readyEvent,expectedRevision:staged.revision-1})).ok,false,'stale revision cannot attach');
+assert.equal((await store.transition({...readyEvent,receipt:{...staged.receipt,sha256:'0'.repeat(64)}})).ok,false,'forged hash cannot attach');
+assert.equal((await store.transition({...readyEvent,receipt:{...staged.receipt,ownerId:b.id}})).ok,false,'other owner receipt cannot attach');
+assert.equal(await issue(a.token,staged.item),null,'rejected transactions do not publish item');
+const published=await Promise.all([store.transition(readyEvent),store.transition(readyEvent)]);
+assert.equal(published.filter(x=>x.ok).length,1,'atomic attach can win only once');
+const durable=await store.read(jobId);
+assert.equal(durable.stage,'ready');assert.equal(durable.itemId,staged.item.id);assert.equal(durable.artifact.sha256,staged.receipt.sha256);
+assert.equal(await store.read(jobId,true),null,'terminal job has no active lease');
+assert.equal(await otherStore.read(jobId),null);
+const attached=pass(await req(table+'?id=eq.'+staged.item.id+'&select=id,owner_id,byte_count',service),'atomic metadata');
+assert.deepEqual(attached,[{id:staged.item.id,owner_id:a.id,byte_count:staged.item.byte_count}]);
+console.log('PASS durable DB claim, renewal, stale/forged receipt denial, concurrent atomic job + item attach and owner isolation.');
 assert.ok(await issue(a.token,staged.item),'owner can sign attached MP4');
 assert.equal(await issue(b.token,staged.item),null,'other owner cannot sign attached MP4');
 assert.equal(await issue(anon,staged.item),null,'anon cannot sign attached MP4');
@@ -136,6 +174,13 @@ denied(await sign(a.token,staged.item,31536000),'MP4 arbitrary owner TTL');
 denied(await req('/storage/v1/object/public/'+bucket+'/'+staged.item.object_path,anon),'MP4 public URL');
 pass(await req(table+'?id=eq.'+staged.item.id,service,'PATCH',{deleted_at:new Date().toISOString()}),'soft delete MP4');
 assert.equal(await issue(a.token,staged.item),null,'deleted MP4 cannot be signed');
+const cancelQ={...q,id:randomUUID()};
+assert.equal((await store.create(cancelQ)).stage,'queued');
+const cancelClaim={jobId:cancelQ.id,ownerId:a.id,attemptId:randomUUID(),expectedRevision:0,kind:'claim'};
+assert.equal((await store.transition(cancelClaim)).ok,true);
+assert.equal((await store.transition({...cancelClaim,kind:'cancel',expectedRevision:1})).ok,true);
+assert.equal((await store.transition({...cancelClaim,kind:'rendered',expectedRevision:2,snapshotSha256:q.snapshotSha256,outputSha256:staged.receipt.sha256})).ok,false);
+assert.equal((await store.read(cancelQ.id)).stage,'cancelled');
 // JPEG is the third allowed type; exercise the same owner isolation with actual bytes.
 const jpeg=execFileSync(ffmpeg,['-v','error','-f','lavfi','-i','color=green:s=64x64','-frames:v','1','-threads','1','-c:v','mjpeg','-f','image2pipe','pipe:1']);
 const jpegId=randomUUID(),jpg={id:jpegId,owner_id:b.id,media_type:'image/jpeg',object_path:b.id+'/'+jpegId+'.jpg',byte_count:jpeg.length};

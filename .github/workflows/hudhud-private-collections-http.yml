@@ -6,6 +6,8 @@ on:
     branches: ['fix/hudhud-export-clock-2210']
     paths:
       - 'supabase/schema-review/hudhud-private-collections.sql'
+      - 'supabase/schema-review/hudhud-presentation-jobs.sql'
+      - 'scripts/hudhud-independent-presentation-tracks.test.mjs'
       - 'scripts/hudhud-private-collections-http.mjs'
       - '.github/workflows/hudhud-private-collections-http.yml'
       - 'lib/server/hudhud-private-media-sign*'
@@ -52,6 +54,7 @@ jobs:
             *) echo 'Refusing nonlocal database URL'; exit 1 ;;
           esac
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/schema-review/hudhud-private-collections.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/schema-review/hudhud-presentation-jobs.sql
           # Inject intentionally broad permissive policies into local fixture to
           # verify restrictive guards still prevent cross-account access.
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c "create policy disposable_broad_storage on storage.objects for all to authenticated, anon using (true) with check (true);"
