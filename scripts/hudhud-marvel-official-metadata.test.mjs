@@ -35,7 +35,8 @@ test("studio discovery retains strict server moderation and source checks",()=>{
  const backend=read("lib/server/one-muslim-image-search.ts");
  const official=read("lib/server/one-muslim-marvel-official-artwork.ts");
  assert.match(backend,/searchOfficialMarvelArtwork\(normalized\)/);
- assert.match(backend,/const ranked=rankHudHudImageResults\(candidates,normalized\)/);
+ assert.match(backend,/const ranked=preferSerperPhotos\(rankHudHudImageResults\(candidates,normalized\)/);
+ assert.match(backend,/Boolean\(officialQuery\|\|community\.length\|\|curated\.length\|\|wikidata\.length\)/);
  assert.match(backend,/moderateHudHudPublicImages\(ranked\)/);
  assert.match(backend,/safesearch","strict"/);
  assert.match(official,/The artwork remains © its studio/);

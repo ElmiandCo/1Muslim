@@ -43,7 +43,8 @@ test("browser topic images warm in parallel without sending full member speech",
  assert.match(hook,/const skipWeb=Boolean\(curated\.length\|\|/);
  assert.match(hook,/hasVerifiedImages&&!multipleBeats&&minimumImageTarget<=3/);
  assert.match(hook,/useHomeSourcedPhotos\(question\)/);
- assert.match(hook,/encodeURIComponent\(subject\)/);
+ assert.match(hook,/const fetchVerified=\(query=subject\)=>fetch\("\/api\/web-search\/images\?q="\+encodeURIComponent\(query\)/);
+ assert.match(hook,/return fetchVerified\(retry\)/);
  assert.doesNotMatch(hook,/encodeURIComponent\(question\)/);
 });
 
