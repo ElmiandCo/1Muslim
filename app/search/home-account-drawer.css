@@ -1,15 +1,25 @@
-/* Left slide-out; preserve the original mounted Home and all live media.
-   Only compositing moves. No viewport resize, route change or media pause. */
-.smhPage[data-home-drawer-open],.smhDrawerHost{--smh-account-width:min(78vw,336px)}
-.smhPage[data-home-drawer-open]{transition:translate 340ms cubic-bezier(.2,.8,.2,1),border-radius 340ms;translate:0 0}
-.smhPage[data-home-drawer-open="false"]{translate:none}
-.smhPage[data-home-drawer-open="true"]{translate:var(--smh-account-width) 0;border-radius:24px 0 0 24px}
+/* Partial smoked-glass overlay; Home stays mounted and only compositing moves.
+   Leave the header clear so the same toggle can close the panel. */
+.smhPage[data-home-drawer-open],.smhDrawerHost{--smh-account-width:min(58vw,340px);--smh-drawer-drift:clamp(10px,3vw,28px);--smh-drawer-top:calc(env(safe-area-inset-top,0px) + 70px)}
+.smhPage[data-home-drawer-open]{transition:translate 320ms cubic-bezier(.2,.8,.2,1),scale 320ms cubic-bezier(.2,.8,.2,1);translate:0 0;scale:1;transform-origin:center top}
+.smhPage[data-home-drawer-open="false"]{translate:none;scale:none}
+.smhPage[data-home-drawer-open="true"]{scale:.96}
+body:has(.smhDrawerHost[data-open="true"][data-side="left"]) .smhPage[data-home-drawer-open="true"]{translate:var(--smh-drawer-drift) 0}
+body:has(.smhDrawerHost[data-open="true"][data-side="right"]) .smhPage[data-home-drawer-open="true"]{translate:calc(-1 * var(--smh-drawer-drift)) 0}
 body:has(.smhPage[data-home-drawer-open="true"]){overflow-x:hidden}
-.smhDrawerHost{position:fixed;inset:0;z-index:2147482000;pointer-events:none;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--drawer-bg:#fff;--drawer-ink:#253639;--drawer-muted:#687b82;--drawer-line:#e7ecee;--drawer-soft:#f5f7f8}
-.smhDrawerHost[data-night="true"]{--drawer-bg:#111923;--drawer-ink:#eef3f6;--drawer-muted:#a7b9c5;--drawer-line:#293744;--drawer-soft:#1b2835}
-.smhDrawer{position:absolute;inset:0 auto 0 0;width:var(--smh-account-width);height:100%;box-sizing:border-box;display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain;background:var(--drawer-bg);color:var(--drawer-ink);padding:calc(env(safe-area-inset-top,0px) + 17px) 14px calc(env(safe-area-inset-bottom,0px) + 18px);translate:-100% 0;visibility:hidden;transition:translate 340ms cubic-bezier(.2,.8,.2,1),visibility 0s linear 340ms;box-shadow:5px 0 30px #14233215}
-.smhDrawerHost[data-open="true"] .smhDrawer{translate:0 0;visibility:visible;transition:translate 340ms cubic-bezier(.2,.8,.2,1),visibility 0s;pointer-events:auto}
-.smhDrawerDismiss{position:absolute;inset:0 0 0 var(--smh-account-width);border:0;background:transparent;pointer-events:auto;cursor:pointer}
+.smhDrawerHost{position:fixed;inset:0;z-index:2147482000;pointer-events:none;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--drawer-bg:rgba(255,255,255,.66);--drawer-ink:#203137;--drawer-muted:#445b62;--drawer-line:rgba(66,90,98,.18);--drawer-soft:rgba(255,255,255,.48);--drawer-entry-x:-108%;--drawer-shadow:8px 9px 32px rgba(19,35,46,.19)}
+.smhDrawerHost[data-night="true"]{--drawer-bg:rgba(18,27,39,.72);--drawer-ink:#eef3f6;--drawer-muted:#d0dbe2;--drawer-line:rgba(206,222,231,.19);--drawer-soft:rgba(41,53,68,.5);--drawer-shadow:8px 9px 32px rgba(0,0,0,.36)}
+.smhDrawerHost[data-side="right"]{--drawer-entry-x:108%;--drawer-shadow:-8px 9px 32px rgba(19,35,46,.19)}
+.smhDrawerHost[data-night="true"][data-side="right"]{--drawer-shadow:-8px 9px 32px rgba(0,0,0,.36)}
+.smhDrawer{position:absolute;inset:var(--smh-drawer-top) auto max(10px,env(safe-area-inset-bottom,0px)) 0;width:var(--smh-account-width);box-sizing:border-box;display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain;background:var(--drawer-bg);color:var(--drawer-ink);padding:17px 14px 18px;translate:var(--drawer-entry-x) 0;visibility:hidden;transition:translate 320ms cubic-bezier(.2,.8,.2,1),visibility 0s linear 320ms;box-shadow:var(--drawer-shadow);border:1px solid var(--drawer-line);border-radius:0 22px 22px 0;-webkit-backdrop-filter:blur(12px) saturate(1.06);backdrop-filter:blur(12px) saturate(1.06)}
+.smhDrawerHost[data-side="right"] .smhDrawer{left:auto;right:0;border-radius:22px 0 0 22px}
+.smhDrawerHost[data-open="true"] .smhDrawer{translate:0 0;visibility:visible;transition:translate 320ms cubic-bezier(.2,.8,.2,1),visibility 0s;animation:smhDrawerEnter 320ms cubic-bezier(.2,.8,.2,1) both;pointer-events:auto}
+@keyframes smhDrawerEnter{from{translate:var(--drawer-entry-x) 0}to{translate:0 0}}
+.smhDrawerDismiss{position:absolute;inset:var(--smh-drawer-top) 0 0 var(--smh-account-width);border:0;background:transparent;pointer-events:auto;cursor:pointer}
+.smhDrawerHost[data-side="right"] .smhDrawerDismiss{left:0;right:var(--smh-account-width)}
+.smhDrawerToggleGlyph{width:20px;height:20px;filter:drop-shadow(0 2px 3px rgba(20,35,47,.13))}
+@supports not ((backdrop-filter:blur(12px)) or (-webkit-backdrop-filter:blur(12px))){.smhDrawerHost{--drawer-bg:rgba(255,255,255,.86)}.smhDrawerHost[data-night="true"]{--drawer-bg:rgba(18,27,39,.88)}}
+@media(prefers-reduced-transparency:reduce){.smhDrawerHost{--drawer-bg:#f7fafb}.smhDrawerHost[data-night="true"]{--drawer-bg:#172331}.smhDrawer{-webkit-backdrop-filter:none;backdrop-filter:none}}
 .smhDrawerHeader{display:flex;align-items:center;gap:8px;padding:0 0 23px;margin-bottom:9px;border-bottom:1px solid var(--drawer-line)}
 .smhDrawerAvatar{display:flex;align-items:center;gap:10px;flex:1;min-width:0;text-align:left;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 .smhDrawerAvatar img{width:48px;height:48px;flex:none;object-fit:cover;border-radius:50%;border:1px solid var(--drawer-line)}
@@ -40,4 +50,4 @@ body:has(.smhPage[data-home-drawer-open="true"]){overflow-x:hidden}
  .smhPage[data-home-drawer-open] .smhHeader .smhOrb,.smhPage[data-home-drawer-open] .smhHeaderSpeaker{width:29px;height:34px;min-height:34px;flex-basis:29px}
  .smhPage[data-home-drawer-open] .smhLogo{font-size:19px}
 }
-@media(prefers-reduced-motion:reduce){.smhDrawer,.smhPage[data-home-drawer-open]{transition:none!important}}
+@media(prefers-reduced-motion:reduce){.smhDrawer,.smhPage[data-home-drawer-open]{transition:none!important;animation:none!important}.smhPage[data-home-drawer-open="true"]{translate:none!important;scale:none!important}}

@@ -77,7 +77,16 @@ test("Home drawer shifts the mounted screen without a media lifecycle callback",
  assert.match(drawer,/<SocialConnectionsWidget\/>/);
  assert.match(drawer,/inert=\{!open\}/);
  assert.doesNotMatch(drawer,/stopAudio\(|stopRecognition\(|setRequest\(|\.pause\(|\.play\(/);
- assert.match(css,/translate:var\(--smh-account-width\) 0/);
+ assert.match(drawer,/data-side=\{motion.side\}/);
+ assert.match(drawer,/syncHomeDrawerMotion\(motion,open\)/);
+ assert.match(drawer,/HomeDrawerToggleIcon/);
+ assert.match(css,/--smh-account-width:min\(58vw,340px\)/);
+ assert.match(css,/scale:\.96/);
+ assert.match(css,/data-side="left"[\s\S]*?translate:var\(--smh-drawer-drift\) 0/);
+ assert.match(css,/data-side="right"[\s\S]*?translate:calc\(-1 \* var\(--smh-drawer-drift\)\) 0/);
+ assert.match(css,/backdrop-filter:blur\(12px\)/);
+ assert.match(css,/--drawer-bg:rgba\(255,255,255,\.66\)/);
+ assert.match(css,/--smh-drawer-top:calc\(env\(safe-area-inset-top,0px\) \+ 70px\)/);
  assert.match(css,/prefers-reduced-motion/);
 });
 test("explicit arrow acknowledges the selected spoken or typed text without delaying the request",()=>{
@@ -101,4 +110,15 @@ test("the pricing exit starts after entry readiness and the idle cue actually st
  assert.match(stack,/className="hhTourStop hhTourStart"[\s\S]{0,180}toggleTransportMic\(\)/);
  assert.match(cue,/background:transparent!important;color:#151a20/);
  assert.match(stack,/freeLimitReached\?"return":"opening"/);
+});
+
+
+test("drawer alternates edges only when opened and closes on its current edge",async()=>{
+ const {syncHomeDrawerMotion}=await import("../app/search/home-drawer-motion.mjs");
+ let state={open:false,side:"left",hasOpened:false};
+ for(const [open,side] of [[true,"left"],[false,"left"],[true,"right"],[false,"right"],[true,"left"],[false,"left"]]){
+  state=syncHomeDrawerMotion(state,open);
+  assert.equal(state.open,open);assert.equal(state.side,side);
+  assert.equal(syncHomeDrawerMotion(state,open),state);
+ }
 });

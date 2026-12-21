@@ -2,11 +2,21 @@
 import {useEffect,useRef,useState,type ReactNode,type RefObject} from "react";
 import {createPortal} from "react-dom";
 import SocialConnectionsWidget from "../components/SocialConnectionsWidget";
+import {syncHomeDrawerMotion,type HomeDrawerMotion} from "./home-drawer-motion.mjs";
 type Props={open:boolean;night:boolean;avatarUrl:string;name:string;opener:RefObject<HTMLButtonElement|null>;onClose:()=>void;onProfile:()=>void;children?:ReactNode};
+
+/** Compact abstract side-panel glyph; current Home header owner mounts beside the theme control. */
+export function HomeDrawerToggleIcon(){
+ return <svg className="smhDrawerToggleGlyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8.5 4.5 4.8 8.2a5.4 5.4 0 0 0 0 7.6l3.7 3.7M15.5 4.5l3.7 3.7a5.4 5.4 0 0 1 0 7.6l-3.7 3.7M10 9.5l4 2.5-4 2.5"/></svg>;
+}
 
 /** A navigation surface, not a second HudHud session. It never touches the
  * presenter, recognition, playback, volume state or search lifecycle. */
 export default function HomeAccountDrawer({open,night,avatarUrl,name,opener,onClose,onProfile,children}:Props){
+ const [motion,setMotion]=useState<HomeDrawerMotion>(()=>({open,side:"left",hasOpened:open}));
+ // Adjust on a prop transition before commit, not after an entrance frame.
+ // Opening alternates the edge; closing preserves the edge. Home is never remounted.
+ if(motion.open!==open)setMotion(syncHomeDrawerMotion(motion,open));
  const [mounted,setMounted]=useState(false);
  const [plugins,setPlugins]=useState(false);
  const closeButton=useRef<HTMLButtonElement>(null);
@@ -21,6 +31,7 @@ export default function HomeAccountDrawer({open,night,avatarUrl,name,opener,onCl
    if(event.key==="Escape"){event.preventDefault();closeRef.current();return}
    if(event.key!=="Tab")return;
    const nodes=Array.from(drawer.current?.querySelectorAll<HTMLElement>("button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex=\"0\"]")||[]).filter(node=>node.getClientRects().length>0);
+   if(opener.current?.getClientRects().length)nodes.unshift(opener.current);
    const first=nodes[0],last=nodes[nodes.length-1];
    if(!first||!last)return;
    if(event.shiftKey&&(document.activeElement===first||!drawer.current?.contains(document.activeElement))){event.preventDefault();last.focus()}
@@ -34,7 +45,7 @@ export default function HomeAccountDrawer({open,night,avatarUrl,name,opener,onCl
   requestAnimationFrame(()=>window.dispatchEvent(new CustomEvent("1muslim:open-settings",{detail:{section}})));
  };
  if(!mounted)return null;
- return createPortal(<div className="smhDrawerHost" data-open={open?"true":"false"} data-night={night?"true":"false"}>
+ return createPortal(<div className="smhDrawerHost" data-open={open?"true":"false"} data-side={motion.side} data-night={night?"true":"false"}>
   <aside ref={drawer} id="smhAccountDrawer" className="smhDrawer" aria-label="Account and plugins" aria-hidden={!open} inert={!open}>
    <header className="smhDrawerHeader">
     <button type="button" className="smhDrawerAvatar" onClick={onProfile} aria-label="Open your profile"><img src={avatarUrl} alt=""/><span><strong>{name}</strong><small>Your 1Muslim account</small></span></button>
