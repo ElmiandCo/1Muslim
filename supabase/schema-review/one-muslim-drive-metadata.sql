@@ -123,7 +123,7 @@ grant execute on function public.one_muslim_drive_place_item(uuid,uuid,uuid,bigi
 -- Null folder is the library root (including unplaced items).
 -- SECURITY INVOKER preserves RLS; there is no service key or owner argument.
 create function public.one_muslim_drive_snapshot(p_folder uuid default null,p_offset integer default 0)
-returns jsonb language sql stable security invoker set search_path='' as $
+returns jsonb language sql stable security invoker set search_path='' as $$
  with caller as (
   select auth.uid() as owner_id
   where auth.uid() is not null
@@ -152,7 +152,7 @@ returns jsonb language sql stable security invoker set search_path='' as $
   'totalItems',(select count(*) from items),
   'nextOffset',case when (select count(*) from items)>p_offset+100 then p_offset+100 else null end
  ) from scope s;
-$;
+$$;
 revoke all on function public.one_muslim_drive_snapshot(uuid,integer) from public,anon,authenticated,service_role;
 grant execute on function public.one_muslim_drive_snapshot(uuid,integer) to authenticated;
 commit;

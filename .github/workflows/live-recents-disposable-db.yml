@@ -12,6 +12,7 @@ on:
       - 'app/lib/live-recents.mjs'
       - 'supabase/schema-review/one-muslim-drive-metadata.sql'
       - 'scripts/one-muslim-drive-metadata-db.sql'
+      - 'app/api/drive/snapshot/route.ts'
 permissions:
   contents: read
 jobs:

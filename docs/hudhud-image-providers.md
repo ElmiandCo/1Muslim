@@ -4,7 +4,8 @@ The production image route remains `GET /api/web-search/images?q=<public topic>`
 
 ## Wired sources
 
-- **Brave Image Search:** already configured as `BRAVE_SEARCH_API_KEY` in Vercel. Strict SafeSearch. One call can return up to 60 candidates. This is the first provider.
+- **Google Images via Serper (new pilot):** server-only `SERPER_API_KEY`; set `HUDHUD_SERPER_IMAGES=off` to disable. One request returns up to ten candidates, with a separate shared 100-call daily ceiling. Google-hosted thumbnails or known Wikimedia/Flickr media only; results link to their publisher, never assert a license, and cannot be exported without verified reuse rights. SafeSearch requested and existing mandatory relevance/moderation retained.
+- **Brave Image Search:** existing `BRAVE_SEARCH_API_KEY` and `HUDHUD_BRAVE_IMAGES=on` opt-in. Strict SafeSearch. Up to 60 candidates; continues alongside Serper and the other fallbacks.
 - **Openverse:** keyless public, CC-licensed media; searches only public topics. Requires a commercially reusable license, image link and attribution metadata.
 - **Wikimedia Commons:** existing keyless, commercially reusable licensed-media fallback. Honors license, artist and Commons file URL.
 - **Pexels:** adapter is ready; activates only after `PEXELS_API_KEY` is installed as a **sensitive server-only Vercel environment variable** for production and preview. Obtain the key under your own Pexels API account, and review its API/photo terms before activating.
@@ -15,10 +16,10 @@ Only short public search subjects, not speech audio or personal profile data, le
 
 ## Search behavior
 
-1. Search Brave, with a larger candidate pool.
-2. If there are fewer than 10 strict relevant matches, try keyless Openverse.
-3. Still too few? Request available Pexels, Unsplash and (if valid) legacy Google adapters concurrently.
-4. Search Commons when the Brave result was thin or fewer than six relevant images remain.
+1. Use the shared cached public-topic pipeline for Act First, Home, presentations, and image search. With a key and quota, request Serper in parallel with existing sources. For ordinary public topics, prioritize up to two strictly caption-ranked Serper candidates in the existing moderation/verification batch, without enlarging it. Official, curated, community and named-source priorities remain intact. The case-sensitive Google thumbnail token identifies a distinct asset across CDN variants; only size/tracking parameters are ignored. Logs distinguish returned Google candidates from retrieved candidates.
+2. Keep Brave, Openverse, Commons, Pexels, Unsplash and existing official artwork paths available independently; no extra retry when Serper fails.
+3. Licensed discovery and relevant source candidates remain available when Google thumbnails are too small, unavailable, unsafe, or mismatched.
+4. Do not claim a Google result was displayed unless its actual reviewed asset is in the response.
 5. Interleave provider candidates and apply **the existing HudHud source/subject, product-model, animal, named-person and place guards** to the combined list. No inaccurate photo is substituted to fake success.
 
 Photo source, page link, creator, and license metadata are returned so the existing frontend can credit sources and link back. Results are bounded at 15 verified captions per public topic; scene-specific source checks can further reject them. **Zero images remains possible** for very niche or precise subjects, expired sources, failed upstream services, or insufficient quotas. That is preferable to falsely showing an unrelated photo. Do not market any system as guaranteed to retrieve a photograph for every query.

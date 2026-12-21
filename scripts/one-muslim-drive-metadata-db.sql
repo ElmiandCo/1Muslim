@@ -9,7 +9,7 @@ end$$;
 create schema auth;
 create table auth.users(id uuid primary key);
 create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
-create function auth.jwt() returns jsonb language sql stable as $select coalesce(nullif(current_setting('request.jwt.claims',true),'')::jsonb,'{}'::jsonb)$;
+create function auth.jwt() returns jsonb language sql stable as $$select coalesce(nullif(current_setting('request.jwt.claims',true),'')::jsonb,'{}'::jsonb)$$;
 grant execute on function auth.jwt() to authenticated,anon,service_role;
 grant usage on schema auth to authenticated,anon,service_role;
 grant execute on function auth.uid() to authenticated,anon,service_role;
@@ -98,14 +98,14 @@ do $$begin
  then raise exception 'Deleted item exposed or movable'; end if;
 end$$;
 select set_config('request.jwt.claims','{"is_anonymous":true}',true);
-do $begin
+do $$begin
  if public.one_muslim_drive_snapshot(null,0) is not null
  or exists(select 1 from public.one_muslim_drive_folders)
  or exists(select 1 from public.one_muslim_drive_state)
  or public.one_muslim_drive_put_folder(null,null,'Guest',null,8) is not null
  or public.one_muslim_drive_place_item('10000000-0000-0000-0000-000000000002',null,null,8)
  then raise exception 'Anonymous authenticated guest has Drive access'; end if;
-end$;
+end$$;
 reset role;
 rollback;
 \echo 'Drive metadata owner, folder cycle, order and active source fixture passed.'
