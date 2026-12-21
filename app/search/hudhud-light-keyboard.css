@@ -174,3 +174,20 @@
 .hhPanes .hhLightKeyboard[data-compact=true] .hhLightKeyRow>button{border-radius:9px}
 .hhPanes .hhLightChatBar[data-compact=true]{border-radius:20px}
 @media(forced-colors:active){.hhPanes .hhLightKeyRow>button{border:1px solid ButtonText!important;background:ButtonFace!important;color:ButtonText!important}}
+
+/* The composer breathes independently of the camera/grid. Focus anchors it
+   immediately; no transform is applied to the outer pane or scroll root. */
+@keyframes hhSearchBarFloat{0%,100%{translate:0 0}50%{translate:0 -5px}}
+@media(prefers-reduced-motion:no-preference) and (update:fast){
+ .hhPanes .hhLightChatBar[data-speaking=true]:not(:focus-within,:active),
+ .hhPanes:has(.shcStack[data-speaking=true]) .shcMessengerInputRow:not(:focus-within,:active){
+  animation:hhSearchBarFloat 5s ease-in-out infinite;
+ }
+ .hhPanes :is(.hhLightChatBar,.shcMessengerInputRow):focus-within{
+  animation:none!important;translate:0 0;transition:box-shadow .3s ease;
+  box-shadow:0 0 0 2px #397f7955,0 4px 18px #183f4012!important;
+ }
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .hhPanes :is(.hhLightChatBar,.shcMessengerInputRow){animation:none!important;translate:none!important;transition:none!important}
+}

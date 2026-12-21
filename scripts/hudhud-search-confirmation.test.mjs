@@ -41,12 +41,13 @@ test("no implicit risky or accidental public query, no local storage when disabl
  assert.deepEqual(hudHudSearchPreferenceRead(store,"person"),{confirmations:0,declines:0});
  assert.doesNotThrow(()=>hudHudSearchPreferenceRecord(store,"person","confirm"));
 });
-test("speech drawer contents cannot mount while closed and silent voice tag fades",()=>{
+test("closed speech drawer is hidden and inert while preserving unsent draft; silent voice tag fades",()=>{
  const shelf=read("app/search/HudHudSpeechShelf.tsx");
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const css=read("app/search/search-hudhud-speech-shelf.css");
  assert.match(shelf,/useState<HudHudShelfMode>\("hidden"\)/);
- assert.match(shelf,/mode==="hidden"\?null:children/);
+ assert.match(shelf,/child\.inert=mode==="hidden";child\.hidden=mode==="hidden"/);
+ assert.match(css,/\.shcSpeechShelf\[data-mode="hidden"\]>:not\(\.shcSpeechShelfGrip\)\{display:none!important;pointer-events:none!important\}/);
  assert.match(card,/data-voice-active=\{voiceIndicatorActive\?"true":"false"\}/);
  assert.match(card,/const voiceIndicatorActive=Boolean\(interimWords\|\|speaking\)/);
  assert.match(css,/\[data-voice-active="false"\]/);

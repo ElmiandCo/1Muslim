@@ -123,3 +123,13 @@ export async function claimIntelligenceUnit(feature:"discovery"|"verification"|"
  const limits={discovery:40,verification:120,merchant:30};
  return await claim(url,key,"hh60-"+feature+":global",limits[feature],86400,650)===true;
 }
+
+/** Independent Serper pilot budget shared by all guests/members/instances.
+ * Every provider call needs a successful reservation; no client overrides. */
+export async function claimSerperImageUnit():Promise<boolean>{
+ if(GUEST_MAINTENANCE)return false;
+ const url=process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/+$/,"");
+ const key=process.env.SUPABASE_SERVICE_ROLE_KEY;
+ if(!url||!key)return false;
+ return await claim(url,key,"images:serper:global",100,86400,650)===true;
+}
