@@ -108,6 +108,18 @@ const scenes=[{pcm,narrationEvidenceId:'fixture_voice',slides:[{png,frames:24,vi
 const jobId=randomUUID(),attemptId=randomUUID();
 const q=newHudHudPresentationJob({id:jobId,ownerId:a.id,format:'story',...describeApprovedHudHudSnapshot('story',scenes)});
 const rpc=(token,name,args)=>req('/rest/v1/rpc/'+name,token,'POST',args);
+const jobsTable='/rest/v1/hudhud_presentation_jobs';
+// Disposable synthetic fixtures only. Real admission must establish rights for
+// every immutable source before authorizing the exact snapshot.
+const fixtureRightsPath=j=>jobsTable+'?id=eq.'+j.id+'&owner_id=eq.'+j.ownerId+'&snapshot_sha256=eq.'+j.snapshotSha256;
+const authorizeFixture=async j=>{
+ const rows=pass(await req(fixtureRightsPath(j)+'&source_authorized_at=is.null&source_revoked_at=is.null',service,'PATCH',{source_authorized_at:new Date().toISOString()},{Prefer:'return=representation'}),'authorize synthetic fixture');
+ assert.equal(rows.length,1);
+};
+const revokeFixture=async j=>{
+ const rows=pass(await req(fixtureRightsPath(j)+'&source_revoked_at=is.null',service,'PATCH',{source_revoked_at:new Date().toISOString()},{Prefer:'return=representation'}),'revoke synthetic fixture');
+ assert.equal(rows.length,1);
+};
 const transport=hudHudPresentationTransport({supabaseUrl:api,serviceRoleKey:service,verifiedOwnerId:a.id,allowLocal:true});
 const otherTransport=hudHudPresentationTransport({supabaseUrl:api,serviceRoleKey:service,verifiedOwnerId:b.id,allowLocal:true});
 const store=hudHudPresentationStore({db:transport.db,verifiedOwnerId:a.id});
@@ -154,6 +166,10 @@ denied(await download(b.token,staged.item),'unlinked MP4 other direct read');
 denied(await download(anon,staged.item),'unlinked MP4 anonymous direct read');
 // Actual atomic publisher. No direct service metadata insertion.
 const readyEvent={jobId,ownerId:a.id,attemptId,expectedRevision:staged.revision,kind:'verified-storage',receipt:staged.receipt};
+assert.deepEqual(await store.transition(readyEvent),{ok:false,reason:'source-not-authorized'},'valid receipt alone does not authorize publication');
+for(const token of [a.token,b.token,anon])denied(await req(fixtureRightsPath(q),token,'PATCH',{source_authorized_at:new Date().toISOString()}),'client cannot self-authorize source rights');
+assert.equal(await issue(a.token,staged.item),null,'missing rights cannot publish');
+await authorizeFixture(q);
 assert.equal((await store.transition({...readyEvent,expectedRevision:staged.revision-1})).ok,false,'stale revision cannot attach');
 assert.equal((await store.transition({...readyEvent,receipt:{...staged.receipt,sha256:'0'.repeat(64)}})).ok,false,'forged hash cannot attach');
 assert.equal((await store.transition({...readyEvent,receipt:{...staged.receipt,ownerId:b.id}})).ok,false,'other owner receipt cannot attach');
@@ -214,6 +230,7 @@ const seedApprovedFixture=async job=>{
  await putSource(job,'manifest.json',Buffer.from(JSON.stringify(approved.manifest)));
  await putSource(job,'fixture_voice.pcm',pcm);
  await putSource(job,'fixture_visual.png',png);
+ await authorizeFixture(job);
 };
 await seedApprovedFixture(workerQ);
 for(const token of [a.token,b.token,anon]){
@@ -300,6 +317,37 @@ assert.equal(await issue(anon,{id:workerReady.itemId}),null);
 assert.equal((await runHudHudPresentationAttempt(workerOptions)).kind,'unresolved','terminal job not rendered twice');
 assert.equal((await runHudHudPresentationAttempt({...workerOptions,store:otherStore,verifiedOwnerId:b.id})).kind,'unresolved','other owner cannot claim');
 console.log('PASS actual bounded worker claim, render, verify, atomic private publish, duplicate and cross-owner denial.');
+// Revoke after the actual render but before private publication. The worker
+// must not be able to publish a verified artifact under its old approval.
+const revokedQ={...q,id:randomUUID()};
+assert.equal((await store.create(revokedQ)).stage,'queued');
+await seedApprovedFixture(revokedQ);
+let blockedReceipt;
+const revokingStore={...store,transition:async event=>{
+ if(event.kind==='verified-storage'){
+  await revokeFixture(revokedQ);
+  const result=await store.transition(event);
+  assert.deepEqual(result,{ok:false,reason:'source-not-authorized'});
+  blockedReceipt=event.receipt;
+  return result;
+ }
+ return store.transition(event);
+}};
+assert.equal((await runHudHudPresentationAttempt({...workerOptions,jobId:revokedQ.id,store:revokingStore})).kind,'unresolved');
+assert.ok(blockedReceipt,'actual verified receipt reached revoked publication gate');
+const revokedRow=await store.read(revokedQ.id);
+assert.equal(revokedRow.stage,'verifying');assert.equal(revokedRow.itemId,null);
+assert.equal((await statusFor(a.token,revokedQ.id)).status.percent,null);
+const revokedItem={id:blockedReceipt.attemptId,object_path:a.id+'/'+blockedReceipt.attemptId+'.mp4'};
+assert.equal(await issue(a.token,revokedItem),null);assert.equal(await issue(b.token,revokedItem),null);assert.equal(await issue(anon,revokedItem),null);
+assert.deepEqual(pass(await req(table+'?id=eq.'+revokedItem.id+'&select=id',service),'revoked item metadata'),[]);
+denied(await download(a.token,revokedItem),'revoked output direct read');
+assert.equal((await store.transition({jobId:revokedQ.id,ownerId:a.id,expectedRevision:revokedRow.revision,kind:'cancel'})).ok,true);
+// Fixture-only cleanup after definitive cancellation and no attached item.
+// Production orphan cleanup requires its own reviewed durable reconciliation.
+pass(await req('/storage/v1/object/'+bucket,service,'DELETE',{prefixes:[revokedItem.object_path]}),'remove revoked disposable orphan');
+denied(await download(service,revokedItem),'revoked disposable orphan removed');
+console.log('PASS missing/revoked snapshot authorization blocks verified publication, no ready item or client URL, disposable orphan removed after cancellation.');
 const activeQ={...q,id:randomUUID()};assert.equal((await store.create(activeQ)).stage,'queued');
 await seedApprovedFixture(activeQ);
 const otherQ={...q,id:randomUUID(),ownerId:b.id};assert.equal((await otherStore.create(otherQ)).stage,'queued');

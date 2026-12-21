@@ -16,6 +16,11 @@ create table public.hudhud_presentation_jobs (
  lease_expires_at_ms bigint,
  output_sha256 text check(output_sha256 ~ '^[a-f0-9]{64}$'),
  artifact jsonb,
+ -- Trusted admission must explicitly authorize the immutable owner/job/snapshot.
+ -- No default approval; these fields are service-only, not a browser assertion.
+ source_authorized_at timestamptz,
+ source_revoked_at timestamptz,
+ check (source_revoked_at is null or (source_authorized_at is not null and source_revoked_at>=source_authorized_at)),
  item_id uuid unique references public.hudhud_private_collection_items(id),
  check ((lease_issued_at_ms is null)=(lease_expires_at_ms is null)),
  check ((stage in ('rendering','verifying'))=(lease_issued_at_ms is not null)),
@@ -105,6 +110,12 @@ begin
        then return jsonb_build_object('ok',false,'reason','invalid-render'); end if;
      j.output_sha256:=p_output;j.stage:='verifying';
    elsif p_kind='verified-storage' and j.stage='verifying' then
+     -- The job row is already locked FOR UPDATE. Revocation must update this
+     -- same row, serializing with publication; no stale pre-render approval
+     -- or worker receipt can override it. Actual rights admission/revocation
+     -- adapters must be reviewed separately before any hosted use.
+     if j.source_authorized_at is null or j.source_revoked_at is not null
+       then return jsonb_build_object('ok',false,'reason','source-not-authorized'); end if;
      w:=case j.format when 'landscape' then 1280 else 720 end;
      h:=case j.format when 'story' then 1280 else 720 end;
      if p_receipt is null or jsonb_typeof(p_receipt)<>'object' or coalesce(p_receipt->>'bytes','') !~ '^[1-9][0-9]{0,7}$'
