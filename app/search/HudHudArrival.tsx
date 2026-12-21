@@ -2,6 +2,7 @@
 import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import {useHomeEntryReady} from "./HomeIntroBoundary";
 import {arrivalVisit,arrivalWord} from "../lib/hudhud-act-first";
+import HudHudArrivalBrands from "./HudHudArrivalBrands";
 import "./hudhud-arrival.css";
 
 export function useHudHudArrival(owner:string){
@@ -56,7 +57,10 @@ export default function HudHudArrival({active,text,offset,start,later}:{
   return()=>{clearTimeout(timer);motion?.cancel()};
  },[active,current,held]);
  if(held&&!leaving)return <div className="hhArrival" aria-hidden="true">
-  <span className="hhArrivalWord" key={held} ref={label}>{held}</span>
+  <span className={"hhArrivalWord"+(held==="1Muslim"?" hhArrivalCoBrand":"")} key={held} ref={label}>
+   <span>{held}</span>
+   {held==="1Muslim"&&<HudHudArrivalBrands/>}
+  </span>
  </div>;
  if(!leaving&&(active||!start))return null;
  return <div className="hhArrival">
