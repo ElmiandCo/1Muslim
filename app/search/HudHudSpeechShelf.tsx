@@ -16,6 +16,7 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe}:Pr
  const [mode,setMode]=useState<HudHudShelfMode>("hidden");
  const [dragHeight,setDragHeight]=useState<number|null>(null);
  const [expanded,setExpanded]=useState(false);
+ const previousMode=useRef<HudHudShelfMode>("hidden");
  const sheet=useRef<HTMLElement>(null);
  useEffect(()=>{
   const host=sheet.current?.closest(".hhPanes");if(!host)return;
@@ -46,7 +47,9 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe}:Pr
  },[mode,historyRef]);
  useLayoutEffect(()=>{
   const host=sheet.current?.closest<HTMLElement>(".hhPanes");
-  if(host&&(host.dataset.chatFull||host.dataset.expandedPane==="bottom")&&mode==="hidden")host.dispatchEvent(new CustomEvent("hudhud:restore-chat-split",{detail:"hidden"}));
+  const leavingOpen=previousMode.current!==mode&&(mode==="hidden"||previousMode.current==="full"&&mode==="half");
+  previousMode.current=mode;
+  if(leavingOpen&&host&&(host.dataset.chatFull||host.dataset.expandedPane==="bottom"))host.dispatchEvent(new CustomEvent("hudhud:restore-chat-split",{detail:mode}));
   // Preserve the local unsent message and attachment across layout changes.
   // Hidden history/composer stay out of pointer and keyboard navigation.
   for(const child of Array.from(sheet.current?.children||[])){
