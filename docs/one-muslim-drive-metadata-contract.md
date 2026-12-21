@@ -57,3 +57,6 @@ the authoritative snapshot. Invalid/stale/foreign targets receive the same
 public fallback or UI activation. Unit tests cover the command boundary; actual
 Supabase HTTP parity, schema review, shared upload and lifecycle integration,
 accessible gallery, touch/device acceptance and release approval remain required.
+
+## Metadata browser review candidate
+`app/drive/DriveFolderBrowser.tsx` is an unmounted component, not an enabled user route. It reads the real authenticated snapshot, uses server acknowledgements and refreshes after mutation or conflict, has a two-column folder/file layout, nested navigation, folder creation/rename, accessible sibling ordering and move-to-child/parent for existing file references. Desktop drag of a displayed file to a displayed child folder uses only in-memory IDs from the current authorized snapshot; external drops are not accepted. The caller must bind the component to a verified owner-session key and unmount at sign-out. No actual file previews or upload, deletion, recovery, touch drag, category rails or complete pagination yet; first-page-only file reordering is disabled when the snapshot is truncated, and unplaced items cannot serve as reorder anchors. No public route or storage fallback. Device, auth-session and shared migration review remain required.

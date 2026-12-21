@@ -21,6 +21,7 @@ function OwnerBrowser(){
  const [moving,setMoving]=useState<string|null>(null);
  const request=useRef<AbortController|null>(null);
  const inFlight=useRef(false);
+ const dragging=useRef<string|null>(null);
  useEffect(()=>{
   const controller=new AbortController();setSnapshot(null);setError("");
   const query=folderId?"?folder="+encodeURIComponent(folderId):"";
@@ -36,10 +37,10 @@ function OwnerBrowser(){
  useEffect(()=>()=>request.current?.abort(),[]);
  const current=snapshot?.folderId===folderId?snapshot:null;
  const refresh=()=>{setSnapshot(null);setEpoch(v=>v+1);};
- function open(next:DriveFolder[]){if(inFlight.current)return;setSnapshot(null);setTrail(next);setMoving(null);setRename(null);setName("");setNotice("");}
+ function open(next:DriveFolder[]){if(inFlight.current)return;dragging.current=null;if((next[next.length-1]?.id??null)===folderId)return;setSnapshot(null);setTrail(next);setMoving(null);setRename(null);setName("");setNotice("");}
  async function mutate(command:DriveCommand|null){
   if(!command||!current||inFlight.current)return;
-  inFlight.current=true;setBusy(true);setError("");setNotice("");
+  inFlight.current=true;dragging.current=null;setBusy(true);setError("");setNotice("");
   const controller=new AbortController();request.current=controller;
   try{
    const result=await fetch("/api/drive/metadata",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify(command),signal:controller.signal});
@@ -66,7 +67,7 @@ function OwnerBrowser(){
    {!canCreate&&<p>Three top-level folders are allowed. Open a folder to create a nested folder.</p>}
    <h3>Folders</h3>
    {current.folders.length===0&&<p>No folders here.</p>}
-   <div className={styles.grid}>{current.folders.map((f,i)=><article key={f.id} className={styles.card}>
+   <div className={styles.grid}>{current.folders.map((f,i)=><article key={f.id} className={styles.card} onDragOver={e=>{if(!busy&&dragging.current&&current.items.some(item=>item.id===dragging.current)){e.preventDefault();e.dataTransfer.dropEffect="move";}}} onDrop={e=>{if(!dragging.current||busy)return;e.preventDefault();const item=dragging.current;dragging.current=null;if(current.items.some(row=>row.id===item))void mutate({kind:"place",item,folder:f.id,before:null,revision:current.revision});}}>
     <button type="button" className={styles.folder} disabled={busy} onClick={()=>open([...trail,f])}><span aria-hidden="true">▰</span><strong>{f.name}</strong></button>
     <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>{setRename(f);setName(f.name);}}>Rename</button>
     <button type="button" aria-label={"Move "+f.name+" up"} disabled={busy||i===0} onClick={()=>void mutate(folderReorder(current,f.id,-1))}>↑</button>
@@ -77,7 +78,7 @@ function OwnerBrowser(){
    {moving&&<div className={styles.actions}><span role="status">Choose a folder for the selected file.</span>{folderId&&<button disabled={busy} type="button" onClick={()=>void mutate({kind:"place",item:moving,folder:trail[trail.length-2]?.id??null,before:null,revision:current.revision})}>Move to parent</button>}<button type="button" disabled={busy} onClick={()=>setMoving(null)}>Cancel move</button></div>}
    {!current.items.length&&<p>No files here.</p>}
    {current.nextOffset!==null&&<p>Showing first {current.items.length} of {current.totalItems} files. Full-list ordering is disabled until pagination is integrated.</p>}
-   <div className={styles.grid}>{current.items.map(item=><article key={item.id} className={styles.card}>
+   <div className={styles.grid}>{current.items.map(item=><article key={item.id} className={styles.card} draggable={!busy} onDragStart={e=>{if(busy){e.preventDefault();return;}dragging.current=item.id;e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain","One Muslim Drive file");}} onDragEnd={()=>{dragging.current=null;}}>
     <div className={styles.file}><span aria-hidden="true">{item.mediaType.startsWith("image/")?"▧":item.mediaType.startsWith("video/")?"▷":"▤"}</span><strong>{item.mediaType}</strong><small>{item.bytes.toLocaleString()} bytes · {new Date(item.createdAt).toLocaleDateString()}</small></div>
     <div className={styles.actions}><button type="button" disabled={busy} aria-pressed={moving===item.id} onClick={()=>setMoving(item.id)}>Move</button>
     <button type="button" aria-label="Move file up" disabled={busy||!fileReorder(current,item.id,-1)} onClick={()=>void mutate(fileReorder(current,item.id,-1))}>↑</button>
