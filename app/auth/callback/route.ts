@@ -67,5 +67,15 @@ export async function GET(request: Request) {
     }
   }
 
-  return NextResponse.redirect(`${origin}/auth?error=oauth_callback_failed`);
+  // Keep the selected membership plan/count on a failed same-origin callback.
+  // Never use an external return URL or grant a session on failure.
+  const failure=new URL("/auth",origin);
+  const target=new URL(next,origin);
+  if(target.origin===origin&&["/membership","/membership/sponsor"].includes(target.pathname)){
+    target.searchParams.set("signin","1");target.searchParams.set("authError","1");
+    return NextResponse.redirect(target);
+  }
+  failure.searchParams.set("error","oauth_callback_failed");
+  if(target.origin===origin&&next!=="/search")failure.searchParams.set("next",next);
+  return NextResponse.redirect(failure);
 }
