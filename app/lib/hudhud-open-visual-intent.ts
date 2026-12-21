@@ -1,3 +1,4 @@
+import {hudHudWeddingFlowerCaption,hudHudWeddingFlowerTopics} from "./hudhud-presentation-topic.ts";
 import {constraints,matchesContext} from "./hudhud-visual-training.ts";
 import {hudHudCommunityCaptionMatches} from "./hudhud-public-scene-topics.ts";
 import {hudHudScreenIdentificationQuestion} from "./hudhud-screen-media.ts";
@@ -91,6 +92,7 @@ const entities:[string,RegExp][]=[
 ];
 const normalize=(s:string)=>s.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu," ").trim();
 export function visualLock(question:string):string|null{
+ const floral=hudHudWeddingFlowerTopics(question);if(floral.length)return floral[0];
  // An identification clue is not the actual visual subject. Let the answer
  // resolve the public screen title instead of locking "that cartoon".
  if(hudHudScreenIdentificationQuestion(question))return null;
@@ -121,6 +123,7 @@ export function namedCompound(input:string){
 }
 export function visualEvidence(title:string,subject:string|null):boolean{
  if(!subject)return true;
+ const floral=hudHudWeddingFlowerCaption(title,subject);if(floral!==null)return floral;
  const community=hudHudCommunityCaptionMatches(title,subject);
  if(community!==null)return community;
  const caption=normalize(title||"");

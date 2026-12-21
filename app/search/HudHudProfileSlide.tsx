@@ -1,9 +1,11 @@
 "use client";
 import Link from "next/link";
 import {useEffect,useState} from "react";
+import {restoreHomeProfileScroll,wantsHomeProfile} from "../lib/home-profile-navigation";
 import {createClient} from "../../utils/supabase/client";
 import ProfileNextPrayer from "../components/ProfileNextPrayer";
 import HudHudProfileWorld from "./HudHudProfileWorld";
+import HudHudProfileDiscovery from "./HudHudProfileDiscovery";
 import {profileSettingsTiles,type ProfileSettingsPanel} from "../components/profile-settings-tiles";
 import "./hudhud-profile-slide.css";
 
@@ -13,16 +15,17 @@ type Props={
  memberId:string;name:string;username:string|null;hideId?:boolean|null;
  avatarUrl:string;coverUrl:string;bio:string|null;
  xp:number|null;city?:string|null;state?:string|null;country?:string|null;night:boolean;
- onClose:()=>void;
+ onClose:()=>void;onOpenGame:()=>void;
 };
 function openSettings(section:ProfileSettingsPanel){
  window.dispatchEvent(new CustomEvent("1muslim:open-settings",{detail:{section,returnToHomeProfile:true}}));
 }
 export default function HudHudProfileSlide({
- memberId,name,username,hideId,avatarUrl,coverUrl,bio,xp,city,state,country,night,onClose
+ memberId,name,username,hideId,avatarUrl,coverUrl,bio,xp,city,state,country,night,onClose,onOpenGame
 }:Props){
  const [counts,setCounts]=useState<Counts>(emptyCounts);
  const [pending,setPending]=useState(true);
+ useEffect(()=>{if(wantsHomeProfile())return restoreHomeProfileScroll(memberId)},[memberId]);
  useEffect(()=>{
   let active=true,revision=0;
   const db=createClient();
@@ -34,16 +37,19 @@ export default function HudHudProfileSlide({
     db.from("profile_follows").select("following_id",{count:"exact",head:true}).eq("follower_id",memberId),
     db.from("posts").select("id",{count:"exact",head:true}).eq("user_id",memberId),
     db.from("post_media").select("*",{count:"exact",head:true}).eq("user_id",memberId).like("mime_type","video/%"),
-    db.from("newsletter_articles").select("*",{count:"exact",head:true}).eq("author_id",memberId)
-   ]).then(([a,b,c,d,e])=>{
+    db.from("newsletter_articles").select("*",{count:"exact",head:true}).eq("author_id",memberId),
+    db.from("ummah_feed_posts").select("id",{count:"exact",head:true}).eq("author_id",memberId).eq("post_type","pulse")
+   ]).then(([a,b,c,d,e,pulse])=>{
     if(!active||ticket!==revision)return;
     const count=(result:{error:unknown;count:number|null})=>result.error?null:result.count??0;
-    setCounts({followers:count(a),following:count(b),posts:count(c),videos:count(d),articles:count(e)});
+    setCounts({followers:count(a),following:count(b),posts:c.error||pulse.error?null:(c.count??0)+(pulse.count??0),videos:count(d),articles:count(e)});
    }).catch(()=>{}).finally(()=>{if(active&&ticket===revision)setPending(false)});
   };
   void load();
   window.addEventListener("1muslim:follow-changed",load);
-  return()=>{active=false;revision++;window.removeEventListener("1muslim:follow-changed",load)};
+  const deleted=(event:Event)=>{if((event as CustomEvent<{owner:string}>).detail?.owner!==memberId)return;setCounts(old=>({...old,posts:old.posts===null?null:Math.max(0,old.posts-1)}));load()};
+  window.addEventListener("1muslim:home-profile-post-deleted",deleted);
+  return()=>{active=false;revision++;window.removeEventListener("1muslim:follow-changed",load);window.removeEventListener("1muslim:home-profile-post-deleted",deleted)};
  },[memberId]);
  const number=(value:number|null)=>pending?"…":value===null?"—":new Intl.NumberFormat().format(value);
  const location=[city,state,country].filter(Boolean).join(", ");
@@ -82,7 +88,7 @@ export default function HudHudProfileSlide({
   </article>
   <section className="hhProfilePane hhProfileSettings" aria-label="Your Pulse, Your World and profile settings">
    <div className="hhProfileWorldScroll">
-    <HudHudProfileWorld key={memberId} memberId={memberId} onOpenAnalytics={()=>openSettings("analytics")}/>
+    <HudHudProfileWorld key={memberId} memberId={memberId} onOpenAnalytics={()=>openSettings("analytics")} onOpenGame={onOpenGame}/>
     <details className="hhProfileSettingsDisclosure">
      <summary>Profile settings <span aria-hidden="true">›</span></summary>
      <div className="hhProfileSettingsHead"><h2>Profile settings</h2><Link href="/profile">Full profile ↗</Link></div>
@@ -94,6 +100,7 @@ export default function HudHudProfileSlide({
     </button>)}
      </div>
     </details>
+    <HudHudProfileDiscovery key={memberId} memberId={memberId}/>
    </div>
   </section>
  </section>;

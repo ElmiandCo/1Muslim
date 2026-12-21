@@ -13,9 +13,9 @@ test("Home camera in Chrome • portrait and landscape, taps, pinch, voice and r
  {skip:!chrome?"Chrome unavailable on this host":false},()=>{
  const dir=mkdtempSync(join(tmpdir(),"hudhud-panes-"));
  try{
-  const js=["lib/hudhud-pane-command.ts","search/hudhud-pane-camera.ts"].map(path=>
+  const js=["lib/hudhud-pane-command.ts","search/hudhud-page-motion.ts","search/hudhud-pane-camera.ts"].map(path=>
    stripTypeScriptTypes(read(path)).replace(/^import .*$/gm,"").replaceAll("export ","")).join("\n");
-  const css=read("components/hudhud-voice-ribbon.css")+read("search/hudhud-messenger-home.css")+read("components/hudhud-nanotech-orb.css")+"\n"+["search-hudhud-cards","search-fixed-home-media","hudhud-transparent-command-captions","search-hudhud-stable-presentation","search-hudhud-quran-layout","hudhud-dual-home"].map(file=>read("search/"+file+".css")).join("\n");
+  const css=read("components/hudhud-voice-ribbon.css")+read("search/hudhud-messenger-home.css")+read("components/hudhud-nanotech-orb.css")+"\n"+["search-hudhud-cards","search-fixed-home-media","hudhud-transparent-command-captions","search-hudhud-stable-presentation","search-hudhud-quran-layout","search-hudhud-speech-shelf","hudhud-dual-home"].map(file=>read("search/"+file+".css")).join("\n");
   const file=join(dir,"test.html");
   writeFileSync(file,`<!doctype html><meta charset="utf-8"><style>${css}</style>
    <main class="smhPage smhEditorialFit"><div class="hhPanes" data-prices="opening">
@@ -49,6 +49,37 @@ test("Home camera in Chrome • portrait and landscape, taps, pinch, voice and r
     check(second[size]>initialSecond,"expanded chat geometry");
     camera.chatToggle();check(!root.dataset.chatFull&&root.dataset.focusPane==="bottom"&&shelfMode==="half","exit full chat");
     tap(first);tap(first);check(!root.dataset.focusPane,"restore both panes");
+    // Exercise the new mounted chat geometry, not just the legacy fixture.
+    second.insertAdjacentHTML("beforeend",'<section class="shcSpeechShelf" data-mode="full"><div class="shcChatViewControls"><button>↓</button><button>×</button></div></section>');
+    camera.expandMedia("bottom");camera.chatToggle();
+    check(root.dataset.chatFull==="true"&&shelfMode==="full","expanded conversation opens");
+    check(first[size]>0&&second[size]>0&&getComputedStyle(first).visibility==="visible","upper visual remains visible");
+    check(Math.abs(second[pos]-first[pos]-first[size]-6)<=1,"expanded chat preserves visual gutter");
+    root.dispatchEvent(new CustomEvent("hudhud:restore-chat-split",{detail:"full"}));
+    check(!root.dataset.chatFull&&!root.dataset.focusPane&&!root.dataset.userSplit&&shelfMode==="full","arrow restores equal split without hiding conversation");
+    camera.expandMedia("bottom");camera.chatToggle();
+    root.dispatchEvent(new CustomEvent("hudhud:restore-chat-split",{detail:"half"}));
+    check(!root.dataset.chatFull&&!root.dataset.focusPane&&!root.dataset.userSplit&&shelfMode==="half","close leaves readable conversation in normal split");
+    const shelf=second.querySelector(".shcSpeechShelf");
+    root.dispatchEvent(new Event("hudhud:toggle-conversation-pane"));
+    check(root.dataset.expandedPane==="bottom"&&!root.dataset.chatFull&&shelfMode==="full"&&half(first[size],initialFirst),"one arrow uses double-tap split");
+    root.dispatchEvent(new Event("hudhud:toggle-conversation-pane"));
+    check(!root.dataset.userSplit&&shelfMode==="full"&&Math.abs(first[size]-initialFirst)<=2,"second arrow restores equal split, keeps chat");
+    root.dispatchEvent(new CustomEvent("hudhud:restore-chat-split",{detail:"hidden"}));
+    check(!root.dataset.userSplit&&shelfMode==="hidden","close returns to presentation");
+    shelf.innerHTML='<div class="shcSpeechShelfGrip"><span class="shcSpeechShelfGripLine"></span></div><div class="shcSpeechHistory" hidden inert>Earlier message</div><div class="shcMessengerComposer" hidden inert>Unsent message</div>';
+    second.dataset.messengerDock="true";shelf.dataset.mode="hidden";
+    for(const child of shelf.querySelectorAll(".shcSpeechHistory,.shcMessengerComposer"))check(child.hidden&&child.inert&&getComputedStyle(child).display==="none","closed history/draft cannot show or receive focus");
+    check(getComputedStyle(shelf.querySelector(".shcSpeechShelfGrip")).display!=="none","closed grip remains reachable");
+    const grip=shelf.querySelector(".shcSpeechShelfGrip");
+    check(grip.getBoundingClientRect().height>=44&&shelf.getBoundingClientRect().height>=44,"closed grip has full reachable touch height");
+    shelf.dataset.explanationGrip="true";
+    camera.setExplanationExpanded(true);
+    check(root.dataset.expandedPane==="bottom"&&half(first[size],initialFirst)&&shelf.dataset.mode==="hidden","explanation expands without opening chat");
+    camera.setExplanationExpanded(false);
+    check(!root.dataset.userSplit&&Math.abs(first[size]-initialFirst)<=2&&shelf.dataset.mode==="hidden","explanation restores without losing draft");
+
+    delete second.dataset.messengerDock;shelf.remove();
     function pinch(type,d,el=first){
      const e=new Event(type,{bubbles:true,cancelable:true});Object.defineProperty(e,"touches",{value:d?[{target:el,clientX:20,clientY:50},{target:el,clientX:20+d,clientY:50}]:[]});el.dispatchEvent(e);
     }

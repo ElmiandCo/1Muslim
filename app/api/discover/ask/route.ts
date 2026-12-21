@@ -16,7 +16,7 @@ import {searchTerm} from "../../../lib/hudhud-visual-training";
 import {rankHudHudImageResults} from "../../../../lib/server/hudhud-image-rank";
 import {hudHudCellScienceQuery} from "../../../lib/hudhud-cell-science-media";
 import { claimSearchQuota,type ImageQuotaCapture } from "../../../../lib/server/search-api-quota";
-import {IMAGE_QUOTA_CODE,imageQuotaMessage} from "../../../lib/hudhud-image-quota-notice";
+import {IMAGE_QUOTA_CODE,imageQuotaMessage,type ImageQuotaNotice} from "../../../lib/hudhud-image-quota-notice";
 import {loadHudHudMemberSnapshot,hudHudPersonalPrompt,isHudHudIdentityQuestion,hudHudIdentityAnswer,parseHudHudRememberRequest,cleanHudHudPersonalText} from "../../../lib/hudhud-member-context";
 import {randomUUID as newNoteId} from "node:crypto";
 import {loadHudHudGlobalGuidance} from "../../../../lib/server/hudhud-global-guidance";
@@ -25,13 +25,12 @@ import {HUDHUD_COMPASS_CAPABILITY,hudHudCompassFeatureReply} from "../../../lib/
 import {getHudHudAccountAuthority} from "../../../../lib/server/hudhud-director-auth";
 import {hudHudPresentationTone,hudHudQuestionXpTier,hudHudRevisionIntent} from "../../../lib/hudhud-interaction-intelligence";
 import {cleanHudHudPresentationText} from "../../../lib/hudhud-media-copy";
-import {HUDHUD_FREE_LIMIT_CODE,HUDHUD_UNLOCKED_MESSAGE,HUDHUD_UNLOCKED_URL} from "../../../lib/hudhud-limit-upgrade.mjs";
+import {HUDHUD_FREE_LIMIT_CODE} from "../../../lib/hudhud-limit-upgrade.mjs";
+import {HUDHUD_ACCESS_LIMITS,hudHudAccessTier,hudHudQuota,hudHudLimitOffer} from "../../../lib/hudhud-access-ladder.mjs";
 import { HUDHUD_LAB_CANDIDATE_PROMPT, hudHudModelAttempts, resolveHudHudLabOfferedAction } from "../../../lib/hudhud-intelligence-lab.mjs";
 
 export const runtime = "nodejs";
 const COOKIE = "1muslim_discover_hudhud";
-const FREE_TURNS = 100;
-const PROMO = HUDHUD_UNLOCKED_MESSAGE;
 const headers = { "Cache-Control": "private, no-store" };
 
 function guestKey(req: NextRequest) {
@@ -65,12 +64,27 @@ function asResponse(body: unknown, code: number, token?: string) {
 }
 async function account(req: NextRequest) {
   const db = await createClient();
-  const { data: { user } } = await db.auth.getUser();
-  const unlocked = Boolean(user && (await db.rpc("has_1muslim_unlocked")).data === true);
+  const { data: { user: rawUser } } = await db.auth.getUser();
+  const user=rawUser?.is_anonymous===true?null:rawUser;
+  let unlocked=false,securityAccess=false;
+  if(user){
+    const [paid,lifetime]=await Promise.all([
+      db.rpc("has_1muslim_unlocked"),
+      db.from("membership_access").select("security_access").eq("user_id",user.id).maybeSingle()
+    ]);
+    if(paid.error||lifetime.error)throw Error("Unable to verify HudHud entitlements");
+    unlocked=paid.data===true;
+    securityAccess=lifetime.data?.security_access===true;
+  }
   // Exempt the bound owner from free turns only. Never issue an entitlement.
   const premium = unlocked || Boolean(user && await visualOwner(user));
   const guest = user ? null : guestKey(req);
-  return { db, premium, unlocked, usageKey: user ? "user:" + user.id : guest!.key, cookie: guest?.token, signedIn: Boolean(user), userId: user?.id||null };
+  const accessTier=hudHudAccessTier(Boolean(user),securityAccess,premium);
+  const allowance=HUDHUD_ACCESS_LIMITS[accessTier];
+  return { db, premium, unlocked, accessTier, allowance, securityAccess, usageKey: user ? "user:" + user.id : guest!.key, cookie: guest?.token, signedIn: Boolean(user), userId: user?.id||null };
+}
+function quotaResponse(auth:Awaited<ReturnType<typeof account>>,used:number){
+  return {...hudHudQuota(auth.accessTier,used),unlocked:auth.unlocked,signedIn:auth.signedIn,securityAccess:auth.securityAccess};
 }
 export async function GET(req: NextRequest) {
   if(GUEST_MAINTENANCE)return guestMaintenanceStatus(req);
@@ -78,7 +92,7 @@ export async function GET(req: NextRequest) {
     const auth = await account(req);
     const { data, error } = await adminDb().from("discover_hudhud_usage").select("turns_used").eq("usage_key",auth.usageKey).maybeSingle();
     if (error) throw error;
-    return asResponse({ remaining: auth.premium?null:Math.max(0, FREE_TURNS-(data?.turns_used || 0)), unlocked:auth.unlocked, signedIn: auth.signedIn }, 200, auth.cookie);
+    return asResponse(quotaResponse(auth,data?.turns_used??0),200,auth.cookie);
   } catch {
     return asResponse({ error: "HudHud is unavailable. Try again shortly." }, 503);
   }
@@ -86,6 +100,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   if(GUEST_MAINTENANCE)return guestMaintenanceAsk(req);
   let usageKey = "", reserved = false;
+  let imageQuotaFailure:ImageQuotaNotice|null=null;
   let dbAdmin: ReturnType<typeof adminDb> | null = null;
   let guestToken: string | undefined;
   const requestId = randomUUID().slice(0,12);
@@ -114,7 +129,7 @@ export async function POST(req: NextRequest) {
     const isoDay=new Date().toISOString().slice(0,10);
     // The old shared limit of 100 requests/day was exhausted by lunchtime,
     // silently denying every member's next explanation even when THEIR own
-    // 100-response allowance had room. Keep per-member 100-turn enforcement
+    // personal response allowance had room. Keep server-owned tier enforcement
     // and an independent, adjustable global safety fuse instead.
     // The historic HUDHUD_DAILY_AI_LIMIT=100 is intentionally NOT reused:
     // it confused a site-wide request budget with per-member entitlements.
@@ -128,12 +143,17 @@ export async function POST(req: NextRequest) {
     // An active Unlocked/Pro member does not spend the free-turn quota.
     // Global availability, abuse protections, and safety gates still apply.
     if (!auth.premium) {
-      const { data, error } = await dbAdmin.rpc("reserve_hudhud_v2_turn", { p_key: usageKey });
+      if(auth.allowance===null)throw Error("Invalid capped entitlement");
+      const { data, error } = await dbAdmin.rpc("reserve_hudhud_tier_turn", { p_key: usageKey,p_limit:auth.allowance });
       if (error) throw error;
-      if (!data) return asResponse({
-        code: HUDHUD_FREE_LIMIT_CODE,limitReached: true,remaining: 0,
-        upgradeUrl: HUDHUD_UNLOCKED_URL,error: PROMO
-      },429,guestToken);
+      if (data===null) {
+        const offer=hudHudLimitOffer(auth.accessTier);
+        return asResponse({
+          code: HUDHUD_FREE_LIMIT_CODE,...quotaResponse(auth,auth.allowance),
+          upgradeUrl:offer?.href,error:offer?.message||"Your HudHud allowance is complete."
+        },429,guestToken);
+      }
+      if(!Number.isSafeInteger(data)||data<1||data>auth.allowance)throw Error("Invalid usage reservation");
       reserved = true;
     }
     // An exact verse is delivered from independently verified text, not AI-made
@@ -145,8 +165,8 @@ export async function POST(req: NextRequest) {
     const memberContext=await loadHudHudMemberSnapshot(auth.db,auth.userId);
     const personalReply=async(reply:string)=>{const {data:usage}=await dbAdmin!.from("discover_hudhud_usage")
      .select("turns_used").eq("usage_key",usageKey).maybeSingle();
-     const remaining=auth.premium?null:Math.max(0,FREE_TURNS-(usage?.turns_used||FREE_TURNS));
-     return asResponse({reply,presentation:{kind:"text"},matches:[],remaining,limitReached:remaining===0,unlocked:auth.unlocked},200,guestToken);
+     const quota=quotaResponse(auth,usage?.turns_used??auth.allowance??0);
+     return asResponse({reply,presentation:{kind:"text"},matches:[],...quota},200,guestToken);
     };
     const rememberText=parseHudHudRememberRequest(message);
     if(rememberText!==null){
@@ -178,9 +198,9 @@ export async function POST(req: NextRequest) {
     if(presentation.kind==="verse"){
       const verse=await loadVerifiedHudHudVerse(presentation.verseKey);
       const {data:usage}=await dbAdmin.from("discover_hudhud_usage").select("turns_used").eq("usage_key",usageKey).maybeSingle();
-      const remaining=auth.premium?null:Math.max(0,FREE_TURNS-(usage?.turns_used||FREE_TURNS));
+      const quota=quotaResponse(auth,usage?.turns_used??auth.allowance??0);
       const reply="In the Qur'an, Allah says, in an English translation: "+verse.english+" Surah "+verse.key.replace(":",", verse ")+". The Arabic text is on screen.";
-      return asResponse({reply,verses:[verse],presentation,matches:[],remaining,limitReached:remaining===0,unlocked:auth.unlocked},200,guestToken);
+      return asResponse({reply,verses:[verse],presentation,matches:[],...quota},200,guestToken);
     }
     if(presentation.kind==="image"){
       const scienceQuery=hudHudCellScienceQuery(presentation.query)||
@@ -194,7 +214,7 @@ export async function POST(req: NextRequest) {
         const imageQuota=await claimSearchQuota(req,"images",imageCapture);
         if(imageQuota!=="allowed"){
          const notice=await imageCapture.pending;
-         if(notice)return asResponse({code:IMAGE_QUOTA_CODE,error:imageQuotaMessage(notice,"UTC"),imageQuota:notice},429,guestToken);
+         if(notice){imageQuotaFailure=notice;throw Error("Image search quota reached");}
          throw new Error("Image search quota unavailable");
         }
         if (labProfile) labExternalToolCalls += 1;
@@ -215,16 +235,16 @@ export async function POST(req: NextRequest) {
       }).sort((a,b)=>reviewed.results.indexOf(a)-reviewed.results.indexOf(b)).slice(0,15)
         .map(item=>item.imageUrl===reviewed.preferredUrl?{...item,preferredVisual:true}:item);
       if(!images.length){
-       if(imageQuotaNotice)return asResponse({code:IMAGE_QUOTA_CODE,error:imageQuotaMessage(imageQuotaNotice,"UTC"),imageQuota:imageQuotaNotice},429,guestToken);
+       if(imageQuotaNotice){imageQuotaFailure=imageQuotaNotice;throw Error("Image search quota reached");}
        throw new Error("No verified image results");
       }
       const {data:usage}=await dbAdmin.from("discover_hudhud_usage").select("turns_used").eq("usage_key",usageKey).maybeSingle();
-      const remaining=auth.premium?null:Math.max(0,FREE_TURNS-(usage?.turns_used||FREE_TURNS));
+      const quota=quotaResponse(auth,usage?.turns_used??auth.allowance??0);
       return asResponse({
         reply:scienceQuery?.startsWith("protocell")?
           "These are scientific illustrations and models, not photographs of the first living cell.":
           "Let's explore "+presentation.query+".",
-        presentation,images,matches:[],remaining,limitReached:remaining===0,unlocked:auth.unlocked,visualRevision:reviewed.visualRevision,
+        presentation,images,matches:[],...quota,visualRevision:reviewed.visualRevision,
         ...(imageQuotaNotice?{imageQuota:imageQuotaNotice}:{}),
         ...(labProfile ? { labUsage: { attempts: labAttempts, incomplete: labUsageIncomplete, externalToolCalls: labExternalToolCalls } } : {}),
       },200,guestToken);
@@ -381,9 +401,9 @@ export async function POST(req: NextRequest) {
       }catch{ /* If the migration is unavailable, no XP is claimed. */ }
     }
     const {data:current}=await dbAdmin.from("discover_hudhud_usage").select("turns_used").eq("usage_key",usageKey).maybeSingle();
-    const remaining=auth.premium?null:Math.max(0,FREE_TURNS-(current?.turns_used||FREE_TURNS));
+    const quota=quotaResponse(auth,current?.turns_used??auth.allowance??0);
     return asResponse({reply:answer,presentation,matches:presentation.kind==="results"?matches.slice(0,6):[],
-      remaining,limitReached:remaining===0,unlocked:auth.unlocked,modelUsed,
+      ...quota,modelUsed,
       tone:hudHudPresentationTone(message),
       revision:hudHudRevisionIntent(message)&&history.some(h=>h.role==="assistant"),
       ...(xpAward?{xpAward}:{}),
@@ -403,6 +423,9 @@ export async function POST(req: NextRequest) {
         restored=true;
       }catch{console.error("[HudHud] Turn refund failed",{requestId})}
     }
+    // An image-only budget denial must not consume a personal response.
+    // Report the typed image quota only when the turn was not used or was restored.
+    if(imageQuotaFailure&&restored)return asResponse({code:IMAGE_QUOTA_CODE,error:imageQuotaMessage(imageQuotaFailure,"UTC"),imageQuota:imageQuotaFailure},429,guestToken);
     const error=restored
       ?"HudHud couldn't complete that answer. Please try again. No turn was used."
       :"HudHud couldn't complete that answer. Please retry; your turn restoration could not be confirmed.";

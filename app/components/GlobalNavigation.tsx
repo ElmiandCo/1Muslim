@@ -16,6 +16,13 @@ const entries:{id:GlobalNavDestination;label:string;href?:string}[]=[
 {id:"signout",label:"Sign Out"}];
 type Entry=typeof entries[number];
 export default function GlobalNavigation(){
+ const pathname=usePathname();
+ // Payment pages own their navigation and must not mount global dock effects.
+ if(pathname==="/membership"||pathname?.startsWith("/membership/"))return null;
+ if(pathname==="/shop"||pathname?.startsWith("/shop/"))return null;
+ return <GlobalNavigationActive/>;
+}
+function GlobalNavigationActive(){
  const pathname=usePathname(),router=useRouter();
  const railRef=useRef<HTMLElement|null>(null);
  const settleTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
@@ -168,6 +175,7 @@ export default function GlobalNavigation(){
  useEffect(()=>()=>{if(railFrame.current)cancelAnimationFrame(railFrame.current)},[]);
  // DeepWatch and every Qur’an experience are immersive screens with their own controls.
  // Keep the global bottom dock off both destinations (including reader/studio aliases).
+ if(/^\/(?:messages|notifications)(?:\/|$)/.test(pathname||""))return null;
  if(pathname?.startsWith("/deepwatch")||pathname?.startsWith("/quran")||pathname?.startsWith("/elm-tent/quran"))return null;
  // Stories owns its studio navigation, including its subroutes.
  if(pathname==="/stories"||pathname?.startsWith("/stories/"))return null;

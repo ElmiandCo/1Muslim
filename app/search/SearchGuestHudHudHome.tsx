@@ -41,6 +41,7 @@ import {imageQueryFromHudHud} from "../lib/hudhud-presentation";
 import {captureHomeReference,hudHudAnswerVisibleScene,waitForHomePhoto} from "../lib/hudhud-live-screen-context";
 import {isHudHudFreeLimitError} from "../lib/hudhud-limit-upgrade.mjs";
 import {publishHudHudUsage,isHudHudUsageIntent} from "../lib/hudhud-usage-rewards.mjs";
+import {useHudHudQuotaRefresh} from "../lib/use-hudhud-quota-refresh";
 import {isHudHudGameLaunchRequest,launchHudHudGame} from "../lib/hudhud-game-intent";
 import {hudHudDirectionScene} from "../lib/hudhud-direction-intent.mjs";
 import {hudHudOfferedFollowup,hudHudResolveOfferedFollowup} from "../lib/hudhud-offered-followup.mjs";
@@ -102,6 +103,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
  const [paused,setPaused]=useState(false);
  const [error,setError]=useState("");
  const [freeLimitReached,setFreeLimitReached]=useState(false);
+ const accessQuota=useHudHudQuotaRefresh("guest-home",setFreeLimitReached);
  const shopSubject=(!isPersonalChat&&!freeLimitReached&&hudHudShoppingIntent(activeQuestion))||"";
  const [visualConfirmation,setVisualConfirmation]=useState("");
  const [visualConfirmationChar,setVisualConfirmationChar]=useState(-1);
@@ -388,7 +390,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
  useEffect(()=>{
   if(!welcomeActive)return;
   const interrupt=(event:Event)=>{
-   if(event.target instanceof Element&&event.target.closest(".hhWelcomeDemo button,.hhEntryOverlay"))return;
+   if(event.target instanceof Element&&event.target.closest(".hhWelcomeDemo button,.hhEntryOverlay,.hhArrivalBrands button,.hhArrivalBrands a"))return;
    welcomeInterrupted.current=true;stop();
   };
   document.addEventListener("pointerdown",interrupt,true);
@@ -621,7 +623,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   return signal.aborted?"interrupted":played?"played":"blocked";
  };
  return <section className="dsGuestHudHome" aria-label="HudHud home presentation">
-  <SearchHudHudCardStack line={line} freeLimitReached={freeLimitReached} privateConversation={isPersonalChat} question={!isPersonalChat&&(line||thinking||error)?visualQuestion:""} storyboard={storyboard} completedPresentation={completedPresentation}
+  <SearchHudHudCardStack line={line} freeLimitReached={freeLimitReached} privateConversation={isPersonalChat} question={!isPersonalChat&&(line||thinking||error)?visualQuestion:""} accessTier={accessQuota?.accessTier} storyboard={storyboard} completedPresentation={completedPresentation}
     speechHistory={conversation.review} shopSubject={shopSubject} onShopNarrate={narrateShop} onShopInteraction={inPlace.cancel} readerSession={"guest-"+requestId+"-"+(activeVoice?.id??0)}
     readerVoice={()=>readerPlayer.current??=createHudHudAiVoicePlayer()}
     settledVoice={!isPersonalChat&&activeVoice&&activeQuestion?canonicalPhoto||(intent.photoReference||activeVoice.kind!=="search"?"":activeVoice.text):""}

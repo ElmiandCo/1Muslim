@@ -1,6 +1,9 @@
 "use client";
+import NewsLogo from "../../../components/NewsLogo";
 
 import Link from "next/link";
+import LaunchArticle from "./LaunchArticle";
+import {launchStory} from "../editorial";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createClient } from "../../../../utils/supabase/client";
@@ -22,6 +25,11 @@ type Article = {
 };
 
 export default function QiblaArticlePage() {
+  const params=useParams();
+  return params.id===launchStory.id?<LaunchArticle/>:<ExistingArticle key={String(params.id)} />;
+}
+
+function ExistingArticle() {
   const params = useParams();
   const articleId = typeof params.id === "string" ? params.id : "";
   const [article, setArticle] = useState<Article | null>(null);
@@ -81,15 +89,15 @@ export default function QiblaArticlePage() {
   const videoId = (url:string) => {try {const u=new URL(url);const parts=u.pathname.split("/");const id=u.hostname==="youtu.be"?parts[1]:["youtube.com","www.youtube.com","m.youtube.com","youtube-nocookie.com","www.youtube-nocookie.com"].includes(u.hostname)?u.searchParams.get("v")||(["shorts","embed"].includes(parts[1])?parts[2]:null):null;return id&&id.length===11&&Array.from(id).every(c=>"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-".includes(c))?id:null}catch{return null}};
   return <main className={`${styles.root} ${article?.kind==="newsletter"?styles.newsletter:styles.magazine}`}>
     <div className={styles.shell}>
-      <nav className={styles.nav} aria-label="Article navigation"><Link href="/qibla/newsroom">← QIBLA</Link><strong className={styles.qiblaBrand}>1MUSLIM <span>QIBLA</span></strong><Link href="/qibla/newsroom">MORE STORIES ↗</Link></nav>
+      <nav className={styles.nav} aria-label="Article navigation"><Link href="/qibla/newsroom">← 1NEWS</Link><Link href="/qibla/newsroom" className={styles.qiblaBrand} aria-label="1News home"><NewsLogo size={120}/></Link><Link href="/qibla/newsroom">MORE STORIES ↗</Link></nav>
       {superAdmin&&article&&<Link className={styles.editShortcut} href={"/qibla/command?editPage="+encodeURIComponent(article.id)} aria-label="Edit this live publication">✎ Edit live</Link>}
       {loading?<p className={styles.message}>Loading article…</p>:error?<p className={styles.message}>{error}</p>:article?<article className={styles.article}>
-        <header className={styles.header}><div className={styles.masthead}>1MUSLIM QIBLA <span>·</span> {article.kind==="newsletter"?"THE NEWSLETTER":"THE MAGAZINE"}</div><p className={styles.kicker}>{article.kind==="newsletter"?"NEWS DESK · FEATURE REPORT":"FEATURE STORY · CULTURE & COMMUNITY"}</p><h1>{article.title}</h1>{article.subtitle&&<p className={styles.subtitle}>{clean(article.subtitle)}</p>}<div className={styles.byline}><span className={styles.editorAvatar} aria-hidden="true">Q</span><span>1Qibla Editorial</span><time dateTime={article.created_at}>{new Date(article.created_at).toLocaleDateString(undefined,{year:"numeric",month:"long",day:"numeric"})}</time></div></header>
+        <header className={styles.header}><div className={styles.masthead}>1NEWS <span>·</span> {article.kind==="newsletter"?"THE NEWSLETTER":"THE MAGAZINE"}</div><p className={styles.kicker}>{article.kind==="newsletter"?"NEWS DESK · FEATURE REPORT":"FEATURE STORY · CULTURE & COMMUNITY"}</p><h1>{article.title}</h1>{article.subtitle&&<p className={styles.subtitle}>{clean(article.subtitle)}</p>}<div className={styles.byline}><span className={styles.editorAvatar} aria-hidden="true"><NewsLogo size={36} square decorative/></span><span>1News Editorial</span><time dateTime={article.created_at}>{new Date(article.created_at).toLocaleDateString(undefined,{year:"numeric",month:"long",day:"numeric"})}</time></div></header>
         {leadImage&&<figure className={styles.heroFigure}><img src={leadImage} alt={media.find(m=>m.url===leadImage)?.caption||article.title} loading="eager"/>{media.find(m=>m.url===leadImage)?.caption&&<figcaption>{media.find(m=>m.url===leadImage)?.caption}</figcaption>}</figure>}
         {!leadImage&&article.template_type==="video"&&article.hero_media_path&&<div className={styles.heroVideo}><OneMuslimVideo videoKey={"qibla:"+article.id+":hero"} src={article.hero_media_path} youtubeId={videoId(article.hero_media_path)} title={article.title}/></div>}
         <div className={`${styles.story} ${parsed?.design.columns==="double"?styles.doubleColumns:parsed?.design.columns==="mixed"?styles.mixedColumns:""}`}>{blocks.map((block,i)=>{const sectionMedia=blocks.length>1&&i>0?otherMedia.filter((_,mediaIndex)=>Math.floor(mediaIndex*(blocks.length-1)/otherMedia.length)===i-1):[];return <section key={i} className={styles.storySection}>{sectionMedia.map((m,mediaIndex)=><figure key={mediaIndex} className={styles.inlineMedia}>{m.type==="video"?<OneMuslimVideo videoKey={"qibla:"+article.id+":media:"+i+":"+mediaIndex} src={m.url} youtubeId={videoId(m.url)} title={m.caption||article.title}/>:<img src={m.url} alt={m.caption||"Story photograph"} loading="lazy"/>}{m.caption&&<figcaption>{m.caption}</figcaption>}</figure>)}{isHeading(block)?<h2>{block}</h2>:<p className={i===0?styles.lead:""}>{block}</p>}</section>})}{!blocks.length&&<p>Story content is being prepared.</p>}{otherMedia.length>0&&blocks.length<=1&&<div className={styles.gallery}>{otherMedia.map((m,i)=><figure key={i}>{m.type==="video"?<OneMuslimVideo videoKey={"qibla:"+article.id+":extra:"+i} src={m.url} youtubeId={videoId(m.url)} title={m.caption||article.title}/>:<img src={m.url} alt={m.caption||"Story photograph"} loading="lazy"/>}{m.caption&&<figcaption>{m.caption}</figcaption>}</figure>)}</div>}</div>
         {article.kind!=="newsletter"&&<div style={{maxWidth:720,width:"100%",margin:"28px auto 18px",padding:"0 12px",boxSizing:"border-box"}}><UnifiedPostMedia postId={article.id} contentKind="magazine"/></div>}
-        <footer className={styles.footer}><Link href="/qibla/newsroom">← Explore more Qibla stories</Link></footer>
+        <footer className={styles.footer}><Link href="/qibla/newsroom">← Explore more 1News stories</Link></footer>
       </article>:null}
     </div>
   </main>;

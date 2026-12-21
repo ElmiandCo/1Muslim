@@ -7,6 +7,7 @@ import {historicalTopic,historicalImageEvidence} from "../lib/hudhud-home-media"
 import {hudHudFootwearTopics,hudHudHeelSubject} from "../lib/hudhud-footwear-visuals";
 import {visualLock,visualEvidence} from "../lib/hudhud-open-visual-intent";
 import {planHudHudMedia} from "../lib/hudhud-media-director";
+import {hudHudWeddingFlowerTopics,hudHudWeddingFlowerCaption} from "../lib/hudhud-presentation-topic";
 import {hudHudResolvedScreenTitle,hudHudIdentifiedScreenStillQuery,hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches} from "../lib/hudhud-screen-media";
 import {hudHudApprovedPlaceVisual,hudHudCuratedPlacePhotos} from "../lib/hudhud-visual-places";
 import {hudHudPhotoIsRelevant,hudHudSourceMatchesSubject} from "../lib/hudhud-media-relevance";
@@ -83,7 +84,7 @@ function sourcePhotos(subject:string,signal?:AbortSignal,retryMissing=true):Prom
  if(running&&!running.controller.signal.aborted)return subscribe(running,signal);
  const controller=new AbortController();
  const timeout=window.setTimeout(()=>controller.abort(),20000);
- const fetchVerified=()=>fetch("/api/web-search/images?q="+encodeURIComponent(subject),{
+ const fetchVerified=(query=subject)=>fetch("/api/web-search/images?q="+encodeURIComponent(query),{
   cache:"no-store",signal:controller.signal
  }).then(async response=>{
   if(!response.ok){
@@ -95,7 +96,7 @@ function sourcePhotos(subject:string,signal?:AbortSignal,retryMissing=true):Prom
   if(payload.imageQuota)publishImageQuotaNotice(payload,controller.signal);
   const source=Array.isArray(payload.results)?payload.results:[];
   const valid=new Set((Array.isArray(payload.results)?rankHudHudImageResults(payload.results,subject):[]).map(item=>item.imageUrl));
-  const images=source.filter(item=>valid.has(item.imageUrl)&&matchesContext(item.title,subject))
+  const images=source.filter(item=>valid.has(item.imageUrl)&&matchesContext(item.title,subject)&&hudHudWeddingFlowerCaption(item.title,subject)!==false)
    .map(item=>item.imageUrl===payload.preferredUrl?{...item,preferredVisual:true}:item);
   // A provider error/timeout must not poison this subject for three minutes.
   if(images.length&&!controller.signal.aborted){
@@ -111,7 +112,10 @@ function sourcePhotos(subject:string,signal?:AbortSignal,retryMissing=true):Prom
   if(images.length||!retryMissing||controller.signal.aborted)return images;
   await new Promise<void>(resolve=>window.setTimeout(resolve,650));
   if(controller.signal.aborted)return [];
-  return fetchVerified();
+  // Reuse the one existing empty-result recovery slot; keep every original constraint.
+  const floral=hudHudWeddingFlowerTopics(subject);
+  const retry=floral.length?floral[0].replace(/wedding flowers$/,"wedding bouquet"):subject;
+  return fetchVerified(retry);
  }).finally(()=>{
   clearTimeout(timeout);
   if(inflight.get(key)?.controller===controller)inflight.delete(key);

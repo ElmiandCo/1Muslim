@@ -1,6 +1,7 @@
 "use client";
 import {parseParallelResearch} from "../lib/hudhud-parallel-research.mjs";
 import {createHomeConversation,homePhotoRequest} from "../lib/hudhud-home-conversation";
+import {useHudHudQuotaRefresh} from "../lib/use-hudhud-quota-refresh";
 import {hudHudShoppingIntent} from "../lib/hudhud-shopping-intent";
 import type {HudHudShopVoice} from "../lib/hudhud-shop-presentation";
 import {acousticTurn,continuousVoiceEnabled,voiceTimings,shortLocalVoiceTurn,HUDHUD_LOCAL_VOICE_FALLBACK_MS} from "../lib/hudhud-acoustic-turn";
@@ -31,6 +32,7 @@ import {hudHudExplanationPrompt,hudHudReleaseIntroForAnswer,hudHudCommitRecogniz
 import {homeReply,photoFailure} from "../lib/hudhud-home-reply";
 import {imageQueryFromHudHud} from "../lib/hudhud-presentation";
 import {useHomeEntryReady,useHomeEntryMic} from "./HomeIntroBoundary";
+import {wantsHomeProfile,clearHomeProfileMarker} from "../lib/home-profile-navigation";
 import {HOME_ENTRY_WELCOME,HOME_ENTRY_STORIES_WELCOME,listenForHomeEntryNarration,listenForHomeEntryAudio,publishHomeEntryProgress} from "./hudhud-entry";
 import {GUEST_MAINTENANCE} from "../lib/guest-maintenance";
 import {useHudHudInPlaceReply} from "./useHudHudInPlaceReply";
@@ -229,6 +231,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const [voiceError,setVoiceError]=useState("");
  const [answerFailure,setAnswerFailure]=useState("");
  const [freeLimitReached,setFreeLimitReached]=useState(false);
+ const accessQuota=useHudHudQuotaRefresh(member?.id?"member:"+member.id:"",setFreeLimitReached);
  const [homeStoryboard,setHomeStoryboard]=useState<HudHudStoryboardPlayback|null>(null);
  // Explicit completion signal: pauses, manual slide selection and voice
  // failures must never be mistaken for the final narrated word.
@@ -316,6 +319,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  // Silence starts at page mount, NOT at the end of an authentication fetch.
  const landingSilentUntil=useRef(Date.now()+4000);
  const landingVoiceInterrupted=useRef(false);
+ useEffect(()=>{if(member?.id&&wantsHomeProfile()){setProfileSlideOpen(true);landingVoiceInterrupted.current=true;setArriving(false)}},[member?.id]);
  // A browser recognition restart must not discard an unfinished long thought.
  const rawTranscript=useRef("");
  const unfinishedVoice=useRef("");
@@ -409,7 +413,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    if(!fresh)landingVoiceInterrupted.current=true;
    // The first greeting stays one-time; the docking choreography now replays
    // whenever the signed-in Home is entered again.
-   setArriving(!reduced());
+   setArriving(!wantsHomeProfile()&&!reduced());
   }).catch(()=>{});
   return()=>{live=false};
  },[]);
@@ -592,7 +596,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  };
  useEffect(()=>{
   const interruptGreeting=(event:Event)=>{
-   if(event.target instanceof Element&&event.target.closest(".hhWelcomeDemo button,.hhEntryOverlay"))return;
+   if(event.target instanceof Element&&event.target.closest(".hhWelcomeDemo button,.hhEntryOverlay,.hhArrivalBrands button,.hhArrivalBrands a"))return;
    if(!greetingGuard.current.active)return;
    landingVoiceInterrupted.current=true;
    stopAudio();
@@ -872,7 +876,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    setShopSubject("");setRequest(null);setCardReply(null);setHomeStoryboard(null);
    setCreatedImage(null);setThinking(false);setAnswerFailure("");return;
   }
-  if(profileSlideOpen)setProfileSlideOpen(false);
+  if(profileSlideOpen){setProfileSlideOpen(false);clearHomeProfileMarker()}
   if(answerCurrent(text))return;
   inPlace.cancel();
   if((nasaCommand(text)||interfaceAction(text))&&fusionPort.current?.(text)){setSearch("");setManualDraft("");setLiveTranscript("");return}
@@ -1295,7 +1299,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const onAnswerError=(error:string,question:string,access?:{freeLimitReached:boolean})=>{
   const exhausted=access?.freeLimitReached===true;
   const reason=error.trim()||"HudHud's explanation is unavailable right now.";
-  // A verified 100-turn exhaustion is a membership message; don't show
+  // A verified tier exhaustion is a membership message; don't show
   // the generic retry error or narrate a provider failure over the offer.
   setFreeLimitReached(exhausted);
   setAnswerFailure(exhausted?"":reason);
@@ -1303,7 +1307,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   if(exhausted){
    if(voiceOnRef.current){
     soundIntroGate.current=false;setAudioIntroPhase("hidden");
-    say("Your free HudHud answers are complete. Upgrade to HudHud Unlocked to keep exploring throughout the month.");
+    say(reason);
    }
    return;
   }
@@ -1989,7 +1993,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   {profileSlideOpen&&member&&<HudHudProfileSlide memberId={member.id} name={displayName} username={member.username} hideId={member.hide_1muslim_id}
      avatarUrl={avatar(member)} coverUrl={profileCover} bio={member.bio||null}
      xp={member.xp_total??null} city={member.city} state={member.state} country={member.country} night={night}
-     onClose={()=>setProfileSlideOpen(false)}/>}
+     onClose={()=>{setProfileSlideOpen(false);clearHomeProfileMarker()}} onOpenGame={()=>runQuestion("open games","hudhud")}/>}
    <section className="smhWelcome" data-search-expanded={composerHeight>40?"true":"false"}
    style={{"--smh-search-lift":homeSearchLift(composerHeight)+"px"} as CSSProperties}>
     <SearchDraggableDisplayName
@@ -2030,7 +2034,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
           e.preventDefault();if(manualDraft.trim()&&!thinking)e.currentTarget.form?.requestSubmit();
          }
         }}
-        onFocus={()=>{setProfileSlideOpen(false);setFocused(true);setComposerOpen(true)}} readOnly
+        onFocus={()=>{setProfileSlideOpen(false);setFocused(true);clearHomeProfileMarker();setComposerOpen(true)}} readOnly
         onBlur={()=>setFocused(false)} autoComplete="off" spellCheck maxLength={900}/>
        <span className="smhSearchSizeMirror" ref={userInputMeasure} aria-hidden="true">{composerOpen?" ":manualDraft||" "}</span>
        {!composerOpen&&!title&&!manualDraft&&!liveTranscript&&!thinking&&!focused&&<span aria-hidden="true" className="smhTypewriter"><span>{cursor.text.slice(0,cursor.caret)}</span><i className={cursor.visible?"":"smhCaretOff"}/><span>{cursor.text.slice(cursor.caret)}</span></span>}
@@ -2060,7 +2064,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
       {storiesNotice&&<p role="status" style={{padding:12,textAlign:"center"}}>{storiesNotice}</p>}
       {storiesSelection&&<StoriesHomeCharacterCard key={storiesSelection.character.id+":"+storiesSelection.mode} selection={storiesSelection} night={night} onClose={clearStoriesSelection} hasAnswer={Boolean(cardReply?.content&&request?.mode!=="chat")} onRead={()=>{if(cardReply?.content&&request?.mode!=="chat"){const prior=homeImageReply.current;if(prior)playHomeImageStory(prior.line,prior.index,homeStoryboard?.sceneIndex??0);else say(cardReply.content)}}}/>}
       {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>{studioMicPausedBefore.current=paused;setPaused(true);stopRecognition();stopAudio();setImageStudioPrompt(createdImage.prompt);}}/>}
-   {!createdImage&&<SearchHudHudCardStack line={cardReply} privateConversation={request?.mode==="chat"} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} quranAnalytics={quranAnalytics} quranAnalyticsUserId={member?.id??null} quranAnalyticsExpanded={quranAnalyticsExpanded} onQuranAnalyticsExpandedChange={setQuranAnalyticsExpanded} errorMessage={answerFailure} freeLimitReached={freeLimitReached} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration} storyboard={homeStoryboard} completedPresentation={completedPresentation} speaking={speaking} listening={listening||bargeInActive}
+   {!createdImage&&<SearchHudHudCardStack line={cardReply} privateConversation={request?.mode==="chat"} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} quranAnalytics={quranAnalytics} quranAnalyticsUserId={member?.id??null} quranAnalyticsExpanded={quranAnalyticsExpanded} onQuranAnalyticsExpandedChange={setQuranAnalyticsExpanded} errorMessage={answerFailure} freeLimitReached={freeLimitReached} accessTier={accessQuota?.accessTier} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration} storyboard={homeStoryboard} completedPresentation={completedPresentation} speaking={speaking} listening={listening||bargeInActive}
      onColorSelected={()=>{
       conversation.reset();setShopSubject("");stopAudio();homeImageReply.current=null;pendingAssistantOffer.current=null;
       setRequest(null);setThinking(false);setCardReply(null);setHomeStoryboard(null);

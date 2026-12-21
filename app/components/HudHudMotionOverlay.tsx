@@ -17,13 +17,18 @@ function MotionClip({motion,onStart,onComplete,maxVideoSeconds,paused=false}:{
  const started=useRef(false);
  const stallTimer=useRef<number|null>(null);
  const startupTimer=useRef<number|null>(null);
+ const startupDeadline=useRef<number|null>(null);
+ const startupRemaining=useRef(6000);
  const [phase,setPhase]=useState<"loading"|"playing"|"fading"|"finished">("loading");
  const ended=useRef(false);
  const fadeTimer=useRef<number|null>(null);
  const finishTimer=useRef<number|null>(null);
  const clearStartup=()=>{
   if(startupTimer.current!==null)window.clearTimeout(startupTimer.current);
-  startupTimer.current=null;
+  if(startupDeadline.current!==null){
+   startupRemaining.current=Math.max(0,startupDeadline.current-performance.now());
+  }
+  startupTimer.current=null;startupDeadline.current=null;
  };
  const cancelTimers=()=>{
   clearStartup();
@@ -43,7 +48,11 @@ function MotionClip({motion,onStart,onComplete,maxVideoSeconds,paused=false}:{
  // frame must yield to the existing still. Do not call onStart optimistically.
  const armStartup=()=>{
   if(started.current||ended.current||pausedNow.current||document.hidden||startupTimer.current!==null)return;
-  startupTimer.current=window.setTimeout(finish,6000);
+  // Spend one cumulative visible, unpaused startup budget per clip.
+  // Repeated pause/resume or tab changes must not restart six seconds.
+  if(startupRemaining.current<=0){finish();return;}
+  startupDeadline.current=performance.now()+startupRemaining.current;
+  startupTimer.current=window.setTimeout(finish,startupRemaining.current);
  };
  const cutoff=(node:HTMLVideoElement)=>{
   // GIPHY delivers a real finite MP4 rendition: play EXACTLY one pass.
@@ -68,14 +77,14 @@ function MotionClip({motion,onStart,onComplete,maxVideoSeconds,paused=false}:{
   const node=video.current;
   if(!node||ended.current)return;
   if(paused){node.pause();cancelTimers();}
-  else if(!document.hidden){armStartup();void node.play().catch(()=>{});}
+  else if(!document.hidden){armStartup();if(!ended.current)void node.play().catch(()=>{});}
  },[paused]);
  useEffect(()=>{
   const onVisibility=()=>{
    const node=video.current;
    if(!node||ended.current)return;
    if(document.hidden){node.pause();cancelTimers();}
-   else if(!pausedNow.current){armStartup();void node.play().catch(()=>{});}
+   else if(!pausedNow.current){armStartup();if(!ended.current)void node.play().catch(()=>{});}
   };
   document.addEventListener("visibilitychange",onVisibility);
   return()=>{document.removeEventListener("visibilitychange",onVisibility);
@@ -86,7 +95,7 @@ function MotionClip({motion,onStart,onComplete,maxVideoSeconds,paused=false}:{
   <video ref={video} src={motion.src} poster={motion.poster}
    muted playsInline autoPlay preload="metadata" disablePictureInPicture
    controls={false} aria-label={motion.title}
-   onPlaying={()=>{if(ended.current)return;if(pausedNow.current){video.current?.pause();cancelTimers();return;}if(!started.current){clearStartup();started.current=true;onStartRef.current?.();}
+   onPlaying={()=>{if(ended.current)return;if(pausedNow.current||document.hidden){video.current?.pause();cancelTimers();return;}if(!started.current){clearStartup();if(startupRemaining.current<=0){finish();return;}started.current=true;onStartRef.current?.();}
     setPhase(current=>current==="fading"?"fading":"playing");syncTimers();}}
    onLoadedMetadata={syncTimers} onDurationChange={syncTimers}
    onTimeUpdate={event=>{

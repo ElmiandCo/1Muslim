@@ -81,7 +81,7 @@ test("one welcome orb, no completed-answer overlays, and normal transport remain
  assert.ok(!stack.includes("Tap to ask another question"));
  assert.ok(stack.includes("!hasReply&&!completed&&idleDeck&&!welcomeActive"));
  assert.ok(stack.includes("<HudHudCanvasMicCue"));
- assert.ok(stack.includes("No matching picture yet"));
+ assert.ok(stack.includes('data-topic-placeholder="true"'));assert.ok(stack.includes("Retry topic image search"));assert.ok(!stack.includes("Verified image unavailable"));
  assert.ok(stack.includes("<HudHudDualMedia"));
  assert.ok(stack.includes("<HudHudPaneControls"));
  assert.ok(stack.includes('className="shcNarrationControl"'));
