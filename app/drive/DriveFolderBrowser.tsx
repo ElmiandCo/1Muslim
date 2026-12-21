@@ -1,7 +1,8 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
+import type {PointerEvent as ReactPointerEvent} from "react";
 import type {DriveCommand} from "../lib/drive-metadata-command";
-import {parseDriveSnapshot,folderEdit,folderReorder,fileReorder} from "../lib/drive-browser-model";
+import {parseDriveSnapshot,folderEdit,folderReorder,fileReorder,drivePointerDrop} from "../lib/drive-browser-model";
 import type {DriveSnapshot,DriveFolder} from "../lib/drive-browser-model";
 import styles from "./DriveFolderBrowser.module.css";
 
@@ -23,6 +24,28 @@ function OwnerBrowser(){
  const request=useRef<AbortController|null>(null);
  const inFlight=useRef(false);
  const dragging=useRef<string|null>(null);
+ const browser=useRef<HTMLElement|null>(null);
+ const pointerDrag=useRef<{pointer:number;kind:"folder"|"file";id:string;revision:string;folderId:string|null;x:number;y:number}|null>(null);
+ function cancelPointer(){pointerDrag.current=null;}
+ function startPointer(e:ReactPointerEvent<HTMLButtonElement>,kind:"folder"|"file",id:string){
+  if(e.pointerType==="mouse"||!e.isPrimary||inFlight.current||!current||pointerDrag.current)return;
+  e.stopPropagation();
+  try{e.currentTarget.setPointerCapture(e.pointerId);}catch{return;}
+  pointerDrag.current={pointer:e.pointerId,kind,id,revision:current.revision,folderId:current.folderId,x:e.clientX,y:e.clientY};
+ }
+ function endPointer(e:ReactPointerEvent<HTMLButtonElement>){
+  const drag=pointerDrag.current;if(!drag||drag.pointer!==e.pointerId)return;
+  cancelPointer();e.stopPropagation();
+  if(!current||inFlight.current||drag.revision!==current.revision||drag.folderId!==current.folderId||Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<12)return;
+  const card=document.elementFromPoint(e.clientX,e.clientY)?.closest<HTMLElement>("[data-drive-drop-kind]");
+  if(!card||!browser.current?.contains(card))return;
+  const kind=card.dataset.driveDropKind,id=card.dataset.driveDropId;
+  if((kind!=="folder"&&kind!=="file")||!id)return;
+  void mutate(drivePointerDrop(current,drag,{kind,id}));
+ }
+ function touchHandle(kind:"folder"|"file",id:string){
+  return <button type="button" className={styles.touchHandle} aria-label={kind==="folder"?"Touch drag folder; or use the move up and down buttons":"Touch drag file; or use the Move and order buttons"} disabled={busy} draggable={false} onDragStart={e=>e.preventDefault()} onPointerDown={e=>startPointer(e,kind,id)} onPointerUp={endPointer} onPointerCancel={cancelPointer} onLostPointerCapture={cancelPointer}>↕ Drag</button>;
+ }
  useEffect(()=>{
   const controller=new AbortController();setSnapshot(null);setError("");
   const params=new URLSearchParams({offset:String(offset)});if(folderId)params.set("folder",folderId);
@@ -38,12 +61,12 @@ function OwnerBrowser(){
  },[folderId,epoch,offset]);
  useEffect(()=>()=>request.current?.abort(),[]);
  const current=snapshot?.folderId===folderId?snapshot:null;
- const refresh=()=>{dragging.current=null;setMoving(null);setSnapshot(null);setOffset(0);setEpoch(v=>v+1);};
- function page(next:number){if(inFlight.current||next<0||next>1000000||next===offset)return;dragging.current=null;setMoving(null);setRename(null);setName("");setNotice("");setSnapshot(null);setOffset(next);}
- function open(next:DriveFolder[]){if(inFlight.current)return;dragging.current=null;if((next[next.length-1]?.id??null)===folderId)return;setSnapshot(null);setOffset(0);setTrail(next);setMoving(null);setRename(null);setName("");setNotice("");}
+ const refresh=()=>{cancelPointer();dragging.current=null;setMoving(null);setSnapshot(null);setOffset(0);setEpoch(v=>v+1);};
+ function page(next:number){if(inFlight.current||next<0||next>1000000||next===offset)return;cancelPointer();dragging.current=null;setMoving(null);setRename(null);setName("");setNotice("");setSnapshot(null);setOffset(next);}
+ function open(next:DriveFolder[]){if(inFlight.current)return;cancelPointer();dragging.current=null;if((next[next.length-1]?.id??null)===folderId)return;setSnapshot(null);setOffset(0);setTrail(next);setMoving(null);setRename(null);setName("");setNotice("");}
  async function mutate(command:DriveCommand|null){
   if(!command||!current||inFlight.current)return;
-  inFlight.current=true;dragging.current=null;setBusy(true);setError("");setNotice("");
+  inFlight.current=true;cancelPointer();dragging.current=null;setBusy(true);setError("");setNotice("");
   const controller=new AbortController();request.current=controller;
   try{
    const result=await fetch("/api/drive/metadata",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify(command),signal:controller.signal});
@@ -56,7 +79,7 @@ function OwnerBrowser(){
   finally{inFlight.current=false;if(!controller.signal.aborted)setBusy(false);}
  }
  const canCreate=folderId!==null||(current?.folders.length??3)<3;
- return <section className={styles.browser} aria-label="Private files">
+ return <section ref={browser} className={styles.browser} aria-label="Private files">
   <header className={styles.header}><div><h2>One Muslim Drive</h2><p>Private files · folders</p></div><button type="button" disabled={busy} onClick={refresh}>Refresh</button></header>
   <nav className={styles.crumbs} aria-label="Folder path"><button type="button" disabled={busy} onClick={()=>open([])}>Files</button>{trail.map((f,i)=><button type="button" key={f.id} disabled={busy} onClick={()=>open(trail.slice(0,i+1))}>{f.name}</button>)}</nav>
   {notice&&<p role="status">{notice}</p>}{error&&<p role="alert">{error}</p>}
@@ -70,9 +93,9 @@ function OwnerBrowser(){
    {!canCreate&&<p>Three top-level folders are allowed. Open a folder to create a nested folder.</p>}
    <h3>Folders</h3>
    {current.folders.length===0&&<p>No folders here.</p>}
-   <div className={styles.grid}>{current.folders.map((f,i)=><article key={f.id} className={styles.card} onDragOver={e=>{if(!busy&&dragging.current&&current.items.some(item=>item.id===dragging.current)){e.preventDefault();e.dataTransfer.dropEffect="move";}}} onDrop={e=>{if(!dragging.current||busy)return;e.preventDefault();const item=dragging.current;dragging.current=null;if(current.items.some(row=>row.id===item))void mutate({kind:"place",item,folder:f.id,before:null,revision:current.revision});}}>
+   <div className={styles.grid}>{current.folders.map((f,i)=><article key={f.id} data-drive-drop-kind="folder" data-drive-drop-id={f.id} className={styles.card} onDragOver={e=>{if(!busy&&dragging.current&&current.items.some(item=>item.id===dragging.current)){e.preventDefault();e.dataTransfer.dropEffect="move";}}} onDrop={e=>{if(!dragging.current||busy)return;e.preventDefault();const item=dragging.current;dragging.current=null;if(current.items.some(row=>row.id===item))void mutate({kind:"place",item,folder:f.id,before:null,revision:current.revision});}}>
     <button type="button" className={styles.folder} disabled={busy} onClick={()=>open([...trail,f])}><span aria-hidden="true">▰</span><strong>{f.name}</strong></button>
-    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>{setRename(f);setName(f.name);}}>Rename</button>
+    <div className={styles.actions}>{touchHandle("folder",f.id)}<button type="button" disabled={busy} onClick={()=>{setRename(f);setName(f.name);}}>Rename</button>
     <button type="button" aria-label={"Move "+f.name+" up"} disabled={busy||i===0} onClick={()=>void mutate(folderReorder(current,f.id,-1))}>↑</button>
     <button type="button" aria-label={"Move "+f.name+" down"} disabled={busy||i===current.folders.length-1} onClick={()=>void mutate(folderReorder(current,f.id,1))}>↓</button>
     {moving&&<button type="button" disabled={busy} onClick={()=>void mutate({kind:"place",item:moving,folder:f.id,before:null,revision:current.revision})}>Move file here</button>}</div>
@@ -82,9 +105,9 @@ function OwnerBrowser(){
    {!current.items.length&&<p>No files here.</p>}
    {(offset>0||current.nextOffset!==null)&&<p>Showing {offset+1}–{offset+current.items.length} of {current.totalItems} files. Pages reflect the latest available files; refresh after changes. File ordering requires a single complete page.</p>}
    {(offset>0||current.nextOffset!==null)&&<nav className={styles.actions} aria-label="File pages"><button type="button" disabled={busy||offset===0} onClick={()=>page(offset-100)}>Previous</button><button type="button" disabled={busy||current.nextOffset===null||current.nextOffset>1000000} onClick={()=>{if(current.nextOffset!==null)page(current.nextOffset);}}>Next</button></nav>}
-   <div className={styles.grid}>{current.items.map(item=><article key={item.id} className={styles.card} draggable={!busy} onDragStart={e=>{if(busy){e.preventDefault();return;}dragging.current=item.id;e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain","One Muslim Drive file");}} onDragEnd={()=>{dragging.current=null;}}>
+   <div className={styles.grid}>{current.items.map(item=><article key={item.id} data-drive-drop-kind="file" data-drive-drop-id={item.id} className={styles.card} draggable={!busy} onDragStart={e=>{if(busy){e.preventDefault();return;}dragging.current=item.id;e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain","One Muslim Drive file");}} onDragEnd={()=>{dragging.current=null;}}>
     <div className={styles.file}><span aria-hidden="true">{item.mediaType.startsWith("image/")?"▧":item.mediaType.startsWith("video/")?"▷":"▤"}</span><strong>{item.mediaType}</strong><small>{item.bytes.toLocaleString()} bytes · {new Date(item.createdAt).toLocaleDateString()}</small></div>
-    <div className={styles.actions}><button type="button" disabled={busy} aria-pressed={moving===item.id} onClick={()=>setMoving(item.id)}>Move</button>
+    <div className={styles.actions}>{touchHandle("file",item.id)}<button type="button" disabled={busy} aria-pressed={moving===item.id} onClick={()=>setMoving(item.id)}>Move</button>
     <button type="button" aria-label="Move file up" disabled={busy||!fileReorder(current,item.id,-1)} onClick={()=>void mutate(fileReorder(current,item.id,-1))}>↑</button>
     <button type="button" aria-label="Move file down" disabled={busy||!fileReorder(current,item.id,1)} onClick={()=>void mutate(fileReorder(current,item.id,1))}>↓</button></div>
    </article>)}</div>

@@ -30,3 +30,25 @@ export function fileReorder(snapshot:DriveSnapshot,id:string,direction:-1|1):Dri
  if(index<0||target<0||target>=placed.length)return null;
  return {kind:"place",item:id,folder:snapshot.folderId,before:direction===-1?placed[target].id:placed[target+1]?.id??null,revision:snapshot.revision};
 }
+
+/** Pointer drop over a displayed sibling moves into that sibling's slot.
+ * Partial file pages cannot be reordered. Folder placement does not require
+ * a complete file page, but both the source and destination must be visible. */
+export function drivePointerDrop(snapshot:DriveSnapshot,source:{kind:"folder"|"file";id:string},target:{kind:"folder"|"file";id:string}):DriveCommand|null {
+ if(source.kind===target.kind&&source.id===target.id)return null;
+ if(source.kind==="folder"){
+  if(target.kind!=="folder")return null;
+  const i=snapshot.folders.findIndex(x=>x.id===source.id),j=snapshot.folders.findIndex(x=>x.id===target.id);
+  if(i<0||j<0)return null;
+  return {kind:"folder",id:source.id,parent:snapshot.folderId,name:snapshot.folders[i].name,before:i<j?snapshot.folders[j+1]?.id??null:target.id,revision:snapshot.revision};
+ }
+ if(!snapshot.items.some(x=>x.id===source.id))return null;
+ if(target.kind==="folder"){
+  if(!snapshot.folders.some(x=>x.id===target.id))return null;
+  return {kind:"place",item:source.id,folder:target.id,before:null,revision:snapshot.revision};
+ }
+ if(snapshot.nextOffset!==null||snapshot.totalItems!==snapshot.items.length)return null;
+ const placed=snapshot.items.filter(x=>x.position!==null),i=placed.findIndex(x=>x.id===source.id),j=placed.findIndex(x=>x.id===target.id);
+ if(i<0||j<0)return null;
+ return {kind:"place",item:source.id,folder:snapshot.folderId,before:i<j?placed[j+1]?.id??null:target.id,revision:snapshot.revision};
+}

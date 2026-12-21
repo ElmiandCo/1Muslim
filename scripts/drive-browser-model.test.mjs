@@ -1,4 +1,4 @@
-import test from "node:test";import assert from "node:assert/strict";import {parseDriveSnapshot,folderEdit,folderReorder,fileReorder} from "../app/lib/drive-browser-model.ts";
+import test from "node:test";import assert from "node:assert/strict";import {parseDriveSnapshot,folderEdit,folderReorder,fileReorder,drivePointerDrop} from "../app/lib/drive-browser-model.ts";
 const a="11111111-1111-4111-8111-111111111111",b="22222222-2222-4222-8222-222222222222",c="33333333-3333-4333-8333-333333333333";
 const snapshot={revision:"4",folderId:null,folders:[{id:a,name:"Photos",position:0},{id:b,name:"Video",position:1}],items:[{id:a,mediaType:"image/png",bytes:4,createdAt:"2026-12-21T00:00:00Z",position:0},{id:b,mediaType:"image/png",bytes:4,createdAt:"2026-12-21T00:00:00Z",position:1},{id:c,mediaType:"image/png",bytes:4,createdAt:"2026-12-21T00:00:00Z",position:null}],totalItems:3,nextOffset:null};
 test("validate scope, revision and first-page shape",()=>{assert.deepEqual(parseDriveSnapshot(snapshot,null),snapshot);for(const x of [{...snapshot,folderId:a},{...snapshot,revision:4},{...snapshot,totalItems:5},{...snapshot,items:[...snapshot.items,snapshot.items[0]]},{...snapshot,folders:[{id:a,name:"",position:0}]}])assert.equal(parseDriveSnapshot(x,null),null);});
@@ -6,3 +6,17 @@ test("folder rename preserves sibling order and move uses before sibling",()=>{a
 test("file reorder never targets unplaced or unseen item",()=>{assert.equal(fileReorder(snapshot,a,1).before,null);assert.equal(fileReorder(snapshot,b,-1).before,a);assert.equal(fileReorder(snapshot,c,-1),null);assert.equal(fileReorder({...snapshot,nextOffset:100},a,1),null);});
 
 test("validate bounded subsequent pages and reject incomplete or forged counts",()=>{const last={...snapshot,items:[snapshot.items[0]],totalItems:101,nextOffset:null};assert.deepEqual(parseDriveSnapshot(last,null,100),last);assert.equal(parseDriveSnapshot(last,null,0),null);assert.equal(parseDriveSnapshot(last,null,101),null);assert.equal(parseDriveSnapshot({...last,nextOffset:200},null,100),null);assert.equal(parseDriveSnapshot({...last,totalItems:102},null,100),null);assert.equal(fileReorder({...snapshot,totalItems:103},a,1),null);assert.equal(parseDriveSnapshot({...snapshot,items:[],totalItems:3},null,100)?.items.length,0);});
+
+test("touch drop uses only displayed sibling targets and authoritative revisions",()=>{
+ const f=(id)=>({kind:"folder",id}),p=(id)=>({kind:"file",id});
+ assert.deepEqual(drivePointerDrop(snapshot,f(a),f(b)),{kind:"folder",id:a,parent:null,name:"Photos",before:null,revision:"4"});
+ assert.equal(drivePointerDrop(snapshot,f(b),f(a)).before,a);
+ assert.equal(drivePointerDrop(snapshot,f(a),p(b)),null);
+ assert.equal(drivePointerDrop(snapshot,p(b),p(a)).before,a);
+ assert.equal(drivePointerDrop(snapshot,p(a),p(b)).before,null);
+ assert.equal(drivePointerDrop(snapshot,p(a),p(c)),null);
+ assert.equal(drivePointerDrop(snapshot,p(a),p(a)),null);
+ assert.equal(drivePointerDrop({...snapshot,totalItems:101,nextOffset:100},p(a),p(b)),null);
+ assert.deepEqual(drivePointerDrop({...snapshot,totalItems:101,nextOffset:100},p(c),f(a)),{kind:"place",item:c,folder:a,before:null,revision:"4"});
+ assert.equal(drivePointerDrop(snapshot,p(c),f(c)),null);
+});
