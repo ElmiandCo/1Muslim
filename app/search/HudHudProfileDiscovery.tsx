@@ -5,7 +5,7 @@ import OneShopLogo from "../components/OneShopLogo";
 import {useEffect,useState} from "react";
 import {createClient} from "../../utils/supabase/client";
 import {homeProfileDestination,rememberHomeProfile} from "../lib/home-profile-navigation";
-import {PULSE_TOPICS,cleanPulseTags,pulseGradient,pulseTitle,pulseTags,homePulseDiscovery,type PulseTopic} from "../lib/pulse";
+import {PULSE_TOPICS,cleanPulseTags,pulseGradient,pulseTitle,pulseTags,homePulseDiscovery,pulsePublicImage,type PulseTopic} from "../lib/pulse";
 import PulseTopicArtwork from "../pulse/PulseTopicArtwork";
 import PulseIcon from "../pulse/PulseIcon";
 import styles from "./ProfilePulseDiscovery.module.css";
@@ -23,16 +23,6 @@ function storyRows(rows:unknown,dateKey:string):Story[]{
   return [{id:row.id,title:cleanTitle(row.title),date:typeof row[dateKey]==="string"?row[dateKey]:""}];
  });
 }
-// Reuse only image URLs already returned by the permission-scoped public feed.
-function publicPostImage(row:Record<string,unknown>):string|null{
- const items=Array.isArray(row.media_items)?row.media_items:[];
- const candidates=[{url:row.media_url,type:row.media_type},...items];
- for(const item of candidates){
-  if(!item||typeof item.type!=="string"||!item.type.startsWith("image/")||typeof item.url!=="string")continue;
-  try{const url=new URL(item.url);if(url.protocol==="https:"&&!url.username&&!url.password)return url.href}catch{}
- }
- return null;
-}
 function publicPulseRows(rows:unknown,owner:string):TopicPost[]{
  if(!Array.isArray(rows))return [];
  const result:TopicPost[]=[],seen=new Set<string>();
@@ -44,7 +34,7 @@ function publicPulseRows(rows:unknown,owner:string):TopicPost[]{
   const topic=cleanPulseTags(row.pulse_tags)[0]||pulseTags(row.body)[0]||"daily-life";
   const created_at=typeof row.created_at==="string"?row.created_at:"";
   const view_count=typeof row.view_count==="number"&&Number.isFinite(row.view_count)&&row.view_count>=0?row.view_count:null;
-  result.push({id:row.id,title,topic,created_at,view_count,image:publicPostImage(row)});
+  result.push({id:row.id,title,topic,created_at,view_count,image:pulsePublicImage(row)});
   if(result.length===12)break;
  }
  return result;
