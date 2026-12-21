@@ -67,7 +67,11 @@ test("Home camera in Chrome • portrait and landscape, taps, pinch, voice and r
     check(!root.dataset.userSplit&&shelfMode==="full"&&Math.abs(first[size]-initialFirst)<=2,"second arrow restores equal split, keeps chat");
     root.dispatchEvent(new CustomEvent("hudhud:restore-chat-split",{detail:"hidden"}));
     check(!root.dataset.userSplit&&shelfMode==="hidden","close returns to presentation");
-    shelf.remove();
+    shelf.innerHTML='<div class="shcSpeechShelfGrip"><span class="shcSpeechShelfGripLine"></span></div><div class="shcSpeechHistory" hidden inert>Earlier message</div><div class="shcMessengerComposer" hidden inert>Unsent message</div>';
+    second.dataset.messengerDock="true";shelf.dataset.mode="hidden";
+    for(const child of shelf.querySelectorAll(".shcSpeechHistory,.shcMessengerComposer"))check(child.hidden&&child.inert&&getComputedStyle(child).display==="none","closed history/draft cannot show or receive focus");
+    check(getComputedStyle(shelf.querySelector(".shcSpeechShelfGrip")).display!=="none","closed grip remains reachable");
+    delete second.dataset.messengerDock;shelf.remove();
     function pinch(type,d,el=first){
      const e=new Event(type,{bubbles:true,cancelable:true});Object.defineProperty(e,"touches",{value:d?[{target:el,clientX:20,clientY:50},{target:el,clientX:20+d,clientY:50}]:[]});el.dispatchEvent(e);
     }

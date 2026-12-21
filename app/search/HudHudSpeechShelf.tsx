@@ -53,7 +53,7 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe}:Pr
   // Preserve the local unsent message and attachment across layout changes.
   // Hidden history/composer stay out of pointer and keyboard navigation.
   for(const child of Array.from(sheet.current?.children||[])){
-   if(child instanceof HTMLElement&&!child.classList.contains("shcSpeechShelfGrip")){child.inert=mode==="hidden";}
+   if(child instanceof HTMLElement&&!child.classList.contains("shcSpeechShelfGrip")){child.inert=mode==="hidden";child.hidden=mode==="hidden";}
   }
  },[mode,children]);
  const restoreSplit=(next:HudHudShelfMode)=>{
