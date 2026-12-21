@@ -10,6 +10,7 @@ import {hudHudPresentationStore} from '../lib/server/hudhud-presentation-store.m
 import {renderAndStageHudHudPresentation} from '../lib/server/hudhud-presentation-private-stage.mjs';
 import {runHudHudPresentationAttempt} from '../lib/server/hudhud-presentation-worker.mjs';
 import {hudHudPresentationTransport} from '../lib/server/hudhud-presentation-transport.mjs';
+import {readHudHudPresentationStatus} from '../lib/server/hudhud-presentation-status.mjs';
 import {issuePrivateMediaLink} from '../lib/server/hudhud-private-media-sign.mjs';
 const cfg=JSON.parse(readFileSync(process.argv[2],'utf8'));
 const api=cfg.API_URL;
@@ -119,7 +120,15 @@ for(const token of [a.token,b.token,anon]){
  denied(await rpc(token,'hudhud_presentation_transition',transitionArgs),'client direct worker transition');
  denied(await req('/rest/v1/hudhud_presentation_jobs?select=id',token),'client direct private job table');
 }
+const statusFor=(token,id)=>readHudHudPresentationStatus({accessToken:token,jobId:id},{
+ verifyUser:deps.verifyUser,
+ readJob:async(owner,job)=>pass(await rpc(service,'hudhud_presentation_read',{p_owner:owner,p_job:job,p_active:false}),'trusted status read'),
+ findActiveItem:async(owner,id)=>{const rows=pass(await req(table+'?select=id,owner_id,media_type,object_path,byte_count,deleted_at&id=eq.'+id+'&owner_id=eq.'+owner+'&deleted_at=is.null',service),'trusted active status item');return rows.length===1?rows[0]:null;}
+});
 assert.equal((await store.create(q)).stage,'queued');
+assert.deepEqual(await statusFor(a.token,jobId),{kind:'status',status:{id:jobId,stage:'queued',format:'story',revision:0,percent:null}});
+assert.equal((await statusFor(b.token,jobId)).kind,'not-found');
+assert.equal((await statusFor(anon,jobId)).kind,'unauthorized');
 assert.equal((await store.create(q)).revision,0,'exact idempotent creation');
 assert.equal(await store.create({...q,snapshotSha256:'0'.repeat(64)}),null,'changed snapshot cannot replace job');
 assert.equal(await otherStore.read(jobId),null,'another owner cannot read job even through service adapter');
@@ -151,6 +160,8 @@ assert.equal(await issue(a.token,staged.item),null,'rejected transactions do not
 const published=await Promise.all([store.transition(readyEvent),store.transition(readyEvent)]);
 assert.equal(published.filter(x=>x.ok).length,1,'atomic attach can win only once');
 const durable=await store.read(jobId);
+assert.deepEqual(await statusFor(a.token,jobId),{kind:'status',status:{id:jobId,stage:'ready',format:'story',revision:durable.revision,percent:100,itemId:staged.item.id}});
+assert.equal((await statusFor(b.token,jobId)).kind,'not-found');
 assert.equal(durable.stage,'ready');assert.equal(durable.itemId,staged.item.id);assert.equal(durable.artifact.sha256,staged.receipt.sha256);
 assert.equal(await store.read(jobId,true),null,'terminal job has no active lease');
 assert.equal(await otherStore.read(jobId),null);
@@ -164,6 +175,8 @@ denied(await sign(a.token,staged.item,31536000),'MP4 arbitrary owner TTL');
 denied(await req('/storage/v1/object/public/'+bucket+'/'+staged.item.object_path,anon),'MP4 public URL');
 pass(await req(table+'?id=eq.'+staged.item.id,service,'PATCH',{deleted_at:new Date().toISOString()}),'soft delete MP4');
 assert.equal(await issue(a.token,staged.item),null,'deleted MP4 cannot be signed');
+assert.deepEqual(await statusFor(a.token,jobId),{kind:'status',status:{id:jobId,stage:'unavailable',format:'story',revision:durable.revision,percent:null}});
+console.log('PASS owner-scoped durable job status, no fabricated percentage, verified ready item only, deleted item unavailable, cross-account/anon denial.');
 const cancelQ={...q,id:randomUUID()};
 assert.equal((await store.create(cancelQ)).stage,'queued');
 const cancelClaim={jobId:cancelQ.id,ownerId:a.id,attemptId:randomUUID(),expectedRevision:0,kind:'claim'};
