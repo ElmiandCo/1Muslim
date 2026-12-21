@@ -43,7 +43,7 @@ export function hudHudIndependentVisualTrack(entries:readonly HudHudTrackMedia[]
  // turn into five fictional visual assets when photographs are unavailable.
  if(answer.trim()&&scenes.length){
   const first=scenes.findIndex(scene=>scene.kind==="passage"||scene.kind==="answer");
-  result.push({id:"text:overview",sceneIndex:Math.max(0,first),kind:"text",title:"Written overview",src:null});
+  result.push({id:"text:overview",sceneIndex:Math.max(0,first),kind:"text",title:"Topic",src:null});
  }
  return result.sort((a,b)=>Number(a.kind==="text")-Number(b.kind==="text")||a.sceneIndex-b.sceneIndex).slice(0,40);
 }
