@@ -147,6 +147,9 @@ assert.equal(await store.create({...q,snapshotSha256:'0'.repeat(64)}),null,'chan
 assert.equal(await otherStore.read(jobId),null,'another owner cannot read job even through service adapter');
 assert.equal(await store.create({...q,id:randomUUID()}),null,'one active job per owner');
 const claim={jobId,ownerId:a.id,attemptId,expectedRevision:0,kind:'claim'};
+assert.deepEqual(await store.transition(claim),{ok:false,reason:'source-not-authorized'},'unapproved job cannot claim');
+assert.equal(pass(await rpc(service,'hudhud_presentation_next_candidate',{}),'unapproved queue'),null);
+await authorizeFixture(q);
 const claims=await Promise.all([store.transition(claim),store.transition(claim)]);
 assert.equal(claims.filter(x=>x.ok).length,1,'exactly one claimant');
 let job=await store.read(jobId,true);
@@ -166,6 +169,8 @@ denied(await download(b.token,staged.item),'unlinked MP4 other direct read');
 denied(await download(anon,staged.item),'unlinked MP4 anonymous direct read');
 // Actual atomic publisher. No direct service metadata insertion.
 const readyEvent={jobId,ownerId:a.id,attemptId,expectedRevision:staged.revision,kind:'verified-storage',receipt:staged.receipt};
+// Simulate loss of approval with a trusted disposable fixture write after rendering.
+pass(await req(fixtureRightsPath(q),service,'PATCH',{source_authorized_at:null}),'remove synthetic approval');
 assert.deepEqual(await store.transition(readyEvent),{ok:false,reason:'source-not-authorized'},'valid receipt alone does not authorize publication');
 for(const token of [a.token,b.token,anon])denied(await req(fixtureRightsPath(q),token,'PATCH',{source_authorized_at:new Date().toISOString()}),'client cannot self-authorize source rights');
 assert.equal(await issue(a.token,staged.item),null,'missing rights cannot publish');
@@ -196,6 +201,7 @@ assert.deepEqual(await statusFor(a.token,jobId),{kind:'status',status:{id:jobId,
 console.log('PASS owner-scoped durable job status, no fabricated percentage, verified ready item only, deleted item unavailable, cross-account/anon denial.');
 const cancelQ={...q,id:randomUUID()};
 assert.equal((await store.create(cancelQ)).stage,'queued');
+await authorizeFixture(cancelQ);
 const cancelClaim={jobId:cancelQ.id,ownerId:a.id,attemptId:randomUUID(),expectedRevision:0,kind:'claim'};
 assert.equal((await store.transition(cancelClaim)).ok,true);
 const cancelFor=(token,id)=>cancelHudHudPresentation({accessToken:token,jobId:id},{
@@ -342,15 +348,30 @@ const revokedItem={id:blockedReceipt.attemptId,object_path:a.id+'/'+blockedRecei
 assert.equal(await issue(a.token,revokedItem),null);assert.equal(await issue(b.token,revokedItem),null);assert.equal(await issue(anon,revokedItem),null);
 assert.deepEqual(pass(await req(table+'?id=eq.'+revokedItem.id+'&select=id',service),'revoked item metadata'),[]);
 denied(await download(a.token,revokedItem),'revoked output direct read');
-assert.equal((await store.transition({jobId:revokedQ.id,ownerId:a.id,expectedRevision:revokedRow.revision,kind:'cancel'})).ok,true);
-// Fixture-only cleanup after definitive cancellation and no attached item.
+// A revoked active job cannot renew or read active evidence; its old lease must
+// end before terminal settlement, which never invokes the compositor.
+assert.equal(await store.read(revokedQ.id,true),null);
+assert.deepEqual(await store.transition({jobId:revokedQ.id,ownerId:a.id,expectedRevision:revokedRow.revision,attemptId:revokedRow.attemptId,kind:'renew'}),{ok:false,reason:'source-not-authorized'});
+const laterQ={...q,id:randomUUID(),ownerId:b.id};
+assert.equal((await otherStore.create(laterQ)).stage,'queued');await authorizeFixture(laterQ);
+assert.deepEqual(pass(await rpc(service,'hudhud_presentation_next_candidate',{}),'skip revoked active lease'),{id:laterQ.id,ownerId:b.id,action:'render'});
+const revokedPast=Date.now()-120000;
+pass(await req(fixtureRightsPath(revokedQ),service,'PATCH',{lease_issued_at_ms:revokedPast,lease_expires_at_ms:revokedPast+90000}),'expire revoked fixture lease');
+assert.deepEqual(pass(await rpc(service,'hudhud_presentation_next_candidate',{}),'oldest revoked candidate'),{id:revokedQ.id,ownerId:a.id,action:'settle-revoked'});
+assert.deepEqual(await store.transition({jobId:revokedQ.id,ownerId:a.id,expectedRevision:revokedRow.revision,attemptId:randomUUID(),kind:'claim'}),{ok:false,reason:'source-not-authorized'});
+assert.deepEqual(await tickHudHudPresentationQueue({selectCandidate:async()=>pass(await rpc(service,'hudhud_presentation_next_candidate',{}),'revoked candidate'),transportForOwner:async owner=>{assert.equal(owner,a.id);return transport;},resolveApprovedScenes:async()=>{assert.fail('revoked job must never read sources');},ffmpeg,ffprobe}),{kind:'revoked',jobId:revokedQ.id});
+const settledRevoked=await store.read(revokedQ.id);
+assert.equal(settledRevoked.stage,'failed');assert.deepEqual(settledRevoked.attemptHistory,revokedRow.attemptHistory);
+assert.deepEqual(pass(await rpc(service,'hudhud_presentation_next_candidate',{}),'later candidate unblocked'),{id:laterQ.id,ownerId:b.id,action:'render'});
+assert.equal((await otherStore.transition({jobId:laterQ.id,ownerId:b.id,expectedRevision:0,kind:'cancel'})).ok,true);
+// Fixture-only cleanup after definitive terminal settlement and no attached item.
 // Production orphan cleanup requires its own reviewed durable reconciliation.
 pass(await req('/storage/v1/object/'+bucket,service,'DELETE',{prefixes:[revokedItem.object_path]}),'remove revoked disposable orphan');
 denied(await download(service,revokedItem),'revoked disposable orphan removed');
-console.log('PASS missing/revoked snapshot authorization blocks verified publication, no ready item or client URL, disposable orphan removed after cancellation.');
+console.log('PASS missing/revoked snapshot authorization blocks verified publication, no ready item or client URL, disposable orphan removed after terminal settlement; no retries consumed or later jobs starved.');
 const activeQ={...q,id:randomUUID()};assert.equal((await store.create(activeQ)).stage,'queued');
 await seedApprovedFixture(activeQ);
-const otherQ={...q,id:randomUUID(),ownerId:b.id};assert.equal((await otherStore.create(otherQ)).stage,'queued');
+const otherQ={...q,id:randomUUID(),ownerId:b.id};assert.equal((await otherStore.create(otherQ)).stage,'queued');await authorizeFixture(otherQ);
 for(const token of [a.token,b.token,anon])denied(await rpc(token,'hudhud_presentation_list_ids',{p_owner:a.id}),'direct job list RPC');
 const listFor=token=>listHudHudPresentationStatuses({accessToken:token},{verifyUser:deps.verifyUser,
  listJobIds:async owner=>pass(await rpc(service,'hudhud_presentation_list_ids',{p_owner:owner}),'trusted job list'),
@@ -360,7 +381,7 @@ const listFor=token=>listHudHudPresentationStatuses({accessToken:token},{verifyU
 const discovered=await listFor(a.token);assert.equal(discovered.kind,'list');assert.equal(discovered.jobs[0].id,activeQ.id);
 assert.equal(discovered.jobs.find(j=>j.id===workerQ.id).percent,100);assert.equal(discovered.jobs.find(j=>j.id===jobId).stage,'unavailable');
 assert.ok(!discovered.jobs.some(j=>j.id===otherQ.id));
-assert.deepEqual((await listFor(b.token)).jobs.map(j=>j.id),[otherQ.id]);assert.equal((await listFor(anon)).kind,'unauthorized');
+assert.deepEqual((await listFor(b.token)).jobs.map(j=>j.id),[otherQ.id,laterQ.id]);assert.equal((await listFor(anon)).kind,'unauthorized');
 console.log('PASS owner-scoped discovery, active-first ordering, verified readiness, deleted media and direct RPC denial.');
 
 

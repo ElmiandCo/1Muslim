@@ -67,7 +67,7 @@ begin
  if p_active is null then return null; end if;
  select * into j from public.hudhud_presentation_jobs where id=p_job and owner_id=p_owner for share;
  if not found then return null; end if;
- if p_active and (j.stage not in ('rendering','verifying') or
+ if p_active and (j.source_authorized_at is null or j.source_revoked_at is not null or j.stage not in ('rendering','verifying') or
    j.lease_expires_at_ms<=floor(extract(epoch from clock_timestamp())*1000)::bigint) then return null; end if;
  return public.hudhud_presentation_job_json(j);
 end $$;
@@ -89,7 +89,14 @@ begin
  now_ms:=floor(extract(epoch from clock_timestamp())*1000)::bigint;
  expired:=coalesce(j.lease_expires_at_ms<=now_ms,false);
  if p_kind='cancel' then j.stage:='cancelled';
+ elsif p_kind='settle-revoked' then
+   -- Wait until the former worker lease has ended before terminal settlement.
+   if j.source_revoked_at is null or (j.stage<>'queued' and not expired)
+     then return jsonb_build_object('ok',false,'reason','not-revoked-or-lease-active'); end if;
+   j.stage:='failed';
  elsif p_kind='claim' then
+   if j.source_authorized_at is null or j.source_revoked_at is not null
+     then return jsonb_build_object('ok',false,'reason','source-not-authorized'); end if;
    if j.stage<>'queued' and not expired then return jsonb_build_object('ok',false,'reason','lease-active'); end if;
    if cardinality(j.attempt_history)>=3 or p_attempt is null then return jsonb_build_object('ok',false,'reason','invalid-attempt'); end if;
    insert into public.hudhud_presentation_attempts(id,job_id) values(p_attempt,j.id) on conflict do nothing;
@@ -103,6 +110,8 @@ begin
  else
    if j.stage not in ('rendering','verifying') or expired or p_attempt is distinct from j.attempt_id
      then return jsonb_build_object('ok',false,'reason','stale-attempt'); end if;
+   if j.source_authorized_at is null or j.source_revoked_at is not null
+     then return jsonb_build_object('ok',false,'reason','source-not-authorized'); end if;
    if p_kind='renew' then
      j.lease_issued_at_ms:=now_ms;j.lease_expires_at_ms:=now_ms+90000;
    elsif p_kind='rendered' and j.stage='rendering' then
@@ -178,10 +187,12 @@ create index hudhud_presentation_pending_order on public.hudhud_presentation_job
 create function public.hudhud_presentation_next_candidate()
 returns jsonb language sql volatile set search_path=pg_catalog as $$
  select jsonb_build_object('id',id,'ownerId',owner_id,'action',
-   case when stage<>'queued' and cardinality(attempt_history)>=3 then 'expire' else 'render' end)
+   case when source_revoked_at is not null then 'settle-revoked'
+     when stage<>'queued' and cardinality(attempt_history)>=3 then 'expire' else 'render' end)
  from public.hudhud_presentation_jobs
- where stage='queued' or (stage in ('rendering','verifying') and
-   lease_expires_at_ms<=floor(extract(epoch from clock_timestamp())*1000)::bigint)
+ where (source_authorized_at is not null or source_revoked_at is not null)
+ and (stage='queued' or (stage in ('rendering','verifying') and
+   lease_expires_at_ms<=floor(extract(epoch from clock_timestamp())*1000)::bigint))
  order by created_at,id limit 1
 $$;
 revoke all on function public.hudhud_presentation_next_candidate() from public,anon,authenticated;
