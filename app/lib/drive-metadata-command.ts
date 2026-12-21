@@ -6,7 +6,7 @@ type PlaceCommand={kind:"place";item:string;folder:string|null;before:string|nul
 export type DriveCommand=FolderCommand|PlaceCommand;
 const id=(v:unknown):v is string=>typeof v==="string"&&UUID.test(v);
 const nullableId=(v:unknown):v is string|null=>v===null||id(v);
-const revision=(v:unknown):v is string=>typeof v==="string"&&/^(0|[1-9][0-9]{0,18})$/.test(v)&&BigInt(v)<9223372036854775807n;
+const revision=(v:unknown):v is string=>typeof v==="string"&&/^(0|[1-9][0-9]{0,18})$/.test(v)&&(v.length<19||v<"9223372036854775807");
 const exact=(v:Record<string,unknown>,keys:string[])=>Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
 
 export function parseDriveCommand(value:unknown):DriveCommand|null{
