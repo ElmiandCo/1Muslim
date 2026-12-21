@@ -22,3 +22,7 @@ export const SHOP_HOME_CATEGORIES=[
 ] as const;
 export const SHOP_HOME_FEATURED=SHOP_HOME_CATEGORIES.slice(0,3);
 export type ShopHomeCategory=typeof SHOP_HOME_CATEGORIES[number];
+
+/** Standalone shelves are loaded near the viewport. Embedded Home stays compact. */
+export const SHOP_STOREFRONT_FEATURED=[0,2,1,9,7,14].map(index=>SHOP_HOME_CATEGORIES[index]);
+export const SHOP_STOREFRONT_LAYOUTS=["showcase","grid","rail","grid","rail","grid"] as const;

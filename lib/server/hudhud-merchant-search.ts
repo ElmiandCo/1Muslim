@@ -2,6 +2,7 @@ import {comparisonKey,hudHudShoppingIntent,productCategory,relevantListing,shopp
 import {findMerchantLinks} from "./hudhud-openai-intelligence.ts";
 import {moderateHudHudPublicImages} from "./hudhud-family-image-moderation.ts";
 import {hudHudFamilyPhotoMetadataAllowed} from "../../app/lib/hudhud-family-visual-safety.ts";
+import {approvedShopProductVideo} from "../../app/lib/one-shop-media.mjs";
 
 // Public catalogue and product pages only. No checkout endpoints, tracking
 // parameters, referral codes, user-provided hosts or search snippet prices.
@@ -175,7 +176,10 @@ export function productPreview(html:string,link:string,subject:string):HudHudSho
  const status=rows.map(o=>String(o.availability||"").split("/").pop()?.toLowerCase());
  if(!status.length)status.push(tag("product:availability").toLowerCase().replace(/ /g,""));
  const availability=status.includes("instock")?"In stock":status.every(s=>s==="outofstock")?"Out of stock":status.every(s=>s==="preorder")?"Preorder":null;
- return {title,merchant,productUrl:link,imageUrl,price,availability,checkedAt:new Date().toISOString(),
+ let reviewed:unknown=null;
+ try{reviewed=JSON.parse(process.env.ONESHOP_REVIEWED_PRODUCT_VIDEOS||"null")}catch{}
+ const videoUrl=approvedShopProductVideo(tag("og:video:secure_url")||tag("og:video:url")||tag("og:video"),link,reviewed);
+ return {title,merchant,productUrl:link,imageUrl,videoUrl,price,availability,checkedAt:new Date().toISOString(),
   comparison:comparisonKey(title,subject,merchant,rows.length===1?rows[0].gtin:null)};
 }
 
