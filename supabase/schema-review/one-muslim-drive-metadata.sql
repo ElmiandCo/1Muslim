@@ -30,10 +30,10 @@ alter table public.one_muslim_drive_folders enable row level security;
 alter table public.one_muslim_drive_placements enable row level security;
 revoke all on public.one_muslim_drive_state,public.one_muslim_drive_folders,public.one_muslim_drive_placements from public,anon,authenticated,service_role;
 grant select on public.one_muslim_drive_state,public.one_muslim_drive_folders,public.one_muslim_drive_placements to authenticated;
-create policy drive_state_own on public.one_muslim_drive_state for select to authenticated using(owner_id=(select auth.uid()));
-create policy drive_folders_own on public.one_muslim_drive_folders for select to authenticated using(owner_id=(select auth.uid()));
+create policy drive_state_own on public.one_muslim_drive_state for select to authenticated using(owner_id=(select auth.uid()) and coalesce((select auth.jwt())->>'is_anonymous','false') <> 'true');
+create policy drive_folders_own on public.one_muslim_drive_folders for select to authenticated using(owner_id=(select auth.uid()) and coalesce((select auth.jwt())->>'is_anonymous','false') <> 'true');
 create policy drive_placements_own_active on public.one_muslim_drive_placements for select to authenticated using(
- owner_id=(select auth.uid()) and exists(select 1 from public.hudhud_private_collection_items i
+ owner_id=(select auth.uid()) and coalesce((select auth.jwt())->>'is_anonymous','false') <> 'true' and exists(select 1 from public.hudhud_private_collection_items i
  where i.id=one_muslim_drive_placements.item_id and i.owner_id=one_muslim_drive_placements.owner_id and i.deleted_at is null)
 );
 
@@ -45,7 +45,7 @@ create function public.one_muslim_drive_put_folder(
 ) returns uuid language plpgsql security definer set search_path='' as $$
 declare o uuid:=auth.uid(); v uuid; rev bigint; ordered uuid[]; at_index integer;
 begin
- if o is null or p_expected_revision is null or p_expected_revision<0 or p_name is null
+ if o is null or coalesce(auth.jwt()->>'is_anonymous','false') = 'true' or p_expected_revision is null or p_expected_revision<0 or p_name is null
  or char_length(btrim(p_name)) not between 1 and 80 or p_name ~ '[[:cntrl:]]' then return null; end if;
  insert into public.one_muslim_drive_state(owner_id) values(o) on conflict(owner_id) do nothing;
  select revision into rev from public.one_muslim_drive_state where owner_id=o for update;
@@ -91,7 +91,7 @@ create function public.one_muslim_drive_place_item(
 ) returns boolean language plpgsql security definer set search_path='' as $$
 declare o uuid:=auth.uid(); rev bigint; ordered uuid[]; at_index integer;
 begin
- if o is null or p_item is null or p_expected_revision is null or p_expected_revision<0 then return false; end if;
+ if o is null or coalesce(auth.jwt()->>'is_anonymous','false') = 'true' or p_item is null or p_expected_revision is null or p_expected_revision<0 then return false; end if;
  insert into public.one_muslim_drive_state(owner_id) values(o) on conflict(owner_id) do nothing;
  select revision into rev from public.one_muslim_drive_state where owner_id=o for update;
  if rev<>p_expected_revision then return false; end if;
@@ -118,4 +118,41 @@ begin
 end; $$;
 revoke all on function public.one_muslim_drive_place_item(uuid,uuid,uuid,bigint) from public,anon,authenticated,service_role;
 grant execute on function public.one_muslim_drive_place_item(uuid,uuid,uuid,bigint) to authenticated;
+-- One statement, one MVCC snapshot: owner revision, direct child folders,
+-- and at most 100 active shared items. No raw object paths or signed URLs.
+-- Null folder is the library root (including unplaced items).
+-- SECURITY INVOKER preserves RLS; there is no service key or owner argument.
+create function public.one_muslim_drive_snapshot(p_folder uuid default null,p_offset integer default 0)
+returns jsonb language sql stable security invoker set search_path='' as $
+ with caller as (
+  select auth.uid() as owner_id
+  where auth.uid() is not null
+   and coalesce(auth.jwt()->>'is_anonymous','false') <> 'true'
+   and p_offset between 0 and 1000000
+ ), scope as (
+  select c.owner_id from caller c where p_folder is null or exists(
+   select 1 from public.one_muslim_drive_folders f where f.owner_id=c.owner_id and f.id=p_folder
+  )
+ ), items as (
+  select i.id,i.media_type,i.byte_count,i.created_at,p.position
+  from scope s join public.hudhud_private_collection_items i on i.owner_id=s.owner_id
+  left join public.one_muslim_drive_placements p on p.owner_id=i.owner_id and p.item_id=i.id
+  where i.deleted_at is null and p.folder_id is not distinct from p_folder
+ ), page as (
+  select * from items order by position asc nulls last,created_at desc,id
+  limit 100 offset greatest(0,coalesce(p_offset,0))
+ )
+ select jsonb_build_object(
+  'revision',coalesce((select revision::text from public.one_muslim_drive_state st where st.owner_id=s.owner_id),'0'),
+  'folderId',p_folder,
+  'folders',coalesce((select jsonb_agg(jsonb_build_object('id',f.id,'name',f.name,'position',f.position) order by f.position,f.id)
+   from public.one_muslim_drive_folders f where f.owner_id=s.owner_id and f.parent_id is not distinct from p_folder),'[]'::jsonb),
+  'items',coalesce((select jsonb_agg(jsonb_build_object('id',i.id,'mediaType',i.media_type,'bytes',i.byte_count,'createdAt',i.created_at,'position',i.position)
+   order by i.position asc nulls last,i.created_at desc,i.id) from page i),'[]'::jsonb),
+  'totalItems',(select count(*) from items),
+  'nextOffset',case when (select count(*) from items)>p_offset+100 then p_offset+100 else null end
+ ) from scope s;
+$;
+revoke all on function public.one_muslim_drive_snapshot(uuid,integer) from public,anon,authenticated,service_role;
+grant execute on function public.one_muslim_drive_snapshot(uuid,integer) to authenticated;
 commit;

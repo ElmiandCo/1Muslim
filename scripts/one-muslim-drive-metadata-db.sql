@@ -9,14 +9,16 @@ end$$;
 create schema auth;
 create table auth.users(id uuid primary key);
 create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+create function auth.jwt() returns jsonb language sql stable as $select coalesce(nullif(current_setting('request.jwt.claims',true),'')::jsonb,'{}'::jsonb)$;
+grant execute on function auth.jwt() to authenticated,anon,service_role;
 grant usage on schema auth to authenticated,anon,service_role;
 grant execute on function auth.uid() to authenticated,anon,service_role;
 insert into auth.users values ('00000000-0000-0000-0000-000000000001'),('00000000-0000-0000-0000-000000000002');
-create table public.hudhud_private_collection_items(id uuid primary key,owner_id uuid not null references auth.users(id),deleted_at timestamptz);
+create table public.hudhud_private_collection_items(id uuid primary key,owner_id uuid not null references auth.users(id),deleted_at timestamptz,media_type text not null default 'image/png',byte_count bigint not null default 128,created_at timestamptz not null default now());
 alter table public.hudhud_private_collection_items enable row level security;
 grant select on public.hudhud_private_collection_items to authenticated;
 create policy test_source_own on public.hudhud_private_collection_items for select to authenticated using(owner_id=auth.uid());
-insert into public.hudhud_private_collection_items values
+insert into public.hudhud_private_collection_items(id,owner_id,deleted_at) values
  ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001',null),
  ('10000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000001',null),
  ('10000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-000000000002',null),
@@ -28,6 +30,7 @@ do $$begin
  or has_table_privilege('authenticated','public.one_muslim_drive_folders','INSERT')
  or has_table_privilege('authenticated','public.one_muslim_drive_placements','UPDATE')
  or has_table_privilege('authenticated','public.one_muslim_drive_state','UPDATE')
+ or has_function_privilege('anon','public.one_muslim_drive_snapshot(uuid,integer)','EXECUTE')
  or has_function_privilege('anon','public.one_muslim_drive_put_folder(uuid,uuid,text,uuid,bigint)','EXECUTE')
  or has_function_privilege('anon','public.one_muslim_drive_place_item(uuid,uuid,uuid,bigint)','EXECUTE')
  then raise exception 'Unexpected Drive grants'; end if;
@@ -63,11 +66,21 @@ begin
  or public.one_muslim_drive_place_item(x,a,y,7)
  then raise exception 'Item authorization/order guard failed'; end if;
  if not public.one_muslim_drive_place_item(x,a,null,7) then raise exception 'Item move failed'; end if;
+ if public.one_muslim_drive_snapshot(a,0)->>'revision' <> '8'
+ or public.one_muslim_drive_snapshot(a,0)->'items'->0->>'id' <> x::text
+ or public.one_muslim_drive_snapshot(d,0)->'items'->0->>'id' <> y::text
+ or (public.one_muslim_drive_snapshot(null,0)->>'totalItems')::integer <> 0
+ or jsonb_array_length(public.one_muslim_drive_snapshot(null,0)->'folders') <> 3
+ or public.one_muslim_drive_snapshot(a,-1) is not null
+ then raise exception 'Snapshot revision or folder scope incorrect'; end if;
  perform set_config('test.owner_a_folder',a::text,true);
 end$$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
 do $$begin
- if exists(select 1 from public.one_muslim_drive_folders)
+ if public.one_muslim_drive_snapshot(current_setting('test.owner_a_folder')::uuid,0) is not null
+ or (public.one_muslim_drive_snapshot(null,0)->>'totalItems')::integer <> 1
+ or public.one_muslim_drive_snapshot(null,0)->'items'->0->>'id' <> '10000000-0000-0000-0000-000000000003'
+ or exists(select 1 from public.one_muslim_drive_folders)
  or exists(select 1 from public.one_muslim_drive_placements)
  or exists(select 1 from public.one_muslim_drive_state)
  or public.one_muslim_drive_put_folder(null,current_setting('test.owner_a_folder')::uuid,'Cross owner',null,0) is not null
@@ -84,6 +97,15 @@ do $$begin
  or public.one_muslim_drive_place_item('10000000-0000-0000-0000-000000000001',null,null,8)
  then raise exception 'Deleted item exposed or movable'; end if;
 end$$;
+select set_config('request.jwt.claims','{"is_anonymous":true}',true);
+do $begin
+ if public.one_muslim_drive_snapshot(null,0) is not null
+ or exists(select 1 from public.one_muslim_drive_folders)
+ or exists(select 1 from public.one_muslim_drive_state)
+ or public.one_muslim_drive_put_folder(null,null,'Guest',null,8) is not null
+ or public.one_muslim_drive_place_item('10000000-0000-0000-0000-000000000002',null,null,8)
+ then raise exception 'Anonymous authenticated guest has Drive access'; end if;
+end$;
 reset role;
 rollback;
 \echo 'Drive metadata owner, folder cycle, order and active source fixture passed.'

@@ -31,3 +31,17 @@ bucket, object path, upload, public post or signed-URL mechanism.
   real two-account Supabase HTTP parity, owner-scoped snapshot API, persistent
   category ordering and accessible Files/Gallery component wired to authorized
   rows and validated uploads. Do not run hosted migrations without approval.
+
+## Authenticated folder snapshot (review candidate)
+The new read-only RPC uses a single MVCC statement and the signed-in user's
+RLS, no service key. Root includes unplaced active items, folders are scoped
+to the chosen parent, files are paged in 100-item increments. Responses
+contain only ID, MIME, byte count, creation time, position, names and a
+revision string; no paths, URLs, private contents or owner ID. A missing or
+foreign folder is indistinguishable. The new GET /api/drive/snapshot route
+verifies a nonanonymous session; RPC and companion metadata grants also deny
+anonymous authenticated guests. Offset pages are not a durable cursor:
+re-fetch on collection changes and do not treat a partial page as the whole
+library for reordering. Future work: folder pagination at scale, collection
+change revision/lifecycle coordination, UI and actual upload/delete/recover
+routes. This draft is not a hosted schema or a usable gallery yet.
