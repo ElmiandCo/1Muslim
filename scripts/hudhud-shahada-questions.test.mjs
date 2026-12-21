@@ -76,7 +76,7 @@ test("browser capture failures have a bounded recovery and never start unsupport
  assert.match(source,/typeof MediaRecorder==="undefined"\|\|!Voice/);
  assert.match(source,/try\{recognizer.start\(\)\}catch\{failCapture\(\);return\}/);
  assert.match(source,/state!=="checking"&&state!=="help"/);
- assert.match(source,/if\(value\)\{heardSpeech=true;setTranscript\(value\)\}/);
+ assert.match(source,/if\(value&&!heardAnySpeech\)\{heardAnySpeech=true;setHeardSpeech\(true\)\}/);
 });
 
 
@@ -89,4 +89,18 @@ test("cancelled Shahada attempts discard audio and invalidate stale speech guida
  assert.match(source,/sample\.onstart=\(\)=>\{if\(mounted\.current&&guidanceEpoch\.current===epoch\)/);
  assert.match(source,/const visibility=\(\)=>\{[\s\S]*?stopGuidance\(\);\s*if\(!attempts\.current\.capturing\(\)\)return/);
  assert.match(source,/const back=\(\)=>\{stopGuidance\(\);setState\("ready"\)/);
+});
+
+test("recording disclosure precedes Start and the guide separates speech recognition from saved completion",()=>{
+ const source=readFileSync(new URL("../app/components/HudHudShahadaV2.tsx",import.meta.url),"utf8");
+ const guide=readFileSync(new URL("../app/components/HudHudShahadaGuide.tsx",import.meta.url),"utf8");
+ assert.match(source,/className="hudV2PrivacyNote">Your browser may use its speech-recognition service[\s\S]*?without recording\.<\/p>/);
+ assert.match(source,/aria-describedby=\{privacyNoteId\}[\s\S]*?>Start recording<\/button>/);
+ assert.doesNotMatch(source,/setTranscript|Boolean\(transcript\)/);
+ assert.match(source,/active\.current=false;resetTimers\(\);stopGuidance\(\);\s*if\(mounted\.current\)setHeardSpeech\(false\)/);
+ assert.match(source,/if\(session\.current===s&&e\.data\.size\)s\.chunks\.push\(e\.data\)/);
+ assert.match(guide,/state==="recognized"\?<span>Speech recognized<\/span>:/);
+ assert.match(guide,/state==="complete"\?<span>Shahada step complete<\/span>:/);
+ assert.doesNotMatch(guide,/state==="recognized"\|\|state==="complete"/);
+ assert.match(guide,/state==="saving"\?<span>Saving your Shahada step…<\/span>/);
 });

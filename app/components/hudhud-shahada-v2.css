@@ -75,7 +75,7 @@
 @media(prefers-reduced-motion:reduce){.hudV2Shahada h1,.hudV2TypeCaret,.hudV2LiveDot{animation:none!important;transition:none!important}}
 
 .hudV2HelpListen{border:1px solid #e1e9e2;border-radius:999px;background:#fff;color:#365e4b;font-size:12px;font-weight:700;padding:10px 16px;cursor:pointer;box-shadow:0 3px 12px #1934230c}
-.hudV2PrivacyNote{display:block;max-width:520px;color:#8c9a8f;font-size:10px;line-height:1.65;text-align:center}
+.hudV2PrivacyNote{display:block;max-width:520px;margin:0;color:#526f60;font-size:12px;line-height:1.65;text-align:center}
 
 /* On-demand Shahada questions: readable on iPhone, no microphone or network use. */
 .hudV2AskGuide{width:100%;display:grid;gap:10px;padding:14px;border:1px solid #e3ebe5;border-radius:20px;background:#f8fbf9;text-align:left}

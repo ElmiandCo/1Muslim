@@ -52,8 +52,9 @@ export default function HudHudShahadaGuide({message,state,seconds,heardSpeech}:P
   <div className="hudV2GuideFoot" aria-live="off">
    {state==="listening"?<span className="hudV2GuideRecording"><span className="hudV2LiveDot" aria-hidden="true"/>Recording · {seconds}s</span>:
     state==="permission"?<span>Waiting for microphone permission</span>:
-    state==="recognized"||state==="complete"?<span>Shahada recognized</span>:
-    state==="saving"?<span>Securing your recording…</span>:
+    state==="recognized"?<span>Speech recognized</span>:
+    state==="complete"?<span>Shahada step complete</span>:
+    state==="saving"?<span>Saving your Shahada step…</span>:
     <span>Shahada guidance</span>}
   </div>
  </div>;

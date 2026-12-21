@@ -1,5 +1,5 @@
 "use client";
-import {useCallback,useEffect,useRef,useState} from "react";
+import {useCallback,useEffect,useId,useRef,useState} from "react";
 import {useRouter} from "next/navigation";
 import {createClient} from "../../utils/supabase/client";
 import HudHudShahadaGuide from "./HudHudShahadaGuide";
@@ -25,7 +25,8 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
  const [state,setState]=useState<Status>("checking");
  const [language,setLanguage]=useState<ShahadaLanguage>("ar");
  const [message,setMessage]=useState("");
- const [transcript,setTranscript]=useState("");
+ const [heardSpeech,setHeardSpeech]=useState(false);
+ const privacyNoteId=useId();
  const [muted,setMuted]=useState(false);
  const mutedRef=useRef(false);
  const [helpQuestion,setHelpQuestion]=useState("");
@@ -70,6 +71,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
   if(accept&&(!s||!attempts.current.accept(s.token)))return;
   if(!accept){attempts.current.cancel();session.current=null}
   active.current=false;resetTimers();stopGuidance();
+  if(mounted.current)setHeardSpeech(false);
   if(!s)return;
   if(!accept){
    // Discard cancelled audio and detach queued recorder callbacks before stop.
@@ -176,7 +178,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
  const begin=useCallback(async()=>{
   if(active.current||saved.current||!userId.current||!mounted.current||document.hidden)return;
   const token=attempts.current.begin();if(token===null)return;
-  stopGuidance();setHeardError(false);setTranscript("");setSeconds(60);setState("permission");setMessage("");
+  stopGuidance();setHeardError(false);setHeardSpeech(false);setSeconds(60);setState("permission");setMessage("");
   const navigatorMedia=navigator.mediaDevices;
   const w=window as Window&{SpeechRecognition?:new()=>WebRecognition;webkitSpeechRecognition?:new()=>WebRecognition};
   const Voice=w.SpeechRecognition||w.webkitSpeechRecognition;
@@ -193,7 +195,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
    const recorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);
    const s={token,stream,recorder,recognition:null as WebRecognition|null,chunks:[] as BlobPart[]};
    session.current=s;active.current=true;done.current=false;startedAt.current=Date.now();
-   recorder.ondataavailable=e=>{if(e.data.size)s.chunks.push(e.data)};
+   recorder.ondataavailable=e=>{if(session.current===s&&e.data.size)s.chunks.push(e.data)};
    const failCapture=()=>{
     if(!attempts.current.owns(token)||session.current!==s)return;
     stop(false);setState("unavailable");setMessage("Recording was interrupted. Tap Start to retry or Help for a written declaration.");
@@ -206,6 +208,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
      if(session.current===s)session.current=null;
      if(mounted.current){
       const blob=new Blob(s.chunks,{type:recorder.mimeType||mime||"audio/webm"});
+      s.chunks.length=0;
       void finalizeRef.current("speech-recognition-semantic-match",blob);
      }
     }else if(attempts.current.owns(token)){
@@ -214,7 +217,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
    };
    recorder.start(250);
    setState("listening");setMessage("");
-   let heardSpeech=false;
+   let heardAnySpeech=false;
    {
     const recognizer=new Voice();s.recognition=recognizer;
     let previousText="",currentText="";
@@ -225,7 +228,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
      const parts=[];for(let i=0;i<event.results.length;i++)parts.push(event.results[i][0]?.transcript||"");
      currentText=parts.join(" ").trim();
      const value=[previousText,currentText].filter(Boolean).join(" ").slice(-850);
-     if(value){heardSpeech=true;setTranscript(value)}
+     if(value&&!heardAnySpeech){heardAnySpeech=true;setHeardSpeech(true)}
      if(nudgeTimer)clearTimeout(nudgeTimer);
      // A single fast, friendly response after a genuine pause, never a
      // repetitive loop and never reciting the declaration into the mic.
@@ -265,7 +268,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
     if(active.current&&attempts.current.owns(token)&&!done.current)guide("As-salamu alaykum. I’m HudHud. The microphone is recording. You may begin your Shahada.");
    },950));
    reminders.current.push(setTimeout(()=>{
-    if(active.current&&attempts.current.owns(token)&&!done.current&&!heardSpeech){setMessage("Take your time. I’m listening. Say your Shahada whenever you’re ready.");guide("Take your time. I’m listening. Say your Shahada when you’re ready.");}
+    if(active.current&&attempts.current.owns(token)&&!done.current&&!heardAnySpeech){setMessage("Take your time. I’m listening. Say your Shahada whenever you’re ready.");guide("Take your time. I’m listening. Say your Shahada when you’re ready.");}
    },30000));
   }catch(e){
    granted?.getTracks().forEach(track=>track.stop());
@@ -340,12 +343,13 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
      <div className="hudV2HelpActions"><button onClick={back} type="button">← Back</button><button className="isPrimary" disabled={!manual||!terms||saved.current} onClick={completeManual} type="button">Continue →</button></div>
     </div>:<>
     <HudHudShahadaGuide
-      state={state} seconds={seconds} heardSpeech={Boolean(transcript)}
+      state={state} seconds={seconds} heardSpeech={heardSpeech}
       message={state==="listening"&&!heardError&&!message?"":message}
     />
     {heardError&&state==="listening"&&<small className="hudV2Gentle">Your browser cannot recognize speech right now. Help offers another way.</small>}
+    {(state==="ready"||state==="unavailable")&&<p id={privacyNoteId} className="hudV2PrivacyNote">Your browser may use its speech-recognition service to process your voice. If the Shahada is recognized, we save the recording in the private Shahada vault. You can choose a written affirmation in Help without recording.</p>}
     <div className="hudV2ShahadaActions">
-     {(state==="ready"||state==="unavailable")&&<button type="button" className="hudV2Primary" onClick={()=>void begin()}>Start recording</button>}
+     {(state==="ready"||state==="unavailable")&&<button type="button" className="hudV2Primary" aria-describedby={privacyNoteId} onClick={()=>void begin()}>Start recording</button>}
      {state==="permission"&&<button type="button" className="hudV2QuietButton" onClick={()=>{stop(false);setState("ready");setMessage("Microphone request cancelled. Tap Start when you're ready.");}}>Cancel microphone request</button>}
      {state==="listening"&&<><button type="button" className="hudV2QuietButton" onClick={()=>{stop(false);stopGuidance();setState("ready");setMessage("Recording paused. Tap Start when you're ready.");}}>Pause</button><button type="button" className="hudV2QuietButton" onClick={()=>{stop(false);stopGuidance();void begin()}}>Restart mic</button></>}
      <button type="button" className="hudV2QuietButton" onClick={openHelp} disabled={state==="checking"||state==="saving"||state==="recognized"||state==="complete"}>Help</button>
