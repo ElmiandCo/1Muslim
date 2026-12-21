@@ -391,3 +391,31 @@ test("guest diagnostic cannot use a live key or run in production and never fulf
  assert.ok(page.includes("if(!guestTestPreviewEnabled(process.env))notFound()"));
  assert.ok(proxy.includes('process.env.MEMBERSHIP_GUEST_TEST_ENABLED==="true"&&pathname === "/membership/guest-test"'));
 });
+
+test("paid guest test receipt binds to a verified account without modifying real membership",async()=>{
+ const {guestTestReceiptLink}=await import("../lib/server/membership-guest-test.mjs");
+ const browser="a".repeat(64),member="b".repeat(64),other="c".repeat(64);
+ const paid={id:"cs_test_receipt",livemode:false,metadata:{guest_payment_diagnostic:"v1",browser_claim:browser,plan:"security"},currency:"usd",amount_total:100,mode:"payment",status:"complete",payment_status:"paid",customer_details:{email:"test@example.invalid"}};
+ assert.equal(guestTestReceiptLink(paid,{}),null);
+ assert.equal(guestTestReceiptLink(paid,{claimHash:browser}).canLink,false);
+ assert.equal(guestTestReceiptLink(paid,{accountFingerprint:member,recoveryMatches:true}).canLink,true);
+ assert.equal(guestTestReceiptLink(paid,{accountFingerprint:member,verifiedEmail:"TEST@example.invalid"}).canLink,true);
+ assert.equal(guestTestReceiptLink(paid,{accountFingerprint:member,verifiedEmail:"wrong@example.invalid"}),null);
+ assert.equal(guestTestReceiptLink({...paid,livemode:true},{accountFingerprint:member,recoveryMatches:true}),null);
+ assert.equal(guestTestReceiptLink({...paid,payment_status:"unpaid"},{accountFingerprint:member,recoveryMatches:true}).canLink,false);
+ const linked={...paid,metadata:{...paid.metadata,guest_test_account:member,guest_test_access:"lifetime"}};
+ assert.equal(guestTestReceiptLink(linked,{accountFingerprint:member}).linked,true);
+ assert.equal(guestTestReceiptLink(linked,{accountFingerprint:member}).access,"lifetime");
+ assert.equal(guestTestReceiptLink(linked,{accountFingerprint:other,recoveryMatches:true}).conflict,true);
+ assert.equal(guestTestReceiptLink(linked,{accountFingerprint:other,recoveryMatches:true}).access,null);
+ const route=read("app/api/membership/guest-test/link/route.ts");
+ assert.ok(route.includes("db.auth.getUser()"));
+ assert.ok(route.includes("user.email_confirmed_at"));
+ assert.ok(route.includes("timingSafeEqual"));
+ assert.ok(route.includes("guestTestKeyAllowed(process.env)"));
+ assert.ok(route.includes("intent.amount_received===amount"));
+ assert.ok(route.includes("!charge.refunded&&!charge.disputed"));
+ assert.ok(route.includes('idempotencyKey:"1muslim-test-account-link-v1:"+id'));
+ assert.ok(route.includes("decision?.linked"));
+ assert.doesNotMatch(route,/adminDb\(|fulfillPaidMembershipSession|\.from\(|auth\.signUp|\.auth\.admin/);
+});
