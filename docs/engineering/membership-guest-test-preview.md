@@ -1,0 +1,10 @@
+# Membership guest-first Stripe test (preview only)
+
+This diagnostic isolates card checkout from account creation, payment fulfillment and the live database. It uses Stripe's existing test-mode catalog as its only payment record. It does **not** represent a real membership or grant even test application access; a separately isolated Supabase fixture and signed test webhook are still necessary to verify account creation, durable linking and entitlement/concurrency behavior.
+
+## One-time setup in existing Vercel project
+- Preview branch `engineering/hudhud-access-ladder-dec12`: plain `MEMBERSHIP_GUEST_TEST_ENABLED=true`.
+- On the same preview branch only, store a Stripe test-mode restricted key (preferred, with read Prices, Products, Coupons and Checkout Sessions read/write) as the sensitive variable `MEMBERSHIP_STRIPE_TEST_KEY`. A standard test key also works; never reuse a live key. The connector can read test data but cannot supply an application API key. Do not expose keys in chat or Git.
+- Redeploy the exact PR head. Open the generated deployment hostname at `/membership/guest-test`. Only the exact Vercel preview hostname is accepted; production and live keys fail closed.
+- Use a fictitious test email, card 4242 4242 4242 4242, expiration 12/30, CVC 123 and ZIP 55432. Select Lifetime first. Stripe should show test mode, $1 and return to the same preview with a verified receipt. Test-only monthly and annual catalog scenarios are available too; the monthly introductory scenario does not infer real account eligibility.
+- No production flags, accounts, database rows, migrations, live Stripe payments, or sponsor claims are changed. Do not advertise this diagnostic as release or fulfillment verification. A real guest-pay-before-registration flow must bind a durable payment to a verified email/account, prevent duplicate lifetime access or subscriptions, handle retries/refunds and abandoned accounts, and prove signed-webhook fulfillment against isolated test data before launch. Existing signed-in payment protections remain unchanged.

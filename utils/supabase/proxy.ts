@@ -74,7 +74,8 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith("/features/") || pathname === "/growth" ||
     pathname === "/data-policy" || pathname === "/llms.txt" ||
     // Public pricing only; payment, claim and entitlement verification still require authentication.
-    pathname === "/membership" || pathname === "/membership/sponsor";
+    pathname === "/membership" || pathname === "/membership/sponsor" ||
+    (process.env.VERCEL_ENV==="preview"&&process.env.MEMBERSHIP_GUEST_TEST_ENABLED==="true"&&pathname === "/membership/guest-test");
   const guestAllowed = publicInformationPage || pathname === "/" || pathname === "/search" || pathname.startsWith("/quran-recitals") || pathname === "/messages" || pathname.startsWith("/messages/call/") || pathname === "/messenger-design" || pathname.startsWith("/auth") ||
     pathname.startsWith("/terms") || pathname.startsWith("/privacy") ||
     pathname.startsWith("/api/") || pathname.startsWith("/_next/") ||

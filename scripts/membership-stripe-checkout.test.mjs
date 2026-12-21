@@ -361,3 +361,33 @@ test("free shortcut selects the receiving action without paying or claiming and 
  assert.doesNotMatch(pick,/fetch\(|\/api\/|void buy|void claim/);
  assert.doesNotMatch(card,/fetch\(|\/api\/|setPool/);
 });
+
+test("guest diagnostic cannot use a live key or run in production and never fulfills a real membership",async()=>{
+ const {guestTestPreviewEnabled,guestTestKeyAllowed,guestTestSessionState}=await import("../lib/server/membership-guest-test.mjs");
+ const preview={VERCEL_ENV:"preview",MEMBERSHIP_GUEST_TEST_ENABLED:"true",MEMBERSHIP_STRIPE_TEST_KEY:"rk_test_fixture"};
+ assert.equal(guestTestPreviewEnabled(preview),true);
+ assert.equal(guestTestKeyAllowed(preview),true);
+ assert.equal(guestTestKeyAllowed({...preview,VERCEL_ENV:"production"}),false);
+ assert.equal(guestTestKeyAllowed({...preview,MEMBERSHIP_GUEST_TEST_ENABLED:"false"}),false);
+ assert.equal(guestTestKeyAllowed({...preview,MEMBERSHIP_STRIPE_TEST_KEY:"rk_live_fixture"}),false);
+ assert.equal(guestTestKeyAllowed({...preview,MEMBERSHIP_STRIPE_TEST_KEY:"",STRIPE_SECRET_KEY:"sk_live_fixture"}),false);
+ const claim="a".repeat(64);
+ const paid={id:"cs_test_fixture",livemode:false,metadata:{guest_payment_diagnostic:"v1",browser_claim:claim,plan:"security"},currency:"usd",amount_total:100,mode:"payment",status:"complete",payment_status:"paid"};
+ assert.deepEqual(guestTestSessionState(paid,claim),{state:"paid",plan:"security",amountCents:100,testMode:true});
+ assert.equal(guestTestSessionState(paid,"b".repeat(64)),null);
+ assert.equal(guestTestSessionState({...paid,livemode:true},claim),null);
+ assert.equal(guestTestSessionState({...paid,id:"cs_live_fixture"},claim),null);
+ assert.equal(guestTestSessionState({...paid,amount_total:99},claim),null);
+ assert.equal(guestTestSessionState({...paid,metadata:{...paid.metadata,membership_checkout:"v1"}},claim),null);
+ assert.equal(guestTestSessionState({...paid,payment_status:"unpaid"},claim).state,"pending");
+ const route=read("app/api/membership/guest-test/route.ts");
+ const page=read("app/membership/guest-test/page.tsx");
+ const proxy=read("utils/supabase/proxy.ts");
+ assert.ok(route.includes("new Stripe(process.env.MEMBERSHIP_STRIPE_TEST_KEY!)"));
+ assert.ok(route.includes('req.headers.get("origin")!==origin'));
+ assert.ok(route.includes("url.host!==process.env.VERCEL_URL"));
+ assert.ok(route.includes("httpOnly:true"));
+ assert.doesNotMatch(route,/adminDb\(|fulfillPaidMembershipSession|\.from\("membership_|auth\.signUp/);
+ assert.ok(page.includes("if(!guestTestPreviewEnabled(process.env))notFound()"));
+ assert.ok(proxy.includes('process.env.MEMBERSHIP_GUEST_TEST_ENABLED==="true"&&pathname === "/membership/guest-test"'));
+});
