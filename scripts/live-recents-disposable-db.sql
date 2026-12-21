@@ -43,6 +43,31 @@ select public.live_recents_set_consent(true);
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
 select public.live_recents_set_consent(true);
 reset role;
+-- Exercise the named table constraints independently of the trusted RPC
+-- guards. Every rejected INSERT is rolled back by the exception block.
+do $$
+declare r record; actual_constraint text;
+begin
+ for r in select * from (values
+  ('image'::text,0::integer,null::integer,'live_recents_valid_likes'::text),
+  ('video',null,0,'live_recents_valid_comments'),
+  ('post',-1,null,'live_recents_valid_likes'),
+  ('post',null,-1,'live_recents_valid_comments')
+ ) as cases(kind,likes,comments,expected_constraint)
+ loop
+  begin
+   insert into public.live_recents_references
+    (owner_id,activity_id,kind,status,source_version,activity_at,updated_at,likes,comments)
+   values ('00000000-0000-0000-0000-000000000001',gen_random_uuid(),r.kind,'ready',1,now(),now(),r.likes,r.comments);
+   raise exception 'Unexpected acceptance of invalid counts';
+  exception when check_violation then
+   get stacked diagnostics actual_constraint = constraint_name;
+   if actual_constraint is distinct from r.expected_constraint then
+    raise exception 'Wrong CHECK: expected %, got %',r.expected_constraint,actual_constraint;
+   end if;
+  end;
+ end loop;
+end$$;
 set local role service_role;
 do $$
 declare a uuid:='00000000-0000-0000-0000-000000000001';
@@ -56,6 +81,15 @@ begin
  or not public.live_recents_record(b,gb,'10000000-0000-0000-0000-000000000002','post','ready',1,ts,ts,true,1,0,null) then
   raise exception 'Initial events rejected';
  end if;
+ -- Counts are optional for posts and forbidden on all other kinds. A verified
+ -- post may be created before metrics are available; the later retention
+ -- loop will age out this older ordinary reference.
+ if not public.live_recents_record(a,g,'10000000-0000-0000-0000-000000000006','post','ready',1,ts,ts,true,null,null,null)
+ or public.live_recents_record(a,g,'10000000-0000-0000-0000-000000000007','image','running',1,ts,ts,true,0,null,20)
+ or public.live_recents_record(a,g,'10000000-0000-0000-0000-000000000008','video','running',1,ts,ts,true,null,0,null)
+ or public.live_recents_record(a,g,'10000000-0000-0000-0000-000000000009','post','ready',1,ts,ts,true,-1,null,null)
+ or public.live_recents_record(a,g,'10000000-0000-0000-0000-000000000010','post','ready',1,ts,ts,true,null,-1,null)
+ then raise exception 'Invalid optional counts contract'; end if;
  -- Ordinary references and indeterminate creative jobs MUST accept NULL progress.
  if not public.live_recents_record(a,g,'10000000-0000-0000-0000-000000000003','video','running',1,ts,ts,true,null,null,null)
  or public.live_recents_record(a,g,'10000000-0000-0000-0000-000000000004','post','ready',1,ts,ts,true,0,0,100)

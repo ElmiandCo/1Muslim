@@ -59,3 +59,16 @@ explicitly permits NULL for all kinds; measured non-NULL progress is still
 restricted to creative jobs and valid status ranges. The fixture also asserts
 indeterminate creative progress, measured running progress and rejected invalid
 progress inputs. This is a candidate fix, not evidence of passing database CI.
+
+### Optional engagement metrics constraint
+The subsequent real PostgreSQL run at d1504525 (job 156449531278) again
+failed on a running image with progress 20 and NULL likes/comments. Both
+count expressions previously combined a NULL comparison with a false
+kind predicate; under SQL three-valued logic the CHECK is false for
+non-post rows even when counts are absent. Explicit NULL alternatives
+are now used for both named count CHECKs; actual non-NULL metrics remain
+restricted to posts and nonnegative values. The fixture tests absent and
+zero counts, rejects negative/post-inapplicable counts via the RPC, and
+asserts the exact table CHECK for invalid direct inserts in the disposable
+cluster. PostgreSQL CI at the new exact head must still pass. No production
+migration or permission changes are included.

@@ -21,8 +21,8 @@ create table public.live_recents_references (
  activity_at timestamptz not null,
  updated_at timestamptz not null,
  pinned boolean not null default false,
- likes integer check (likes >= 0 and kind = 'post'),
- comments integer check (comments >= 0 and kind = 'post'),
+ likes integer constraint live_recents_valid_likes check (likes is null or (likes >= 0 and kind = 'post')),
+ comments integer constraint live_recents_valid_comments check (comments is null or (comments >= 0 and kind = 'post')),
  progress numeric(5,2) constraint live_recents_valid_progress check (progress is null or (
    kind in ('image','video','character','presentation') and
    ((status in ('queued','running','action_required') and progress >= 0 and progress < 100)
