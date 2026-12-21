@@ -65,6 +65,18 @@ jobs:
           scripts/hudhud-curated-muslim-photos.test.mjs
       - name: HudHud live voice transcription and premium typography regression
         run: node --experimental-strip-types --test scripts/hudhud-voice-instant-search-20261205.test.mjs
+      - name: Stories native pilot regression tests
+        timeout-minutes: 10
+        env:
+          ATLASCLOUD_API_KEY: ''
+          AI_GATEWAY_API_KEY: ''
+        run: |
+          set -euo pipefail
+          export STORIES_TEST_FFMPEG="$(command -v ffmpeg)"
+          export STORIES_TEST_FFPROBE="$(command -v ffprobe)"
+          test -x "$STORIES_TEST_FFMPEG"
+          test -x "$STORIES_TEST_FFPROBE"
+          node --experimental-strip-types --test --test-concurrency=1 scripts/stories-character-draft.test.mjs scripts/stories-render-reference.test.mjs scripts/stories-pilot-*.test.mjs
       - name: TypeScript validation
         run: npx tsc --noEmit
       - name: Production build
