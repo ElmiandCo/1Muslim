@@ -422,3 +422,23 @@ test("paid guest test receipt binds to a verified account without modifying real
  const withoutHashDecoding=route.replace('timingSafeEqual(Buffer.from(a,"hex"),Buffer.from(b,"hex"))','constantTimeHashCompare(a,b)');
  assert.doesNotMatch(withoutHashDecoding,/adminDb\(|fulfillPaidMembershipSession|\.from\(|auth\.signUp|\.auth\.admin|\.rpc\(|\.auth\.updateUser/);
 });
+
+test("production checkout pins the correct live merchant catalog and rejects test ledger writes",async()=>{
+ const {MEMBERSHIP_LIVE_PRICE_IDS,verifyLiveMembershipPriceIds,isLiveMembershipReceipt}=await import("../lib/server/membership-catalog.mjs");
+ assert.deepEqual(verifyLiveMembershipPriceIds({...MEMBERSHIP_LIVE_PRICE_IDS}),MEMBERSHIP_LIVE_PRICE_IDS);
+ for(const plan of ["security","unlocked","pro"])assert.throws(()=>verifyLiveMembershipPriceIds({...MEMBERSHIP_LIVE_PRICE_IDS,[plan]:"price_other_account"}),/merchant catalog mismatch/);
+ assert.equal(isLiveMembershipReceipt({id:"cs_live_fixture",livemode:true}),true);
+ for(const bad of [{id:"cs_test_fixture",livemode:false},{id:"cs_test_fixture",livemode:true},{id:"cs_live_fixture",livemode:false},null])assert.equal(isLiveMembershipReceipt(bad),false);
+ const payment=read("lib/server/membership-payment.ts"),checkout=read("app/api/membership/checkout/route.ts");
+ const hook=read("app/api/stripe/webhook/route.ts"),status=read("app/api/membership/status/route.ts");
+ assert.ok(payment.includes("liveMode?verifyLiveMembershipPriceIds(ids):ids"));
+ assert.ok(payment.includes('process.env.VERCEL_ENV!=="production"||!isLiveMembershipReceipt(session)'));
+ assert.ok(payment.includes('process.env.VERCEL_ENV!=="production"||sub.livemode!==true'));
+ assert.ok(hook.includes('process.env.VERCEL_ENV!=="production"||event.livemode!==true'));
+ assert.ok(status.includes('process.env.VERCEL_ENV!=="production"||!/^cs_live_'));
+ assert.ok(checkout.includes('session.livemode!==true||session.status!=="open"'));
+ assert.ok(checkout.includes('user.is_anonymous||(!user.email_confirmed_at&&!user.phone_confirmed_at)'));
+ const preflight=checkout.slice(checkout.indexOf("// Read-only live-catalog preflight."),checkout.indexOf("if(!config.enabled){logUnavailableCheckoutConfiguration"));
+ assert.ok(preflight.includes("liveCatalogVerified:true,ledgerReachable:true"));
+ assert.doesNotMatch(preflight,/checkout\.sessions\.create|\.insert\(|\.update\(|\.delete\(|fulfillPaidMembershipSession\(/);
+});

@@ -1,7 +1,7 @@
 import type Stripe from "stripe";
 import {adminDb} from "../stripe-unlocked";
 import {reconcileSponsorSession} from "./sponsor-pool";
-import {MEMBERSHIP_LOOKUP_KEYS,verifyMembershipCatalog,type CatalogPlan} from "./membership-catalog.mjs";
+import {MEMBERSHIP_LOOKUP_KEYS,verifyMembershipCatalog,verifyLiveMembershipPriceIds,isLiveMembershipReceipt,type CatalogPlan} from "./membership-catalog.mjs";
 
 export type MembershipPlan="security"|"unlocked"|"pro"|"sponsor";
 export const MEMBERSHIP_PRICES={
@@ -51,6 +51,9 @@ export function membershipConfig(){
   return {enabled:false,reason:"Live membership checkout is awaiting verification."};
  if(process.env.VERCEL_ENV==="production"&&/^(?:sk|rk)_test_/.test(key))
   return {enabled:false,reason:"Live Stripe keys are required for production checkout."};
+ // Ordinary membership routes share the real ledger. The separate guest
+ // diagnostic uses a dedicated test key and does not write this ledger.
+ if(process.env.VERCEL_ENV!=="production")return {enabled:false,reason:"Use the isolated guest test checkout in preview."};
  return {enabled:true,reason:null};
 }
 export function validateMembershipPlan(value:unknown):MembershipPlan|null{
@@ -67,7 +70,8 @@ export async function resolveMembershipCatalog(s:Stripe){
   active:true,lookup_keys:Object.values(MEMBERSHIP_LOOKUP_KEYS),limit:10,expand:["data.product"]
  });
  if(result.has_more)throw Error("Membership catalog returned too many prices");
- return verifyMembershipCatalog(result.data,MEMBERSHIP_PRICES,liveMode);
+ const ids=verifyMembershipCatalog(result.data,MEMBERSHIP_PRICES,liveMode);
+ return liveMode?verifyLiveMembershipPriceIds(ids):ids;
 }
 export function buildMembershipCheckoutItems(plan:MembershipPlan,sponsorCount:number,catalog:Record<CatalogPlan,string>){
  membershipAmount(plan,sponsorCount);
@@ -84,6 +88,8 @@ export function isRecurring(plan:MembershipPlan){return plan==="unlocked"||plan=
 export async function fulfillPaidMembershipSession(session:Stripe.Checkout.Session){
  if(session.metadata?.membership_checkout!=="v1")return false;
  if(session.payment_status!=="paid")return false;
+ if(process.env.VERCEL_ENV!=="production"||!isLiveMembershipReceipt(session)||session.status!=="complete")
+  throw Error("Non-live or incomplete receipt cannot mutate the real membership ledger");
  const userId=session.client_reference_id;
  const customer=typeof session.customer==="string"?session.customer:session.customer?.id;
  const subscription=typeof session.subscription==="string"?session.subscription:session.subscription?.id||null;
@@ -106,6 +112,7 @@ export async function fulfillPaidMembershipSession(session:Stripe.Checkout.Sessi
 }
 export async function syncNewMembershipSubscription(sub:Stripe.Subscription){
  if(sub.metadata?.membership_checkout!=="v1")return;
+ if(process.env.VERCEL_ENV!=="production"||sub.livemode!==true)throw Error("Non-live membership subscription cannot mutate the real ledger");
  const db=adminDb();
  const allowed=["incomplete","incomplete_expired","trialing","active","past_due","canceled","unpaid","paused"];
  const status=allowed.includes(sub.status)?sub.status:"inactive";

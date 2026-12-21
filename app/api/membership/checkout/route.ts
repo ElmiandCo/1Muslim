@@ -26,8 +26,25 @@ function logUnavailableCheckoutConfiguration(){
   vercelEnvironment:process.env.VERCEL_ENV||"unknown"
  });
 }
-export async function GET(){
+export async function GET(req:Request){
  const config=membershipConfig();
+ // Read-only live-catalog preflight. Report only booleans; never start
+ // checkout, disclose credentials, or modify the payment switch.
+ if((process.env.VERCEL_ENV==="production"||
+    process.env.VERCEL_ENV==="preview"&&process.env.MEMBERSHIP_GUEST_TEST_ENABLED==="true")&&
+    new URL(req.url).searchParams.get("readiness")==="1"){
+  try{
+   if(!/^(?:sk|rk)_live_/.test(process.env.STRIPE_SECRET_KEY||"")||!/^whsec_/.test(process.env.STRIPE_WEBHOOK_SECRET||""))throw Error("Live configuration missing");
+   const s=stripe();const catalog=await resolveMembershipCatalog(s);
+   await firstMonthCoupon(s,catalog.unlocked);
+   const db=adminDb();const [orders,access,pool]=await Promise.all([
+    db.from("membership_orders").select("id",{head:true,count:"exact"}).limit(1),
+    db.from("membership_access").select("user_id",{head:true,count:"exact"}).limit(1),
+    db.rpc("sponsor_pool_summary")]);
+   if(orders.error||access.error||pool.error)throw Error("Ledger unavailable");
+   return NextResponse.json({enabled:config.enabled,liveCatalogVerified:true,ledgerReachable:true,webhookSecretConfigured:true},{headers:noStore});
+  }catch{return NextResponse.json({enabled:false,liveCatalogVerified:false,reason:"Live payment readiness could not be verified."},{status:503,headers:noStore});}
+ }
  if(!config.enabled){logUnavailableCheckoutConfiguration();return NextResponse.json({enabled:false,reason:config.reason},{headers:noStore});}
  try{
   const s=stripe();const catalog=await resolveMembershipCatalog(s);
@@ -45,6 +62,7 @@ export async function POST(req:Request){
   return NextResponse.json({error:"This checkout request must originate from 1Muslim.Live."},{status:403,headers:noStore});
  const user=await authenticatedUser();
  if(!user)return NextResponse.json({error:"Sign in to your 1Muslim.Live account to pay securely.",signinRequired:true},{status:401,headers:noStore});
+ if(user.is_anonymous||(!user.email_confirmed_at&&!user.phone_confirmed_at))return NextResponse.json({error:"Verify your account contact before paying.",signinRequired:true},{status:403,headers:noStore});
  const config=membershipConfig();
  if(!config.enabled)return NextResponse.json({error:config.reason},{status:503,headers:noStore});
  let body:unknown;
@@ -139,7 +157,7 @@ export async function POST(req:Request){
   const idempotencyKey=["1muslim-membership-v3",user.id,plan,sponsorCount,
    catalogPriceId,expected,Math.floor(Date.now()/30000)].join(":");
   const session=await s.checkout.sessions.create(checkoutParams,{idempotencyKey});
-  if(session.status!=="open"||!session.url||session.currency!=="usd"||session.amount_total!==expected||
+  if(session.livemode!==true||session.status!=="open"||!session.url||session.currency!=="usd"||session.amount_total!==expected||
    session.mode!==(recurring?"subscription":"payment")){
    try{await s.checkout.sessions.expire(session.id)}catch{}
    throw Error("Stripe's total did not match the advertised price");

@@ -9,6 +9,9 @@ export async function POST(req:Request) {
  if(!signature||!secret)return NextResponse.json({error:"Webhook configuration missing"},{status:400});
  let event:Stripe.Event;
  try {event=stripe().webhooks.constructEvent(await req.text(),signature,secret);}catch{return NextResponse.json({error:"Invalid signature"},{status:400});}
+ // The ordinary webhook uses the real database; sandbox deliveries belong
+ // to the isolated test path, never to legacy or new live entitlements.
+ if(process.env.VERCEL_ENV!=="production"||event.livemode!==true)return NextResponse.json({error:"Live production webhook required"},{status:400});
  try {
  const db=adminDb(), s=stripe();
  if(["charge.refunded","charge.dispute.created","charge.dispute.closed","charge.dispute.funds_withdrawn","charge.dispute.funds_reinstated"].includes(event.type))

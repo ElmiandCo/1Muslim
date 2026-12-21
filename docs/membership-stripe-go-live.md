@@ -56,3 +56,9 @@ The site has existing `/api/stripe/checkout` code for a **legacy $3.99 price**. 
 - Return page unauthenticated or unpaid -> never grant access or display payment as confirmed.
 - Webhook retries -> atomically return `already_paid`, no duplicate sponsorships or reactivation.
 - Cancel -> return to the member-selected plan and sponsorship quantity without payment.
+
+## December 20 verification and separation
+- The merchant's $1 Stripe test Checkout receipt completed and was linked to the owner's verified test account; persistent isolated activation (150 simulated responses) was independently confirmed in Stripe test metadata. No production entitlement or order was created.
+- A rollback-only temporary clone of the deployed fulfillment and quota functions passed 13 assertions using the verified test receipt and synthetic monthly/annual cases, including duplicate fulfillment, wrong owner/amount rejection, and 10/50/150 limits. This is SQL fixture evidence, not a signed webhook delivery or a production account test.
+- The live catalog is pinned to the three approved live Stripe Price IDs. Ordinary checkout, receipt fulfillment, and webhook processing cannot operate from a preview or accept test receipts into the real ledger. The separate guest test is still preview-only.
+- Read-only `GET /api/membership/checkout?readiness=1` checks the deployed live catalog, coupon, ledger access and signing-secret configuration without opening a Checkout Session. Secret configuration is not proof of an actual signed webhook delivery. Keep sponsor and live payment flags off until the independent remaining release checks pass.
