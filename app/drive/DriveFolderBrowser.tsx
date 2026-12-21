@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState} from "react";
 import type {PointerEvent as ReactPointerEvent,DragEvent as ReactDragEvent} from "react";
 import type {DriveCommand} from "../lib/drive-metadata-command";
-import {parseDriveSnapshot,folderEdit,folderReorder,fileReorder,drivePointerDrop,folderMove} from "../lib/drive-browser-model";
+import {parseDriveSnapshot,folderEdit,folderReorder,fileReorder,drivePointerDrop,folderMove,initialRootPlacement} from "../lib/drive-browser-model";
 import type {DriveSnapshot,DriveFolder} from "../lib/drive-browser-model";
 import styles from "./DriveFolderBrowser.module.css";
 
@@ -122,6 +122,7 @@ function OwnerBrowser(){
     {moving&&<button type="button" disabled={busy} onClick={()=>void mutate({kind:"place",item:moving,folder:f.id,before:null,revision:current.revision})}>Move file here</button>}</div>
    </article>)}</div>
    <h3>Files <small>{current.totalItems}</small></h3>
+   {folderId===null&&current.items.some(item=>item.position===null)&&<p>New files appear after your custom order. Add them to the order, or drag them before an already ordered file. Ordering is saved to your private library.</p>}
    {moving&&<div className={styles.actions}><span role="status">Choose a folder for the selected file.</span>{folderId&&<button disabled={busy} type="button" onClick={()=>void mutate({kind:"place",item:moving,folder:trail[trail.length-2]?.id??null,before:null,revision:current.revision})}>Move to parent</button>}<button type="button" disabled={busy} onClick={()=>setMoving(null)}>Cancel move</button></div>}
    {!current.items.length&&<p>No files here.</p>}
    {(offset>0||current.nextOffset!==null)&&<p>Showing {offset+1}–{offset+current.items.length} of {current.totalItems} files. Pages reflect the latest available files; refresh after changes. File ordering requires a single complete page.</p>}
@@ -129,6 +130,7 @@ function OwnerBrowser(){
    <div className={styles.grid}>{current.items.map(item=><article key={item.id} data-drive-drop-kind="file" data-drive-drop-id={item.id} className={styles.card} draggable={!busy} onDragStart={e=>desktopStart(e,"file",item.id)} onDragEnd={()=>{dragging.current=null;}} onDragOver={e=>desktopOver(e,"file",item.id)} onDrop={e=>desktopDrop(e,"file",item.id)}>
     <div className={styles.file}><span aria-hidden="true">{item.mediaType.startsWith("image/")?"▧":item.mediaType.startsWith("video/")?"▷":"▤"}</span><strong>{item.mediaType}</strong><small>{item.bytes.toLocaleString()} bytes · {new Date(item.createdAt).toLocaleDateString()}</small></div>
     <div className={styles.actions}>{touchHandle("file",item.id)}<button type="button" disabled={busy} aria-pressed={moving===item.id} onClick={()=>{setMovingFolder(null);setMoving(item.id);}}>Move</button>
+    {item.position===null&&folderId===null&&<button type="button" disabled={busy||!initialRootPlacement(current,item.id)} onClick={()=>void mutate(initialRootPlacement(current,item.id))}>Add to order</button>}
     <button type="button" aria-label="Move file up" disabled={busy||!fileReorder(current,item.id,-1)} onClick={()=>void mutate(fileReorder(current,item.id,-1))}>↑</button>
     <button type="button" aria-label="Move file down" disabled={busy||!fileReorder(current,item.id,1)} onClick={()=>void mutate(fileReorder(current,item.id,1))}>↓</button></div>
    </article>)}</div>

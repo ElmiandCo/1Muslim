@@ -1,4 +1,4 @@
-import test from "node:test";import assert from "node:assert/strict";import {parseDriveSnapshot,folderEdit,folderReorder,fileReorder,drivePointerDrop,folderMove} from "../app/lib/drive-browser-model.ts";
+import test from "node:test";import assert from "node:assert/strict";import {parseDriveSnapshot,folderEdit,folderReorder,fileReorder,drivePointerDrop,folderMove,initialRootPlacement} from "../app/lib/drive-browser-model.ts";
 const a="11111111-1111-4111-8111-111111111111",b="22222222-2222-4222-8222-222222222222",c="33333333-3333-4333-8333-333333333333";
 const snapshot={revision:"4",folderId:null,folders:[{id:a,name:"Photos",position:0},{id:b,name:"Video",position:1}],items:[{id:a,mediaType:"image/png",bytes:4,createdAt:"2026-12-21T00:00:00Z",position:0},{id:b,mediaType:"image/png",bytes:4,createdAt:"2026-12-21T00:00:00Z",position:1},{id:c,mediaType:"image/png",bytes:4,createdAt:"2026-12-21T00:00:00Z",position:null}],totalItems:3,nextOffset:null};
 test("validate scope, revision and first-page shape",()=>{assert.deepEqual(parseDriveSnapshot(snapshot,null),snapshot);for(const x of [{...snapshot,folderId:a},{...snapshot,revision:4},{...snapshot,totalItems:5},{...snapshot,items:[...snapshot.items,snapshot.items[0]]},{...snapshot,folders:[{id:a,name:"",position:0}]}])assert.equal(parseDriveSnapshot(x,null),null);});
@@ -32,4 +32,19 @@ test("folder move accepts only visible source and sibling or one-level parent in
  assert.equal(folderMove(nested,b,{kind:"parent",id:c}),null);
  assert.equal(folderMove(nested,b,{kind:"parent",id:b}),null);
  assert.equal(folderMove(nested,b,{kind:"parent",id:"invalid"}),null);
+});
+
+test("unplaced root items can enter the custom order without a fabricated sibling",()=>{
+ const p=id=>({kind:"file",id});
+ const expected={kind:"place",item:c,folder:null,before:null,revision:"4"};
+ assert.deepEqual(initialRootPlacement(snapshot,c),expected);
+ assert.deepEqual(drivePointerDrop(snapshot,p(c),p(b)),{...expected,before:b});
+ const unordered={...snapshot,items:snapshot.items.map(item=>({...item,position:null}))};
+ assert.deepEqual(initialRootPlacement(unordered,c),expected);
+ assert.equal(drivePointerDrop(unordered,p(c),p(b)),null);
+ assert.equal(initialRootPlacement(snapshot,a),null);
+ assert.equal(initialRootPlacement({...snapshot,folderId:a},c),null);
+ assert.equal(initialRootPlacement({...snapshot,totalItems:101,nextOffset:100},c),null);
+ assert.equal(drivePointerDrop({...snapshot,totalItems:101,nextOffset:100},p(c),p(a)),null);
+ assert.equal(initialRootPlacement({...snapshot,revision:"5"},c).revision,"5");
 });

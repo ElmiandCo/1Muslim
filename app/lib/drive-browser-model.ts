@@ -24,6 +24,12 @@ export function folderReorder(snapshot:DriveSnapshot,id:string,direction:-1|1):D
  const index=snapshot.folders.findIndex(x=>x.id===id),target=index+direction;if(index<0||target<0||target>=snapshot.folders.length)return null;
  const folder=snapshot.folders[index];return {kind:"folder",id,parent:snapshot.folderId,name:folder.name,before:direction===-1?snapshot.folders[target].id:snapshot.folders[target+1]?.id??null,revision:snapshot.revision};
 }
+/** Explicitly place an unordered root file at the end of the custom order.
+ * Never guess an unplaced anchor or mutate a partial page. */
+export function initialRootPlacement(snapshot:DriveSnapshot,id:string):DriveCommand|null{
+ if(snapshot.folderId!==null||snapshot.nextOffset!==null||snapshot.totalItems!==snapshot.items.length||!snapshot.items.some(x=>x.id===id&&x.position===null))return null;
+ return {kind:"place",item:id,folder:null,before:null,revision:snapshot.revision};
+}
 export function fileReorder(snapshot:DriveSnapshot,id:string,direction:-1|1):DriveCommand|null{
  if(snapshot.nextOffset!==null||snapshot.totalItems!==snapshot.items.length)return null;
  const placed=snapshot.items.filter(x=>x.position!==null),index=placed.findIndex(x=>x.id===id),target=index+direction;
@@ -49,7 +55,9 @@ export function drivePointerDrop(snapshot:DriveSnapshot,source:{kind:"folder"|"f
  }
  if(snapshot.nextOffset!==null||snapshot.totalItems!==snapshot.items.length)return null;
  const placed=snapshot.items.filter(x=>x.position!==null),i=placed.findIndex(x=>x.id===source.id),j=placed.findIndex(x=>x.id===target.id);
- if(i<0||j<0)return null;
+ if(j<0)return null;
+ // A visible unordered root item can be placed before an actual ordered sibling.
+ if(i<0)return initialRootPlacement(snapshot,source.id)?{kind:"place",item:source.id,folder:null,before:target.id,revision:snapshot.revision}:null;
  return {kind:"place",item:source.id,folder:snapshot.folderId,before:i<j?placed[j+1]?.id??null:target.id,revision:snapshot.revision};
 }
 

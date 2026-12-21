@@ -109,3 +109,38 @@ end$$;
 reset role;
 rollback;
 \echo 'Drive metadata owner, folder cycle, order and active source fixture passed.'
+
+-- Root placement uses the existing authorization/revision RPC, without moving
+-- through a folder. A new upload stays unordered until explicitly placed.
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+do $$
+declare x uuid:='10000000-0000-0000-0000-000000000001';
+begin
+ if (public.one_muslim_drive_snapshot(null,0)->>'totalItems')::int<>2
+ or exists(select 1 from public.one_muslim_drive_placements)
+ then raise exception 'Expected unplaced root library'; end if;
+ if not public.one_muslim_drive_place_item(x,null,null,0)
+ or public.one_muslim_drive_snapshot(null,0)->'items'->0->>'id'<>x::text
+ then raise exception 'Initial root order not persisted'; end if;
+end$$;
+reset role;
+insert into public.hudhud_private_collection_items(id,owner_id,deleted_at) values
+ ('10000000-0000-0000-0000-000000000005','00000000-0000-0000-0000-000000000001',null);
+set local role authenticated;
+do $$
+declare x uuid:='10000000-0000-0000-0000-000000000001'; y uuid:='10000000-0000-0000-0000-000000000002'; z uuid:='10000000-0000-0000-0000-000000000005'; snap jsonb;
+begin
+ if public.one_muslim_drive_place_item(y,null,x,0) then raise exception 'Stale root placement accepted'; end if;
+ if public.one_muslim_drive_place_item(y,null,z,1) then raise exception 'Unplaced anchor accepted'; end if;
+ if not public.one_muslim_drive_place_item(y,null,x,1) then raise exception 'Root insertion failed'; end if;
+ snap:=public.one_muslim_drive_snapshot(null,0);
+ if snap->>'revision'<>'2' or (snap->>'totalItems')::int<>3
+ or snap->'items'->0->>'id'<>y::text or snap->'items'->1->>'id'<>x::text
+ or snap->'items'->2->>'id'<>z::text or snap->'items'->2->'position'<>'null'::jsonb
+ then raise exception 'Unexpected root order after new upload'; end if;
+end$$;
+reset role;
+rollback;
+\echo 'Root placement, stale revision and new unordered upload fixture passed.'
