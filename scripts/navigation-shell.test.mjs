@@ -55,3 +55,21 @@ test("Qur'an Library and Studio do not render the social bottom navigation",()=>
   // Ordinary routes keep using the global dock.
   assert.match(nav,/return <>\s*<header className=\{"oneGlobalNav"/);
 });
+
+// Keep all 1News launchers and editorial surfaces on one local owner-approved mark.
+test("1News uses a single white vector mark across existing app and editorial routes",()=>{
+ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const mark=read("public/assets/1news-logo.svg"),component=read("app/components/NewsLogo.tsx");
+ assert.match(mark,/<svg[^>]*viewBox="0 0 1100 425"/);
+ assert.match(mark,/<rect width="1100" height="425" fill="#fff"\/>/);
+ assert.doesNotMatch(mark,/<script|<image|https?:\/\/(?!www\.w3\.org\/2000\/svg)/i);
+ assert.ok(component.includes('"/assets/1news-logo.svg"'));
+ assert.ok(component.includes('objectFit:"contain"'));
+ assert.ok(component.includes('alt={decorative?"":"1News"}'));
+ for(const path of ["app/components/HomeAppIcon.tsx","app/components/HudHudElasticOrbits.tsx","app/components/HudHudChatWindow.tsx","app/components/ProfileQiblaCarousel.tsx","app/profile/page.tsx","app/qibla/newsroom/Newsroom.tsx","app/qibla/newsroom/[id]/LaunchArticle.tsx","app/qibla/newsroom/[id]/page.tsx","app/qibla/newsroom/about/page.tsx","app/qibla/newsroom/apply/page.tsx","app/qibla/newsletters/page.tsx","app/qibla/page.tsx","app/qibla/studio/page.tsx","app/qibla/command/page.tsx"])assert.ok(read(path).includes("<NewsLogo "),path);
+ assert.ok(read("app/components/HomeAppIcon.tsx").includes('case "Qibla":return'));
+ assert.ok(read("app/profile/page.tsx").includes('label:"News",href:"/qibla/newsroom"'));
+ assert.ok(read("app/components/HomePullDownGallery.tsx").includes('href="/qibla/newsroom"'));
+ assert.ok(read("app/qibla/newsroom/Newsroom.tsx").includes('href="/qibla/newsroom"'));
+ assert.ok(read("app/qibla/command/command.module.css").includes("object-fit:contain!important"));
+});
