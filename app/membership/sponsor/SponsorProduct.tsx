@@ -2,6 +2,7 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
+import MembershipAccountGate from "../MembershipAccountGate";
 type Pool={enabled:boolean;checkoutEnabled:boolean;available:number|null;claimed:number|null};
 const cash=(n:number)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(n);
 const number=(n:number)=>n.toLocaleString("en-US");
@@ -13,6 +14,8 @@ export default function SponsorProduct(){
  const [busy,setBusy]=useState<"pay"|"claim"|null>(null);
  const [notice,setNotice]=useState("");
  const [claimed,setClaimed]=useState(false);
+ const [signinOpen,setSigninOpen]=useState(false);
+ const [signedIn,setSignedIn]=useState<boolean|null>(null);
  const refresh=useCallback(async()=>{
   try{
    const r=await fetch("/api/membership/sponsor",{cache:"no-store"});
@@ -26,18 +29,22 @@ export default function SponsorProduct(){
   const n=Number(q.get("count")||q.get("sponsors")||"0");
   if(Number.isSafeInteger(n)&&n>=1&&n<=100)setCount(n);
   if(q.get("checkout")==="cancel")setNotice("Checkout canceled. No contribution was confirmed.");
+  if(q.get("signin")==="1")setSigninOpen(true);
+  if(q.get("authError")==="1")setNotice("Sign-in could not be completed. Try your 1Muslim ID or email here.");
+  let active=true;
+  void fetch("/api/stripe/status",{cache:"no-store",credentials:"same-origin"}).then(r=>{if(active){setSignedIn(r.ok?true:r.status===401?false:null);if(r.ok)setSigninOpen(false)}}).catch(()=>{});
   void refresh();
   const timer=window.setInterval(()=>{if(document.visibilityState==="visible")void refresh()},15000);
   const onFocus=()=>void refresh();
   window.addEventListener("focus",onFocus);
-  return()=>{clearInterval(timer);window.removeEventListener("focus",onFocus)};
+  return()=>{active=false;clearInterval(timer);window.removeEventListener("focus",onFocus)};
  },[refresh]);
  const addPlace=()=>{
   if(busy||count>=100)return;
   setCount(n=>Math.min(100,n+1));
   setHeartPulse(n=>n+1);
  };
- const signin=()=>window.location.assign("/auth?next="+encodeURIComponent("/membership/sponsor?count="+count));
+ const signin=()=>{setSignedIn(false);setSigninOpen(true);setBusy(null)};
  const buy=async()=>{
   if(busy||count<1||!pool?.checkoutEnabled)return;
   setBusy("pay");setNotice("");
@@ -69,6 +76,8 @@ export default function SponsorProduct(){
   <section className="mp-productHero"><button type="button" className="mp-productArt mp-sponsorTap" aria-label="Add one sponsored place for one dollar" disabled={!!busy||count>=100} onClick={addPlace}><span className="mp-artOrbit" aria-hidden="true"/><span className="mp-artOrbit second" aria-hidden="true"/><span key={heartPulse} className={"mp-artToken"+(heartPulse?" mp-heartBounce":"")} aria-hidden="true">1<span>♡</span></span><small aria-hidden="true">TAP TO ADD $1 · ONE MUSLIM MORE</small></button>
    <div><div className="mp-kicker">ONE-TIME · LIFETIME ACCESS</div><h1>Open the door<br/>for someone.</h1><p>One dollar gives one eligible Muslim lifetime basic access. Sponsor a place, or use an available place to join the community.</p><div className="mp-tag">No recurring charge</div></div></section>
   <section className="mp-pool" aria-live="polite"><div><span className="mp-kicker">AVAILABLE SPONSORSHIP CREDITS</span><strong>{pool?.available==null?"—":cash(pool.available)}</strong><p>{pool?.available==null?"Verified balance unavailable":number(pool.available)+" "+(pool.available===1?"place available":"places available")}</p>{pool&&!pool.enabled&&<p>Sponsorships are temporarily unavailable.</p>}</div><div className="mp-poolAside"><span>Lifetime places redeemed</span><b>{pool?.claimed==null?"—":number(pool.claimed)}</b><button className="mp-linkButton" type="button" onClick={()=>void refresh()} disabled={!!busy}>Refresh balance ↻</button></div></section>
+  {signedIn===false&&<button type="button" className="mp-secondary mp-sponsorSignin" aria-expanded={signinOpen} onClick={signin}>Sign in to sponsor or receive access →</button>}
+  {signinOpen&&signedIn!==true&&<MembershipAccountGate returnTo={"/membership/sponsor?count="+count} onClose={()=>setSigninOpen(false)}/>}
   <div className="mp-columns">
    <section className="mp-panel"><div className="mp-kicker">GIVE ACCESS</div><h2>Sponsor a Muslim</h2><p>Each $1 purchases one lifetime Security Access place. Contributions fund access places, not a cash balance you can withdraw. Each confirmed $1 purchase funds one place.</p>
     <div className="mp-presets" role="group" aria-label="Choose sponsored places">{[1,3,5,10].map(n=><button key={n} type="button" aria-pressed={count===n} disabled={!!busy} onClick={()=>setCount(n)}>${n}</button>)}</div>

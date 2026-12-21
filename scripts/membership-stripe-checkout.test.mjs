@@ -83,7 +83,7 @@ test("member checkout offers sponsorship, signup return and verified Security Ac
  assert.match(ui,/sponsorCount/);
  assert.match(read("app/membership/sponsor/SponsorProduct.tsx"),/data.amountCents!==count\*100/);
  assert.match(ui,/validStripeCheckout\(result\.url\)/);
- assert.match(ui,/\/auth\?next=/);
+ assert.ok(ui.includes("MembershipAccountGate"));
  assert.match(ui,/alreadySecurity/);
  assert.match(complete,/status==="paid"/);
  assert.match(complete,/Do not pay twice/);
@@ -213,7 +213,7 @@ test("focused checkout hides the complete floating launcher and preserves authen
  assert.ok(page.includes("mp-checkoutPage"));
  assert.ok(css.includes(".mp-planSelector{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))"));
  assert.ok(ui.includes('if(r.status===401){setAuth("guest");return}'));
- assert.ok(ui.includes('auth==="guest"?<Link className="mp-primary" href={signinHref}'));
+ assert.ok(ui.includes('auth==="guest"?<button type="button" className="mp-primary" aria-expanded={signinOpen}'));
  assert.ok(ui.includes('"/membership?plan="+tier'));
  assert.ok(ui.includes('auth==="member"&&checkoutReady===true&&!owns&&quoteKnown&&!busy'));
  assert.ok(ui.includes('JSON.stringify({plan:tier,sponsorCount:0})'));
@@ -256,4 +256,27 @@ test("sponsor heart adds only to the chosen quantity; real pool changes only aft
  assert.ok(css.includes(".mp-heartBounce{animation:none!important}"));
  const action=ui.slice(ui.indexOf("const addPlace="),ui.indexOf("const signin="));
  assert.doesNotMatch(action,/setPool|fetch\(/);
+});
+
+test("purple membership keeps authentication local and retains payment provenance",()=>{
+ const ui=read("app/membership/MembershipCheckoutPreview.tsx");
+ const gate=read("app/membership/MembershipAccountGate.tsx");
+ const sponsor=read("app/membership/sponsor/SponsorProduct.tsx");
+ const status=read("app/api/stripe/status/route.ts");
+ const callback=read("app/auth/callback/route.ts");
+ const page=read("app/membership/page.tsx");
+ assert.ok(page.includes("mp-checkoutPage"));
+ assert.doesNotMatch(page,/membership2026|MembershipCommercialPreview/);
+ assert.ok(ui.includes("returnTo={returnPath}"));
+ assert.ok(ui.includes("securityFeePaid===true"));
+ assert.ok(sponsor.includes('returnTo={"/membership/sponsor?count="+count}'));
+ assert.ok(gate.includes("SearchAuthFlow"));
+ assert.ok(gate.includes("window.location.replace(localReturn())"));
+ assert.ok(gate.includes("url.origin!==window.location.origin"));
+ assert.ok(gate.includes("shahada_verified_at"));
+ assert.ok(status.includes('.eq("user_id",user.id).eq("plan","security").eq("status","paid")'));
+ assert.ok(status.includes('.eq("recipient_id",user.id).maybeSingle()'));
+ assert.ok(status.includes("securityVerifiedAt:access?.security_verified_at||null"));
+ assert.ok(callback.includes('target.searchParams.set("signin","1")'));
+ assert.doesNotMatch(gate,/1muslim\.live|STRIPE_SECRET_KEY|service_role/);
 });

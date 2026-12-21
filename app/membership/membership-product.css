@@ -21,3 +21,9 @@
 @keyframes mp-heart-bounce{0%{transform:scale(.9)}38%{transform:translateY(-9px) scale(1.13)}68%{transform:translateY(2px) scale(.98)}100%{transform:translateY(0) scale(1)}}
 .mp-choiceIcon svg{display:block;flex:none}
 @media(prefers-reduced-motion:reduce){.mp-sponsorTap:active .mp-artToken{transform:none}.mp-heartBounce{animation:none!important}}
+
+/* Same-page authentication preserves the chosen plan and the purple checkout surface. */
+.mp-inlineAccount{margin:14px 0;padding:16px 9px;border:1px solid #e4dcef;border-radius:18px;background:#faf7ff;color:#211b31}
+.mp-inlineAccount h3,.mp-inlineAccount>p{margin:0 8px 9px}.mp-inlineAccount h3{font-size:17px}.mp-inlineAccount>p{font-size:12px;color:#665c79}
+.mp-inlineAccount .dsInlineAuth{width:100%;max-width:none;margin:0 auto}.mp-inlineAccount .dsInlineAuthPrimary{background:#6844be;border-color:#6844be;color:white}.mp-inlineAccount .dsInlineAuthFields input{font-size:16px}.mp-inlineAccount .dsInlineAuthMode{background:#eee7fa}
+.mp-securityRecord{display:grid;gap:5px;padding:12px 14px;margin-top:12px;border:1px solid #e3dded;border-radius:15px;background:white}.mp-securityRecord strong{display:block;font-size:15px;color:#342451;margin-top:3px}.mp-securityRecord small{color:#665c79;font-size:11px}.mp-sponsorSignin{margin:12px auto 0;display:flex;justify-content:center;min-height:44px;align-items:center;width:100%;cursor:pointer;font:inherit}
