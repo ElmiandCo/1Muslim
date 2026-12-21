@@ -24,7 +24,8 @@ test("approved server-owned $1/$5.99-first/$10.99-month/$100-year and separate s
  assert.match(payment,/plan!=="sponsor"&&count!==0/);
  assert.match(payment,/plan==="sponsor"\?count\*100:MEMBERSHIP_PRICES\[plan\].cents/);
  assert.match(checkout,/plan!=="sponsor"&&sponsorCount!==0/);
- assert.match(checkout,/payment_method_types:\["card"\]/);
+ assert.doesNotMatch(checkout,/\bpayment_method_types\s*:/);
+ assert.doesNotMatch(checkout,/\bcustom_text\s*:/);
  assert.match(checkout,/line_items:items/);
  assert.match(checkout,/const user=await authenticatedUser\(\)/);
  assert.match(checkout,/session\.currency!=="usd"/);
@@ -441,4 +442,18 @@ test("production checkout pins the correct live merchant catalog and rejects tes
  const preflight=checkout.slice(checkout.indexOf("// Read-only live-catalog preflight."),checkout.indexOf("if(!config.enabled){logUnavailableCheckoutConfiguration"));
  assert.ok(preflight.includes("liveCatalogVerified:true,ledgerReachable:true"));
  assert.doesNotMatch(preflight,/checkout\.sessions\.create|\.insert\(|\.update\(|\.delete\(|fulfillPaidMembershipSession\(/);
+});
+
+test("Managed Payments checkout omits unsupported overrides and preserves quote and ledger safeguards",()=>{
+ const route=read("app/api/membership/checkout/route.ts");
+ const params=route.slice(route.indexOf("const checkoutParams:"),route.indexOf("const idempotencyKey="));
+ assert.ok(params.includes("line_items:items,metadata,allow_promotion_codes:false"));
+ assert.ok(params.includes("billing_address_collection:\"auto\""));
+ assert.ok(params.includes("subscription_data:{metadata}"));
+ assert.ok(params.includes("payment_intent_data:{metadata}"));
+ assert.doesNotMatch(params,/\b(payment_method_types|payment_method_configuration|excluded_payment_method_types|adaptive_pricing|automatic_tax|custom_text|managed_payments)\s*:/);
+ assert.match(route,/session\.amount_total!==expected/);
+ assert.match(route,/session\.livemode!==true/);
+ assert.match(route,/s\.checkout\.sessions\.expire\(session\.id\)/);
+ assert.ok(route.indexOf('const {error}=await db.from("membership_orders").insert(')<route.lastIndexOf('return NextResponse.json({url:session.url,amountCents:expected'));
 });
