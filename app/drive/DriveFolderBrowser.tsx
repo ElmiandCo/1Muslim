@@ -1,0 +1,89 @@
+"use client";
+import {useEffect,useRef,useState} from "react";
+import type {DriveCommand} from "../lib/drive-metadata-command";
+import {parseDriveSnapshot,folderEdit,folderReorder,fileReorder} from "../lib/drive-browser-model";
+import type {DriveSnapshot,DriveFolder} from "../lib/drive-browser-model";
+import styles from "./DriveFolderBrowser.module.css";
+
+/** Review-only metadata browser. Mount only after reviewed shared migration and
+ * authenticated integration. The caller must supply its current verified owner
+ * session key, or null at logout; no private state survives a key change. */
+export default function DriveFolderBrowser({ownerSessionKey}:{ownerSessionKey:string|null}){
+ return ownerSessionKey?<OwnerBrowser key={ownerSessionKey}/>:null;
+}
+function OwnerBrowser(){
+ const [trail,setTrail]=useState<DriveFolder[]>([]);
+ const folderId=trail[trail.length-1]?.id??null;
+ const [snapshot,setSnapshot]=useState<DriveSnapshot|null>(null);
+ const [epoch,setEpoch]=useState(0),[error,setError]=useState(""),[notice,setNotice]=useState("");
+ const [busy,setBusy]=useState(false),[name,setName]=useState("");
+ const [rename,setRename]=useState<DriveFolder|null>(null);
+ const [moving,setMoving]=useState<string|null>(null);
+ const request=useRef<AbortController|null>(null);
+ const inFlight=useRef(false);
+ useEffect(()=>{
+  const controller=new AbortController();setSnapshot(null);setError("");
+  const query=folderId?"?folder="+encodeURIComponent(folderId):"";
+  void (async()=>{try{
+   const response=await fetch("/api/drive/snapshot"+query,{credentials:"same-origin",cache:"no-store",signal:controller.signal});
+   if(!response.ok)throw new Error("Unavailable");
+   const body=await response.json(),data=parseDriveSnapshot(body.snapshot,folderId);
+   if(!data)throw new Error("Invalid snapshot");
+   if(!controller.signal.aborted)setSnapshot(data);
+  }catch{if(!controller.signal.aborted)setError("Your private files are unavailable. Refresh to try again.");}})();
+  return ()=>controller.abort();
+ },[folderId,epoch]);
+ useEffect(()=>()=>request.current?.abort(),[]);
+ const current=snapshot?.folderId===folderId?snapshot:null;
+ const refresh=()=>{setSnapshot(null);setEpoch(v=>v+1);};
+ function open(next:DriveFolder[]){if(inFlight.current)return;setSnapshot(null);setTrail(next);setMoving(null);setRename(null);setName("");setNotice("");}
+ async function mutate(command:DriveCommand|null){
+  if(!command||!current||inFlight.current)return;
+  inFlight.current=true;setBusy(true);setError("");setNotice("");
+  const controller=new AbortController();request.current=controller;
+  try{
+   const result=await fetch("/api/drive/metadata",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify(command),signal:controller.signal});
+   if(controller.signal.aborted)return;
+   const payload=await result.json();
+   if(!result.ok||payload.ok!==true||typeof payload.id!=="string"){setNotice(result.status===409?"Drive changed. Review the refreshed order and try again.":"Change was not confirmed. Refreshing your private files.");}
+   else {setNotice("Change saved.");setName("");setRename(null);setMoving(null);}
+   refresh();
+  }catch{if(!controller.signal.aborted){setNotice("Change was not confirmed. Refreshing your private files.");refresh();}}
+  finally{inFlight.current=false;if(!controller.signal.aborted)setBusy(false);}
+ }
+ const canCreate=folderId!==null||(current?.folders.length??3)<3;
+ return <section className={styles.browser} aria-label="Private files">
+  <header className={styles.header}><div><h2>One Muslim Drive</h2><p>Private files · folders</p></div><button type="button" disabled={busy} onClick={refresh}>Refresh</button></header>
+  <nav className={styles.crumbs} aria-label="Folder path"><button type="button" disabled={busy} onClick={()=>open([])}>Files</button>{trail.map((f,i)=><button type="button" key={f.id} disabled={busy} onClick={()=>open(trail.slice(0,i+1))}>{f.name}</button>)}</nav>
+  {notice&&<p role="status">{notice}</p>}{error&&<p role="alert">{error}</p>}
+  {!current&&!error&&<p role="status">Loading private files…</p>}
+  {current&&<>
+   <form className={styles.form} onSubmit={e=>{e.preventDefault();void mutate(rename?folderEdit(current,rename,name):{kind:"folder",id:null,parent:folderId,name,before:null,revision:current.revision});}}>
+    <label>{rename?"Rename folder":"New folder"}<input value={name} maxLength={160} required onChange={e=>setName(e.target.value)} disabled={busy||(!rename&&!canCreate)}/></label>
+    <button type="submit" disabled={busy||!name.trim()||(!rename&&!canCreate)}>{rename?"Save name":"Create"}</button>
+    {rename&&<button type="button" disabled={busy} onClick={()=>{setRename(null);setName("");}}>Cancel</button>}
+   </form>
+   {!canCreate&&<p>Three top-level folders are allowed. Open a folder to create a nested folder.</p>}
+   <h3>Folders</h3>
+   {current.folders.length===0&&<p>No folders here.</p>}
+   <div className={styles.grid}>{current.folders.map((f,i)=><article key={f.id} className={styles.card}>
+    <button type="button" className={styles.folder} disabled={busy} onClick={()=>open([...trail,f])}><span aria-hidden="true">▰</span><strong>{f.name}</strong></button>
+    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>{setRename(f);setName(f.name);}}>Rename</button>
+    <button type="button" aria-label={"Move "+f.name+" up"} disabled={busy||i===0} onClick={()=>void mutate(folderReorder(current,f.id,-1))}>↑</button>
+    <button type="button" aria-label={"Move "+f.name+" down"} disabled={busy||i===current.folders.length-1} onClick={()=>void mutate(folderReorder(current,f.id,1))}>↓</button>
+    {moving&&<button type="button" disabled={busy} onClick={()=>void mutate({kind:"place",item:moving,folder:f.id,before:null,revision:current.revision})}>Move file here</button>}</div>
+   </article>)}</div>
+   <h3>Files <small>{current.totalItems}</small></h3>
+   {moving&&<div className={styles.actions}><span role="status">Choose a folder for the selected file.</span>{folderId&&<button disabled={busy} type="button" onClick={()=>void mutate({kind:"place",item:moving,folder:trail[trail.length-2]?.id??null,before:null,revision:current.revision})}>Move to parent</button>}<button type="button" disabled={busy} onClick={()=>setMoving(null)}>Cancel move</button></div>}
+   {!current.items.length&&<p>No files here.</p>}
+   {current.nextOffset!==null&&<p>Showing first {current.items.length} of {current.totalItems} files. Full-list ordering is disabled until pagination is integrated.</p>}
+   <div className={styles.grid}>{current.items.map(item=><article key={item.id} className={styles.card}>
+    <div className={styles.file}><span aria-hidden="true">{item.mediaType.startsWith("image/")?"▧":item.mediaType.startsWith("video/")?"▷":"▤"}</span><strong>{item.mediaType}</strong><small>{item.bytes.toLocaleString()} bytes · {new Date(item.createdAt).toLocaleDateString()}</small></div>
+    <div className={styles.actions}><button type="button" disabled={busy} aria-pressed={moving===item.id} onClick={()=>setMoving(item.id)}>Move</button>
+    <button type="button" aria-label="Move file up" disabled={busy||!fileReorder(current,item.id,-1)} onClick={()=>void mutate(fileReorder(current,item.id,-1))}>↑</button>
+    <button type="button" aria-label="Move file down" disabled={busy||!fileReorder(current,item.id,1)} onClick={()=>void mutate(fileReorder(current,item.id,1))}>↓</button></div>
+   </article>)}</div>
+   <p className={styles.note}>File previews, uploads and recovery require the shared private-media integration. They are not enabled in this candidate.</p>
+  </>}
+ </section>;
+}

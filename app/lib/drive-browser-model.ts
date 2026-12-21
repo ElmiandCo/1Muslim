@@ -1,0 +1,31 @@
+import type { DriveCommand } from "./drive-metadata-command";
+export type DriveFolder = { id:string; name:string; position:number };
+export type DriveItem = { id:string; mediaType:string; bytes:number; createdAt:string; position:number|null };
+export type DriveSnapshot = { revision:string; folderId:string|null; folders:DriveFolder[]; items:DriveItem[]; totalItems:number; nextOffset:number|null };
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==="object"&&!Array.isArray(v);
+const id=(v:unknown):v is string=>typeof v==="string"&&UUID.test(v);
+const integer=(v:unknown):v is number=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=0;
+export function parseDriveSnapshot(value:unknown,folderId:string|null):DriveSnapshot|null {
+ if(!record(value)||value.folderId!==folderId||typeof value.revision!=="string"||!/^(0|[1-9][0-9]{0,18})$/.test(value.revision)||(value.revision.length===19&&value.revision>="9223372036854775807")||!Array.isArray(value.folders)||!Array.isArray(value.items)||value.items.length>100||!integer(value.totalItems)||value.totalItems<value.items.length||!(value.nextOffset===null||value.nextOffset===100))return null;
+ if(value.nextOffset===null&&value.totalItems!==value.items.length||value.nextOffset!==null&&(value.items.length!==100||value.totalItems<=100))return null;
+ const folders:DriveFolder[]=[],items:DriveItem[]=[];
+ for(const f of value.folders){if(!record(f)||!id(f.id)||f.id===folderId||typeof f.name!=="string"||!f.name.trim()||!integer(f.position)||folders.some(x=>x.id===f.id))return null;folders.push({id:f.id,name:f.name,position:f.position});}
+ for(const f of value.items){if(!record(f)||!id(f.id)||typeof f.mediaType!=="string"||!integer(f.bytes)||typeof f.createdAt!=="string"||!Number.isFinite(Date.parse(f.createdAt))||!(f.position===null||integer(f.position))||items.some(x=>x.id===f.id))return null;items.push({id:f.id,mediaType:f.mediaType,bytes:f.bytes,createdAt:f.createdAt,position:f.position});}
+ return {revision:value.revision,folderId,folders,items,totalItems:value.totalItems,nextOffset:value.nextOffset as number|null};
+}
+/** Before-sibling commands use authoritative order, never an unplaced or unseen row. */
+export function folderEdit(snapshot:DriveSnapshot,folder:DriveFolder,name:string):DriveCommand|null {
+ const index=snapshot.folders.findIndex(x=>x.id===folder.id);if(index<0)return null;
+ return {kind:"folder",id:folder.id,parent:snapshot.folderId,name,before:snapshot.folders[index+1]?.id??null,revision:snapshot.revision};
+}
+export function folderReorder(snapshot:DriveSnapshot,id:string,direction:-1|1):DriveCommand|null{
+ const index=snapshot.folders.findIndex(x=>x.id===id),target=index+direction;if(index<0||target<0||target>=snapshot.folders.length)return null;
+ const folder=snapshot.folders[index];return {kind:"folder",id,parent:snapshot.folderId,name:folder.name,before:direction===-1?snapshot.folders[target].id:snapshot.folders[target+1]?.id??null,revision:snapshot.revision};
+}
+export function fileReorder(snapshot:DriveSnapshot,id:string,direction:-1|1):DriveCommand|null{
+ if(snapshot.nextOffset!==null)return null;
+ const placed=snapshot.items.filter(x=>x.position!==null),index=placed.findIndex(x=>x.id===id),target=index+direction;
+ if(index<0||target<0||target>=placed.length)return null;
+ return {kind:"place",item:id,folder:snapshot.folderId,before:direction===-1?placed[target].id:placed[target+1]?.id??null,revision:snapshot.revision};
+}
