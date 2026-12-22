@@ -71,6 +71,7 @@ export function mountMediaGestures({host,surface,onTransfer,onActivity,onTap}:Op
  const capture = {signal:controller.signal,capture:true,passive:false};
  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
  const landscape = matchMedia("(orientation: landscape)");
+ const horizontal=()=>host.dataset.desktopLayout&&!host.dataset.cinema&&!host.dataset.nasa&&!host.dataset.pinned&&host.dataset.chartFull!=="true"&&!host.dataset.chatFull?host.dataset.desktopLayout==="side":landscape.matches;
  let zoom=1, angle=0, offset=origin;
  let hold=0, suppressClickUntil=0, mouseId:number|null=null;
  let finishingPinch=false;
@@ -166,7 +167,7 @@ export function mountMediaGestures({host,surface,onTransfer,onActivity,onTap}:Op
    mode=zoom>1?"pan":"idle";
   }
   if(mode==="drag"){
-   const now=performance.now(), axis=landscape.matches?"x":"y";
+   const now=performance.now(), axis=horizontal()?"x":"y";
    const dt=Math.max(8,now-lastTime);
    speed=(p[axis]-last[axis])/dt;
    lastTime=now;
@@ -182,7 +183,7 @@ export function mountMediaGestures({host,surface,onTransfer,onActivity,onTap}:Op
  function drop(p:Point,cancel:boolean){
   const rect=surface.getBoundingClientRect();
   const bounds=host.getBoundingClientRect();
-  const wide=landscape.matches;
+  const wide=horizontal();
   const midpoint=wide?bounds.left+bounds.width/2:bounds.top+bounds.height/2;
   const axis=wide?"x":"y";
   const velocity=performance.now()-lastTime<100?speed:0;
