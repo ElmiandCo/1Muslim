@@ -2,6 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {avatarDragPosition,snapAvatarPosition} from "../app/components/profileAvatarPosition.ts";
+import {messengerAvatarUrl} from "../app/lib/messenger-avatar.ts";
 
 test("avatar drag stays within the track and can move from either side",()=>{
  assert.equal(avatarDragPosition(0,500,100),1);
@@ -26,4 +27,17 @@ test("signed-in Home avatar uses a fixed square border box and a full-bleed cent
  for(const rule of ["-webkit-appearance:none","box-sizing:border-box","width:var(--smh-avatar-size)","height:var(--smh-avatar-size)","padding:0","border:0","border-radius:50%","overflow:hidden","aspect-ratio:1 / 1"])assert.ok(button.includes(rule),rule);
  for(const rule of ["position:absolute","inset:0","width:100%","height:100%","object-fit:cover","object-position:center"])assert.ok(image.includes(rule),rule);
  assert.ok(css.includes("--smh-avatar-size:38px"));
+});
+
+test("Home Messenger keeps saved profile photos and accessible compact filters",()=>{
+ const source=readFileSync(new URL("../app/components/HomeMessagesChooser.tsx",import.meta.url),"utf8");
+ const css=readFileSync(new URL("../app/components/home-messenger.module.css",import.meta.url),"utf8");
+ assert.equal(messengerAvatarUrl({avatar_url:"https://example.org/user-photo.png"}),"https://example.org/user-photo.png");
+ assert.equal(messengerAvatarUrl({avatar_config:{selectedAvatarUrl:"/assets/avatars/GoldenSister-female.jpg"}}),"/assets/avatars/GoldenSister-female.jpg");
+ assert.equal(messengerAvatarUrl({avatar_url:"javascript:alert(1)"}),"/assets/avatars/default-male.jpg");
+ assert.ok(source.includes('select("id,avatar_url").in("id",ids)'));
+ assert.ok(source.includes('setCandidates(await enrichHomeAvatarProfiles(db,rows))'));
+ assert.ok(source.includes('aria-pressed={filter===x}'));
+ assert.ok(source.includes('Sign in to view and send messages.'));
+ assert.ok(css.includes("object-position:center;border-radius:50%"));
 });
