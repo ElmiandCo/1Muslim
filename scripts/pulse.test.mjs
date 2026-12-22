@@ -128,3 +128,25 @@ test("Shared Home Topics exports no nested rail and all surfaces reuse one origi
  const mark="M4 18h7l4-9 6 18 4-9h7";assert.ok(brand.includes(mark));assert.ok(brand.includes('aria-label="1PuLsE"'));
  for(const source of [home,profile,experience]){assert.ok(source.includes("<PulseBrand"));assert.ok(!source.includes(mark))}
 });
+
+test("Approved 1PuLsE waveform has an automatic app-theme night palette with accessible contrast",()=>{
+ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const css=read("app/pulse/PulseBrand.module.css"),brand=read("app/pulse/PulseBrand.tsx");
+ assert.ok(css.includes(":global(.smhNight) .brand"));
+ assert.ok(css.includes(':global([data-night="true"]) .brand'));
+ assert.ok(css.includes(':global([data-night="false"]) .brand'));
+ assert.ok(css.includes("#4c359f,#7557d2 54%,#267d77"));
+ assert.ok(css.includes("#493099,#6146b4 54%,#126660"));
+ assert.ok(css.includes("--pulse-brand-accent:#cbb8ff"));
+ assert.ok(css.includes("--pulse-brand-dot:#e2c47b"));
+ assert.ok(css.includes("color:#f5f1ff!important"));
+ assert.ok(css.includes("prefers-reduced-motion")||!css.includes("animation:"));
+ assert.ok(css.includes("forced-colors:active"));
+ assert.ok(brand.includes("M4 18h7l4-9 6 18 4-9h7"));
+ for(const p of ["app/search/SearchMemberHome.tsx","app/search/SearchGuestLanding.tsx"])assert.ok(read(p).includes("smhNight"));
+ for(const p of ["app/search/HudHudProfileSlide.tsx","app/pulse/PulseExperience.tsx"])assert.ok(read(p).includes('data-night={night?"true":"false"}'));
+ const luminance=hex=>{const c=hex.match(/[0-9a-f]{2}/gi).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2]};
+ const ratio=(a,b)=>{const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+ for(const bg of ["#0b111b","#151928","#141419"])for(const ink of ["#f5f1ff","#cbb8ff","#e2c47b"])assert.ok(ratio(ink,bg)>=4.5);
+ for(const stop of ["#493099","#6146b4","#126660"])assert.ok(ratio("#ffffff",stop)>=4.5);
+});
