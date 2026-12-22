@@ -376,3 +376,16 @@ test("dictation claims native speech start even before the first result, and inl
  assert.match(member,/listening=\{listening\|\|bargeInActive\}/);
  assert.match(member,/const ensureMicListening=\(\)=>\{\s*if\(listening\)return;\s*if\(bargeSession\.current\)return;/);
 });
+
+
+test("explicit Stop fences delayed first results even without speechstart or interim",async()=>{
+ const {spawnSync}=await import("node:child_process");
+ const url=new URL("../app/lib/hudhud-writing-draft.ts",import.meta.url).href;
+ const program=`import assert from "node:assert/strict"; import {createWritingSpeechRouter,claimWritingSpeech,endWritingDictation} from "${url}"; let owner=null,accepted=[];const dispatch=detail=>{const claimed=claimWritingSpeech({detail,preventDefault(){}},owner);if(claimed&&claimed.text)accepted.push(claimed.text)};const route=createWritingSpeechRouter(dispatch);assert.equal(route("ordinary before dictation",true),false);owner=Symbol();endWritingDictation(owner);owner=null;assert.equal(route.hasLease(),true);assert.equal(route("private first partial after stop",false),true);assert.equal(route("private first final after stop",true),true);assert.deepEqual(accepted,[]);assert.equal(route.hasLease(),false);assert.equal(route("ordinary after fenced final",true),false);owner=Symbol();endWritingDictation(owner);owner=Symbol();assert.equal(route("old first final after new editor",true),true);assert.deepEqual(accepted,[]);assert.equal(route("new opted-in draft",true),true);assert.deepEqual(accepted,["new opted-in draft"]);owner=Symbol();assert.equal(route.begin(),true);endWritingDictation(owner);owner=null;assert.equal(route("old leased final",true),true);assert.equal(route("ordinary after old lease",true),false);owner=Symbol();endWritingDictation(owner);owner=null;const newRoute=createWritingSpeechRouter(dispatch);assert.equal(newRoute.hasLease(),false);assert.equal(newRoute("new recognizer ordinary",true),false);assert.equal(route.begin(),true);assert.equal(route("ambiguous next utterance",true),true);assert.equal(route("following ordinary utterance",true),false);endWritingDictation(null);assert.equal(route.hasLease(),false);assert.equal(route("no-op stop ordinary",true),false);`;
+ const result=spawnSync(process.execPath,["--experimental-strip-types","--input-type=module","-e",program],{encoding:"utf8"});assert.equal(result.status,0,result.stderr);
+ const keys=read("app/search/HudHudLightKeyboard.tsx"),inline=read("app/search/HudHudCardComposer.tsx");
+ assert.ok(keys.includes("endWritingDictation(draftingRef.current);draftingRef.current=null"));
+ assert.ok(inline.includes("endWritingDictation(dictationIntent.current);dictationIntent.current=null"));
+ assert.ok(keys.includes('removeEventListener(WRITING_SPEECH_EVENT,receive);endWritingDictation(draftingRef.current)'));
+ assert.ok(inline.includes('removeEventListener(WRITING_SPEECH_EVENT,capture);endWritingDictation(dictationIntent.current)'));
+});

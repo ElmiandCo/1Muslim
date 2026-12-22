@@ -35,6 +35,10 @@ export function applyWritingSpeech(state:WritingDraft,words:string):WritingDraft
  return editWritingDraft(state,[state.text.trimEnd(),raw].filter(Boolean).join(" "));
 }
 export const WRITING_SPEECH_EVENT="1muslim:hudhud:writing-speech";
+// No transcript or editor content is retained here. An explicit Stop/close
+// advances the boundary even on engines that omit native speechstart/interims.
+let writingStopGeneration=0;
+export function endWritingDictation(owner:symbol|null){if(owner)writingStopGeneration++;}
 export type WritingSpeechDetail={text:string;final:boolean;lease?:symbol;claimed?:symbol};
 /** A speech turn belongs to the editor session which first claimed it. */
 export function claimWritingSpeech(event:Event,owner:symbol|null):WritingSpeechDetail|null{
@@ -49,10 +53,15 @@ export function createWritingSpeechRouter(dispatch:(detail:WritingSpeechDetail)=
  if(typeof window!=="undefined")window.dispatchEvent(new CustomEvent(WRITING_SPEECH_EVENT,{cancelable:true,detail}));
 }){
  let lease:symbol|undefined;
+ let observedStop=writingStopGeneration;
  // A closed/ordinary inline editor is not permission to append or submit
  // speech. Reserve a discard-only lease when it owns the active canvas.
  const discardLease=Symbol();
  const route=(text:string,final:boolean,blockOrdinary=false)=>{
+  // A late first result can otherwise fall through as a search after Stop.
+  // If the native event boundary is ambiguous, discard the next complete
+  // result rather than guessing it belongs to normal speech or a new editor.
+  if(observedStop!==writingStopGeneration){observedStop=writingStopGeneration;lease??=discardLease;}
   const detail:WritingSpeechDetail={text,final,lease};
   dispatch(detail);
   const handled=Boolean(lease||detail.claimed||blockOrdinary);
@@ -61,7 +70,7 @@ export function createWritingSpeechRouter(dispatch:(detail:WritingSpeechDetail)=
  };
  // Reserve at actual native speech start, before a delayed first result.
  // This sends no text. Retain the original owner through the final result.
- return Object.assign(route,{begin:(blockOrdinary=false)=>route("",false,blockOrdinary),hasLease:()=>lease!==undefined});
+ return Object.assign(route,{begin:(blockOrdinary=false)=>route("",false,blockOrdinary),hasLease:()=>lease!==undefined||observedStop!==writingStopGeneration});
 }
 
 /** Return only a newly committed single glyph; replacements, deletions and bulk input stay static. */

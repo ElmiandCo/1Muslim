@@ -3,7 +3,7 @@ import {useEffect,useLayoutEffect,useRef,useState,type ChangeEvent,type FormEven
 import HudHudConversationRibbon from "./HudHudConversationRibbon";
 import {animateHudHudPage} from "./hudhud-page-motion";
 import "./hudhud-light-keyboard.css";
-import {findTypedDraftInsertion,applyWritingSpeech,editWritingDraft,undoWritingDraft,tidyWritingDraft,emptyWritingDraft,WRITING_SPEECH_EVENT,claimWritingSpeech} from "../lib/hudhud-writing-draft";
+import {findTypedDraftInsertion,applyWritingSpeech,editWritingDraft,undoWritingDraft,tidyWritingDraft,emptyWritingDraft,WRITING_SPEECH_EVENT,claimWritingSpeech,endWritingDictation} from "../lib/hudhud-writing-draft";
 import "./hudhud-writing-keyboard.css";
 
 const LETTERS=["qwertyuiop","asdfghjkl","zxcvbnm"];
@@ -39,7 +39,7 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
  const popTimer=useRef<ReturnType<typeof setTimeout>|null>(null),popSeq=useRef(0);
  const draftingRef=useRef<symbol|null>(null);
  const begin=()=>{setDrafting(true);setMode("keys")};
- const stopDraftDictation=()=>{draftingRef.current=null;setDictating(false);setInterim("")};
+ const stopDraftDictation=()=>{endWritingDictation(draftingRef.current);draftingRef.current=null;setDictating(false);setInterim("")};
  const finishDraft=()=>{stopDraftDictation();setDrafting(false)};
  const setDraft=(next:string|((old:string)=>string))=>setWriting(old=>editWritingDraft(old,typeof next==="function"?next(old.text):next));
  const flash=(key:string)=>{if(popTimer.current)clearTimeout(popTimer.current);setKeyPop({key,seq:++popSeq.current});popTimer.current=setTimeout(()=>setKeyPop(null),230)};
@@ -64,7 +64,7 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
    if(final){setWriting(old=>applyWritingSpeech(old,text));setInterim("")}else setInterim(text);
   };
   window.addEventListener(WRITING_SPEECH_EVENT,receive);
-  return()=>window.removeEventListener(WRITING_SPEECH_EVENT,receive);
+  return()=>{window.removeEventListener(WRITING_SPEECH_EVENT,receive);endWritingDictation(draftingRef.current);draftingRef.current=null};
  },[available,compact]);
  useEffect(()=>()=>{if(popTimer.current)clearTimeout(popTimer.current)},[]);
  // A voice query or response does not own or erase the unsent local draft.

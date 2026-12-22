@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useLayoutEffect,useRef,useState,type FormEvent} from "react";
 import "./hudhud-card-composer.css";
-import {applyWritingSpeech,editWritingDraft,undoWritingDraft,tidyWritingDraft,emptyWritingDraft,WRITING_SPEECH_EVENT,claimWritingSpeech} from "../lib/hudhud-writing-draft";
+import {applyWritingSpeech,editWritingDraft,undoWritingDraft,tidyWritingDraft,emptyWritingDraft,WRITING_SPEECH_EVENT,claimWritingSpeech,endWritingDictation} from "../lib/hudhud-writing-draft";
 
 export type HudHudInlineComposer={
  active:boolean;draft:string;speechText:string;listening:boolean;disabled?:boolean;
@@ -11,7 +11,7 @@ export default function HudHudCardComposer({active,draft,speechText,listening,di
  const input=useRef<HTMLTextAreaElement>(null);
  const dictationIntent=useRef<symbol|null>(null);
  const [dictating,setDictating]=useState(false);
- const stopDictating=()=>{dictationIntent.current=null;setDictating(false)};
+ const stopDictating=()=>{endWritingDictation(dictationIntent.current);dictationIntent.current=null;setDictating(false)};
  useEffect(()=>{if(!active||!listening)stopDictating()},[active,listening]);
  useEffect(()=>{const hide=()=>{if(document.hidden)stopDictating()};window.addEventListener("pagehide",stopDictating);document.addEventListener("visibilitychange",hide);return()=>{window.removeEventListener("pagehide",stopDictating);document.removeEventListener("visibilitychange",hide)}},[]);
  const edits=useRef(emptyWritingDraft);
@@ -31,7 +31,7 @@ export default function HudHudCardComposer({active,draft,speechText,listening,di
    actions.current.onChange(edits.current.text.slice(0,900));
   };
   window.addEventListener(WRITING_SPEECH_EVENT,capture);
-  return()=>window.removeEventListener(WRITING_SPEECH_EVENT,capture);
+  return()=>{window.removeEventListener(WRITING_SPEECH_EVENT,capture);endWritingDictation(dictationIntent.current);dictationIntent.current=null};
  },[active]);
  const speech=useRef<HTMLParagraphElement>(null);
  const followSpeech=useRef(true);
