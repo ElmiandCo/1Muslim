@@ -3,7 +3,7 @@ import test from "node:test";
 import {readFileSync} from "node:fs";
 import {MEMBERSHIP_LOOKUP_KEYS,verifyMembershipCatalog} from "../lib/server/membership-catalog.mjs";
 import {membershipPlanState,selectMembershipPlan} from "../app/lib/membership-plan-options.mjs";
-import {canClaimSponsoredAccess,parseSponsorIntent,sponsorDragPose,sponsorReleaseTarget,stepSponsorSpring,isSponsorSpringResting} from "../app/lib/sponsor-card-interaction.mjs";
+import {adjustSponsorCount,canClaimSponsoredAccess,parseSponsorIntent,sponsorDragPose,sponsorReleaseTarget,stepSponsorSpring,isSponsorSpringResting} from "../app/lib/sponsor-card-interaction.mjs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 
 test("approved server-owned $1/$5.99-first/$10.99-month/$100-year and separate sponsorship",()=>{
@@ -250,14 +250,15 @@ test("sponsor heart adds only to the chosen quantity; real pool changes only aft
  const css=read("app/membership/membership-product.css");
  assert.ok(ui.includes("useState(0)"));
  assert.ok(ui.includes("onClick={addPlace}"));
- assert.ok(ui.includes("setCount(n=>Math.min(100,n+1))"));
+ assert.ok(ui.includes("setCount(n=>adjustSponsorCount(n,delta))"));
+ assert.ok(ui.includes("const addPlace=()=>changeContribution(1)"));
  assert.ok(ui.includes("setHeartPulse(n=>n+1)"));
  assert.ok(ui.includes("one eligible Muslim lifetime basic access"));
  assert.ok(ui.includes("count<1||!pool?.checkoutEnabled"));
- assert.ok(ui.includes('pool?.available==null?"—":cash(pool.available)'));
+ assert.ok(ui.includes('pool?.available==null?"—":pool.available.toLocaleString("en-US")'));
  assert.ok(css.includes("@keyframes mp-heart-bounce"));
  assert.ok(css.includes(".mp-heartBounce{animation:none!important}"));
- const action=ui.slice(ui.indexOf("const addPlace="),ui.indexOf("const signin="));
+ const action=ui.slice(ui.indexOf("const changeContribution="),ui.indexOf("const signin="));
  assert.doesNotMatch(action,/setPool|fetch\(/);
 });
 
@@ -348,7 +349,8 @@ test("free shortcut selects the receiving action without paying or claiming and 
  assert.ok(ui.includes('freeAvailable?"Free":"Get sponsored"'));
  assert.ok(ui.includes('returnTo={"/membership/sponsor?count="+count+"&intent="+intent}'));
  assert.ok(ui.includes('scrollIntoView({behavior:'));
- assert.ok(ui.indexOf('className="mp-primary mp-sponsorPay"')<ui.indexOf('<SponsorBalanceCard availableLabel='));
+ assert.ok(ui.indexOf('<SponsorBalanceCard availableLabel=')<ui.indexOf('<SponsorLearningCarousel/>'));
+ assert.ok(ui.indexOf('<SponsorLearningCarousel/>')<ui.indexOf('className="mp-primary mp-sponsorPay"'));
  assert.ok(ui.indexOf('<SponsorBalanceCard availableLabel=')<ui.indexOf('id="receive-access"'));
  assert.ok(ui.includes('Claim Free Lifetime Access'));
  assert.ok(page.includes("mp-sponsorPage"));
@@ -481,4 +483,31 @@ test("HudHud welcomes only a confirmed member with the correct purchased benefit
  assert.ok(voice.includes("player.current?.dispose()"));
  assert.ok(voice.includes('window.addEventListener("pagehide",stop)'));
  assert.doesNotMatch(voice,/getUserMedia|MediaRecorder|SpeechRecognition|api\/membership\/checkout|stripe\.|setHudHudVoiceEnabled/);
+});
+
+test("sponsor preset taps accumulate, minus decrements and reset clears without changing confirmed balance",()=>{
+ let count=0;
+ for(const delta of [1,3,5,10,5,3,1])count=adjustSponsorCount(count,delta);
+ assert.equal(count,28);
+ assert.equal(adjustSponsorCount(count,-1),27);
+ assert.equal(adjustSponsorCount(count,"reset"),0);
+ assert.equal(adjustSponsorCount(0,-1),0);
+ assert.equal(adjustSponsorCount(99,5),100);
+ assert.equal(adjustSponsorCount(100,1),100);
+ assert.equal(adjustSponsorCount(12,NaN),12);
+ const ui=read("app/membership/sponsor/SponsorProduct.tsx");
+ assert.ok(ui.includes("onClick={()=>changeContribution(n)}"));
+ assert.ok(ui.includes('onClick={()=>changeContribution("reset")}'));
+ assert.ok(ui.includes("count+n>100"));
+ assert.doesNotMatch(ui,/setCount\(n\);chooseIntent/);
+ const gallery=read("app/membership/sponsor/SponsorLearningCarousel.tsx");
+ assert.match(gallery,/onPointerDown/);
+ assert.match(gallery,/onPointerUp/);
+ assert.match(gallery,/not 1Muslim members or recipients/);
+ const checkout=read("app/membership/MembershipCheckoutPreview.tsx");
+ assert.match(checkout,/className="mp-sponsorStrip mp-sponsorPremium" data-plan=\{tier\}/);
+ const css=read("app/membership/membership-product.css");
+ assert.match(css,/mp-sponsorPremium\[data-plan="unlocked"\]/);
+ assert.match(css,/mp-sponsorPremium\[data-plan="pro"\]/);
+ assert.match(css,/mp-contribution-spring \.5s/);
 });
