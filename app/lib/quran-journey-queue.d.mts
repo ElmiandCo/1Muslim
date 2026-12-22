@@ -7,3 +7,5 @@ export function acknowledgeReading(storage:JourneyStorage,ownerId:string,packet:
 export function pendingRestart(storage:JourneyStorage,ownerId:string,expectedId:string,requestId:string):QueuedRestart;
 export function acknowledgeRestart(storage:JourneyStorage,ownerId:string,request:QueuedRestart,ack:{request_id:string}):void;
 export function clearErasedOwnerQueue(storage:JourneyStorage,ownerId:string):void;
+
+export function listPendingRestarts(storage:JourneyStorage,ownerId:string):QueuedRestart[];

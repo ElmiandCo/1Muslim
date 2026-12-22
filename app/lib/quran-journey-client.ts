@@ -77,3 +77,12 @@ export async function loadQuranJourneyEvents(db:SupabaseClient,expectedOwner:str
  }
  throw Error("Reading history exceeds one complete retrieval. Choose a narrower supported view.");
 }
+
+export async function eraseQuranJourneyHistory(db:SupabaseClient,expectedOwner:string,expectedJourney:string,confirmation:string){
+ if(!isUuid(expectedJourney)||confirmation!=="DELETE MY QURAN HISTORY")throw Error("Explicit history deletion required.");
+ await owner(db,expectedOwner);
+ const {data,error}=await db.rpc("quran_journey_erase_v1",{p_owner:expectedOwner,p_expected:expectedJourney,p_confirmation:confirmation});
+ if(error)throw Object.assign(Error(error.message),{code:error.code});
+ await owner(db,expectedOwner);
+ return parseState(data);
+}

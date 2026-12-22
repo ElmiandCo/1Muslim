@@ -53,4 +53,11 @@ function acknowledgeRestart(storage,ownerId,request,ack){
 // Call only after separately confirmed server-side history erasure; never
 // on journey restart or sign-out. Remove this account's queue only.
 function clearErasedOwnerQueue(storage,ownerId){for(const key of keysFor(storage,ownerPrefix(ownerId)))storage.removeItem(key)}
-export {enqueueReading,pendingReadings,acknowledgeReading,pendingRestart,acknowledgeRestart,clearErasedOwnerQueue};
+function listPendingRestarts(storage,ownerId){
+ return keysFor(storage,ownerPrefix(ownerId)+"restart:").map(key=>{
+  const p=readJson(storage,key);
+  if(!p||p.ownerId!==ownerId||key!==restartKey(ownerId,p.expectedId,p.requestId))throw Error("Restart identity mismatch");
+  return p;
+ });
+}
+export {enqueueReading,pendingReadings,acknowledgeReading,pendingRestart,acknowledgeRestart,clearErasedOwnerQueue,listPendingRestarts};
