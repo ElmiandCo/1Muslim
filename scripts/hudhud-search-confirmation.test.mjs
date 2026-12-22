@@ -245,14 +245,18 @@ test("actual Home request activity is scoped, deduplicated, bounded and not a pr
  const active=applyHomeRequestActivity(member,event(1,"running",{ownerId:owner}));
  assert.equal(visibleHomeRequestActivity(active,owner,s).length,1);
  assert.deepEqual(visibleHomeRequestActivity(active,other,s),[]);
- assert.deepEqual(applyHomeRequestActivity(active,event(1,"completed",{ownerId:owner,at:3000})).rows,[]);
+ assert.equal(applyHomeRequestActivity(active,event(1,"completed",{ownerId:owner,at:3000})).rows[0].status,"completed");
  const opted=createHomeRequestActivity({sessionId:s,ownerId:owner,historyConsent:true});
  const optedActive=applyHomeRequestActivity(opted,event(1,"running",{ownerId:owner}));
  assert.equal(applyHomeRequestActivity(optedActive,event(1,"failed",{ownerId:owner,at:3000})).rows[0].status,"failed");
  const revoked=createHomeRequestActivity({sessionId:s2,ownerId:owner});
  assert.equal(applyHomeRequestActivity(revoked,event(1,"completed",{ownerId:owner,at:3000})),revoked);
- let bounded=empty;for(let n=1;n<=25;n++){bounded=applyHomeRequestActivity(bounded,event(n));bounded=applyHomeRequestActivity(bounded,event(n,"completed",{at:n*1000+1}));}
- assert.equal(bounded.rows.length,12);assert.equal(bounded.rows[0].sequence,25);
+ let bounded=empty;for(let n=1;n<=51;n++){bounded=applyHomeRequestActivity(bounded,event(n));bounded=applyHomeRequestActivity(bounded,event(n,"completed",{at:n*1000+1}));}
+ assert.equal(bounded.rows.length,50);assert.equal(bounded.rows[0].sequence,51);
+ const withRunning=applyHomeRequestActivity(bounded,event(52));
+ assert.equal(withRunning.rows.length,51);assert.equal(visibleHomeRequestActivity(withRunning,null,s).length,51);
+ const settled=applyHomeRequestActivity(withRunning,event(52,"completed",{at:52001}));
+ assert.equal(settled.rows.length,50);assert.equal(settled.rows.at(-1).sequence,3);
  assert.equal(createHomeRequestActivity({sessionId:"raw query",ownerId:null}),null);
  assert.equal(applyHomeRequestActivity(empty,event(1,"running",{id:"raw prompt"})),empty);
  assert.equal(applyHomeRequestActivity(empty,event(1,"running",{at:NaN})),empty);
@@ -290,6 +294,8 @@ test("onboarding history choice is owner-scoped, preserves prior opt-out and has
 test("saved topic restoration uses an owner-scoped read and non-submitting draft",()=>{
  const home=read("app/search/SearchMemberHome.tsx"),hook=read("app/search/useHomeAccountHistory.ts"),api=read("app/api/hudhud/memory/route.ts");
  assert.ok(home.includes("conversation.restore(session.lines,session.title)"));
+ assert.ok(home.includes('privateConversation={request?.mode==="chat"||Boolean(restoredChat)}'));
+ assert.doesNotMatch(home,/question=\{[^\n]*restoredChat\?\.title/);
  assert.ok(home.includes("setManualDraft(topic);setSearch(topic)"));
  assert.ok(home.includes('aria-label="Clear suggested topic"'));
  assert.ok(home.includes('if(liveTranscript.trim())clearHistorySuggestion()'));

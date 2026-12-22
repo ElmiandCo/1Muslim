@@ -10,6 +10,7 @@ import {acousticTurn,continuousVoiceEnabled,voiceTimings,shortLocalVoiceTurn,HUD
 import HudHudHomeTheme from "./HudHudHomeTheme";
 import {HomeDrawerHeaderEntry} from "./HomeAccountDrawer";
 import {useHomeAccountHistory} from "./useHomeAccountHistory";
+import {useHomeRequestActivity} from "./useHomeRequestActivity";
 import "./home-account-drawer.css";
 import {interfaceAction} from "../lib/hudhud-interface";
 
@@ -145,6 +146,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const entryReady=useHomeEntryReady();
  const router=useRouter();
  const [member,setMember]=useState<Member|null>(null);
+ const [activityOwner,setActivityOwner]=useState<string|undefined>(undefined);
+ // Session-only generic status, separate from durable history consent.
+ const activity=useHomeRequestActivity(member?.id===activityOwner?activityOwner:undefined,false);
  const [hudhudAuthority,setHudhudAuthority]=useState<{mode:string|null;isOwner:boolean}>({mode:null,isOwner:false});
  useEffect(()=>{
   if(!member?.id){setHudhudAuthority({mode:null,isOwner:false});return}
@@ -399,10 +403,23 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  },[member?.id]);
 
  useEffect(()=>{
-  let live=true;
-  void createClient().auth.getUser().then(async ({data:{user}})=>{
+  let live=true,activityRevoked=false;
+  let observedActivityOwner:string|undefined;
+  const db=createClient();
+  // Revoke this status scope on account changes, even before keyed Home remount.
+  // Session events never grant owner identity.
+  const {data:{subscription:activityAuth}}=db.auth.onAuthStateChange((event,session)=>{
+   if(!live)return;
+   const next=session?.user;
+   if(event==="SIGNED_OUT"||!next||next.is_anonymous===true||
+      (observedActivityOwner!==undefined&&observedActivityOwner!==next.id)){
+    activityRevoked=true;setActivityOwner(undefined);
+   }
+   if(next)observedActivityOwner=next.id;
+  });
+  void db.auth.getUser().then(async ({data:{user}})=>{
    if(!user||!live)return;
-   const {data}=await createClient().from("profiles")
+   const {data}=await db.from("profiles")
     .select(MEMBER_HOME_PROFILE_FIELDS)
     .eq("id",user.id).maybeSingle();
    if(!live)return;
@@ -412,6 +429,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     lastVisitAt.current=Number.isFinite(previous)&&previous>0?previous:null;
     localStorage.setItem(key,String(Date.now()));
    }catch{lastVisitAt.current=null}
+   setActivityOwner(!activityRevoked&&user.is_anonymous!==true&&(observedActivityOwner===undefined||observedActivityOwner===user.id)?user.id:undefined);
    setMember((data||{id:user.id,display_name:String(user.user_metadata?.display_name||user.user_metadata?.full_name||"Member")}) as Member);
    let fresh=true;
    try{
@@ -429,7 +447,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    // whenever the signed-in Home is entered again.
    setArriving(!wantsHomeProfile()&&!reduced());
   }).catch(()=>{});
-  return()=>{live=false};
+  return()=>{live=false;activityAuth.unsubscribe()};
  },[]);
 
  // Refresh the same authenticated member after the existing embedded editor saves.
@@ -2025,7 +2043,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    </div>
    <nav aria-label="Account shortcuts" className="smhUtilities">
     <HudHudHomeTheme night={night}/>
-    {member?.id&&<HomeDrawerHeaderEntry night={night} account={{id:member.id,name:displayName,avatarUrl:avatar(member)}}
+    {member?.id&&<HomeDrawerHeaderEntry night={night} account={{id:member.id,name:displayName,avatarUrl:avatar(member)}} requestActivity={activity.requestActivity} requestSessionId={activity.requestSessionId}
      onOpenProfile={()=>runQuestion("show my profile","hudhud")} onSelectHistory={openHistory} blocked={profileSlideOpen||nameEditor||Boolean(imageStudioPrompt)}/> }
     {(hudhudAuthority.mode==="director"||hudhudAuthority.isOwner)&&
      <Link className="smhOrb" href="/admin/hudhud-director" aria-label="HudHud Director and account relationships" title="HudHud Director">D</Link>}
@@ -2112,7 +2130,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
       {storiesNotice&&<p role="status" style={{padding:12,textAlign:"center"}}>{storiesNotice}</p>}
       {storiesSelection&&<StoriesHomeCharacterCard key={storiesSelection.character.id+":"+storiesSelection.mode} selection={storiesSelection} night={night} onClose={clearStoriesSelection} hasAnswer={Boolean(cardReply?.content&&request?.mode!=="chat")} onRead={()=>{if(cardReply?.content&&request?.mode!=="chat"){const prior=homeImageReply.current;if(prior)playHomeImageStory(prior.line,prior.index,homeStoryboard?.sceneIndex??0);else say(cardReply.content)}}}/>}
       {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>{studioMicPausedBefore.current=paused;setPaused(true);stopRecognition();stopAudio();setImageStudioPrompt(createdImage.prompt);}}/>}
-   {!createdImage&&<SearchHudHudCardStack line={cardReply} privateConversation={request?.mode==="chat"} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} quranAnalytics={quranAnalytics} quranAnalyticsUserId={member?.id??null} quranAnalyticsExpanded={quranAnalyticsExpanded} onQuranAnalyticsExpandedChange={setQuranAnalyticsExpanded} errorMessage={answerFailure} freeLimitReached={freeLimitReached} accessTier={accessQuota?.accessTier} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration} storyboard={homeStoryboard} completedPresentation={completedPresentation} speaking={speaking} listening={listening||bargeInActive}
+   {!createdImage&&<SearchHudHudCardStack line={cardReply} privateConversation={request?.mode==="chat"||Boolean(restoredChat)} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} quranAnalytics={quranAnalytics} quranAnalyticsUserId={member?.id??null} quranAnalyticsExpanded={quranAnalyticsExpanded} onQuranAnalyticsExpandedChange={setQuranAnalyticsExpanded} errorMessage={answerFailure} freeLimitReached={freeLimitReached} accessTier={accessQuota?.accessTier} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration} storyboard={homeStoryboard} completedPresentation={completedPresentation} speaking={speaking} listening={listening||bargeInActive}
      onColorSelected={()=>{
       conversation.reset();setShopSubject("");stopAudio();homeImageReply.current=null;pendingAssistantOffer.current=null;
       setRequest(null);setThinking(false);setCardReply(null);setHomeStoryboard(null);
@@ -2133,7 +2151,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      preparing={thinking} voicePending={speechPending} night={night} editorial forceCommandCenter introPermissionReady={micPermission!=="checking"||!autoMicEnabled}
      settledVoice={request?.mode==="hudhud"?request.voiceContext:""}
      actionQuery={request?.mode==="chat"?"":request?.query} rawSpeech={liveTranscript?rawTranscript.current:""}
-     question={request?.mode==="chat"?"":thinking&&cardReply?presentationQuestion:request?.query||restoredChat?.title||""}
+     question={request?.mode==="chat"?"":thinking&&cardReply?presentationQuestion:request?.query||""}
      conversationVisualSubject={request?.mode==="chat"&&member?.id&&conversationVisual.current?.line===cardReply&&conversationVisual.current.session==="member-"+member.id+"-"+(request.token??0)?conversationVisual.current.subject:""} speechHistory={conversation.review} historyNavigation={{older:accountHistory.older?()=>{void openHistory(accountHistory.older!)}:undefined,newer:accountHistory.newer?()=>{void openHistory(accountHistory.newer!)}:undefined}} shopSubject={shopSubject} onShopNarrate={narrateShop} onShopInteraction={inPlace.cancel} readerSession={"member-"+(request?.token??0)} readerVoice={()=>readerPlayer.current??=createHudHudAiVoicePlayer()}
      visualConfirmation={visualConfirmation} visualConfirmationChar={visualConfirmationChar} onOrbMovementReply={answer=>inPlace.reply({answer})} onOrbListen={()=>{
        if(bargeInActive||listening||recognition.current||micPermission==="denied")return;
@@ -2166,7 +2184,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
        of showing the retired giant passage panel under every new scene. */}
    {!createdImage&&<details className="smhSourceDisclosure">
     <summary>Read full answer &amp; verified sources <span aria-hidden="true">↗</span></summary>
-    <ProfileImmersiveStage request={request} onReply={onReply} prepareVoice={prepareVoice} onError={onAnswerError} onSettled={onSettled} persist={Boolean(homeStoryboard)} showEmpty={false} speaking={speaking} spokenChars={spokenChars}
+    <ProfileImmersiveStage request={request} onRequestBegin={activity.begin} onReply={onReply} prepareVoice={prepareVoice} onError={onAnswerError} onSettled={onSettled} persist={Boolean(homeStoryboard)} showEmpty={false} speaking={speaking} spokenChars={spokenChars}
      storyboard={homeStoryboard} onStoryboardInterrupt={stopAudio}
      onStoryboardReplay={()=>{if(homeImageReply.current)playHomeImageStory(homeImageReply.current.line,homeImageReply.current.index)}}/>
    </details>}
