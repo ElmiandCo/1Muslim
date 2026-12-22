@@ -17,3 +17,6 @@ This is a **non-production SQL review candidate** under the existing schema-revi
 
 ## Validation
 The isolated workflow uses local disposable PostgreSQL, synthetic accounts, no live credentials; tests import, idempotent restart, repeated runs, same-day verse, late packet, stale rejection, lifetime projection, explicit erase, RLS/grants and concurrent competing restarts. It also exercises elapsed-day comparison. Current production aggregate verification (read only) found 2,349 existing events across 25 accounts. No individual records fetched.
+
+## Staged activation addition
+The private rollout singleton is false by default. Existing enrolled accounts continue if enrollment is closed. The first restart is one locked transaction using a null expected run and persistent request ID. New account-scoped legacy packets captured before cutover can reconcile into the original run; packets captured after cutover or erased history are rejected, never relabeled. Unowned legacy device caches remain quarantined.

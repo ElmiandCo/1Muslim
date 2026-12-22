@@ -7,11 +7,22 @@ begin;
 create schema quran_journey_private;
 revoke all on schema quran_journey_private from public, anon, authenticated;
 grant usage on schema quran_journey_private to authenticated;
+-- Only a reviewed database operator may open first enrollment after the app cutover.
+create table quran_journey_private.rollout (
+ singleton boolean primary key default true check(singleton),
+ enrollment_enabled boolean not null default false
+);
+insert into quran_journey_private.rollout(singleton) values(true);
+alter table quran_journey_private.rollout enable row level security;
+revoke all on quran_journey_private.rollout from public,anon,authenticated;
+create function quran_journey_private.enrollment_enabled() returns boolean
+language sql stable security definer set search_path='' as $$ select auth.uid() is not null and coalesce((select r.enrollment_enabled from quran_journey_private.rollout r where r.singleton),false) $$;
 
 create table public.quran_reading_journeys (
  user_id uuid not null references auth.users(id) on delete cascade,
  id uuid not null default gen_random_uuid(),
  previous_id uuid,
+ legacy_cutover_at timestamptz,
  started_at timestamptz not null,
  started_on date not null,
  ended_at timestamptz,
@@ -20,6 +31,8 @@ create table public.quran_reading_journeys (
  primary key(user_id,id),
  foreign key(user_id,previous_id) references public.quran_reading_journeys(user_id,id) deferrable initially deferred,
  check(previous_id is null or previous_id<>id),
+ check(id<>'00000000-0000-0000-0000-000000000000'::uuid),
+ check(legacy_cutover_at is null or previous_id is null),
  check((ended_at is null)=(ended_on is null)),
  check(ended_at is null or ended_at>=started_at)
 );
@@ -98,11 +111,11 @@ declare owner_id uuid := auth.uid(); active public.quran_reading_journeys%rowtyp
 begin
  if owner_id is null then raise exception 'authentication_required' using errcode='28000'; end if;
  select * into active from public.quran_reading_journeys j where j.user_id=owner_id and j.ended_at is null;
- if not found then return jsonb_build_object('current',null,'previous',null); end if;
+ if not found then return jsonb_build_object('current',null,'previous',null,'enrollment_enabled',quran_journey_private.enrollment_enabled()); end if;
  if active.previous_id is not null then
   select * into prior from public.quran_reading_journeys j where j.user_id=owner_id and j.id=active.previous_id;
  end if;
- return jsonb_build_object('current',to_jsonb(active)-'user_id','previous',case when prior.id is null then null else to_jsonb(prior)-'user_id' end);
+ return jsonb_build_object('current',to_jsonb(active)-'user_id','previous',case when prior.id is null then null else to_jsonb(prior)-'user_id' end,'enrollment_enabled',quran_journey_private.enrollment_enabled());
 end $$;
 
 -- First enrollment retains every legacy row in the first run (including
@@ -116,13 +129,14 @@ begin
  if p_owner is distinct from owner_id then raise exception 'quran_journey_owner_changed' using errcode='28000'; end if;
  select j.id into active_id from public.quran_reading_journeys j where j.user_id=owner_id and j.ended_at is null;
  if active_id is not null then return public.quran_journey_state_v1(); end if;
+ if not quran_journey_private.enrollment_enabled() then raise exception 'quran_journey_enrollment_disabled' using errcode='55000'; end if;
  if exists(select 1 from public.quran_reading_journeys j where j.user_id=owner_id) then
   raise exception 'quran_journey_state_invalid' using errcode='55000';
  end if;
  stamp:=pg_catalog.clock_timestamp();
  select min(e.created_at),min(e.read_on) into first_at,first_on from public.quran_reading_events e where e.user_id=owner_id;
- insert into public.quran_reading_journeys(user_id,started_at,started_on,date_basis)
- values(owner_id,least(coalesce(first_at,stamp),stamp),coalesce(first_on,(stamp at time zone 'UTC')::date),
+ insert into public.quran_reading_journeys(user_id,legacy_cutover_at,started_at,started_on,date_basis)
+ values(owner_id,stamp,least(coalesce(first_at,stamp),stamp),coalesce(first_on,(stamp at time zone 'UTC')::date),
  case when first_on is null then 'utc' else 'legacy-calendar' end)
  returning id into active_id;
  insert into public.quran_journey_events(user_id,journey_id,verse_key,read_on,captured_at)
@@ -138,7 +152,7 @@ declare owner_id uuid; active public.quran_reading_journeys%rowtype; replay publ
 begin
  owner_id:=quran_journey_private.lock_owner();
  if p_owner is distinct from owner_id then raise exception 'quran_journey_owner_changed' using errcode='28000'; end if;
- if p_expected is null or p_request is null or p_expected=p_request then raise exception 'invalid_restart_request' using errcode='22023'; end if;
+ if p_expected is null or p_request is null or (p_expected=p_request or p_request='00000000-0000-0000-0000-000000000000'::uuid) then raise exception 'invalid_restart_request' using errcode='22023'; end if;
  select * into replay from public.quran_reading_journeys j where j.user_id=owner_id and j.id=p_request;
  if found then
   if replay.previous_id is distinct from p_expected then raise exception 'restart_request_conflict' using errcode='55000'; end if;
@@ -147,7 +161,7 @@ begin
  select * into active from public.quran_reading_journeys j where j.user_id=owner_id and j.ended_at is null;
  if not found or active.id is distinct from p_expected then raise exception 'quran_journey_changed' using errcode='55000'; end if;
  stamp:=pg_catalog.clock_timestamp();
- update public.quran_reading_journeys j set ended_at=stamp,ended_on=(stamp at time zone 'UTC')::date where j.user_id=owner_id and j.id=active.id and j.ended_at is null;
+ update public.quran_reading_journeys j set ended_at=stamp,ended_on=greatest((stamp at time zone 'UTC')::date,active.started_on,coalesce((select max(e.read_on) from public.quran_journey_events e where e.user_id=owner_id and e.journey_id=active.id),active.started_on)) where j.user_id=owner_id and j.id=active.id and j.ended_at is null;
  insert into public.quran_reading_journeys(user_id,id,previous_id,started_at,started_on,date_basis)
  values(owner_id,p_request,active.id,stamp,(stamp at time zone 'UTC')::date,'utc');
  return public.quran_journey_state_v1()||jsonb_build_object('request_id',p_request,'replayed',false);
@@ -212,6 +226,56 @@ begin
  if auth.uid() is null or p_owner is distinct from auth.uid() then raise exception 'quran_journey_owner_changed' using errcode='28000'; end if;
 end $$;
 
+
+-- One transaction for a first reset; a stale legacy screen cannot reset a newer run.
+create function quran_journey_private.start_run(p_owner uuid,p_expected uuid,p_request uuid) returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare owner_id uuid; state jsonb; replay public.quran_reading_journeys%rowtype; root public.quran_reading_journeys%rowtype; initial_id uuid;
+begin
+ owner_id:=quran_journey_private.lock_owner();
+ if p_owner is distinct from owner_id then raise exception 'quran_journey_owner_changed' using errcode='28000'; end if;
+ if p_request is null or p_request='00000000-0000-0000-0000-000000000000'::uuid then raise exception 'invalid_restart_request' using errcode='22023'; end if;
+ if p_expected is not null then return quran_journey_private.restart(p_owner,p_expected,p_request); end if;
+ select * into replay from public.quran_reading_journeys j where j.user_id=owner_id and j.id=p_request;
+ if found then
+  select * into root from public.quran_reading_journeys j where j.user_id=owner_id and j.id=replay.previous_id;
+  if root.legacy_cutover_at is null then raise exception 'restart_request_conflict' using errcode='55000'; end if;
+  return public.quran_journey_state_v1()||jsonb_build_object('request_id',p_request,'replayed',true);
+ end if;
+ if exists(select 1 from public.quran_reading_journeys j where j.user_id=owner_id) then raise exception 'quran_journey_changed' using errcode='55000'; end if;
+ state:=quran_journey_private.enroll(p_owner);
+ initial_id:=(state->'current'->>'id')::uuid;
+ return quran_journey_private.restart(p_owner,initial_id,p_request);
+end $$;
+
+-- Scoped packets captured before cutover belong only to the original run.
+-- Explicit erasure removes its cutover marker, so packets cannot resurrect it.
+create function quran_journey_private.record_legacy(p_owner uuid,p_captured_at timestamptz,p_verses text[]) returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare owner_id uuid; root public.quran_reading_journeys%rowtype; stamp timestamptz; logged_on date; inserted_count int;
+begin
+ owner_id:=quran_journey_private.lock_owner();
+ if p_owner is distinct from owner_id then raise exception 'quran_journey_owner_changed' using errcode='28000'; end if;
+ stamp:=pg_catalog.clock_timestamp();
+ if p_captured_at is null or not pg_catalog.isfinite(p_captured_at) or p_captured_at>stamp
+ or p_verses is null or cardinality(p_verses) not between 1 and 200
+ or exists(select 1 from unnest(p_verses) k where k is null or not quran_journey_private.valid_verse(k)) then raise exception 'invalid_quran_event' using errcode='22023'; end if;
+ logged_on:=(p_captured_at at time zone 'UTC')::date;
+ if exists(select 1 from public.quran_reading_journeys j where j.user_id=owner_id) then
+  select * into root from public.quran_reading_journeys j where j.user_id=owner_id and j.legacy_cutover_at is not null;
+  if not found or p_captured_at>=root.legacy_cutover_at then raise exception 'quran_legacy_packet_outside_original_run' using errcode='55000'; end if;
+  update public.quran_reading_journeys j set started_at=least(j.started_at,p_captured_at),started_on=least(j.started_on,logged_on) where j.user_id=owner_id and j.id=root.id;
+  insert into public.quran_journey_events(user_id,journey_id,verse_key,read_on,captured_at)
+  select owner_id,root.id,k,logged_on,p_captured_at from (select distinct unnest(p_verses) as k) keys
+  on conflict(user_id,journey_id,verse_key,read_on) do nothing;
+ end if;
+ insert into public.quran_reading_events(user_id,verse_key,read_on,created_at)
+ select owner_id,k,logged_on,p_captured_at from (select distinct unnest(p_verses) as k) keys
+ on conflict(user_id,verse_key,read_on) do nothing;
+ get diagnostics inserted_count=row_count;
+ return jsonb_build_object('journey_id','00000000-0000-0000-0000-000000000000'::uuid,'accepted',true,'new_events',inserted_count,'read_on',logged_on);
+end $$;
+
 -- Exposed RPCs are invokers. Privileged internals live in a non-exposed
 -- schema, have a fixed empty search_path, and independently derive auth.uid().
 create function public.quran_journey_enroll_v1(p_owner uuid) returns jsonb language plpgsql security invoker set search_path='' as $$ begin perform quran_journey_private.assert_owner(p_owner); return quran_journey_private.enroll(p_owner); end $$;
@@ -219,8 +283,10 @@ create function public.quran_journey_restart_v1(p_owner uuid,p_expected uuid,p_r
 create function public.quran_journey_record_v1(p_owner uuid,p_journey uuid,p_captured_at timestamptz,p_verses text[]) returns jsonb language plpgsql security invoker set search_path='' as $$ begin perform quran_journey_private.assert_owner(p_owner); return quran_journey_private.record(p_owner,p_journey,p_captured_at,p_verses); end $$;
 create function public.quran_journey_erase_v1(p_owner uuid,p_expected uuid,p_confirmation text) returns jsonb language plpgsql security invoker set search_path='' as $$ begin perform quran_journey_private.assert_owner(p_owner); return quran_journey_private.erase_history(p_owner,p_expected,p_confirmation); end $$;
 
+create function public.quran_journey_start_v1(p_owner uuid,p_expected uuid,p_request uuid) returns jsonb language plpgsql security invoker set search_path='' as $$ begin perform quran_journey_private.assert_owner(p_owner); return quran_journey_private.start_run(p_owner,p_expected,p_request); end $$;
+create function public.quran_journey_record_legacy_v1(p_owner uuid,p_captured_at timestamptz,p_verses text[]) returns jsonb language plpgsql security invoker set search_path='' as $$ begin perform quran_journey_private.assert_owner(p_owner); return quran_journey_private.record_legacy(p_owner,p_captured_at,p_verses); end $$;
 revoke all on all functions in schema quran_journey_private from public,anon,authenticated;
-grant execute on function quran_journey_private.assert_owner(uuid),quran_journey_private.enroll(uuid),quran_journey_private.restart(uuid,uuid,uuid),quran_journey_private.record(uuid,uuid,timestamptz,text[]),quran_journey_private.erase_history(uuid,uuid,text) to authenticated;
-revoke all on function public.quran_journey_state_v1(),public.quran_journey_enroll_v1(uuid),public.quran_journey_restart_v1(uuid,uuid,uuid),public.quran_journey_record_v1(uuid,uuid,timestamptz,text[]),public.quran_journey_erase_v1(uuid,uuid,text) from public,anon,authenticated;
-grant execute on function public.quran_journey_state_v1(),public.quran_journey_enroll_v1(uuid),public.quran_journey_restart_v1(uuid,uuid,uuid),public.quran_journey_record_v1(uuid,uuid,timestamptz,text[]),public.quran_journey_erase_v1(uuid,uuid,text) to authenticated;
+grant execute on function quran_journey_private.enrollment_enabled(),quran_journey_private.start_run(uuid,uuid,uuid),quran_journey_private.record_legacy(uuid,timestamptz,text[]),quran_journey_private.assert_owner(uuid),quran_journey_private.enroll(uuid),quran_journey_private.restart(uuid,uuid,uuid),quran_journey_private.record(uuid,uuid,timestamptz,text[]),quran_journey_private.erase_history(uuid,uuid,text) to authenticated;
+revoke all on function public.quran_journey_start_v1(uuid,uuid,uuid),public.quran_journey_record_legacy_v1(uuid,timestamptz,text[]),public.quran_journey_state_v1(),public.quran_journey_enroll_v1(uuid),public.quran_journey_restart_v1(uuid,uuid,uuid),public.quran_journey_record_v1(uuid,uuid,timestamptz,text[]),public.quran_journey_erase_v1(uuid,uuid,text) from public,anon,authenticated;
+grant execute on function public.quran_journey_start_v1(uuid,uuid,uuid),public.quran_journey_record_legacy_v1(uuid,timestamptz,text[]),public.quran_journey_state_v1(),public.quran_journey_enroll_v1(uuid),public.quran_journey_restart_v1(uuid,uuid,uuid),public.quran_journey_record_v1(uuid,uuid,timestamptz,text[]),public.quran_journey_erase_v1(uuid,uuid,text) to authenticated;
 commit;

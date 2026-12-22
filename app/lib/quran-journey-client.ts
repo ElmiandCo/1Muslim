@@ -1,7 +1,9 @@
 import type {SupabaseClient} from "@supabase/supabase-js";
 import type {QuranReading} from "./quran-analytics-data";
 export type QuranJourney={id:string;previous_id:string|null;started_at:string;started_on:string;ended_at:string|null;ended_on:string|null;date_basis:"legacy-calendar"|"utc"};
-export type QuranJourneyState={current:QuranJourney|null;previous:QuranJourney|null};
+export type QuranJourneyState={current:QuranJourney|null;previous:QuranJourney|null;enrollmentEnabled:boolean};
+export const LEGACY_JOURNEY_ID="00000000-0000-0000-0000-000000000000";
+export const MISSING_JOURNEY_RPC_CODES=new Set(["PGRST202","42883"]);
 export type QuranJourneyPacket={ownerId:string;journeyId:string;capturedAt:string;verses:string[]};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const day=/^\d{4}-\d{2}-\d{2}$/;
@@ -19,7 +21,7 @@ function parseState(value:unknown):QuranJourneyState{
  if(!value||typeof value!=="object")throw Error("Invalid journey state.");
  const raw=value as Record<string,unknown>,current=parseRun(raw.current),previous=parseRun(raw.previous);
  if(current?.ended_at||previous&&!previous.ended_at||((current?.previous_id??null)!==(previous?.id??null)))throw Error("Inconsistent journey state.");
- return {current,previous};
+ return {current,previous,enrollmentEnabled:raw.enrollment_enabled===true};
 }
 async function owner(db:SupabaseClient,expected?:string){
  const {data:{user},error}=await db.auth.getUser();
@@ -29,7 +31,7 @@ async function owner(db:SupabaseClient,expected?:string){
 async function stateCall(db:SupabaseClient,fn:"quran_journey_state_v1"|"quran_journey_enroll_v1"|"quran_journey_restart_v1",args:Record<string,string>={},expectedOwner?:string){
  const userId=await owner(db,expectedOwner);
  const {data,error}=await db.rpc(fn,args);
- if(error)throw Error(error.message);
+ if(error)throw Object.assign(Error(error.message),{code:error.code});
  await owner(db,userId);
  return parseState(data);
 }
@@ -37,12 +39,12 @@ async function stateCall(db:SupabaseClient,fn:"quran_journey_state_v1"|"quran_jo
 // feature rollout has migrated every legacy writer and account-scoped queue.
 export const getQuranJourneyState=(db:SupabaseClient,expectedOwner?:string)=>stateCall(db,"quran_journey_state_v1",{},expectedOwner);
 export const enrollQuranJourney=(db:SupabaseClient,expectedOwner:string)=>stateCall(db,"quran_journey_enroll_v1",{p_owner:expectedOwner},expectedOwner);
-export async function restartQuranJourney(db:SupabaseClient,expectedOwner:string,expectedJourney:string,requestId:string){
- if(!isUuid(expectedJourney)||!isUuid(requestId)||expectedJourney===requestId)throw Error("Invalid restart request.");
+export async function restartQuranJourney(db:SupabaseClient,expectedOwner:string,expectedJourney:string|null,requestId:string){
+ if(expectedJourney!==null&&!isUuid(expectedJourney)||!isUuid(requestId)||expectedJourney===requestId)throw Error("Invalid restart request.");
  // Persist requestId with the original expectedJourney until acknowledgment.
  await owner(db,expectedOwner);
- const {data,error}=await db.rpc("quran_journey_restart_v1",{p_owner:expectedOwner,p_expected:expectedJourney,p_request:requestId});
- if(error)throw Error(error.message);
+ const {data,error}=await db.rpc("quran_journey_start_v1",{p_owner:expectedOwner,p_expected:expectedJourney,p_request:requestId});
+ if(error)throw Object.assign(Error(error.message),{code:error.code});
  await owner(db,expectedOwner);
  if(!data||data.request_id!==requestId)throw Error("Restart acknowledgment unavailable.");
  return {...parseState(data),request_id:requestId,replayed:data.replayed===true};
@@ -50,8 +52,8 @@ export async function restartQuranJourney(db:SupabaseClient,expectedOwner:string
 export async function recordQuranJourneyPacket(db:SupabaseClient,packet:QuranJourneyPacket){
  if(!isUuid(packet.journeyId)||!timestamp(packet.capturedAt)||!Array.isArray(packet.verses)||!packet.verses.length||packet.verses.length>200||packet.verses.some(k=>typeof k!=="string"||!/^\d{1,3}:\d{1,3}$/.test(k)))throw Error("Invalid reading event.");
  await owner(db,packet.ownerId);
- const {data,error}=await db.rpc("quran_journey_record_v1",{p_owner:packet.ownerId,p_journey:packet.journeyId,p_captured_at:packet.capturedAt,p_verses:packet.verses});
- if(error)throw Error(error.message);
+ const {data,error}=packet.journeyId===LEGACY_JOURNEY_ID?await db.rpc("quran_journey_record_legacy_v1",{p_owner:packet.ownerId,p_captured_at:packet.capturedAt,p_verses:packet.verses}):await db.rpc("quran_journey_record_v1",{p_owner:packet.ownerId,p_journey:packet.journeyId,p_captured_at:packet.capturedAt,p_verses:packet.verses});
+ if(error)throw Object.assign(Error(error.message),{code:error.code});
  await owner(db,packet.ownerId);
  if(!data||data.accepted!==true||data.journey_id!==packet.journeyId)throw Error("Reading acknowledgment unavailable.");
  // Only delete the exact queued packet after this acknowledgment. Never
@@ -65,7 +67,7 @@ export async function loadQuranJourneyEvents(db:SupabaseClient,expectedOwner:str
  for(let page=0;page<1000;page++){
   let q=db.from("quran_journey_events").select("verse_key,read_on").eq("user_id",expectedOwner).eq("journey_id",journeyId).order("read_on",{ascending:true}).order("verse_key",{ascending:true}).limit(1000);
   if(cursor)q=q.or("read_on.gt."+cursor.read_on+",and(read_on.eq."+cursor.read_on+",verse_key.gt."+cursor.verse_key+")");
-  const {data,error}=await q;if(error)throw Error(error.message);
+  const {data,error}=await q;if(error)throw Object.assign(Error(error.message),{code:error.code});
   const rows=(data??[]) as QuranReading[];
   if(rows.some(r=>!isDay(r.read_on)||typeof r.verse_key!=="string"||!/^\d{1,3}:\d{1,3}$/.test(r.verse_key)))throw Error("Invalid saved journey data.");
   if(cursor&&rows.length&&rows[0].read_on===cursor.read_on&&rows[0].verse_key===cursor.verse_key)throw Error("Journey pagination stalled.");

@@ -17,6 +17,15 @@ insert into public.quran_reading_events(user_id,verse_key,read_on,created_at) va
  ('11111111-1111-4111-8111-111111111111','1:2',(clock_timestamp() at time zone 'UTC')::date-1,clock_timestamp()-interval '1 day'),
  ('22222222-2222-4222-8222-222222222222','1:3',(clock_timestamp() at time zone 'UTC')::date,clock_timestamp());
 
+set role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+do $$begin
+ if (public.quran_journey_state_v1()->>'enrollment_enabled')::boolean then raise exception 'rollout open by default'; end if;
+ begin perform public.quran_journey_start_v1(auth.uid(),null,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'); raise exception 'enrollment allowed before rollout'; exception when sqlstate '55000' then null; end;
+ begin update quran_journey_private.rollout set enrollment_enabled=true; raise exception 'unprivileged rollout mutation'; exception when insufficient_privilege then null; end;
+end$$;
+reset role;
+update quran_journey_private.rollout set enrollment_enabled=true where singleton;
 set role anon;
 do $$begin
  begin perform public.quran_journey_state_v1(); raise exception 'anon RPC unexpectedly allowed'; exception when insufficient_privilege then null; end;
@@ -81,4 +90,24 @@ reset role;
 do $$begin
  if (select count(*) from public.quran_journey_events where user_id='22222222-2222-4222-8222-222222222222')<>1 then raise exception 'erase affected other account'; end if;
 end $$;
+insert into auth.users values('44444444-4444-4444-8444-444444444444');
+set role authenticated;
+select set_config('request.jwt.claim.sub','44444444-4444-4444-8444-444444444444',false);
+do $$
+declare req uuid:='ffffffff-ffff-4fff-8fff-ffffffffffff'; state jsonb; captured timestamptz:=clock_timestamp()-interval '2 days'; old_id uuid; current_id uuid;
+begin
+ perform public.quran_journey_record_legacy_v1(auth.uid(),captured,array['1:1']);
+ state:=public.quran_journey_start_v1(auth.uid(),null,req);
+ old_id:=(state->'previous'->>'id')::uuid; current_id:=(state->'current'->>'id')::uuid;
+ if current_id<>req or (select count(*) from public.quran_journey_events where journey_id=old_id)<>1 or (select count(*) from public.quran_journey_events where journey_id=current_id)<>0 then raise exception 'first reset not atomic'; end if;
+ state:=public.quran_journey_start_v1(auth.uid(),null,req);
+ if state->>'replayed'<>'true' then raise exception 'first restart replay failed'; end if;
+ begin perform public.quran_journey_start_v1(auth.uid(),null,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'); raise exception 'stale pre-enrollment reset accepted'; exception when sqlstate '55000' then null; end;
+ perform public.quran_journey_record_legacy_v1(auth.uid(),captured,array['1:2']);
+ if (select count(*) from public.quran_journey_events where journey_id=old_id)<>2 or (select count(*) from public.quran_journey_events where journey_id=current_id)<>0 then raise exception 'legacy offline packet not isolated'; end if;
+ begin perform public.quran_journey_record_legacy_v1(auth.uid(),clock_timestamp(),array['1:3']); raise exception 'post-cutover legacy packet accepted'; exception when sqlstate '55000' then null; end;
+ perform public.quran_journey_erase_v1(auth.uid(),current_id,'DELETE MY QURAN HISTORY');
+ begin perform public.quran_journey_record_legacy_v1(auth.uid(),captured,array['1:2']); raise exception 'erased legacy data resurrected'; exception when sqlstate '55000' then null; end;
+end $$;
+reset role;
 select 'SQL journey contracts passed' as result;
