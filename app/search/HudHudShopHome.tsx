@@ -43,11 +43,11 @@ function FeaturedLane({category,onChoose,standalone=false,layout="rail",eager=fa
   const observer=new IntersectionObserver(([entry])=>{if(entry.isIntersecting){setNear(true);observer.disconnect()}},{rootMargin:"140px 0px"});
   observer.observe(node);return()=>observer.disconnect();
  },[near,standalone]);
- const {products,status}=useHudHudShopResults("shop for "+category.query,near);
+ const {products,status,error,retry}=useHudHudShopResults("shop for "+category.query,near);
  const listings=products.slice(0,standalone?9:3);
  return <section ref={shelf} className={"hhShopFeaturedLane"+(standalone?" oneShopShelf":"")} data-layout={standalone?layout:undefined} aria-label={category.label}>
   <header><div>{standalone&&<small className="oneShopShelfEyebrow">{category.group} · Retailer listings</small>}<strong>{category.label}</strong></div><button type="button" onClick={()=>onChoose(category)}>View all ↗</button></header>
-  {!near||status==="idle"||status==="loading"?<div className="hhShopFeaturedCards hhShopFeaturedSkeleton" role="status" aria-label="Loading retailer listings">{[0,1,2,3].slice(0,standalone?4:3).map(index=><div key={index} className="hhShopFeaturedPlaceholder" aria-hidden="true"><i/><i/><i/></div>)}</div>:!listings.length?<p>{status==="error"?"Store search temporarily unavailable. Choose a category to try again later.":"No verified listings right now"}</p>:
+  {!near||status==="idle"||status==="loading"?<div className="hhShopFeaturedCards hhShopFeaturedSkeleton" role="status" aria-label="Loading retailer listings">{[0,1,2,3].slice(0,standalone?4:3).map(index=><div key={index} className="hhShopFeaturedPlaceholder" aria-hidden="true"><i/><i/><i/></div>)}</div>:!listings.length?<div className="oneShopShelfEmpty"><p role="status">{status==="error"?error||"Store search is temporarily unavailable.":"No verified listings right now."}</p><button type="button" onClick={retry}>Retry</button></div>:
    <div className="hhShopFeaturedCards">{listings.map(product=>standalone?<article key={product.productUrl} className="oneShopProductCard">
     <ShopListingMedia product={product} onChoose={()=>onChoose(category,product)}/>
     <button type="button" className="oneShopProductDetails" onClick={()=>onChoose(category,product)} aria-label={"View "+product.title+" from "+product.merchant}>
