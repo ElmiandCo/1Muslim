@@ -8,6 +8,8 @@ import {isHudHudSceneQuestion} from "../lib/hudhud-live-screen-context";
 import {planHudHudMedia} from "../lib/hudhud-media-director";
 import {hudHudConversationNeedsNoWebPhotos} from "../lib/hudhud-family-visual-safety.ts";
 import {hudHudProphetVisual} from "../lib/hudhud-prophet-visual";
+import {hudHudPublicBeatFocus} from "../lib/hudhud-public-scene-topics";
+import {hudHudSourceMatchesSubject} from "../lib/hudhud-media-relevance";
 import {publishHomeSourcedPhotos} from "./hudhud-home-sourced-photos";
 
 
@@ -52,13 +54,13 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
   const [searchedPhotos,setSearchedPhotos]=useState<GalleryPhoto[]>([]);
   const [photosFor,setPhotosFor]=useState("");
   // The editorial Home is current-turn discovery, never the history drawer.
-  const activeTopic=layout==="editorial"?query.trim().slice(0,90):lastQuery;
+  const activeTopic=query.trim().slice(0,90)||(layout==="editorial"?"":lastQuery);
   const [approvedMovies,setApprovedMovies]=useState<{id:string;title:string;cover:string|null}[]>([]);
   const [videoCentered,setVideoCentered]=useState(false);
   const [featureSlot,setFeatureSlot]=useState(0);
   // The same guest/member rail must fail closed before a network result can
   // render a portrait of a prophet below the safe presentation canvas.
-  const prophetQuery=Boolean(hudHudProphetVisual(query.trim()||lastQuery));
+  const prophetQuery=Boolean(hudHudProphetVisual(activeTopic));
   // All Explore fields and DeepWatch share the same half-hour clock.
   // This does not trigger image-search API calls or use the AI quota.
   useEffect(()=>{
@@ -96,7 +98,9 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
   },[]);
   useEffect(()=>{
     if(!activeTopic||isHudHudSceneQuestion(activeTopic)||prophetQuery){setSearchedPhotos([]);setPhotosFor("");return}
-    const sourced=hudHudConversationNeedsNoWebPhotos(activeTopic)?[]:galleryPhotosFromSource(images,activeTopic);
+    const wolfFocus=hudHudPublicBeatFocus(activeTopic)?.id==="wolves";
+    const photosForTopic=(value:unknown)=>galleryPhotosFromSource(value,activeTopic).filter(photo=>!wolfFocus||(hudHudSourceMatchesSubject(photo.title,"wolf")&&!/\b(?:dogs?|pupp(?:y|ies)|wolfdogs?|husk(?:y|ies)|retrievers?|terriers?)\b/i.test(photo.title)));
+    const sourced=hudHudConversationNeedsNoWebPhotos(activeTopic)?[]:photosForTopic(images);
     if(sourced.length){
      setSearchedPhotos(sourced);setPhotosFor(activeTopic);
      // The narrator can reuse these exact source-linked photos right now.
@@ -117,7 +121,7 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
     void fetch("/api/web-search/images?q="+encodeURIComponent(publicTopic),{signal:controller.signal,cache:"no-store"})
       .then(async response=>response.ok?await response.json():null)
       .then(data=>{if(!controller.signal.aborted){
-       const photos=galleryPhotosFromSource(data?.results,activeTopic);
+       const photos=photosForTopic(data?.results);
        setSearchedPhotos(photos);setPhotosFor(activeTopic);
        if(photos.length)publishHomeSourcedPhotos(activeTopic,photos);
       }})
