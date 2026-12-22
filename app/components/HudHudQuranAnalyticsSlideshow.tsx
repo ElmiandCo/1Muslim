@@ -3,6 +3,7 @@
 import {useEffect,useMemo,useRef,useState,type TouchEvent as ReactTouchEvent} from "react";
 import {createClient} from "../../utils/supabase/client";
 import QuranAnalyticsChart from "./QuranAnalyticsChart";
+import {useQuranJourneyActivity} from "./useQuranJourneyActivity";
 import {QURAN_SURAH_NAMES,QURAN_TOTAL_VERSES,QURAN_VERSE_COUNTS,type QuranReading} from "../lib/quran-analytics-data";
 
 const number=(value:number)=>value.toLocaleString("en-US");
@@ -18,42 +19,11 @@ function validVerseKey(key:string){
 export default function HudHudQuranAnalyticsSlideshow({userId,stepRef,expanded=false,onExpandedChange}:{
  stepRef?:{current:((step:number)=>void)|null};userId:string|null;expanded?:boolean;onExpandedChange?:(expanded:boolean)=>void;
 }){
- const [rows,setRows]=useState<QuranReading[]>([]);
- const [loadedFor,setLoadedFor]=useState<string|null>(null);
- const [loading,setLoading]=useState(true);
- const [error,setError]=useState(false);
+ const activity=useQuranJourneyActivity({enabled:!!userId,expectedOwner:userId});
+ const {snapshot,readings:rows,loading,today}=activity,error=!!activity.error;
  const [slide,setSlide]=useState(0);
  const touchStart=useRef<{x:number;y:number}|null>(null);
- const today=dayStamp(Date.now());
-
- useEffect(()=>{
-  let active=true;
-  setLoading(true);setError(false);setRows([]);setLoadedFor(null);
-  if(!userId){setRows([]);setLoading(false);return()=>{active=false}};
-  const client=createClient();
-  void (async()=>{
-   try{
-    const collected:QuranReading[]=[];
-    for(let offset=0;active;offset+=1000){
-     const {data,error:readError}=await client.from("quran_reading_events")
-      .select("verse_key,read_on").eq("user_id",userId)
-      .order("read_on",{ascending:true}).order("verse_key",{ascending:true}).range(offset,offset+999);
-     if(readError)throw readError;
-     const batch=(data??[]) as QuranReading[];
-     collected.push(...batch);
-     if(batch.length<1000)break;
-    }
-    if(active){setRows(collected);setLoadedFor(userId);}
-   }catch{
-    if(active){setRows([]);setError(true)}
-   }finally{
-    if(active)setLoading(false);
-   }
-  })();
-  return()=>{active=false};
- },[userId]);
-
- const validRows=useMemo(()=>loadedFor===userId?rows.filter(row=>validVerseKey(row.verse_key)&&/^\d{4}-\d{2}-\d{2}$/.test(row.read_on)):[],[rows,loadedFor,userId]);
+ const validRows=useMemo(()=>rows.filter(row=>validVerseKey(row.verse_key)&&/^\d{4}-\d{2}-\d{2}$/.test(row.read_on)),[rows]);
  const uniqueDates=useMemo(()=>{
   const dates=new Map<string,string>();
   for(const row of validRows){
@@ -113,15 +83,15 @@ export default function HudHudQuranAnalyticsSlideshow({userId,stepRef,expanded=f
    if(event.key==="ArrowRight"){event.preventDefault();moveSlide(1)}
    if(event.key==="ArrowLeft"){event.preventDefault();moveSlide(-1)}
   }}>
-   {(loading||Boolean(userId&&loadedFor!==userId&&!error))?<div className="hqaMessage" role="status">Loading your saved reading history…</div>:
+   {(!!userId&&(loading||(!snapshot&&!error)))?<div className="hqaMessage" role="status">Loading your saved reading history…</div>:
     error?<div className="hqaMessage" role="status">Your Qur’an analytics could not load right now.</div>:
     !userId?<div className="hqaMessage" role="status">Sign in to view your saved Qur’an reading history.</div>:
-    validRows.length===0?<div className="hqaMessage" role="status">Your reading history will appear here after you save verses in the Qur’an Reader.</div>:
+    validRows.length===0&&!snapshot?.state.current?<div className="hqaMessage" role="status">Your reading history will appear here after you save verses in the Qur’an Reader.</div>:
     slide===0?<div className="hqaVisual">
      <div className="hqaMetric"><strong>{completionLabel(currentCompletion)}</strong><span>{number(uniqueDates.size)} of {number(QURAN_TOTAL_VERSES)} unique verses logged</span></div>
-     <QuranAnalyticsChart readings={validRows} today={today} compact={!expanded}/>
+     <QuranAnalyticsChart journeySnapshot={snapshot} readings={validRows} today={today} compact={!expanded}/>
     </div>:slide===1?<div className="hqaVisual">
-     <QuranAnalyticsChart readings={validRows} today={today} compact={!expanded} initialMetric="visits" initialPreset="14D"/>
+     <QuranAnalyticsChart journeySnapshot={snapshot} readings={validRows} today={today} compact={!expanded} initialMetric="visits" initialPreset="14D"/>
     </div>:<div className="hqaVisual">
      <div className="hqaMetric"><strong>{chapterCounts.size} / 114</strong><span>{completeChapters} fully logged</span></div>
      {topChapters.length?<div className="hqaChapterList">{topChapters.map(([chapter,count])=>

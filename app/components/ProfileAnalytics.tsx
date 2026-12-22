@@ -6,6 +6,8 @@ import {createClient} from "../../utils/supabase/client";
 import Link from "next/link";
 import ProfileMemberStats from "./ProfileMemberStats";
 import QuranIntelligenceDashboard from "./QuranIntelligenceDashboard";
+import {useQuranJourneyActivity} from "./useQuranJourneyActivity";
+import QuranJourneyControls from "./QuranJourneyControls";
 import "./profile-activity-dashboard.css";
 
 type Reading={verse_key:string;read_on:string};
@@ -62,15 +64,11 @@ export default function ProfileAnalytics({inline=false,userId}:{inline?:boolean;
  const [placesExpanded,setPlacesExpanded]=useState(true);
  useEffect(()=>{try{const saved=localStorage.getItem(SPACES_VISIBILITY_KEY+(userId||"device"));setPlacesExpanded(saved!=="0")}catch{setPlacesExpanded(true)}},[userId]);
  const togglePlaces=()=>setPlacesExpanded(current=>{const next=!current;try{localStorage.setItem(SPACES_VISIBILITY_KEY+(userId||"device"),next?"1":"0")}catch{}return next});
- const [open,setOpen]=useState(false),[readings,setReadings]=useState<Reading[]>([]),[screen,setScreen]=useState<Record<string,Record<string,number>>>({}),[loading,setLoading]=useState(false),[refreshError,setRefreshError]=useState("");
- const reload=useCallback(async()=>{setLoading(true);setRefreshError("");try{setScreen(JSON.parse(localStorage.getItem(TIME_KEY)||"{}"))}catch{setScreen({})}
-  try{const db=createClient();const {data:{user},error:authError}=await db.auth.getUser();if(authError||!user)throw Error("Sign in to refresh your Qur’an progress.");
-   const all:Reading[]=[];const batch=1000;
-   for(let offset=0;offset<30000;offset+=batch){const {data,error}=await db.from("quran_reading_events").select("verse_key,read_on").eq("user_id",user.id).order("read_on",{ascending:false}).range(offset,offset+batch-1);if(error)throw error;all.push(...((data||[]) as Reading[]));if(!data||data.length<batch)break}
-   setReadings(all);
-  }catch(e){setRefreshError(e instanceof Error?e.message:"Could not refresh Qur’an progress.")}finally{setLoading(false)}
- },[]);
- useEffect(()=>{if(!open&&!inline)return;void reload();const refresh=()=>{if(document.visibilityState==="visible")void reload()};window.addEventListener("focus",refresh);document.addEventListener("visibilitychange",refresh);window.addEventListener("1muslim:quran-reading-updated",refresh);return()=>{window.removeEventListener("focus",refresh);document.removeEventListener("visibilitychange",refresh);window.removeEventListener("1muslim:quran-reading-updated",refresh)}},[open,inline,reload]);
+ const [open,setOpen]=useState(false),[screen,setScreen]=useState<Record<string,Record<string,number>>>({});
+ const activity=useQuranJourneyActivity({enabled:open||inline,expectedOwner:userId});
+ const {readings,loading,error:refreshError,snapshot,refresh}=activity;
+ const reload=useCallback(()=>{try{setScreen(JSON.parse(localStorage.getItem(TIME_KEY)||"{}"))}catch{setScreen({})}},[]);
+ useEffect(()=>{if(!open&&!inline)return;reload();const wake=()=>{if(document.visibilityState==="visible")reload()};window.addEventListener("focus",wake);document.addEventListener("visibilitychange",wake);return()=>{window.removeEventListener("focus",wake);document.removeEventListener("visibilitychange",wake)}},[open,inline,reload]);
  const screenChartRows=useMemo<DailyRow[]>(()=>Object.entries(screen).filter(([date,values])=>Number.isFinite(dayNumber(date))&&values&&typeof values==="object"&&Object.values(values).every(n=>typeof n==="number"&&Number.isFinite(n)&&n>=0)).map(([date,values])=>({date,minutes:Object.values(values).reduce((a,b)=>a+b,0)/60})),[screen]);
  const dates=Array.from({length:7},(_,i)=>day(6-i));
  const today=screen[day(0)]||{},week=dates.reduce((total,d)=>total+Object.values(screen[d]||{}).reduce((a,b)=>a+b,0),0);
@@ -116,9 +114,8 @@ export default function ProfileAnalytics({inline=false,userId}:{inline?:boolean;
   })}</div>:<div className="activityEmpty"><span aria-hidden="true">✦</span><strong>Your story starts here</strong><p>Explore 1Muslim and your activity will take shape automatically.</p></div>)}</div>
  </section>
  {refreshError&&<p className="profileAnalyticsResetError" role="alert">{refreshError}</p>}
- <QuranIntelligenceDashboard readings={readings} loading={loading} userId={userId}/>
- <div className="profileAnalyticsProgressHeading"><h3>Reading journey controls <small>Your saved reading history is protected.</small></h3><button type="button" disabled aria-describedby="quran-journey-restart-status">↻ Start new journey</button></div>
- <p id="quran-journey-restart-status" className="profileAnalyticsMuted" role="status">Restart is temporarily unavailable while we add history-preserving journeys. Your saved verse history remains intact.</p>
+ {snapshot&&<QuranIntelligenceDashboard key={snapshot.ownerId+":"+(snapshot.state.current?.id||"legacy")} readings={readings} loading={loading} userId={snapshot.ownerId} journeySnapshot={snapshot}/>}
+ <QuranJourneyControls snapshot={snapshot} refresh={refresh}/>
  {loading&&<p className="profileAnalyticsMuted">Loading reading history…</p>}<p className="profileAnalyticsMuted">Qur’an Intelligence uses your real saved verse activity. Starred verse shortcuts are currently stored on this device; reading progress remains synced. Screen time is tracked on this device only.</p>
  <a className="profileAnalyticsLink" href="/quran-library">Open Qur’an Library →</a>
  {userId&&<div className="profileAnalyticsJourney" aria-label="Member journey insights"><ProfileMemberStats userId={userId}/></div>}

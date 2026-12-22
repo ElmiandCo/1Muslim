@@ -2,6 +2,7 @@
 import Link from "next/link";
 import {useEffect,useMemo,useState} from "react";
 import QuranAnalyticsChart from "./QuranAnalyticsChart";
+import type {QuranSnapshot} from "../lib/quran-journey-runtime";
 import styles from "./QuranIntelligenceDashboard.module.css";
 import {QURAN_SURAH_NAMES as SURAHS,QURAN_TOTAL_VERSES as TOTAL,QURAN_VERSE_COUNTS as VERSES,type QuranReading} from "../lib/quran-analytics-data";
 export type {QuranReading} from "../lib/quran-analytics-data";
@@ -49,14 +50,14 @@ function computeStreak(days:Set<string>,today:string){
  return count;
 }
 function InsightGraphic(){return <span className={styles.aiSpark} aria-hidden="true">✦</span>}
-function Confidence({readings,loading,userId}:{readings:QuranReading[];loading:boolean;userId?:string}){
+function Confidence({readings,loading,userId,journeySnapshot}:{readings:QuranReading[];loading:boolean;userId?:string;journeySnapshot?:QuranSnapshot|null}){
  const [showChapters,setShowChapters]=useState<"started"|"all"|"finished">("started");
  const [chartExpanded,setChartExpanded]=useState(true);
  const [selectedChapter,setSelectedChapter]=useState<number|null>(null),[filter,setFilter]=useState(""),[showAllVerses,setShowAllVerses]=useState(false);
  const [saved,setSaved]=useState<string[]>([]),[starsReady,setStarsReady]=useState(false);
  const [inspiration,setInspiration]=useState<{key:string;text:string}|null>(null),[inspirationBusy,setInspirationBusy]=useState(false);
  const [insight,setInsight]=useState<Insight|null>(null),[insightBusy,setInsightBusy]=useState(false),[insightError,setInsightError]=useState("");
- const today=new Date().getFullYear()+"-"+String(new Date().getMonth()+1).padStart(2,"0")+"-"+String(new Date().getDate()).padStart(2,"0");
+ const today=journeySnapshot?.today||new Date().toISOString().slice(0,10);
  const indexed=useMemo(()=>indexReadings(readings),[readings]);
  const totalRead=indexed.unique.size,completed=totalRead/TOTAL*100,started=indexed.chapterKeys.size,finished=[...indexed.chapterKeys].filter(([ch,keys])=>keys.length>=VERSES[ch-1]).length;
  const streak=computeStreak(indexed.activeDays,today);
@@ -104,7 +105,7 @@ function Confidence({readings,loading,userId}:{readings:QuranReading[];loading:b
   if(insightBusy)return;
   setInsightBusy(true);setInsightError("");
   try{
-   const response=await fetch("/api/quran/analytics-insight",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({favoriteVerse:preferred||null})});
+   const response=await fetch("/api/quran/analytics-insight",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({favoriteVerse:preferred||null,expectedJourneyId:journeySnapshot?.state.current?.id||null})});
    const json=await response.json().catch(()=>({}));
    if(!response.ok||!json||typeof json.headline!=="string"||typeof json.message!=="string")throw Error(typeof json.error==="string"?json.error:"AI overview couldn't load. Your reading statistics are still available.");
    setInsight({headline:json.headline,message:json.message,nextStep:json.nextStep||"",source:json.source==="ai"?"ai":"local"});
@@ -132,7 +133,7 @@ function Confidence({readings,loading,userId}:{readings:QuranReading[];loading:b
      </button>
     </div>
    </div>
-   {chartExpanded&&<div id="quran-reading-progress-chart"><QuranAnalyticsChart readings={readings} today={today} loading={loading}/></div>}
+   {chartExpanded&&<div id="quran-reading-progress-chart"><QuranAnalyticsChart journeySnapshot={journeySnapshot} readings={readings} today={today} loading={loading}/></div>}
   </section>
   <section className={styles.aiCard} aria-label="Reading AI reflection">
    <div className={styles.aiOrb}><InsightGraphic/></div><div className={styles.aiBody}>
@@ -145,7 +146,7 @@ function Confidence({readings,loading,userId}:{readings:QuranReading[];loading:b
   </section>
   <div className={styles.lowerGrid}>
    <section className={styles.activity}><div className={styles.sectionHead}><div><span className={styles.eyebrow}>YOUR READING RHYTHM</span><h3>Last 14 days</h3></div><span>{number(weeklyVisits)} visits · 7D</span></div>
-    <QuranAnalyticsChart readings={readings} today={today} compact loading={loading} initialMetric="visits" initialPreset="14D"/>
+    <QuranAnalyticsChart journeySnapshot={journeySnapshot} readings={readings} today={today} compact loading={loading} initialMetric="visits" initialPreset="14D"/>
     <p className={styles.muted}>Each bar represents verse visits recorded on that day. The main completion graph counts each distinct verse only once.</p>
    </section>
    <section className={styles.inspiration}><div className={styles.sectionHead}><div><span className={styles.eyebrow}>A VERSE TO REVISIT</span><h3>{saved.includes(preferred||"")?"⭐ From your saved verses":"From your reading history"}</h3></div><span>QUR'AN</span></div>
@@ -172,4 +173,4 @@ function Confidence({readings,loading,userId}:{readings:QuranReading[];loading:b
   </section>
  </div>;
 }
-export default function QuranIntelligenceDashboard(props:{readings:QuranReading[];loading:boolean;userId?:string}){return <Confidence {...props}/>;}
+export default function QuranIntelligenceDashboard(props:{readings:QuranReading[];loading:boolean;userId?:string;journeySnapshot?:QuranSnapshot|null}){return <Confidence {...props}/>;}
