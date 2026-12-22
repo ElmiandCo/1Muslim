@@ -19,6 +19,7 @@ const walls:Record<EntryTopic,Photo[]>={
  shop:[{title:"Marketplace inspiration",imageUrl:"https://upload.wikimedia.org/wikipedia/commons/4/49/Spices-bazaar.jpg",pageUrl:"https://commons.wikimedia.org/wiki/File:Spices-bazaar.jpg",source:"Wikimedia Commons",attribution:"Christophe Schindler",license:"CC0 1.0",licenseUrl:"https://creativecommons.org/publicdomain/zero/1.0/"}],
  space:[find("Stars and galaxies")],
  nature:[find("Mountain landscapes"),find("Ocean and coastline")],
+ news:[find("Cities and discovery")],
  commercial:[]
 };
 const warm=new Map<string,HTMLImageElement>();
