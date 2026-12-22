@@ -44,6 +44,7 @@ import ProfileQiblaCarousel from "../components/ProfileQiblaCarousel";
 import ProfileDeepWatchCarousel from "../components/ProfileDeepWatchCarousel";
 import ElmTentAlphabet from "../components/ElmTentAlphabet";
 import ProfileSearchHome from "./ProfileSearchHome";
+import ProfileVerificationChecklist from "../components/ProfileVerificationChecklist";
 
 type Profile = {
   id: string; created_at?: string | null; display_name: string; username: string | null; hide_1muslim_id?:boolean|null; first_name: string | null; last_name: string | null;
@@ -1122,6 +1123,7 @@ const [avatarPage,setAvatarPage]=useState(0);
 
     {tab==="live"&&<section className="profileEditor">{adminAccessChecked?<ProfileConnectionsPanel isAdmin={isHudHudAdmin}/>:<div className="profileConnectionsChecking" role="status">Preparing your connections…</div>}</section>}
     {tab==="shahada"&&<section className="profileEditor">
+      <ProfileVerificationChecklist key={profile.id} ownerId={profile.id} onEditIdentity={()=>setTab("profile")}/>
       <div className="editorIntro"><span className="eyebrow">PRIVATE SAFE VAULT</span><h2>Your Shahada verification.</h2><p>Your original voice recording is private. Only your authenticated account can request a short-lived playback link. Your public profile never exposes the recording.</p></div>
       <ProfileSubscriptionStatus/><div className="shahadaVaultCard">
         <div className="shahadaVaultStatus"><span className="shahadaVaultSymbol" aria-hidden="true">{profile.shahada_verified_at?"✓":"1M"}</span><div><span className="eyebrow">SHAHADA STATUS</span><h3>{profile.shahada_verified_at?"Shahada verified":"Not yet verified"}</h3><p>{profile.shahada_verified_at?`Completed ${new Date(profile.shahada_verified_at).toLocaleDateString()} · ${profile.shahada_language==="ar"?"Arabic":"English"}`:"Complete your private declaration to receive Shahada verification."}</p></div></div>

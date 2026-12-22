@@ -88,7 +88,7 @@ export default function HudHudProfileSlide({
   </article>
   <section className="hhProfilePane hhProfileSettings" aria-label="Your Pulse, Your World and profile settings">
    <div className="hhProfileWorldScroll">
-    <HudHudProfileWorld key={memberId} memberId={memberId} onOpenAnalytics={()=>openSettings("analytics")} onOpenGame={onOpenGame}/>
+    <HudHudProfileWorld key={memberId} memberId={memberId} onOpenAnalytics={()=>openSettings("analytics")} onOpenGame={onOpenGame} onOpenVerification={()=>openSettings("shahada")}/>
     <details className="hhProfileSettingsDisclosure">
      <summary>Profile settings <span aria-hidden="true">›</span></summary>
      <div className="hhProfileSettingsHead"><h2>Profile settings</h2><Link href="/profile">Full profile ↗</Link></div>
