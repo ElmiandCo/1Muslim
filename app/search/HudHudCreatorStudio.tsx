@@ -62,6 +62,7 @@ export default function HudHudCreatorStudio({memberId,name,avatar,night,initialS
  useEffect(()=>{setEquippedAvatar(avatar);return()=>avatarFlight.current?.abort()},[memberId,avatar]);
  const [artworks,setArtworks]=useState<Record<string,HudHudCreatedImage>>({});
  const [image,setImage]=useState<HudHudCreatedImage|null>(null);
+ const [showArtwork,setShowArtwork]=useState(true);
  const [generation,setGeneration]=useState<{id:string;prompt:string;characterId?:string}|null>(null);
  const [busy,setBusy]=useState(false);
  const [status,setStatus]=useState("");
@@ -88,6 +89,7 @@ export default function HudHudCreatorStudio({memberId,name,avatar,night,initialS
  const patch=(p:Partial<Project>)=>setProject(old=>({...old,...p}));
  const castLabel=(id:string)=>id==="self"?"My avatar":characters.find(c=>c.id===id)?.name||"Character";
  const toggleCast=(id:string)=>{
+  setShowArtwork(false);
   setProject(p=>({...p,cast:activeCast.includes(id)?activeCast.filter(item=>item!==id):[...activeCast,id]}));
   setPreviewId(id);
  };
@@ -121,12 +123,16 @@ export default function HudHudCreatorStudio({memberId,name,avatar,night,initialS
    const rows=putStoryDraft(readStoryDraftIndex(sessionStorage.getItem(draftIndexKey)),id,project.story.trim()||project.script.trim()||"Untitled story",draft,Date.now());
    sessionStorage.setItem(draftIndexKey,JSON.stringify(rows));sessionStorage.setItem(key,draft);sessionStorage.setItem(draftActiveKey,id);
    screenplayIdentity.current=id;setSavedDrafts(rows);setStatus("Text draft saved in My Library for this browser session.");
-  }catch{setStatus("Project draft could not be saved in this browser.")}
+  }catch(error){setStatus(error instanceof Error?error.message:"Project draft could not be saved in this browser.")}
+ };
+ const removeDraft=(row:SavedStoryDraft)=>{
+  if(!window.confirm("Remove this saved text draft from My Library?"))return;
+  try{const next=readStoryDraftIndex(sessionStorage.getItem(draftIndexKey)).filter(item=>item.id!==row.id);sessionStorage.setItem(draftIndexKey,JSON.stringify(next));if(sessionStorage.getItem(draftActiveKey)===row.id){sessionStorage.removeItem(draftActiveKey);sessionStorage.removeItem(key)}setSavedDrafts(next);setStatus("Draft removed.")}catch{setStatus("Could not remove the saved draft.")}
  };
  const reopenDraft=(row:SavedStoryDraft)=>{
   const saved=restore(row.draft);if(!saved){setStatus("Draft unavailable.");return}
   if((project.story.trim()||project.script.trim())&&!window.confirm("Open this saved draft? Unsaved changes will be replaced."))return;
-  request.current?.abort();setGeneration(null);setBusy(false);screenplayIdentity.current=row.id;setProject(saved);setCharacterEditor(false);setLibraryOpen(false);setPanel("script");setImage(null);setStatus("Draft reopened.");
+  request.current?.abort();setGeneration(null);setBusy(false);screenplayIdentity.current=row.id;try{sessionStorage.setItem(key,row.draft);sessionStorage.setItem(draftActiveKey,row.id)}catch{}setProject(saved);setCharacterEditor(false);setLibraryOpen(false);setPanel("script");setImage(null);setStatus("Draft reopened.");
  };
  const newDraft=()=>{
   if((project.story.trim()||project.script.trim()||project.scenes.length)&&!window.confirm("Start a new project? Unsaved changes will be replaced."))return;
@@ -137,8 +143,9 @@ export default function HudHudCreatorStudio({memberId,name,avatar,night,initialS
  const savedPortrait=portraits.url(previewId);
  const portraitSrc=(id:string)=>{const url=portraits.url(id);return artworks[id]?.src||(url&&failedPortraits[id]!==url?url:null)};
  const selectedPortraitSrc=portraitSrc(previewId);
- const activeImage=project.mode==="image"&&image?image.src:previewId==="self"?equippedAvatar:selectedPortraitSrc;
- const avatarSource=project.mode==="image"&&image?image.src:previewId!=="self"?selectedPortraitSrc:null;
+ const displayedArtwork=project.mode==="image"&&showArtwork?image:null;
+ const activeImage=displayedArtwork?displayedArtwork.src:previewId==="self"?equippedAvatar:selectedPortraitSrc;
+ const avatarSource=displayedArtwork?displayedArtwork.src:previewId!=="self"?selectedPortraitSrc:null;
  const saveAsAvatar=async()=>{
   if(!avatarSource||avatarFlight.current||!window.confirm("Use this image as your public 1Muslim profile avatar? It will be visible to other members. Only continue if you have permission to use this likeness."))return;
   const ctrl=new AbortController();avatarFlight.current=ctrl;setAvatarSaving(true);setStatus("");
@@ -250,7 +257,7 @@ export default function HudHudCreatorStudio({memberId,name,avatar,night,initialS
  };
  const addScene=()=>{if(project.scenes.length<20)patch({scenes:[...project.scenes,{id:uid(),description:""}]})};
  const moveScene=(index:number,delta:number)=>setProject(p=>{const next=[...p.scenes],target=index+delta;if(target<0||target>=next.length)return p;[next[index],next[target]]=[next[target],next[index]];return {...p,scenes:next}});
- const modeChange=(mode:Mode)=>{if(mode===project.mode)return;request.current?.abort();setGeneration(null);setBusy(false);setStatus("");patch({mode});};
+ const modeChange=(mode:Mode)=>{if(mode===project.mode&&!characterEditor)return;if(characterEditor&&description.trim()&&!window.confirm("Leave character editing? Unsaved character changes will be replaced."))return;request.current?.abort();setGeneration(null);setCharacterEditor(false);setBusy(false);setStatus("");setShowArtwork(true);patch({mode});};
  const direct=(text:string)=>{
   const command=parseStoriesDirectorCommand(text);
   if(!command){if(project.mode==="image")createImage();else void writePlot();return}
@@ -283,7 +290,7 @@ export default function HudHudCreatorStudio({memberId,name,avatar,night,initialS
   {libraryOpen&&<section className={styles.libraryPanel} aria-label="My Library">
    <div className={styles.label}><strong>My Library</strong><button type="button" onClick={()=>setLibraryOpen(false)} aria-label="Close library">×</button></div>
    <div className={styles.libraryTabs} role="group" aria-label="Library categories"><button type="button" aria-pressed={libraryView==="characters"} onClick={()=>setLibraryView("characters")}>Characters · {characters.length}</button><button type="button" aria-pressed={libraryView==="drafts"} onClick={()=>setLibraryView("drafts")}>Projects · {savedDrafts.length}</button></div>
-   {libraryView==="characters"?<><div className={styles.libraryPeople}>{characters.map(c=>{const src=portraitSrc(c.id);return <button key={c.id} type="button" onClick={()=>{setPreviewId(c.id);if(!activeCast.includes(c.id))setProject(p=>({...p,cast:[...activeCast,c.id]}));setCharacterEditor(false);setLibraryOpen(false)}}>{src?<img src={src} alt="" onError={()=>markPortraitError(c.id,src)}/>:<i aria-hidden="true">{c.name.slice(0,1)}</i>}<strong>{c.name}</strong><small>{portraits.versions[c.id]?"Saved portrait":artworks[c.id]?"Unsaved preview":"Character draft"}</small></button>})}<button type="button" disabled={!library.ready||characters.length>=CHARACTER_LIMIT} onClick={()=>{setLibraryOpen(false);openCharacterEditor()}}><i aria-hidden="true">+</i><strong>New character</strong></button></div><small>{library.phase==="synced"?"Characters and approved portraits are saved privately to your account.":"Check the character library sync status."}</small></>:<div className={styles.draftList}>{savedDrafts.map(row=><button key={row.id} type="button" onClick={()=>reopenDraft(row)}><span aria-hidden="true">▤</span><div><strong>{row.title}</strong><small>{new Date(row.savedAt).toLocaleString()}</small></div><span aria-hidden="true">›</span></button>)}{!savedDrafts.length&&<p>No saved text drafts in this browser session.</p>}<button type="button" onClick={newDraft}>+ New project</button><small>Project text stays in this browser session.</small></div>}
+   {libraryView==="characters"?<><div className={styles.libraryPeople}>{characters.map(c=>{const src=portraitSrc(c.id);return <button key={c.id} type="button" onClick={()=>{setShowArtwork(false);setPreviewId(c.id);if(!activeCast.includes(c.id))setProject(p=>({...p,cast:[...activeCast,c.id]}));setCharacterEditor(false);setLibraryOpen(false)}}>{src?<img src={src} alt="" onError={()=>markPortraitError(c.id,src)}/>:<i aria-hidden="true">{c.name.slice(0,1)}</i>}<strong>{c.name}</strong><small>{portraits.versions[c.id]?"Saved portrait":artworks[c.id]?"Unsaved preview":"Character draft"}</small></button>})}<button type="button" disabled={!library.ready||characters.length>=CHARACTER_LIMIT} onClick={()=>{setLibraryOpen(false);openCharacterEditor()}}><i aria-hidden="true">+</i><strong>New character</strong></button></div><small>{library.phase==="synced"?"Characters and approved portraits are saved privately to your account.":"Check the character library sync status."}</small></>:<div className={styles.draftList}>{savedDrafts.map(row=><div className={styles.draftRow} key={row.id}><button type="button" onClick={()=>reopenDraft(row)}><span aria-hidden="true">▤</span><div><strong>{row.title}</strong><small>{new Date(row.savedAt).toLocaleString()}</small></div><span aria-hidden="true">›</span></button><button type="button" aria-label={"Remove draft "+row.title} onClick={()=>removeDraft(row)}>×</button></div>)}{!savedDrafts.length&&<p>No saved text drafts in this browser session.</p>}<button type="button" onClick={newDraft}>+ New project</button><small>Project text stays in this browser session.</small></div>}
    <Link className={styles.libraryLink} href="/hudhud"><span>Saved HudHud conversations</span><span aria-hidden="true">↗</span></Link><small>Exported presentation videos are downloaded to your device; account file storage is not connected yet.</small>
   </section>}
   <nav className={styles.modes} aria-label="Creation modes">{(["message","video","image"] as const).map(mode=><button key={mode} type="button" aria-pressed={project.mode===mode} onClick={()=>modeChange(mode)}>{mode[0].toUpperCase()+mode.slice(1)}</button>)}</nav>
@@ -291,10 +298,10 @@ export default function HudHudCreatorStudio({memberId,name,avatar,night,initialS
    <section className={styles.upper} aria-label="Character and artwork preview">
     <div className={styles.label}><div className={styles.stepLabel}><span>01</span><strong>Choose a character</strong></div>{avatarSource&&<button type="button" className={styles.avatarAction} disabled={avatarSaving} onClick={()=>void saveAsAvatar()}>{avatarSaving?"Saving…":"Save as avatar"}</button>}</div>
     <div className={styles.preview} style={{"--portrait-ratio":previewRatio} as React.CSSProperties} data-has-image={Boolean(activeImage)} data-fit={fitImage}>
-     {activeImage?<img key={activeImage} src={activeImage} alt={project.mode==="image"&&image?image.title:previewId==="self"?"Your avatar":castLabel(previewId)} onLoad={event=>{const img=event.currentTarget;setPreviewRatio(img.naturalHeight?Math.min(2.4,Math.max(.42,img.naturalWidth/img.naturalHeight)):1)}} onError={()=>{if(previewId!=="self"&&selectedPortraitSrc===activeImage)markPortraitError(previewId,activeImage)}}/>:<div className={styles.placeholder}><span aria-hidden="true">✧</span><strong>{selected?.name||"Character"}</strong><small>{savedPortrait?"Portrait unavailable":"Create a portrait"}</small></div>}
+     {activeImage?<img key={activeImage} src={activeImage} alt={displayedArtwork?displayedArtwork.title:previewId==="self"?"Your avatar":castLabel(previewId)} onLoad={event=>{const img=event.currentTarget;setPreviewRatio(img.naturalHeight?Math.min(2.4,Math.max(.42,img.naturalWidth/img.naturalHeight)):1)}} onError={()=>{if(previewId!=="self"&&selectedPortraitSrc===activeImage)markPortraitError(previewId,activeImage)}}/>:<div className={styles.placeholder}><span aria-hidden="true">✧</span><strong>{selected?.name||"Character"}</strong><small>{savedPortrait?"Portrait unavailable":"Create a portrait"}</small></div>}
     </div>
-    <div className={styles.previewCaption}><strong>{project.mode==="image"&&image?"Generated artwork":previewId==="self"?name:castLabel(previewId)}</strong>{activeImage&&<button type="button" className={styles.fitAction} aria-label={fitImage?"Fill image frame":"Fit entire image"} aria-pressed={fitImage} onClick={()=>setFitImage(v=>!v)}>{fitImage?"Fill":"Fit"}</button>}
-     {project.mode==="image"&&image?<a href={image.src} download="hudhud-artwork.png">Download PNG ↓</a>:selected?<div className={styles.actions}><button type="button" onClick={()=>openCharacterEditor(selected)}>Edit character</button><button type="button" onClick={makeConcept}>{concept||savedPortrait?"Regenerate portrait":"Generate portrait"}</button>{concept&&<button type="button" disabled={portraits.busy||portraits.phase!=="ready"||library.phase!=="synced"} onClick={()=>void approvePortrait()}>Approve &amp; save portrait</button>}{savedPortrait&&!concept&&failedPortraits[previewId]===savedPortrait&&<button type="button" onClick={()=>setFailedPortraits(old=>{const next={...old};delete next[previewId];return next})}>Retry saved portrait</button>}{savedPortrait&&!concept&&<button type="button" disabled={portraits.busy||portraits.phase!=="ready"} onClick={()=>{if(window.confirm("Remove this saved portrait from your account?"))void portraits.remove(selected.id)}}>Remove saved portrait</button>}</div>:<span>Your avatar · character 01</span>}
+    <div className={styles.previewCaption}><strong>{displayedArtwork?"Generated artwork":previewId==="self"?name:castLabel(previewId)}</strong>{project.mode==="image"&&image&&!displayedArtwork&&<button type="button" onClick={()=>setShowArtwork(true)}>Artwork</button>}{activeImage&&<button type="button" className={styles.fitAction} aria-label={fitImage?"Fill image frame":"Fit entire image"} aria-pressed={fitImage} onClick={()=>setFitImage(v=>!v)}>{fitImage?"Fill":"Fit"}</button>}
+     {displayedArtwork?<a href={displayedArtwork.src} download="hudhud-artwork.png">Download PNG ↓</a>:selected?<div className={styles.actions}><button type="button" onClick={()=>openCharacterEditor(selected)}>Edit character</button><button type="button" onClick={makeConcept}>{concept||savedPortrait?"Regenerate portrait":"Generate portrait"}</button>{concept&&<button type="button" disabled={portraits.busy||portraits.phase!=="ready"||library.phase!=="synced"} onClick={()=>void approvePortrait()}>Approve &amp; save portrait</button>}{savedPortrait&&!concept&&failedPortraits[previewId]===savedPortrait&&<button type="button" onClick={()=>setFailedPortraits(old=>{const next={...old};delete next[previewId];return next})}>Retry saved portrait</button>}{savedPortrait&&!concept&&<button type="button" disabled={portraits.busy||portraits.phase!=="ready"} onClick={()=>{if(window.confirm("Remove this saved portrait from your account?"))void portraits.remove(selected.id)}}>Remove saved portrait</button>}</div>:<span>Your avatar · character 01</span>}
     </div>
     <div className={styles.cast} aria-label="Your character library">
      <button type="button" aria-pressed={activeCast.includes("self")} data-preview={previewId==="self"} onClick={()=>toggleCast("self")}><img src={equippedAvatar} alt=""/><span>My avatar</span><small>{activeCast.includes("self")?"In cast":"Add to cast"}</small></button>
@@ -325,6 +332,6 @@ export default function HudHudCreatorStudio({memberId,name,avatar,night,initialS
     {status&&<p role="status" className={styles.status}>{status}</p>}
    </section>
   </div>
-  {generation&&<HudHudImageStudio key={generation.id} request={generation.prompt} onClose={()=>setGeneration(null)} onCreated={result=>{if(generation.characterId){const id=generation.characterId;setArtworks(old=>({...old,[id]:result}))}else setImage(result);setStatus(generation.characterId?"Portrait preview ready. Approve and save it to your private account, or download the original.":"Artwork ready. Download it before closing the studio.")}}/>}
+  {generation&&<HudHudImageStudio key={generation.id} request={generation.prompt} onClose={()=>setGeneration(null)} onCreated={result=>{if(generation.characterId){const id=generation.characterId;setArtworks(old=>({...old,[id]:result}))}else{setImage(result);setShowArtwork(true)}setStatus(generation.characterId?"Portrait preview ready. Approve and save it to your private account, or download the original.":"Artwork ready. Download it before closing the studio.")}}/>}
  </section>;
 }

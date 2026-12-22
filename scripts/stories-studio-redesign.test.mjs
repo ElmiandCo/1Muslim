@@ -29,7 +29,7 @@ test("My Library stores bounded real session drafts and replaces only the same p
  const raw=JSON.stringify({mode:"video",story:"A scene",script:"Draft"});
  let rows=putStoryDraft([],"first","First",raw,1);rows=putStoryDraft(rows,"second","Second",raw,2);rows=putStoryDraft(rows,"first","Renamed",raw,3);
  assert.deepEqual(readStoryDraftIndex(JSON.stringify(rows)).map(v=>[v.id,v.title]),[["first","Renamed"],["second","Second"]]);assert.deepEqual(readStoryDraftIndex("{broken"),[]);assert.throws(()=>putStoryDraft([],"bad/id","Test",raw,4));
- for(let i=0;i<20;i++)rows=putStoryDraft(rows,"id-"+i,"Project",raw,10+i);assert.equal(rows.length,STORY_DRAFT_LIMIT);
+ for(let i=0;i<STORY_DRAFT_LIMIT-2;i++)rows=putStoryDraft(rows,"id-"+i,"Project",raw,10+i);assert.equal(rows.length,STORY_DRAFT_LIMIT);assert.throws(()=>putStoryDraft(rows,"extra","New",raw,99),/Library is full/);assert.ok(rows.some(row=>row.id==="first"));
 });
 test("character creation shares the director and the library describes actual storage",()=>{
  const s=read("app/search/HudHudCreatorStudio.tsx"),d=read("app/search/StoriesDirectorInput.tsx"),w=read("app/stories/StoriesWorkspace.tsx"),p=read("app/stories/page.tsx");

@@ -13,5 +13,6 @@ export function readStoryDraftIndex(raw:string|null):SavedStoryDraft[]{
 }
 export function putStoryDraft(rows:SavedStoryDraft[],id:string,title:string,draft:string,savedAt:number):SavedStoryDraft[]{
  const item=parse({id,title:title.trim().slice(0,100)||"Untitled story",draft,savedAt});if(!item)throw Error("Draft exceeds the session limit.");
- return [item,...rows.filter(row=>row.id!==id)].slice(0,STORY_DRAFT_LIMIT);
+ const prior=rows.filter(row=>row.id!==id);if(prior.length>=STORY_DRAFT_LIMIT)throw Error("Library is full. Remove a saved draft before saving another.");
+ return [item,...prior];
 }
