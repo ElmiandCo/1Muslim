@@ -35,9 +35,27 @@ export function applyWritingSpeech(state:WritingDraft,words:string):WritingDraft
  return editWritingDraft(state,[state.text.trimEnd(),raw].filter(Boolean).join(" "));
 }
 export const WRITING_SPEECH_EVENT="1muslim:hudhud:writing-speech";
-export function routeWritingSpeech(text:string,final:boolean){
- if(typeof window==="undefined")return false;
- return !window.dispatchEvent(new CustomEvent(WRITING_SPEECH_EVENT,{cancelable:true,detail:{text,final}}));
+export type WritingSpeechDetail={text:string;final:boolean;lease?:symbol;claimed?:symbol};
+/** A speech turn belongs to the editor session which first claimed it. */
+export function claimWritingSpeech(event:Event,owner:symbol|null):WritingSpeechDetail|null{
+ const detail=(event as CustomEvent<WritingSpeechDetail>).detail;
+ if(!owner||!detail||detail.claimed||typeof detail.text!=="string"||typeof detail.final!=="boolean"||(detail.lease&&detail.lease!==owner))return null;
+ detail.claimed=owner;event.preventDefault();return detail;
+}
+/** One router per existing recognizer. Closing an editor cannot turn its
+ * in-flight dictation into an ordinary search; a new editor cannot inherit it.
+ * If the recognizer ends without a final, its router is discarded. */
+export function createWritingSpeechRouter(dispatch:(detail:WritingSpeechDetail)=>void=detail=>{
+ if(typeof window!=="undefined")window.dispatchEvent(new CustomEvent(WRITING_SPEECH_EVENT,{cancelable:true,detail}));
+}){
+ let lease:symbol|undefined;
+ return (text:string,final:boolean)=>{
+  const detail:WritingSpeechDetail={text,final,lease};
+  dispatch(detail);
+  const handled=Boolean(lease||detail.claimed);
+  lease=final?undefined:lease??detail.claimed;
+  return handled;
+ };
 }
 
 /** Return only a newly committed single glyph; replacements, deletions and bulk input stay static. */

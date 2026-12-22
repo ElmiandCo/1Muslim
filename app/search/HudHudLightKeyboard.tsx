@@ -3,7 +3,7 @@ import {useEffect,useLayoutEffect,useRef,useState,type ChangeEvent,type FormEven
 import HudHudConversationRibbon from "./HudHudConversationRibbon";
 import {animateHudHudPage} from "./hudhud-page-motion";
 import "./hudhud-light-keyboard.css";
-import {findTypedDraftInsertion,applyWritingSpeech,editWritingDraft,undoWritingDraft,tidyWritingDraft,emptyWritingDraft,WRITING_SPEECH_EVENT} from "../lib/hudhud-writing-draft";
+import {findTypedDraftInsertion,applyWritingSpeech,editWritingDraft,undoWritingDraft,tidyWritingDraft,emptyWritingDraft,WRITING_SPEECH_EVENT,claimWritingSpeech} from "../lib/hudhud-writing-draft";
 import "./hudhud-writing-keyboard.css";
 
 const LETTERS=["qwertyuiop","asdfghjkl","zxcvbnm"];
@@ -37,9 +37,9 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
  const [dictating,setDictating]=useState(false);
  const [keyPop,setKeyPop]=useState<{key:string;seq:number}|null>(null);
  const popTimer=useRef<ReturnType<typeof setTimeout>|null>(null),popSeq=useRef(0);
- const draftingRef=useRef(false);
+ const draftingRef=useRef<symbol|null>(null);
  const begin=()=>{setDrafting(true);setMode("keys")};
- const stopDraftDictation=()=>{draftingRef.current=false;setDictating(false);setInterim("")};
+ const stopDraftDictation=()=>{draftingRef.current=null;setDictating(false);setInterim("")};
  const finishDraft=()=>{stopDraftDictation();setDrafting(false)};
  const setDraft=(next:string|((old:string)=>string))=>setWriting(old=>editWritingDraft(old,typeof next==="function"?next(old.text):next));
  const flash=(key:string)=>{if(popTimer.current)clearTimeout(popTimer.current);setKeyPop({key,seq:++popSeq.current});popTimer.current=setTimeout(()=>setKeyPop(null),230)};
@@ -58,8 +58,9 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
   if(!available||!compact)return;
   const receive=(event:Event)=>{
    if(event.defaultPrevented||document.hidden||!draftingRef.current||!input.current?.getClientRects().length||input.current.closest("[inert]")||getComputedStyle(input.current).visibility==="hidden")return;
-   const {text,final}=(event as CustomEvent<{text:string;final:boolean}>).detail;
-   event.preventDefault();
+   const claimed=claimWritingSpeech(event,draftingRef.current);
+   if(!claimed)return;
+   const {text,final}=claimed;
    if(final){setWriting(old=>applyWritingSpeech(old,text));setInterim("")}else setInterim(text);
   };
   window.addEventListener(WRITING_SPEECH_EVENT,receive);
@@ -142,7 +143,7 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
     value={draft} maxLength={LIMIT} dir="auto" autoComplete="off"
     onChange={event=>{begin();setDraft(event.target.value)}} onFocus={()=>{begin();setNative(true)}} onBlur={()=>setNative(false)}
     onKeyDown={event=>{if(event.nativeEvent.isComposing)return;if(event.key==="Enter"&&!event.shiftKey&&matchMedia("(pointer:fine)").matches){event.preventDefault();send()}}}/>
-   {available&&<button type="button" className="hhDraftMic" aria-label={dictating?"Stop dictating into draft":"Dictate into draft"} aria-pressed={dictating} onClick={()=>{if(draftingRef.current){stopDraftDictation();return}begin();draftingRef.current=true;setDictating(true);if(!listening)onTalk?.()}}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></svg></button>}
+   {available&&compact&&<button type="button" className="hhDraftMic" aria-label={dictating?"Stop dictating into draft":"Dictate into draft"} aria-pressed={dictating} onClick={()=>{if(draftingRef.current){stopDraftDictation();return}begin();draftingRef.current=Symbol();setDictating(true);if(!listening)onTalk?.()}}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></svg></button>}
    <button type="submit" aria-label={draft.trim()?"Send message to HudHud":"Open chat history"} disabled={!!photo}>↑</button>
    {(drafting||(available&&compact&&Boolean(draft)&&!photo&&!notice))&&<div className="hhDraftFeedback">
     {available&&compact&&draft&&!photo&&!notice&&<HudHudDraftGlyphPreview draft={draft}/>}

@@ -9,6 +9,7 @@ import {hudHudRecognitionLang} from "./hudhud-language-preference";
 import {fusionIntent} from "./hudhud-fusion";
 import {hudHudMeaningfulInterim} from "./hudhud-listening-yield";
 import {hudHudChoiceReply} from "./hudhud-offered-followup.mjs";
+import {createWritingSpeechRouter} from "./hudhud-writing-draft";
 
 type Result={isFinal:boolean;0:{transcript:string;confidence?:number}};
 type RecognitionEvent={results:ArrayLike<Result>};
@@ -58,14 +59,16 @@ export function hudHudValidBargeIn(heard:string,spoken:string,acceptShortReply=f
  * Only transcript, not raw audio, is retained briefly in memory. The existing
  * microphone permission and off switch ALWAYS control enabled.
  */
-export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,onCamera,rawTranscript,acceptShortReply=false,isConversation}:{
+export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,onCamera,rawTranscript,acceptShortReply=false,isConversation,onDraftCaptured}:{
  enabled:boolean;spokenText:string;isConversation?:(text:string)=>boolean;acceptShortReply?:boolean;onUtterance:(text:string)=>void;
  rawTranscript?:{current:string};
  onInterim?:(text:string)=>void;onCamera?:(text:string)=>boolean;
+ onDraftCaptured?:()=>void;
 }):boolean{
  const camera=useRef(onCamera);camera.current=onCamera;
  const callback=useRef(onUtterance);callback.current=onUtterance;
  const partialCallback=useRef(onInterim);partialCallback.current=onInterim;
+ const draftCallback=useRef(onDraftCaptured);draftCallback.current=onDraftCaptured;
  const output=useRef(spokenText);output.current=spokenText;
  // No recorder restart when a spoken offer is created/consumed.
  const contextual=useRef(isConversation);contextual.current=isConversation;
@@ -98,6 +101,7 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,onCam
     const next=new Voice();rec=next;heard="";
     next.lang=hudHudRecognitionLang();next.interimResults=true;next.continuous=true;
     const isEcho=echoSegments();
+    const routeWritingSpeech=createWritingSpeechRouter();
     let consumed=0;
     next.onstart=()=>{if(!closed&&!finished&&rec===next)setActive(true)};
     next.onresult=event=>{
@@ -116,6 +120,14 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,onCam
      if(hudHudSoundsLikeOwnVoice(raw,output.current)||hudHudSoundsLikeOwnVoice(heard,output.current)){
       if(gotFinal)consumed=event.results.length;
       heard="";if(silence)clearTimeout(silence);return;
+     }
+     // Draft-owned turns must never reach camera commands, the silence timer,
+     // the live transcript, or normal barge-in submission, even after close.
+     if(draftCallback.current&&routeWritingSpeech(raw,gotFinal)){
+      if(gotFinal)consumed=event.results.length;
+      heard="";if(rawTranscript)rawTranscript.current="";
+      if(silence)clearTimeout(silence);silence=null;attempts=0;restarts=0;
+      draftCallback.current();return;
      }
      if(rawTranscript)rawTranscript.current=raw.slice(0,1300);
      // A completed local camera instruction keeps the same consented

@@ -332,9 +332,27 @@ test("ordinary typing never opts into new writing speech interception",()=>{
  const keys=read("app/search/HudHudLightKeyboard.tsx"),inline=read("app/search/HudHudCardComposer.tsx");
  assert.match(keys,/const begin=\(\)=>\{setDrafting\(true\);setMode\("keys"\)\}/);
  assert.match(keys,/if\(event\.defaultPrevented\|\|document\.hidden\|\|!draftingRef\.current/);
- assert.match(keys,/begin\(\);draftingRef\.current=true;setDictating\(true\)/);
+ assert.match(keys,/begin\(\);draftingRef\.current=Symbol\(\);setDictating\(true\)/);
  assert.match(keys,/const finishDraft=\(\)=>\{stopDraftDictation\(\);setDrafting\(false\)\}/);
  assert.match(inline,/if\(event\.defaultPrevented\|\|document\.hidden\|\|!dictationIntent\.current/);
- assert.match(inline,/dictationIntent\.current=true;setDictating\(true\);if\(!listening\)onMicrophone\(\)/);
+ assert.match(inline,/dictationIntent\.current=Symbol\(\);setDictating\(true\);if\(!listening\)onMicrophone\(\)/);
  assert.match(inline,/aria-pressed=\{dictating\}/);
+});
+
+
+test("private dictation keeps its recognizer-scoped editor lease through late finals",async()=>{
+ const {spawnSync}=await import("node:child_process");
+ const url=new URL("../app/lib/hudhud-writing-draft.ts",import.meta.url).href;
+ const program=`import assert from "node:assert/strict"; import {createWritingSpeechRouter,claimWritingSpeech} from "${url}"; let owner=null, accepted=[]; const dispatch=detail=>{const event={detail,preventDefault(){}}; const claimed=claimWritingSpeech(event,owner); if(claimed)accepted.push(claimed.text);}; const route=createWritingSpeechRouter(dispatch); assert.equal(route("ordinary",false),false); assert.equal(route("ordinary final",true),false); owner=Symbol(); assert.equal(route("private",false),true); owner=null; assert.equal(route("private final",true),true); assert.deepEqual(accepted,["private"]); assert.equal(route("new ordinary",true),false); owner=Symbol(); assert.equal(route("old editor",false),true); owner=Symbol(); assert.equal(route("old editor final",true),true); assert.deepEqual(accepted,["private","old editor"]); assert.equal(route("new editor final",true),true); assert.deepEqual(accepted,["private","old editor","new editor final"]); owner=null; const other=createWritingSpeechRouter(dispatch); assert.equal(other("new recognizer",true),false); owner=Symbol(); assert.equal(route("another partial",false),true); owner=null; assert.equal(route("another partial update",false),true); assert.equal(route("another final",true),true); assert.equal(route("ordinary again",false),false); assert.equal(claimWritingSpeech({detail:null,preventDefault(){}},Symbol()),null);`;
+ const result=spawnSync(process.execPath,["--experimental-strip-types","--input-type=module","-e",program],{encoding:"utf8"});
+ assert.equal(result.status,0,result.stderr);
+ const guest=read("app/lib/use-hudhud-guest-voice-caption.ts"),member=read("app/search/SearchMemberHome.tsx"),barge=read("app/lib/use-hudhud-barge-in.ts"),keys=read("app/search/HudHudLightKeyboard.tsx"),inline=read("app/search/HudHudCardComposer.tsx");
+ for(const source of [guest,member,barge])assert.match(source,/const routeWritingSpeech=createWritingSpeechRouter\(\)/);
+ assert.ok(barge.indexOf("draftCallback.current&&routeWritingSpeech(raw,gotFinal)")<barge.indexOf("camera.current?.(heard)"));
+ assert.match(barge,/heard="";if\(rawTranscript\)rawTranscript.current=""/);
+ assert.match(member,/onDraftCaptured:\(\)=>\{speechTranscribing.current=false;setLiveTranscript\(""\)\}/);
+ assert.doesNotMatch(member,/routeWritingSpeech\(words,/);
+ assert.match(keys,/available&&compact&&<button type="button" className="hhDraftMic"/);
+ assert.match(keys,/claimWritingSpeech\(event,draftingRef.current\)/);
+ assert.match(inline,/claimWritingSpeech\(event,dictationIntent.current\)/);
 });

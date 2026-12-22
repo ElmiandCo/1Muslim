@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useLayoutEffect,useRef,useState,type FormEvent} from "react";
 import "./hudhud-card-composer.css";
-import {applyWritingSpeech,editWritingDraft,undoWritingDraft,tidyWritingDraft,emptyWritingDraft,WRITING_SPEECH_EVENT} from "../lib/hudhud-writing-draft";
+import {applyWritingSpeech,editWritingDraft,undoWritingDraft,tidyWritingDraft,emptyWritingDraft,WRITING_SPEECH_EVENT,claimWritingSpeech} from "../lib/hudhud-writing-draft";
 
 export type HudHudInlineComposer={
  active:boolean;draft:string;speechText:string;listening:boolean;disabled?:boolean;
@@ -9,9 +9,9 @@ export type HudHudInlineComposer={
 };
 export default function HudHudCardComposer({active,draft,speechText,listening,disabled,onChange,onSend,onClose,onMicrophone}:HudHudInlineComposer){
  const input=useRef<HTMLTextAreaElement>(null);
- const dictationIntent=useRef(false);
+ const dictationIntent=useRef<symbol|null>(null);
  const [dictating,setDictating]=useState(false);
- const stopDictating=()=>{dictationIntent.current=false;setDictating(false)};
+ const stopDictating=()=>{dictationIntent.current=null;setDictating(false)};
  useEffect(()=>{if(!active||!listening)stopDictating()},[active,listening]);
  useEffect(()=>{const hide=()=>{if(document.hidden)stopDictating()};window.addEventListener("pagehide",stopDictating);document.addEventListener("visibilitychange",hide);return()=>{window.removeEventListener("pagehide",stopDictating);document.removeEventListener("visibilitychange",hide)}},[]);
  const edits=useRef(emptyWritingDraft);
@@ -23,8 +23,9 @@ export default function HudHudCardComposer({active,draft,speechText,listening,di
   edits.current=editWritingDraft(edits.current,actions.current.draft);
   const capture=(event:Event)=>{
    if(event.defaultPrevented||document.hidden||!dictationIntent.current||!input.current?.getClientRects().length||input.current.closest("[inert]")||getComputedStyle(input.current).visibility==="hidden")return;
-   const {text,final}=(event as CustomEvent<{text:string;final:boolean}>).detail;
-   event.preventDefault();
+   const claimed=claimWritingSpeech(event,dictationIntent.current);
+   if(!claimed)return;
+   const {text,final}=claimed;
    if(!final)return;
    edits.current=applyWritingSpeech(editWritingDraft(edits.current,actions.current.draft),text);
    actions.current.onChange(edits.current.text.slice(0,900));
@@ -59,7 +60,7 @@ export default function HudHudCardComposer({active,draft,speechText,listening,di
     onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.nativeEvent.isComposing&&window.matchMedia("(pointer:fine)").matches){event.preventDefault();stopDictating();if(draft.trim()&&!disabled)onSend()}}}/>
    {speechText.trim()&&<p ref={speech} className="hhInlineComposeInterim" role="status" aria-live="polite" onScroll={event=>{const p=event.currentTarget;followSpeech.current=p.scrollHeight-p.scrollTop-p.clientHeight<12}}><span aria-hidden="true">◉ </span>{speechText}</p>}
    <footer>
-    <div className="hhInlineDraftActions"><button type="button" className="hhInlineComposeMic" onClick={()=>{if(dictationIntent.current){stopDictating();return}dictationIntent.current=true;setDictating(true);if(!listening)onMicrophone()}} aria-pressed={dictating}>{dictating?"Stop dictation":"Dictate"}</button><button type="button" onClick={()=>{edits.current=undoWritingDraft(edits.current);onChange(edits.current.text)}}>Undo</button><button type="button" onClick={()=>update(tidyWritingDraft(draft))}>Clean up</button><button type="button" onClick={()=>update("")}>Clear</button></div>
+    <div className="hhInlineDraftActions"><button type="button" className="hhInlineComposeMic" onClick={()=>{if(dictationIntent.current){stopDictating();return}dictationIntent.current=Symbol();setDictating(true);if(!listening)onMicrophone()}} aria-pressed={dictating}>{dictating?"Stop dictation":"Dictate"}</button><button type="button" onClick={()=>{edits.current=undoWritingDraft(edits.current);onChange(edits.current.text)}}>Undo</button><button type="button" onClick={()=>update(tidyWritingDraft(draft))}>Clean up</button><button type="button" onClick={()=>update("")}>Clear</button></div>
     <span className="hhInlineComposeCount" aria-label={draft.length+" of 900 characters"}>{draft.length} / 900</span>
     <button className="hhInlineComposeSend" type="submit" disabled={!draft.trim()||disabled} aria-label="Send your message to HudHud"><span>Send</span><span aria-hidden="true">↑</span></button>
    </footer>

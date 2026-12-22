@@ -26,7 +26,7 @@ import {hudHudGuestCleanCaption} from "./hudhud-guest-voice-caption";
 import {hudHudChoiceReply} from "./hudhud-offered-followup.mjs";
 import {hudHudVisualConfirmationProposal,hudHudVisualConfirmationFollowup,type HudHudPendingVisual} from "./hudhud-visual-confirmation";
 
-import {routeWritingSpeech} from "./hudhud-writing-draft";
+import {createWritingSpeechRouter} from "./hudhud-writing-draft";
 
 type SpeechResult={isFinal:boolean;0:{transcript:string;confidence?:number}};
 type SpeechEvent={results:ArrayLike<SpeechResult>};
@@ -126,6 +126,7 @@ export function useHudHudGuestVoiceCaption({fastLocalAllowed=false,isConversatio
     if(recognizer.current===rec)
      window.dispatchEvent(new Event("1muslim:hudhud:user-sound-end"));
    };
+   const routeWritingSpeech=createWritingSpeechRouter();
    let consumed="";
    let carried=unfinishedVoice.current;
    let rawCarry=carried?rawTranscript.current:"";
@@ -162,7 +163,7 @@ export function useHudHudGuestVoiceCaption({fastLocalAllowed=false,isConversatio
     endpoint.update();failures.current=0;
     const draftFinal=finals.join(" ").trim()===raw;
     if(routeWritingSpeech(heard,draftFinal)){
-     clearSubmit();pending=null;unfinishedVoice.current=carried=rawCarry="";
+     clearSubmit();pending=null;unfinishedVoice.current=carried=rawCarry="";rawTranscript.current="";
      pendingSearch.current="";pendingVisual.current=null;
      if(draftFinal)consumed=raw;
      setCaption(old=>({...old,visible:false}));return;

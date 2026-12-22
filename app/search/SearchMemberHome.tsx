@@ -1,5 +1,5 @@
 "use client";
-import {routeWritingSpeech} from "../lib/hudhud-writing-draft";
+import {createWritingSpeechRouter} from "../lib/hudhud-writing-draft";
 import {hudHudConversationVisualSubject} from "../lib/hudhud-conversation-visual.mjs";
 import {parseParallelResearch} from "../lib/hudhud-parallel-research.mjs";
 import {createHomeConversation,homePhotoRequest} from "../lib/hudhud-home-conversation";
@@ -1358,6 +1358,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   if(!Voice){setMicPermission("unsupported");setVoiceError("Voice recognition is unavailable here. You can type.");return}
   try{
    const rec=new Voice();
+   const routeWritingSpeech=createWritingSpeechRouter();
    let finalChunk=false;
    let spoken="",consumed="",pendingRecognizedDraft="";
    let carried=unfinishedVoice.current;
@@ -1592,8 +1593,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     // Dictation on the lower writing card remains editable until Send.
     if(routeWritingSpeech(heard,allFinal)){
      if(dictationSilence.current){clearTimeout(dictationSilence.current);dictationSilence.current=null}
-     spoken="";unfinishedVoice.current="";if(allFinal)consumed=total;
-     setLiveTranscript("");return;
+     spoken="";unfinishedVoice.current=carried=rawCarry="";rawTranscript.current="";if(allFinal)consumed=total;
+     speechTranscribing.current=false;setLiveTranscript("");return;
     }
     if(composerOpenRef.current){
      landingVoiceInterrupted.current=true;
@@ -1845,8 +1846,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   spokenText:voiceAckWord||lastSpokenText.current||"",
   acceptShortReply:Boolean(pendingAssistantOffer.current),
   isConversation:conversationTurn,
+  onDraftCaptured:()=>{speechTranscribing.current=false;setLiveTranscript("")},
   onInterim:words=>{
-   if(routeWritingSpeech(words,false))return;
    if(hudHudLiveColorCue(words))return;
    inPlace.cancel();
    speechTranscribing.current=true;
@@ -1854,12 +1855,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    if(!storyPausedRef.current)yieldVoiceForUser(words);
   },
   onCamera:words=>{
-   if(routeWritingSpeech(words,true)){speechTranscribing.current=false;setLiveTranscript("");return true}
    if(!(nasaCommand(words)||interfaceAction(words)||paneRequest(words)||cinemaCommand(words)||paneCommand(words)||hudHudLiveColorCue(words))||!fusionPort.current?.(words))return false;
    speechTranscribing.current=false;setLiveTranscript("");setSearch("");return true;
   },
   onUtterance:words=>{
-   if(routeWritingSpeech(words,true)){speechTranscribing.current=false;setLiveTranscript("");return}
    if(composerOpenRef.current){
     setManualDraft(old=>[old.trim(),words.trim()].filter(Boolean).join(" ").slice(0,900));
     setLiveTranscript("");return;
