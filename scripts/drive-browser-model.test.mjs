@@ -1,3 +1,4 @@
+import {readFileSync} from "node:fs";
 import test from "node:test";import assert from "node:assert/strict";import {parseDriveSnapshot,folderEdit,folderReorder,fileReorder,drivePointerDrop,folderMove,initialRootPlacement,drivePreviewExtension,parseDrivePreviewLink,driveGalleryPage} from "../app/lib/drive-browser-model.ts";
 const a="11111111-1111-4111-8111-111111111111",b="22222222-2222-4222-8222-222222222222",c="33333333-3333-4333-8333-333333333333";
 const snapshot={revision:"4",folderId:null,folders:[{id:a,name:"Photos",position:0},{id:b,name:"Video",position:1}],items:[{id:a,mediaType:"image/png",bytes:4,createdAt:"2026-12-21T00:00:00Z",position:0},{id:b,mediaType:"image/png",bytes:4,createdAt:"2026-12-21T00:00:00Z",position:1},{id:c,mediaType:"image/png",bytes:4,createdAt:"2026-12-21T00:00:00Z",position:null}],totalItems:3,nextOffset:null};
@@ -82,4 +83,15 @@ test("gallery filters only the authorized loaded page, preserves order and does 
  for(const [i,c] of ["photos","videos","other"].entries())assert.deepEqual(driveGalleryPage(items,c),{counts:expected,items:[items[i]]});
  assert.deepEqual(driveGalleryPage([],"photos"),{counts:{all:0,photos:0,videos:0,other:0},items:[]});
  assert.equal(driveGalleryPage([{...items[0],mediaType:"image/svg+xml"}],"photos").items.length,0);
+});
+
+
+test("Drive uses its actual container width, not the mobile viewport, to keep controls legible",()=>{
+ const css=readFileSync(new URL("../app/drive/DriveFolderBrowser.module.css",import.meta.url),"utf8");
+ const jsx=readFileSync(new URL("../app/drive/DriveFolderBrowser.tsx",import.meta.url),"utf8");
+ assert.match(css,/container:drive-browser \/ inline-size/);
+ assert.match(css,/@container drive-browser \(max-width:380px\)\{\.grid\{grid-template-columns:1fr\}/);
+ assert.match(css,/@container drive-browser \(min-width:320px\) and \(max-width:380px\)\{\.galleryGrid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/);
+ assert.match(jsx,/styles\.galleryGrid/);
+ assert.doesNotMatch(css,/@media\(max-width:320px\)\{\.grid/);
 });
