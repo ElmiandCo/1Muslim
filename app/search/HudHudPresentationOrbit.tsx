@@ -10,6 +10,10 @@ type Props={host:RefObject<HTMLDivElement|null>;player:HudHudClipTransport|null;
 type ActionId="previous"|"rewind"|"play"|"forward"|"next"|"restart"|"close";
 type Drag={id:number;x:number;y:number;angle:number;time:number;speed:number;moved:boolean};
 const box=(node:Element)=>node.getBoundingClientRect();
+// The compact Ask HudHud form and its visible keyboard own their hit areas.
+const composerSelector=".shcMessengerComposer,.hhInlineComposer,.hhLightChatBar,.hhLightKeyboard[data-visible=true],[data-hudhud-keyboard],[data-keyboard-panel]";
+const captionSelector=".hhCaptionSky .shcSpokenLine,.shcRestoredCommandDock .shcEditorialLine,.shcRestoredCommandDock .shcVisualConfirmation";
+const editing=(root:HTMLElement|null)=>Boolean(root&&document.activeElement&&root.contains(document.activeElement)&&document.activeElement.closest(composerSelector));
 function OrbitIcon({id,playing}:{id:ActionId;playing:boolean}){
  return <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
  {id==="play"?(playing?<path d="M8 5v14M16 5v14" strokeWidth="3"/>:<path d="m8 5 11 7-11 7z" fill="currentColor" stroke="none"/>):
@@ -36,22 +40,41 @@ export default function HudHudTransportOrbit({host,player,sceneIndex,sceneCount,
  useLayoutEffect(()=>{
   const root=host.current,pane=root?.querySelector<HTMLElement>(".shcRestoredCommandDock");
   if(!root||!pane){closeRef.current();return}
+  const obstacles=composerSelector+","+captionSelector;
+  const observed=new Set<Element>();let pending=0;
+  const visible=(node:Element)=>{const b=box(node);const s=getComputedStyle(node);return b.width>0&&b.height>0&&!node.closest("[hidden],[inert]")&&s.visibility!=="hidden"&&s.display!=="none"&&Number(s.opacity)>.1};
   const measure=()=>{
    const vp=window.visualViewport,x=vp?.offsetLeft??0,y=vp?.offsetTop??0;
    const bounds={left:x,top:y,right:x+(vp?.width??innerWidth),bottom:y+(vp?.height??innerHeight)};
-   const visible=(node:Element)=>{const b=box(node);const s=getComputedStyle(node);return b.width>0&&b.height>0&&s.visibility!=="hidden"&&s.display!=="none"&&Number(s.opacity)>.1};
-   const composers=Array.from(root.querySelectorAll(".shcMessengerComposer,.hhInlineComposer,[data-hudhud-keyboard],[data-keyboard-panel]")).filter(visible).map(box);
-   const captions=Array.from(root.querySelectorAll(".hhCaptionSky .shcSpokenLine,.shcRestoredCommandDock .shcEditorialLine,.shcRestoredCommandDock .shcVisualConfirmation")).filter(visible).map(box);
-   const next=presentationOrbitLayout(box(root),box(pane),bounds,composers,captions);
+   const composerNodes=Array.from(root.querySelectorAll(composerSelector));
+   const captionNodes=Array.from(root.querySelectorAll(captionSelector));
+   const nodes=new Set([...composerNodes,...captionNodes]);
+   for(const node of observed)if(!nodes.has(node)){observer.unobserve(node);observed.delete(node)}
+   for(const node of nodes)if(!observed.has(node)){observer.observe(node);observed.add(node)}
+   const composers=composerNodes.filter(visible).map(box);
+   const captions=captionNodes.filter(visible).map(box);
+   // Restore ordinary controls while editing or when the available space
+   // disappears. Do not move/refocus the editor or change voice ownership.
+   const next=editing(root)?null:presentationOrbitLayout(box(root),box(pane),bounds,composers,captions);
    setLayout(old=>old&&next&&Math.abs(old.x-next.x)<1&&Math.abs(old.y-next.y)<1&&Math.abs(old.width-next.width)<1&&Math.abs(old.height-next.height)<1&&old.compact===next.compact?old:next);
-   if(next)root.dataset.hudhudTransportOrbitVisible="true";else delete root.dataset.hudhudTransportOrbitVisible;
+   if(next)root.dataset.hudhudTransportOrbitVisible="true";else{delete root.dataset.hudhudTransportOrbitVisible;stop();drag.current=null}
   };
-  measure();const observer=new ResizeObserver(measure);observer.observe(root);observer.observe(pane);
-  window.addEventListener("scroll",measure,true);window.addEventListener("resize",measure);
-  window.visualViewport?.addEventListener("resize",measure);window.visualViewport?.addEventListener("scroll",measure);
-  const timer=window.setInterval(()=>{if(!document.hidden)measure()},250);
-  return()=>{observer.disconnect();clearInterval(timer);window.removeEventListener("scroll",measure,true);window.removeEventListener("resize",measure);
-   window.visualViewport?.removeEventListener("resize",measure);window.visualViewport?.removeEventListener("scroll",measure);delete root.dataset.hudhudTransportOrbitVisible};
+  const scheduleMeasure=()=>{if(!pending)pending=requestAnimationFrame(()=>{pending=0;measure()})};
+  const observer=new ResizeObserver(scheduleMeasure);observer.observe(root);observer.observe(pane);
+  const relevant=(node:Node)=>node instanceof Element&&(node.matches(obstacles)||Boolean(node.querySelector(obstacles)));
+  const mutation=new MutationObserver(records=>{
+   if(records.some(record=>record.type==="attributes"?(record.target instanceof Element&&(record.target.matches(obstacles)||record.target.matches(".hhLightKeyboard")||Boolean(record.target.querySelector(obstacles)))):Array.from(record.addedNodes).some(relevant)||Array.from(record.removedNodes).some(relevant)))scheduleMeasure();
+  });
+  mutation.observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:["data-visible","hidden","inert","aria-hidden"]});
+  measure();
+  root.addEventListener("focusin",measure);root.addEventListener("focusout",scheduleMeasure);
+  window.addEventListener("scroll",scheduleMeasure,true);window.addEventListener("resize",scheduleMeasure);
+  window.visualViewport?.addEventListener("resize",scheduleMeasure);window.visualViewport?.addEventListener("scroll",scheduleMeasure);
+  const timer=window.setInterval(()=>{if(!document.hidden)scheduleMeasure()},250);
+  return()=>{observer.disconnect();mutation.disconnect();clearInterval(timer);if(pending)cancelAnimationFrame(pending);
+   root.removeEventListener("focusin",measure);root.removeEventListener("focusout",scheduleMeasure);
+   window.removeEventListener("scroll",scheduleMeasure,true);window.removeEventListener("resize",scheduleMeasure);
+   window.visualViewport?.removeEventListener("resize",scheduleMeasure);window.visualViewport?.removeEventListener("scroll",scheduleMeasure);delete root.dataset.hudhudTransportOrbitVisible};
  },[host]);
  useEffect(()=>{
   if(!player){setClock(null);return}
@@ -59,7 +82,7 @@ export default function HudHudTransportOrbit({host,player,sceneIndex,sceneCount,
   sample();const timer=window.setInterval(sample,200);return()=>clearInterval(timer);
  },[player]);
  useEffect(()=>{
-  const key=(event:KeyboardEvent)=>{if(event.key==="Escape"){event.preventDefault();event.stopPropagation();close()}};
+  const key=(event:KeyboardEvent)=>{if(event.key==="Escape"&&!event.defaultPrevented&&!event.isComposing&&surface.current&&!editing(host.current)){event.preventDefault();event.stopPropagation();close()}};
   window.addEventListener("keydown",key);return()=>{window.removeEventListener("keydown",key);stop()};
  },[]);
  const seekable=presentationOrbitSeek(clock,0)!==null;

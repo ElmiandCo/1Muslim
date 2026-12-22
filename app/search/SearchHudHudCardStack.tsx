@@ -120,7 +120,7 @@ import {HUDHUD_IDLE_HISTORY_KEY,HUDHUD_IDLE_TAB_KEY,
 import {planHudHudMedia} from "../lib/hudhud-media-director";
 import {hudHudTopicTitle,hudHudTopicEmoji} from "../lib/hudhud-presentation-topic";
 import {hudHudMayPresentPublicMotion} from "../lib/hudhud-motion-policy";
-import {hudHudIdleMotionSubject} from "../lib/hudhud-idle-motion-deck.mjs";
+import {hudHudIdleMotionSubject,HUDHUD_IDLE_MOTION_SUBJECTS} from "../lib/hudhud-idle-motion-deck.mjs";
 import {hudHudLiveColorCue,type HudHudColorCue} from "../lib/hudhud-live-color-intent";
 import {hudHudProvisionalVisualSubject} from "../lib/hudhud-voice-turn-coordinator";
 import HudHudPhotoBrandOverlay from "../components/HudHudPhotoBrandOverlay";
@@ -1251,8 +1251,15 @@ export default function SearchHudHudCardStack({
   hasReply?(manualPhoto?photoUrl:directedUrl||photoUrl):
    preparing||question.trim()||privateConversation||rapidPhotoSubject?null:galleryPhoto.imageUrl;
  // A decoded hold may only belong to the same verified subject.
+ const idleMotionSubjects=useMemo(()=>Array.from(new Set(Object.values(HUDHUD_IDLE_MOTION_SUBJECTS))),[]);
+ const [idleMotionIndex,setIdleMotionIndex]=useState(0);
+ useEffect(()=>{
+  if(!idleMotionActive||inlineComposer?.active)return;
+  const timer=window.setInterval(()=>{if(!document.hidden)setIdleMotionIndex(old=>(old+1)%idleMotionSubjects.length)},45000);
+  return()=>window.clearInterval(timer);
+ },[idleMotionActive,inlineComposer?.active,idleMotionSubjects]);
  const motionSubject=hasReply?(activeCue?.query||motionPlan.subject):
-  hudHudIdleMotionSubject(galleryPhoto.title);
+  idleMotionSubjects[idleMotionIndex]||hudHudIdleMotionSubject(galleryPhoto.title);
  const motionAllowed=Boolean(!salahRequest&&!salahGuide&&!compound&&!pinned&&!portraitActive&&!singleHero&&!historicalTopic(question)&&!privateConversation&&!directionMode&&!requestedVerseKey&&
   !hudHudLiveColorCue(liveTranscript)&&!hudHudLiveColorCue(question)&&
   gamePhase==="off"&&!preparing&&!resetFading&&postStoryAdAt===null&&
@@ -2495,9 +2502,9 @@ export default function SearchHudHudCardStack({
      {/* Continue live public-media discovery for all other topics. Only ONE
          director owns the stage: no simultaneous GIF/photo swaps. */}
      {!quranAnalytics&&<HudHudMotionOverlay subject={motionSubject}
-      enabled={motionAllowed&&!idleMotionActive&&
+      enabled={motionAllowed&&(hasReply||idleMotionActive&&!inlineComposer?.active&&(!dual||ambientImage&&showingIdle))&&
        !presentationVisible&&galleryPage===0&&selectedGallery.length===0}
-      idleMode={idleMotionActive} maxVideoSeconds={18}
+      paused={Boolean(liveTranscript.trim()||inlineComposer?.active)} idleMode={idleMotionActive} maxVideoSeconds={18}
       onStart={idleMotionActive?()=>{idleClipStarted.current=true}:undefined}
       onComplete={undefined}/>}
      {/* The One Muslim film is post-story ONLY: never on arrival, never after

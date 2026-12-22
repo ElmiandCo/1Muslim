@@ -1,5 +1,7 @@
 "use client";
 import Link from "next/link";
+import HomePulseTopics from "./HomePulseTopics";
+import "./home-app-launchpad.css";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {createClient} from "../../utils/supabase/client";
 import {HOME_GALLERY_SEARCH_KEY,buildHomeGalleryPhotos,galleryPhotosFromSource,photoQuickHudHudQuery,safeGalleryUrl,type GalleryPhoto} from "./search-home-gallery-data";
@@ -41,12 +43,33 @@ function FeatureIcon({icon}:{icon:Destination["icon"]}) {
 }
 
 
+const launchApps=[
+ {label:"Profile",detail:"Your world",href:"/profile",icon:"profile",tone:"blue"},
+ {label:"Stories",detail:"Create & watch",href:"/stories",icon:"stories",tone:"violet"},
+ {label:"1PuLsE",detail:"Community posts",href:"/pulse",icon:"posts",tone:"rose"},
+ {label:"1News",detail:"Current stories",href:"/qibla/newsroom",icon:"news",tone:"blue",logo:"/assets/1news-logo.svg"},
+ {label:"1Shop",detail:"Find products",href:"/shop",icon:"shop",tone:"green",logo:"/assets/1shop-logo.png"},
+ {label:"HudHud",detail:"AI companion",href:"/hudhud",icon:"ai",tone:"violet",logo:"/assets/hudhud-logo.PNG"},
+ {label:"Plans",detail:"Membership & Pro",href:"/membership",icon:"plans",tone:"gold"},
+ {label:"DeepWatch",detail:"Films & shows",href:"/deepwatch",icon:"watch",tone:"rose"},
+ {label:"Prayer",detail:"Times & learning",href:"/widget-tools/prayer",icon:"prayer",tone:"green"},
+ {label:"Qur’an",detail:"Read & listen",href:"/quran-library",icon:"book",tone:"gold"},
+ {label:"Messenger",detail:"Conversations",href:"/messages",icon:"message",tone:"blue"},
+ {label:"Live",detail:"Join the Ummah",href:"/streaming",icon:"live",tone:"rose"},
+ {label:"Qibla",detail:"Direction compass",href:"/profile?compass=1",icon:"compass",tone:"green"}
+] as const;
+function LaunchGlyph({icon}:{icon:string}){
+ const paths:Record<string,string>={profile:"M5 20c0-4 3-6 7-6s7 2 7 6M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8",stories:"M4 4h16v16H4z M9 8l7 4-7 4z",plans:"M4 7h16v13H4z M7 7V4h10v3 M4 11h16 M8 16h3"};
+ if(paths[icon])return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[icon]}/></svg>;
+ return <FeatureIcon icon={icon as Destination["icon"]}/>;
+}
+
 type Episode={video_id:string;title:string|null;canonical_title:string|null;episode_title:string|null;cover_url:string|null;episode_number:number|null;categories?:string[]|null};
 /** A single rail for guests and members: images first; real app shortcuts
  * return on the left after this tab's first explicitly submitted search.
  * HudHud-supplied photos take priority; never persist photo data or publish art.
  */
-export default function SearchFeatureRails({query="",images,onPhotoQuery,layout="default"}:{query?:string;images?:unknown;onPhotoQuery:(question:string)=>void;layout?:"default"|"editorial"}){
+export default function SearchFeatureRails({query="",images,onPhotoQuery,onProfile,layout="default"}:{query?:string;images?:unknown;onPhotoQuery:(question:string)=>void;onProfile?:()=>void;layout?:"default"|"editorial"}){
   const rail=useRef<HTMLElement>(null);
   const [lastQuery,setLastQuery]=useState("");
   const [searchedPhotos,setSearchedPhotos]=useState<GalleryPhoto[]>([]);
@@ -72,14 +95,15 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
   },[]);
 
   useEffect(()=>{
+    if(layout==="editorial")return;
     try{const previous=sessionStorage.getItem(HOME_GALLERY_SEARCH_KEY)||"";if(previous)setLastQuery(previous.slice(0,90));}catch{}
-  },[]);
+  },[layout]);
   useEffect(()=>{
     const clean=query.trim().slice(0,90);
-    if(!clean||isHudHudSceneQuestion(clean))return;
+    if(!clean||isHudHudSceneQuestion(clean)){if(layout==="editorial"){setLastQuery("");setSearchedPhotos([])}return;}
     setLastQuery(clean);
     try{sessionStorage.setItem(HOME_GALLERY_SEARCH_KEY,clean);}catch{}
-  },[query]);
+  },[query,layout]);
   useEffect(()=>{
     const sync=(event:Event)=>{
       const detail=(event as CustomEvent<{query?:string}>).detail;
@@ -212,6 +236,17 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
     <span className="dsGalleryPlay" aria-hidden="true">▶</span>
     <span className="dsGalleryCaption"><strong>DeepWatch</strong><small>{episode?"Movie · "+episode.title:"Movies · Cinema & shows"}</small></span>
   </Link>;
+  if(editorial)return <section className="dsExploreFeatureSection hhLaunchpad" aria-label="Explore 1Muslim">
+    <HomePulseTopics/>
+    <div className="dsSectionHead"><h2>Explore 1Muslim</h2></div>
+    <nav className="hhLaunchApps" aria-label="1Muslim apps and widgets" tabIndex={0}>
+     {launchApps.map(app=>{
+      const contents=<><span className="hhLaunchGlyph">{("logo" in app)?<img src={app.logo} alt="" loading="lazy"/>:<LaunchGlyph icon={app.icon}/>}</span><span className="hhLaunchCopy"><strong>{app.label}</strong><small>{app.detail}</small></span><span className="hhLaunchArrow" aria-hidden="true">↗</span></>;
+      return app.icon==="profile"&&onProfile?<button type="button" key={app.href} className="hhLaunchApp" data-tone={app.tone} onClick={onProfile}>{contents}</button>:<Link key={app.href} className="hhLaunchApp" data-tone={app.tone} href={app.href}>{contents}</Link>;
+     })}
+    </nav>
+    {lastQuery&&photos.length>0&&<section className="hhLaunchRelated" aria-label="Related search topics"><h3>{exploreTitle}</h3><nav ref={rail} className="dsFeatureRail dsImageExploreRail" aria-label="Related photographs" tabIndex={0}>{rotatingPhotos.slice(0,10).map((photo,index)=>picture(photo,index))}</nav></section>}
+   </section>;
   return <section className="dsExploreFeatureSection" aria-labelledby="dsExploreFeatureTitle">
     <div className="dsSectionHead"><h2 id="dsExploreFeatureTitle">{exploreTitle}</h2></div>
     <nav ref={rail} className="dsFeatureRail dsImageExploreRail" aria-label={showShortcuts?

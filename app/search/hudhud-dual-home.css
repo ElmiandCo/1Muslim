@@ -5,7 +5,8 @@
 .hhPanes{
  --hh-ribbon-bottom:76px;
  --hh-ribbon-height:clamp(46px,8svh,82px);
- --hh-caption-space:calc(var(--hh-ribbon-bottom) + var(--hh-ribbon-height));
+ --hh-ribbon-lift:clamp(12px,3svh,24px);
+ --hh-caption-space:calc(var(--hh-ribbon-bottom) + var(--hh-ribbon-lift) + var(--hh-ribbon-height));
  --gap:6px;--prices:0px;--split:50%;--ease:cubic-bezier(.23,.74,.23,1);
  --first:calc(var(--split) - 3px - var(--prices)/2);
  --last:calc(100% - var(--split) - 3px - var(--prices)/2);

@@ -17,7 +17,10 @@ test("composer has one launcher label, a real send action, and a companion for p
  assert.ok(member.includes('placeholder={composerOpen?"Writing in HudHud…":'));
  assert.ok(member.includes('className="smhCompanionComposer"'));
  assert.ok(card.includes("<span>Send</span>"));
- assert.ok(!card.includes('className="hhInlineComposeMic"'));
+ // The newer explicit local draft control does not enable a second recognizer.
+ assert.ok(card.includes('className="hhInlineComposeMic"')&&card.includes('aria-pressed={dictating}'));
+ assert.ok(card.includes('if(!listening)onMicrophone()')&&card.includes('!dictationIntent.current'));
+ assert.doesNotMatch(card,/getUserMedia|SpeechRecognition|MediaRecorder/);
  assert.ok(card.indexOf('className="hhInlineComposeCount"')<card.indexOf('className="hhInlineComposeSend"'));
  assert.ok(card.includes('className="hhInlineComposeInterim"')&&card.includes('followSpeech.current'));
  assert.ok(css.includes('justify-content:space-between;padding:0 18px')&&css.includes('overflow-y:auto;overflow-wrap:anywhere'));

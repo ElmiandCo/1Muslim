@@ -1,0 +1,23 @@
+.brand{display:inline-flex;align-items:center;gap:.23em;flex:none;line-height:1;white-space:nowrap;--pulse-brand-accent:#8060db;--pulse-brand-dot:#9d792b;--pulse-brand-gradient:linear-gradient(145deg,#4c359f,#7557d2 54%,#267d77);--pulse-brand-shadow:0 2px 8px #6950c32e,inset 0 1px 0 #ffffff50;color:inherit!important;font-size:clamp(26px,6vw,36px)}
+.compact{font-size:22px}
+.brand .signal{display:grid;place-items:center;flex:none;width:1.12em;height:1.12em;border-radius:.32em;background:var(--pulse-brand-gradient);color:#fff!important;box-shadow:var(--pulse-brand-shadow)}
+.brand .signal svg{display:block;width:86%;height:86%;flex:none}
+.brand .wordmark{font:850 1em/1 system-ui,sans-serif;letter-spacing:-.08em;color:inherit!important}
+.brand .accent{color:var(--pulse-brand-accent)!important}.brand .dot{color:var(--pulse-brand-dot)!important}
+/* Use the app's resolved theme, not a second OS-only preference. Same mark, no new image request. */
+:global(.smhNight) .brand,:global([data-night="true"]) .brand{
+ --pulse-brand-accent:#cbb8ff;
+ --pulse-brand-dot:#e2c47b;
+ --pulse-brand-gradient:linear-gradient(145deg,#493099,#6146b4 54%,#126660);
+ --pulse-brand-shadow:0 0 12px #a789ff44,0 2px 8px #080b1666,inset 0 1px 0 #d9d1ff70;
+ color:#f5f1ff!important;
+}
+/* The embedded PuLsE composer and profile expose their own explicit day state. */
+:global([data-night="false"]) .brand{
+ --pulse-brand-accent:#8060db;
+ --pulse-brand-dot:#9d792b;
+ --pulse-brand-gradient:linear-gradient(145deg,#4c359f,#7557d2 54%,#267d77);
+ --pulse-brand-shadow:0 2px 8px #6950c32e,inset 0 1px 0 #ffffff50;
+ color:inherit!important;
+}
+@media(forced-colors:active){.brand .signal{background:Canvas!important;border:1px solid CanvasText;color:CanvasText!important;box-shadow:none}.brand .wordmark,.brand .accent,.brand .dot{color:CanvasText!important}}

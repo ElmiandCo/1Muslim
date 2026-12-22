@@ -9,12 +9,14 @@ import {hudHudRecognitionLang} from "./hudhud-language-preference";
 import {fusionIntent} from "./hudhud-fusion";
 import {hudHudMeaningfulInterim} from "./hudhud-listening-yield";
 import {hudHudChoiceReply} from "./hudhud-offered-followup.mjs";
+import {createWritingSpeechRouter} from "./hudhud-writing-draft";
 
 type Result={isFinal:boolean;0:{transcript:string;confidence?:number}};
 type RecognitionEvent={results:ArrayLike<Result>};
 type Recognizer={
  lang:string;interimResults:boolean;continuous:boolean;
  onstart:(()=>void)|null;
+ onspeechstart?:(()=>void)|null;
  onresult:((event:RecognitionEvent)=>void)|null;
  onerror:((event:{error:string})=>void)|null;
  onend:(()=>void)|null;
@@ -58,14 +60,18 @@ export function hudHudValidBargeIn(heard:string,spoken:string,acceptShortReply=f
  * Only transcript, not raw audio, is retained briefly in memory. The existing
  * microphone permission and off switch ALWAYS control enabled.
  */
-export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,onCamera,rawTranscript,acceptShortReply=false,isConversation}:{
+export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,onCamera,rawTranscript,acceptShortReply=false,isConversation,onDraftCaptured,isWritingCanvasOpen}:{
  enabled:boolean;spokenText:string;isConversation?:(text:string)=>boolean;acceptShortReply?:boolean;onUtterance:(text:string)=>void;
  rawTranscript?:{current:string};
  onInterim?:(text:string)=>void;onCamera?:(text:string)=>boolean;
+ onDraftCaptured?:()=>void;
+ isWritingCanvasOpen?:()=>boolean;
 }):boolean{
  const camera=useRef(onCamera);camera.current=onCamera;
  const callback=useRef(onUtterance);callback.current=onUtterance;
  const partialCallback=useRef(onInterim);partialCallback.current=onInterim;
+ const draftCallback=useRef(onDraftCaptured);draftCallback.current=onDraftCaptured;
+ const writingCanvasOpen=useRef(isWritingCanvasOpen);writingCanvasOpen.current=isWritingCanvasOpen;
  const output=useRef(spokenText);output.current=spokenText;
  // No recorder restart when a spoken offer is created/consumed.
  const contextual=useRef(isConversation);contextual.current=isConversation;
@@ -89,7 +95,7 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,onCam
       (!contextual.current?.(text)||hudHudSoundsLikeOwnVoice(text,output.current)))return;
    finished=true;setActive(false);cleanTimers();
    const previous=rec;rec=null;
-   if(previous){previous.onresult=null;previous.onerror=null;previous.onend=null;try{previous.abort()}catch{}}
+   if(previous){previous.onresult=null;previous.onspeechstart=null;previous.onerror=null;previous.onend=null;try{previous.abort()}catch{}}
    callback.current(text);
   };
   const start=()=>{
@@ -98,8 +104,17 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,onCam
     const next=new Voice();rec=next;heard="";
     next.lang=hudHudRecognitionLang();next.interimResults=true;next.continuous=true;
     const isEcho=echoSegments();
+    const routeWritingSpeech=createWritingSpeechRouter();
     let consumed=0;
     next.onstart=()=>{if(!closed&&!finished&&rec===next)setActive(true)};
+    next.onspeechstart=()=>{
+     if(closed||finished||rec!==next||!draftCallback.current)return;
+     if(routeWritingSpeech.begin(writingCanvasOpen.current?.()===true)){
+      heard="";if(rawTranscript)rawTranscript.current="";
+      if(silence)clearTimeout(silence);silence=null;
+      draftCallback.current();
+     }
+    };
     next.onresult=event=>{
      if(closed||finished||rec!==next)return;
      const segments:{text:string;confidence?:number}[]=[];
@@ -116,6 +131,14 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,onCam
      if(hudHudSoundsLikeOwnVoice(raw,output.current)||hudHudSoundsLikeOwnVoice(heard,output.current)){
       if(gotFinal)consumed=event.results.length;
       heard="";if(silence)clearTimeout(silence);return;
+     }
+     // Draft-owned turns must never reach camera commands, the silence timer,
+     // the live transcript, or normal barge-in submission, even after close.
+     if(draftCallback.current&&routeWritingSpeech(raw,gotFinal,writingCanvasOpen.current?.()===true)){
+      if(gotFinal)consumed=event.results.length;
+      heard="";if(rawTranscript)rawTranscript.current="";
+      if(silence)clearTimeout(silence);silence=null;attempts=0;restarts=0;
+      draftCallback.current();return;
      }
      if(rawTranscript)rawTranscript.current=raw.slice(0,1300);
      // A completed local camera instruction keeps the same consented
@@ -169,7 +192,7 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,onCam
   return()=>{
    closed=true;setActive(false);cleanTimers();
    document.removeEventListener("visibilitychange",hidden);
-   if(rec){rec.onresult=null;rec.onerror=null;rec.onend=null;try{rec.abort()}catch{}}
+   if(rec){rec.onresult=null;rec.onspeechstart=null;rec.onerror=null;rec.onend=null;try{rec.abort()}catch{}}
   };
  },[enabled]);
  return enabled&&active;

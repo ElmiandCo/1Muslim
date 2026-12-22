@@ -108,7 +108,12 @@ test("local colors precede search and leave the pending conversational choice in
   const source=read(file);
   assert.ok(source.includes(a)&&source.indexOf(a)<source.indexOf(b),file);
  };
- before("app/search/SearchGuestLanding.tsx","hudHudLiveColorCue(value)","if(value.trim())onSubmit()");
+ // The guest submit may be a single statement or a block that clears the draft.
+ const guest=read("app/search/SearchGuestLanding.tsx");
+ const localColor=guest.indexOf('if(hudHudLiveColorCue(value)&&localCommands.current?.(value))');
+ const submit=guest.match(/if\(value\.trim\(\)\)\s*\{?\s*onSubmit\(\)/);
+ assert.ok(localColor>=0&&submit&&localColor<submit.index,"guest local color handled before remote submit");
+ assert.match(guest,/if\(hudHudLiveColorCue\(value\)&&localCommands\.current\?\.\(value\)\)\{onValueChange\(""\);return\}/);
  before("app/lib/use-hudhud-guest-voice-caption.ts","hudHudLiveColorCue(full)","callbacks.current.onInterim?.(full)");
  before("app/search/SearchGuestHudHudHome.tsx","hudHudLiveColorCue(spokenQuestion)","hudHudResolveOfferedFollowup(pendingAssistantOffer.current");
  before("app/search/SearchMemberHome.tsx","hudHudLiveColorCue(text)","hudHudResolveOfferedFollowup(pendingAssistantOffer.current");

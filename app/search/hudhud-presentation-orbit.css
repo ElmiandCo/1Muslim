@@ -19,3 +19,7 @@
 @media(forced-colors:active){.hhPresentationOrbit button{border:1px solid ButtonText;background:ButtonFace;color:ButtonText;box-shadow:none}.hhPresentationOrbitRim{border-color:ButtonText}}
 
 .hhPresentationOrbitSpinGrip{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;touch-action:none}.hhPresentationOrbitSpinGrip ellipse{pointer-events:stroke;cursor:grab;touch-action:none}
+
+/* Focus wins immediately, including before measured layout commits. */
+.hhPanes:has(.hhLightChatBar:focus-within,.hhInlineComposer:focus-within,.shcMessengerComposer:focus-within,.hhLightKeyboard[data-visible=true]:focus-within)>.hhPresentationOrbit{visibility:hidden!important;pointer-events:none!important}
+.hhPanes:has(.hhLightChatBar:focus-within,.hhInlineComposer:focus-within,.shcMessengerComposer:focus-within,.hhLightKeyboard[data-visible=true]:focus-within)>.hhPresentationOrbit *{pointer-events:none!important}

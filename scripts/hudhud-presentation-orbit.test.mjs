@@ -44,3 +44,35 @@ test("one Home orb mounts real control surface without replacing audio ownership
  assert.match(ring,/player\.seek\(value\)/);assert.match(ring,/select\?\.\(sceneIndex\+1\)/);
  assert.doesNotMatch(ring,/HudHudNanoOrb|SpeechRecognition|getUserMedia/);
 });
+
+test("real compact Ask HudHud and visible keyboard reserve the lower pane, including landscape",()=>{
+ const root=box(0,0,390,844),pane=box(0,400,390,844);
+ const keyboard=box(0,635,390,810),ask=box(14,580,376,630);
+ const available=presentationOrbitLayout(root,pane,root,[ask,keyboard]);
+ assert.ok(available);
+ const half=available.compact?24:available.radius*.68+26;
+ assert.ok(available.y+half<ask.top);
+ assert.equal(presentationOrbitLayout(root,pane,box(0,0,390,440),[ask,keyboard]),null);
+ const landscape=box(0,0,844,390),lower=box(0,170,844,390);
+ const short=presentationOrbitLayout(landscape,lower,landscape,[box(20,240,824,290),box(0,292,844,390)]);
+ assert.ok(short?.compact&&short.y+24<240);
+ assert.equal(presentationOrbitLayout(root,pane,root,[box(0,400,390,844)]),null);
+});
+test("mounted orbit measures actual Ask HudHud and keyboard, yielding to editing and restoring normal controls",()=>{
+ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const ring=read("app/search/HudHudPresentationOrbit.tsx"),style=read("app/search/hudhud-presentation-orbit.css");
+ const keyboard=read("app/search/HudHudLightKeyboard.tsx");
+ assert.match(keyboard,/<form className="hhOpenChatBar hhLightChatBar"/);
+ assert.match(keyboard,/className="hhLightKeyboard" data-visible=/);
+ assert.match(ring,/composerSelector="[^"]*\.hhLightChatBar,\.hhLightKeyboard\[data-visible=true\]/);
+ assert.match(ring,/root\.querySelectorAll\(composerSelector\)/);
+ assert.match(ring,/observer\.observe\(node\)/);
+ assert.match(ring,/root\.addEventListener\("focusin",measure\)/);
+ assert.match(ring,/root\.addEventListener\("focusout",scheduleMeasure\)/);
+ assert.match(ring,/editing\(root\)\?null:presentationOrbitLayout/);
+ assert.match(ring,/else\{delete root\.dataset\.hudhudTransportOrbitVisible;stop\(\);drag\.current=null\}/);
+ assert.match(ring,/surface\.current&&!editing\(host\.current\)/);
+ assert.match(ring,/visualViewport\?\.addEventListener\("resize",scheduleMeasure\)/);
+ assert.match(style,/\.hhLightChatBar:focus-within[\s\S]*?>\.hhPresentationOrbit\{visibility:hidden!important;pointer-events:none!important\}/);
+ assert.doesNotMatch(ring,/getUserMedia|SpeechRecognition/);
+});
