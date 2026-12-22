@@ -34,7 +34,7 @@ test("real member Search textarea wraps with focus and form submission preserved
  // The draft stays in exactly one editable textarea; never mirror interim speech.
  const card=get("app/search/HudHudCardComposer.tsx");
  assert.match(home,/value=\{composerOpen\?"":manualDraft\}/);
- assert.match(home,/onFocus=\{\(\)=>\{setProfileSlideOpen\(false\);setFocused\(true\);clearHomeProfileMarker\(\);setComposerOpen\(true\)\}\} readOnly/);
+ assert.match(home,/onFocus=\{event=>\{setProfileSlideOpen\(false\);setFocused\(true\);clearHomeProfileMarker\(\);if\(historyDraftMode\)\{if\(historySuggestion\.current\)event\.currentTarget\.select\(\);return\}setComposerOpen\(true\)\}\} readOnly=\{!historyDraftMode\}/);
  assert.match(home,/inlineComposer=\{\{active:composerOpen,draft:manualDraft,speechText:liveTranscript,listening:listening\|\|bargeInActive,/);
  
  // Both real writing surfaces must reflect the existing normal OR barge recognizer.
@@ -44,7 +44,7 @@ test("real member Search textarea wraps with focus and form submission preserved
  assert.match(home,/onClose=\{\(\)=>setComposerOpen\(false\)\} onMicrophone=\{ensureMicListening\}/);
  assert.match(home,/const ensureMicListening=\(\)=>\{\s*if\(listening\)return;\s*if\(bargeSession\.current\)return;/);
  assert.match(home,/onCommandCenterTap=\{ensureMicListening\} onMicOff=\{disarmMic\}/);
- assert.match(home,/onChange:next=>\{setManualDraft\(next\);setSearch\(next\)\}/);
+ assert.match(home,/onChange:next=>\{historySuggestion\.current=false;setManualDraft\(next\);setSearch\(next\)\}/);
  assert.match(home,/onSend:\(\)=>\{const message=manualDraft\.trim\(\);if\(message\)\{setComposerOpen\(false\);triggerSubmitPulse\(\);runQuestion\(message,"search"\)\}\}/);
  assert.match(card,/<form className="hhInlineComposer"[^>]*onSubmit=\{send\}/);
  assert.match(card,/<textarea ref=\{input\} rows=\{5\}/);
@@ -58,7 +58,7 @@ test("real member Search textarea wraps with focus and form submission preserved
  assert.match(home,/const submitted=manualDraft\.trim\(\)\|\|pendingSearchReview\.current/);
  assert.doesNotMatch(home,/setManualDraft\((spoken|correctedPreview|raw)\)/);
  assert.match(home,/rows=\{1\}/);
- assert.match(home,/onChange=\{e=>\{landingVoiceInterrupted\.current=true;setManualDraft\(e\.target\.value\);setSearch\(e\.target\.value\)\}\}/);
+ assert.match(home,/onChange=\{e=>\{landingVoiceInterrupted\.current=true;historySuggestion\.current=false;setManualDraft\(e\.target\.value\);setSearch\(e\.target\.value\)\}\}/);
  assert.match(home,/data-search-expanded=\{composerHeight>40\?"true":"false"\}/);
  assert.match(home,/homeSearchLift\(composerHeight\)/);
  assert.match(home,/\.form\?\.requestSubmit\(\)/);
@@ -70,6 +70,25 @@ test("real member Search textarea wraps with focus and form submission preserved
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
 });
 
+test("a restored topic cannot replace an in-flight draft or close the active composer",()=>{
+ const home=get("app/search/SearchMemberHome.tsx");
+ const restore=home.slice(home.indexOf(" const openHistory=async"),home.indexOf(" const runQuestion="));
+ assert.doesNotMatch(restore,/setComposerOpen\(false\)/);
+ assert.match(home,/const setManualDraft=\(value:string\)=>\{manualDraftRef\.current=value;setManualDraftState\(value\)\}/);
+ assert.match(home,/const setComposerOpen=\(value:boolean\)=>\{composerOpenRef\.current=value;setComposerOpenState\(value\)\}/);
+ assert.match(home,/onChange=\{next=>\{historySuggestion\.current=false;setManualDraft\(next\);setSearch\(next\)\}\}/);
+ const block=restore.match(/  if\(!composerOpenRef\.current&&\(!manualDraftRef\.current\.trim\(\)\|\|historySuggestion\.current\)\)\{[\s\S]*?\n  \}/)?.[0];
+ assert.ok(block);
+ const apply=new Function("composerOpenRef","manualDraftRef","historySuggestion","topic","setHistoryDraftMode","setManualDraft","setSearch",block);
+ for(const open of [false,true])for(const draft of ["","user draft","   "])for(const suggestion of [false,true])for(const topic of ["Saved topic",""]){
+  const changes=[];
+  const historySuggestion={current:suggestion};
+  apply({current:open},{current:draft},historySuggestion,topic,value=>changes.push(["mode",value]),value=>changes.push(["draft",value]),value=>changes.push(["search",value]));
+  const mayPrefill=!open&&(!draft.trim()||suggestion);
+  assert.deepEqual(changes,mayPrefill?[["mode",true],["draft",topic],["search",topic]]:[]);
+  assert.equal(historySuggestion.current,mayPrefill?Boolean(topic):suggestion);
+ }
+});
 test("foreground thinking belongs below the living query, with background research retained",()=>{
  const query=get("app/search/HudHudLivingQuery.tsx"),ribbon=get("app/search/HudHudConversationRibbon.tsx");
  const css=get("app/search/hudhud-living.css"),meter=get("app/components/hudhud-voice-ribbon.css");

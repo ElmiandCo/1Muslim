@@ -11,6 +11,7 @@ import {useHudHudInPlaceReply} from "./useHudHudInPlaceReply";
 import {hudHudOrbMovementIntent} from "../lib/hudhud-orb-movement";
 import {pausedSlideFollowup,answerInPlace,registerHudHudInPlaceAnswer,interruptSelectedShopNarration} from "../lib/hudhud-in-place-answer";
 import {createHomeConversation,homeAskPayload,homePhotoRequest} from "../lib/hudhud-home-conversation";
+import type {HomeConversationAnchor} from "../lib/hudhud-conversation-metadata.mjs";
 import {hudHudShoppingIntent} from "../lib/hudhud-shopping-intent";
 import type {HudHudShopVoice} from "../lib/hudhud-shop-presentation";
 import {continuousVoiceEnabled} from "../lib/hudhud-acoustic-turn";
@@ -58,7 +59,7 @@ import type {HomeRequestLease} from "./home-request-controller.mjs";
 type GuestCanvas={active:boolean;draft:string;onChange:(text:string)=>void;onSend:()=>void;onClose:()=>void;onVoiceResult:(text:string)=>void;onProfileRequest:()=>void};
 type Props={night?:boolean;question:string;requestId:number;voiceOn:boolean;onSpeakerToggle?:()=>void;onOpenResults:(query:string)=>void;
  composer?:GuestCanvas;
- onRequestBegin?:(eligible:boolean)=>HomeRequestLease|null;
+ onRequestBegin?:(eligible:boolean,anchor?:HomeConversationAnchor|null)=>HomeRequestLease|null;
  onVoiceQuestion?:(text:string)=>void;
  onPublicSearch?:(topic:string)=>void;
  localCommands?:FusionPort;
@@ -540,7 +541,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   const controller=new AbortController();activeAsk.current=controller;
   // Only the actual submitted foreground request, not a draft, speculative
   // image lookup or personal chat. Bind every outcome to this original lease.
-  const activity=onRequestBegin?.(!isPersonalChat)??null;
+  const activity=onRequestBegin?.(!isPersonalChat,turn.recentAnchor)??null;
   if(activity)controller.signal.addEventListener("abort",()=>activity.finish("cancelled"),{once:true});
   let active=true;
   // Retire the old visual owner before paint, even when the next request fails.
