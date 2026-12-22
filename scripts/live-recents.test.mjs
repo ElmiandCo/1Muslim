@@ -183,6 +183,33 @@ test("both actual Home headers pass the scoped live request state to the existin
  assert.match(adapter,/if\(event.persisted\)start\(\)/);
  assert.doesNotMatch(adapter,/localStorage|sessionStorage|dispatchEvent|fetch\(/);
 });
+test("Home places Live ReCents before the logo and the actual voice toggle beside Day/Night",async()=>{
+ const {readFile}=await import("node:fs/promises");
+ const read=p=>readFile(new URL("../"+p,import.meta.url),"utf8");
+ const [guestLanding,memberHome]=await Promise.all([read("app/search/SearchGuestLanding.tsx"),read("app/search/SearchMemberHome.tsx")]);
+ for(const [source,handler] of [[memberHome,"toggleVoice"],[guestLanding,"onToggleVoice"]]){
+  const header=source.match(/<header className="smhHeader">[\s\S]*?<\/header>/)?.[0];
+  assert.ok(header,"real Home header exists");
+  const left=header.slice(header.indexOf('<div className="smhHeaderLeft">'),header.indexOf('<nav aria-label="Account shortcuts"'));
+  const right=header.slice(header.indexOf('<nav aria-label="Account shortcuts"'));
+  assert.equal((header.match(/<HomeDrawerHeaderEntry /g)||[]).length,1);
+  assert.equal((header.match(/className="smhHeaderSpeaker"/g)||[]).length,1);
+  assert.ok(left.indexOf("<HomeDrawerHeaderEntry ")>=0&&left.indexOf("<HomeDrawerHeaderEntry ")<left.indexOf('<Link className="smhLogo"'),"Live ReCents is the first left control");
+  assert.doesNotMatch(left,/className="smhHeaderSpeaker"/);
+  assert.doesNotMatch(right,/<HomeDrawerHeaderEntry /);
+  assert.match(right,/<HudHudHomeTheme night=\{night\}\/>\s*<button type="button"(?: ref=\{headerSpeaker\})? className="smhHeaderSpeaker"/);
+  const speaker=right.match(/<button type="button"(?: ref=\{headerSpeaker\})? className="smhHeaderSpeaker"[\s\S]*?<\/button>/)?.[0];
+  assert.ok(speaker);
+  assert.ok(speaker.includes("onClick={"+handler+"}"),"uses original voice control");
+  assert.match(speaker,/aria-pressed=\{voiceOn\}/);
+  assert.match(speaker,/aria-label=\{voiceOn\?"Mute HudHud voice":"Enable HudHud voice"\}/);
+  assert.match(speaker,/\{voiceOn\?<\>/);
+ }
+ assert.match(memberHome,/ref=\{headerSpeaker\} className="smhHeaderSpeaker"/);
+ assert.match(memberHome,/headerSpeaker\.current\?\.getBoundingClientRect\(\)/);
+ assert.match(memberHome,/<HomeDrawerHeaderEntry night=\{night\} account=\{\{id:member\.id,name:displayName,avatarUrl:avatar\(member\)\}\}[\s\S]*?onSelectHistory=\{openHistory\} blocked=\{profileSlideOpen\|\|nameEditor\|\|Boolean\(imageStudioPrompt\)\}/);
+ assert.match(guestLanding,/<HomeDrawerHeaderEntry night=\{night\} account=\{null\} onSignIn=\{onSignIn\} audio=\{\{speaker:\{enabled:voiceOn,onToggle:onToggleVoice\}/);
+});
 test("real guest and member transport retain original leases across outcome and abort paths",async()=>{
  const {readFile}=await import("node:fs/promises");
  const read=p=>readFile(new URL("../"+p,import.meta.url),"utf8");
