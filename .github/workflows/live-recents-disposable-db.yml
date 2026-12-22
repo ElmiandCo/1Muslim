@@ -1,0 +1,79 @@
+name: Live ReCents disposable PostgreSQL
+on:
+  pull_request:
+    branches: [main, release/v3.9]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - '.github/workflows/live-recents-disposable-db.yml'
+      - 'supabase/schema-review/live-recents-owner-projection.sql'
+      - 'scripts/live-recents-disposable-db.sql'
+      - 'scripts/live-recents-concurrency.sh'
+      - 'scripts/live-recents.test.mjs'
+      - 'app/lib/live-recents.mjs'
+      - 'supabase/schema-review/one-muslim-drive-metadata.sql'
+      - 'scripts/one-muslim-drive-metadata-db.sql'
+      - 'app/api/drive/snapshot/route.ts'
+      - 'app/api/drive/metadata/route.ts'
+      - 'app/lib/drive-metadata-command.ts'
+      - 'scripts/drive-metadata-command.test.mjs'
+      - 'scripts/drive-browser-model.test.mjs'
+      - 'app/lib/drive-browser-model.ts'
+      - 'app/drive/DriveFolderBrowser.tsx'
+      - 'app/drive/DriveFolderBrowser.module.css'
+permissions:
+  contents: read
+jobs:
+  isolated-postgres:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: scratch-ci-only
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact-head projection tests
+        run: node --experimental-strip-types --test scripts/live-recents.test.mjs scripts/drive-metadata-command.test.mjs scripts/drive-browser-model.test.mjs
+      - name: Execute schema-review fixture in fresh disposable container
+        env:
+          SCRATCH_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$SCRATCH_CONTAINER"
+          docker exec "$SCRATCH_CONTAINER" mkdir -p /tmp/recents-test/scripts /tmp/recents-test/supabase/schema-review
+          docker cp scripts/live-recents-disposable-db.sql "$SCRATCH_CONTAINER:/tmp/recents-test/scripts/"
+          docker cp supabase/schema-review/live-recents-owner-projection.sql "$SCRATCH_CONTAINER:/tmp/recents-test/supabase/schema-review/"
+          docker exec "$SCRATCH_CONTAINER" createdb -U postgres live_recents_test
+          docker exec "$SCRATCH_CONTAINER" psql -X -U postgres -v ON_ERROR_STOP=1 -d live_recents_test -f /tmp/recents-test/scripts/live-recents-disposable-db.sql
+      - name: Verify two concurrent PostgreSQL sessions
+        env:
+          SCRATCH_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$SCRATCH_CONTAINER"
+          docker cp scripts/live-recents-concurrency.sh "$SCRATCH_CONTAINER:/tmp/recents-test/scripts/"
+          docker exec "$SCRATCH_CONTAINER" bash /tmp/recents-test/scripts/live-recents-concurrency.sh
+
+      - name: Verify shared Drive metadata in a separate disposable database
+        env:
+          SCRATCH_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$SCRATCH_CONTAINER"
+          docker cp scripts/one-muslim-drive-metadata-db.sql "$SCRATCH_CONTAINER:/tmp/recents-test/scripts/"
+          docker cp supabase/schema-review/one-muslim-drive-metadata.sql "$SCRATCH_CONTAINER:/tmp/recents-test/supabase/schema-review/"
+          docker exec "$SCRATCH_CONTAINER" createdb -U postgres drive_metadata_test
+          docker exec "$SCRATCH_CONTAINER" psql -X -U postgres -v ON_ERROR_STOP=1 -d drive_metadata_test -f /tmp/recents-test/scripts/one-muslim-drive-metadata-db.sql

@@ -245,3 +245,16 @@ test("unresolved photo requests cannot bypass the guard via result or web metada
  assert.match(reply.content,/Which person, character or subject/);
  assert.equal(homeReply("Find posts about cats",stale),stale);
 });
+
+import {hudHudFirstPartyPricingIntent,hudHudPhotoIsSuitableDisplayFormat} from "../app/lib/hudhud-family-visual-safety.ts";
+test("First-party pricing questions route to native membership UI, never external photos or stale answer-derived visuals",()=>{
+ const {director}=hudHudMediaTestModules();
+ for(const q of ["Hey HudHud, is One Muslim free?","Is 1Muslim.Live free?","Is HudHud free?","How much does 1Muslim cost?","What are the 1Muslim pricing plans?","What is the pricing of One Muslim?","Show me the 1Muslim pricing page","How much is HudHud Unlocked?","How much do I pay for 1Muslim?","What does One Muslim charge?","How much does it cost to use 1Muslim?","Is the 1Muslim app free?","How much are 1Muslim subscriptions?","Does One Muslim have a free plan?","1Muslim pricing","What are the 1Muslim membership plans?","Hey HudHud, what are your prices?","Can you show me One Muslim membership plans?","How much is 1Muslim Platinum?"]){
+  assert.equal(hudHudFirstPartyPricingIntent(q),true,q);
+  assert.equal(hudHudConversationNeedsNoWebPhotos(q),true,q);
+  assert.equal(hudHudPhotoIsSuitableDisplayFormat({...sample,title:"Unrelated company pricing $49/month"},q),false,q);
+  const plan=director.planHudHudMedia(q,"Cats and dogs. 1. Iron Man 2. Unrelated pricing $49 per month.");
+  assert.equal(plan.subject,null,q);assert.deepEqual(plan.topics,[],q);assert.deepEqual(plan.keywordCues,[],q);assert.equal(plan.photoTarget,0,q);assert.equal(plan.videoTarget,0,q);
+ }
+ for(const q of ["Is one Muslim free to leave the country?","Is one Muslim free from prison?","What are the pricing plans for ChatGPT?","Is ChatGPT free?","Show me photos of HudHud birds","Show me photos of foxes","How much does one Muslim family spend on food?","Compare 1Muslim vs ChatGPT prices","Show me random pricing screenshots","What do Muslims believe about free will?","Tell me about one Muslim","Show me your progress","What are the plans?","Tell me about your business"])assert.equal(hudHudFirstPartyPricingIntent(q),false,q);
+});

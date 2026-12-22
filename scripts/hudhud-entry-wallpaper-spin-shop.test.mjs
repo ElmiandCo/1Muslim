@@ -122,11 +122,37 @@ test("1Shop category searches reuse verified public results and expose retry",()
  const hook=read("app/search/useHudHudShopResults.ts");
  const home=read("app/search/HudHudShopHome.tsx");
  assert.ok(route.includes("publicCategories.has(subject)"));
- assert.ok(route.includes("claimSearchQuota(req,\"shop\")"));
+ assert.ok(route.includes("claimSearchQuota(quotaRequest,\"shop\")"));
+ assert.ok(route.indexOf("const quotaRequest=")<route.indexOf("const fresh="));
+ assert.ok(!route.includes("claimSearchQuota(req,\"shop\")"));
  assert.ok(route.includes("revalidate:1800"));
  assert.ok(route.includes("GUEST_MAINTENANCE||process.env.HUDHUD_SHOP"));
  assert.ok(route.includes("approvedShopProductVideo(p.videoUrl,p.productUrl,reviewed)"));
  assert.ok(hook.includes("res.status===429"));
  assert.ok(hook.includes("300_000"));
  assert.ok(home.includes("onClick={retry}"));
+});
+
+test("1Shop snapshots only quota headers before the public cache callback",()=>{
+ const route=read("app/api/hudhud/shop/route.ts");
+ const start=route.indexOf(" const quotaHeaders=new Headers();");
+ const end=route.indexOf(" const fresh=async()=>");
+ assert.ok(start>=0&&end>start&&end<route.indexOf("await unstable_cache"));
+ let inCache=false;
+ const incoming={nextUrl:{origin:"https://1muslim.live"},get headers(){
+  if(inCache)throw new Error("Next request headers forbidden in cache");
+  return new Headers({"x-vercel-forwarded-for":"203.0.113.10, 203.0.113.11","x-real-ip":"203.0.113.12","x-forwarded-for":"203.0.113.13","cookie":"private","authorization":"private"});
+ }};
+ const capture=new Function("req","NextRequest",route.slice(start,end)+"return quotaRequest;");
+ const request=capture(incoming,Request);
+ inCache=true;
+ assert.throws(()=>incoming.headers,/forbidden in cache/);
+ assert.equal(request.headers.get("x-vercel-forwarded-for"),"203.0.113.10, 203.0.113.11");
+ assert.equal(request.headers.get("x-real-ip"),"203.0.113.12");
+ assert.equal(request.headers.get("x-forwarded-for"),"203.0.113.13");
+ assert.equal(request.headers.get("cookie"),null);
+ assert.equal(request.headers.get("authorization"),null);
+ assert.equal(request.url,"https://1muslim.live/api/hudhud/shop");
+ assert.ok(route.includes("claimSearchQuota(quotaRequest,\"shop\")"));
+ assert.ok(route.indexOf("if(quota!==\"allowed\")")<route.indexOf("return merchantProducts(subject)"));
 });

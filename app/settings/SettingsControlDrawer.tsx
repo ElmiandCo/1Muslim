@@ -26,6 +26,7 @@ const APP_SECTIONS:Section[]=[
  {name:"Location & prayer",detail:"Prayer times and Adhan",id:"location-preferences",symbol:"⌖"},
  {name:"Notifications",detail:"Messages, calls and live",id:"notifications",symbol:"◈"},
  {name:"Language & effects",detail:"HudHud Vision, sounds and Arabic",id:"language-effects",symbol:"ع"},
+ {name:"Blocked members",detail:"Privacy · Manage and remove blocks",id:"blocked-members",symbol:"⛨"},
  {name:"Privacy & account",detail:"Deactivate or delete your account",id:"account-controls",symbol:"⛨"}
 ];
 function safeMedia(value:unknown):string|null{

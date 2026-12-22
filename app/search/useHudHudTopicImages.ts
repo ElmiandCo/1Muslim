@@ -131,6 +131,11 @@ export function prefetchHudHudTopicPhotos(publicSubject:string,signal?:AbortSign
  return sourcePhotos(publicSubject,signal);
 }
 
+/** Optional chat stills share verification/cache but never request empty-result recovery. */
+export function prefetchHudHudConversationStill(publicSubject:string,signal?:AbortSignal):Promise<HudHudImage[]>{
+ return sourcePhotos(publicSubject,signal,false);
+}
+
 /** Give each public response subject-grounded photos, not a generic Nature photo.
  * Uses the existing Brave API through our rate-limited strict SafeSearch route.
  * Never transmits the full question or answer to image providers. Responses

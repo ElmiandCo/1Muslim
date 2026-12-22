@@ -13,6 +13,8 @@ export async function GET(){
  if(error)return NextResponse.json({members:[]},{headers:{"Cache-Control":"private,no-store"}});
  const ids=[...new Set((data||[]).map(x=>x.user_id))].filter(id=>id!==user.id).slice(0,30);
  if(!ids.length)return NextResponse.json({members:[]},{headers:{"Cache-Control":"private,no-store"}});
- const {data:profiles}=await db.from("profiles").select("id,username,display_name,avatar_url").in("id",ids);
- return NextResponse.json({members:(profiles||[]).map(p=>({id:p.id,name:p.username||p.display_name||"Member",avatar:p.avatar_url||null}))},{headers:{"Cache-Control":"private,no-store"}});
+ // Presence lookup is privileged; identities must respect the authenticated viewer RLS.
+ const {data:profiles,error:profileError}=await auth.from("profiles").select("id,username,display_name,avatar_url,hide_1muslim_id").in("id",ids);
+ if(profileError)return NextResponse.json({members:[]},{headers:{"Cache-Control":"private,no-store"}});
+ return NextResponse.json({members:(profiles||[]).map(p=>({id:p.id,name:p.display_name||(!p.hide_1muslim_id?p.username:null)||"Member",avatar:p.avatar_url||null}))},{headers:{"Cache-Control":"private,no-store"}});
 }
