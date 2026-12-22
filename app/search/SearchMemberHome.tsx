@@ -1,4 +1,6 @@
 "use client";
+import {hudHudConversationVisualSubject} from "../lib/hudhud-conversation-visual.mjs";
+
 import {createHomeConversation} from "../lib/hudhud-home-conversation";
 import {hudHudShoppingIntent} from "../lib/hudhud-shopping-intent";
 import type {HudHudShopVoice} from "../lib/hudhud-shop-presentation";
@@ -220,6 +222,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const homeImageReply=useRef<{line:HudHudLine;index:number}|null>(null);
  const [galleryReplyImages,setGalleryReplyImages]=useState<HudHudLine["images"]>([]);
  const [cardReply,setCardReply]=useState<HudHudLine|null>(null);
+ const conversationVisual=useRef<{line:HudHudLine;session:string;subject:string}|null>(null);
  const [quranAnalytics,setQuranAnalytics]=useState(false);
  const [quranAnalyticsExpanded,setQuranAnalyticsExpanded]=useState(false);
  const [presentationQuestion,setPresentationQuestion]=useState("");
@@ -1174,6 +1177,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   answer=line.content;
   if(request?.turn)conversation.complete(request.turn,answer);
   if(request?.mode!=="chat")pendingAssistantOffer.current=hudHudOfferedFollowup(prior,answer,hudHudImageSubject(prior,answer)||"");
+  const chatVisualSubject=request?.mode==="chat"&&member?.id?hudHudConversationVisualSubject(request.query):"";
+  conversationVisual.current=chatVisualSubject?{line,session:"member-"+member?.id+"-"+(request?.token??0),subject:chatVisualSubject}:null;
   setClosingIllustration(null);setCardReply(line);
   setGalleryReplyImages(hudHudProphetVisual(request?.query||"",answer)?[]:Array.isArray(line.images)?line.images:[]);
   // A single TTS/storyboard controls both the image and spoken words.
@@ -1922,7 +1927,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      avatarUrl={avatar(member)} coverUrl={profileCover} bio={member.bio||null}
      onClose={()=>setProfileSlideOpen(false)} onAsk={query=>runQuestion(query,"hudhud")}/>:<>
    {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>{studioMicPausedBefore.current=paused;setPaused(true);stopRecognition();stopAudio();setImageStudioPrompt(createdImage.prompt);}}/>}
-   {!createdImage&&<SearchHudHudCardStack line={cardReply} privateConversation={request?.mode==="chat"} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} quranAnalytics={quranAnalytics} quranAnalyticsUserId={member?.id??null} quranAnalyticsExpanded={quranAnalyticsExpanded} onQuranAnalyticsExpandedChange={setQuranAnalyticsExpanded} errorMessage={answerFailure} freeLimitReached={freeLimitReached} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration} storyboard={homeStoryboard} completedPresentation={completedPresentation} speaking={speaking} listening={listening||bargeInActive}
+   {!createdImage&&<SearchHudHudCardStack line={cardReply} privateConversation={request?.mode==="chat"} conversationVisualSubject={request?.mode==="chat"&&member?.id&&conversationVisual.current?.line===cardReply&&conversationVisual.current.session==="member-"+member.id+"-"+(request.token??0)?conversationVisual.current.subject:""} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} quranAnalytics={quranAnalytics} quranAnalyticsUserId={member?.id??null} quranAnalyticsExpanded={quranAnalyticsExpanded} onQuranAnalyticsExpandedChange={setQuranAnalyticsExpanded} errorMessage={answerFailure} freeLimitReached={freeLimitReached} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration} storyboard={homeStoryboard} completedPresentation={completedPresentation} speaking={speaking} listening={listening||bargeInActive}
      onColorSelected={()=>{
       conversation.reset();setShopSubject("");stopAudio();homeImageReply.current=null;pendingAssistantOffer.current=null;
       setRequest(null);setThinking(false);setCardReply(null);setHomeStoryboard(null);

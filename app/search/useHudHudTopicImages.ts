@@ -118,8 +118,8 @@ function sourcePhotos(subject:string,signal?:AbortSignal,retryMissing=true):Prom
 
 /** Reuse the exact SAME provider cache for silent speech-time photo lookups.
  * Regular submitted queries will reuse the in-flight/cached result. */
-export function prefetchHudHudTopicPhotos(publicSubject:string,signal?:AbortSignal):Promise<HudHudImage[]>{
- return sourcePhotos(publicSubject,signal);
+export function prefetchHudHudTopicPhotos(publicSubject:string,signal?:AbortSignal,retryMissing=true):Promise<HudHudImage[]>{
+ return sourcePhotos(publicSubject,signal,retryMissing);
 }
 
 /** Give each public response subject-grounded photos, not a generic Nature photo.
