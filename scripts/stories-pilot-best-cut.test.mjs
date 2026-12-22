@@ -59,3 +59,24 @@ test('reject missing beats, continuity conflict, impossible length, stale or for
  const badEdl=selectBestCut(badTakes,binding,{...opts,candidates:candidates.map(x=>x.takeId==='A'?{...x,sha256:bad.sha256}:x)});
  await assert.rejects(composeStoriesBestCut(badTakes,binding,badEdl,config),/composition-failed/);
 });
+
+test('optional first-party branding adds exactly 12 fade frames on each side and preserves every content frame',async()=>{
+ const takes=[a,b],edl=selectBestCut(takes,binding,{beats:['intro','action'],candidates:[range(a,'intro',0,24,90,'start','one'),range(b,'action',0,24,90,'one','done')],minFrames:48,maxFrames:48});
+ const result=await composeStoriesBestCut(takes,binding,edl,{...config,branded:true});
+ assert.equal(result.seconds,3);assert.equal(result.decisionHash,edl.decisionHash);
+ assert.deepEqual(result.branding,{version:'1muslim-live-fade-v1',introFrames:12,outroFrames:12,contentStartFrame:12,contentEndFrame:60,frames:72});
+ const pixels=execFileSync(config.ffmpeg,['-v','error','-i','pipe:0','-vf','scale=160:90','-pix_fmt','rgb24','-f','rawvideo','pipe:1'],{input:result.bytes,maxBuffer:4*1024*1024});
+ const size=160*90*3;
+ assert.equal(pixels.length,72*size);
+ function frame(n){return pixels.subarray(n*size,(n+1)*size);}
+ function brightness(n){return frame(n).reduce((sum,v)=>sum+v,0);}
+ assert.ok(frame(0).every(v=>v<=3));assert.ok(frame(71).every(v=>v<=3));
+ assert.ok(brightness(5)>brightness(0)&&brightness(11)>brightness(5));
+ assert.ok(brightness(60)>brightness(65)&&brightness(65)>brightness(71));
+ for(let n=12;n<60;n++){
+  const p=frame(n).subarray((45*160+80)*3,(45*160+80)*3+3);
+  assert.ok(n<36?p[0]>200&&p[1]<40&&p[2]<40:p[2]>200&&p[0]<40&&p[1]<40);
+ }
+ assert.equal(edl.frames,48);
+ await assert.rejects(composeStoriesBestCut(takes,binding,edl,{...config,branded:'true'}),/invalid-best-cut-branding/);
+});
