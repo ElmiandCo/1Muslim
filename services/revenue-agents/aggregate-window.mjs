@@ -10,7 +10,7 @@ export function summarizePilotWindow(input) {
  const {start,end,snapshots,cost}=input;
  assert(day(start)&&day(end)&&start<=end,"Invalid reporting window");
  assert(Array.isArray(snapshots)&&snapshots.length<=100,"Invalid snapshots");
- const latest=new Map();
+ const latest=new Map(), seen=new Map();
  for(const s of snapshots){
   assert(shape(s,["kind","trackingId","start","end","asOf","values"]),"Unexpected snapshot field");
   assert(s.trackingId==="1muslimshop-20"&&s.start===start&&s.end===end&&instant(s.asOf),"Wrong tracking scope, period or snapshot time");
@@ -20,10 +20,11 @@ export function summarizePilotWindow(input) {
   }else if(s.kind==="earnings"){
    assert(shape(v,["shippedItems","returnedItems","productRevenueCents","netCommissionCents","bountyCents"])&&count(v.shippedItems)&&(v.returnedItems===null||count(v.returnedItems))&&amount(v.productRevenueCents)&&amount(v.netCommissionCents)&&amount(v.bountyCents),"Invalid earnings aggregate");
   }else throw Error("Unknown report kind");
+  const timestamp=Date.parse(s.asOf), key=s.kind+":"+timestamp;
+  const duplicate=seen.get(key);
+  if(duplicate)assert(Object.keys(v).every(k=>v[k]===duplicate[k]),"Conflicting snapshots at same timestamp");
+  else seen.set(key,v);
   const old=latest.get(s.kind);
-  if(old&&Date.parse(s.asOf)===Date.parse(old.asOf)){
-   assert(Object.keys(v).every(k=>v[k]===old.values[k]),"Conflicting snapshots at same timestamp");
-  }
   if(!old||Date.parse(s.asOf)>Date.parse(old.asOf))latest.set(s.kind,s);
  }
  if(cost!==null)assert(shape(cost,["start","end","apiCents","otherCents"])&&cost.start===start&&cost.end===end&&count(cost.apiCents)&&count(cost.otherCents),"Costs must be actual aggregate amounts for same window");
