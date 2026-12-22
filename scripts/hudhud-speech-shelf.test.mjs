@@ -326,3 +326,15 @@ test("typed letters enter the large draft mirror in their real position, not onl
  assert.ok(css.includes("to{opacity:1;transform:none}"));
  assert.ok(css.includes("prefers-reduced-motion:reduce"));
 });
+
+
+test("ordinary typing never opts into new writing speech interception",()=>{
+ const keys=read("app/search/HudHudLightKeyboard.tsx"),inline=read("app/search/HudHudCardComposer.tsx");
+ assert.match(keys,/const begin=\(\)=>\{setDrafting\(true\);setMode\("keys"\)\}/);
+ assert.match(keys,/if\(event\.defaultPrevented\|\|document\.hidden\|\|!draftingRef\.current/);
+ assert.match(keys,/begin\(\);draftingRef\.current=true;setDictating\(true\)/);
+ assert.match(keys,/const finishDraft=\(\)=>\{stopDraftDictation\(\);setDrafting\(false\)\}/);
+ assert.match(inline,/if\(event\.defaultPrevented\|\|document\.hidden\|\|!dictationIntent\.current/);
+ assert.match(inline,/dictationIntent\.current=true;setDictating\(true\);if\(!listening\)onMicrophone\(\)/);
+ assert.match(inline,/aria-pressed=\{dictating\}/);
+});

@@ -1,4 +1,5 @@
 "use client";
+import {hudHudConversationVisualSubject} from "../lib/hudhud-conversation-visual.mjs";
 import {parseParallelResearch} from "../lib/hudhud-parallel-research.mjs";
 import {publishImageQuotaNotice} from "../lib/hudhud-image-quota-notice";
 import {HOME_ENTRY_WELCOME,listenForHomeEntryNarration,listenForHomeEntryAudio,publishHomeEntryProgress} from "./hudhud-entry";
@@ -79,6 +80,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
  const sceneAtSubmit=submittedScene??localScene;
  const activeAsk=useRef<AbortController|null>(null);
  const [line,setLine]=useState<HudHudLine|null>(null);
+ const conversationVisual=useRef<{line:HudHudLine;session:string;subject:string}|null>(null);
  // Voice requests stay in this visit only. The existing Search Home keyboard
  // retains exclusive ownership of typed questions and account navigation.
  const [voiceRequest,setVoiceRequest]=useState<{text:string;topic?:string;id:number;origin:number;kind:"search"|"chat"}|null>(null);
@@ -572,6 +574,8 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
     if(data.maintenance!==true)publishHudHudUsage(data,!isPersonalChat);
     if(activeVoice&&!isPersonalChat&&(!activeVoice.topic||turn.photoReference))onVoiceQuestion?.(turn.photoReference&&!resolvedPhoto?"":hudHudTitle(shortQuery));
     lastLine.current=next;
+    const chatVisualSubject=isPersonalChat&&data.maintenance!==true&&!(data.limitReached===true&&data.unlocked!==true)?hudHudConversationVisualSubject(q):"";
+    conversationVisual.current=chatVisualSubject?{line:next,session:"guest-"+requestId+"-"+(activeVoice?.id??0),subject:chatVisualSubject}:null;
     pendingAssistantOffer.current=isPersonalChat||turn.photoReference&&!resolvedPhoto?null:hudHudOfferedFollowup(replyQuestion,next.content,hudHudImageSubject(replyQuestion,next.content)||"");
     setLine(next);setFreeLimitReached(data.limitReached===true&&data.unlocked!==true);setThinking(false);
     void play(next);
@@ -624,7 +628,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
  };
  return <section className="dsGuestHudHome" aria-label="HudHud home presentation">
   <SearchHudHudCardStack line={line} freeLimitReached={freeLimitReached} privateConversation={isPersonalChat} question={!isPersonalChat&&(line||thinking||error)?visualQuestion:""} accessTier={accessQuota?.accessTier} storyboard={storyboard} completedPresentation={completedPresentation}
-    speechHistory={conversation.review} shopSubject={shopSubject} onShopNarrate={narrateShop} onShopInteraction={inPlace.cancel} readerSession={"guest-"+requestId+"-"+(activeVoice?.id??0)}
+    conversationVisualSubject={isPersonalChat&&conversationVisual.current?.line===line&&conversationVisual.current.session==="guest-"+requestId+"-"+(activeVoice?.id??0)?conversationVisual.current.subject:""} speechHistory={conversation.review} shopSubject={shopSubject} onShopNarrate={narrateShop} onShopInteraction={inPlace.cancel} readerSession={"guest-"+requestId+"-"+(activeVoice?.id??0)}
     readerVoice={()=>readerPlayer.current??=createHudHudAiVoicePlayer()}
     settledVoice={!isPersonalChat&&activeVoice&&activeQuestion?canonicalPhoto||(intent.photoReference||activeVoice.kind!=="search"?"":activeVoice.text):""}
     actionQuery={isPersonalChat?"":visualQuestion} rawSpeech={dictation.caption.visible?dictation.rawTranscript.current:""}
@@ -674,7 +678,6 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
      void voice.play(summary,()=>{if(epoch.current===run)setSpeaking(true)}).then(finish,finish);
     }}
     onMessengerSend={text=>{
-     dictation.stopListening();onVoiceQuestion?.("");
      if(!guestStoriesAction(text,lastLine.current?.content||"")&&(answerCurrent(text)||fusionPort.current?.(text)))return;
      setVoiceRequest({text,id:++voiceSequence.current,origin:requestId,kind:"search"});
     }}

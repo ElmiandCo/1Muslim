@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import HomePulseTopics from "./HomePulseTopics";
 import "./home-app-launchpad.css";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {createClient} from "../../utils/supabase/client";
@@ -236,6 +237,7 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,onProfi
     <span className="dsGalleryCaption"><strong>DeepWatch</strong><small>{episode?"Movie · "+episode.title:"Movies · Cinema & shows"}</small></span>
   </Link>;
   if(editorial)return <section className="dsExploreFeatureSection hhLaunchpad" aria-label="Explore 1Muslim">
+    <HomePulseTopics/>
     <div className="dsSectionHead"><h2>Explore 1Muslim</h2></div>
     <nav className="hhLaunchApps" aria-label="1Muslim apps and widgets" tabIndex={0}>
      {launchApps.map(app=>{
