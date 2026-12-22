@@ -161,7 +161,10 @@ export function createHomeConversation(){
    homeContextPhotoAnchor(turn.message,now,photoEvidence);
   last={prompt:homePrompt(assistant.content,turn.subject),at:now,subject:turn.subject,chat:turn.chat,photoAnchor};
   const gap=turn.at-(review.at(-1)?.updatedAt??turn.at);
-  review=[...review.slice(-38),
+  // Keep the complete in-memory transcript for this mounted Home session.
+  // Only homeContext (the model request window) is bounded; reset/unmount
+  // still clears the review. This is not an account-history persistence path.
+  review=[...review,
    {id:turn.id*2,speaker:"user",text:turn.message,at:turn.at,updatedAt:turn.at,pauseBeforeMs:gap>=1800?gap:0},
    {id:turn.id*2+1,speaker:"hudhud",text:assistant.content,at:now,updatedAt:now,pauseBeforeMs:0}];
   historyListener?.(turn,assistant.content,photoEvidence);
