@@ -58,3 +58,14 @@ test('interim and wrong-role leases cannot read a generated clip',async()=>{
  assert.equal(f.reads,0);const g=fixture();g.d.advance(event({turn:2,sequence:0,kind:'atlas-video'}));
  assert.equal((await g.d.readCurrentShot(g.deps,g.request)).kind,'unavailable');assert.equal(g.reads,0);
 });
+
+test('final durable authority failure or supersession after admission fails closed',async()=>{
+ const f=fixture();let calls=0;
+ f.deps.isCurrent=async()=>{if(++calls===6)throw Error('authority unavailable');return true;};
+ assert.equal((await f.d.readCurrentShot(f.deps,f.request)).kind,'unavailable');
+ assert.equal(calls,6);assert.equal(f.reads,1);
+ const g=fixture();calls=0;
+ g.deps.isCurrent=async()=>{if(++calls===6)Promise.resolve().then(()=>Promise.resolve().then(()=>g.d.advance(event({turn:2,sequence:0,semanticKey:'new-topic'}))));return true;};
+ assert.equal((await g.d.readCurrentShot(g.deps,g.request)).kind,'unavailable');
+ assert.equal(calls,6);assert.equal(g.reads,1);
+});
