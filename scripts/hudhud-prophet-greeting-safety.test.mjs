@@ -42,7 +42,9 @@ test("production Home gates recognized greeting echo before any transcript or se
 
 test("guest and member Explore mask old photos immediately and skip prophet image searches",()=>{
  const rails=source("app/search/SearchFeatureRails.tsx");
- assert.match(rails,/const prophetQuery=Boolean\(hudHudProphetVisual\(query\.trim\(\)\|\|lastQuery\)\)/);
+ assert.match(rails,/const currentQuery=editorial\?\(isHudHudSceneQuestion\(query\)\?"":query.trim\(\)\):\(query.trim\(\)\|\|lastQuery\)/);
+ assert.match(rails,/const prophetQuery=Boolean\(hudHudProphetVisual\(currentQuery\)\)/);
+ assert.ok(rails.indexOf("if(prophetQuery){setSearchedPhotos([]);return}")<rails.indexOf('void fetch("/api/web-search/images?q="'));
  assert.match(rails,/if\(prophetQuery\)\{setSearchedPhotos\(\[\]\);return\}/);
  assert.match(rails,/const photos=useMemo\(\(\)=>prophetQuery\?\[\]:/);
  assert.match(rails,/\{!prophetQuery&&deepWatchCard\}/);
