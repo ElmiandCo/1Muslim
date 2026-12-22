@@ -2,6 +2,7 @@ import {Suspense} from "react";
 import {GUEST_MAINTENANCE} from "./lib/guest-maintenance";
 import MaintenanceAccountNotice from "./components/MaintenanceAccountNotice";
 import "./globals.css";
+import "./brand-night-appearance.css";
 import "./ummah-conversation-polish.css";
 import "./deepwatch/deepwatch.css";
 import "./adhan.css";

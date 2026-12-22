@@ -154,9 +154,10 @@ export default function LocationOnboarding() {
         if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
         else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
       }}>
-        <h2 id="locationConsentTitle">Add your location?</h2>
-        <p>Optional. Your city may appear on your profile.</p>
-        <details><summary>How it's used</summary><p>We send your coordinates to BigDataCloud to find your city, state and country. Precise coordinates are not saved to your profile. You can change your location in Settings.</p></details>
+        <div className="locationConsentBrand"><strong>1Muslim<span>.Live</span></strong><span className="locationConsentOptional">Optional</span></div>
+        <h2 id="locationConsentTitle">Make 1Muslim more local</h2>
+        <p>Choose whether to add your city to your profile. You can change this anytime in Settings.</p>
+        <details><summary>Location &amp; privacy</summary><p>We send your coordinates to BigDataCloud to find your city, state and country. Precise coordinates are not saved to your profile. You can change your location in Settings.</p></details>
         {error && <p role="alert" className="locationConsentError">{error}</p>}
         <div className="locationConsentActions"><button type="button" disabled={phase !== "idle"} onClick={() => void useLocation()}>Use location</button><button type="button" disabled={phase !== "idle"} onClick={() => void decline()}>Not now</button></div>
       </section>
@@ -175,7 +176,28 @@ export default function LocationOnboarding() {
       .locationConsentActions{margin-top:13px!important}.locationConsentActions button{min-height:38px!important;border-radius:999px!important;background:#20483b!important;color:#fff!important;font-size:12px!important}.locationConsentActions button+button{border:1px solid #e2e8e5!important;background:#fff!important;color:#657b6d!important}
       .locationConsentStatus{background:#fff!important;color:#254332!important;border:1px solid #e5ebe6!important;box-shadow:0 10px 35px #1433291c!important;font-size:12px!important}
       .locationConsentStatus button{color:#365e4a!important}
-      @media(max-width:500px){.locationConsentBackdrop{top:calc(82px + env(safe-area-inset-top))!important;right:10px!important;left:10px!important;width:auto!important}}
+      /* Compact branded, nonmodal consent; existing decisions remain unchanged. */
+      .locationConsentBrand{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+      .locationConsentBrand strong{font:760 14px/1 system-ui;letter-spacing:-.055em}
+      .locationConsentBrand strong>span{font-size:10px;letter-spacing:0;font-weight:650}
+      .locationConsentOptional{font:650 10px/1.2 system-ui;color:#50675a;background:#eaf0ed;border-radius:999px;padding:5px 8px}
+      .locationConsentCard{padding:13px 15px!important;max-height:min(55dvh,340px)!important;overflow-y:auto;overscroll-behavior:contain}
+      .locationConsentCard h2{font-size:16px!important}
+      .locationConsentCard p{line-height:1.45!important;margin-bottom:5px!important}
+      .locationConsentCard details summary{min-height:26px}
+      .locationConsentActions{margin-top:7px!important;gap:8px}
+      .locationConsentActions button{min-height:44px!important}
+      html:is([data-one-chrome="night"],[data-hudhud-entry-night="true"]) .locationConsentCard{background:#121b23!important;color:#f1f6f4!important;border-color:#33444b!important;box-shadow:0 16px 42px #0005!important;color-scheme:dark}
+      html:is([data-one-chrome="night"],[data-hudhud-entry-night="true"]) .locationConsentCard p{color:#c2cec9!important}
+      html:is([data-one-chrome="night"],[data-hudhud-entry-night="true"]) .locationConsentCard details{color:#b5c8c1!important}
+      html:is([data-one-chrome="night"],[data-hudhud-entry-night="true"]) .locationConsentOptional{background:#243b39;color:#b8e1cf}
+      html:is([data-one-chrome="night"],[data-hudhud-entry-night="true"]) .locationConsentActions button{background:#b9e9d3!important;color:#123328!important}
+      html:is([data-one-chrome="night"],[data-hudhud-entry-night="true"]) .locationConsentActions button+button{background:#19252d!important;color:#e1ece8!important;border-color:#43545d!important}
+      html:is([data-one-chrome="night"],[data-hudhud-entry-night="true"]) .locationConsentStatus{background:#142029!important;color:#e5f2eb!important;border-color:#33444b!important}
+      html:is([data-one-chrome="night"],[data-hudhud-entry-night="true"]) .locationConsentStatus button{color:#c4e8d9!important}
+      .locationConsentCard .locationConsentError{color:#a32a30!important}
+      html:is([data-one-chrome="night"],[data-hudhud-entry-night="true"]) .locationConsentCard .locationConsentError{color:#ffb7be!important}
+      @media(max-width:500px){.locationConsentBackdrop{top:calc(82px + env(safe-area-inset-top))!important;right:10px!important;left:auto!important;width:min(335px,calc(100vw - 20px))!important}}
     `}</style>
   </>;
 }

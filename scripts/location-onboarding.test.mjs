@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import { shouldPromptForLocation } from "../lib/location-onboarding.ts";
 
 test("only members without a saved decision see the automatic location prompt", () => {
@@ -60,4 +61,9 @@ test("an unsuccessful acceptance write is reported to the caller", async () => {
     savePlace: async () => {},
     recordAccepted: async () => { throw new Error("decision write failed"); }
   }), /decision write failed/);
+});
+
+test("official location invitation stays optional and adapts to night",()=>{
+ const s=readFileSync(new URL("../app/components/LocationOnboarding.tsx",import.meta.url),"utf8");
+ assert.ok(s.includes("locationConsentBrand"));assert.ok(s.includes("locationConsentOptional"));assert.ok(s.includes('data-one-chrome="night"'));assert.ok(s.includes("Precise coordinates are not saved to your profile."));assert.ok(s.includes("Not now"));assert.ok(s.includes("min-height:44px"));
 });

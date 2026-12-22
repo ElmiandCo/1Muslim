@@ -113,3 +113,14 @@ test("local colors precede search and leave the pending conversational choice in
  before("app/search/SearchMemberHome.tsx","hudHudLiveColorCue(spoken)","yieldVoiceForUser(spoken)");
  before("app/hudhud/page.tsx","presentColor(message)","const globalDirective=");
 });
+
+test("calm measured voice and scoped co-brand layering; canonical night artwork",()=>{
+ const living=read("app/search/hudhud-living.css"),ribbon=read("app/components/hudhud-voice-ribbon.css"),brand=read("app/brand-night-appearance.css");
+ assert.ok(living.includes("opacity:calc(.42 * var(--hh-amplitude,0))"));
+ assert.ok(living.includes(".hhPanes:has(>.hhArrival .hhArrivalCoBrand)>.hhFlight{z-index:9!important;pointer-events:none!important}"));
+ assert.ok(ribbon.includes("opacity:min(.34,calc(.75 * var(--hvr-energy,0)))"));
+ assert.ok(brand.includes('data-one-chrome="night"'));assert.ok(brand.includes("1shop-logo-night.svg"));assert.ok(brand.includes("1news-logo-night.svg"));
+ assert.ok(read("public/assets/1news-logo-night.svg").includes('fill="#080d14"'));
+ assert.ok(read("public/assets/1shop-logo-night.svg").includes("warmMask"));
+ assert.ok(read("app/layout.tsx").includes('import "./brand-night-appearance.css"'));
+});

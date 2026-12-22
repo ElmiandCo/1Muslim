@@ -13,17 +13,18 @@
  @media(orientation:landscape){.hhLivingQuery{grid-row:1;grid-column:3;font-size:clamp(17px,3vw,24px)}}
  .hhPanes>.shcRestoredCommandDock::after{
   content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;z-index:20;
-  box-shadow:inset 0 0 0 2px #6284ec,inset 0 5px 16px -4px #6296ff,inset 0 -5px 18px -4px #8860ec;
-  opacity:var(--hh-amplitude,0);
+  box-shadow:inset 0 1px 20px 1px #6296ff35,inset 0 -4px 24px 0 #8860ec30;
+  background:radial-gradient(ellipse at 50% 17%,#8198ed24,transparent 63%);
+  opacity:calc(.42 * var(--hh-amplitude,0));transition:opacity .32s ease-out;
  }
  .hhPanes .hhFlight .hnOrbVoiceRings{
   inset:0;margin:auto;width:min(86cqw,86cqh);height:min(86cqw,86cqh);
   opacity:0!important;transition:opacity .145s ease-out;
  }
- .hhPanes[data-voice-present=true] .hhFlight .hnOrbVoiceRings{opacity:1!important;transition-duration:.095s}
+ .hhPanes[data-voice-present=true] .hhFlight .hnOrbVoiceRings{opacity:.64!important;transition-duration:.28s}
  .hhPanes .hhFlight .hnOrbVoiceRings i{
-  opacity:.78!important;animation:none!important;transform:none!important;
-  border:3px solid #7c92ff!important;box-shadow:0 0 8px #6d7af38a!important;
+  opacity:.44!important;animation:none!important;transform:none!important;
+  border:1.5px solid #7c92ff!important;box-shadow:0 0 16px #6d7af344!important;
  }
  .hhPanes .hhFlight .hnOrbVoiceRings i:nth-child(2){opacity:.53!important;border-color:#9163fe!important}
  .hhPanes .hhFlight .hnOrbVoiceRings i:nth-child(3){opacity:.33!important}
@@ -39,6 +40,10 @@
  @keyframes hhReturnWhite{from{opacity:0}to{opacity:1}}
  @media(prefers-reduced-motion:reduce){
   .hhPanes[data-night=false]>.shcStableRoot[data-reset-fading=true]::after{animation:none}
-  .hhPanes>.shcRestoredCommandDock::after{box-shadow:inset 0 0 0 2px #6179df}
+  .hhPanes>.shcRestoredCommandDock::after{transition:none;box-shadow:inset 0 0 18px #6179df22}
  }
 }
+
+/* Only the temporary co-brand cue needs this ordering. Do not raise the orb globally. */
+.hhPanes:has(>.hhArrival .hhArrivalCoBrand)>.hhFlight{z-index:9!important;pointer-events:none!important}
+.hhPanes:has(>.hhArrival .hhArrivalCoBrand)>.hhOrbHandle{pointer-events:none!important}
