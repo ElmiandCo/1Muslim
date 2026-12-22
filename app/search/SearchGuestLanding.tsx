@@ -2,6 +2,7 @@
 import HudHudHomeTheme from "./HudHudHomeTheme";
 import {HomeDrawerHeaderEntry} from "./HomeAccountDrawer";
 import {useHomeRequestActivity} from "./useHomeRequestActivity";
+import {jumpToHomeConversationEntry} from "./home-conversation-jump";
 import "./home-account-drawer.css";
 import {tryHudHudInPlaceAnswer} from "../lib/hudhud-in-place-answer";
 import {interfaceAction} from "../lib/hudhud-interface";
@@ -56,6 +57,11 @@ export default function SearchGuestLanding({
  voiceNotice="",onSignIn,onJoin,onOpenResults,onOpenHudHud,onPhotoQuery
 }:Props){
  const activity=useHomeRequestActivity(null);
+ const guestHomeRoot=useRef<HTMLElement>(null);
+ const selectActivity=async(id:string)=>{
+  const anchor=activity.completedAnchor(id);if(!anchor)return false;
+  return jumpToHomeConversationEntry(guestHomeRoot.current,anchor,()=>{const current=activity.completedAnchor(id);return current?.conversationId===anchor.conversationId&&current?.messageId===anchor.messageId});
+ };
  const localCommands:FusionPort=useRef(null);
  const [publicTopic,setPublicTopic]=useState("");
  const submittedScene=useRef<ReturnType<typeof captureHomeReference>>(null);
@@ -121,12 +127,12 @@ export default function SearchGuestLanding({
   if(hudHudLiveColorCue(value)&&localCommands.current?.(value)){onValueChange("");return}
   if(value.trim()){onSubmit();onValueChange("");setComposerOpen(false)}
  };
- return <main className={"smhPage dsPage dsHomeMode smhEditorialFit smhGuestMemberParity "+(night?"smhCinematicNight smhNight":"smhCinematicDay")}
+ return <main ref={guestHomeRoot} className={"smhPage dsPage dsHomeMode smhEditorialFit smhGuestMemberParity "+(night?"smhCinematicNight smhNight":"smhCinematicDay")}
   aria-label="1Muslim Search Home — guest">
   <SearchCinematicRipples/>
   <header className="smhHeader">
    <div className="smhHeaderLeft">
-    <HomeDrawerHeaderEntry night={night} account={null} onSignIn={onSignIn} audio={{speaker:{enabled:voiceOn,onToggle:onToggleVoice},microphone:{enabled:micPower.armed,statusLabel:!micPower.armed?(micPower.available?"Off":"Unavailable"):micPower.active?"Listening":"Starting / reconnecting",disabled:!micPower.available&&!micPower.armed,onToggle:()=>micPowerToggle.current?.()}}} requestActivity={activity.requestActivity} requestSessionId={activity.requestSessionId}/>
+    <HomeDrawerHeaderEntry night={night} account={null} onSignIn={onSignIn} audio={{speaker:{enabled:voiceOn,onToggle:onToggleVoice},microphone:{enabled:micPower.armed,statusLabel:!micPower.armed?(micPower.available?"Off":"Unavailable"):micPower.active?"Listening":"Starting / reconnecting",disabled:!micPower.available&&!micPower.armed,onToggle:()=>micPowerToggle.current?.()}}} requestActivity={activity.requestActivity} requestSessionId={activity.requestSessionId} onSelectActivity={selectActivity}/>
     <Link className="smhLogo" href="/search" aria-label="One Muslim.Live home">
      <AnimatedMuslimBrand/><span className="smhLogoLive">.Live</span>
     </Link>

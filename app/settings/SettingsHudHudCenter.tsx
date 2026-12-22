@@ -3,6 +3,7 @@
 import Link from "next/link";
 import {useEffect,useState} from "react";
 import HudHudPersonalContextPanel from "./HudHudPersonalContextPanel";
+import {readAccountHistory,HUDHUD_HISTORY_NOTICE} from "../lib/hudhud-account-history";
 import {hudHudLanguage,setHudHudLanguage,HUDHUD_LANGUAGE_EVENT,type HudHudLanguage} from "../lib/hudhud-language-preference";
 
 type ChatLine={role:"assistant"|"user";content:string};
@@ -19,22 +20,18 @@ export default function SettingsHudHudCenter(){
  const [language,setLanguage]=useState<HudHudLanguage>("en");
  useEffect(()=>{const sync=()=>setLanguage(hudHudLanguage());sync();window.addEventListener(HUDHUD_LANGUAGE_EVENT,sync);window.addEventListener("storage",sync);return()=>{window.removeEventListener(HUDHUD_LANGUAGE_EVENT,sync);window.removeEventListener("storage",sync)}},[]);
  useEffect(()=>{
-  let active=true;
-  void fetch("/api/hudhud/memory",{cache:"no-store"}).then(async response=>{
-   const data=await response.json().catch(()=>({}));
-   if(!response.ok)throw Error(typeof data.error==="string"?data.error:"Could not load your memory settings");
-   return data;
-  }).then(data=>{
+  let active=true;const controller=new AbortController();
+  void readAccountHistory(controller.signal).then(data=>{
    if(!active)return;
    const sessions:Array<SavedSession>=Array.isArray(data.sessions)?data.sessions.filter((s:unknown):s is SavedSession=>{
     if(!s||typeof s!=="object")return false;
     const v=s as Partial<SavedSession>;
     return typeof v.id==="string"&&typeof v.title==="string"&&Array.isArray(v.lines);
-   }).slice(0,20):[];
+   }):[];
    setMemory({signedIn:data.signedIn===true,enabled:data.enabled===true,sessions});
   }).catch(caught=>{if(active)setError(caught instanceof Error?caught.message:"Memory is temporarily unavailable")})
    .finally(()=>{if(active)setLoading(false)});
-  return()=>{active=false};
+  return()=>{active=false;controller.abort()};
  },[]);
  const mutate=async(payload:Record<string,unknown>)=>{
   const response=await fetch("/api/hudhud/memory",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
@@ -47,7 +44,7 @@ export default function SettingsHudHudCenter(){
   setBusy(true);setError("");setStatus("");
   try{
    await mutate({action:"preference",enabled:value});
-   setMemory(old=>({...old,enabled:value}));
+   setMemory(old=>({...old,enabled:value}));window.dispatchEvent(new Event("1muslim:hudhud:history-preference"));
    setStatus(value?"Account conversation memory is now on. Only future conversations are saved when HudHud is used.":"Memory is paused. Previously saved chats remain private until deleted.");
   }catch(caught){setError(caught instanceof Error?caught.message:"Could not change memory")}
   finally{setBusy(false)}
@@ -67,7 +64,7 @@ export default function SettingsHudHudCenter(){
   setBusy(true);setError("");setStatus("");
   try{
    await mutate({action:"clear"});
-   setMemory(old=>({...old,enabled:false,sessions:[]}));
+   setMemory(old=>({...old,enabled:false,sessions:[]}));window.dispatchEvent(new Event("1muslim:hudhud:history-preference"));
    setStatus("Saved HudHud conversations deleted. Account memory is off.");
   }catch(caught){setError(caught instanceof Error?caught.message:"Could not clear memory")}
   finally{setBusy(false)}
@@ -106,7 +103,7 @@ export default function SettingsHudHudCenter(){
       <Link href={"/hudhud?session="+encodeURIComponent(session.id)} title={"Open "+session.title}><span>{session.title}</span><small>{session.lines.length} messages · Open in HudHud</small></Link>
       <button type="button" disabled={busy} onClick={()=>void deleteOne(session.id,session.title)} aria-label={"Delete "+session.title}>Delete</button>
      </div>)}
-     {!loading&&matches.length===0&&<div className="scAiEmpty">{memory.signedIn?(search?"No saved conversations match that search.":"No saved HudHud conversations yet. Enable memory to save future chats."):"Sign in to see your saved conversations."}</div>}
+     {!loading&&matches.length===0&&<div className="scAiEmpty">{memory.signedIn?(search?"No saved conversations match that search.":"No saved HudHud conversations yet."):"Sign in to see your saved conversations."}</div>}
     </div>
     <div className="scAiActions">
      <button type="button" onClick={exportMine} disabled={busy||!memory.signedIn||!memory.sessions.length}>Export my chats</button>
@@ -115,10 +112,10 @@ export default function SettingsHudHudCenter(){
    </section>
    <div style={{display:"grid",gap:16,alignContent:"start"}}>
     <section className="scAiSection" aria-label="HudHud account memory">
-     <span className="scAiEyebrow">02 · ACCOUNT MEMORY</span><div className="scAiControls"><div><h3>Remember conversations</h3><p>Off by default. Private to your signed-in account.</p></div>
+     <span className="scAiEyebrow">02 · ACCOUNT MEMORY</span><div className="scAiControls"><div><h3>Remember conversations</h3><p>Private to your signed-in account. Change your choice at any time.</p></div>
       <button type="button" className="scAiSwitch" aria-label="Save HudHud conversations to my account" aria-pressed={memory.enabled} disabled={busy||loading||!memory.signedIn} onClick={()=>void updateMemory(!memory.enabled)}>{memory.enabled?"ON":"OFF"}</button>
      </div>
-     <div className="scAiNotice">History stores chat text and selected cards, not your raw microphone recordings. Turning memory off stops future saves; it does not erase earlier saved conversations.</div>
+     <div className="scAiNotice">{HUDHUD_HISTORY_NOTICE} Turning history off does not erase earlier saved conversations.</div>
     </section>
     <HudHudPersonalContextPanel/>
 

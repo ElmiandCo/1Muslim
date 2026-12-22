@@ -6,6 +6,7 @@ import "./hudhud-voice-cascade.css";
 import "./hudhud-immersive.css";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import HudHudFocusStage,{type HudHudLine,type HudHudStoryboardPlayback} from "./HudHudFocusStage";
+import {readAccountHistory,HUDHUD_HISTORY_NOTICE} from "../lib/hudhud-account-history";
 import HudHudImageStudio,{HudHudCreatedImageCard,type HudHudCreatedImage} from "../components/HudHudImageStudio";
 import HudHudHeardReview,{useHudHudHeardReview} from "../components/HudHudHeardReview";
 import {hudHudExplicitImageRequest} from "../lib/hudhud-image-creation";
@@ -299,14 +300,14 @@ function HudHudPageInner(){
  },[sessions,activeId,tabHistoryReady]);
 
  const memorySave=useCallback(async(session:Session)=>{
-  const response=await fetch("/api/hudhud/memory",{method:"POST",headers:{"Content-Type":"application/json"},
+  const owner=tabOwnerRef.current;if(!owner||owner==="guest")return;
+  const response=await fetch("/api/hudhud/memory",{method:"POST",headers:{"Content-Type":"application/json","x-hudhud-owner":owner},
    body:JSON.stringify({action:"save",id:session.id,title:session.title,lines:session.lines.slice(-40)})});
   if(!response.ok)throw Error("Could not save this conversation");
  },[]);
  useEffect(()=>{
   const controller=new AbortController();
-  void fetch("/api/hudhud/memory",{cache:"no-store",signal:controller.signal})
-   .then(async response=>{if(!response.ok)throw Error("Memory unavailable");return response.json()})
+  void readAccountHistory(controller.signal)
    .then(data=>{
      if(controller.signal.aborted)return;
      setMemorySignedIn(data.signedIn===true);
@@ -317,7 +318,7 @@ function HudHudPageInner(){
          if(!row||typeof row!=="object")return false;
          const r=row as Partial<Session>;
          return typeof r.id==="string"&&typeof r.title==="string"&&Array.isArray(r.lines);
-       }).slice(0,20);
+       });
        const selected=saved.find(item=>item.id===selectedSession);
        if(saved.length&&(data.enabled===true||selected)){
          setSessions(old=>old.length===1&&old[0].lines.length===0?saved:old);
@@ -333,10 +334,8 @@ function HudHudPageInner(){
   try{
    const response=await fetch("/api/hudhud/memory",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"preference",enabled})});
    if(!response.ok)throw Error("Could not change memory preference");
-   setMemoryEnabled(enabled);
+   setMemoryEnabled(enabled);window.dispatchEvent(new Event("1muslim:hudhud:history-preference"));
    if(enabled){
-     const active=sessions.find(x=>x.id===activeId);
-     if(active&&active.lines.length)await memorySave(active);
      setMemoryNotice("Your account will remember conversations.");
    }else setMemoryNotice("Memory paused. Saved chats remain until cleared.");
   }catch{setMemoryNotice("Could not update memory. Please try again.")}
@@ -348,7 +347,7 @@ function HudHudPageInner(){
   try{
    const response=await fetch("/api/hudhud/memory",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"clear"})});
    if(!response.ok)throw Error("Could not delete saved history");
-   setMemoryEnabled(false);
+   setMemoryEnabled(false);window.dispatchEvent(new Event("1muslim:hudhud:history-preference"));
    clearHudHudTabHistory(window.sessionStorage);
    const id="chat-"+Date.now();setSessions([{id,title:"New chat",lines:[]}]);setActiveId(id);
    setMemoryNotice("Saved conversations deleted. Memory is off.");
@@ -591,7 +590,7 @@ function HudHudPageInner(){
   if(busy)return;
   stopVoice(true);clearThinkingAck();cancelStoryboard();
   const id="chat-"+Date.now();
-  setSessions(old=>[{id,title:"New chat",lines:[]},...old].slice(0,20));
+  setSessions(old=>[{id,title:"New chat",lines:[]},...old]);
   setActiveId(id);setDraft("");setError("");setMenuOpen(false);setActionsOpen(false);
   input.current?.focus();
  };
@@ -1115,7 +1114,7 @@ function HudHudPageInner(){
     <h2>HudHud settings</h2>
 
     <div className="hudMicSettings"><span>Microphone access<small>{micAccess==="granted"?(autoListening&&!micPaused?"Allowed · auto-listening is on":"Allowed · tap microphone to speak"):micAccess==="checking"?"Checking browser permission…":"Not enabled · you can still type"}</small></span><button type="button" onClick={()=>void requestMicrophonePermission()}>Enable mic</button></div>
-    {memorySignedIn?<><label><span>Remember conversations<small>Private to your account. Off by default.</small></span><input type="checkbox" checked={memoryEnabled} disabled={memoryPending} onChange={e=>void updateMemory(e.target.checked)}/></label>
+    {memorySignedIn?<><label><span>Remember conversations<small>{HUDHUD_HISTORY_NOTICE}</small></span><input type="checkbox" checked={memoryEnabled} disabled={memoryPending} onChange={e=>void updateMemory(e.target.checked)}/></label>
       <button type="button" disabled={memoryPending} onClick={()=>void clearMemory()}>Clear saved conversations</button></>
       :<p>Sign in to enable private conversation memory. Guest chats are temporary.</p>}
     <Link href="/settings#hudhud-ai" className="hudSettingsControlLink">Open HudHud AI Control Center ↗</Link>
@@ -1131,7 +1130,7 @@ function HudHudPageInner(){
      <nav aria-label="1Muslim destinations">{destinations.map(item=><Link href={item.href} key={item.href}><span aria-hidden="true">{item.symbol}</span>{item.label}</Link>)}</nav>
      <h2>{memoryEnabled?"Your conversations":"This visit"}</h2>
      <div className="hudSessionList">{sessions.map(s=><button type="button" key={s.id} className={s.id===activeId?"isActive":""} onClick={()=>{setActiveId(s.id);setMenuOpen(false)}}><span>{s.title}</span></button>)}</div>
-     <p>{memoryEnabled?"Saved privately to your account. Clear them in settings.":"Chats here are temporary unless you enable account memory in settings."}</p>
+     <p>{memoryEnabled?"Saved privately to your account. Clear them in settings.":"New chats are temporary while saving is paused."}</p>
     </aside>
    </div>}
  </main>;

@@ -13,13 +13,14 @@ import {hudHudExplanationPrompt} from "../lib/hudhud-explanation-voice-policy";
 import {isHudHudFreeLimitError,HUDHUD_UNLOCKED_MESSAGE} from "../lib/hudhud-limit-upgrade.mjs";
 import {publishHudHudUsage} from "../lib/hudhud-usage-rewards.mjs";
 import type {HomeRequestLease} from "../search/home-request-controller.mjs";
+import type {HomeConversationAnchor} from "../lib/hudhud-conversation-metadata.mjs";
 
 export type ProfileSearchRequest={token:number;query:string;mode:"search"|"hudhud"|"chat"|"profile-avatar";voiceContext?:string;turn?:HomeTurn};
 type HudHudPayload=HudHudAnswerMoment&{maintenance?:boolean;imageQuota?:unknown;reply?:string;presentation?:HudHudLine["presentation"];verses?:HudHudLine["verses"];images?:HudHudLine["images"];matches?:HudHudLine["matches"];error?:string;code?:string;remaining?:number|null;limitReached?:boolean;unlocked?:boolean};
 type HudHudAccessState={freeLimitReached:boolean};
 
 /** The profile Home and full HudHud screen render the SAME response stage. */
-export default function ProfileImmersiveStage({request,prepareVoice,onRequestBegin,onReply,onError,onSettled,persist=true,showEmpty=true,speaking=false,spokenChars=0,storyboard=null,onStoryboardInterrupt,onStoryboardReplay}:{request:ProfileSearchRequest|null;prepareVoice?:Ref<(next:ProfileSearchRequest|null)=>void>;onRequestBegin?:(eligible:boolean)=>HomeRequestLease|null;onReply?:(answer:string,line:HudHudLine,index:number,access?:HudHudAccessState)=>void;onError?:(error:string,question:string,access?:HudHudAccessState)=>void;onSettled?:()=>void;persist?:boolean;showEmpty?:boolean;speaking?:boolean;spokenChars?:number;storyboard?:HudHudStoryboardPlayback|null;onStoryboardInterrupt?:()=>void;onStoryboardReplay?:()=>void}){
+export default function ProfileImmersiveStage({request,prepareVoice,onRequestBegin,onReply,onError,onSettled,persist=true,showEmpty=true,speaking=false,spokenChars=0,storyboard=null,onStoryboardInterrupt,onStoryboardReplay}:{request:ProfileSearchRequest|null;prepareVoice?:Ref<(next:ProfileSearchRequest|null)=>void>;onRequestBegin?:(eligible:boolean,anchor?:HomeConversationAnchor|null)=>HomeRequestLease|null;onReply?:(answer:string,line:HudHudLine,index:number,access?:HudHudAccessState)=>void;onError?:(error:string,question:string,access?:HudHudAccessState)=>void;onSettled?:()=>void;persist?:boolean;showEmpty?:boolean;speaking?:boolean;spokenChars?:number;storyboard?:HudHudStoryboardPlayback|null;onStoryboardInterrupt?:()=>void;onStoryboardReplay?:()=>void}){
  const onRequestBeginRef=useRef(onRequestBegin);onRequestBeginRef.current=onRequestBegin;
  const onReplyRef=useRef(onReply);onReplyRef.current=onReply;
  const onErrorRef=useRef(onError);onErrorRef.current=onError;
@@ -44,7 +45,7 @@ export default function ProfileImmersiveStage({request,prepareVoice,onRequestBeg
  // voice request and its effect share one lease, never two rows.
  const beginActivity=(request:ProfileSearchRequest,controller:AbortController)=>{
   if(request.mode!=="search"&&request.mode!=="hudhud")return null;
-  const lease=onRequestBeginRef.current?.(true)??null;
+  const lease=onRequestBeginRef.current?.(true,request.turn?.recentAnchor)??null;
   if(lease)controller.signal.addEventListener("abort",()=>lease.finish("cancelled"),{once:true});
   return lease;
  };

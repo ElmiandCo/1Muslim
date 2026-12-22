@@ -8,7 +8,7 @@ test("Home avatar, Settings and voice share the local profile path",()=>{
  assert.match(home,/aria-label="Settings"[\s\S]{0,180}if\(member\)runQuestion\("show my profile","hudhud"\)/);
  assert.match(home,/hudHudProfileSlideIntent\(text\)[\s\S]{0,200}setProfileSlideOpen\(true\)/);
  assert.match(home,/onClose=\{\(\)=>\{setProfileSlideOpen\(false\);clearHomeProfileMarker\(\)\}\}/);
- assert.match(home,/onFocus=\{\(\)=>\{setProfileSlideOpen\(false\);setFocused\(true\)/);
+ assert.match(home,/onFocus=\{event=>\{setProfileSlideOpen\(false\);setFocused\(true\);clearHomeProfileMarker\(\);if\(historyDraftMode\)/);
  assert.match(home,/1muslim:profile-saved/);
 });
 test("Profile overview and posts are stacked above the normal Home search with real data",()=>{
