@@ -174,7 +174,7 @@ export function createHomeConversation(){
   // Subsequent new turns use larger IDs than restored rows.
   sequence+=review.length;
   context=homeContext(safe);
-  const assistant=safe.findLast(line=>line.role==="assistant");
+  const assistant=[...safe].reverse().find(line=>line.role==="assistant");
   if(assistant)last={prompt:homePrompt(assistant.content,subject),at:now,subject,chat:true,photoAnchor:null};
  }
  function reset(){
