@@ -1,7 +1,8 @@
 export const HUDHUD_HISTORY_NOTICE_VERSION="2026-12-22";
 export const HUDHUD_HISTORY_NOTICE="HudHud saves your submitted voice and typed conversations, searches and supported presentation cards privately to your account so you can revisit them. You can keep history off, pause saving or delete saved chats in Settings. Raw microphone audio and unsubmitted speech are not saved in chat history.";
 export const HUDHUD_HISTORY_CHANGED="1muslim:hudhud:history-changed";
-export type AccountChatLine={role:"user"|"assistant";content:string};
+import type {HudHudLine} from "../hudhud/HudHudFocusStage";
+export type AccountChatLine=HudHudLine;
 export type AccountChat={id:string;title:string;lines:AccountChatLine[]};
 export function decodeAccountChat(value:unknown):AccountChat|null{
  if(!value||typeof value!=="object")return null;
