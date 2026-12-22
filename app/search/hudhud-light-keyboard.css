@@ -290,3 +290,27 @@
  }
 }
 @media(prefers-reduced-motion:reduce){.hhIdleTypography[data-erasing=true]{display:none}.hhPanes .hhLightChatBar[data-compact=true]{transition:none!important}}
+
+.hhVisualizerPreview{position:absolute;inset:0 32px;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;border:0;background:transparent;color:inherit;cursor:pointer;padding:0;touch-action:pan-y;animation:hhVisualizerFromRight 300ms cubic-bezier(.2,.8,.3,1) both}
+.hhVisualizerPreview[data-direction="-1"]{animation-name:hhVisualizerFromLeft}
+.hhVisualizerPreview svg{display:block;width:100%;min-height:0;height:76%;max-height:76px;overflow:visible;animation:hhVisualizerShowcase 2s ease-in-out infinite alternate}
+.hhVisualizerPreview span{font:550 11px/1.1 system-ui;opacity:.85}
+@keyframes hhVisualizerFromRight{from{opacity:0;transform:translateX(28px) scale(.94)}to{opacity:1;transform:none}}
+@keyframes hhVisualizerFromLeft{from{opacity:0;transform:translateX(-28px) scale(.94)}to{opacity:1;transform:none}}
+@keyframes hhVisualizerShowcase{from{transform:perspective(320px) rotateX(-9deg)}to{transform:perspective(320px) rotateX(9deg)}}
+.hhVisualizerSaved{position:absolute;inset:0;z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#fff;color:#111;text-align:center;pointer-events:none;border-radius:inherit;animation:hhVisualizerSavedPlane 1100ms ease both}
+.hhVisualizerSaved strong{font:650 clamp(24px,6vw,44px)/1.12 system-ui;letter-spacing:-.035em;animation:hhVisualizerSavedCopy .3s ease-out both}
+.hhVisualizerSaved span{font-size:clamp(28px,8vw,52px);animation:hhVisualizerSavedCopy .28s .18s ease-out both}
+@keyframes hhVisualizerSavedPlane{0%,100%{opacity:0}15%,72%{opacity:1}}
+@keyframes hhVisualizerSavedCopy{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.hhConversationRibbon .hhConversationText{touch-action:pan-y}
+.hhPanes .hhLightKeyboard[data-compact=true] .hhKeyPop{display:none}
+@supports(container-type:size){
+ @layer homePanes{
+  .hhPanes>.shcRestoredCommandDock .shcSpeechWindow:has(>.hhLightKeyboard[data-compact=true][data-visible=true])>.hhLightChatBar[data-compact=true]{min-height:32px!important}
+  .hhPanes>.shcRestoredCommandDock .shcSpeechWindow:has(>.hhLightKeyboard[data-compact=true][data-visible=true])>.hhLightChatBar[data-compact=true]:is(:focus-within,[data-drafting=true]){min-height:42px!important}
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ .hhVisualizerPreview,.hhVisualizerPreview svg,.hhVisualizerSaved,.hhVisualizerSaved strong,.hhVisualizerSaved span{animation:none!important}
+}
