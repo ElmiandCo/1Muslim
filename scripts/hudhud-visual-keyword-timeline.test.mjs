@@ -87,3 +87,6 @@ test("presidential process visuals are grounded in the final civic topic, not in
  assert.equal(hudHudCivicVisualTopics(question,answer)[0],"United States presidential election");
  assert.deepEqual(hudHudVisualKeywordCues(question,answer).map(c=>c.query),["United States Constitution","presidential campaign rally","election ballot box","Electoral College vote count","presidential inauguration"]);
 });
+
+// Keep the mounted narration backdrop hold/cleanup regression in prebuild.
+import "./hudhud-narration-backdrop-controls.test.mjs";

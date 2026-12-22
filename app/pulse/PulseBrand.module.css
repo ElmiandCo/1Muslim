@@ -1,0 +1,7 @@
+.brand{display:inline-flex;align-items:center;gap:.23em;flex:none;line-height:1;white-space:nowrap;color:inherit!important;font-size:clamp(26px,6vw,36px)}
+.compact{font-size:22px}
+.brand .signal{display:grid;place-items:center;flex:none;width:1.12em;height:1.12em;border-radius:.32em;background:linear-gradient(145deg,#4c359f,#7557d2 54%,#267d77);color:#fff!important;box-shadow:0 2px 8px #6950c32e,inset 0 1px 0 #ffffff50}
+.brand .signal svg{display:block;width:86%;height:86%;flex:none}
+.brand .wordmark{font:850 1em/1 system-ui,sans-serif;letter-spacing:-.08em;color:inherit!important}
+.brand .accent{color:#8060db!important}.brand .dot{color:#9d792b!important}
+@media(forced-colors:active){.brand .signal{background:Canvas!important;border:1px solid CanvasText;color:CanvasText!important;box-shadow:none}.brand .wordmark,.brand .accent,.brand .dot{color:CanvasText!important}}

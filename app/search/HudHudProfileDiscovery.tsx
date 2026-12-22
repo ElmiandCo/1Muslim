@@ -8,6 +8,7 @@ import {homeProfileDestination,rememberHomeProfile} from "../lib/home-profile-na
 import {PULSE_TOPICS,cleanPulseTags,pulseGradient,pulseTitle,pulseTags,homePulseDiscovery,pulsePublicImage,type PulseTopic} from "../lib/pulse";
 import PulseTopicArtwork from "../pulse/PulseTopicArtwork";
 import PulseIcon from "../pulse/PulseIcon";
+import PulseBrand from "../pulse/PulseBrand";
 import styles from "./ProfilePulseDiscovery.module.css";
 
 type Story={id:string;title:string;date:string};
@@ -41,12 +42,6 @@ function publicPulseRows(rows:unknown,owner:string):TopicPost[]{
 }
 const topicLabel=(topic:PulseTopic)=>PULSE_TOPICS.find(row=>row[1]===topic)?.[0]||"Daily life";
 
-function ProfilePulseBrand(){
- return <span className={styles.brand}>
-  <span className={styles.signalMark} aria-hidden="true"><svg viewBox="0 0 36 36" fill="none"><path d="M4 18h7l4-9 6 18 4-9h7" stroke="currentColor" strokeWidth="2.7" strokeLinecap="round" strokeLinejoin="round"/></svg></span>
-  <span className={styles.wordmark}>Pu<span className={styles.wordmarkL}>L</span>sE<span className={styles.brandDot}>.</span></span>
- </span>
-}
 function ProfilePulseCard({post,lead,remember}:{post:TopicPost;lead:boolean;remember:()=>void}){
  const [broken,setBroken]=useState<string|null>(null);
  return <Link className={styles.postCard} data-lead={lead?"true":"false"} href={"/pulse?post="+encodeURIComponent(post.id)} onClick={remember} prefetch={false}>
@@ -113,7 +108,7 @@ export default function HudHudProfileDiscovery({memberId}:{memberId:string}){
   </section>
   <section className={"hhProfileDiscoverCard "+styles.panel} data-discovery="pulse" aria-label="Discover community PuLsE topics">
    <header className={styles.header}>
-    <div className={styles.headerIdentity}><Link href="/pulse" aria-label="Open PuLsE" onClick={remember} prefetch={false}><ProfilePulseBrand/></Link><span className={styles.tagline}>Live ideas, faith and conversation.</span></div>
+    <div className={styles.headerIdentity}><Link href="/pulse" aria-label="Open 1PuLsE" onClick={remember} prefetch={false}><PulseBrand/></Link><span className={styles.tagline}>Live ideas, faith and conversation.</span></div>
     <Link className={styles.exploreLink} href="/pulse?latest=1" onClick={remember} prefetch={false}>Explore <PulseIcon name="arrow-up-right"/></Link>
    </header>
    <nav className={styles.topics} aria-label="Explore public PuLsE topics">

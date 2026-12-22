@@ -99,7 +99,7 @@ test("Marked Home profile PuLsE section retains auth and navigation, uses actual
  const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
  const view=read("app/search/HudHudProfileDiscovery.tsx"),css=read("app/search/ProfilePulseDiscovery.module.css");
  assert.ok(view.includes('data-discovery="pulse"'));
- assert.ok(view.includes("<ProfilePulseBrand/>"));
+ assert.ok(view.includes("<PulseBrand/>"));
  assert.ok(view.includes('href={"/pulse?topic="+id}'));
  assert.ok(view.includes('href={"/pulse?post="+encodeURIComponent(post.id)}'));
  assert.ok(view.includes('href="/pulse?compose=1"'));
@@ -111,4 +111,20 @@ test("Marked Home profile PuLsE section retains auth and navigation, uses actual
  assert.ok(view.includes('controller.abort();subscription.unsubscribe()'));
  assert.ok(css.includes('.panel .creatorCopy>strong')&&css.includes('color:#fff!important'));
  assert.ok(css.includes('data-lead=true')&&css.includes('prefers-reduced-motion:reduce')&&css.includes('forced-colors:active'));
+});
+
+import {homePulseCategoryId,PULSE_TOPICS as CANONICAL_HOME_TOPICS} from "../app/lib/pulse.ts";
+test("Canonical Home topics: 22 unique IDs, equivalent labels, no raw search terms",()=>{
+ const ids=["all",...CANONICAL_HOME_TOPICS.map(t=>t[1])];assert.equal(ids.length,22);assert.equal(new Set(ids).size,22);
+ for(const [label,id] of CANONICAL_HOME_TOPICS){assert.equal(homePulseCategoryId(label),id);assert.equal(homePulseCategoryId(id),id)}
+ assert.equal(homePulseCategoryId("  Quran "), "quran");assert.equal(homePulseCategoryId("Qur'an"),"quran");assert.equal(homePulseCategoryId("ALL"),"all");assert.equal(homePulseCategoryId("my private Quran notes"),null);assert.equal(homePulseCategoryId("red chilies"),null);
+});
+test("Shared Home Topics exports no nested rail and all surfaces reuse one original 1PuLsE waveform",()=>{
+ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const home=read("app/search/HomePulseTopics.tsx"),profile=read("app/search/HudHudProfileDiscovery.tsx"),experience=read("app/pulse/PulseExperience.tsx"),brand=read("app/pulse/PulseBrand.tsx");
+ const cards=home.slice(home.indexOf("export function HomePulseTopicCards"),home.indexOf("export function HomePulseBrandLink"));
+ assert.ok(cards.includes("PULSE_TOPICS.map"));assert.ok(cards.includes('data-pulse-topic="all"'));assert.doesNotMatch(cards,/<nav|fetch\(|<h2/);
+ assert.ok(home.includes("export function HomePulseTrending"));assert.ok(home.includes("pulsePublicImage(post)"));
+ const mark="M4 18h7l4-9 6 18 4-9h7";assert.ok(brand.includes(mark));assert.ok(brand.includes('aria-label="1PuLsE"'));
+ for(const source of [home,profile,experience]){assert.ok(source.includes("<PulseBrand"));assert.ok(!source.includes(mark))}
 });

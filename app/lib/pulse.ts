@@ -160,3 +160,8 @@ export function pulsePublicImage(row:Record<string,unknown>):string|null{
  }
  return null;
 }
+
+/** Exact public category-label equivalence; never interpolate a raw query into a feed URL. */
+export function homePulseCategoryId(label:string):PulseTopic|"all"|null{
+ const clean=label.trim();return clean.toLowerCase()==="all"?"all":pulseTopicFromSearch(clean);
+}

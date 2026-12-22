@@ -11,6 +11,7 @@ import PulseTopicArtwork from "./PulseTopicArtwork";
 import PulseViewCounter from "./PulseViewCounter";
 import PulseDictation from "./PulseDictation";
 import PulseIcon from "./PulseIcon";
+import PulseBrand from "./PulseBrand";
 import styles from "./pulse.module.css";
 
 type View="discover"|"feed"|"search"|"detail"|"compose";
@@ -178,7 +179,7 @@ export default function PulseExperience({embedded=false,onClose}:{embedded?:bool
  function peopleResults(items:Person[],label:string){return items.length>0&&<section className={styles.peopleList}><h3>{label}</h3>{items.map(p=><div className={styles.personResult} key={p.id}><Link href={pulseAuthorProfileHref(p.id)}><strong>{p.name}</strong>{p.handle&&<small> @{p.handle}</small>}</Link><button onClick={()=>showPerson(p)}>Posts</button>{viewer!==p.id&&<button onClick={()=>void message(p.id)}>Message</button>}</div>)}</section>}
  const topics=PULSE_TOPICS.filter(t=>!submitted||t[0].toLowerCase().includes(submitted.toLowerCase())||t[1].includes(submitted.toLowerCase()));
  return <main className={styles.shell} data-pulse-page={embedded?undefined:"true"} data-night={night?"true":"false"} onTouchStart={swipeStart} onTouchEnd={swipeEnd}>
- <div className={styles.topBar}><header className={styles.header}><button className={styles.back} aria-label={embedded?"Close Pulse composer":"Go back"} onClick={back}><PulseIcon name={embedded?"close":"chevron-left"}/></button>{embedded?<strong className={styles.logo}>PuLsE<span>.</span></strong>:<Link className={styles.logo} href="/pulse">PuLsE<span>.</span></Link>}{!embedded&&<button className={styles.create} onClick={()=>go("compose")} aria-label="Create a Pulse post"><PulseIcon name="plus"/> <span>Create</span></button>}</header>
+ <div className={styles.topBar}><header className={styles.header}><button className={styles.back} aria-label={embedded?"Close Pulse composer":"Go back"} onClick={back}><PulseIcon name={embedded?"close":"chevron-left"}/></button>{embedded?<strong className={styles.logo}><PulseBrand compact/></strong>:<Link className={styles.logo} href="/pulse" aria-label="Open 1PuLsE"><PulseBrand compact/></Link>}{!embedded&&<button className={styles.create} onClick={()=>go("compose")} aria-label="Create a Pulse post"><PulseIcon name="plus"/> <span>Create</span></button>}</header>
  {!embedded&&view!=="compose"&&view!=="detail"&&<form className={styles.search} onSubmit={search}><PulseIcon name="search"/><input type="search" aria-label="Search Pulse" placeholder="Search topics, posts, people" value={query} onChange={e=>setQuery(e.target.value)}/><button>Search</button></form>}
  {!embedded&&view!=="compose"&&view!=="detail"&&categoryRail()}</div>
  {!embedded&&view!=="compose"&&view!=="detail"&&<section id="pulse-all-topics" hidden={!allTopicsOpen} className={styles.allTopics}><div className={styles.grid}>{orderedTopics.map(t=><button type="button" className={styles.tile} key={t[1]} onClick={()=>openTopic(t[1])} style={{background:pulseGradient(t[1])}}><PulseTopicArtwork topic={t[1]}/><span className={styles.tileLabel}>{t[0]}</span><span className={styles.arrow} aria-hidden="true"><PulseIcon name="arrow-up-right"/></span></button>)}</div></section>}
