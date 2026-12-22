@@ -49,13 +49,19 @@ export function createWritingSpeechRouter(dispatch:(detail:WritingSpeechDetail)=
  if(typeof window!=="undefined")window.dispatchEvent(new CustomEvent(WRITING_SPEECH_EVENT,{cancelable:true,detail}));
 }){
  let lease:symbol|undefined;
- return (text:string,final:boolean)=>{
+ // A closed/ordinary inline editor is not permission to append or submit
+ // speech. Reserve a discard-only lease when it owns the active canvas.
+ const discardLease=Symbol();
+ const route=(text:string,final:boolean,blockOrdinary=false)=>{
   const detail:WritingSpeechDetail={text,final,lease};
   dispatch(detail);
-  const handled=Boolean(lease||detail.claimed);
-  lease=final?undefined:lease??detail.claimed;
+  const handled=Boolean(lease||detail.claimed||blockOrdinary);
+  lease=final?undefined:lease??detail.claimed??(blockOrdinary?discardLease:undefined);
   return handled;
  };
+ // Reserve at actual native speech start, before a delayed first result.
+ // This sends no text. Retain the original owner through the final result.
+ return Object.assign(route,{begin:(blockOrdinary=false)=>route("",false,blockOrdinary),hasLease:()=>lease!==undefined});
 }
 
 /** Return only a newly committed single glyph; replacements, deletions and bulk input stay static. */

@@ -1385,6 +1385,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     if(recognition.current!==rec||greetingGuard.current.active)return;
     endpoint.start();
     if(dictationSilence.current){clearTimeout(dictationSilence.current);dictationSilence.current=null}
+    if(!visualSpeech.current&&routeWritingSpeech.begin(composerOpenRef.current)){
+     spoken="";pendingRecognizedDraft="";unfinishedVoice.current=carried=rawCarry="";rawTranscript.current="";
+     speechTranscribing.current=false;setLiveTranscript("");
+    }
     if(recognition.current===rec&&!greetingGuard.current.active)window.dispatchEvent(new Event("1muslim:hudhud:user-sound-start"));
    };
    rec.onspeechend=()=>{
@@ -1559,7 +1563,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     endpoint.update();
     // The same consented recognizer has one consumer. No interim drill text
     // can enter the ordinary search input, conversation history or AI request.
-    if(visualSpeech.current){
+    if(visualSpeech.current&&!routeWritingSpeech.hasLease()){
      if(!nativeStarted){nativeStarted=true;clearLaunchTimeout();setListening(true);setMicPermission("granted")}
      for(let i=reviewedSegment;i<event.results.length;i++){
       const segment=event.results[i];
@@ -1592,20 +1596,13 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      return;
     }
     if(speechActive.current&&hudHudSoundsLikeOwnVoice(heard,lastSpokenText.current||""))return;
-    // Dictation on the lower writing card remains editable until Send.
-    if(routeWritingSpeech(heard,allFinal)){
+    // Only the explicitly opted-in editor may change its private draft.
+    // Unclaimed speech while the inline canvas is open is discarded, not
+    // appended or submitted. An in-flight turn remains scoped through close.
+    if(routeWritingSpeech(heard,allFinal,composerOpenRef.current)){
      if(dictationSilence.current){clearTimeout(dictationSilence.current);dictationSilence.current=null}
-     spoken="";unfinishedVoice.current=carried=rawCarry="";rawTranscript.current="";if(allFinal)consumed=total;
+     spoken="";pendingRecognizedDraft="";unfinishedVoice.current=carried=rawCarry="";rawTranscript.current="";if(allFinal)consumed=total;
      speechTranscribing.current=false;setLiveTranscript("");return;
-    }
-    if(composerOpenRef.current){
-     landingVoiceInterrupted.current=true;
-     if(allFinal){
-      consumed=total;
-      setManualDraft(old=>[old.trim(),heard].filter(Boolean).join(" ").slice(0,900));
-      setLiveTranscript("");
-     }else setLiveTranscript(heard);
-     return;
     }
     if(consumed||!unfinishedVoice.current){carried="";rawCarry=""}
     rawTranscript.current=hudHudVoiceMergeRestart(rawCarry,heard);
@@ -1849,6 +1846,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   acceptShortReply:Boolean(pendingAssistantOffer.current),
   isConversation:conversationTurn,
   onDraftCaptured:()=>{speechTranscribing.current=false;setLiveTranscript("")},
+  isWritingCanvasOpen:()=>composerOpenRef.current,
   onInterim:words=>{
    if(hudHudLiveColorCue(words))return;
    inPlace.cancel();
@@ -1861,9 +1859,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    speechTranscribing.current=false;setLiveTranscript("");setSearch("");return true;
   },
   onUtterance:words=>{
+   // A canvas may have opened after a normal utterance was scheduled.
+   // Do not silently append or submit that earlier speech.
    if(composerOpenRef.current){
-    setManualDraft(old=>[old.trim(),words.trim()].filter(Boolean).join(" ").slice(0,900));
-    setLiveTranscript("");return;
+    rawTranscript.current="";speechTranscribing.current=false;setLiveTranscript("");return;
    }
    if(hudHudOrbMovementIntent(words)&&answerCurrent(words)){speechTranscribing.current=false;return}
     if((nasaCommand(words)||interfaceAction(words)||paneRequest(words)||paneCommand(words)||hudHudLiveColorCue(words))&&fusionPort.current?.(words)){speechTranscribing.current=false;setLiveTranscript("");setSearch("");return}
@@ -2124,10 +2123,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
        const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));player.prime();
        playHomeImageStory(homeImageReply.current.line,homeImageReply.current.index,sceneIndex);
      }}
-      inlineComposer={{active:composerOpen,draft:manualDraft,speechText:liveTranscript,listening,
+      inlineComposer={{active:composerOpen,draft:manualDraft,speechText:liveTranscript,listening:listening||bargeInActive,
      disabled:thinking,onChange:next=>{setManualDraft(next);setSearch(next)},
      onSend:()=>{const message=manualDraft.trim();if(message){setComposerOpen(false);triggerSubmitPulse();runQuestion(message,"search")}},
-     onClose:()=>setComposerOpen(false),onMicrophone:toggleMic}} introText="Hello! As-salamu alaykum. I'm HudHud. Welcome back. What can I help you explore today?"/>}
+     onClose:()=>setComposerOpen(false),onMicrophone:ensureMicListening}} introText="Hello! As-salamu alaykum. I'm HudHud. Welcome back. What can I help you explore today?"/>}
    {/* The overlapping two-card presenter is the default answer experience.
        Keep the authoritative complete answer, evidence and media mounted for
        voice synchronization and screen readers; expose it on request instead
@@ -2148,9 +2147,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      onOpenResults(request.query);
     }}>All search results ↗</Link>}
    {composerOpen&&createdImage&&<div className="smhCompanionComposer">
-    <HudHudCardComposer active={composerOpen} draft={manualDraft} speechText={liveTranscript} listening={listening} disabled={thinking}
+    <HudHudCardComposer active={composerOpen} draft={manualDraft} speechText={liveTranscript} listening={listening||bargeInActive} disabled={thinking}
      onChange={next=>{setManualDraft(next);setSearch(next)}} onSend={()=>{const message=manualDraft.trim();if(message&&!thinking){setComposerOpen(false);triggerSubmitPulse();runQuestion(message,"search")}}}
-     onClose={()=>setComposerOpen(false)} onMicrophone={toggleMic}/>
+     onClose={()=>setComposerOpen(false)} onMicrophone={ensureMicListening}/>
    </div>}
   </div>
   {request?.mode!=="chat"&&request?.query&&homeWebResults?.results?.length? <SearchHomeTopResults query={request.query} data={homeWebResults}

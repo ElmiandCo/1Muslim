@@ -120,9 +120,15 @@ export function useHudHudGuestVoiceCaption({fastLocalAllowed=false,isConversatio
     setPermissionResolved(true);setActive(true);setStatus("");
    };
    const endpoint=acousticTurn(timing);
+   const routeWritingSpeech=createWritingSpeechRouter();
    rec.onspeechstart=()=>{
     if(recognizer.current!==rec||!wanted.current)return;
     endpoint.start();clearSubmit();
+    if(routeWritingSpeech.begin()){
+     pending=null;unfinishedVoice.current=carried=rawCarry="";rawTranscript.current="";
+     pendingSearch.current="";pendingVisual.current=null;
+     setCaption(old=>({...old,visible:false}));
+    }
     if(recognizer.current===rec&&wanted.current)
      window.dispatchEvent(new Event("1muslim:hudhud:user-sound-start"));
    };
@@ -131,7 +137,6 @@ export function useHudHudGuestVoiceCaption({fastLocalAllowed=false,isConversatio
     if(recognizer.current===rec)
      window.dispatchEvent(new Event("1muslim:hudhud:user-sound-end"));
    };
-   const routeWritingSpeech=createWritingSpeechRouter();
    let consumed="";
    let carried=unfinishedVoice.current;
    let rawCarry=carried?rawTranscript.current:"";

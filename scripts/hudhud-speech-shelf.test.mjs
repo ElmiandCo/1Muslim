@@ -291,7 +291,7 @@ test("writing draft edits preserve the original text and never send it",async()=
  assert.equal(result.status,0,result.stderr);
  const guest=read("app/lib/use-hudhud-guest-voice-caption.ts"),member=read("app/search/SearchMemberHome.tsx");
  assert.ok(guest.includes("if(routeWritingSpeech(heard,draftFinal))"));
- assert.ok(member.includes("if(routeWritingSpeech(heard,allFinal))"));
+ assert.ok(member.includes("if(routeWritingSpeech(heard,allFinal,composerOpenRef.current))"));
  const keys=read("app/search/HudHudLightKeyboard.tsx");
  assert.ok(keys.includes("applyWritingSpeech(old,text)"));
  assert.ok(keys.includes("className=\"hhKeyPop\""));
@@ -348,11 +348,31 @@ test("private dictation keeps its recognizer-scoped editor lease through late fi
  assert.equal(result.status,0,result.stderr);
  const guest=read("app/lib/use-hudhud-guest-voice-caption.ts"),member=read("app/search/SearchMemberHome.tsx"),barge=read("app/lib/use-hudhud-barge-in.ts"),keys=read("app/search/HudHudLightKeyboard.tsx"),inline=read("app/search/HudHudCardComposer.tsx");
  for(const source of [guest,member,barge])assert.match(source,/const routeWritingSpeech=createWritingSpeechRouter\(\)/);
- assert.ok(barge.indexOf("draftCallback.current&&routeWritingSpeech(raw,gotFinal)")<barge.indexOf("camera.current?.(heard)"));
+ assert.ok(barge.indexOf("draftCallback.current&&routeWritingSpeech(raw,gotFinal,writingCanvasOpen.current?.()===true)")>=0);
+ assert.ok(barge.indexOf("draftCallback.current&&routeWritingSpeech(raw,gotFinal,writingCanvasOpen.current?.()===true)")<barge.indexOf("camera.current?.(heard)"));
  assert.match(barge,/heard="";if\(rawTranscript\)rawTranscript.current=""/);
  assert.match(member,/onDraftCaptured:\(\)=>\{speechTranscribing.current=false;setLiveTranscript\(""\)\}/);
  assert.doesNotMatch(member,/routeWritingSpeech\(words,/);
  assert.match(keys,/available&&compact&&<button type="button" className="hhDraftMic"/);
  assert.match(keys,/claimWritingSpeech\(event,draftingRef.current\)/);
  assert.match(inline,/claimWritingSpeech\(event,dictationIntent.current\)/);
+});
+
+
+test("dictation claims native speech start even before the first result, and inline mic cannot disarm",async()=>{
+ const {spawnSync}=await import("node:child_process");
+ const url=new URL("../app/lib/hudhud-writing-draft.ts",import.meta.url).href;
+ const program=`import assert from "node:assert/strict"; import {createWritingSpeechRouter,claimWritingSpeech} from "${url}"; let owner=null, accepted=[]; const dispatch=detail=>{const claimed=claimWritingSpeech({detail,preventDefault(){}},owner); if(claimed&&claimed.text)accepted.push(claimed.text);}; const route=createWritingSpeechRouter(dispatch); assert.equal(route.begin(),false); assert.equal(route.hasLease(),false); owner=Symbol(); assert.equal(route.begin(),true); assert.equal(route.hasLease(),true); owner=null; assert.equal(route("first result arrives after Stop",true),true); assert.deepEqual(accepted,[]); assert.equal(route.hasLease(),false); assert.equal(route("ordinary followup",true),false); assert.equal(route.begin(true),true); owner=Symbol(); assert.equal(route("discarded before opt in",true),true); assert.deepEqual(accepted,[]); assert.equal(route("explicit new dictation",true),true); assert.deepEqual(accepted,["explicit new dictation"]); owner=null; assert.equal(route("unclaimed inline partial",false,true),true); assert.equal(route("late final after canvas closes",true),true); assert.equal(route("ordinary again",true),false);`;
+ const result=spawnSync(process.execPath,["--experimental-strip-types","--input-type=module","-e",program],{encoding:"utf8"});assert.equal(result.status,0,result.stderr);
+ const guest=read("app/lib/use-hudhud-guest-voice-caption.ts"),member=read("app/search/SearchMemberHome.tsx"),barge=read("app/lib/use-hudhud-barge-in.ts");
+ assert.match(guest,/rec\.onspeechstart=\(\)=>\{[\s\S]*?routeWritingSpeech\.begin\(\)/);
+ assert.match(member,/rec\.onspeechstart=\(\)=>\{[\s\S]*?routeWritingSpeech\.begin\(composerOpenRef\.current\)/);
+ assert.match(barge,/next\.onspeechstart=\(\)=>\{[\s\S]*?routeWritingSpeech\.begin\(writingCanvasOpen\.current\?\.\(\)===true\)/);
+ assert.match(member,/if\(visualSpeech\.current&&!routeWritingSpeech\.hasLease\(\)\)/);
+ assert.doesNotMatch(member,/setManualDraft\(old=>\[old\.trim\(\),(?:heard|words\.trim\(\))/);
+ assert.match(member,/onClose:\(\)=>setComposerOpen\(false\),onMicrophone:ensureMicListening/);
+ assert.match(member,/onClose=\{\(\)=>setComposerOpen\(false\)\} onMicrophone=\{ensureMicListening\}/);
+ assert.match(member,/listening:listening\|\|bargeInActive/);
+ assert.match(member,/listening=\{listening\|\|bargeInActive\}/);
+ assert.match(member,/const ensureMicListening=\(\)=>\{\s*if\(listening\)return;\s*if\(bargeSession\.current\)return;/);
 });
