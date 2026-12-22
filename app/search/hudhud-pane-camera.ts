@@ -212,12 +212,13 @@ export function mountPaneCamera(root:HTMLElement,reveal:(pane:Pane)=>void,onLowe
   }
  }
  function measure(){
-  const axis=wide.matches?"offsetLeft":"offsetTop",size=wide.matches?"offsetWidth":"offsetHeight";
+  const horizontal=root.dataset.desktopLayout&&!root.dataset.cinema&&!root.dataset.nasa&&!root.dataset.pinned&&root.dataset.chartFull!=="true"&&!root.dataset.chatFull?root.dataset.desktopLayout==="side":wide.matches;
+  const axis=horizontal?"offsetLeft":"offsetTop",size=horizontal?"offsetWidth":"offsetHeight";
   const [first,last]=top[axis]<=bottom[axis]?[top,bottom]:[bottom,top];
   root.style.setProperty("--hh-edge",first[axis]+first[size]+"px");
   root.style.setProperty("--hh-start",last[axis]+"px");
  }
- wide.addEventListener?.("change",measure);
+ wide.addEventListener?.("change",measure);root.addEventListener("hudhud:desktop-layout",measure);
  const observer=new ResizeObserver(measure);observer.observe(top);observer.observe(bottom);measure();
  function key(e:KeyboardEvent){if(e.key==="Escape"){if(root.dataset.chatFull)exitChat();else reset()}}
  const events=["touchstart","touchmove","touchend","touchcancel"] as const;
@@ -225,7 +226,7 @@ export function mountPaneCamera(root:HTMLElement,reveal:(pane:Pane)=>void,onLowe
  root.addEventListener("click",click,true);root.addEventListener("hudhud:reset-split",clearUserSplit);root.addEventListener("hudhud:restore-chat-split",restoreChatEvent);root.addEventListener("hudhud:toggle-conversation-pane",toggleConversationPane);window.addEventListener("keydown",key);
  return {command,reset,expand,expandMedia:toggleUserSplit,setExplanationExpanded,setZoom,chatToggle,cancelLowerTap,dispose(){
   cancelLowerTap();
-  wide.removeEventListener?.("change",measure);observer.disconnect();window.removeEventListener("keydown",key);root.removeEventListener("click",click,true);root.removeEventListener("hudhud:reset-split",clearUserSplit);root.removeEventListener("hudhud:restore-chat-split",restoreChatEvent);root.removeEventListener("hudhud:toggle-conversation-pane",toggleConversationPane);
+  wide.removeEventListener?.("change",measure);root.removeEventListener("hudhud:desktop-layout",measure);observer.disconnect();window.removeEventListener("keydown",key);root.removeEventListener("click",click,true);root.removeEventListener("hudhud:reset-split",clearUserSplit);root.removeEventListener("hudhud:restore-chat-split",restoreChatEvent);root.removeEventListener("hudhud:toggle-conversation-pane",toggleConversationPane);
   for(const name of events)root.removeEventListener(name,touch,true);
  }};
 }
