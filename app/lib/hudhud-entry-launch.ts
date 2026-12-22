@@ -8,11 +8,12 @@ export const ENTRY_TOPICS=[
  {id:"shop",label:"Shop",icon:"◇",description:"Browse products, gifts and modest fashion."},
  {id:"space",label:"Space",icon:"✧",description:"Explore the solar system in NASA Eyes."},
  {id:"nature",label:"Nature",icon:"",description:"Explore landscapes, wildlife and the natural world."},
- {id:"commercial",label:"One Muslim",icon:"",description:"Replay the One Muslim commercial."}
+ {id:"commercial",label:"One Muslim",icon:"",description:"Replay the One Muslim commercial."},
+ {id:"news",label:"1News",icon:"",description:"Explore the 1News newsroom.",href:"/qibla/newsroom"}
 ] as const;
 export type EntryTopic=typeof ENTRY_TOPICS[number]["id"];
 export const ENTRY_ORBIT_TOPICS=[ENTRY_TOPICS[0],ENTRY_TOPICS[1],ENTRY_TOPICS[3],ENTRY_TOPICS[4],ENTRY_TOPICS[5],ENTRY_TOPICS[6]] as const;
-export type EntryRoute="/quran-library"|"/widget-tools/prayer"|"/deepwatch"|"/messages";
+export type EntryRoute="/quran-library"|"/widget-tools/prayer"|"/deepwatch"|"/messages"|"/shop"|"/qibla/newsroom";
 export const ENTRY_KAABA_QUERY="Tell me about the Kaaba in Makkah and its significance.";
 export const ENTRY_KAABA_PHOTO={
  title:"The Kaaba in Makkah",
