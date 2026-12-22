@@ -2,7 +2,7 @@
 import Link from "next/link";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {createClient} from "../../utils/supabase/client";
-import {HOME_GALLERY_SEARCH_KEY,buildHomeGalleryPhotos,galleryPhotosFromSource,photoQuickHudHudQuery,safeGalleryUrl,type GalleryPhoto} from "./search-home-gallery-data";
+import {buildHomeGalleryPhotos,galleryPhotosFromSource,photoQuickHudHudQuery,safeGalleryUrl,type GalleryPhoto} from "./search-home-gallery-data";
 import {homeFeatureSlot,homeFeatureNextTick,homeFeatureIndex} from "../lib/home-feature-rotation";
 import {isHudHudSceneQuestion} from "../lib/hudhud-live-screen-context";
 import {planHudHudMedia} from "../lib/hudhud-media-director";
@@ -76,26 +76,25 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
    return()=>{clearTimeout(timer);document.removeEventListener("visibilitychange",visible)};
   },[]);
 
+  // Keep default-layout shortcuts in component memory only. Editorial Home
+  // uses the current query prop; history belongs in the authorized drawer.
   useEffect(()=>{
-    try{const previous=sessionStorage.getItem(HOME_GALLERY_SEARCH_KEY)||"";if(previous)setLastQuery(previous.slice(0,90));}catch{}
-  },[]);
-  useEffect(()=>{
+    if(layout==="editorial"){setLastQuery("");return}
     const clean=query.trim().slice(0,90);
     if(!clean||isHudHudSceneQuestion(clean))return;
     setLastQuery(clean);
-    try{sessionStorage.setItem(HOME_GALLERY_SEARCH_KEY,clean);}catch{}
-  },[query]);
+  },[query,layout]);
   useEffect(()=>{
+    if(layout==="editorial")return;
     const sync=(event:Event)=>{
       const detail=(event as CustomEvent<{query?:string}>).detail;
       const clean=typeof detail?.query==="string"?detail.query.trim().slice(0,90):"";
       if(!clean||isHudHudSceneQuestion(clean))return;
       setLastQuery(clean);
-      try{sessionStorage.setItem(HOME_GALLERY_SEARCH_KEY,clean);}catch{}
     };
     window.addEventListener("1muslim:explore-search-submitted",sync);
     return()=>window.removeEventListener("1muslim:explore-search-submitted",sync);
-  },[]);
+  },[layout]);
   useEffect(()=>{
     if(!activeTopic||isHudHudSceneQuestion(activeTopic)||prophetQuery){setSearchedPhotos([]);setPhotosFor("");return}
     const wolfFocus=hudHudPublicBeatFocus(activeTopic)?.id==="wolves";
@@ -192,9 +191,7 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
   const theaterPhoto="https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=640&q=78";
   const showShortcuts=Boolean(activeTopic);
   const editorial=layout==="editorial";
-  const subject=activeTopic?planHudHudMedia(activeTopic,"").subject:null;
-  const label=subject?.replace(/\b(?:nature wildlife|wildlife photography|animal wildlife|animal photography)\b/gi,"").trim();
-  const exploreTitle=editorial&&showShortcuts?(label&&label.length<=44?"Explore "+label.charAt(0).toUpperCase()+label.slice(1):"Related discoveries"):"Explore 1Muslim";
+  const exploreTitle=editorial?"Topics":"Explore 1Muslim";
   const picture=(photo:GalleryPhoto,index:number)=><div
     key={photo.topic+"|"+index} className="dsGalleryCard dsGalleryQuickCard">
     <button className="dsGalleryAsk" type="button"
