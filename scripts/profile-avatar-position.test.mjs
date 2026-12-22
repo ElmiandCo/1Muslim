@@ -40,4 +40,6 @@ test("Home Messenger keeps saved profile photos and accessible compact filters",
  assert.ok(source.includes('aria-pressed={filter===x}'));
  assert.ok(source.includes('Sign in to view and send messages.'));
  assert.ok(css.includes("object-position:center;border-radius:50%"));
+ assert.ok(css.includes("flex-shrink:0;overflow-x:auto;overscroll-behavior-inline:contain"));
+ assert.ok(css.includes(".tabs button{flex:1 0 auto;min-width:40px;min-height:40px;padding:8px 6px;"));
 });
