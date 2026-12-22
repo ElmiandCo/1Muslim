@@ -6,6 +6,7 @@ import FeaturedBadge from "./FeaturedBadge";
 import Link from "next/link";
 import {createClient} from "../../utils/supabase/client";
 import {memberSince,ownMembershipLabels,type MemberConnectionFilter} from "../lib/member-profile-view";
+import {announceMemberBlockChange,memberBlockCapability,MEMBER_BLOCK_CHANGED,type MemberBlockChange} from "../lib/member-blocking";
 import ProfileSpotlightHero from "./ProfileSpotlightHero";
 import {avatarDragPosition,snapAvatarPosition,type AvatarPosition} from "./profileAvatarPosition";
 import styles from "./ProfileCinematicOverlay.module.css";
@@ -215,7 +216,7 @@ export default function ProfileCinematicOverlay({profile,mainImage,avatar,accent
      </div>
      <div className={styles.actions}>
       {isOwner?<button type="button" className={styles.mainAction} onClick={()=>{onClose();onEdit?.()}} aria-label="Edit profile" title="Edit profile"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="m4 17 12-12 3 3L7 20l-4 1zM14 7l3 3"/></svg></button>
-      :viewerId&&viewerId!==profile.id?<MemberContactActions key={viewerId+":"+profile.id} viewerId={viewerId} memberId={profile.id} followAction={followAction}/>:<div className={styles.followAction}>{followAction}</div>}
+      :viewerId&&viewerId!==profile.id?<MemberContactActions key={viewerId+":"+profile.id} viewerId={viewerId} memberId={profile.id} followAction={followAction} onBlocked={closeView}/>:<div className={styles.followAction}>{followAction}</div>}
      </div>
      <ProfileSpotlightHero userId={profile.id}/>
      <section className={styles.badgeVault} aria-label="Membership and verifications">
@@ -231,24 +232,43 @@ export default function ProfileCinematicOverlay({profile,mainImage,avatar,accent
  );
 }
 
-/** Existing server-enforced DM blocking, not global feed blocking. */
-function MemberContactActions({viewerId,memberId,followAction}:{viewerId:string;memberId:string;followAction?:ReactNode}){
- const [status,setStatus]=useState<"checking"|"ready"|"error">("checking"),[blocked,setBlocked]=useState(false),[canContact,setCanContact]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[revision,setRevision]=useState(0);
+
+/** The legacy Messenger block and the platform upgrade share the same row. */
+function MemberContactActions({viewerId,memberId,followAction,onBlocked}:{viewerId:string;memberId:string;followAction?:ReactNode;onBlocked:()=>void}){
+ const [status,setStatus]=useState<"checking"|"ready"|"error">("checking"),[blocked,setBlocked]=useState(false),[canContact,setCanContact]=useState(false),[platformWide,setPlatformWide]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[revision,setRevision]=useState(0);
  const live=useRef(false);
  useEffect(()=>{live.current=true;return()=>{live.current=false}},[]);
- useEffect(()=>{let active=true;setStatus("checking");setCanContact(false);const db=createClient();void (async()=>{try{
- const {data:{user},error}=await db.auth.getUser();if(error||user?.id!==viewerId||viewerId===memberId)throw Error("Sign in required");
- const [own,contact]=await Promise.all([db.from("dm_blocks").select("blocked_id").eq("blocker_id",viewerId).eq("blocked_id",memberId).maybeSingle(),db.rpc("dm_can_contact",{a:viewerId,b:memberId})]);if(own.error||contact.error||typeof contact.data!=="boolean")throw Error("Unavailable");
- if(active){setBlocked(Boolean(own.data));setCanContact(contact.data===true);setStatus("ready")}
+ useEffect(()=>{
+  const refresh=(event:Event)=>{const detail=(event as CustomEvent<MemberBlockChange>).detail;if(detail?.ownerId===viewerId&&detail.memberId===memberId)setRevision(v=>v+1)};
+  const focus=()=>setRevision(v=>v+1);
+  window.addEventListener(MEMBER_BLOCK_CHANGED,refresh);window.addEventListener("focus",focus);
+  return()=>{window.removeEventListener(MEMBER_BLOCK_CHANGED,refresh);window.removeEventListener("focus",focus)};
+ },[viewerId,memberId]);
+ useEffect(()=>{let active=true;setStatus("checking");setCanContact(false);setPlatformWide(false);const db=createClient();void (async()=>{try{
+  const {data:{user},error}=await db.auth.getUser();if(error||user?.id!==viewerId||viewerId===memberId)throw Error("Sign in required");
+  const [own,contact,global]=await Promise.all([db.from("dm_blocks").select("blocked_id").eq("blocker_id",viewerId).eq("blocked_id",memberId).maybeSingle(),db.rpc("dm_can_contact",{a:viewerId,b:memberId}),memberBlockCapability(db)]);
+  if(own.error||contact.error||typeof contact.data!=="boolean")throw Error("Unavailable");
+  if(active){setBlocked(Boolean(own.data));setCanContact(contact.data===true);setPlatformWide(global);setStatus("ready")}
  }catch{if(active)setStatus("error")}})();return()=>{active=false}},[viewerId,memberId,revision]);
- const toggle=async()=>{if(busy||status!=="ready")return;if(!blocked&&!window.confirm("Block direct messages from this member? They will not be notified. This does not yet hide their public posts."))return;
- setBusy(true);setNotice("");try{const db=createClient();const {data:{user},error}=await db.auth.getUser();if(error||user?.id!==viewerId||viewerId===memberId)throw Error("Sign in required");
- const result=blocked?await db.from("dm_blocks").delete().eq("blocker_id",viewerId).eq("blocked_id",memberId):await db.from("dm_blocks").insert({blocker_id:viewerId,blocked_id:memberId});
- if(result.error&&!(result.error.code==="23505"&&!blocked))throw Error("Unable to change block");
- if(live.current){setCanContact(false);setNotice(blocked?"Messages unblocked.":"Direct messages blocked.");setRevision(v=>v+1)}
- }catch{if(live.current)setNotice("Unable to change message blocking. Please retry.")}finally{if(live.current)setBusy(false)}};
+ const toggle=async()=>{
+  if(busy||status!=="ready")return;
+  if(!blocked&&!window.confirm(platformWide?"Block this member? Neither of you can follow, message or interact with each other's posts while signed in. Existing follows will be removed. They won't be notified.":"Block direct messages from this member? They will not be notified. This does not yet hide their public posts."))return;
+  setBusy(true);setNotice("");
+  try{
+   const db=createClient();const {data:{user},error}=await db.auth.getUser();if(error||user?.id!==viewerId||viewerId===memberId)throw Error("Sign in required");
+   const global=await memberBlockCapability(db);if(global!==platformWide)throw Error("Member safety changed; retry");
+   const result=blocked?await db.from("dm_blocks").delete().eq("blocker_id",viewerId).eq("blocked_id",memberId):await db.from("dm_blocks").insert({blocker_id:viewerId,blocked_id:memberId});
+   if(result.error&&!(result.error.code==="23505"&&!blocked))throw Error("Unable to change block");
+   if(live.current){
+    const next=!blocked;setCanContact(false);setBlocked(next);
+    setNotice(next?(global?"Member blocked.":"Direct messages blocked."):(global?"Block removed. Following is not restored automatically.":"Messages unblocked."));
+    announceMemberBlockChange({ownerId:viewerId,memberId,blocked:next});
+    if(global&&next)onBlocked();else setRevision(v=>v+1);
+   }
+  }catch{if(live.current){setNotice("Unable to change blocking. Please retry.");setRevision(v=>v+1)}}finally{if(live.current)setBusy(false)}
+ };
  return <div className={styles.contactArea}><div className={styles.contactRow}>
- {status==="ready"&&canContact&&!blocked?<><div className={styles.followAction}>{followAction}</div><Link href={"/messages?to="+encodeURIComponent(memberId)+"&from=profile"} className={styles.messageAction}>Message</Link></>:<span role="status" className={styles.contactStatus}>{status==="checking"?"Checking availability…":status==="error"?"Interaction status unavailable":blocked?"Messages blocked":"Interaction unavailable"}</span>}
- <details className={styles.contactMenu}><summary aria-label="More member actions">•••</summary><div><button type="button" disabled={busy||status!=="ready"} onClick={()=>void toggle()}>{busy?"Saving…":blocked?"Unblock messages":"Block messages"}</button><small>Direct messages only. Public feed blocking is not yet available.</small></div></details>
+ {status==="ready"&&canContact&&!blocked&&!busy?<><div className={styles.followAction}>{followAction}</div><Link href={"/messages?to="+encodeURIComponent(memberId)+"&from=profile"} className={styles.messageAction}>Message</Link></>:<span role="status" className={styles.contactStatus}>{status==="checking"?"Checking availability…":status==="error"?"Interaction status unavailable":blocked?(platformWide?"Member blocked":"Messages blocked"):"Interaction unavailable"}</span>}
+ <details className={styles.contactMenu}><summary aria-label="More member actions">•••</summary><div><button type="button" disabled={busy||status!=="ready"} onClick={()=>void toggle()}>{busy?"Saving…":blocked?(platformWide?"Unblock member":"Unblock messages"):(platformWide?"Block member":"Block messages")}</button><small>{platformWide?"Signed-in member interactions. Manage blocks in Privacy & account.":"Direct messages only. Public feed blocking is not yet available."}</small></div></details>
  </div>{notice&&<p role="status">{notice}</p>}</div>;
 }

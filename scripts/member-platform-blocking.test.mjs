@@ -25,3 +25,17 @@ test("privileged member-region and call APIs cannot skip the member block check"
  assert.ok(links.includes("return !error&&Array.isArray(data)&&data.length===0"));
  assert.equal((links.match(/if\(!await linkMembersAllowed\(/g)||[]).length,3);
 });
+
+test("one canonical owner block, private unblock list and capability-gated UI",()=>{
+ const overlay=read("app/components/ProfileCinematicOverlay.tsx"),settings=read("app/settings/MemberBlockedSettings.tsx"),helper=read("app/lib/member-blocking.ts"),page=read("app/settings/SettingsContent.tsx");
+ assert.ok(overlay.includes('db.from("dm_blocks").insert({blocker_id:viewerId,blocked_id:memberId})'));
+ assert.ok(overlay.includes("memberBlockCapability(db)"));
+ assert.ok(overlay.includes("if(global&&next)onBlocked()"));
+ assert.ok(overlay.includes("Public feed blocking is not yet available"));
+ assert.ok(settings.includes('rpc("member_blocked_list")'));
+ assert.ok(settings.includes('.eq("blocker_id",user.id).eq("blocked_id",row.id)'));
+ assert.ok(settings.includes("user?.id!==shown.owner"));
+ assert.ok(page.includes('<MemberBlockedSettings/>'));
+ assert.ok(helper.includes("PGRST202"));
+ assert.ok(helper.includes("window.dispatchEvent"));
+});

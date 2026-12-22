@@ -32,6 +32,7 @@ import ProfileControlGlyph from "../components/ProfileControlGlyph";
 import ProfileMagneticTiles from "../components/ProfileMagneticTiles";
 import ProfileCinematicOverlay from "../components/ProfileCinematicOverlay";
 import {memberDirectoryHref,validMemberId,type MemberConnectionFilter} from "../lib/member-profile-view";
+import {MEMBER_BLOCK_CHANGED,type MemberBlockChange} from "../lib/member-blocking";
 import "./profile-polish.css";
 import "./profile-mosaic.css";
 import "./profile-home-unification.css";
@@ -386,7 +387,8 @@ function ProfileOrbitStudio({profile,onEdit,ashab,isOwner=true,viewerId,activeQu
   };
   void load();
   window.addEventListener("1muslim:follow-changed",onFollow);
-  return()=>{live=false;revision++;window.removeEventListener("1muslim:follow-changed",onFollow)};
+  const onBlock=(event:Event)=>{const detail=(event as CustomEvent<MemberBlockChange>).detail;if(detail&&(detail.ownerId===profile.id||detail.memberId===profile.id))void load()};window.addEventListener(MEMBER_BLOCK_CHANGED,onBlock);
+  return()=>{live=false;revision++;window.removeEventListener("1muslim:follow-changed",onFollow);window.removeEventListener(MEMBER_BLOCK_CHANGED,onBlock)};
  },[profile.id]);
  const coverUrl=profileCoverImage(profile);
  const cinematicImage=profile.profile_main_image_url||((typeof profile.avatar_config?.profileMainUrl==="string")?profile.avatar_config.profileMainUrl:null)||coverUrl;
@@ -638,7 +640,7 @@ function ProfileSocialHub({profile,children}:{profile:Profile;children:React.Rea
  useEffect(()=>{let live=true;const controller=new AbortController(),request=++directoryVersion.current;setMemberLoading(true);setLoadingMore(false);setMemberError("");setMembers([]);setDirectoryLoadedKey("");setDirectoryTotal(null);setMemberPage(0);setLoadedPage(0);setHasMoreMembers(false);
   void fetchDirectoryPage(0,controller.signal).then(result=>{if(!live||request!==directoryVersion.current)return;setMembers(result.rows);setDirectoryTotal(result.total);setHasMoreMembers(result.more);setDirectoryLoadedKey(directoryKey)}).catch(()=>{if(live&&request===directoryVersion.current)setMemberError("Could not load members. Please try again.")}).finally(()=>{if(live&&request===directoryVersion.current)setMemberLoading(false)});return()=>{live=false;controller.abort();directoryVersion.current++};
  },[directoryKey,directoryEpoch]);
- useEffect(()=>{let live=true;const db=createClient();const load=()=>{void Promise.all([db.from("profile_follows").select("following_id").eq("follower_id",profile.id),db.from("profile_follows").select("follower_id").eq("following_id",profile.id)]).then(([a,b])=>{if(live)setConnections({following:new Set((a.data||[]).map(x=>x.following_id)),followers:new Set((b.data||[]).map(x=>x.follower_id))})})};load();const changed=(event:Event)=>{load();const detail=(event as CustomEvent<{memberId:string;viewerId:string}>).detail;if(memberFilter!=="all"&&(detail?.memberId===subjectId||detail?.viewerId===subjectId))setDirectoryEpoch(n=>n+1)};window.addEventListener("1muslim:follow-changed",changed);return()=>{live=false;window.removeEventListener("1muslim:follow-changed",changed)}},[profile.id,memberFilter,subjectId]);
+ useEffect(()=>{let live=true;const db=createClient();const load=()=>{void Promise.all([db.from("profile_follows").select("following_id").eq("follower_id",profile.id),db.from("profile_follows").select("follower_id").eq("following_id",profile.id)]).then(([a,b])=>{if(live)setConnections({following:new Set((a.data||[]).map(x=>x.following_id)),followers:new Set((b.data||[]).map(x=>x.follower_id))})})};load();const changed=(event:Event)=>{load();const detail=(event as CustomEvent<{memberId:string;viewerId:string}>).detail;if(memberFilter!=="all"&&(detail?.memberId===subjectId||detail?.viewerId===subjectId))setDirectoryEpoch(n=>n+1)};window.addEventListener("1muslim:follow-changed",changed);const blockChanged=(event:Event)=>{const detail=(event as CustomEvent<MemberBlockChange>).detail;if(detail?.ownerId!==profile.id)return;load();setDirectoryEpoch(n=>n+1)};window.addEventListener(MEMBER_BLOCK_CHANGED,blockChanged);return()=>{live=false;window.removeEventListener("1muslim:follow-changed",changed);window.removeEventListener(MEMBER_BLOCK_CHANGED,blockChanged)}},[profile.id,memberFilter,subjectId]);
  const loadMoreMembers=async()=>{if(loadingMore||!hasMoreMembers||directoryLoadedKey!==directoryKey)return;const request=directoryVersion.current;setLoadingMore(true);const next=loadedPage+1;try{const result=await fetchDirectoryPage(next*50);if(request!==directoryVersion.current)return;setMembers(old=>{const ids=new Set(old.map(m=>m.id));return [...old,...result.rows.filter(m=>!ids.has(m.id))]});setDirectoryTotal(result.total);setLoadedPage(next);setHasMoreMembers(result.more)}catch{if(request===directoryVersion.current)setMemberError("Could not load more members.")}finally{if(request===directoryVersion.current)setLoadingMore(false)}};
  useEffect(()=>{let live=true;setMemberProfile(null);setMemberProfileError(false);if(!selected)return;void createClient().from("profiles").select(publicProfileColumns).eq("id",selected).single().then(({data,error})=>{if(live){setMemberProfile(data as unknown as Profile|null);setMemberProfileError(Boolean(error||!data))}});return()=>{live=false}},[selected,profile.id]);
  const [debouncedSearch,setDebouncedSearch]=useState("");
