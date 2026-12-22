@@ -120,15 +120,15 @@ update public.stories_pilot_budget set enabled=true,expires_at=clock_timestamp()
 update public.stories_pilot_submission_grants set revoked_at=null;
 
 -- Register a real outstanding Storage writer before deletion. No network call.
-do $
+do $$
 begin
  if has_table_privilege('service_role','public.stories_pilot_media_writes','INSERT')
  or has_function_privilege('authenticated','public.stories_pilot_media_write_begin(uuid,uuid,integer,jsonb,uuid)','EXECUTE')
  or has_function_privilege('anon','public.stories_pilot_media_write_settle(uuid,uuid,integer,uuid)','EXECUTE')
  then raise exception 'unexpected writer ticket privileges'; end if;
-end $;
+end $$;
 set local role service_role;
-do $
+do $$
 declare
  o constant uuid := '00000000-0000-4000-8000-000000000001';
  j constant uuid := '00000000-0000-4000-8000-000000000002';
@@ -140,7 +140,7 @@ begin
  or public.stories_pilot_media_write_begin(o,j,3,r,'00000000-0000-4000-8000-000000000056') is distinct from false
  or public.stories_pilot_erasure_registered_writers_idle(o) is distinct from false
  then raise exception 'writer ticket claim or replay guard failed'; end if;
-end $;
+end $$;
 reset role;
 delete from auth.users where id='00000000-0000-4000-8000-000000000001';
 do $$
@@ -172,7 +172,7 @@ end $$;
 reset role;
 
 set local role service_role;
-do $
+do $$
 declare
  o constant uuid := '00000000-0000-4000-8000-000000000001';
  j constant uuid := '00000000-0000-4000-8000-000000000002';
@@ -191,7 +191,8 @@ begin
  or public.stories_pilot_erasure_registered_writers_idle(o) is distinct from true
  or public.stories_pilot_erasure_registered_writers_idle(foreign_owner) is distinct from false
  then raise exception 'late exact writer settlement failed'; end if;
-end $;
+end $$;
 reset role;
 rollback;
 \echo 'Stories PostgreSQL export revision fixture passed (rollback only)'
+
