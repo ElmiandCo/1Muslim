@@ -75,6 +75,9 @@ test("foreground thinking belongs below the living query, with background resear
  assert.match(css,/\.hhParallelResearch\{margin-top:25px\}/);
  assert.match(parallel,/Working on your request…/);
  assert.match(meter,/left:15%;right:15%;/);
- assert.match(meter,/bottom:calc\(var\(--hh-ribbon-bottom\) \+ min\(24px,6%\)\)/);
+ assert.match(meter,/bottom:calc\(var\(--hh-ribbon-bottom\) \+ var\(--hh-ribbon-lift,0px\)\)/);
+ const pane=get("app/search/hudhud-dual-home.css");
+ assert.match(pane,/--hh-ribbon-lift:clamp\(12px,3svh,24px\)/);
+ assert.match(pane,/--hh-caption-space:calc\(var\(--hh-ribbon-bottom\) \+ var\(--hh-ribbon-lift\) \+ var\(--hh-ribbon-height\)\)/);
  assert.match(meter,/pointer-events:none/);
 });
