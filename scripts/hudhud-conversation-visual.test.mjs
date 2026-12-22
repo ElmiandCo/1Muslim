@@ -15,7 +15,7 @@ test("single chat companion reuses verified fetch without changing explicit-phot
  assert.ok(still.includes("await decodeHomePhoto(image,src)"));
  assert.ok(stage.includes("!conversationVisualActive&&!singleHero"));
  assert.ok(stage.includes("presentationVisible||conversationVisualActive"));
- assert.ok(stage.includes('conversationVisualActive?"conversation-media"'));
+ assert.ok(stage.includes('conversationVisualActive?"conversation":(storyboard?.sceneIndex??"answer")'));
  assert.ok(guest.includes("conversationVisual.current?.line===line"));
  assert.ok(member.includes("conversationVisual.current?.line===cardReply"));
  assert.ok(member.includes('session:"member-"+member?.id'));

@@ -627,8 +627,8 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   return signal.aborted?"interrupted":played?"played":"blocked";
  };
  return <section className="dsGuestHudHome" aria-label="HudHud home presentation">
-  <SearchHudHudCardStack line={line} freeLimitReached={freeLimitReached} privateConversation={isPersonalChat} conversationVisualSubject={isPersonalChat&&conversationVisual.current?.line===line&&conversationVisual.current.session==="guest-"+requestId+"-"+(activeVoice?.id??0)?conversationVisual.current.subject:""} question={!isPersonalChat&&(line||thinking||error)?visualQuestion:""} accessTier={accessQuota?.accessTier} storyboard={storyboard} completedPresentation={completedPresentation}
-    speechHistory={conversation.review} shopSubject={shopSubject} onShopNarrate={narrateShop} onShopInteraction={inPlace.cancel} readerSession={"guest-"+requestId+"-"+(activeVoice?.id??0)}
+  <SearchHudHudCardStack line={line} freeLimitReached={freeLimitReached} privateConversation={isPersonalChat} question={!isPersonalChat&&(line||thinking||error)?visualQuestion:""} accessTier={accessQuota?.accessTier} storyboard={storyboard} completedPresentation={completedPresentation}
+    conversationVisualSubject={isPersonalChat&&conversationVisual.current?.line===line&&conversationVisual.current.session==="guest-"+requestId+"-"+(activeVoice?.id??0)?conversationVisual.current.subject:""} speechHistory={conversation.review} shopSubject={shopSubject} onShopNarrate={narrateShop} onShopInteraction={inPlace.cancel} readerSession={"guest-"+requestId+"-"+(activeVoice?.id??0)}
     readerVoice={()=>readerPlayer.current??=createHudHudAiVoicePlayer()}
     settledVoice={!isPersonalChat&&activeVoice&&activeQuestion?canonicalPhoto||(intent.photoReference||activeVoice.kind!=="search"?"":activeVoice.text):""}
     actionQuery={isPersonalChat?"":visualQuestion} rawSpeech={dictation.caption.visible?dictation.rawTranscript.current:""}
