@@ -24,7 +24,7 @@ export default function HomeSavedChats({ownerId,onSelect}:{ownerId:string;onSele
     .then(async response=>{if(!response.ok)throw Error("Saved chats unavailable");return response.json()})
     .then(data=>{
      if(!disposed&&authorized&&pending===request&&!request.signal.aborted){
-      const first=decodeSavedChatTitles(data,ownerId);setView(first);setHasMore(Number.isInteger(data.nextOffset));
+      const first=decodeSavedChatTitles(data,ownerId);setView(first);setLimit(50);setHasMore(Number.isInteger(data.nextOffset));
     }
     })
     .catch(()=>{if(!disposed&&authorized&&pending===request&&!request.signal.aborted)setView({status:"unavailable",rows:[]})});
