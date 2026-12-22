@@ -175,6 +175,12 @@ export default function HudHudDualMedia(props:Props){
   const home=()=>latest.current.transfer("top");
   root.addEventListener("hudhud:rotate",turn);
   root.addEventListener("hudhud:home-position",home);
+  const desktopPosition=(event:Event)=>{
+   const {pane,instant}=(event as CustomEvent).detail||{};
+   if(pane!=="top"&&pane!=="bottom")return;
+   event.preventDefault();latest.current.transfer(pane,undefined,false,instant?0:exchangeDuration);
+  };
+  root.addEventListener("hudhud:desktop-position",desktopPosition);
   root.addEventListener("hudhud:reset-framing",reset);
   return()=>{
    cancelReturn();
@@ -191,6 +197,7 @@ export default function HudHudDualMedia(props:Props){
    root.removeEventListener("hudhud:reset-framing",reset);
    root.removeEventListener("hudhud:rotate",turn);
    root.removeEventListener("hudhud:home-position",home);
+   root.removeEventListener("hudhud:desktop-position",desktopPosition);
    controller.dispose();gestures.current=null;
   };
  },[host,cinema,props.pinned]);
