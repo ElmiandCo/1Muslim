@@ -21,13 +21,13 @@ export function HomeDrawerToggleIcon(){
 
 type HeaderEntryProps={
  night:boolean;
- account:{id:string;name:string;avatarUrl:string}|null;
- onSignIn:()=>void;
- onOpenProfile:()=>void;
  /** Only actual authorized Drive/ReCents content from the existing content owner. */
  privateContent?:ReactNode;
  blocked?:boolean;
-};
+} & (
+ {account:null;onSignIn:()=>void;onOpenProfile?:never} |
+ {account:{id:string;name:string;avatarUrl:string};onOpenProfile:()=>void;onSignIn?:never}
+);
 /** Single existing-drawer entry for either Home header. Account changes reset
  * the drawer session, and the guest path never mounts private content.
  * Place beside HudHudHomeTheme without changing any presenter state. */
@@ -43,7 +43,7 @@ function HomeDrawerHeaderSession({night,account,onSignIn,onOpenProfile,privateCo
  return <>
   <button type="button" ref={opener} className="smhOrb hhHomeTheme smhHomeDrawerToggle" aria-label={visible?"Close Home drawer":"Open Home drawer"} title={visible?"Close menu":"Open menu"} aria-expanded={visible} aria-controls="smhAccountDrawer" disabled={blocked} onClick={toggle}><HomeDrawerToggleIcon/></button>
   <HomeAccountDrawer open={visible} night={night} avatarUrl={account?.avatarUrl||""} name={account?.name||"Guest"} guest={!account} privateOwnerId={account?.id||null}
-   opener={opener} onClose={()=>setOpen(false)} onProfile={()=>{setOpen(false);if(account)onOpenProfile();else onSignIn()}}
+   opener={opener} onClose={()=>setOpen(false)} onProfile={()=>{setOpen(false);if(account)onOpenProfile?.();else onSignIn?.()}}
    privateContent={privateContent}/>
  </>;
 }

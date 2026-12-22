@@ -1,5 +1,7 @@
 "use client";
 import HudHudHomeTheme from "./HudHudHomeTheme";
+import {HomeDrawerHeaderEntry} from "./HomeAccountDrawer";
+import "./home-account-drawer.css";
 import {tryHudHudInPlaceAnswer} from "../lib/hudhud-in-place-answer";
 import {interfaceAction} from "../lib/hudhud-interface";
 
@@ -131,6 +133,7 @@ export default function SearchGuestLanding({
    </div>
    <nav aria-label="Account shortcuts" className="smhUtilities">
     <HudHudHomeTheme night={night}/>
+    <HomeDrawerHeaderEntry night={night} account={null} onSignIn={onSignIn}/>
     <button className="smhOrb" type="button" aria-label="Sign in" title="Sign in" onClick={onSignIn}>
      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
       <circle cx="12" cy="8" r="3.5"/><path d="M5.4 20c.4-4 2.7-6 6.6-6s6.2 2 6.6 6"/>
@@ -194,7 +197,7 @@ export default function SearchGuestLanding({
     onVoiceQuestion={onValueChange} onPublicSearch={setPublicTopic} registerMicStop={registerMicStop} registerMicToggle={registerMicToggle} registerMicDecline={registerMicDecline} onMicStateChange={onMicStateChange}
     onOpenResults={onOpenResults}/>
   </div>
-  <div className="smhExplore">
+  <div className="smhExplore" data-home-drawer-motion-surface="true">
    <button type="button" className="smhProfilePeek" onClick={onSignIn} aria-label="Sign in to view your profile">
     <img src="/assets/avatars/default-male.jpg" alt=""/><span><strong>Your profile</strong><small>Sign in to see your posts, friends and followers</small></span><i aria-hidden="true">↗</i>
    </button>

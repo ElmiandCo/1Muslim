@@ -14,6 +14,8 @@ type Props = {
  onEditorHost?:(node:HTMLDivElement|null)=>void;
  cinema:boolean;
  pinned?:boolean;
+ speakerOn?:boolean;
+ onExit?:()=>void;
  idleFrame?:string;
  player:HudHudClipTransport|null;
  count:number;
@@ -30,6 +32,7 @@ type Props = {
  interact:()=>void;
  tapPhoto:()=>void;
  resetCamera:()=>void;
+ expandCamera?:(pane:Pane)=>void;
 };
 
 // The content stays mounted. Only grid placement changes, including for
@@ -71,7 +74,8 @@ export default function HudHudDualMedia(props:Props){
  function toggle(){
   if(player){
    if(player.snapshot().playing)player.pause();else if(player.playWithSound)player.playWithSound();else player.play();
-  }else if(playing||paused)togglePause?.();
+  }else if(count&&props.speakerOn===false)playFrom?.(index,false);
+  else if(playing||paused)togglePause?.();
   else if(count&&props.continueFinished?.())return;
   else if(count)playFrom?.(index,false);
   else if(!props.pinned)props.tapPhoto();
@@ -138,6 +142,10 @@ export default function HudHudDualMedia(props:Props){
    lastHover=event.timeStamp;
    setActivity(n=>n+1);
   };
+  const keyboardFocus=(event:FocusEvent)=>{if(event.target instanceof HTMLElement&&event.target.matches(":focus-visible"))activity()};
+  root.addEventListener("focusin",keyboardFocus);
+  root.addEventListener("hudhud:presenter-activity",activity);
+  root.addEventListener("hudhud:split-pinch-start",activity);
   root.addEventListener("pointermove",hover);
   root.addEventListener("pointerdown",press,{passive:true});
   secondary.current=mountMediaGestures({
@@ -150,7 +158,7 @@ export default function HudHudDualMedia(props:Props){
    onTap:()=>{
     activity();
     if(!cinema)latest.current.props.reveal("top");
-    if(!latest.current.props.player&&!latest.current.props.pinned)latest.current.toggle();
+    if(!root.querySelector(".hhControlDock .hhVisualTrack")&&!latest.current.props.player&&!latest.current.props.pinned)latest.current.toggle();
    }
   });
   gestures.current=controller;
@@ -158,9 +166,11 @@ export default function HudHudDualMedia(props:Props){
   controller.rotate(orientation.current);
   secondary.current?.rotate(otherAngle.current);
   const turn=(e:Event)=>{
-   const {angle,both}=(e as CustomEvent).detail||{};
+   const {angle,both,pane:logicalPane}=(e as CustomEvent).detail||{};
    if(![90,-90,180,-180,270,-270].includes(angle))return;
-   rotate(angle,both);activity();
+   if(!both&&logicalPane==="bottom"){otherAngle.current+=angle;secondary.current?.turnBy(angle)}
+   else if(!both&&logicalPane==="top"){orientation.current+=angle;controller.turnBy(angle)}
+   else rotate(angle,both);activity();
   };
   const home=()=>latest.current.transfer("top");
   root.addEventListener("hudhud:rotate",turn);
@@ -172,6 +182,9 @@ export default function HudHudDualMedia(props:Props){
    exchange.current?.dispose();exchange.current=null;
    if(props.pinned)root.dataset.mediaPane=previous;
    if(root.dataset.mediaPane==="top")delete root.dataset.mediaPane;
+   root.removeEventListener("focusin",keyboardFocus);
+   root.removeEventListener("hudhud:presenter-activity",activity);
+   root.removeEventListener("hudhud:split-pinch-start",activity);
    root.removeEventListener("pointermove",hover);
    root.removeEventListener("pointerdown",press);
    secondary.current?.dispose();secondary.current=null;
@@ -184,14 +197,15 @@ export default function HudHudDualMedia(props:Props){
  useEffect(()=>{if(!props.idleFrame)cancelReturn()},[props.idleFrame]);
  const transport=player?clock:null;
  return <HudHudMediaControls onEditorHost={props.onEditorHost} pane={pane} activity={activity}
-  playing={transport?.playing??playing} canPlay={player?transport?.ready!==false:Boolean(count&&playFrom)}
+  playing={transport?.playing??(playing&&props.speakerOn!==false)} onExit={props.onExit} canPlay={player?transport?.ready!==false:Boolean(count&&playFrom)}
   canSeek={player?!!transport?.canSeek:count>1&&!!select&&!!playFrom}
   unit={player?"seconds":"slides"} nativeControls={!!player}
   currentTime={player?transport?.currentTime??0:index+progress}
   duration={player?transport?.duration??0:count}
   previewAt={player?undefined:value=>props.previewAt(Math.min(count-1,Math.floor(value)))}
   onToggle={toggle} onScrubStart={start} onScrubEnd={finish}
-  onReset={()=>{cancelReturn();props.resetCamera();orientation.current=otherAngle.current=0;gestures.current?.reset();secondary.current?.reset()}}
+  onReset={()=>{cancelReturn();host.current?.dispatchEvent(new Event("hudhud:reset-split"));props.resetCamera();orientation.current=otherAngle.current=0;gestures.current?.reset();secondary.current?.reset()}}
+  onExpand={props.expandCamera?()=>{cancelReturn();props.expandCamera?.(pane)}:undefined}
   onRotate={()=>{cancelReturn();rotate(90,true)}}
   onTransfer={()=>transfer(pane==="top"?"bottom":"top")}/>;
 }

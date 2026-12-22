@@ -1,11 +1,15 @@
 import {HUDHUD_FOLLOWUP_TTL_MS,hudHudChoiceReply,type HudHudPendingOffer} from "./hudhud-offered-followup.mjs";
 import type {HudHudSpeechEntry} from "./hudhud-command-speech-review";
+import {activePresentationRating} from "./hudhud-usage-rewards.mjs";
+import {hudHudUnresolvedPhotoReference} from "./hudhud-live-photo-intent.mjs";
+import {homeContextPhotoAnchor,resolveHomeContextPhoto,type ContextPhotoAnchor,type ContextPhotoResolution,type ContextPhotoEvidence} from "./hudhud-context-photo.ts";
 
 type Message={role:"assistant"|"user";content:string};
 type Choice={label:string;text:string};
 type Prompt={question:string;choices:Choice[];quiz:boolean};
 export type HomeTurn={
  id:number;message:string;at:number;history:Message[];chat:boolean;subject:string;
+ photoReference?:boolean;photoResolution?:ContextPhotoResolution|null;photoAnchor?:ContextPhotoAnchor|null;
 };
 const tidy=(text:string)=>text.toLowerCase().normalize("NFKD").replace(/\p{M}/gu,"")
  .replace(/[^\p{L}\p{N}]+/gu," ").trim();
@@ -75,13 +79,23 @@ export function homeReplyGuidance(history:Message[],message:string){
  const choice=selectedHomeChoice(prompt,message);
  return [
   "Resolve short replies, corrections, pronouns and yes/no against the latest actual question or offer. Respect topic changes. Never treat a reply as authorization for an action.",
+  hudHudUnresolvedPhotoReference(message)?"For an unresolved image request, ask one concise targeted clarification based on the actual bounded conversation. Distinguish the fictional character, the actor, and the movie where relevant. Never claim a picture is shown or invent a cast name; only the client knows when a picture is visible.":"",
   prompt.quiz||quiz.test(message)?"For trivia, ask one question at a time. Grade an answer against the preceding question, acknowledge the chosen answer, gently correct a wrong one with a brief explanation, then ask one new question unless the user stops or changes direction. Recognize aliases and speech variants such as Nuh and Noah.":"",
   choice>=0?"The user selected option "+String.fromCharCode(65+choice)+" (position "+(choice+1)+"). Evaluate that option; the selection alone does not mean it is correct.":"",
  ].filter(Boolean).join(" ");
 }
 
+/** The canonical command is derived only from the same settled public turn.
+ * Keep the original user message in local history, and keep unresolved
+ * references out of the independent provider query. */
+export function homePhotoRequest(turn:HomeTurn):string|null{
+ return !turn.chat&&turn.photoReference&&turn.photoResolution?.kind==="resolved"?turn.photoResolution.request:null;
+}
 export function homeAskPayload(turn:HomeTurn,query:string,responseLanguage:string){
- return {message:turn.message,query:turn.chat?"":query.slice(0,90),history:turn.history,chat:turn.chat,responseLanguage};
+ const rating=turn.chat?undefined:activePresentationRating();
+ const resolved=homePhotoRequest(turn);
+ const dependent=turn.photoReference||hudHudUnresolvedPhotoReference(turn.message);
+ return {message:resolved||turn.message,query:turn.chat||dependent&&!resolved?"":(resolved||query).slice(0,90),history:turn.history,chat:turn.chat,responseLanguage,...(rating===undefined?{}:{presentationFeedback:rating})};
 }
 
 /** One instance per mounted, authenticated Home identity. No storage or audio. */
@@ -89,14 +103,16 @@ export function createHomeConversation(){
  let sequence=0,active:HomeTurn|null=null;
  let review:HudHudSpeechEntry[]=[];
  let context:Message[]=[];
- let last:{prompt:Prompt;at:number;subject:string;chat:boolean}|null=null;
+ let last:{prompt:Prompt;at:number;subject:string;chat:boolean;photoAnchor:ContextPhotoAnchor|null}|null=null;
  let voice:{key:string;at:number}|null=null;
  const offer:{current:HudHudPendingOffer|null}={current:null};
  function classify(text:string,now=Date.now()){
   const q=tidy(text);
   const reset=homeConversationReset(q);
   const fresh=last&&now>=last.at&&now-last.at<=HUDHUD_FOLLOWUP_TTL_MS?last:null;
-  const nextTopic=change.test(q)||explicit.test(q)&&!backReference.test(q);
+  const photoReference=hudHudUnresolvedPhotoReference(text);
+  const photoResolution=photoReference?resolveHomeContextPhoto(text,fresh?.photoAnchor??null,now,HUDHUD_FOLLOWUP_TTL_MS):null;
+  const nextTopic=change.test(q)||explicit.test(q)&&!backReference.test(q)&&!photoReference;
   const selected=fresh?selectedHomeChoice(fresh.prompt,q):-1;
   const askQuiz=quiz.test(q)&&(!explicit.test(q)||/^play (?:a )?(?:quiz|trivia)\b/.test(q))&&!change.test(q);
   const pending=!!fresh?.prompt.question;
@@ -104,30 +120,45 @@ export function createHomeConversation(){
   const short=pending&&q.split(" ").length<=12&&!incomplete&&!filler.test(q)&&
    !/^(?:who|what|when|why|how|where|which|tell me about|explain|describe|compare|give me|can you|is|are|does|did|i want|i wanna)\b/.test(q)&&
    !/\b(?:movie|video|photos?|images?|shopping|buy|search|quran|verse|surah)\b/.test(q);
-  const reference=!!fresh&&!incomplete&&!explicit.test(q)&&(correction.test(q)||follow.test(q)||backReference.test(q)||
+  const reference=!!fresh&&!incomplete&&!explicit.test(q)&&!photoReference&&(correction.test(q)||follow.test(q)||backReference.test(q)||
    fresh.chat&&/^(?:how (?:do|can|should) i|can you give me an example|please elaborate|and then|i (?:was|am|did|feel|think))\b/.test(q));
   const reply=!!q&&!reset&&!nextTopic&&(selected>=0||reference||short||
    !!fresh&&(pending||offer.current!==null)&&!!hudHudChoiceReply(q));
   const chat=reply||askQuiz||shortAnswer.test(q)||/^(?:option |letter )?[a-f]$/.test(q);
-  return {chat,reset,reply,settle:reset||reply||askQuiz,
-   clear:!!last&&(!fresh||nextTopic||askQuiz&&!reply||pending&&!chat)};
+  return {chat,reset,reply,photoReference,photoResolution,settle:reset||reply||askQuiz,
+   clear:!!last&&(!fresh||nextTopic||askQuiz&&!reply||pending&&!chat&&!photoReference)};
  }
  function begin(text:string,chat:boolean,now=Date.now()):HomeTurn{
   const message=text.trim().slice(0,1800);
   const plan=classify(message,now);
   if(plan.clear){last=null;context=[]}
   offer.current=null;
-  const subject=plan.reply&&last?last.subject:message.slice(0,160);
-  active={id:++sequence,message,chat,subject,at:now,history:homeContext(context)};
+  // A referential photo request is a visual turn, not a new subject or a
+  // private chat. Keep the prior question only as bounded conversation context.
+  // Retrieval still needs an independently resolved public entity.
+  const subject=plan.photoReference?(last?.subject||""):plan.reply&&last?last.subject:message.slice(0,160);
+  active={id:++sequence,message,chat,subject,at:now,history:homeContext(context),photoReference:plan.photoReference,photoResolution:chat?null:plan.photoResolution,
+   photoAnchor:!chat&&plan.photoResolution?last?.photoAnchor??null:null};
+  // Retire the previous public anchor immediately when a different or
+  // private turn begins, not only when its network response completes.
+  if(last&&(chat||!plan.photoReference||!plan.photoResolution))last={...last,photoAnchor:null};
   return active;
  }
- function complete(turn:HomeTurn,answer:string,now=Date.now()){
+ function complete(turn:HomeTurn,answer:string,now=Date.now(),photoEvidence?:ContextPhotoEvidence){
   if(turn!==active||!answer.trim())return false;
   active=null;
   const user:Message={role:"user",content:turn.message};
   const assistant:Message={role:"assistant",content:answer.trim().slice(0,12000)};
   context=homeContext([...turn.history,user,assistant]);
-  last={prompt:homePrompt(assistant.content,turn.subject),at:now,subject:turn.subject,chat:turn.chat};
+  // A clarification does not extend the original public anchor lifetime.
+  // An explicit character selection disambiguates that same anchor without
+  // inventing a cast member or claiming that any photo has been rendered.
+  const held=turn.photoAnchor;
+  const retained=held&&now>=held.at&&now-held.at<=HUDHUD_FOLLOWUP_TTL_MS?held:null;
+  const photoAnchor=turn.chat?null:turn.photoResolution?
+   retained&&turn.photoResolution.kind==="resolved"?{...retained,candidate:turn.photoResolution.candidate,mixedScreen:false}:retained:
+   homeContextPhotoAnchor(turn.message,now,photoEvidence);
+  last={prompt:homePrompt(assistant.content,turn.subject),at:now,subject:turn.subject,chat:turn.chat,photoAnchor};
   const gap=turn.at-(review.at(-1)?.updatedAt??turn.at);
   review=[...review.slice(-38),
    {id:turn.id*2,speaker:"user",text:turn.message,at:turn.at,updatedAt:turn.at,pauseBeforeMs:gap>=1800?gap:0},

@@ -5,6 +5,8 @@ import type {HudHudStoryScene} from "./hudhud-storyboard";
  * The existing voice route accepts up to 1800 characters per request. */
 export function hudHudContinuousStory(scenes:readonly HudHudStoryScene[],from=0):{
  text:string;beats:Array<{index:number;start:number;end:number}>}|null{
+ // Prayer poses must advance only at an actual per-step playback boundary.
+ if(scenes.some(scene=>scene.kind==="passage"&&scene.prayerStep))return null;
  const parts=scenes.slice(from).map((scene,offset)=>({scene,index:from+offset}))
   .filter(({scene})=>scene.narration.trim().length>0);
  if(parts.length<2)return null;

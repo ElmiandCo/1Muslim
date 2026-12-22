@@ -1,6 +1,7 @@
 "use client";
 
 import {useEffect,useState} from "react";
+import {GUEST_MAINTENANCE,HUDHUD_UPGRADE_MESSAGE} from "../lib/guest-maintenance";
 import {FRIDAY_CELEBRATION_CLICK_KEY,fridayLocalDate,shouldOfferFridayCelebration} from "../lib/hudhud-friday-celebration";
 import "./friday-ownership-celebration.css";
 
@@ -9,9 +10,10 @@ import "./friday-ownership-celebration.css";
  * Closing the invite hides it for this page visit, without trapping anyone.
  */
 export default function FridayOwnershipCelebration(){
- const [visible,setVisible]=useState(false);
+ const [visible,setVisible]=useState(GUEST_MAINTENANCE);
  const [closed,setClosed]=useState(false);
  useEffect(()=>{
+  if(GUEST_MAINTENANCE)return;
   const refresh=()=>{
    let clicked:string|null=null;
    try{clicked=window.localStorage.getItem(FRIDAY_CELEBRATION_CLICK_KEY)}catch{}
@@ -28,6 +30,11 @@ export default function FridayOwnershipCelebration(){
    window.clearInterval(id)};
  },[]);
  if(!visible||closed)return null;
+ if(GUEST_MAINTENANCE)return <aside className="focRibbon" aria-label="HudHud service update">
+  <img className="focBird" src="/assets/hudhud-logo.PNG" alt="" loading="lazy"/>
+  <div className="focCopy"><strong>{HUDHUD_UPGRADE_MESSAGE}</strong></div>
+  <button className="focDismiss" type="button" aria-label="Dismiss HudHud service update" onClick={()=>setClosed(true)}>×</button>
+ </aside>;
  const open=()=>{
   const today=fridayLocalDate(new Date());
   if(today)try{window.localStorage.setItem(FRIDAY_CELEBRATION_CLICK_KEY,today)}catch{}

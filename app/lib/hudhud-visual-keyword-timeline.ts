@@ -1,3 +1,4 @@
+import {hudHudCivicProcess,hudHudCivicVisualCues} from "./hudhud-civic-visuals.ts";
 import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "./hudhud-public-scene-topics.ts";
 import {hudHudNamedSceneTopics} from "./hudhud-scene-topics.ts";
 import {hudHudScreenTitles,hudHudScreenPosterQuery,hudHudScreenCastActors,hudHudScreenActorQuery,hudHudResolvedScreenTitle,hudHudIdentifiedScreenStillQuery} from "./hudhud-screen-media.ts";
@@ -30,6 +31,7 @@ export function hudHudVisualKeywordCues(
  if(typeof question!=="string"||typeof answer!=="string"||
   !answer.trim()||NO_MEDIA.test(question)||PRIVATE.test(question)||PRIVATE_PERSONAL.test(question)||VERSE_ONLY.test(question)||
   !Number.isFinite(limit)||limit<1)return [];
+ if(hudHudCivicProcess(question))return hudHudCivicVisualCues(question,answer.slice(0,7000),limit);
  const compound=visualLock(question);
  const source=answer.slice(0,7000),cues:HudHudKeywordCue[]=[];
  const identified=hudHudResolvedScreenTitle(question,source);

@@ -67,7 +67,7 @@ test("presentation has distinct image/text planes, a waveform only during speech
 
 test("three current membership options render in the real Search Home paired-card area",()=>{
  for(const text of ["Security Access","$1","for life","Unlocked","$5.99",
-  "$9.99/month","first month","Pro","$100","per year","Full HudHud presentations"]){
+  "$10.99/month","eligible first month","Pro","$100","per year","Full HudHud presentations"]){
   assert.ok(card.includes(text),"missing approved tier: "+text);
  }
  assert.doesNotMatch(card,/\$3\.99|CONCEPT PREVIEW|TEST MODE/);
@@ -109,7 +109,8 @@ test("Home replaces the old giant passage pane with the speaking two-card scene"
  assert.match(style,/\.shcStack\[data-has-reply="true"\]/);
  assert.match(style,/\.shcStack\[data-has-reply="true"\] \.shcVoiceEntrance/);
  assert.match(style,/\.shcCitedScene/);
- assert.match(card,/key=\{directionMode\?"direction-"\+directionMode:isAnswerMode\?"scene-media-"/);
+ assert.match(card,/key=\{isAnswerMode\?"scene-media-"/);
+ assert.match(card,/<HudHudDirectionLayer mode=/);
  assert.match(card,/key="tier-copy"/);
  assert.match(card,/<HudHudContinuousQuranReader key=\{readerIdentity\} narration=\{reader.frame.narration\}/);
  assert.doesNotMatch(card,/shcVerseArabic|shcVerseEnglish/);
@@ -123,8 +124,8 @@ test("topic visual results match question and never substitute unrelated Nature 
  const hook=read("app/search/useHudHudTopicImages.ts");
  const extractor=read("app/lib/hudhud-image-subject.ts");
  assert.match(member,/question=\{request\?\.mode==="chat"\?""\:thinking&&cardReply\?presentationQuestion:request\?\.query\|\|""\}/);
- assert.match(card,/useHudHudTopicImages\(privateConversation\|\|requestedVerseKey\|\|directionMode\|\|noWebPhotos\?"private":question/);
- assert.match(card,/privateConversation\|\|requestedVerseKey\|\|directionMode\|\|noWebPhotos\?"":line\?\.content\|\|""/);
+ assert.match(card,/useHudHudTopicImages\(privateConversation\|\|requestedVerseKey\|\|directDirectionRequest\|\|noWebPhotos\?"private":question/);
+ assert.match(card,/privateConversation\|\|requestedVerseKey\|\|directDirectionRequest\|\|noWebPhotos\?"":line\?\.content\|\|""/);
  assert.match(card,/const basePhotoUrl=displayedPreview\?/);
  assert.match(card,/style=\{\{backgroundImage:directionMode\|\|isAnswerMode\?"none"/);
  assert.match(card,/shcPhotoFallback/);
@@ -193,10 +194,10 @@ test("tapping each tier reveals only its own smart deal inside the existing Comm
  assert.match(card,/showingOffer\?<div className="shcAccessGuide"/);
  assert.match(card,/MEMBERSHIP_GUIDE\[plan\.id\]/);
  assert.match(card,/includes Security Access/i);
- assert.match(card,/\$9\.99\/month/);
+ assert.match(card,/\$10\.99\/month/);
  assert.match(card,/\$100 per year/);
  assert.match(card,/\/membership\?plan="\+plan\.id\+"#sponsor"/);
- assert.match(preview,/<section id="sponsor" className="membershipSponsor"/);
+ assert.match(preview,/id="sponsor"/);
  assert.match(preview,/Stripe verifies payment before membership activation/);
  assert.match(card,/Checkout preview only; no payment is collected/);
  assert.doesNotMatch(card,/checkout\.sessions\.create|window\.location\.href\s*=|\.play\(MEMBERSHIP_GUIDE/);

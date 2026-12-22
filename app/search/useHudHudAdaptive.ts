@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useLayoutEffect,useRef,type RefObject} from "react";
 import {interfaceAction,contextualRecap} from "../lib/hudhud-interface";
+import {HUDHUD_USAGE_REQUEST} from "../lib/hudhud-usage-rewards.mjs";
 import {setHomeTheme} from "./HudHudHomeTheme";
 import type {mountPaneCamera} from "./hudhud-pane-camera";
 import "./hudhud-adaptive.css";
@@ -50,6 +51,10 @@ export function useHudHudAdaptive(c:Config){
  },[paneDemo,root]);
  return (words:string)=>{
   const action=interfaceAction(words),host=root.current,cam=c.camera.current;
+  if(action?.kind==="usage"){
+   if(!host?.querySelector(".hhUsageRewardOverlay")&&!host?.classList.contains("hhPanes"))return false;
+   window.dispatchEvent(new Event(HUDHUD_USAGE_REQUEST));return true;
+  }
   if(!action||!host||!cam||!enabled)return false;
   if(demo)c.stopDemo?.();
   const send=(name:string,detail:unknown)=>host.dispatchEvent(new CustomEvent(name,{detail}));

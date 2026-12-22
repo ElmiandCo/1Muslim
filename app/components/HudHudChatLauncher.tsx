@@ -13,14 +13,24 @@ import HudHudVoiceSpiral from "./HudHudVoiceSpiral";
 import HudHudGuidance from "./HudHudGuidance";
 import {ProfileActivityTracker} from "./ProfileAnalytics";
 import {HUDHUD_UNLOCKED_URL,HUDHUD_UNLOCKED_MESSAGE,HUDHUD_UNLOCKED_CTA,isHudHudFreeLimitError} from "../lib/hudhud-limit-upgrade.mjs";
+import {hudHudLimitOffer,verifiedHudHudQuota,type HudHudAccessTier} from "../lib/hudhud-access-ladder.mjs";
 
 type Profile={display_name:string|null;gender:string|null;avatar_gender:string|null;avatar_package:string|null;avatar_config:Record<string,unknown>|null;profile_accent:string|null};
 type Message=HudHudMessage;
 const welcome:Message={id:0,role:"hudhud",text:"Assalamu alaikum! I'm HudHud. Ask me how to use 1Muslim, change your profile photo, find your Ashab, or share a verse."};
+// The legacy draggable launcher (gold tail) is separate from Search Home's intelligent HudHud.
+const LEGACY_ORB_HIDDEN_ROUTES=["/quran-library","/quran-studio","/elm-tent/quran","/stories","/deepwatch","/deep-watch","/pulse","/messages","/messenger","/posts","/ummah","/community","/profile","/qibla","/newsletter","/newsletters","/1qibla"] as const;
 export default function HudHudChatLauncher(){
  const route=usePathname();
+ // The checkout is a dedicated transaction surface. Unmount the complete
+ // floating avatar, its tail, popovers, guidance and motion effects here.
+ if(route==="/membership"||route?.startsWith("/membership/"))return null;
+ if(route==="/shop"||route?.startsWith("/shop/"))return null;
+ return <HudHudChatLauncherActive/>;
+}
+function HudHudChatLauncherActive(){
+ const route=usePathname();
  const pathname=route==="/" ? "/search" : route;
- const router=useRouter();
  // Keep the source location when opening full-screen HudHud from ANY
  // in-app entry (including plain Links and navigation shortcuts). SPA
  // transitions do not update document.referrer, so store a same-origin path.
@@ -32,6 +42,15 @@ export default function HudHudChatLauncher(){
     sessionStorage.setItem("1muslim:hudhud:return",origin);
   }catch{}
  },[pathname]);
+ if(pathname==="/create"||pathname.startsWith("/create/"))return <ProfileActivityTracker/>;
+ if(/^\/(?:messages|notifications)(?:\/|$)/.test(pathname))return <ProfileActivityTracker/>;
+ if(LEGACY_ORB_HIDDEN_ROUTES.some(root=>pathname===root||pathname.startsWith(root+"/")))return <ProfileActivityTracker/>;
+ return <LegacyHudHudChatLauncher/>;
+}
+function LegacyHudHudChatLauncher(){
+ const route=usePathname();
+ const pathname=route==="/" ? "/search" : route;
+ const router=useRouter();
  const isProfileOrb=pathname==="/profile";
  const isQiblaRoute=pathname==="/qibla"||pathname.startsWith("/qibla/");
  const [qiblaDock,setQiblaDock]=useState<{x:number;y:number;visible:boolean}|null>(null);
@@ -60,7 +79,7 @@ export default function HudHudChatLauncher(){
  const [orbSpeaking,setOrbSpeaking]=useState(false);
  // Animate from existing speech output ONLY. Never request another microphone.
  useEffect(()=>{
-  if(pathname==="/search"||pathname==="/hudhud")return;
+ if(pathname==="/search"||pathname==="/hudhud")return;
   const update=()=>setOrbSpeaking(Boolean(window.speechSynthesis?.speaking));
   update();
   const clock=window.setInterval(update,300);
@@ -147,6 +166,9 @@ export default function HudHudChatLauncher(){
  useEffect(()=>{if(pathname!=="/")return;const onSlide=(e:Event)=>{const d=(e as CustomEvent<{page?:string;slide?:string;name?:string}>).detail;if([d?.page,d?.slide,d?.name].some(v=>typeof v==="string"&&/profile/i.test(v))){setDismissed(false);try{sessionStorage.removeItem("1muslim-hudhud-offscreen")}catch{}}};window.addEventListener("1muslim:workspace-slide",onSlide);return()=>window.removeEventListener("1muslim:workspace-slide",onSlide)},[pathname]);
  const [messages,setMessages]=useState<Message[]>([welcome]),[draft,setDraft]=useState(""),[pending,setPending]=useState<{url:string;name:string}|null>(null),[notice,setNotice]=useState("");
  const [hudhudSending,setHudhudSending]=useState(false),[hudhudRemaining,setHudhudRemaining]=useState<number|null>(null),[hudhudUnlocked,setHudhudUnlocked]=useState(false);
+ const [accessTier,setAccessTier]=useState<HudHudAccessTier|null>(null);
+ const offerFor=(tier:HudHudAccessTier|null)=>hudHudLimitOffer(tier)??{message:HUDHUD_UNLOCKED_MESSAGE,cta:HUDHUD_UNLOCKED_CTA,href:HUDHUD_UNLOCKED_URL};
+ const applyQuota=(payload:unknown)=>{const quota=verifiedHudHudQuota(payload);if(quota){setAccessTier(quota.accessTier);setHudhudRemaining(quota.remaining);setHudhudUnlocked(quota.accessTier==="unlimited");}};
  useEffect(()=>{
    const onQuranCompanion=(event:Event)=>{
      const detail=(event as CustomEvent<{verse?:string;chapter?:string;word?:string}>).detail;
@@ -168,7 +190,7 @@ export default function HudHudChatLauncher(){
    if(!open)return;
    let alive=true;
    fetch("/api/discover/ask",{cache:"no-store"}).then(async r=>{if(!r.ok)throw Error("HudHud connection unavailable");return r.json();})
-    .then(data=>{if(alive){setHudhudRemaining(typeof data.remaining==="number"?data.remaining:null);setHudhudUnlocked(data.unlocked===true);}})
+    .then(data=>{if(alive){setHudhudRemaining(typeof data.remaining==="number"?data.remaining:null);setHudhudUnlocked(data.unlocked===true);applyQuota(data);}})
     .catch(()=>{if(alive)setNotice("HudHud's live conversation may be temporarily unavailable.");});
    return()=>{alive=false};
  },[open]);
@@ -247,7 +269,9 @@ export default function HudHudChatLauncher(){
   e.preventDefault();if((!draft.trim()&&!pending)||hudhudSending)return;
   const text=draft.trim(),image=pending?.url;
   const generation=chatGeneration.current;
-  if(hudhudRemaining===0&&!hudhudUnlocked){setMessages(prev=>[...prev,{id:nextId.current++,role:"hudhud",text:HUDHUD_UNLOCKED_MESSAGE,links:[{title:HUDHUD_UNLOCKED_CTA,href:HUDHUD_UNLOCKED_URL},{title:"Continue free search",href:"/search"}]}]);return;}
+  // The server re-verifies current access on every submission; a stale local
+  // zero must not block a member who just signed in or paid.
+
   const history=messages.filter(m=>m.id!==0).slice(-6).map(m=>({role:m.role==="hudhud"?"assistant":"user",content:m.text}));
   setMessages(prev=>[...prev,{id:nextId.current++,role:"user",text,image}]);
   setDraft("");setPending(null);setHudhudSending(true);setNotice("");
@@ -262,9 +286,10 @@ export default function HudHudChatLauncher(){
       body:JSON.stringify({query:text,message:text,history})});
     const data=await response.json();
     if(generation!==chatGeneration.current)return;
-    if(!hudhudUnlocked&&(data.limitReached||data.remaining===0))setHudhudRemaining(0);
+    if(response.ok||isHudHudFreeLimitError(data,response.status))applyQuota(data);
+    const offer=offerFor(verifiedHudHudQuota(data)?.accessTier??accessTier);
     if(!response.ok){
-      if(isHudHudFreeLimitError(data,response.status)){setMessages(prev=>[...prev,{id:nextId.current++,role:"hudhud",text:HUDHUD_UNLOCKED_MESSAGE,links:[{title:HUDHUD_UNLOCKED_CTA,href:HUDHUD_UNLOCKED_URL},{title:"Continue free search",href:"/search"}]}]);return;}
+      if(isHudHudFreeLimitError(data,response.status)){setMessages(prev=>[...prev,{id:nextId.current++,role:"hudhud",text:offer.message,links:[{title:offer.cta,href:offer.href},{title:"Continue free search",href:"/search"}]}]);return;}
       throw Error(data.error||"HudHud could not respond.");
     }
     if(typeof data.remaining==="number")setHudhudRemaining(data.remaining);
@@ -274,8 +299,8 @@ export default function HudHudChatLauncher(){
     setMessages(prev=>[
      ...prev,{id:nextId.current++,role:"hudhud",text:String(data.reply||""),links},
      ...(data.limitReached===true&&data.unlocked!==true&&data.remaining===0?
-      [{id:nextId.current++,role:"hudhud" as const,text:HUDHUD_UNLOCKED_MESSAGE,
-        links:[{title:HUDHUD_UNLOCKED_CTA,href:HUDHUD_UNLOCKED_URL}]}]:[])
+      [{id:nextId.current++,role:"hudhud" as const,text:offer.message,
+        links:[{title:offer.cta,href:offer.href}]}]:[])
     ]);
     window.dispatchEvent(new CustomEvent("1muslim:action-success"));
   }catch(error){if(generation===chatGeneration.current)setMessages(prev=>[...prev,{id:nextId.current++,role:"hudhud",text:error instanceof Error?error.message:"HudHud could not answer. Please retry."}]);}

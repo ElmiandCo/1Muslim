@@ -75,3 +75,18 @@ test("Visual program is bounded: no artificial narration timestamps or extra sli
  assert.match(source,/hudHudOpenPhotoTopics\(question,answer\)/);
  assert.match(source,/noImages\|\|exactVerse\|\|privateInfo/);
 });
+
+test("presidential process visuals are grounded in the final civic topic, not incidental words",async()=>{
+ const {hudHudCivicCaptionMatches,hudHudCivicVisualTopics}=await import("../app/lib/hudhud-civic-visuals.ts");
+ const question="What’s up, um, how do we become president?";
+ const answer="The United States Constitution establishes eligibility. Campaign for nomination. Voters cast ballots. The Electoral College votes. The inauguration follows.";
+ assert.equal(hudHudCivicCaptionMatches("American beetle",""+question),false);
+ assert.equal(hudHudCivicCaptionMatches("United States Constitution at the National Archives",question,"eligibility"),true);
+ assert.equal(hudHudCivicCaptionMatches("Presidential campaign rally",question,"eligibility"),false);
+ assert.equal(hudHudCivicCaptionMatches("Red beetle", "How do I become president of a company?"),null);
+ assert.equal(hudHudCivicVisualTopics(question,answer)[0],"United States presidential election");
+ assert.deepEqual(hudHudVisualKeywordCues(question,answer).map(c=>c.query),["United States Constitution","presidential campaign rally","election ballot box","Electoral College vote count","presidential inauguration"]);
+});
+
+// Keep the mounted narration backdrop hold/cleanup regression in prebuild.
+import "./hudhud-narration-backdrop-controls.test.mjs";

@@ -1,4 +1,6 @@
+import {hudHudWeddingFlowerCaption,hudHudWeddingFlowerTopics} from "./hudhud-presentation-topic.ts";
 import {constraints,matchesContext} from "./hudhud-visual-training.ts";
+import {hudHudCommunityCaptionMatches} from "./hudhud-public-scene-topics.ts";
 import {hudHudScreenIdentificationQuestion} from "./hudhud-screen-media.ts";
 /**
  * Bounded public, concrete topics extracted from ordinary natural language.
@@ -84,11 +86,13 @@ export function hudHudOpenPhotoTopics(question:string,answer:string):string[]{
 const entities:[string,RegExp][]=[
  ["mountain lion",/\b(?:mountain lions?|cougars?|pumas?|puma concolor|catamounts?)\b/i],
  ["sea lion",/\bsea lions?\b/i],
+ ["walrus",/\b(?:walrus(?:es)?|odobenus rosmarus)\b/i],
  ["red panda",/\b(?:red pandas?|ailurus fulgens|lesser pandas?)\b/i],
  ["New York",/\b(?:new york(?: city)?|nyc)\b/i]
 ];
 const normalize=(s:string)=>s.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu," ").trim();
 export function visualLock(question:string):string|null{
+ const floral=hudHudWeddingFlowerTopics(question);if(floral.length)return floral[0];
  // An identification clue is not the actual visual subject. Let the answer
  // resolve the public screen title instead of locking "that cartoon".
  if(hudHudScreenIdentificationQuestion(question))return null;
@@ -119,6 +123,9 @@ export function namedCompound(input:string){
 }
 export function visualEvidence(title:string,subject:string|null):boolean{
  if(!subject)return true;
+ const floral=hudHudWeddingFlowerCaption(title,subject);if(floral!==null)return floral;
+ const community=hudHudCommunityCaptionMatches(title,subject);
+ if(community!==null)return community;
  const caption=normalize(title||"");
  if(!caption)return false;
  // "New Apple products" is a temporal constraint. Licensed captions
@@ -126,6 +133,7 @@ export function visualEvidence(title:string,subject:string|null):boolean{
  if(constraints(subject).current)return matchesContext(title,subject);
  const entity=entities.find(([name])=>name.toLowerCase()===subject.toLowerCase());
  if(entity){
+  if(entity[0]==="walrus"&&/\b(?:billy ocean|song|album|band|mascot|costume|plush|toy|figurine|skeleton|logo|taxidermy|sea lions?|seals?)\b/i.test(caption))return false;
   if(entity[0]==="mountain lion"&&/\b(?:sneakers?|shoes?|brand|logo|jersey|team|ford|apple|os x|wallpaper for mac)\b/.test(caption))return false;
   if(entity[0]==="New York"&&/\b(?:new york times|yorkshire|knicks|yankees|jets|mets)\b/.test(caption))return false;
   return entity[1].test(caption);

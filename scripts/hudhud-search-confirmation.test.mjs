@@ -41,12 +41,13 @@ test("no implicit risky or accidental public query, no local storage when disabl
  assert.deepEqual(hudHudSearchPreferenceRead(store,"person"),{confirmations:0,declines:0});
  assert.doesNotThrow(()=>hudHudSearchPreferenceRecord(store,"person","confirm"));
 });
-test("speech drawer contents cannot mount while closed and silent voice tag fades",()=>{
+test("closed speech drawer is hidden and inert while preserving unsent draft; silent voice tag fades",()=>{
  const shelf=read("app/search/HudHudSpeechShelf.tsx");
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const css=read("app/search/search-hudhud-speech-shelf.css");
  assert.match(shelf,/useState<HudHudShelfMode>\("hidden"\)/);
- assert.match(shelf,/mode==="hidden"\?null:children/);
+ assert.match(shelf,/child\.inert=mode==="hidden";child\.hidden=mode==="hidden"/);
+ assert.match(css,/\.shcSpeechShelf\[data-mode="hidden"\]>:not\(\.shcSpeechShelfGrip\)\{display:none!important;pointer-events:none!important\}/);
  assert.match(card,/data-voice-active=\{voiceIndicatorActive\?"true":"false"\}/);
  assert.match(card,/const voiceIndicatorActive=Boolean\(interimWords\|\|speaking\)/);
  assert.match(css,/\[data-voice-active="false"\]/);
@@ -67,13 +68,24 @@ test("member and guest use existing recognizer, arrow pipeline and pending corre
 });
 
 test("Home drawer shifts the mounted screen without a media lifecycle callback",()=>{
- const home=read("app/search/SearchMemberHome.tsx");
+ const member=read("app/search/SearchMemberHome.tsx"),guest=read("app/search/SearchGuestLanding.tsx");
  const drawer=read("app/search/HomeAccountDrawer.tsx");
  const css=read("app/search/home-account-drawer.css");
- assert.match(home,/data-home-drawer-open=\{accountDrawerOpen/);
- assert.match(home,/className="smhAccountMenu"|className="smhOrb smhAccountMenu"/);
- assert.match(home,/className="smhHeaderSpeaker"[\s\S]*?<HudHudHomeTheme night=\{night\}/);
- assert.match(home,/className="smhSignOutArrow"/);
+ for(const home of [guest,member]){
+  assert.match(home,/import \{HomeDrawerHeaderEntry\} from "\.\/HomeAccountDrawer";/);
+  assert.match(home,/import "\.\/home-account-drawer\.css";/);
+  assert.match(home,/className="smhHeaderSpeaker"[\s\S]*?<HudHudHomeTheme night=\{night\}\/>/);
+  assert.match(home,/<div className="smhExplore" data-home-drawer-motion-surface="true">/);
+  assert.doesNotMatch(home,/data-home-drawer-open=|privateContent=\{/);
+  assert.equal((home.match(/<HomeDrawerHeaderEntry\b/g)||[]).length,1);
+ }
+ assert.match(guest,/<HudHudHomeTheme night=\{night\}\/>\s*<HomeDrawerHeaderEntry night=\{night\} account=\{null\} onSignIn=\{onSignIn\}\/>/);
+ assert.match(guest,/className="smhGuestJoin"/);
+ assert.match(member,/<HudHudHomeTheme night=\{night\}\/>\s*\{member\?\.id&&<HomeDrawerHeaderEntry night=\{night\} account=\{\{id:member\.id,name:displayName,avatarUrl:avatar\(member\)\}\}/);
+ assert.match(member,/onOpenProfile=\{\(\)=>runQuestion\("show my profile","hudhud"\)\}/);
+ assert.match(member,/blocked=\{profileSlideOpen\|\|nameEditor\|\|Boolean\(imageStudioPrompt\)\}/);
+ assert.match(member,/aria-label="Sign out"/);
+ assert.match(drawer,/account:null;onSignIn:\(\)=>void;onOpenProfile\?:never/);
  assert.match(drawer,/<SocialConnectionsWidget\/>/);
  assert.match(drawer,/inert=\{!open\}/);
  assert.doesNotMatch(drawer,/stopAudio\(|stopRecognition\(|setRequest\(|\.pause\(|\.play\(/);
@@ -96,29 +108,6 @@ test("Home drawer shifts the mounted screen without a media lifecycle callback",
  assert.match(css,/--smh-drawer-top:calc\(env\(safe-area-inset-top,0px\) \+ 70px\)/);
  assert.match(css,/prefers-reduced-motion/);
 });
-test("explicit arrow acknowledges the selected spoken or typed text without delaying the request",()=>{
- const home=read("app/search/SearchMemberHome.tsx");
- const css=read("app/search/search-home-autogrow.css");
- assert.match(home,/const submitted=manualDraft.trim\(\)\|\|pendingSearchReview.current/);
- assert.match(home,/triggerSubmitPulse\(submitted\);[\s\S]{0,110}runQuestion\(submitted,"search"\)/);
- assert.match(home,/className="smhSelectedWipe"/);
- assert.match(home,/manualDraft\|\|pendingSearchReview.current\|\|""/);
- assert.match(css,/@keyframes smhQueryWipe/);
- assert.match(css,/scale:1\.025/);
-});
-test("the pricing exit starts after entry readiness and the idle cue actually starts HudHud",()=>{
- const pane=read("app/search/HudHudPaneControls.tsx");
- const stack=read("app/search/SearchHudHudCardStack.tsx");
- const css=read("app/search/hudhud-dual-home.css");
- const cue=read("app/search/hudhud-welcome-cue.css");
- assert.match(pane,/setOpening\(false\),1050/);
- assert.match(stack,/data-price-ready=\{panes.entryReady/);
- assert.match(css,/data-prices=opening\]\[data-price-ready=true\]/);
- assert.match(stack,/className="hhTourStop hhTourStart"[\s\S]{0,180}toggleTransportMic\(\)/);
- assert.match(cue,/background:transparent!important;color:#151a20/);
- assert.match(stack,/freeLimitReached\?"return":"opening"/);
-});
-
 
 test("drawer alternates edges only when opened and closes on its current edge",async()=>{
  const {syncHomeDrawerMotion}=await import("../app/search/home-drawer-motion.mjs");

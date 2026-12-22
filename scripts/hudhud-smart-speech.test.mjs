@@ -1,4 +1,5 @@
 import "./hudhud-home-conversation.test.mjs";
+import "./hudhud-usage-rewards.test.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -81,7 +82,14 @@ test("one mic continues a long turn; only deliberate end-of-thought auto-submits
  assert.match(member,/const deferBrowserChunk=\(\)=>/);
  assert.match(member,/setSearch\(correctedPreview\)/);
  assert.match(member,/const review=hudHudVoiceSearchReview\(snapshot,pendingSearchReview.current,searchHabit.current\)/);
- assert.match(member,/if\(!plan\.autoSubmit&&review\.kind==="pass"&&!conversationTurn\(snapshot\)&&!\(pendingAssistantOffer\.current&&hudHudChoiceReply\(snapshot\)\)\)return/);
+ // The long-turn guard still rejects unfinished requests. Only the exact
+ // first-party reply matcher can take the separate local conversation lane.
+ assert.match(member,/const local=fastLocalTurn\(snapshot\);/);
+ assert.match(member,/if\(!local&&!plan\.autoSubmit&&review\.kind==="pass"&&!conversationTurn\(snapshot\)&&!\(pendingAssistantOffer\.current&&hudHudChoiceReply\(snapshot\)\)\)return/);
+ assert.match(member,/const fastLocalTurn=\(words:string\)=>[^\n]+&&shortLocalVoiceTurn\(words\);/);
+ assert.match(member,/if\(local&&\(!micEnabledByTap\.current\|\|!fastLocalTurn\(snapshot\)\)\)return/);
+ assert.match(member,/local\?HUDHUD_LOCAL_VOICE_FALLBACK_MS:plan\.silenceMs/);
+ assert.match(guest,/const localAllowed=\(\)=>fastLocal\.current&&!spoken\.current&&!quranOpen\.current&&!followup\.current&&!pendingSearch\.current&&!pendingVisual\.current;/);
  assert.match(member,/plan\.silenceMs\+\(allFinal\?0:500\)/);
  assert.match(guest,/rec\.continuous=true/);
  assert.match(guest,/unfinishedVoice\.current=full/);
@@ -93,12 +101,15 @@ test("concise public discovery and full private-in-session HudHud context are se
  const member=source("app/search/SearchMemberHome.tsx");
  const guest=source("app/search/SearchGuestHudHudHome.tsx");
  const stage=source("app/profile/ProfileImmersiveStage.tsx");
- assert.match(member,/setRequest\(\{query:shortQuery,voiceContext:displayTopic\?question:undefined/);
+ assert.match(member,/setRequest\(\{query:shortQuery,voiceContext:resolvedPhoto\|\|\(displayTopic&&!turn\.photoReference\?question:undefined\)/);
+ assert.match(member,/const resolvedPhoto=homePhotoRequest\(turn\)/);
+ assert.match(member,/if\(mode!=="chat"&&!turn\.photoReference\)void prefetchMemberResults\(shortQuery\)/);
  assert.match(stage,/const voiceMessage=request\.voiceContext\?\.trim\(\)\.slice\(0,1800\)\|\|q/);
  assert.match(stage,/request\.turn\?homeAskPayload\(request\.turn,q,hudHudResponseLanguage\(\)\)/);
  assert.match(guest,/body:JSON\.stringify\(homeAskPayload\(turn,shortQuery,hudHudResponseLanguage\(\)\)\)/);
  assert.doesNotMatch(guest,/history:\[\]/);
- assert.match(guest,/onVoiceQuestion\?\.\(hudHudTitle\(shortQuery\)\)/);
+ assert.match(guest,/onVoiceQuestion\?\.\(turn\.photoReference&&!resolvedPhoto\?"":hudHudTitle\(shortQuery\)\)/);
+ assert.match(guest,/onPublicSearch\?\.\(turn\.photoReference\?resolvedPhoto\|\|"":shortQuery\)/);
  assert.match(guest,/onOpenResults\(visualQuestion\)/);
 });
 

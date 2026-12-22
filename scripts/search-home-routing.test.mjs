@@ -79,7 +79,10 @@ test("visitors can search without signing in, while private account controls are
   const webSearch=read("app/components/WebSearchPanel.tsx");
   const proxy=read("utils/supabase/proxy.ts");
   const css=read("app/search/search.css");
-  assert.match(page,/const \[account,setAccount\]=useState<"checking"\|"guest"\|"member">\("checking"\)/);
+  assert.match(page,/const \[account,setAccount\]=useState<"checking"\|"guest"\|"member">\(GUEST_MAINTENANCE\?"guest":"checking"\)/);
+  assert.match(page,/useEffect\(\(\)=>\{\s*if\(GUEST_MAINTENANCE\)return;\s*let active=true;\s*const db=createClient\(\);/);
+  assert.match(page,/const openAuth=\(mode:SearchAuthMode\)=>\{\s*if\(GUEST_MAINTENANCE\)\{showMaintenanceAccountNotice\(\);return;\}/);
+  assert.match(proxy,/if\(GUEST_MAINTENANCE\)\{[\s\S]*?path==="\/api\/auth"[\s\S]*?status:503[\s\S]*?const publicPath=path==="\/"\|\|path==="\/search"[\s\S]*?if\(publicPath\)return NextResponse\.next\(\{request\}\);[\s\S]*?return NextResponse\.redirect\(destination,307\);/);
   assert.match(page,/account==="guest"\?<div className="dsGuestAccount"/);
   assert.match(page,/account==="member"\?<>/);
   assert.match(page,/href="\/auth\?next=%2Fsearch&login=1"/);
@@ -89,6 +92,30 @@ test("visitors can search without signing in, while private account controls are
   assert.match(webSearch,/\/api\/web-search\?q=/);
   assert.match(proxy,/pathname === "\/search"/);
   assert.match(css,/\.dsResultsNight \.dsGuestAccount/);
+});
+
+test("guest maintenance mounts the existing shell reveal without private global chrome",()=>{
+  const layout=read("app/layout.tsx");
+  const css=read("app/globals.css");
+  const shell=read("app/components/AppShellLifecycle.tsx");
+  const maintenance=layout.match(/if\(GUEST_MAINTENANCE\)return ([^\n]+)/)?.[1];
+  assert.ok(maintenance,"maintenance layout must be explicit");
+  // Fail open at first paint even if the client reveal effect never runs.
+  assert.match(maintenance,/<html lang="en" data-one-shell-ready="true"><body><AppShellLifecycle\s*\/>/);
+  const page=read("app/search/page.tsx");
+  const card=read("app/search/FridayOwnershipCelebration.tsx");
+  assert.doesNotMatch(page,/GuestMaintenanceHome|SearchHubNormal/);
+  assert.match(page,/if\(account==="guest"&&!showAuth&&homeMode\)return <HomeIntroBoundary bypassIntro=\{GUEST_MAINTENANCE\}[\s\S]*?<SearchGuestLanding/);
+  assert.match(card,/if\(GUEST_MAINTENANCE\)return <aside className="focRibbon"/);
+  assert.match(card,/Dismiss HudHud service update/);
+  assert.match(read("app/lib/guest-maintenance.ts"),/HudHud is going through significant upgrades and will resume full services shortly\./);
+  assert.match(maintenance,/<HudHudMotionShell>\{children\}<\/HudHudMotionShell>/);
+  assert.match(maintenance,/<MaintenanceAccountNotice\s*\/>/);
+  assert.doesNotMatch(maintenance,/<(?:SitePresenceHeartbeat|PersistentMessengerCall|GlobalNavigation|PersistentMuslimSync)\b/);
+  assert.match(css,/html:not\(\[data-one-shell-ready="true"\]\) body::after\{opacity:1\}/);
+  assert.match(shell,/root\.dataset\.oneShellReady="true"/);
+  assert.match(shell,/frame=requestAnimationFrame\(\(\)=>\{frame=requestAnimationFrame\(reveal\)\}\)/);
+  assert.match(layout,/return <html lang="en"><body><AppShellLifecycle\s*\/>\s*<PulseHomeOverlay/);
 });
 
 test("personalized Search Profile keeps immersive search but relegates own posts to full profile",()=>{
@@ -358,8 +385,8 @@ test("HudHud maintains a 100-response individual limit with a reasoning tier",()
  const page=read("app/hudhud/page.tsx");
  const styles=read("app/hudhud/hudhud.css");
  const sql=read("supabase/migrations/20261201073000_hudhud_100_responses_per_user.sql");
- assert.match(api,/FREE_TURNS = 100/);
- assert.match(api,/reserve_hudhud_v2_turn/);
+ assert.match(api,/HUDHUD_ACCESS_LIMITS\[accessTier\]/);
+ assert.match(api,/reserve_hudhud_tier_turn/);
  assert.match(api,/HUDHUD_REASONING_MODEL/);
  assert.match(api,/HUDHUD_DAILY_AI_LIMIT/);
  // The signed lab experiment added in #2018 is the only allowed fast-model default.
@@ -604,7 +631,7 @@ test("checkout remains server-side verified: browser can only request a plan, ne
  assert.match(gate,/server-side auth and billing remain unchanged/);
  assert.match(page,/<MembershipCheckoutPreview\/>/);
  assert.match(ui,/\$5\.99/);
- assert.match(ui,/\$9\.99\/month/);
+ assert.match(ui,/\$10\.99\/month/);
  assert.match(ui,/\$100/);
  assert.match(ui,/fetch\("\/api\/membership\/checkout"/);
  assert.match(api,/const user=await authenticatedUser\(\)/);

@@ -1,3 +1,5 @@
+import {hudHudWeddingFlowerCaption} from "./hudhud-presentation-topic.ts";
+import {hudHudCivicCaptionMatches} from "./hudhud-civic-visuals.ts";
 import {historicalImageEvidence} from "./hudhud-home-media.ts";
 import {hudHudVerifiedPlaceSubject,hudHudTitleMatchesHiraSite,HIRA_VISUAL_SUBJECT} from "./hudhud-visual-places";
 import {hudHudComputerInventionSubject,hudHudHistoricalComputerCaptionMatches,hudHudPublicPersonMention,hudHudPublicPersonCaptionMatches} from "./hudhud-live-followup";
@@ -5,7 +7,7 @@ import {hudHudNamedSceneSubject,hudHudPublicMediaSubject,hudHudMediaTitleMatches
 export {hudHudPublicMediaSubject,hudHudMediaTitleMatchesCaption};
 import {hudHudFootwearPhotoMatches,hudHudHeelEvidence} from "./hudhud-footwear-visuals";
 import {hudHudCellScienceCaptionMatches} from "./hudhud-cell-science-media";
-import {HUDHUD_DOG_CAPTION,hudHudPublicBeatFocus,hudHudDomesticBeatFocus,hudHudNamedBirdCaption} from "./hudhud-public-scene-topics";
+import {HUDHUD_DOG_CAPTION,hudHudPublicBeatFocus,hudHudDomesticBeatFocus,hudHudNamedBirdCaption,hudHudCommunityCaptionMatches} from "./hudhud-public-scene-topics";
 import {hudHudPandasSourceMatches,hudHudPandasSense} from "./hudhud-pandas-sense";
 import {hudHudScreenMediaSeries,hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches,hudHudScreenTitles,hudHudScreenPortraitSubject,hudHudScreenPortraitCaptionMatches,hudHudScreenCastActors} from "./hudhud-screen-media";
 
@@ -18,6 +20,7 @@ const clean=(text:string)=>text.toLowerCase().normalize("NFKD")
 const SAVANNAH_CAT=/\b(?:savann?ah?\s+(?:cats?|kittens?|breed)|(?:cats?|kittens?)\s+(?:of\s+the\s+)?savann?ah?)\b/i;
 const NOT_SAVANNAH_CAT=/\b(?:cheetahs?|leopards?|jaguars?|servals?|lions?|tigers?|hyenas?|wildlife safari|savann?ah?\s+(?:landscape|grasslands?|plains?|trees?|elephants?))\b/i;
 const animals:Record<string,RegExp>={
+ walrus:/\b(?:walrus(?:es)?|odobenus rosmarus)\b/i,
  cheetah:/\bcheetahs?\b/i,
  leopard:/\bleopards?\b/i,
  jaguar:/\bjaguars?\b/i,
@@ -37,7 +40,7 @@ const animals:Record<string,RegExp>={
  horse:/\bhorses?\b/i,
  wolf:/\b(?:wolves|wolf)\b/i,
 };
-const animalOrder=["cheetah","leopard","jaguar","lion","tiger","elephant","giraffe","bat","hyena","shark","turtle","zebra","horse","wolf","squirrel","pelican","dog","cat"] as const;
+const animalOrder=["walrus","cheetah","leopard","jaguar","lion","tiger","elephant","giraffe","bat","hyena","shark","turtle","zebra","horse","wolf","squirrel","pelican","dog","cat"] as const;
 const NAMED_CAR_MODEL=/\b(?:Toyota\s+(?:Supra|Corolla|Camry|GR86|Prius|Land\s+Cruiser)|Porsche\s+(?:911|Cayenne|Taycan)|BMW\s+(?:M3|M4|M5|i8)|Honda\s+(?:Civic|Accord)|Ford\s+(?:Mustang|F-150)|Nissan\s+(?:GT-R|Skyline|370Z)|Tesla\s+Model\s+[3SXY])\b/i;
 const meaningful=(value:string)=>clean(value).split(" ").filter(Boolean);
 export const hudHudNamedCarModel=(text:string)=>text.match(NAMED_CAR_MODEL)?.[0]||null;
@@ -90,6 +93,11 @@ export function hudHudPresentationSubject(question:string):string|null{
 /** Does source metadata actually describe the named object? E.g. dog ≠ cheetah.
  * Do not accept a generic wildlife/gallery caption as proof. */
 export function hudHudSourceMatchesSubject(title:string,question:string):boolean{
+ const floral=hudHudWeddingFlowerCaption(title,question);if(floral!==null)return floral;
+ const community=hudHudCommunityCaptionMatches(title,question);
+ if(community!==null)return community;
+ const civic=hudHudCivicCaptionMatches(title,question);if(civic!==null)return civic;
+ if(hudHudPresentationSubject(question)==="walrus")return animals.walrus.test(title)&&! /\b(?:billy ocean|song|album|band|mascot|costume|plush|toy|figurine|skeleton|logo|taxidermy|sea lions?|seals?)\b/i.test(title);
  const heelMatch=hudHudHeelEvidence(title,question);
  if(heelMatch!==null)return heelMatch&&hudHudFootwearPhotoMatches(title,question);
  const evidence=historicalImageEvidence(title,question);
@@ -165,6 +173,11 @@ export function hudHudPhotoRespectsUserSpecifications(title:string,question:stri
 }
 
 export function hudHudPhotoIsRelevant(title:string,question:string,passage:string):boolean{
+ const floral=hudHudWeddingFlowerCaption(title,question);if(floral!==null)return floral;
+ const community=hudHudCommunityCaptionMatches(title,question);
+ if(community!==null)return community;
+ const civic=hudHudCivicCaptionMatches(title,question,passage);if(civic!==null)return civic;
+ if(hudHudPresentationSubject(question)==="walrus")return animals.walrus.test(title)&&! /\b(?:billy ocean|song|album|band|mascot|costume|plush|toy|figurine|skeleton|logo|taxidermy|sea lions?|seals?)\b/i.test(title);
  const exactScreenVisual=hudHudScreenPosterSubject(question);
  if(exactScreenVisual)return hudHudScreenPosterCaptionMatches(title,exactScreenVisual);
  const heelMatch=hudHudHeelEvidence(title,question);

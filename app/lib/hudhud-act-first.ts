@@ -27,7 +27,8 @@ export function arrivalWord(text:string,offset:number,active:boolean){
  let word="";
  for(const match of text.matchAll(/\b(?:Welcome|One Muslim|our game)\b/gi)){
   if((match.index??0)>offset)break;
-  word=match[0].toLowerCase()==="our game"?"":match[0];
+  const spoken=match[0].toLowerCase();
+  word=spoken==="our game"?"":spoken==="one muslim"?"1Muslim":match[0];
  }
  return word;
 }

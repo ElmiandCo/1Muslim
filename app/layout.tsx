@@ -1,3 +1,6 @@
+import {Suspense} from "react";
+import {GUEST_MAINTENANCE} from "./lib/guest-maintenance";
+import MaintenanceAccountNotice from "./components/MaintenanceAccountNotice";
 import "./globals.css";
 import "./ummah-conversation-polish.css";
 import "./deepwatch/deepwatch.css";
@@ -11,6 +14,7 @@ import "./hudhud-live-mini.css";
 import Script from "next/script";
 import GlobalNavigation from "./components/GlobalNavigation";
 import AppShellLifecycle from "./components/AppShellLifecycle";
+import PulseHomeOverlay from "./pulse/PulseHomeOverlay";
 import XPTracker from "./components/XPTracker";
 import HudHudAmbientReward from "./components/HudHudAmbientReward";
 import SitePresenceHeartbeat from "./components/SitePresenceHeartbeat";
@@ -63,7 +67,8 @@ export const metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en"><body><AppShellLifecycle /><SitePresenceHeartbeat /><SiteChromeTheme /><ProfileThemeSync /><GlobalCinematicAccess><HudHudMotionShell><GlobalNavigation />{children}</HudHudMotionShell></GlobalCinematicAccess><PersistentMessengerCall /><PersistentMuslimSync /><PersistentDailyVideo /><VisitorFeedback /><LocationOnboarding /><PersistentAdhan /><HudHudChatLauncher /><HudHudTacticalVision /><HudHudSelectionTranslate /><HudHudLiveMiniPlayer /><ElmiLayerX /><XPTracker /><HudHudAmbientReward /><PersistentQuranStudio /><NotificationToaster /><GlobalSettingsCanvas /><HudHudSpeakerCoach /><Script src="https://www.googletagmanager.com/gtag/js?id=G-DSLVB0HSGV" strategy="afterInteractive" /><Script id="google-analytics" strategy="afterInteractive">{`window.dataLayer = window.dataLayer || [];
+  if(GUEST_MAINTENANCE)return <html lang="en" data-one-shell-ready="true"><body><AppShellLifecycle /><SiteChromeTheme/><GlobalCinematicAccess><HudHudMotionShell>{children}</HudHudMotionShell></GlobalCinematicAccess><Suspense fallback={null}><MaintenanceAccountNotice/></Suspense></body></html>;
+  return <html lang="en"><body><AppShellLifecycle /><PulseHomeOverlay /><SitePresenceHeartbeat /><SiteChromeTheme /><ProfileThemeSync /><GlobalCinematicAccess><HudHudMotionShell><GlobalNavigation />{children}</HudHudMotionShell></GlobalCinematicAccess><PersistentMessengerCall /><PersistentMuslimSync /><PersistentDailyVideo /><VisitorFeedback /><LocationOnboarding /><PersistentAdhan /><HudHudChatLauncher /><HudHudTacticalVision /><HudHudSelectionTranslate /><HudHudLiveMiniPlayer /><ElmiLayerX /><XPTracker /><HudHudAmbientReward /><PersistentQuranStudio /><NotificationToaster /><GlobalSettingsCanvas /><HudHudSpeakerCoach /><Script src="https://www.googletagmanager.com/gtag/js?id=G-DSLVB0HSGV" strategy="afterInteractive" /><Script id="google-analytics" strategy="afterInteractive">{`window.dataLayer = window.dataLayer || [];
 function gtag(){window.dataLayer.push(arguments);}
 gtag("js", new Date());
 gtag("config", "G-DSLVB0HSGV");`}</Script></body></html>;

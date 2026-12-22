@@ -74,7 +74,11 @@ test("Voice/photo display preserves the same source-backed pipeline",()=>{
  assert.match(layered,/privateConversation\?"":line\.content/);
  assert.match(layered,/const searchedPhotos=useHudHudTopicImages\(privateConversation\?"private":question/);
  assert.match(layered,/hudHudPhotoIsRelevant\(photo.title,visualQuestion,line.content\)/);
- assert.match(layered,/if\(img\.decode\)await img\.decode\(\);\s*if\(!live\)return;[\s\S]{0,150}lastSettledPicture\.current=photo;setLoadedPhotoSrc\(photo\.src\)/);
+ // Decode readiness is leased to the current presentation scene, never just the URL.
+ assert.match(layered,/if\(img\.decode\)await img\.decode\(\);\s*if\(!live\)return;\s*if\(!img\.naturalWidth\|\|!img\.naturalHeight\)\{imageLoadFailed\(photo\.src\);return\}\s*lastSettledPicture\.current=photo;setLoadedPicture\(\{key:pictureKey,src:photo\.src\}\)/);
+ assert.match(layered,/const loadedPhotoSrc=loadedPicture\?\.key===pictureKey\?loadedPicture\.src:""/);
+ assert.match(layered,/return\(\)=>\{live=false;img\.onload=null;img\.onerror=null\}/);
+ assert.match(layered,/const previousPicture=previousPictureState\?\.key===pictureKey&&\s*matchesContext\(previousPictureState\.photo\.title\|\|"",exactBeat\)&&\s*!blockedPhotos\.has\(previousPictureState\.photo\.src\)/);
  assert.doesNotMatch(layered,/onLoad=\{\(\)=>\{lastSettledPicture\.current=photo/);
  assert.match(layered,/useHudHudSinglePhotoDirector\(\{/);
 });
@@ -166,3 +170,15 @@ test("same public science query is used before and after AI narration completes"
  const server=readFileSync(new URL("../app/api/web-search/images/route.ts",import.meta.url),"utf8");
  assert.match(server,/const mediaQuery=hudHudCellScienceQuery\(query\)\|\|query/);
 });
+
+ test("blue wedding flower speech keeps the same subject through planner, provider ranking and scene relevance",()=>{
+ const q="deal with blue flowers and weddings most popular", answer="Blue wedding flowers can include hydrangeas, bridal bouquets and floral centerpieces.";
+ assert.deepEqual(director.planHudHudMedia(q,answer).topics,["blue wedding flowers","blue bridal bouquet","blue wedding floral centerpieces"]);
+ assert.equal(subject.hudHudImageSubject(q,answer),"blue wedding flowers");
+ const image=(id,title)=>({title,source:"example.org",imageUrl:"https://example.org/"+id+".jpg",pageUrl:"https://example.org/"+id,width:1000,height:800});
+ const choices=[image("1","Blue hydrangeas in a bridal bouquet"),image("2","Red wedding bouquets"),image("3","Blue flowers in a garden"),image("4","Blue floral centerpieces at a wedding")];
+ assert.deepEqual(rank.rankHudHudImageResults(choices,"blue wedding flowers").map(x=>x.imageUrl),[choices[0].imageUrl,choices[3].imageUrl]);
+ assert.equal(relevance.hudHudPhotoIsRelevant(choices[0].title,q,answer),true);
+ assert.equal(relevance.hudHudPhotoIsRelevant(choices[1].title,q,answer),false);
+ assert.equal(relevance.hudHudPhotoIsRelevant(choices[2].title,q,answer),false);
+ });

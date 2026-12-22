@@ -1,3 +1,5 @@
+import {hudHudWeddingFlowerTopics} from "./hudhud-presentation-topic.ts";
+import {hudHudCivicVisualTopics} from "./hudhud-civic-visuals.ts";
 import {hudHudImageTopics} from "./hudhud-image-subject";
 import {hudHudResolvedScreenTitle} from "./hudhud-screen-media";
 import {hudHudConversationNeedsNoWebPhotos} from "./hudhud-family-visual-safety.ts";
@@ -50,7 +52,13 @@ export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
  const compound=noImages||exactVerse||privateInfo?null:visualLock(question);
  const canonical=compound&&original[0]?.toLowerCase().replace(/s$/,"")===compound.toLowerCase().replace(/s$/,"")?original[0]:compound;
  const identified=noImages||privateInfo||exactVerse?null:hudHudResolvedScreenTitle(question,answer);
- const topics=identified?original:canonical?[...new Set([canonical,...keywordTopics])].slice(0,10):singlePhotoTurn?[original[0]]:
+ const civicTopics=noImages||exactVerse||privateInfo?[]:hudHudCivicVisualTopics(question,answer);
+ // Habitat questions keep the named animal on every image query, even when
+ // narration mentions oceans, coastlines or unrelated broad geography.
+ const habitatTopics=compound==="walrus"&&/\b(?:where|habitat|live|range|found)\b/i.test(question)?
+  ["walrus on Arctic sea ice","walrus herd Arctic coast","walrus swimming Arctic waters"]:[];
+ const floralTopics=noImages||exactVerse||privateInfo?[]:hudHudWeddingFlowerTopics(question);
+ const topics=floralTopics.length?floralTopics:habitatTopics.length?habitatTopics:civicTopics.length?civicTopics:identified?original:canonical?[...new Set([canonical,...keywordTopics])].slice(0,10):singlePhotoTurn?[original[0]]:
   [...new Set([...original,...openTopics,...publicTopics,...keywordTopics])].slice(0,12);
  const subject=topics[0]||null;
  const wordCount=answer.trim().split(/\s+/).filter(Boolean).length;

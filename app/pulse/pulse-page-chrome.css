@@ -1,0 +1,5 @@
+/* Standalone PuLsE owns its own header and back button. Scope strictly to
+   the route marker; the embedded HudHud composer never alters Home chrome.
+   The launcher's profile/entitlement and navigation state remain mounted. */
+body:has(main[data-pulse-page="true"]) :is(.oneGlobalNav,.oneGlobalNavPinnedEmblem,.oneGlobalNavDialogBackdrop,.hh-chat-orb,.hh-orb-living-tail,.hh-restore-tab,.hh-trail-layer,.hh-orb-observation,.hh-magnetic-signal,.hh-dismiss-target,.hh-dismiss-poof,.hh-quick-menu,.hh-orb-tour,.hh-farewell){display:none!important;}
+body:has(main[data-pulse-page="true"]){padding-bottom:0!important;}

@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {hudHudQuickGreeting} from "../app/lib/hudhud-quick-greeting.ts";
+import {hudHudLivePhotoSubject,hudHudUnresolvedPhotoReference} from "../app/lib/hudhud-live-photo-intent.mjs";
+import {imageQueryFromHudHud,selectHudHudPresentation} from "../app/lib/hudhud-presentation.ts";
+import {homeReply} from "../app/lib/hudhud-home-reply.ts";
+import {hudHudVoiceSettledPlan} from "../app/lib/hudhud-voice-live-draft.mjs";
 import {hudHudFamilyPhotoMetadataAllowed,hudHudConversationNeedsNoWebPhotos}
  from "../app/lib/hudhud-family-visual-safety.ts";
 import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
@@ -131,4 +136,112 @@ test("first-party identity and complete greetings never become external media su
   const plan=director.planHudHudMedia(q,reply);
   assert.ok(plan.subject&&plan.photoTarget>0,q);
  }
+});
+
+test("indirect first-party identity and orb appearance stay local across the shared presentation lanes",()=>{
+ const {director}=hudHudMediaTestModules();
+ for(const q of ["Tell me who you are","HudHud, tell me what you can do","Could you please tell me what your name is?","I wanna know who you are","I'd like to know what you can do","I just want to know what you do","Who are you exactly?","What kind of AI are you?","What type of assistant are you?","What are you able to do for me?","What's your purpose?","What is your role?","Tell me about your capabilities","What can you do on 1Muslim.Live?","Hey HudHud, show me what you look like","Can you tell me what you look like?","What does your orb look like?","What does your logo look like?","What does your avatar look like?"]){
+  const reply=hudHudQuickGreeting(q);
+  assert.match(reply||"",/HudHud, the AI assistant on 1Muslim\.Live/,q);
+  assert.equal(hudHudConversationNeedsNoWebPhotos(q),true,q);
+  assert.equal(hudHudLivePhotoSubject(q),null,q);
+  const plan=hudHudVoiceSettledPlan(q);
+  assert.equal(plan.kind,"chat",q);
+  assert.equal(plan.topic,"",q);
+  assert.equal(plan.autoSubmit,true,q);
+  // Even a stale answer containing public topics cannot authorize photos.
+  const media=director.planHudHudMedia(q,"Cats and dogs. 1. Iron Man 2. Neon signs.");
+  assert.equal(media.subject,null,q);
+  assert.deepEqual(media.topics,[],q);
+  assert.deepEqual(media.keywordCues,[],q);
+  assert.equal(media.photoTarget,0,q);
+  assert.equal(media.videoTarget,0,q);
+ }
+ for(const q of ["Tell me about cats","Tell me about dogs","Tell me about Iron Man","Tell me who you are and show me cats","Tell me what you can do about climate change","Tell me about your creator","Show me your progress","Show me HudHud the bird","Show me what you look like next to a dog","I wanna know who you are and what cats eat","Who are you talking about?","What can you do for my business?","What does your account look like?","Tell me who you are and open DeepWatch","Can you show me your settings?","I wanna know what you"]){
+  assert.equal(hudHudQuickGreeting(q),null,q);
+  assert.equal(hudHudConversationNeedsNoWebPhotos(q),false,q);
+ }
+ for(const q of ["Show me cats","Show me dogs","Show me Iron Man"])
+  assert.ok(hudHudLivePhotoSubject(q),q);
+ const capabilities=hudHudQuickGreeting("What can you do?");
+ assert.match(capabilities,/Qur’an, prayer and Qibla, DeepWatch, and shopping/);
+ const appearance=hudHudQuickGreeting("What does your orb look like?");
+ assert.match(appearance,/the HudHud orb is my on-screen identity/);
+});
+
+
+test("conversational identity paraphrases stay first-party in both maintenance modes and media lanes",()=>{
+ const {director}=hudHudMediaTestModules();
+ for(const q of ["Okay HudHud, who are you?","So, what can you do?","I'd love to learn about you","I was wondering who you are","I want to get to know you","Can you introduce yourself to me?","Could you describe yourself?","Who are you really?","I would love to know more about yourself"]){
+  for(const maintenance of [false,true])assert.match(hudHudQuickGreeting(q,maintenance)||"",/HudHud, the AI assistant on 1Muslim\.Live/,q);
+  assert.equal(hudHudConversationNeedsNoWebPhotos(q),true,q);
+  assert.equal(hudHudLivePhotoSubject(q),null,q);
+  const plan=hudHudVoiceSettledPlan(q);
+  assert.equal(plan.kind,"chat",q);
+  assert.equal(plan.topic,"",q);
+  assert.equal(plan.autoSubmit,true,q);
+  const media=director.planHudHudMedia(q,"Cats and dogs. 1. Iron Man 2. Neon signs.");
+  assert.equal(media.subject,null,q);
+  assert.deepEqual(media.topics,[],q);
+  assert.deepEqual(media.keywordCues,[],q);
+  assert.equal(media.photoTarget,0,q);
+  assert.equal(media.videoTarget,0,q);
+ }
+ for(const q of ["Who are you and show me cats","Okay HudHud, show me cats","So, what can you do about climate change?","Tell me about your creator","I'd love to learn about cats","I was wondering who you are talking about","Can you introduce yourself to me and open DeepWatch","Could you describe yourself next to a dog","I want to get to know you and your creator","What does your account look like?","I would love to know more about your business","Tell me about HudHud birds"]){
+  assert.equal(hudHudQuickGreeting(q,false),null,q);
+  assert.equal(hudHudConversationNeedsNoWebPhotos(q),false,q);
+ }
+});
+
+test("settled referential photo commands cannot reach an unrelated image or directory lane",()=>{
+ const {director}=hudHudMediaTestModules();
+ const cases=["Show me an image of him","Could you show me a photo of her in costume?",
+  "Give me pictures of that actor","Pictures of them both","Show me a photo of his face",
+  "Show me an image of the same character","Show me a picture of that movie",
+  "I was thinking I wanted to see a picture of him","Show me him pictures",
+  "Show me photos of cats, actually him","Show me that person","Show me a photo of him and her"];
+ for(const question of cases){
+  assert.equal(hudHudUnresolvedPhotoReference(question),true,question);
+  assert.equal(imageQueryFromHudHud(question),null,question);
+  assert.deepEqual(selectHudHudPresentation(question),{kind:"text"},question);
+  assert.equal(hudHudConversationNeedsNoWebPhotos(question),true,question);
+  const plan=director.planHudHudMedia(question,"Here’s an image of him. Cats and dogs. 1. Iron Man");
+  assert.equal(plan.subject,null,question);
+  assert.deepEqual(plan.topics,[],question);
+  assert.deepEqual(plan.keywordCues,[],question);
+  assert.equal(plan.photoTarget,0,question);
+  assert.equal(plan.videoTarget,0,question);
+  const reply=homeReply(question,{role:"assistant",content:"Here’s an image of him.",
+   presentation:{kind:"image",query:"him"},images:[sample],matches:[{id:"old",kind:"post",title:"Old result",href:"/"}]});
+  assert.equal(reply.homeVisual,"answer",question);
+  assert.deepEqual(reply.images,[],question);assert.deepEqual(reply.matches,[],question);
+  assert.deepEqual(reply.presentation,{kind:"text"},question);
+  assert.match(reply.content,/Which person, character or subject/);
+  assert.doesNotMatch(reply.content,/Here.s an image/);
+ }
+ const named="Show me an image of Doctor Doom";
+ assert.equal(hudHudUnresolvedPhotoReference(named),false);
+ assert.equal(imageQueryFromHudHud(named),"Doctor Doom");
+ assert.deepEqual(selectHudHudPresentation(named),{kind:"image",query:"Doctor Doom"});
+ assert.equal(hudHudConversationNeedsNoWebPhotos(named),false);
+ assert.equal(imageQueryFromHudHud("Show me a photo of the movie Her"),"movie Her");
+ assert.equal(imageQueryFromHudHud("Show me a photo of the movie It Follows"),"movie It Follows");
+ assert.equal(hudHudUnresolvedPhotoReference("What happened to him?"),false);
+ const clarification=homeReply(cases[0],{role:"assistant",content:"Do you mean Doctor Doom or the actor?"});
+ assert.equal(clarification.content,"Do you mean Doctor Doom or the actor?");
+});
+
+test("unresolved photo requests cannot bypass the guard via result or web metadata",()=>{
+ const question="Show me an image of him";
+ const stale={role:"assistant",content:"Here's an image of him.",presentation:{kind:"results",query:"old topic"},
+  images:[sample],matches:[{id:"old",kind:"post",title:"Old result",href:"/"}],
+  webResult:{title:"Old topic",url:"https://example.com/old",source:"Example",thumbnailUrl:"https://example.com/old.jpg"}};
+ const reply=homeReply(question,stale);
+ assert.equal(reply.homeVisual,"answer");
+ assert.deepEqual(reply.presentation,{kind:"text"});
+ assert.deepEqual(reply.images,[]);
+ assert.deepEqual(reply.matches,[]);
+ assert.equal(reply.webResult,undefined);
+ assert.match(reply.content,/Which person, character or subject/);
+ assert.equal(homeReply("Find posts about cats",stale),stale);
 });

@@ -50,8 +50,9 @@ test("remove only Next Scenes preview carousel on Search Home; retain temporary 
  assert.match(layer,/\(!staticHomeMedia&&inlinePhotos\.length>0\)&&/);
  assert.match(layer,/className="hldInlinePhotoSection"/);
  // This is the real temporary presentation editor, NOT the removed rail.
- assert.match(layer,/const movieTransport=scenes\.length>0\?/);
+ assert.match(layer,/const movieTransport=scenes\.length>0&&!unifiedTrack\?placeTransport/);
  assert.match(layer,/className="hldSlideNavigator"/);
+ assert.match(layer,/placeTransport\(<HudHudVisualTrack/);
  assert.match(layer,/revealTransport\(\)/);
  assert.match(layer,/aria-label="Previous presentation slide"/);
  assert.match(layer,/aria-label="Next presentation slide"/);

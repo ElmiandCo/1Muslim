@@ -13,9 +13,9 @@ test("Home camera in Chrome • portrait and landscape, taps, pinch, voice and r
  {skip:!chrome?"Chrome unavailable on this host":false},()=>{
  const dir=mkdtempSync(join(tmpdir(),"hudhud-panes-"));
  try{
-  const js=["lib/hudhud-pane-command.ts","search/hudhud-pane-camera.ts"].map(path=>
+  const js=["lib/hudhud-pane-command.ts","search/hudhud-page-motion.ts","search/hudhud-pane-camera.ts"].map(path=>
    stripTypeScriptTypes(read(path)).replace(/^import .*$/gm,"").replaceAll("export ","")).join("\n");
-  const css=read("components/hudhud-voice-ribbon.css")+read("search/hudhud-messenger-home.css")+read("components/hudhud-nanotech-orb.css")+"\n"+["search-hudhud-cards","search-fixed-home-media","hudhud-transparent-command-captions","search-hudhud-stable-presentation","search-hudhud-quran-layout","hudhud-dual-home"].map(file=>read("search/"+file+".css")).join("\n");
+  const css=read("components/hudhud-voice-ribbon.css")+read("search/hudhud-messenger-home.css")+read("components/hudhud-nanotech-orb.css")+"\n"+["search-hudhud-cards","search-fixed-home-media","hudhud-transparent-command-captions","search-hudhud-stable-presentation","search-hudhud-quran-layout","search-hudhud-speech-shelf","hudhud-dual-home"].map(file=>read("search/"+file+".css")).join("\n");
   const file=join(dir,"test.html");
   writeFileSync(file,`<!doctype html><meta charset="utf-8"><style>${css}</style>
    <main class="smhPage smhEditorialFit"><div class="hhPanes" data-prices="opening">
@@ -39,21 +39,56 @@ test("Home camera in Chrome • portrait and landscape, taps, pinch, voice and r
     const tap=el=>el.dispatchEvent(new MouseEvent("click",{detail:1,bubbles:true,cancelable:true}));
     const initialFirst=first[size],initialSecond=second[size];
     const half=(actual,initial)=>Math.abs(actual-initial/2)<=3;
-    tap(first);check(tapped==="top","single tap");tap(first);check(root.dataset.focusPane==="top"&&half(second[size],initialSecond),"expand halves other pane");
-    tap(second);check(!root.dataset.focusPane,"strip");
-    tap(second);tap(second);check(root.dataset.focusPane==="bottom"&&half(first[size],initialFirst),"reverse halves other pane");
+    tap(first);check(tapped==="top","single tap");tap(first);
+    check(root.dataset.expandedPane==="top"&&half(second[size],initialSecond),"expand halves other pane");
+    tap(second);tap(second);check(!root.dataset.userSplit,"double tap restores normal");
+    tap(second);tap(second);check(root.dataset.expandedPane==="bottom"&&half(first[size],initialFirst),"reverse halves other pane");
     let shelfMode;
     root.addEventListener("hudhud:shelf",e=>shelfMode=e.detail);
-    tap(second);tap(second);check(root.dataset.chatFull==="true"&&shelfMode==="full","second-stage conversation");
+    camera.chatToggle();check(root.dataset.chatFull==="true"&&shelfMode==="full","explicit full chat control");
     check(second[size]>initialSecond,"expanded chat geometry");
     camera.chatToggle();check(!root.dataset.chatFull&&root.dataset.focusPane==="bottom"&&shelfMode==="half","exit full chat");
-    tap(first);check(!root.dataset.focusPane,"restore both panes");
-    function pinch(type,d){
-     const e=new Event(type,{bubbles:true,cancelable:true});
-     Object.defineProperty(e,"touches",{value:d?[{target:first,clientX:20,clientY:50},{target:first,clientX:20+d,clientY:50}]:[]});first.dispatchEvent(e);
+    tap(first);tap(first);check(!root.dataset.focusPane,"restore both panes");
+    // Exercise the new mounted chat geometry, not just the legacy fixture.
+    second.insertAdjacentHTML("beforeend",'<section class="shcSpeechShelf" data-mode="full"><div class="shcChatViewControls"><button>↓</button><button>×</button></div></section>');
+    camera.expandMedia("bottom");camera.chatToggle();
+    check(root.dataset.chatFull==="true"&&shelfMode==="full","expanded conversation opens");
+    check(first[size]>0&&second[size]>0&&getComputedStyle(first).visibility==="visible","upper visual remains visible");
+    check(Math.abs(second[pos]-first[pos]-first[size]-6)<=1,"expanded chat preserves visual gutter");
+    root.dispatchEvent(new CustomEvent("hudhud:restore-chat-split",{detail:"full"}));
+    check(!root.dataset.chatFull&&!root.dataset.focusPane&&!root.dataset.userSplit&&shelfMode==="full","arrow restores equal split without hiding conversation");
+    camera.expandMedia("bottom");camera.chatToggle();
+    root.dispatchEvent(new CustomEvent("hudhud:restore-chat-split",{detail:"half"}));
+    check(!root.dataset.chatFull&&!root.dataset.focusPane&&!root.dataset.userSplit&&shelfMode==="half","close leaves readable conversation in normal split");
+    const shelf=second.querySelector(".shcSpeechShelf");
+    root.dispatchEvent(new Event("hudhud:toggle-conversation-pane"));
+    check(root.dataset.expandedPane==="bottom"&&!root.dataset.chatFull&&shelfMode==="full"&&half(first[size],initialFirst),"one arrow uses double-tap split");
+    root.dispatchEvent(new Event("hudhud:toggle-conversation-pane"));
+    check(!root.dataset.userSplit&&shelfMode==="full"&&Math.abs(first[size]-initialFirst)<=2,"second arrow restores equal split, keeps chat");
+    root.dispatchEvent(new CustomEvent("hudhud:restore-chat-split",{detail:"hidden"}));
+    check(!root.dataset.userSplit&&shelfMode==="hidden","close returns to presentation");
+    shelf.innerHTML='<div class="shcSpeechShelfGrip"><span class="shcSpeechShelfGripLine"></span></div><div class="shcSpeechHistory" hidden inert>Earlier message</div><div class="shcMessengerComposer" hidden inert>Unsent message</div>';
+    second.dataset.messengerDock="true";shelf.dataset.mode="hidden";
+    for(const child of shelf.querySelectorAll(".shcSpeechHistory,.shcMessengerComposer"))check(child.hidden&&child.inert&&getComputedStyle(child).display==="none","closed history/draft cannot show or receive focus");
+    check(getComputedStyle(shelf.querySelector(".shcSpeechShelfGrip")).display!=="none","closed grip remains reachable");
+    const grip=shelf.querySelector(".shcSpeechShelfGrip");
+    check(grip.getBoundingClientRect().height>=44&&shelf.getBoundingClientRect().height>=44,"closed grip has full reachable touch height");
+    shelf.dataset.explanationGrip="true";
+    camera.setExplanationExpanded(true);
+    check(root.dataset.expandedPane==="bottom"&&half(first[size],initialFirst)&&shelf.dataset.mode==="hidden","explanation expands without opening chat");
+    camera.setExplanationExpanded(false);
+    check(!root.dataset.userSplit&&Math.abs(first[size]-initialFirst)<=2&&shelf.dataset.mode==="hidden","explanation restores without losing draft");
+
+    delete second.dataset.messengerDock;shelf.remove();
+    function pinch(type,d,el=first){
+     const e=new Event(type,{bubbles:true,cancelable:true});Object.defineProperty(e,"touches",{value:d?[{target:el,clientX:20,clientY:50},{target:el,clientX:20+d,clientY:50}]:[]});el.dispatchEvent(e);
     }
     pinch("touchstart",50);pinch("touchmove",100);pinch("touchend",0);
-    check(first.style.getPropertyValue("--hh-zoom")==="2"&&second.dataset.magnified!=="true","pinch");
+    check(root.dataset.userSplit==="custom"&&root.style.getPropertyValue("--hh-user-split")==="80%"&&first[size]>initialFirst,"pinch grows media");
+    check(Math.abs(second[pos]-first[pos]-first[size]-6)<=1,"constant gutter");
+    camera.command("Show both screens.","");
+    pinch("touchstart",50,second);pinch("touchmove",100,second);pinch("touchend",0,second);
+    check(root.style.getPropertyValue("--hh-user-split")==="20%"&&second[size]>initialSecond,"pinch grows explanation");
     camera.command("Go back to normal.","");check(first.dataset.magnified==="false","reset");
     first.querySelector(".shcPhotoFloat").innerHTML='<div class="shcQuranLanding"></div>';
     check(camera.command("Expand the Qur’an.","")&&half(second[size],initialSecond)&&first.dataset.magnified==="true","reader");
@@ -91,9 +126,20 @@ test("Home camera in Chrome • portrait and landscape, taps, pinch, voice and r
    }catch(e){document.body.textContent=String(e)}
    </script>`);
   for(const [width,height,expected] of [[390,844,"PASS_PORTRAIT"],[844,390,"PASS_LANDSCAPE"]]){
-   const output=execFileSync(chrome,["--headless","--disable-gpu","--disable-background-networking","--no-first-run",
-    "--user-data-dir="+dir+"/profile","--window-size="+width+","+height,...(width>height?["--force-prefers-reduced-motion"]:[]),
-    "--dump-dom",pathToFileURL(file).href],{encoding:"utf8",stdio:["ignore","pipe","pipe"],timeout:25000});
+   // Each orientation gets an independent Chrome process/profile: reusing a
+   // profile can hand the second invocation to a still-shutting-down browser.
+   // CI can also exhaust /dev/shm when concurrent suites launch Chromium.
+   // Keep a bounded timeout and every existing layout/interaction assertion.
+   const profile=join(dir,"profile-"+width+"x"+height);
+   let output;
+   try{
+    output=execFileSync(chrome,["--headless","--disable-gpu","--disable-dev-shm-usage","--disable-background-networking","--no-first-run","--no-default-browser-check",
+     "--user-data-dir="+profile,"--window-size="+width+","+height,...(width>height?["--force-prefers-reduced-motion"]:[]),
+     "--dump-dom",pathToFileURL(file).href],{encoding:"utf8",stdio:["ignore","pipe","pipe"],timeout:60000,killSignal:"SIGKILL"});
+   }catch(error){
+    const stderr=String(error.stderr||"").slice(-4000);
+    throw new Error("Chrome "+width+"x"+height+" failed ("+(error.code||error.status||"unknown")+"): "+stderr,{cause:error});
+   }
    assert.equal(output.match(/<body>(.*?)<\/body>/s)?.[1]?.trim().slice(0,200),expected);
   }
  }finally{rmSync(dir,{recursive:true,force:true})}

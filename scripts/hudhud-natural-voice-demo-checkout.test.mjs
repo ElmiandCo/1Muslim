@@ -46,10 +46,9 @@ test("membership checkout redirects to trusted Stripe only after authenticated s
  const ui=read("app/membership/MembershipCheckoutPreview.tsx");
  const api=read("app/api/membership/checkout/route.ts");
  assert.match(page,/<MembershipCheckoutPreview\/>/);
- assert.match(ui,/\$5\.99/);
- assert.match(ui,/\$9\.99\/month/);
+ assert.match(ui,/\$10\.99\/month/);
  assert.match(ui,/\$100/);
- assert.match(ui,/sponsors\*100/);
+ assert.match(read("app/membership/sponsor/SponsorProduct.tsx"),/data.amountCents!==count\*100/);
  assert.match(ui,/validStripeCheckout\(result\.url\)/);
  assert.match(ui,/window\.location\.assign\(result\.url\)/);
  assert.match(api,/session\.amount_total!==expected/);

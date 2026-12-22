@@ -1,11 +1,14 @@
+import {pulseCommand} from "./pulse.ts";
 /** Explicit first-party HudHud actions. Recognize only commands, never
  * informational questions or model-produced links. Destinations are a closed
  * allowlist so speech cannot become an open redirect. */
 export type HudHudLocalAction=
- | {kind:"navigate";href:"/quran-library"|"/quran-practice"|"/quran-studio"|"/quran-recitals"|"/messages"|"/deepwatch"|"/profile"|"/analytics"|"/hudhud"|"/search"}
+ | {kind:"navigate";href:("/pulse"|`/pulse?${string}`|"/quran-library"|"/quran-practice"|"/quran-studio"|"/quran-recitals"|"/messages"|"/qibla/newsroom"|"/deepwatch"|"/profile"|"/analytics"|"/hudhud"|"/search")}
  | {kind:"my-avatar"};
 
 export function parseHudHudLocalAction(input:string):HudHudLocalAction|null{
+ const pulse=pulseCommand(input);
+ if(pulse)return {kind:"navigate",href:pulse as "/pulse"|`/pulse?${string}`};
  const trimmed=input.trim().replace(/[.!?]+$/g,"").replace(/\s+/g," ");
  if(!trimmed||trimmed.length>180)return null;
  const line=trimmed
@@ -21,7 +24,9 @@ export function parseHudHudLocalAction(input:string):HudHudLocalAction|null{
  const intent=/^(?:open|launch|navigate\s+to|go\s+to|switch\s+to|take\s+me\s+to|bring\s+me\s+to|show\s+me|pull\s+up)\s+(?:the\s+|my\s+|our\s+)?(.+?)(?:\s+please|\s+now)?$/.exec(line);
  if(!intent)return null;
  const subject=intent[1].replace(/^the\s+/,"").replace(/\s+(?:app|application|page|tab|section|screen)$/,"").trim();
- if(/^qur['’]?an (?:reader|library)$/.test(subject))return {kind:"navigate",href:"/quran-library"};
+ if(/^(?:1\s*news|one\s*muslim\s*news|one\s*news|newsroom)$/.test(subject))return {kind:"navigate",href:"/qibla/newsroom"};
+ if(/^pulse$/.test(subject))return {kind:"navigate",href:"/pulse"};
+ if(/^qur['’]?an(?: (?:reader|library))?$/.test(subject))return {kind:"navigate",href:"/quran-library"};
  if(/^qur['’]?an (?:practice|memorization)$/.test(subject))return {kind:"navigate",href:"/quran-practice"};
  if(/^qur['’]?an studio$/.test(subject))return {kind:"navigate",href:"/quran-studio"};
  if(/^qur['’]?an (?:recitals|recitations)$/.test(subject))return {kind:"navigate",href:"/quran-recitals"};

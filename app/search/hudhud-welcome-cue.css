@@ -10,7 +10,7 @@
 .hhWelcomeDemo>canvas[data-painted=false]{visibility:hidden}
 .hhTourStop{
  position:absolute;right:7px;top:6px;min-height:36px;padding:6px 10px;z-index:2;
- background:transparent!important;color:#151a20;font:600 13px system-ui!important;border:none;border-radius:0;box-shadow:none;cursor:pointer;text-shadow:0 1px 3px #ffffffb8;
+ background:#142855db;color:white;font:600 12px system-ui!important;border:none;border-radius:18px;cursor:pointer;
 }
 .hhWelcomeDemo>.qcnRoot{animation:hhDialEnter .36s ease-out both}
 @keyframes hhDialEnter{from{opacity:0}to{opacity:1}}
@@ -18,9 +18,3 @@
 @media(prefers-reduced-motion:reduce){
  .hhPanes>.hhWelcomeDemo{transition:none}
 }
-
-.hhPanes[data-night=true] .hhTourStop{color:#f4f6fb;text-shadow:0 1px 3px #000a}
-.hhPanes>.hhTourStart{grid-area:1/1/2/2;min-height:44px;z-index:7;align-self:start;justify-self:end}
-.hhPanes[data-media-pane=bottom]>.hhTourStart{grid-area:3/1/4/2}
-@media(orientation:landscape){.hhPanes[data-media-pane=bottom]>.hhTourStart{grid-area:1/3/2/4}}
-.hhTourStop:focus-visible{outline:2px solid #6c8dd3;outline-offset:2px}

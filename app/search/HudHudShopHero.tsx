@@ -4,6 +4,7 @@ import {showHudHudProduct} from "../lib/hudhud-in-place-answer";
 import {DecodedPublicPhoto} from "../components/DecodedPublicPhoto";
 import {shopMerchantHome,shopProductDetails,shopProductOpinion,type HudHudShopVoice} from "../lib/hudhud-shop-presentation";
 import type {HudHudShopProduct} from "../lib/hudhud-shopping-intent";
+import {amazonProductAffiliateUrl,AMAZON_AFFILIATE_DISCLOSURE} from "../lib/one-shop-amazon";
 import {useHudHudShopResults} from "./useHudHudShopResults";
 import {useHudHudShopNarration} from "./useHudHudShopNarration";
 import "./hudhud-shopping-home.css";
@@ -64,11 +65,11 @@ const reducedMotion=()=>window.matchMedia("(prefers-reduced-motion: reduce)").ma
 const compactPrice=(price:string|null)=>price?.replace(/^USD\s+/,"$")||"See store price";
 type PriorPhoto={src:string;title:string};
 
-export default function HudHudShopHero({subject,onClose,speakerOn=true,onNarrate,onInteraction,userInputActive=false}:{
- subject:string;onClose:()=>void;speakerOn?:boolean;onNarrate?:HudHudShopVoice;onInteraction?:()=>void;userInputActive?:boolean;
+export default function HudHudShopHero({subject,onClose,speakerOn=true,onNarrate,onInteraction,userInputActive=false,initialProductUrl,backToShop=false}:{
+ subject:string;onClose:()=>void;speakerOn?:boolean;onNarrate?:HudHudShopVoice;onInteraction?:()=>void;userInputActive?:boolean;initialProductUrl?:string;backToShop?:boolean;
 }){
  const {products,status}=useHudHudShopResults("shop for "+subject,true);
- const [selected,setSelected]=useState("");
+ const [selected,setSelected]=useState(initialProductUrl||"");
  const [showSimilar,setShowSimilar]=useState(true);
  const [opened,setOpened]=useState(false);
  const [closing,setClosing]=useState(false);
@@ -85,6 +86,7 @@ export default function HudHudShopHero({subject,onClose,speakerOn=true,onNarrate
  const lastDecodedPhoto=useRef<PriorPhoto|null>(null);
  const closeCallback=useRef(onClose);closeCallback.current=onClose;
  const product=products.find(p=>p.productUrl===selected)||products[0];
+ const amazonHref=product?amazonProductAffiliateUrl(product.productUrl,product.merchant):null;
  const current=useRef(product);current.current=product;
  const voice=useHudHudShopNarration(product,speakerOn,onNarrate,userInputActive||closing);
  const contextOwner=useRef({});
@@ -152,7 +154,7 @@ export default function HudHudShopHero({subject,onClose,speakerOn=true,onNarrate
    if(event.key!=="Escape")return;
    event.stopPropagation();if(expanded){onInteraction?.();setExpanded(false)}else close();
   }}>
-  <button className="shcShopClose" type="button" onClick={close} aria-label="Close shopping"><Icon kind="close"/></button>
+  <button className="shcShopClose" type="button" onClick={close} aria-label={backToShop?"Back to Shop":"Close shopping"}><Icon kind="close"/></button>
   <div className="shcShopScroll" ref={scroll}>
    {!product?status==="loading"?<div className="shcShopLoading" role="status" aria-label="Checking store listings">
     <div className="shcShopSkeletonHero" aria-hidden="true"><i/><div><i/><i/><i/></div></div>
@@ -187,13 +189,14 @@ export default function HudHudShopHero({subject,onClose,speakerOn=true,onNarrate
      </div>
      <div className="shcShopActions">
       {product.availability==="Out of stock"?<button type="button" className="shcShopBuy" disabled><Icon kind="bag"/>Sold out</button>:
-       <a className="shcShopBuy" href={product.productUrl} target="_blank" rel="noopener noreferrer"
-        title={"Buy at "+product.merchant+" (opens in a new tab)"}><Icon kind="bag"/>{product.availability==="Preorder"?"Preorder":"Buy Now"}</a>}
+       <a className="shcShopBuy" data-amazon={Boolean(amazonHref)} href={amazonHref||product.productUrl} target="_blank" rel={amazonHref?"sponsored noopener noreferrer":"noopener noreferrer"}
+        title={"Shop at "+product.merchant+" (opens in a new tab)"}>{amazonHref?<span>Available at Amazon<small>Paid link</small></span>:<><Icon kind="bag"/><span>{product.availability==="Preorder"?"Preorder at ":"Shop at "}{product.merchant}</span></>}</a>}
       <a href={shopMerchantHome(product)} target="_blank" rel="noopener noreferrer"
        title={"Visit "+product.merchant+" (opens in a new tab)"}>Visit Store<Icon kind="arrow"/></a>
       <button type="button" onClick={()=>{onInteraction?.();setShowSimilar(value=>!value)}} aria-expanded={showSimilar} aria-controls={similarId}
        disabled={products.length<2}><Icon kind="similar"/>Similar<span className="shcShopCount">{Math.max(0,products.length-1)}</span></button>
      </div>
+     {amazonHref&&product.availability!=="Out of stock"&&<p className="shcShopAffiliateDisclosure">{AMAZON_AFFILIATE_DISCLOSURE}</p>}
      {showSimilar&&products.length>1&&<div className="shcShopSimilar" id={similarId}>
       <div className="shcShopSimilarHeading"><span>Explore similar</span><small>{products.length>3?"Swipe for more":"Tap a photo"}</small></div>
       <div className="shcShopOthers" role="group" aria-label="Similar products">

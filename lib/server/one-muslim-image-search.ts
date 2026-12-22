@@ -2,12 +2,15 @@ import {discoverPhotos} from "./hudhud-openai-intelligence";
 import {verifyTopPhotos,visionBlocked} from "./hudhud-photo-verification";
 import {reserves} from "./hudhud-visual-feedback";
 import {subjectOf,matchesContext} from "../../app/lib/hudhud-visual-training";
+import {hudHudCommunityPhotoSubject,hudHudCommunityCaptionMatches} from "../../app/lib/hudhud-public-scene-topics";
 import {publicPortraitSearch} from "./hudhud-public-portrait";
 import {searchCommonsImages,isPublicCommonsImageQuery,searchWikidataPhoto} from "./one-muslim-commons-images";
 import {
  searchOpenversePhotos,searchPexelsPhotos,searchUnsplashPhotos
 } from "./one-muslim-image-providers";
 import {rankHudHudImageResults} from "./hudhud-image-rank";
+import {searchSerperPhotos,preferSerperPhotos} from "./one-muslim-serper-images";
+import {hudHudGoogleThumbnailIdentity} from "../../app/lib/hudhud-smart-photo-filmstrip.ts";
 import {hudHudOfficialScreenQuery} from "../../app/lib/hudhud-official-screen-visual.mjs";
 import {searchOfficialMarvelArtwork} from "./one-muslim-marvel-official-artwork";
 import {searchMarvelOfficialTrailerPreviews} from "./one-muslim-marvel-trailer-previews";
@@ -113,12 +116,33 @@ const unique=(groups:ImageSearchResult[][]):ImageSearchResult[]=>{
   const photo=group[i];
   if(!photo)continue;
   const id=photo.pageUrl.startsWith("https://commons.wikimedia.org/wiki/File:")?
-   photo.pageUrl.split("#")[0]:photo.imageUrl.split("?")[0].toLowerCase();
+   photo.pageUrl.split("#")[0]:(hudHudGoogleThumbnailIdentity(photo.imageUrl)??photo.imageUrl.split("?")[0].toLowerCase());
   if(seen.has(id))continue;seen.add(id);out.push(photo);
   if(out.length>=110)return out;
  }
  return out;
 };
+// Public, source-captioned community examples. These are CANDIDATES, not
+// pre-approved pixels: they must enter the same mandatory moderation and
+// owner rejection pipeline as every live result.
+const communityReserves:ImageSearchResult[]=[
+ {title:"Two Muslim girls talking in narrow alleyway",pageUrl:"https://www.pexels.com/photo/two-muslim-girls-talking-in-narrow-alleyway-34797717/",
+  imageUrl:"https://images.pexels.com/photos/34797717/pexels-photo-34797717/free-photo-of-two-muslim-girls-talking-in-narrow-alleyway.jpeg?auto=compress&dpr=1&h=750&w=1260",
+  thumbnailUrl:"https://images.pexels.com/photos/34797717/pexels-photo-34797717/free-photo-of-two-muslim-girls-talking-in-narrow-alleyway.jpeg?auto=compress&dpr=1&h=750&w=1260",
+  source:"Pexels · Vikram Aditya",attribution:"Vikram Aditya",license:"Pexels License",licenseUrl:"https://www.pexels.com/license/",width:1260,height:750},
+ {title:"Muslim girls at Istiqlal Mosque in Jakarta",pageUrl:"https://commons.wikimedia.org/wiki/File:Muslim_girls_at_Istiqlal_Mosque_jakarta.png",
+  imageUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/Muslim_girls_at_Istiqlal_Mosque_jakarta.png/960px-Muslim_girls_at_Istiqlal_Mosque_jakarta.png",
+  thumbnailUrl:"https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/Muslim_girls_at_Istiqlal_Mosque_jakarta.png/960px-Muslim_girls_at_Istiqlal_Mosque_jakarta.png",
+  source:"Wikimedia Commons · Henrik Hansson / Globaljuggler · CC BY-SA 3.0",attribution:"Henrik Hansson / Globaljuggler",license:"CC BY-SA 3.0",licenseUrl:"https://creativecommons.org/licenses/by-sa/3.0/",width:960,height:658},
+ {title:"Muslim women praying outdoors in colorful attire",pageUrl:"https://www.pexels.com/photo/muslim-women-praying-outdoors-in-colorful-attire-31412912/",
+  imageUrl:"https://images.pexels.com/photos/31412912/pexels-photo-31412912.jpeg?auto=compress&cs=tinysrgb&w=1280",
+  thumbnailUrl:"https://images.pexels.com/photos/31412912/pexels-photo-31412912.jpeg?auto=compress&cs=tinysrgb&w=1280",
+  source:"Pexels · Bigshow Lamar Campton",attribution:"Bigshow Lamar Campton",license:"Pexels License",licenseUrl:"https://www.pexels.com/license/"},
+ {title:"Muslim men praying together at a mosque",pageUrl:"https://www.pexels.com/photo/muslim-men-praying-5226156/",
+  imageUrl:"https://images.pexels.com/photos/5226156/pexels-photo-5226156.jpeg?auto=compress&cs=tinysrgb&w=1280",
+  thumbnailUrl:"https://images.pexels.com/photos/5226156/pexels-photo-5226156.jpeg?auto=compress&cs=tinysrgb&w=1280",
+  source:"Pexels · Ahmet Polat",attribution:"Ahmet Polat",license:"Pexels License",licenseUrl:"https://www.pexels.com/license/"}
+];
 async function performSearch(normalized:string):Promise<ImageSearchResponse>{
  const allowed=isPublicCommonsImageQuery(normalized);
  // Only short, public topics can leave our server for independent providers.
@@ -135,7 +159,7 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
  // one provider never starts a second serial round or invalidates the rest.
  const extraSources=discoverPhotos(normalized).catch(()=>[] as ImageSearchResult[]);
  const [{images:brave,error:braveFailure},openverse,preloadedCommons,{images:studio},studioArtwork,trailerPreviews,
-  pexels,unsplash,wikidata]=await Promise.all([
+  pexels,unsplash,wikidata,serper]=await Promise.all([
   searchBravePhotos(normalized),
   searchOpenversePhotos(normalized),
   searchCommonsImages(normalized),
@@ -143,21 +167,25 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
   officialQuery?searchOfficialMarvelArtwork(normalized):Promise.resolve([]),
   officialQuery?searchMarvelOfficialTrailerPreviews(normalized):Promise.resolve([]),
   searchPexelsPhotos(normalized).catch(()=>[]),searchUnsplashPhotos(normalized).catch(()=>[]),
-  searchWikidataPhoto(normalized).catch(()=>[])
+  searchWikidataPhoto(normalized).catch(()=>[]),
+  searchSerperPhotos(normalized)
  ]);
- const relevantBrave=countRelevant([...studioArtwork,...trailerPreviews,...studio,...brave],normalized);
+ const relevantBrave=countRelevant([...studioArtwork,...trailerPreviews,...studio,...serper,...brave],normalized);
  const providerMs=Date.now()-started;
  // Keep existing Commons contract for critical first-source misses, and
  // fall back also when ALL other sources still have fewer than six matches.
  const needsCommons=relevantBrave<6&&isPublicCommonsImageQuery(normalized);
- const commons=needsCommons||countRelevant(unique([brave,openverse,pexels,unsplash,wikidata]),normalized)<6?
+ const commons=needsCommons||countRelevant(unique([serper,brave,openverse,pexels,unsplash,wikidata]),normalized)<6?
   preloadedCommons:[];
  const curated=subjectOf(normalized)?reserves.filter(item=>matchesContext(item.title,normalized)):[];
- const candidates=unique([studioArtwork,trailerPreviews,studio,brave,wikidata,openverse,pexels,unsplash,commons,curated])
+ const community=hudHudCommunityPhotoSubject(normalized)?communityReserves.filter(p=>hudHudCommunityCaptionMatches(p.title,normalized)):[];
+ const candidates=unique([studioArtwork,trailerPreviews,studio,community,serper,brave,wikidata,openverse,pexels,unsplash,commons,curated])
   .filter(p=>matchesContext(p.title,normalized));
  // The full-resolution picture, not only its caption or Brave SafeSearch
  // metadata, must pass family moderation before entering the response cache.
- const ranked=rankHudHudImageResults(candidates,normalized);
+ const ranked=preferSerperPhotos(rankHudHudImageResults(candidates,normalized),
+  rankHudHudImageResults(serper.filter(p=>matchesContext(p.title,normalized)),normalized),
+  Boolean(officialQuery||community.length||curated.length||wikidata.length));
  // Verify in parallel with mandatory moderation, before the public cache.
  // All surfaces still apply context-specific owner feedback after this step.
  // Start checking the stock and public feeds as soon as they arrive. A slow
@@ -167,7 +195,7 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
   verifyTopPhotos(ranked,normalized,moderateHudHudPublicImages(ranked)),
   extraSources.then(async sources=>{
    const fresh=sources.filter(p=>matchesContext(p.title,normalized)&&!ranked.some(other=>
-    other.pageUrl.split("#")[0]===p.pageUrl.split("#")[0]||other.imageUrl.split("?")[0]===p.imageUrl.split("?")[0]));
+    other.pageUrl.split("#")[0]===p.pageUrl.split("#")[0]||(hudHudGoogleThumbnailIdentity(other.imageUrl)??other.imageUrl.split("?")[0])===(hudHudGoogleThumbnailIdentity(p.imageUrl)??p.imageUrl.split("?")[0])));
    const extra=rankHudHudImageResults(fresh,normalized).slice(0,3);
    return extra.length?verifyTopPhotos(extra,normalized,moderateHudHudPublicImages(extra)):[];
   }).catch(()=>[] as ImageSearchResult[])
@@ -175,18 +203,18 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
  const discovered=await extraSources;
  const results=[...primary.slice(0,4),...additional,...primary.slice(4)].slice(0,15);
  console.info("[HH51] search",JSON.stringify({providerMs,totalMs:Date.now()-started,
-  brave:brave.length,openverse:openverse.length,commons:preloadedCommons.length,discovered:discovered.length,
+  serper:serper.length,serperReturned:results.filter(p=>serper.some(candidate=>candidate.imageUrl===p.imageUrl)).length,brave:brave.length,openverse:openverse.length,commons:preloadedCommons.length,discovered:discovered.length,
   unsplash:unsplash.length,pexels:pexels.length,wikidata:wikidata.length,ranked:ranked.length,returned:results.length}));
  if(officialQuery)console.info("[HudHud film source] candidate counts",{
   official:studioArtwork.length,trailers:trailerPreviews.length,studio:studio.length,brave:brave.length,openverse:openverse.length,
   commons:commons.length,ranked:ranked.length,approved:results.length
  });
  if(!results.length&&braveFailure&&
-    !trailerPreviews.length&&!studioArtwork.length&&!studio.length&&!openverse.length&&!commons.length&&!pexels.length&&!unsplash.length&&!wikidata.length)
+    !serper.length&&!community.length&&!trailerPreviews.length&&!studioArtwork.length&&!studio.length&&!openverse.length&&!commons.length&&!pexels.length&&!unsplash.length&&!wikidata.length)
   throw braveFailure;
  const providers=[
-  ["Marvel.com official media",studioArtwork],["Marvel official YouTube previews",trailerPreviews],["Brave Studio Media",studio],["Brave Search",brave],["Openverse",[...openverse,...curated]],["Pexels",pexels],
-  ["Unsplash",unsplash],["Wikimedia Commons",[...commons,...discovered].filter(p=>!wikidata.some(w=>p.pageUrl===w.pageUrl))],["Wikidata / Wikimedia Commons",wikidata]
+  ["Marvel.com official media",studioArtwork],["Marvel official YouTube previews",trailerPreviews],["Brave Studio Media",studio],["Google Images (Serper)",serper],["Brave Search",brave],["Openverse",[...openverse,...curated]],["Pexels",pexels],
+  ["Unsplash",unsplash],["Wikimedia Commons",[...commons,...discovered].filter(p=>!wikidata.some(w=>p.pageUrl===w.pageUrl))],["Wikidata / Wikimedia Commons",wikidata],["Source-captioned community photos",community]
  ] as const;
  // Provider labels reflect actual USED image sources, not configured services.
  const active=providers.filter(([,photos])=>results.some(r=>photos.some(photo=>photo.imageUrl===r.imageUrl)))

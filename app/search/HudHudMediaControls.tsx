@@ -4,6 +4,8 @@ import {useCallback, useEffect, useRef, useState, type CSSProperties, type Point
 import type {Pane} from "./hudhud-pane-camera";
 import {mediaSeekRatio} from "./hudhud-media-gestures";
 import "./hudhud-media-controls.css";
+import {useHudHudControlDock} from "./useHudHudControlDock";
+import "./hudhud-control-dock.css";
 
 type Props = {
   onEditorHost?: (node: HTMLDivElement | null) => void;
@@ -23,6 +25,8 @@ type Props = {
   onReset: () => void;
   onRotate: () => void;
   onTransfer: () => void;
+  onExpand?: () => void;
+  onExit?: () => void;
 };
 
 function clock(seconds: number) {
@@ -36,12 +40,23 @@ function clock(seconds: number) {
 export default function HudHudMediaControls({
   pane, playing, currentTime, duration, canSeek, canPlay = true, activity, onEditorHost,
   unit = "seconds", nativeControls = false,
-  previewAt, onToggle, onScrubStart, onScrubEnd, onReset, onRotate, onTransfer
+  previewAt, onToggle, onScrubStart, onScrubEnd, onReset, onRotate, onTransfer, onExpand, onExit
 }: Props) {
   const [visible, setVisible] = useState(true);
   const [preview, setPreview] = useState<number | null>(null);
   const pointer = useRef<number | null>(null);
   const timer = useRef(0);
+  const slot = useRef<HTMLDivElement|null>(null);
+  const [unified,setUnified]=useState(false);
+  const unifiedNow=useRef(false);
+  const priorPlaying=useRef(false),priorUnified=useRef(false);
+  const mountSlot=useCallback((node:HTMLDivElement|null)=>{slot.current=node;onEditorHost?.(node)},[onEditorHost]);
+  useEffect(()=>{
+    const node=slot.current;if(!node)return;
+    const read=()=>{const next=Boolean(node.querySelector(".hhVisualTrack"));unifiedNow.current=next;setUnified(next)};
+    const observer=new MutationObserver(read);observer.observe(node,{childList:true,subtree:true});read();
+    return()=>observer.disconnect();
+  },[]);
   const total = Number.isFinite(duration) && duration > 0 ? duration : 0;
   const slides = unit === "slides";
   const seekable = canSeek && total > (slides ? 1 : 0);
@@ -53,12 +68,16 @@ export default function HudHudMediaControls({
   const reveal = useCallback(() => {
     setVisible(true);
     clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setVisible(false), 2000);
+    timer.current = unifiedNow.current ? window.setTimeout(() => setVisible(false), 2000) : window.setTimeout(() => setVisible(false), 3000);
   }, []);
+  const dock=useHudHudControlDock("media","bottom",reveal);
+  const corner=useHudHudControlDock("corner","top",reveal);
   useEffect(() => {
-    reveal();
+    const started=playing&&(!priorPlaying.current||!priorUnified.current);
+    priorPlaying.current=playing;priorUnified.current=unified;
+    if(unified&&started){clearTimeout(timer.current);setVisible(false)}else reveal();
     return () => clearTimeout(timer.current);
-  }, [activity, pane, playing, reveal]);
+  }, [activity, pane, playing, unified, reveal]);
 
   // The parent owns the single media clock. Pointer moves only move the
   // preview, so a drag cannot restart narration or trigger network seeks.
@@ -91,7 +110,7 @@ export default function HudHudMediaControls({
 
   function position(event: PointerEvent<HTMLInputElement>) {
     const input=event.currentTarget,rect=input.getBoundingClientRect();
-    const controls=input.closest<HTMLElement>(".hhMediaControls");
+    const controls=input.closest<HTMLElement>(".hhControlDock");
     const style=controls?getComputedStyle(controls):null;
     const transform=style?.transform;
     const matrix=transform&&transform!=="none"?new DOMMatrixReadOnly(transform):null;
@@ -116,9 +135,9 @@ export default function HudHudMediaControls({
     reveal();
   }
 
-  const open = visible || preview !== null;
+  const open = visible || preview !== null || dock.holding || (canPlay&&!playing);
   return <div className="hhMediaControls" role="group" aria-label="Media controls"
-    data-visible={visible || preview !== null} data-awaiting={canPlay&&!playing} data-native={nativeControls}
+    data-visible={open} data-unified={unified} data-awaiting={canPlay&&!playing} data-native={nativeControls}
     style={{"--hh-progress": (total ? time / total * 100 : 0) + "%"} as CSSProperties}
     onPointerDown={open ? reveal : undefined} onPointerMove={open ? reveal : undefined}
     onFocus={event=>{if(event.target.matches(":focus-visible"))reveal()}} onKeyDown={reveal}>
@@ -127,8 +146,17 @@ export default function HudHudMediaControls({
         onError={event => {event.currentTarget.hidden = true;}}/>}
       <span>{slides ? label : clock(time)}</span>
     </div>}
-    <div className="hhControlDock" data-open={open} data-seekable={seekable} data-slides={slides}>
-     <div className="hhEditorSlot" ref={onEditorHost}/>
+    {(unified||onExit)&&<div ref={corner.bar} className="hhUnifiedCorner" data-dock={corner.edge} data-dock-dragging={corner.dragging} data-persistent={Boolean(onExit)} style={corner.style} role="group" aria-label="Movable presentation layout controls">
+      <button type="button" className="hhDockGrip" aria-label="Move layout controls; use arrow keys to choose an edge" {...corner.handle}>⠿</button>
+      {onExpand&&<button type="button" aria-label="Expand or restore presentation pane" onClick={()=>{onExpand();reveal()}}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></svg></button>}
+      <button type="button" aria-label="Move media to the other pane" onClick={()=>{onTransfer();reveal()}}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 20V4m-4 4 4-4 4 4m6-4v16m-4-4 4 4 4-4"/></svg></button>
+      <button type="button" aria-label="Reset media framing" onClick={()=>{onReset();reveal()}}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="12" cy="12" r="3"/></svg></button>
+      {onExit&&<button type="button" aria-label="Exit presentation" onClick={onExit}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>}
+    </div>}
+    <div ref={dock.bar} className="hhControlDock" data-open={open} data-seekable={seekable} data-slides={slides}
+     data-dock={dock.edge} data-dock-dragging={dock.dragging} style={dock.style}>
+     <button type="button" className="hhDockGrip" aria-label="Move media controls; use arrow keys to choose an edge" {...dock.handle}>⠿</button>
+     <div className="hhEditorSlot" ref={mountSlot}/>
      <div className="hhMediaBar">
       {canPlay && <button className="hhCenterPlay" type="button" onClick={()=>{onToggle();reveal()}} aria-label={playing ? "Pause media" : "Play media"}>
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">

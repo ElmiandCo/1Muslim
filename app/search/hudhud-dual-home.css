@@ -74,13 +74,13 @@ body:has(.hhPanes[data-full]){overflow:hidden}
 .hhPanes>.shcTierChooser .shcMediaInfoStrip{display:none!important}
 .hhPanes>.shcTierChooser .shcTierButton{align-items:center;box-sizing:border-box;min-height:0;min-width:0}
 .hhPanes[data-night=true]>.shcTierChooser button{background:#182738;color:white}
-.hhPanes[data-prices=opening][data-price-ready=true]>.shcTierChooser .shcTierButton{
- animation:hhDepart .54s cubic-bezier(.4,.04,.72,.98) .12s both;
+.hhPanes[data-prices=opening]>.shcTierChooser .shcTierButton{
+ animation:hhDepart .72s cubic-bezier(.52,.02,.82,.58) 1s both;
 }
-.hhPanes[data-prices=opening][data-price-ready=true]>.shcTierChooser button:last-of-type{--exit:110vw;animation-delay:.24s}
-.hhPanes[data-prices=opening][data-price-ready=true]>.shcTierChooser button:nth-of-type(2){animation-delay:.18s}
+.hhPanes[data-prices=opening]>.shcTierChooser button:last-of-type{--exit:110vw;animation-delay:2s}
+.hhPanes[data-prices=opening]>.shcTierChooser button:nth-of-type(2){animation-delay:2.5s}
 .hhPanes[data-prices=return]>.shcTierChooser{animation:hhPricesIn .67s var(--ease) both}
-@keyframes hhDepart{0%{translate:0 0;scale:1;opacity:1}30%{scale:.97;opacity:1}100%{translate:var(--exit,-110vw) 0;scale:.94;opacity:0}}
+@keyframes hhDepart{to{translate:var(--exit,-110vw) 0;opacity:0}}
 @keyframes hhPricesIn{from{opacity:0;transform:translateY(10px) scale(.95)}to{opacity:1;transform:none}}
 @media(orientation:landscape){
  .hhPanes{
@@ -278,3 +278,29 @@ body:has(.hhPanes[data-full]){overflow:hidden}
  .hhPanes[data-chat-full=true] .hhChatExpand{z-index:40!important}
  @media(prefers-reduced-motion:reduce){.hhPanes .hhOpenChatBar,.hhPanes .hhChatExpand{transition:none!important}}
 }
+
+@layer homePanes {
+ /* One user-owned logical split; the existing exchange changes only tracks. */
+ .hhPanes[data-user-split]:not([data-focus-pane],[data-chat-full=true],[data-chart-full=true]){
+  --split:var(--hh-user-split,50%)!important
+ }
+ .hhPanes[data-user-split][data-media-pane=bottom]:not([data-focus-pane],[data-chat-full=true],[data-chart-full=true]){
+  --split:calc(100% - var(--hh-user-split,50%))!important
+ }
+ .hhPanes[data-pinching]{transition:none!important}
+ .hhPanes[data-user-split] :is(.shcPhotoFloat>img,.hldPhotoCurrent,.hldPhotoPrevious,.hldGeneratedArtwork img){
+  object-fit:cover!important;object-position:center!important
+ }
+ .hhPanes[data-expanded-pane=bottom] .hhChatExpand{
+  display:grid!important;place-items:center;position:absolute;top:8px;right:12px;z-index:25;
+  width:40px;height:40px;border-radius:50%;border:1px solid #8b98a655;
+  background:var(--hh-chat-control,#fff);color:var(--hh-chat-ink,#243440);cursor:pointer
+ }
+ .hhPanes:has(.hhInlineComposer)[data-user-split]{--split:50%!important}
+}
+
+/* Local movement acknowledgment, independent of the media and audio clocks. */
+.hhOrbMovementNotice{position:absolute;top:12px;left:50%;transform:translateX(-50%);max-width:calc(100% - 32px);z-index:29;padding:9px 13px;border-radius:16px;background:#f8f7ffef;border:1px solid #a89de955;box-shadow:0 4px 16px #44416b18;color:#4e4084;font:600 12px/1.35 system-ui;text-align:center;pointer-events:none;animation:hhOrbMovementNoticeIn .25s ease both}
+.hhPanes[data-night=true] .hhOrbMovementNotice{background:#22213bef;color:#e1d8ff;border-color:#7869b955}
+@keyframes hhOrbMovementNoticeIn{from{opacity:0;translate:0 -5px}to{opacity:1;translate:0 0}}
+@media(prefers-reduced-motion:reduce){.hhOrbMovementNotice{animation:none}}
