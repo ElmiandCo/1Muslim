@@ -2,17 +2,11 @@
 
 import {useEffect,useMemo,useRef,useState,type TouchEvent as ReactTouchEvent} from "react";
 import {createClient} from "../../utils/supabase/client";
+import QuranAnalyticsChart from "./QuranAnalyticsChart";
 import {QURAN_SURAH_NAMES,QURAN_TOTAL_VERSES,QURAN_VERSE_COUNTS,type QuranReading} from "../lib/quran-analytics-data";
 
-type Period="7D"|"30D"|"90D"|"1Y"|"ALL";
-type JourneyPoint={date:string;count:number;percent:number};
-type DayPoint={date:string;visits:number};
-const PERIODS:Period[]=["7D","30D","90D","1Y","ALL"];
 const number=(value:number)=>value.toLocaleString("en-US");
 const dayStamp=(value:number)=>new Date(value).toISOString().slice(0,10);
-const utcDay=(date:string)=>Date.parse(date+"T12:00:00Z");
-const shiftDay=(date:string,amount:number)=>dayStamp(utcDay(date)+amount*86400000);
-const dateLabel=(date:string,weekday=false)=>new Date(utcDay(date)).toLocaleDateString("en-US",weekday?{weekday:"short",timeZone:"UTC"}:{month:"short",day:"numeric",timeZone:"UTC"});
 const completionLabel=(value:number)=>value.toFixed(value>0&&value<10?2:1)+"%";
 function validVerseKey(key:string){
  const match=/^(\d{1,3}):(\d{1,3})$/.exec(key);
@@ -28,9 +22,6 @@ export default function HudHudQuranAnalyticsSlideshow({userId,stepRef,expanded=f
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState(false);
  const [slide,setSlide]=useState(0);
- const [period,setPeriod]=useState<Period>("30D");
- const [journeySelection,setJourneySelection]=useState(-1);
- const [rhythmSelection,setRhythmSelection]=useState("");
  const touchStart=useRef<{x:number;y:number}|null>(null);
  const today=dayStamp(Date.now());
 
@@ -80,47 +71,8 @@ export default function HudHudQuranAnalyticsSlideshow({userId,stepRef,expanded=f
  },[uniqueDates]);
  const completeChapters=[...chapterCounts].filter(([chapter,count])=>count>=QURAN_VERSE_COUNTS[chapter-1]).length;
  const currentCompletion=100*uniqueDates.size/QURAN_TOTAL_VERSES;
- const journey=useMemo<JourneyPoint[]>(()=>{
-  const first=[...uniqueDates.values()].sort()[0]||shiftDay(today,-29);
-  const dayCount=period==="7D"?7:period==="30D"?30:period==="90D"?90:period==="1Y"?365:
-   Math.min(3650,Math.max(7,Math.round((utcDay(today)-utcDay(first))/86400000)+1));
-  const start=shiftDay(today,-dayCount+1);
-  const increments=new Map<string,number>();
-  let accumulated=0;
-  for(const date of uniqueDates.values()){
-   if(date<start)accumulated++;
-   else if(date<=today)increments.set(date,(increments.get(date)||0)+1);
-  }
-  return Array.from({length:dayCount},(_,index)=>{
-   const date=shiftDay(start,index);
-   accumulated+=increments.get(date)||0;
-   return {date,count:accumulated,percent:100*accumulated/QURAN_TOTAL_VERSES};
-  });
- },[uniqueDates,period,today]);
- const rhythm=useMemo<DayPoint[]>(()=>{
-  const counts=new Map<string,number>();
-  for(const row of validRows)counts.set(row.read_on,(counts.get(row.read_on)||0)+1);
-  return Array.from({length:14},(_,index)=>{
-   const date=shiftDay(today,index-13);
-   return {date,visits:counts.get(date)||0};
-  });
- },[validRows,today]);
- const maxVisits=Math.max(1,...rhythm.map(day=>day.visits));
- const activeDays=rhythm.filter(day=>day.visits>0).length;
- const selectedDay=rhythm.find(day=>day.date===rhythmSelection)||rhythm[rhythm.length-1];
  const topChapters=[...chapterCounts.entries()].sort((a,b)=>b[1]-a[1]||a[0]-b[0]).slice(0,5);
  const maxChapterVerses=Math.max(1,...topChapters.map(([,count])=>count));
- const latestJourney=journey[journey.length-1];
- const selectedJourney=journey[journeySelection]||latestJourney;
- const maxPercent=Math.min(100,Math.max(2,Math.ceil((latestJourney?.percent||0.5)*2)/2));
- const journeyCoords=journey.map((point,index)=>{
-  const x=20+index/Math.max(1,journey.length-1)*320;
-  const y=104-Math.min(maxPercent,point.percent)/maxPercent*78;
-  return {x,y};
- });
- const journeyLine=journeyCoords.map((point,index)=>(index?"L":"M")+point.x.toFixed(1)+" "+point.y.toFixed(1)).join(" ");
- const journeyArea=journeyLine+" L 340 108 L 20 108 Z";
- const chosenCoord=journeyCoords[Math.max(0,journeySelection<0?journeyCoords.length-1:journeySelection)];
  const title=slide===0?"Qur’an Journey":slide===1?"Reading Rhythm":"Chapters Explored";
  const subtitle=slide===0?"Your unique verses logged over time.":slide===1?"Verse visits recorded across the last 14 days.":"Saved verse activity across all 114 chapters.";
  const touchStartHandler=(event:ReactTouchEvent<HTMLDivElement>)=>{
@@ -156,6 +108,7 @@ export default function HudHudQuranAnalyticsSlideshow({userId,stepRef,expanded=f
    <p>{subtitle}</p>
   </header>
   <div className="hqaBody" key={slide} onKeyDown={event=>{
+   if(event.defaultPrevented||event.target!==event.currentTarget)return;
    if(event.key==="ArrowRight"){event.preventDefault();moveSlide(1)}
    if(event.key==="ArrowLeft"){event.preventDefault();moveSlide(-1)}
   }}>
@@ -165,35 +118,9 @@ export default function HudHudQuranAnalyticsSlideshow({userId,stepRef,expanded=f
     validRows.length===0?<div className="hqaMessage" role="status">Your reading history will appear here after you save verses in the Qur’an Reader.</div>:
     slide===0?<div className="hqaVisual">
      <div className="hqaMetric"><strong>{completionLabel(currentCompletion)}</strong><span>{number(uniqueDates.size)} of {number(QURAN_TOTAL_VERSES)} unique verses logged</span></div>
-     <div className="hqaChartWrap">
-      <svg className="hqaJourneyChart" viewBox="0 0 360 124" preserveAspectRatio="none"
-       role="img" aria-label={"Qur’an completion over "+period}
-       onClick={event=>{
-        const rect=event.currentTarget.getBoundingClientRect();
-        const ratio=Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width));
-        setJourneySelection(Math.round(ratio*(journey.length-1)));
-       }}>
-       <defs><linearGradient id="hqaArea" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#dbb45f" stopOpacity=".34"/><stop offset="100%" stopColor="#dbb45f" stopOpacity=".015"/></linearGradient></defs>
-       {[0,1,2,3].map(index=><line key={index} x1="18" x2="342" y1={24+index*26} y2={24+index*26} className="hqaGridLine"/>)}
-       <path d={journeyArea} fill="url(#hqaArea)"/>
-       <path d={journeyLine} className="hqaJourneyLine"/>
-       {chosenCoord&&<circle cx={chosenCoord.x} cy={chosenCoord.y} r="5.5" className="hqaJourneyPoint"/>}
-      </svg>
-      <div className="hqaAxisLabels"><span>{dateLabel(journey[0]?.date||today)}</span><span>{dateLabel(journey[Math.floor(journey.length/2)]?.date||today)}</span><span>{dateLabel(latestJourney?.date||today)}</span></div>
-     </div>
-     <div className="hqaDetail"><span>{selectedJourney?dateLabel(selectedJourney.date,true):dateLabel(today,true)}</span><strong>{selectedJourney?.percent.toFixed(2)||"0.00"}% complete</strong><span>{number(selectedJourney?.count||0)} unique verses by this date</span></div>
-     <div className="hqaPeriod" aria-label="Choose timeline range">{PERIODS.map(option=><button type="button" key={option}
-      className={period===option?"isActive":""} onClick={()=>{setPeriod(option);setJourneySelection(-1)}}>{option}</button>)}</div>
+     <QuranAnalyticsChart readings={validRows} today={today} compact={!expanded}/>
     </div>:slide===1?<div className="hqaVisual">
-     <div className="hqaMetric"><strong>{selectedDay?.visits||0}</strong><span>verse visits · {selectedDay?dateLabel(selectedDay.date,true):"last 14 days"}</span></div>
-     <div className="hqaRhythm" aria-label="Daily verse visits in the last 14 days">{rhythm.map(day=>{
-      const height=Math.max(4,Math.round(day.visits/maxVisits*100));
-      return <button type="button" key={day.date} className={rhythmSelection===day.date?"isSelected":""}
-       aria-label={dateLabel(day.date,true)+": "+day.visits+" verse visits"} onClick={()=>setRhythmSelection(day.date)}>
-       <strong>{day.visits||""}</strong><span className="hqaBarTrack"><i style={{height:height+"%"}}/></span><small>{dateLabel(day.date,true)}</small>
-      </button>;
-     })}</div>
-     <div className="hqaDetail"><span>Active days</span><strong>{activeDays} of 14</strong><span>{number(validRows.length)} total verse visits logged</span></div>
+     <QuranAnalyticsChart readings={validRows} today={today} compact={!expanded} initialMetric="visits" initialPreset="14D"/>
     </div>:<div className="hqaVisual">
      <div className="hqaMetric"><strong>{chapterCounts.size} / 114</strong><span>{completeChapters} fully logged</span></div>
      {topChapters.length?<div className="hqaChapterList">{topChapters.map(([chapter,count])=>
