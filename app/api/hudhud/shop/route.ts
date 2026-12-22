@@ -18,8 +18,17 @@ export async function GET(req:NextRequest){
  const subject=hudHudShoppingIntent(req.nextUrl.searchParams.get("q")||"");
  if(!subject)return NextResponse.json({error:"Ask to shop for an item."},{status:400,headers});
  if(GUEST_MAINTENANCE||process.env.HUDHUD_SHOP==="off")return NextResponse.json({error:"Shop unavailable."},{status:503,headers});
+ // Next wraps the incoming request with a proxy that rejects headers access
+ // inside unstable_cache. Snapshot only the quota inputs before entering it;
+ // never cache cookies, credentials, a visitor identity, or the raw query.
+ const quotaHeaders=new Headers();
+ for(const name of ["x-vercel-forwarded-for","x-real-ip","x-forwarded-for"]){
+  const value=req.headers.get(name);
+  if(value!==null)quotaHeaders.set(name,value);
+ }
+ const quotaRequest=new NextRequest(req.nextUrl.origin+"/api/hudhud/shop",{headers:quotaHeaders});
  const fresh=async()=>{
-  const quota=await claimSearchQuota(req,"shop");
+  const quota=await claimSearchQuota(quotaRequest,"shop");
   if(quota!=="allowed"){console.info("[1SHOP] quota",quota);throw new LookupFailure(quota==="limited"?429:503)}
   return merchantProducts(subject);
  };

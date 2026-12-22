@@ -165,16 +165,17 @@ test("Home topic taps scroll to the existing stage and preserve real category li
  assert.ok(art.includes('homeTone=false'));assert.ok(art.includes('{!homeTone&&<>'));
  assert.ok(home.includes('<PulseTopicArtwork topic={topic}/>'));
 });
-test("1Shop below Explore has two real discovery carousels and an honest session-only interests card",()=>{
+test("1Shop before Explore has two real discovery carousels and an honest session-only interests card",()=>{
  const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
  const rail=read("app/search/SearchFeatureRails.tsx"),shop=read("app/search/HomeShopExplore.tsx"),css=read("app/search/home-shop-explore.css");
- assert.ok(rail.indexOf("<HomeShopExplore/>")>rail.indexOf('className="hhLaunchApps"'));
+ assert.ok(rail.indexOf("<HomeShopExplore/>")<rail.indexOf('<div className="dsSectionHead"><h2>Explore 1Muslim</h2></div>'));
+ assert.ok(rail.indexOf("<HomeShopExplore/>")<rail.indexOf('className="hhLaunchApps"'));
  assert.ok(shop.includes('useState<ShopHomeCategory|null>(null)'));
  assert.ok(shop.includes('useHudHudShopResults(category?"shop for "+category.query:"",category!==null)'));
  assert.ok(shop.includes('<Carousel title="Newest"'));assert.ok(shop.includes('<Carousel title="Hottest"'));
  assert.ok(shop.indexOf('<Carousel title="Newest"')<shop.indexOf('className="homeShopFullStore"'));
  assert.ok(shop.indexOf('className="homeShopFullStore"')<shop.indexOf('<Carousel title="Hottest"'));
- assert.ok(shop.includes('By Price'));assert.ok(shop.includes("homeShopDiscoveryLanes(listings,order)"));
+ assert.doesNotMatch(shop,/By Price|homeShopLaneActions|Pause automatic|Previous .* items|Next .* items/);assert.ok(shop.includes('homeShopDiscoveryLanes(listings,"newest")'));
  assert.ok(shop.includes("homeShopProductHref(category.query,product.productUrl)"));
  assert.ok(shop.includes('<DecodedPublicPhoto key={product.image}'));
  assert.ok(shop.includes('prefetch={false} aria-label={"View "+product.title'));
@@ -187,8 +188,8 @@ test("1Shop below Explore has two real discovery carousels and an honest session
  assert.ok(shop.includes("Featured retailer picks · not a sales ranking"));
  assert.ok(shop.includes("Interests stay in this visit; no emails or alerts yet"));
  assert.doesNotMatch(shop,/localStorage|sessionStorage|gtag\(|fetch\(/);
- assert.ok(shop.includes('prefers-reduced-motion: reduce'));assert.ok(shop.includes('document.hidden'));
- assert.ok(shop.includes('IntersectionObserver'));assert.ok(css.includes('scroll-snap-type:x proximity'));
+ assert.ok(shop.includes('prefers-reduced-motion: reduce'));assert.doesNotMatch(shop,/setInterval|IntersectionObserver/);
+ assert.ok(shop.includes('tabIndex={0}'));assert.ok(shop.includes('event.target!==event.currentTarget'));assert.ok(shop.includes('"ArrowLeft","ArrowRight","Home","End"'));assert.ok(shop.includes('node.scrollBy'));assert.ok(css.includes('scroll-snap-type:x proximity'));
  assert.ok(css.includes('homeShopClub'));assert.ok(css.includes('.smhNight .homeShopExplore'));
 });
 
@@ -204,5 +205,8 @@ test("Mounted editorial Topics combines unique category cards and distinct idle/
  assert.match(rail,/new Map\(rotatingPhotos\.map\(photo=>\[photo\.imageUrl,photo\]\)\)/);
  assert.match(rail,/leadPhotoCount=activeTopic\?editorialPhotos\.length:Math\.min\(3,editorialPhotos\.length\)/);
  assert.match(rail,/editorial\|\|photo\.topic==="Search result"\?photo\.title:photo\.topic/);
- assert.ok(editorial.indexOf("</nav>")<editorial.indexOf("<HomeShopExplore/>"));
+ assert.ok(editorial.indexOf("<HomePulseTopics ")<editorial.indexOf("<HomeShopExplore/>"));
+ assert.ok(editorial.indexOf("<HomeShopExplore/>")<editorial.indexOf('<div className="dsSectionHead"><h2>Explore 1Muslim</h2></div>'));
+ assert.ok(editorial.indexOf("<HomeShopExplore/>")<editorial.indexOf('className="hhLaunchApps"'));
+ assert.equal((editorial.match(/<HomeShopExplore\/>/g)||[]).length,1);
 });
