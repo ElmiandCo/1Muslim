@@ -81,7 +81,7 @@ test("Home drawer overlays the mounted screen without a media lifecycle callback
  }
  assert.match(guest,/<HomeDrawerHeaderEntry night=\{night\} account=\{null\} onSignIn=\{onSignIn\} audio=\{\{speaker:/);
  assert.match(guest,/className="smhGuestJoin"/);
- assert.match(member,/<HudHudHomeTheme night=\{night\}\/>\s*\{member\?\.id&&<HomeDrawerHeaderEntry night=\{night\} account=\{\{id:member\.id,name:displayName,avatarUrl:avatar\(member\)\}\}/);
+ assert.match(member,/<div className="smhHeaderLeft">\{member\?\.id&&<HomeDrawerHeaderEntry night=\{night\} account=\{\{id:member\.id,name:displayName,avatarUrl:avatar\(member\)\}\}/);
  assert.match(member,/onOpenProfile=\{\(\)=>runQuestion\("show my profile","hudhud"\)\}/);
  assert.match(member,/blocked=\{profileSlideOpen\|\|nameEditor\|\|Boolean\(imageStudioPrompt\)\}/);
  assert.match(member,/aria-label="Sign out"/);
@@ -106,6 +106,32 @@ test("Home drawer overlays the mounted screen without a media lifecycle callback
  assert.match(css,/--drawer-bg:rgba\(255,255,255,\.66\)/);
  assert.match(css,/--smh-drawer-top:env\(safe-area-inset-top,0px\)/);
  assert.match(css,/prefers-reduced-motion/);
+});
+
+test("Home header places Live ReCents before the logo and speaker beside Day/Night",()=>{
+ const member=read("app/search/SearchMemberHome.tsx"),guest=read("app/search/SearchGuestLanding.tsx");
+ for(const [source,handler] of [[member,"toggleVoice"],[guest,"onToggleVoice"]]){
+  const header=source.match(/<header className="smhHeader">[\s\S]*?<\/header>/)?.[0];
+  assert.ok(header);
+  const left=header.slice(header.indexOf('<div className="smhHeaderLeft">'),header.indexOf('<nav aria-label="Account shortcuts"'));
+  const right=header.slice(header.indexOf('<nav aria-label="Account shortcuts"'));
+  assert.equal((header.match(/<HomeDrawerHeaderEntry /g)||[]).length,1);
+  assert.equal((header.match(/className="smhHeaderSpeaker"/g)||[]).length,1);
+  assert.ok(left.indexOf("<HomeDrawerHeaderEntry ")>=0&&left.indexOf("<HomeDrawerHeaderEntry ")<left.indexOf('<Link className="smhLogo"'),"menu precedes logo");
+  assert.doesNotMatch(left,/className="smhHeaderSpeaker"/);
+  assert.doesNotMatch(right,/<HomeDrawerHeaderEntry /);
+  assert.match(right,/<HudHudHomeTheme night=\{night\}\/>\s*<button type="button"(?: ref=\{headerSpeaker\})? className="smhHeaderSpeaker"/);
+  const speaker=right.match(/<button type="button"(?: ref=\{headerSpeaker\})? className="smhHeaderSpeaker"[\s\S]*?<\/button>/)?.[0];
+  assert.ok(speaker);
+  assert.ok(speaker.includes("onClick={"+handler+"}"));
+  assert.match(speaker,/aria-pressed=\{voiceOn\}/);
+  assert.match(speaker,/aria-label=\{voiceOn\?"Mute HudHud voice":"Enable HudHud voice"\}/);
+  assert.match(speaker,/\{voiceOn\?<\>/);
+ }
+ assert.match(member,/ref=\{headerSpeaker\} className="smhHeaderSpeaker"/);
+ assert.match(member,/headerSpeaker\.current\?\.getBoundingClientRect\(\)/);
+ assert.match(member,/<HomeDrawerHeaderEntry night=\{night\} account=\{\{id:member\.id,name:displayName,avatarUrl:avatar\(member\)\}\} requestActivity=\{activity.requestActivity\} requestSessionId=\{activity.requestSessionId\}/);
+ assert.match(guest,/<HomeDrawerHeaderEntry night=\{night\} account=\{null\} onSignIn=\{onSignIn\} audio=\{\{speaker:\{enabled:voiceOn,onToggle:onToggleVoice\}/);
 });
 
 test("drawer consistently opens and closes on the left edge",async()=>{
