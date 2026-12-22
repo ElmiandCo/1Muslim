@@ -1,5 +1,6 @@
 import type {Pane} from "./hudhud-pane-camera";
 import {liftScale,paneLayers,type HeldPane} from "./hudhud-pane-exchange.ts";
+import {desktopDockAt,desktopDockEnabled,paintDesktopDock} from "./hudhud-desktop-docking.ts";
 
 type Point = {x:number; y:number};
 type Options = {
@@ -113,6 +114,7 @@ export function mountMediaGestures({host,surface,onTransfer,onActivity,onTap}:Op
  observer.observe(surface);
  function cancelHold(){window.clearTimeout(hold)}
  function finishAnimation(){
+  paintDesktopDock(host,null);
   for(const animation of animations)animation.cancel();
   animations=[];
   for(const item of carried){
@@ -172,6 +174,7 @@ export function mountMediaGestures({host,surface,onTransfer,onActivity,onTap}:Op
    speed=(p[axis]-last[axis])/dt;
    lastTime=now;
    dragTo(p);
+   if(desktopDockEnabled(host))paintDesktopDock(host,desktopDockAt(host,p.x,p.y));
   }else if(mode==="pan"){
    surface.dataset.mediaFraming="true";
    offset={x:offset.x+p.x-last.x,y:offset.y+p.y-last.y};
@@ -188,6 +191,8 @@ export function mountMediaGestures({host,surface,onTransfer,onActivity,onTap}:Op
   const axis=wide?"x":"y";
   const velocity=performance.now()-lastTime<100?speed:0;
   finishAnimation();
+  const desktopTarget=!cancel&&desktopDockEnabled(host)?desktopDockAt(host,p.x,p.y):null;
+  if(desktopTarget&&!host.dispatchEvent(new CustomEvent("hudhud:desktop-dock",{cancelable:true,detail:{target:desktopTarget,surface,rect}})))return;
   // Only project a flick at the divider. Carry the actual lifted bounds
   // into the shared two-panel exchange before the browser paints.
   const next=dropPane(p[axis],Math.abs(p[axis]-midpoint)<=12?velocity:0,midpoint);

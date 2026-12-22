@@ -83,3 +83,18 @@ test("expanded conversation keeps its upper visual and has two real layout-only 
  assert.ok(css.includes('width:44px;height:44px'));
  assert.doesNotMatch(shelf,/conversation\.reset|onReset\(|getUserMedia|SpeechRecognition/);
 });
+
+import {desktopDockTarget} from "../app/search/hudhud-desktop-docking.ts";
+test("desktop drop intent snaps to full top, compact bottom right and freely aligned in-between zones",()=>{
+ assert.deepEqual(desktopDockTarget(.91,.1),{mode:"stack",slot:"top",width:100,start:1,align:"center"});
+ assert.deepEqual(desktopDockTarget(.9,.9),{mode:"stack",slot:"bottom",width:56,start:45,align:"right"});
+ assert.equal(desktopDockTarget(.04,.5).mode,"side");assert.equal(desktopDockTarget(.96,.5).slot,"bottom");
+ const mid=desktopDockTarget(.67,.65);assert.equal(mid.mode,"stack");assert.ok(mid.width>=56&&mid.width<=100);assert.ok(mid.start>=1&&mid.start+mid.width<=101);
+ const controls=read("app/search/DesktopWorkspaceControls.tsx"),gestures=read("app/search/hudhud-media-gestures.ts");
+ assert.ok(controls.includes('root.addEventListener("hudhud:desktop-dock",dock)'));assert.ok(gestures.includes('new CustomEvent("hudhud:desktop-dock"'));assert.ok(controls.includes('other logical pane keeps its previous shape'));
+});
+test("only successful audible pane exchanges emit a quiet cue; no recording or narration restart",()=>{
+ const cue=read("app/search/hudhud-pane-chirp.ts"),media=read("app/search/HudHudDualMedia.tsx");
+ assert.ok(cue.includes("hudHudVoiceEnabled()"));assert.ok(cue.includes("hudHudSpeakerOptedIn()"));assert.doesNotMatch(cue,/getUserMedia|SpeechRecognition|HOME_ENTRY_NARRATE/);
+ assert.ok(media.includes("if(duration>0&&props.speakerOn!==false)hudHudPaneChirp()"));assert.ok(media.includes('transfer("top",undefined,true,720)'));
+});
