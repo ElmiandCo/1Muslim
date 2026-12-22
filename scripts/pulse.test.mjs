@@ -165,24 +165,31 @@ test("Home topic taps scroll to the existing stage and preserve real category li
  assert.ok(art.includes('homeTone=false'));assert.ok(art.includes('{!homeTone&&<>'));
  assert.ok(home.includes('<PulseTopicArtwork topic={topic}/>'));
 });
-test("1Shop below Explore uses verified photo rows in one scroll container without speculative lookup",()=>{
+test("1Shop below Explore has two real discovery carousels and an honest session-only interests card",()=>{
  const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
  const rail=read("app/search/SearchFeatureRails.tsx"),shop=read("app/search/HomeShopExplore.tsx"),css=read("app/search/home-shop-explore.css");
  assert.ok(rail.indexOf("<HomeShopExplore/>")>rail.indexOf('className="hhLaunchApps"'));
- assert.ok(shop.includes('[requested,setRequested]=useState(false)'));
- assert.ok(shop.includes('useHudHudShopResults("shop for "+current.query,requested)'));
- assert.ok(shop.includes('[0,1].map(row=>'));assert.ok(shop.includes('images.filter((_,index)=>index%2===row)'));
- assert.ok(shop.includes('homeShopProductHref(current.query,product.productUrl)'));
- assert.ok(shop.includes('<DecodedPublicPhoto key={image}'));
+ assert.ok(shop.includes('useState<ShopHomeCategory|null>(null)'));
+ assert.ok(shop.includes('useHudHudShopResults(category?"shop for "+category.query:"",category!==null)'));
+ assert.ok(shop.includes('<Carousel title="Newest"'));assert.ok(shop.includes('<Carousel title="Hottest"'));
+ assert.ok(shop.indexOf('<Carousel title="Newest"')<shop.indexOf('className="homeShopFullStore"'));
+ assert.ok(shop.indexOf('className="homeShopFullStore"')<shop.indexOf('<Carousel title="Hottest"'));
+ assert.ok(shop.includes('By Price'));assert.ok(shop.includes("homeShopDiscoveryLanes(listings,order)"));
+ assert.ok(shop.includes("homeShopProductHref(category.query,product.productUrl)"));
+ assert.ok(shop.includes('<DecodedPublicPhoto key={product.image}'));
  assert.ok(shop.includes('prefetch={false} aria-label={"View "+product.title'));
  const page=read('app/shop/page.tsx'),detail=read('app/search/HudHudShopHero.tsx');
  assert.ok(page.includes('initialProductUrl={selection.productUrl}'));
  assert.ok(page.includes('selection===undefined?'));
  assert.ok(detail.includes('selected?products.find(p=>p.productUrl===selected):products[0]'));
  assert.ok(detail.includes('amazonProductAffiliateUrl(product.productUrl,product.merchant)'));
- assert.ok(shop.includes('No verified product photos'));assert.ok(shop.includes('AMAZON_AFFILIATE_DISCLOSURE'));
- assert.ok(css.includes('.homeShopMosaic{overflow-x:auto'));
- assert.ok(css.includes('.homeShopMosaicRow:first-child a:nth-child(even)'));
+ assert.ok(shop.includes('No verified listings available'));assert.ok(shop.includes('AMAZON_AFFILIATE_DISCLOSURE'));
+ assert.ok(shop.includes("Featured retailer picks · not a sales ranking"));
+ assert.ok(shop.includes("Interests stay in this visit; no emails or alerts yet"));
+ assert.doesNotMatch(shop,/localStorage|sessionStorage|gtag\(|fetch\(/);
+ assert.ok(shop.includes('prefers-reduced-motion: reduce'));assert.ok(shop.includes('document.hidden'));
+ assert.ok(shop.includes('IntersectionObserver'));assert.ok(css.includes('scroll-snap-type:x proximity'));
+ assert.ok(css.includes('homeShopClub'));assert.ok(css.includes('.smhNight .homeShopExplore'));
 });
 
 test("Mounted editorial Topics combines unique category cards and distinct idle/current photo actions",()=>{

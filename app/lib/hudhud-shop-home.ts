@@ -36,10 +36,45 @@ function validHomeShopProductUrl(value:string){
  catch{return false}
 }
 export function homeShopProductHref(category:string,productUrl:string){
- if(!SHOP_HOME_FEATURED.some(item=>item.query===category)||!validHomeShopProductUrl(productUrl))return null;
+ if(!SHOP_HOME_CATEGORIES.some(item=>item.query===category)||!validHomeShopProductUrl(productUrl))return null;
  return "/shop?"+new URLSearchParams({category,product:productUrl}).toString();
 }
 export function readHomeShopProductSelection(params:URLSearchParams):HomeShopProductSelection|null{
  const category=params.get("category")||"",productUrl=params.get("product")||"";
  return homeShopProductHref(category,productUrl)?{category,productUrl}:null;
+}
+
+// Listing-check timestamps are not product release dates. Compare only
+// current USD prices; never manufacture popularity, discounts or inventory.
+type HomeShopListingFacts={productUrl:string;price:string|null;checkedAt:string};
+export type HomeShopOrder="newest"|"price";
+export function homeShopUsdPrice(product:HomeShopListingFacts,now=Date.now()):number|null{
+ const checked=Date.parse(product.checkedAt);
+ if(!Number.isFinite(checked)||checked>now||now-checked>1_800_000||
+  !product.price||!/^USD \d{1,7}(?:\.\d{1,3})?$/.test(product.price))return null;
+ return Number(product.price.slice(4));
+}
+export function homeShopDiscoveryLanes<T extends HomeShopListingFacts>(products:readonly T[],order:HomeShopOrder,now=Date.now()){
+ const seen=new Set<string>();
+ const unique=products.filter(product=>{if(!product||typeof product.productUrl!=="string"||!product.productUrl||seen.has(product.productUrl))return false;seen.add(product.productUrl);return true});
+ const timestamp=(p:T)=>{const t=Date.parse(p.checkedAt);return Number.isFinite(t)&&t<=now?t:-Infinity};
+ const ranked=[...unique].sort((a,b)=>{
+  if(order==="price"){
+   const pa=homeShopUsdPrice(a,now),pb=homeShopUsdPrice(b,now);
+   if(pa!==null&&pb!==null&&pa!==pb)return pa-pb;
+   if(pa===null&&pb!==null)return 1;
+   if(pa!==null&&pb===null)return -1;
+  }
+  return timestamp(b)-timestamp(a)||0;
+ });
+ const newest=ranked.slice(0,Math.min(5,Math.ceil(ranked.length/2)));
+ const used=new Set(newest.map(item=>item.productUrl));
+ const hottest=unique.filter(item=>!used.has(item.productUrl)).slice(0,5);
+ return {newest,hottest};
+}
+export const HOME_SHOP_INTERESTS=["Worship","Style","Learning","Home"] as const;
+export type HomeShopInterest=typeof HOME_SHOP_INTERESTS[number];
+export function homeShopInterestOrder<T extends {group:string}>(items:readonly T[],interests:readonly string[]){
+ const accepted=new Set(interests.filter(value=>HOME_SHOP_INTERESTS.some(group=>group===value)));
+ return [...items].sort((a,b)=>Number(accepted.has(b.group))-Number(accepted.has(a.group)));
 }

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {shopProductDetails,shopProductNarration,shopProductOpinion,shopMerchantHome} from "../app/lib/hudhud-shop-presentation.ts";
-import {homeShopProductHref,readHomeShopProductSelection} from "../app/lib/hudhud-shop-home.ts";
+import {homeShopProductHref,readHomeShopProductSelection,homeShopUsdPrice,homeShopDiscoveryLanes,homeShopInterestOrder,SHOP_HOME_CATEGORIES} from "../app/lib/hudhud-shop-home.ts";
 
 const listing={title:"Black Premium Jersey Hijab",merchant:"Haute Hijab",
  productUrl:"https://www.hautehijab.com/products/premium-jersey-hijab-jet-black",
@@ -44,4 +44,21 @@ test("Home listing route round-trips only a supported category and exact product
  }
  assert.equal(homeShopProductHref("unknown",product),null);
  assert.equal(readHomeShopProductSelection(new URLSearchParams({category:"hijabs"})),null);
+});
+
+test("Home 1Shop ranks recently checked listings and current USD prices without fabricating popularity",()=>{
+ const now=Date.parse("2026-12-22T22:30:00Z");
+ const row=(id,price,minutes)=>({...listing,productUrl:"https://www.amazon.com/dp/"+id,price,checkedAt:new Date(now-minutes*60_000).toISOString()});
+ const a=row("A","USD 25.00",1),b=row("B","USD 9.00",10),c=row("C","USD 3.00",40),d=row("D","EUR 2.00",2),e=row("E",null,3),f=row("F","USD 15.00",4);
+ const data=[a,b,c,d,e,f,a];
+ assert.deepEqual(homeShopDiscoveryLanes(data,"newest",now),{newest:[a,d,e],hottest:[b,c,f]});
+ assert.deepEqual(homeShopDiscoveryLanes(data,"price",now),{newest:[b,f,a],hottest:[c,d,e]});
+ assert.equal(homeShopUsdPrice(c,now),null);assert.equal(homeShopUsdPrice(d,now),null);assert.equal(homeShopUsdPrice(e,now),null);
+ assert.equal(homeShopUsdPrice(a,now),25);assert.equal(homeShopUsdPrice({...a,checkedAt:new Date(now+1).toISOString()},now),null);
+ assert.deepEqual(homeShopDiscoveryLanes([],"newest",now),{newest:[],hottest:[]});
+ assert.deepEqual(homeShopDiscoveryLanes([a],"price",now),{newest:[a],hottest:[]});
+ assert.equal(data.length,7);
+ for(const item of SHOP_HOME_CATEGORIES)assert.equal(readHomeShopProductSelection(new URL(homeShopProductHref(item.query,"https://www.amazon.com/dp/B012345678"),"https://1muslim.live").searchParams).category,item.query);
+ const curated=homeShopInterestOrder(SHOP_HOME_CATEGORIES,["Style","bad","Style"]);
+ assert.equal(curated[0].group,"Style");assert.equal(curated.length,SHOP_HOME_CATEGORIES.length);assert.equal(SHOP_HOME_CATEGORIES[0].group,"Worship");
 });
