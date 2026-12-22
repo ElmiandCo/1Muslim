@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import HomePulseTopics from "./HomePulseTopics";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {createClient} from "../../utils/supabase/client";
 import {HOME_GALLERY_SEARCH_KEY,buildHomeGalleryPhotos,galleryPhotosFromSource,photoQuickHudHudQuery,safeGalleryUrl,type GalleryPhoto} from "./search-home-gallery-data";
@@ -213,6 +214,7 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
     <span className="dsGalleryCaption"><strong>DeepWatch</strong><small>{episode?"Movie · "+episode.title:"Movies · Cinema & shows"}</small></span>
   </Link>;
   return <section className="dsExploreFeatureSection" aria-labelledby="dsExploreFeatureTitle">
+    {editorial&&<HomePulseTopics/>}
     <div className="dsSectionHead"><h2 id="dsExploreFeatureTitle">{exploreTitle}</h2></div>
     <nav ref={rail} className="dsFeatureRail dsImageExploreRail" aria-label={showShortcuts?
       editorial?"Photos related to your search; tap a photo to ask HudHud":
