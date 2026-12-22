@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useMemo,useState} from "react";
+import {useCallback,useEffect,useMemo,useState} from "react";
 import {hudHudShoppingIntent,type HudHudShopProduct} from "../lib/hudhud-shopping-intent";
 type State={subject:string;products:HudHudShopProduct[];status:"idle"|"loading"|"ready"|"empty"|"error";error?:string};
 const empty:State={subject:"",products:[],status:"idle"};
@@ -11,14 +11,17 @@ async function productsFor(subject:string):Promise<HudHudShopProduct[]>{
  const pending=inflight.get(key);if(pending)return pending;
  const request=(async()=>{
   const res=await fetch("/api/hudhud/shop?q="+encodeURIComponent("shop for "+subject),{
-   credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(14000)
+   credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(24000)
   });
-  const data=await res.json() as {products?:HudHudShopProduct[];error?:string};
-  if(!res.ok)throw new Error(data.error||"Retailer search unavailable");
+  if(res.status===429)throw new Error("Live search limit reached. Try again later or browse retailer collections.");
+  if(res.status===401||res.status===403||res.redirected)throw new Error("Please sign in again to search stores.");
+  if(!res.ok)throw new Error("Store search is temporarily unavailable.");
+  if(!res.headers.get("content-type")?.includes("application/json"))throw new Error("Store search is temporarily unavailable.");
+  const data=await res.json() as {products?:HudHudShopProduct[]};
   const products=Array.isArray(data.products)?data.products.slice(0,9):[];
   if(!products.length)return products;
   if(cache.size>40)cache.clear();
-  cache.set(key,{expires:Date.now()+60_000,products});
+  cache.set(key,{expires:Date.now()+300_000,products});
   return products;
  })().finally(()=>inflight.delete(key));
  inflight.set(key,request);return request;
@@ -26,6 +29,8 @@ async function productsFor(subject:string):Promise<HudHudShopProduct[]>{
 export function useHudHudShopResults(question:string,enabled:boolean){
  const subject=useMemo(()=>enabled?hudHudShoppingIntent(question):null,[question,enabled]);
  const [state,setState]=useState<State>(empty);
+ const [attempt,setAttempt]=useState(0);
+ const retry=useCallback(()=>{setAttempt(n=>n+1)},[]);
  useEffect(()=>{
   if(!subject){setState(empty);return}
   let disposed=false;
@@ -34,11 +39,11 @@ export function useHudHudShopResults(question:string,enabled:boolean){
    if(!disposed)setState({subject,products,status:products.length?"ready":"empty"});
   },error=>{
    if(!disposed)setState({subject,products:[],status:"error",
-    error:"Retailer search is temporarily unavailable."});
+    error:error instanceof Error&&error.name!=="TimeoutError"&&error.name!=="AbortError"&&["Live search limit reached. Try again later or browse retailer collections.","Please sign in again to search stores.","Store search is temporarily unavailable."].includes(error.message)?error.message:"Store search is temporarily unavailable."});
   });
   return()=>{disposed=true};
- },[subject]);
- return {subject,products:subject&&state.subject===subject?state.products:[],
+ },[subject,attempt]);
+ return {subject,retry,products:subject&&state.subject===subject?state.products:[],
   status:!subject?"idle":state.subject===subject?state.status:"loading",
   error:subject&&state.subject===subject?state.error:undefined};
 }
