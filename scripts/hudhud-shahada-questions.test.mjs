@@ -87,7 +87,7 @@ test("cancelled Shahada attempts discard audio and invalidate stale speech guida
  assert.match(source,/if\(!accept\)\{[\s\S]*?s\.recorder\.ondataavailable=null;s\.recorder\.onerror=null;s\.recorder\.onstop=null;\s*s\.chunks\.length=0/);
  assert.match(source,/u\.onstart=\(\)=>\{if\(mounted\.current&&guidanceEpoch\.current===epoch\)/);
  assert.match(source,/sample\.onstart=\(\)=>\{if\(mounted\.current&&guidanceEpoch\.current===epoch\)/);
- assert.match(source,/const visibility=\(\)=>\{[\s\S]*?stopGuidance\(\);\s*if\(!attempts\.current\.capturing\(\)\)return/);
+ assert.match(source,/const suspendPrivateCapture=\(\)=>\{[\s\S]*?stopGuidance\(\);[\s\S]*?if\(!attempts\.current\.capturing\(\)&&!session\.current\)return/);
  assert.match(source,/const back=\(\)=>\{stopGuidance\(\);setState\("ready"\)/);
 });
 
@@ -181,4 +181,36 @@ test("Shahada completion requires confirmation of the saved owner profile",()=>{
  assert.match(save,/if\(!confirmed&&path\)await db\.storage/);
  assert.ok(save.indexOf("if(!confirmed||")<save.indexOf('db.rpc("award_profile_badge"'));
  assert.ok(save.indexOf("if(!confirmed||")<save.indexOf('setState("complete")'));
+});
+
+
+test("background and cached Shahada pages clear private words and discard pending accepted audio without interrupting a settled save",()=>{
+ const source=readFileSync(new URL("../app/components/HudHudShahadaV2.tsx",import.meta.url),"utf8");
+ const start=source.indexOf("const suspendPrivateCapture=()=>");
+ const end=source.indexOf('document.addEventListener("visibilitychange",visibility);',start);
+ assert.ok(start>=0&&end>start);
+ const block=source.slice(start,end).replace("(event:PageTransitionEvent)","(event)");
+ const make=new Function("env", "with(env){"+block+";return {visibility,pagehide,pageshow}}");
+ for(const phase of ["permission","capture","accepted","idle","saving"]){
+  const changes={};let stops=0,guidance=0;
+  const env={document:{hidden:false},attempts:{current:{capturing:()=>phase==="permission"||phase==="capture"}},session:{current:phase==="capture"||phase==="accepted"?{}:null},stop:accept=>{assert.equal(accept,false);stops++},stopGuidance:()=>guidance++};
+  for(const name of ["Transcript","TypedDeclaration","HelpQuestion","HelpAnswer","Manual","Terms","RetryMic","State","Message"])env["set"+name]=value=>{changes[name]=value};
+  const callbacks=make(env);
+  callbacks.visibility();callbacks.pageshow({persisted:false});
+  assert.equal(guidance,0);assert.deepEqual(changes,{});
+  callbacks.pagehide();
+  assert.equal(guidance,1);
+  for(const name of ["Transcript","TypedDeclaration","HelpQuestion","HelpAnswer"])assert.equal(changes[name],"");
+  assert.equal(changes.Manual,false);assert.equal(changes.Terms,false);
+  const pending=["permission","capture","accepted"].includes(phase);
+  assert.equal(stops,pending?1:0);
+  assert.equal(changes.State,pending?"ready":undefined);
+  if(pending)assert.equal(changes.RetryMic,true);
+  env.document.hidden=true;callbacks.visibility();callbacks.pageshow({persisted:true});
+  assert.equal(guidance,3);assert.equal(stops,pending?3:0);
+ }
+ for(const [event,callback] of [["pagehide","pagehide"],["pageshow","pageshow"]]){
+  assert.ok(source.includes('window.addEventListener("'+event+'",'+callback+')'));
+  assert.ok(source.includes('window.removeEventListener("'+event+'",'+callback+')'));
+ }
 });

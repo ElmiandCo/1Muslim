@@ -189,17 +189,27 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
    // A fresh user gesture is required before opening the microphone.
    setMessage("Tap Start recording when you're ready.");
   })().catch(()=>{if(current())blockAccount()});
-  const visibility=()=>{
-   if(!document.hidden)return;
-   // Help/sample speech must also stop on background, even without a mic.
+  const suspendPrivateCapture=()=>{
+   // A backgrounded or cached page must not resume an old recording or expose its private words.
    stopGuidance();
-   if(!attempts.current.capturing())return;
-   stop(false);setState("ready");setMessage("Recording stopped while you were away. Tap Start to retry.");
+   setTranscript("");setTypedDeclaration("");setHelpQuestion("");setHelpAnswer("");
+   setManual(false);setTerms(false);
+   // An accepted clip may still be waiting for MediaRecorder.onstop. Cancel it as well
+   // as permission/capture attempts. Already-started authorized saves are not undone.
+   if(!attempts.current.capturing()&&!session.current)return;
+   stop(false);setRetryMic(true);setState("ready");setMessage("Recording stopped while you were away. Tap Start to retry.");
   };
+  const visibility=()=>{if(document.hidden)suspendPrivateCapture()};
+  const pagehide=()=>suspendPrivateCapture();
+  const pageshow=(event:PageTransitionEvent)=>{if(event.persisted)suspendPrivateCapture()};
   document.addEventListener("visibilitychange",visibility);
+  window.addEventListener("pagehide",pagehide);
+  window.addEventListener("pageshow",pageshow);
   return()=>{
    activeComponent=false;mounted.current=false;identityEpoch.current++;userId.current="";subscription.unsubscribe();
    document.removeEventListener("visibilitychange",visibility);
+   window.removeEventListener("pagehide",pagehide);
+   window.removeEventListener("pageshow",pageshow);
    stop(false);resetTimers();
   };
  // The session initializer must run once; language changes restart by choice.
