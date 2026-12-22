@@ -199,3 +199,25 @@ test("saved chats use consent-gated server title projection and abort on identit
  assert.equal(drawerDragOffset(-400,0,300),-300);
  for(const [dx,dy,ms,width,expected] of [[-30,0,500,300,false],[-100,0,500,300,false],[-115,0,500,300,true],[-60,1,90,300,true],[50,0,50,300,false],[-100,200,90,300,false]])assert.equal(drawerShouldClose(dx,dy,ms,width),expected);
  });
+
+
+test("guest drawer uses actual armed power state rather than transient native activity",()=>{
+ const hook=read("app/lib/use-hudhud-guest-voice-caption.ts");
+ const presenter=read("app/search/SearchGuestHudHudHome.tsx");
+ const guest=read("app/search/SearchGuestLanding.tsx");
+ const drawer=read("app/search/HomeAccountDrawer.tsx");
+ assert.match(hook,/const \[armed,setArmed\]=useState\(false\)/);
+ assert.match(hook,/const setWanted=useCallback\(\(value:boolean\)=>\{wanted.current=value;setArmed\(value\)\}/);
+ assert.equal((hook.match(/wanted\.current\s*=(?!=)/g)||[]).length,1);
+ assert.match(hook,/if\(wanted.current\)\{stopListening\(\);return\}/);
+ assert.match(hook,/if\(retry.current\)clearTimeout\(retry.current\);\s*retry.current=null/);
+ assert.match(hook,/if\(recognizer.current!==rec\|\|!wanted.current\)return/);
+ assert.match(presenter,/registerMicPowerToggle\?\.\(dictation.toggle\)/);
+ assert.match(presenter,/onMicPowerStateChange\?\.\(dictation.armed,dictation.active,dictation.available\)/);
+ assert.match(presenter,/registerMicToggle\?\.\(dictation.active\?dictation.toggle:dictation.ensureListening\)/);
+ assert.match(guest,/microphone:\{enabled:micPower.armed,statusLabel:!micPower.armed/);
+ assert.match(guest,/onToggle:\(\)=>micPowerToggle.current\?\.\(\)/);
+ assert.match(guest,/Starting \/ reconnecting/);
+ assert.match(drawer,/disabled=\{audio.microphone.disabled\} onClick=\{audio.microphone.onToggle\}/);
+ assert.match(drawer,/audio.microphone.statusLabel\?\?/);
+});

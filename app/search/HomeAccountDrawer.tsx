@@ -4,7 +4,7 @@ import {createPortal} from "react-dom";
 import SocialConnectionsWidget from "../components/SocialConnectionsWidget";
 import HomeSavedChats from "./HomeSavedChats";
 import {syncHomeDrawerMotion,drawerPrivateScope,drawerBoundaryFocus,drawerDragOffset,drawerShouldClose,type HomeDrawerMotion,type DrawerFocusPosition} from "./home-drawer-motion.mjs";
-type AudioToggle={enabled:boolean;onToggle:()=>void};
+type AudioToggle={enabled:boolean;onToggle:()=>void;statusLabel?:string;disabled?:boolean};
 export type HomeDrawerAudioControls={speaker:AudioToggle;microphone?:AudioToggle;hudhud?:AudioToggle&{status:"listening"|"speaking"|"idle"};level?:number|null};
 type Props={audio?:HomeDrawerAudioControls;open:boolean;night:boolean;avatarUrl:string;name:string;opener:RefObject<HTMLButtonElement|null>;onClose:()=>void;onProfile:()=>void;children?:ReactNode;guest?:boolean;privateOwnerId?:string|null;privateContent?:ReactNode};
 
@@ -195,7 +195,7 @@ export default function HomeAccountDrawer({audio,open,night,avatarUrl,name,opene
    {audio&&<section className="smhDrawerAudio" aria-label="Live audio controls">
     <div className="smhDrawerAudioRow">
      <button type="button" aria-pressed={audio.speaker.enabled} onClick={audio.speaker.onToggle}><span>Speaker</span><small>{audio.speaker.enabled?"On":"Off"}</small></button>
-     {audio.microphone&&<button type="button" aria-pressed={audio.microphone.enabled} onClick={audio.microphone.onToggle}><span>Mic</span><small>{audio.microphone.enabled?"On":"Off"}</small></button>}
+     {audio.microphone&&<button type="button" aria-pressed={audio.microphone.enabled} disabled={audio.microphone.disabled} onClick={audio.microphone.onToggle}><span>Mic</span><small>{audio.microphone.statusLabel??(audio.microphone.enabled?"On":"Off")}</small></button>}
      {audio.hudhud&&<button type="button" aria-pressed={audio.hudhud.enabled} onClick={audio.hudhud.onToggle}><span>HudHud</span><small>{audio.hudhud.enabled?audio.hudhud.status:"Off"}</small></button>}
     </div>
     <div className="smhDrawerMeter" aria-label="Audio level">
