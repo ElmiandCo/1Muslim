@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
-import {topicImpactFrame,TOPIC_FLIGHT_MS,TOPIC_REVEAL_MS,topicImpactSubjectKey,reconcileTopicPhotoMetadata} from "../app/lib/hudhud-topic-impact.ts";
+import {topicImpactFrame,TOPIC_FLIGHT_MS,TOPIC_REVEAL_MS,topicImpactSubjectKey,reconcileTopicPhotoMetadata,selectTopicImpactPhoto} from "../app/lib/hudhud-topic-impact.ts";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 test("real flight starts from actual position and lands once inside the presentation pane",()=>{
  const a={x:22,y:40},b={x:460,y:230};
@@ -146,4 +146,25 @@ test("the topic image acquisition deadline releases the stage and rejects late r
  assert.match(hero,/if\(!active\|\|!key\)\{if\(frame\)setFrame\(null\);return\}/);
  assert.match(hero,/const current=active&&frame\?\.key===key\?frame:null/);
  assert.match(hero,/const stage=active\?<div/);
+});
+
+
+test("initial topic acquisition never leases a stale lookup copy against authoritative Home metadata",()=>{
+ const a={src:"https://fixture.invalid/a.jpg",title:"old",valid:true,preferred:true};
+ const bad={...a,valid:false},corrected={...a,title:"corrected",preferred:false};
+ const b={...a,src:"https://fixture.invalid/b.jpg",preferred:false};
+ const select=(home,lookup,blocked=[])=>selectTopicImpactPhoto(home,lookup,p=>p.src,p=>p.valid,p=>p.preferred,blocked);
+ assert.deepEqual(select([], [a]),{photo:a,src:a.src,origin:"lookup"});
+ assert.deepEqual(select([bad,b],[a]),{photo:b,src:b.src,origin:"home"});
+ assert.equal(select([bad],[a]),null);
+ assert.deepEqual(select([corrected],[a]),{photo:corrected,src:a.src,origin:"home"});
+ assert.deepEqual(select([a,b],[bad]),{photo:a,src:a.src,origin:"home"});
+ assert.deepEqual(select([a,b],[a],[a.src]),{photo:b,src:b.src,origin:"home"});
+ assert.deepEqual(select([corrected,bad,b],[a]),{photo:b,src:b.src,origin:"home"});
+ assert.deepEqual(select([],[a,bad,b]),{photo:b,src:b.src,origin:"lookup"});
+ assert.deepEqual(select([],[b,a]),{photo:a,src:a.src,origin:"lookup"});
+ assert.equal(select([b],[],[b.src]),null);
+ const hero=read("app/search/HudHudTopicImpact.tsx");
+ assert.match(hero,/selectTopicImpactPhoto\(photos,prefetched,photoSrc/);
+ assert.match(hero,/if\(selected\)setFrame\(\{key,id:"topic-"\+\(\+\+nextId\),\.\.\.selected,phase:"decoding"\}\)/);
 });

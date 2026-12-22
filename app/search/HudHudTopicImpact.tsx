@@ -11,7 +11,7 @@ import {historicalImageEvidence} from "../lib/hudhud-home-media";
 import {visualEvidence,visualLock} from "../lib/hudhud-open-visual-intent";
 import {matchesContext} from "../lib/hudhud-visual-training";
 import {decodeHomePhoto} from "../lib/hudhud-rendered-photo";
-import {reconcileTopicPhotoMetadata,topicImpactSubjectKey,type ImpactPoint,type TopicPhotoOrigin} from "../lib/hudhud-topic-impact";
+import {reconcileTopicPhotoMetadata,selectTopicImpactPhoto,topicImpactSubjectKey,type ImpactPoint,type TopicPhotoOrigin} from "../lib/hudhud-topic-impact";
 import "./hudhud-topic-impact.css";
 
 type TopicLease={subjectKey:string;requestScope:string|number|undefined};
@@ -69,14 +69,8 @@ export function useHudHudTopicImpact({root,subject,enabled,photos,requestScope}:
    return;
   }
   if(frame&&frame.key!==key)setFrame(null);
-  const ranked=[...prefetched,...photos];
-  const candidates=ranked.filter(p=>suitable(p,subject)).sort((a,b)=>Number(!!b.preferredVisual)-Number(!!a.preferredVisual));
-  const photo=candidates.find(p=>{
-   const src=safeGalleryUrl(p.imageUrl)||safeGalleryUrl(p.thumbnailUrl);
-   return !!src&&!blocked.includes(src);
-  });
-  const src=photo&&(safeGalleryUrl(photo.imageUrl)||safeGalleryUrl(photo.thumbnailUrl));
-  if(photo&&src)setFrame({key,id:"topic-"+(++nextId),photo,src,origin:photos.includes(photo)?"home":"lookup",phase:"decoding"});
+  const selected=selectTopicImpactPhoto(photos,prefetched,photoSrc,p=>suitable(p,subject),p=>!!p.preferredVisual,blocked);
+  if(selected)setFrame({key,id:"topic-"+(++nextId),...selected,phase:"decoding"});
  },[key,subject,current,frame,lookup,photos,rejected,active]);
  const fail=(id:string,src:string)=>{
   if(!key||activeKey.current!==key)return;

@@ -27,3 +27,26 @@ export function reconcileTopicPhotoMetadata<T>(current:T,src:string,origin:Topic
  if(!candidates.length)return {action:"retain"};
  return {action:"correct",photo:candidates[candidates.length-1],origin:primary.length?"home":"lookup"};
 }
+
+/** Apply the same authoritative metadata rule before allocating a decode/flight
+ * lease. Never acquire an old lookup copy of a URL explicitly rejected by Home. */
+export function selectTopicImpactPhoto<T>(home:readonly T[],lookup:readonly T[],sourceOf:(photo:T)=>string|null|undefined,eligible:(photo:T)=>boolean,preferred:(photo:T)=>boolean,blocked:readonly string[]){
+ const groups=new Map<string,{home:T[];lookup:T[]}>();
+ for(const [origin,photos] of [["lookup",lookup],["home",home]] as const){
+  for(const photo of photos){
+   const src=sourceOf(photo);
+   if(!src||blocked.includes(src))continue;
+   let group=groups.get(src);
+   if(!group){group={home:[],lookup:[]};groups.set(src,group)}
+   group[origin].push(photo);
+  }
+ }
+ const candidates:{photo:T;src:string;origin:TopicPhotoOrigin}[]=[];
+ for(const [src,group] of groups){
+  const origin=group.home.length?"home":"lookup";
+  const records=group[origin];
+  if(records.some(photo=>!eligible(photo)))continue;
+  candidates.push({photo:records[records.length-1],src,origin});
+ }
+ return candidates.sort((a,b)=>Number(preferred(b.photo))-Number(preferred(a.photo)))[0]??null;
+}
