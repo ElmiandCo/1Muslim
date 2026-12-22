@@ -33,6 +33,8 @@ import HudHudCanvasMicCue from "./HudHudCanvasMicCue";
 import HudHudArrival from "./HudHudArrival";
 import HudHudActPhoto from "./HudHudActPhoto";
 import {useHudHudTopicImpact} from "./HudHudTopicImpact";
+import {useHomeSourcedPhotos} from "./hudhud-home-sourced-photos";
+import {topicImpactRejectedUrls} from "../lib/hudhud-topic-impact";
 import {hudHudOpenPublicPhotoSubject} from "../lib/hudhud-open-visual-intent";
 import HudHudUsageRewards from "./HudHudUsageRewards";
 import {actTopic} from "../lib/hudhud-act-first";
@@ -848,6 +850,9 @@ export default function SearchHudHudCardStack({
  const blockedByOwner=rejected?.line===line?rejected?.urls:undefined;
  const [failedSources,setFailedSources]=useState<{turn:typeof line;session:string;urls:string[]}|null>(null);
  const failedUrls=failedSources?.turn===line&&failedSources?.session===readerSession?failedSources?.urls:undefined;
+ const sourceImageEligible=useCallback((image:HudHudImage)=>{
+    return true;
+ },[question,compound,africa,keywordCues,scenes,blockedByOwner]);
  const sourceImages=useMemo(()=>{
   const seen=new Set<string>();
   if(line?.homeVisual==="unavailable"||salahGuide||salahRequest||localIdentity)return [];
@@ -866,12 +871,15 @@ export default function SearchHudHudCardStack({
    if(!src||!page||!topicalTitle(image.title,question)||hudHudHeelEvidence(image.title,question)===false||historicalImageEvidence(image.title,question)===false||!hudHudFamilyPhotoMetadataAllowed(image)||!hudHudPhotoIsSuitableDisplayFormat(image,question)||
     seen.has(src)||!image.title?.trim()||!relevant)return false;
    seen.add(src);return true;
-  }).flatMap(image=>{
+  }).flatMa    const src=safeGalleryUrl(image.imageUrl)||safeGalleryUrl(image.thumbnailUrl);
+    if(!src||seen.has(src)||!sourceImageEligible(image))return false;
+    seen.add(src);return true;
+   }).flatMap(image=>{
    if(!failedUrls?.includes(image.imageUrl))return [image];
    const alt=safeGalleryUrl(image.thumbnailUrl);
    return alt&&!failedUrls.includes(alt)?[{...image,imageUrl:alt}]:[];
   });
- },[line?.images,topicImages,question,scenes,keywordCues,requestedVerseKey,failedUrls,noWebPhotos,blockedByOwner,salahGuide,salahRequest,localIdentity]);
+ },[line?.images,topicImages,question,scenes,keywordCues,requestedVerseKey,failedUrls,noWebPhotos,blockedByOwner,salahGuide,salahRequest,localIdentity,sourceImageEligible]);
  // Each slide has its own source-caption-verified photograph. Never allow
  // the last manual swipe or an old generic result to override the next bullet.
  const visualPlan=useMemo(()=>planHomeFrames(sourceImages,question,scenes.map(s=>s.narration)),
@@ -2257,7 +2265,16 @@ export default function SearchHudHudCardStack({
   !line?.verifiedHadith&&!line?.verses?.length&&!line?.profileAvatar&&!sourcePlayer&&
   !/\b(?:videos?|movies?|films?|trailer|play|watch|compare|versus|gallery|map|different types|multiple photos)\b/i.test(question)&&galleryPage===0&&
   (!line?.presentation||["text","image","gallery"].includes(line.presentation.kind)));
- const topicHero=useHudHudTopicImpact({root:panes.root,subject:impactSubject,enabled:impactEnabled,requestScope:presentationSession,
+ // Observe the exact committed question before display filtering. During a
+ // different provisional speech topic, never reuse the previous turn’s metadata.
+ const committedImpactMetadata=Boolean(impactEnabled&&committedImpactTopic&&impactSubject===committedImpactTopic);
+ const rawHomeTopicPhotos=useHomeSourcedPhotos(committedImpactMetadata?question:"");
+ const authoritativeTopicRejections=useMemo(()=>committedImpactMetadata?[
+  ...topicImpactRejectedUrls([...(preparing?[]:line?.images||[]),...topicImages,...rawHomeTopicPhotos],
+   photo=>[safeGalleryUrl(photo.imageUrl),safeGalleryUrl(photo.thumbnailUrl)],sourceImageEligible),
+  ...(blockedByOwner||[]),...(failedUrls||[])
+ ]:[],[committedImpactMetadata,preparing,line?.images,topicImages,rawHomeTopicPhotos,sourceImageEligible,blockedByOwner,failedUrls]);
+ const topicHero=useHudHudTopicImpact({root:panes.root,subject:impactSubject,enabled:impactEnabled,requestScope:presentationSession,authoritativeRejectedUrls:authoritativeTopicRejections,
   photos:[...(fastPhoto.photo?[fastPhoto.photo]:[]),...(pendingPhoto?[pendingPhoto]:[]),...sourceImages]});
  const noticeSpoken=useRef("");
  useEffect(()=>{

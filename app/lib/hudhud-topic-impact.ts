@@ -53,12 +53,24 @@ export function selectTopicImpactPhoto<T>(home:readonly T[],lookup:readonly T[],
 
 /** A negative Home observation survives partial result updates for this request.
  * Overflow is an unavailable lease, not permission to evict an earlier rejection. */
-export function rememberTopicPhotoRejections<T>(previous:readonly string[],home:readonly T[],sourceOf:(photo:T)=>string|null|undefined,eligible:(photo:T)=>boolean):readonly string[]|null{
- const next=new Set(previous);
+export function rememberTopicPhotoRejections<T>(previous:readonly string[],home:readonly T[],sourceOf:(photo:T)=>string|null|undefined,eligible:(photo:T)=>boolean,explicitlyRejected:readonly string[]=[]):readonly string[]|null{
+ const next=new Set([...previous,...explicitlyRejected]);
+ if(next.size>40)return null;
  for(const photo of home){
   const src=sourceOf(photo);
   if(src&&!eligible(photo))next.add(src);
   if(next.size>40)return null;
  }
  return next.size===previous.length?previous:[...next];
+}
+
+/** Map actual negative metadata observations to every known URL of the asset.
+ * A duplicate, missing row, or successful eligibility check is not revocation. */
+export function topicImpactRejectedUrls<T>(photos:readonly T[],urlsOf:(photo:T)=>readonly (string|null|undefined)[],eligible:(photo:T)=>boolean):string[]{
+ const urls=new Set<string>();
+ for(const photo of photos){
+  if(eligible(photo))continue;
+  for(const url of urlsOf(photo))if(url)urls.add(url);
+ }
+ return [...urls];
 }

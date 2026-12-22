@@ -29,7 +29,7 @@ function suitable(photo:HudHudImage,subject:string){
 }
 /** Topic identity, not narration offsets or source arrivals, owns the first
  * image. A correction or explicit source rejection invalidates the lease. */
-export function useHudHudTopicImpact({root,subject,enabled,photos,requestScope}:{root:RefObject<HTMLDivElement|null>;subject:string;enabled:boolean;photos:HudHudImage[];requestScope?:string|number}){
+export function useHudHudTopicImpact({root,subject,enabled,photos,requestScope,authoritativeRejectedUrls=[]}:{root:RefObject<HTMLDivElement|null>;subject:string;enabled:boolean;photos:HudHudImage[];requestScope?:string|number;authoritativeRejectedUrls?:readonly string[]}){
  const subjectKey=enabled?topicImpactSubjectKey(subject):"";
  // Each activation is a separate lease, even when returning to the same subject.
  // The shared stage may additionally supply its actual request/cue generation.
@@ -60,7 +60,7 @@ export function useHudHudTopicImpact({root,subject,enabled,photos,requestScope}:
  useLayoutEffect(()=>{
   if(!active||!key){if(frame)setFrame(null);return}
   const previous=homeRejections?.key===key?homeRejections.urls:[];
-  const observed=rememberTopicPhotoRejections(previous,photos,photoSrc,p=>suitable(p,subject));
+  const observed=rememberTopicPhotoRejections(previous,photos,photoSrc,p=>suitable(p,subject),authoritativeRejectedUrls);
   if(!observed){activeKey.current=null;setUnavailable(key);return}
   if(observed!==previous)setHomeRejections({key,urls:observed});
   const blocked=[...(rejected.key===key?rejected.urls:[]),...observed];
@@ -76,7 +76,7 @@ export function useHudHudTopicImpact({root,subject,enabled,photos,requestScope}:
   if(frame&&frame.key!==key)setFrame(null);
   const selected=selectTopicImpactPhoto(photos,prefetched,photoSrc,p=>suitable(p,subject),p=>!!p.preferredVisual,blocked);
   if(selected)setFrame({key,id:"topic-"+(++nextId),...selected,phase:"decoding"});
- },[key,subject,current,frame,lookup,photos,rejected,homeRejections,active]);
+ },[key,subject,current,frame,lookup,photos,rejected,homeRejections,active,authoritativeRejectedUrls]);
  const fail=(id:string,src:string)=>{
   if(!key||activeKey.current!==key)return;
   setRejected(old=>({key,urls:[...(old.key===key?old.urls:[]),src].slice(-40)}));

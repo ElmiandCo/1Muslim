@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
-import {topicImpactFrame,TOPIC_FLIGHT_MS,TOPIC_REVEAL_MS,topicImpactSubjectKey,reconcileTopicPhotoMetadata,selectTopicImpactPhoto,rememberTopicPhotoRejections} from "../app/lib/hudhud-topic-impact.ts";
+import {topicImpactFrame,TOPIC_FLIGHT_MS,TOPIC_REVEAL_MS,topicImpactSubjectKey,reconcileTopicPhotoMetadata,selectTopicImpactPhoto,rememberTopicPhotoRejections,topicImpactRejectedUrls} from "../app/lib/hudhud-topic-impact.ts";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 test("real flight starts from actual position and lands once inside the presentation pane",()=>{
  const a={x:22,y:40},b={x:460,y:230};
@@ -225,4 +225,32 @@ test("explicit scene navigation relinquishes topic hero for this request only",(
  const guest=read("app/search/SearchGuestHudHudHome.tsx"),member=read("app/search/SearchMemberHome.tsx");
  assert.match(guest,/readerSession=\{"guest-"\+requestId\+"-"\+\(activeVoice\?\.id\?\?0\)\}/);
  assert.match(member,/readerSession=\{"member-"\+\(request\?\.token\?\?0\)\}/);
+});
+
+test("authoritative pre-filtered Home metadata rejects old lookup and retained assets",()=>{
+ const a={src:"https://fixture.invalid/a",thumb:"https://fixture.invalid/t",valid:true,preferred:true};
+ const bad={...a,valid:false},b={src:"https://fixture.invalid/b",thumb:null,valid:true,preferred:false};
+ const negative=rows=>topicImpactRejectedUrls(rows,p=>[p.src,p.thumb],p=>p.valid);
+ const remember=(old,rows,explicit=[])=>rememberTopicPhotoRejections(old,rows,p=>p.src,p=>p.valid,explicit);
+ const select=(rows,lookup,blocked=[])=>selectTopicImpactPhoto(rows,lookup,p=>p.src,p=>p.valid,p=>p.preferred,blocked);
+ const raw=[bad,b],filtered=raw.filter(p=>p.valid);
+ assert.equal(select(filtered,[a]).photo,a,"old filtered-only behavior reproduces the bug");
+ assert.deepEqual(negative(raw),[a.src,a.thumb]);
+ const blocked=remember([],filtered,negative(raw));
+ assert.deepEqual(blocked,[a.src,a.thumb]);
+ assert.equal(select(filtered,[a],blocked).photo,b);
+ assert.equal(select([],[{...a,src:a.thumb}],blocked),null);
+ assert.deepEqual(reconcileTopicPhotoMetadata(a,a.src,"lookup",filtered,[a],p=>p.src,p=>p.valid,blocked),{action:"reject"});
+ assert.deepEqual(negative([a,a,b]),[],"duplicates are not revocation");
+ assert.deepEqual(negative([]),[],"missing rows are not revocation");
+ assert.equal(remember(blocked,[a]),blocked,"negative observation survives partial feed and ambiguous later correction");
+ assert.equal(remember([],[],Array.from({length:41},(_,i)=>"https://fixture.invalid/"+i)),null);
+ assert.equal(select([a],[],remember([],[])).photo,a,"new request gets fresh lease");
+ const home=read("app/search/SearchHudHudCardStack.tsx"),hero=read("app/search/HudHudTopicImpact.tsx");
+ assert.match(home,/useHomeSourcedPhotos\(committedImpactMetadata\?question:""\)/);
+ assert.match(home,/impactEnabled&&committedImpactTopic&&impactSubject===committedImpactTopic/);
+ assert.match(home,/topicImpactRejectedUrls\(\[\.\.\.\(preparing\?\[\]:line\?\.images\|\|\[\]\),\.\.\.topicImages,\.\.\.rawHomeTopicPhotos\]/);
+ assert.match(home,/sourceImageEligible\(image\)/);
+ assert.match(home,/authoritativeRejectedUrls:authoritativeTopicRejections/);
+ assert.match(hero,/rememberTopicPhotoRejections\(previous,photos,photoSrc,p=>suitable\(p,subject\),authoritativeRejectedUrls\)/);
 });
