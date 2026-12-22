@@ -10,3 +10,6 @@ export type HudHudSettledVoicePlan={
 export declare function hudHudVoiceLiveDraft(raw:string):string;
 export declare function hudHudVoiceMergeRestart(previous:string,next:string):string;
 export declare function hudHudVoiceSettledPlan(raw:string):HudHudSettledVoicePlan;
+
+/** Settled conversational requests that should not launch a presentation. */
+export declare function hudHudDirectConversation(raw:string):boolean;
