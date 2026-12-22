@@ -1,5 +1,7 @@
 "use client";
 import HudHudHomeTheme from "./HudHudHomeTheme";
+import {HomeDrawerHeaderEntry} from "./HomeAccountDrawer";
+import "./home-account-drawer.css";
 import {tryHudHudInPlaceAnswer} from "../lib/hudhud-in-place-answer";
 import {interfaceAction} from "../lib/hudhud-interface";
 
@@ -56,6 +58,12 @@ export default function SearchGuestLanding({
  const [publicTopic,setPublicTopic]=useState("");
  const submittedScene=useRef<ReturnType<typeof captureHomeReference>>(null);
  const micToggle=useRef<(()=>void)|null>(null);
+ const micPowerToggle=useRef<(()=>void)|null>(null);
+ const registerMicPowerToggle=useCallback((toggle:(()=>void)|null)=>{micPowerToggle.current=toggle},[]);
+ const [micPower,setMicPower]=useState({armed:false,active:false,available:false});
+ const onMicPowerStateChange=useCallback((armed:boolean,active:boolean,available:boolean)=>{
+  setMicPower({armed,active,available});
+ },[]);
  const micStop=useRef<(()=>void)|null>(null);
  const registerMicStop=useCallback((stop:(()=>void)|null)=>{micStop.current=stop},[]);
  const micDecline=useRef<(()=>void)|null>(null);
@@ -116,14 +124,7 @@ export default function SearchGuestLanding({
   <SearchCinematicRipples/>
   <header className="smhHeader">
    <div className="smhHeaderLeft">
-    <button type="button" className="smhHeaderSpeaker" onClick={onToggleVoice}
-     aria-label={voiceOn?"Mute HudHud voice":"Enable HudHud voice"}
-     title={voiceOn?"HudHud voice on":"HudHud voice off"} aria-pressed={voiceOn}>
-     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M4 9v6h4l5 4V5L8 9H4"/>
-      {voiceOn?<><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/></>:<path d="m17 9 5 6m0-6-5 6"/>}
-     </svg>
-    </button>
+    <HomeDrawerHeaderEntry night={night} account={null} onSignIn={onSignIn} audio={{speaker:{enabled:voiceOn,onToggle:onToggleVoice},microphone:{enabled:micPower.armed,statusLabel:!micPower.armed?(micPower.available?"Off":"Unavailable"):micPower.active?"Listening":"Starting / reconnecting",disabled:!micPower.available&&!micPower.armed,onToggle:()=>micPowerToggle.current?.()}}}/>
     <Link className="smhLogo" href="/search" aria-label="One Muslim.Live home">
      <AnimatedMuslimBrand/><span className="smhLogoLive">.Live</span>
     </Link>
@@ -190,10 +191,10 @@ export default function SearchGuestLanding({
       onClose:()=>setComposerOpen(false),onSend:()=>guestInput.current?.form?.requestSubmit(),
       onVoiceResult:text=>onValueChange([value.trim(),text.trim()].filter(Boolean).join(" ").slice(0,900)),
       onProfileRequest:onSignIn}}
-    onVoiceQuestion={onValueChange} onPublicSearch={setPublicTopic} registerMicStop={registerMicStop} registerMicToggle={registerMicToggle} registerMicDecline={registerMicDecline} onMicStateChange={onMicStateChange}
+    onVoiceQuestion={onValueChange} onPublicSearch={setPublicTopic} registerMicStop={registerMicStop} registerMicToggle={registerMicToggle} registerMicDecline={registerMicDecline} onMicStateChange={onMicStateChange} registerMicPowerToggle={registerMicPowerToggle} onMicPowerStateChange={onMicPowerStateChange}
     onOpenResults={onOpenResults}/>
   </div>
-  <div className="smhExplore">
+  <div className="smhExplore" data-home-drawer-motion-surface="true">
    <SearchFeatureRails layout="editorial" query={publicTopic} onProfile={onSignIn} onPhotoQuery={onPhotoQuery}/>
    <footer style={{textAlign:"center",fontSize:14,lineHeight:1.6,padding:"20px 12px"}}>
     <Link href="/features/hudhud-ai" style={{color:"inherit",textUnderlineOffset:4}}>Meet HudHud, your Muslim AI voice assistant</Link>
