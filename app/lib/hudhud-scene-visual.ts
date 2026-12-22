@@ -136,6 +136,7 @@ export function hudHudPhotoMatchesBeatCategory(title:string,topicId:string):bool
  if(!topic.imagePattern.test(title))return false;
  if(topicId==="cats"&&/\b(?:dogs?|puppies?|moose|deer|stags?|elk|lions?|tigers?)\b/i.test(title))return false;
  if(topicId==="dogs"&&/\b(?:cats?|kittens?|moose|deer|stags?|elk|lions?|tigers?)\b/i.test(title))return false;
+ if(topicId==="wolves"&&/\b(?:dogs?|pupp(?:y|ies)|wolfdogs?|husk(?:y|ies)|retrievers?|terriers?)\b/i.test(title))return false;
  return true;
 }
 
@@ -210,7 +211,8 @@ export function buildHudHudSceneVisuals(scenes:readonly HudHudVisualScene[]):Hud
  const hasCats=CAT_SIGNAL.test(complete),hasDogs=DOG_SIGNAL.test(complete);
  // When only one domestic species is discussed, keep that focus across
  // narration slides where the animal's name is implied but not repeated.
- const speciesContext=hasCats!==hasDogs?(hasCats?"cats":"dogs"):null;
+ const explicitFocus=hudHudPublicBeatFocus(complete);
+ const speciesContext=explicitFocus?.id==="wolves"?"wolves":hasCats!==hasDogs?(hasCats?"cats":"dogs"):null;
  let previous:Topic|null=null;
  let previousUrl="";
  for(let index=0;index<scenes.length;index++){

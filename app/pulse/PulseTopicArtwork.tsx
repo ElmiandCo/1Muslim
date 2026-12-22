@@ -1,7 +1,7 @@
 import {useId} from "react";
 import {PULSE_TOPICS,type PulseTopic} from "../lib/pulse";
 import styles from "./pulse.module.css";
-export default function PulseTopicArtwork({topic}:{topic:PulseTopic}){
+export default function PulseTopicArtwork({topic,homeTone=false}:{topic:PulseTopic;homeTone?:boolean}){
  const uid=useId().replace(/[^a-zA-Z0-9_-]/g,""),t=PULSE_TOPICS.find(t=>t[1]===topic)||PULSE_TOPICS[PULSE_TOPICS.length-1];
  const motifs:Record<PulseTopic,React.ReactNode>={
   quran:<><path d="M57 62 Q111 43 160 80 Q209 43 263 62 L263 180 Q208 159 160 193 Q111 159 57 180Z" fill="#fff4df" stroke="#201c39" strokeWidth="3"/><path d="M160 80V193M73 85q40-10 72 15M73 107q40-10 72 15M175 100q33-25 72-15M175 122q33-25 72-15" fill="none" stroke="#a78d64" strokeWidth="2"/><path d="M160 192L118 210H202Z" fill="#c6a270"/></>,
@@ -26,5 +26,5 @@ export default function PulseTopicArtwork({topic}:{topic:PulseTopic}){
   sports:<><circle cx="164" cy="113" r="77" fill="#e5b278" stroke="#f7ddba" strokeWidth="3"/><path d="M88 113h152M164 36v154M105 60q120 52 0 106m118-106q-120 52 0 106" stroke="#6d4c3f" strokeWidth="4" fill="none"/><path d="M31 77h42M23 104h47M38 133h35M248 168h38" stroke="#edcda6" strokeWidth="3" strokeLinecap="round"/></>,
   "daily-life":<><circle cx="238" cy="64" r="35" fill="#e7d7ae"/><path d="M0 156q70-90 145-30t175-31v145H0Z" fill="#ada0c5"/><path d="M0 180q90-46 166 7t154-4v57H0Z" fill="#746882"/><path d="M63 172v-55m-16 21q16-41 32 0m150 49v-50m-20 25q20-40 40 0" stroke="#e6d8cb" strokeWidth="3" fill="none"/></>
  };
- return <svg className={styles.art} viewBox="0 0 320 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id={uid} x1="0" x2="1" y1="1" y2="0"><stop stopColor={t[2]}/><stop offset="1" stopColor={t[3]}/></linearGradient><pattern id={uid+"p"} width="42" height="42" patternUnits="userSpaceOnUse"><path d="M0 42 42 0M-21 21 21-21M21 63 63 21" stroke="#fff" strokeOpacity=".07" fill="none"/></pattern></defs><path fill={"url(#"+uid+")"} d="M0 0h320v240H0z"/><path fill={"url(#"+uid+"p)"} d="M0 0h320v240H0z"/><g opacity=".96">{motifs[topic]}</g></svg>
+ return <svg className={styles.art} viewBox="0 0 320 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id={uid} x1="0" x2="1" y1="1" y2="0"><stop stopColor={t[2]}/><stop offset="1" stopColor={t[3]}/></linearGradient><pattern id={uid+"p"} width="42" height="42" patternUnits="userSpaceOnUse"><path d="M0 42 42 0M-21 21 21-21M21 63 63 21" stroke="#fff" strokeOpacity=".07" fill="none"/></pattern></defs>{!homeTone&&<><path fill={"url(#"+uid+")"} d="M0 0h320v240H0z"/><path fill={"url(#"+uid+"p)"} d="M0 0h320v240H0z"/></>}<g opacity=".96">{motifs[topic]}</g></svg>
 }

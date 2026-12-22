@@ -118,6 +118,12 @@ export function hudHudPublicBeatFocus(passage:string):HudHudPublicPhotoTopic|nul
 export function hudHudDomesticBeatFocus(passage:string):"cats"|"dogs"|null{
  const cat=/\b(?:cats?|kittens?|kitties|kitty|felines?|tabby|muezza)\b/i.exec(passage);
  const dog=/\b(?:dogs?|puppies|puppy|canines?|retrievers?|poodles?|huskies|husky|greyhounds?|beagles?)\b/i.exec(passage);
+ // A later reference to domestic dogs/cats (including "canines") must not
+ // hijack a beat whose first explicit animal is a wild species. Keep the
+ // legacy greyhound-to-dog context and first-mentioned pet comparisons.
+ const first=hudHudPublicBeatFocus(passage);
+ const firstPetAt=Math.min(cat?.index??Infinity,dog?.index??Infinity);
+ if(first&&ANIMAL_SCENE_IDS.has(first.id)&&!["cats","dogs","greyhounds"].includes(first.id)&&passage.search(first.spoken)<firstPetAt)return null;
  if(!cat)return dog?"dogs":null;
  if(!dog)return "cats";
  // The first mentioned species owns the beat, not a later comparison.

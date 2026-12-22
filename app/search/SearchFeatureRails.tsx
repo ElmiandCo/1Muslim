@@ -1,15 +1,18 @@
 "use client";
 import Link from "next/link";
 import HomePulseTopics from "./HomePulseTopics";
+import HomeShopExplore from "./HomeShopExplore";
 import "./home-app-launchpad.css";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {createClient} from "../../utils/supabase/client";
-import {HOME_GALLERY_SEARCH_KEY,buildHomeGalleryPhotos,galleryPhotosFromSource,photoQuickHudHudQuery,safeGalleryUrl,type GalleryPhoto} from "./search-home-gallery-data";
+import {HOME_GALLERY_PHOTOS,buildHomeGalleryPhotos,galleryPhotosFromSource,photoQuickHudHudQuery,safeGalleryUrl,type GalleryPhoto} from "./search-home-gallery-data";
 import {homeFeatureSlot,homeFeatureNextTick,homeFeatureIndex} from "../lib/home-feature-rotation";
 import {isHudHudSceneQuestion} from "../lib/hudhud-live-screen-context";
 import {planHudHudMedia} from "../lib/hudhud-media-director";
 import {hudHudConversationNeedsNoWebPhotos} from "../lib/hudhud-family-visual-safety.ts";
 import {hudHudProphetVisual} from "../lib/hudhud-prophet-visual";
+import {hudHudPublicBeatFocus} from "../lib/hudhud-public-scene-topics";
+import {hudHudSourceMatchesSubject} from "../lib/hudhud-media-relevance";
 import {publishHomeSourcedPhotos} from "./hudhud-home-sourced-photos";
 
 
@@ -73,12 +76,17 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,onProfi
   const rail=useRef<HTMLElement>(null);
   const [lastQuery,setLastQuery]=useState("");
   const [searchedPhotos,setSearchedPhotos]=useState<GalleryPhoto[]>([]);
+  const [photosFor,setPhotosFor]=useState("");
+  // The editorial Home is current-turn discovery, never the history drawer.
+  // Keep full local intent for safety checks and the shared source-cache key.
+  // Only normalized public subjects are sent to the image provider.
+  const activeTopic=query.trim()||(layout==="editorial"?"":lastQuery);
   const [approvedMovies,setApprovedMovies]=useState<{id:string;title:string;cover:string|null}[]>([]);
   const [videoCentered,setVideoCentered]=useState(false);
   const [featureSlot,setFeatureSlot]=useState(0);
   // The same guest/member rail must fail closed before a network result can
   // render a portrait of a prophet below the safe presentation canvas.
-  const prophetQuery=Boolean(hudHudProphetVisual(query.trim()||lastQuery));
+  const prophetQuery=Boolean(hudHudProphetVisual(activeTopic));
   // All Explore fields and DeepWatch share the same half-hour clock.
   // This does not trigger image-search API calls or use the AI quota.
   useEffect(()=>{
@@ -94,38 +102,37 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,onProfi
    return()=>{clearTimeout(timer);document.removeEventListener("visibilitychange",visible)};
   },[]);
 
+  // Keep default-layout shortcuts in component memory only. Editorial Home
+  // uses the current query prop; history belongs in the authorized drawer.
   useEffect(()=>{
-    if(layout==="editorial")return;
-    try{const previous=sessionStorage.getItem(HOME_GALLERY_SEARCH_KEY)||"";if(previous)setLastQuery(previous.slice(0,90));}catch{}
-  },[layout]);
-  useEffect(()=>{
-    const clean=query.trim().slice(0,90);
-    if(!clean||isHudHudSceneQuestion(clean)){if(layout==="editorial"){setLastQuery("");setSearchedPhotos([])}return;}
+    if(layout==="editorial"){setLastQuery("");return}
+    const clean=query.trim();
+    if(!clean||isHudHudSceneQuestion(clean))return;
     setLastQuery(clean);
-    try{sessionStorage.setItem(HOME_GALLERY_SEARCH_KEY,clean);}catch{}
   },[query,layout]);
   useEffect(()=>{
+    if(layout==="editorial")return;
     const sync=(event:Event)=>{
       const detail=(event as CustomEvent<{query?:string}>).detail;
-      const clean=typeof detail?.query==="string"?detail.query.trim().slice(0,90):"";
+      const clean=typeof detail?.query==="string"?detail.query.trim():"";
       if(!clean||isHudHudSceneQuestion(clean))return;
       setLastQuery(clean);
-      try{sessionStorage.setItem(HOME_GALLERY_SEARCH_KEY,clean);}catch{}
     };
     window.addEventListener("1muslim:explore-search-submitted",sync);
     return()=>window.removeEventListener("1muslim:explore-search-submitted",sync);
-  },[]);
+  },[layout]);
   useEffect(()=>{
-    if(isHudHudSceneQuestion(query)||isHudHudSceneQuestion(lastQuery))return;
-    if(prophetQuery){setSearchedPhotos([]);return}
-    const sourced=hudHudConversationNeedsNoWebPhotos(query.trim()||lastQuery)?[]:galleryPhotosFromSource(images,query.trim()||lastQuery);
+    if(!activeTopic||isHudHudSceneQuestion(activeTopic)||prophetQuery){setSearchedPhotos([]);setPhotosFor("");return}
+    const wolfFocus=hudHudPublicBeatFocus(activeTopic)?.id==="wolves";
+    const photosForTopic=(value:unknown)=>galleryPhotosFromSource(value,activeTopic).filter(photo=>!wolfFocus||(hudHudSourceMatchesSubject(photo.title,"wolf")&&!/\b(?:dogs?|pupp(?:y|ies)|wolfdogs?|husk(?:y|ies)|retrievers?|terriers?)\b/i.test(photo.title)));
+    const sourced=hudHudConversationNeedsNoWebPhotos(activeTopic)?[]:photosForTopic(images);
     if(sourced.length){
-     setSearchedPhotos(sourced);
+     setSearchedPhotos(sourced);setPhotosFor(activeTopic);
      // The narrator can reuse these exact source-linked photos right now.
-     publishHomeSourcedPhotos(query.trim()||lastQuery,sourced);
+     publishHomeSourcedPhotos(activeTopic,sourced);
      return;
     }
-    if(!lastQuery||hudHudConversationNeedsNoWebPhotos(lastQuery)){setSearchedPhotos([]);return}
+    if(hudHudConversationNeedsNoWebPhotos(activeTopic)){setSearchedPhotos([]);setPhotosFor("");return}
     // Uses the existing quota-guarded, strict-SafeSearch Brave endpoint.
     // One explicit search query, never background queries per gallery tile.
     const controller=new AbortController();
@@ -133,18 +140,19 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,onProfi
     // Search and HudHud use the SAME public source label, e.g. the spoken
     // "What does engine oil do?" searches actual "engine oil" photos.
     // Identical requests coalesce in the existing server provider cache.
-    // Keep the full submitted question only for the local Explore label.
-    const publicTopic=planHudHudMedia(lastQuery,"").subject||lastQuery;
+    // Keep the full submitted question local for safety, matching and cache identity.
+    const publicTopic=planHudHudMedia(activeTopic,"").subject;
+    if(!publicTopic){setPhotosFor("");return}
     void fetch("/api/web-search/images?q="+encodeURIComponent(publicTopic),{signal:controller.signal,cache:"no-store"})
       .then(async response=>response.ok?await response.json():null)
       .then(data=>{if(!controller.signal.aborted){
-       const photos=galleryPhotosFromSource(data?.results,lastQuery);
-       setSearchedPhotos(photos);
-       if(photos.length)publishHomeSourcedPhotos(lastQuery,photos);
+       const photos=photosForTopic(data?.results);
+       setSearchedPhotos(photos);setPhotosFor(activeTopic);
+       if(photos.length)publishHomeSourcedPhotos(activeTopic,photos);
       }})
       .catch(()=>{if(!controller.signal.aborted)setSearchedPhotos([])});
     return()=>controller.abort();
-  },[lastQuery,images,query,prophetQuery]);
+  },[activeTopic,images,prophetQuery]);
   useEffect(()=>{
    let alive=true;
    // The Home DeepWatch tile is a CINEMA/MOVIE visual, not the old fixed
@@ -193,32 +201,43 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,onProfi
     };
   },[approvedMovies.length,lastQuery,searchedPhotos]);
 
-  const photos=useMemo(()=>prophetQuery?[]:layout==="editorial"&&lastQuery?searchedPhotos:buildHomeGalleryPhotos(searchedPhotos,30),[searchedPhotos,lastQuery,layout,prophetQuery]);
+  const photos=useMemo(()=>prophetQuery?[]:layout==="editorial"&&activeTopic?(photosFor===activeTopic?searchedPhotos:[]):buildHomeGalleryPhotos(photosFor===activeTopic?searchedPhotos:[],30),[searchedPhotos,photosFor,activeTopic,layout,prophetQuery]);
   const rotatingPhotos=useMemo(()=>{
    // Submitted search images remain faithful to that query. Otherwise each
    // card keeps its own topic: cars never become wildlife, Qibla never cars.
-   if(layout==="editorial"&&lastQuery)return photos;
+   if(layout==="editorial"&&activeTopic)return photos;
    const group=new Map<string,GalleryPhoto[]>();
    for(const item of photos)group.set(item.topic,[...(group.get(item.topic)||[]),item]);
    return photos.map((photo,index)=>{
     const peers=group.get(photo.topic)||[photo];
     return peers[homeFeatureIndex(featureSlot,peers.length,index)];
    });
-  },[photos,featureSlot,layout,lastQuery]);
+  },[photos,featureSlot,layout,activeTopic]);
   const episode=approvedMovies[homeFeatureIndex(featureSlot,approvedMovies.length)]||null;
   const theaterPhoto="https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=640&q=78";
-  const showShortcuts=Boolean(lastQuery);
+  const showShortcuts=Boolean(activeTopic);
   const editorial=layout==="editorial";
-  const compactSubject=lastQuery.trim().length<=36&&lastQuery.trim().split(/\\s+/).length<=5&&!/[?!]/.test(lastQuery);
-  const exploreTitle=editorial&&showShortcuts?(compactSubject?"Explore "+lastQuery:"Explore search topics"):"Explore 1Muslim";
+  const exploreTitle=editorial?"Topics":"Explore 1Muslim";
+  const sectionRef=useRef<HTMLElement>(null);
+  const ask=(question:string)=>{
+    const stage=sectionRef.current?.closest(".smhPage")?.querySelector<HTMLElement>(".smhResponseSpace");
+    stage?.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
+    onPhotoQuery(question);
+  };
   const picture=(photo:GalleryPhoto,index:number)=><div
     key={photo.topic+"|"+index} className="dsGalleryCard dsGalleryQuickCard">
     <button className="dsGalleryAsk" type="button"
-      aria-label={"Ask HudHud about "+(photo.topic==="Search result"?photo.title:photo.topic)}
-      onClick={()=>onPhotoQuery(photoQuickHudHudQuery(photo))}>
+      aria-label={"Ask HudHud about "+(editorial||photo.topic==="Search result"?photo.title:photo.topic)}
+      onClick={event=>{
+       const curated=HOME_GALLERY_PHOTOS.find(item=>item.imageUrl===photo.imageUrl&&item.title===photo.title);
+       const question=curated?"Tell me about "+curated.title:photoQuickHudHudQuery(photo);
+       const selectedImage=event.currentTarget.querySelector("img");
+       if(selectedImage?.complete&&selectedImage.naturalWidth>0&&!hudHudConversationNeedsNoWebPhotos(question)&&!hudHudProphetVisual(question))publishHomeSourcedPhotos(question,[photo]);
+       ask(question);
+      }}>
       <img key={photo.imageUrl} src={photo.imageUrl} alt={photo.title} loading={index<3?"eager":"lazy"}
         referrerPolicy="no-referrer" onError={event=>{event.currentTarget.style.opacity="0"}}/>
-      <span className="dsGalleryCaption"><strong>{photo.topic==="Search result"?photo.title:photo.topic}</strong>
+      <span className="dsGalleryCaption"><strong>{editorial||photo.topic==="Search result"?photo.title:photo.topic}</strong>
         <small>{photo.source}</small></span>
     </button>
     <a className="dsGallerySource" href={photo.pageUrl} target="_blank" rel="noopener noreferrer"
@@ -236,8 +255,13 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,onProfi
     <span className="dsGalleryPlay" aria-hidden="true">▶</span>
     <span className="dsGalleryCaption"><strong>DeepWatch</strong><small>{episode?"Movie · "+episode.title:"Movies · Cinema & shows"}</small></span>
   </Link>;
-  if(editorial)return <section className="dsExploreFeatureSection hhLaunchpad" aria-label="Explore 1Muslim">
-    <HomePulseTopics/>
+  // Distinct photo actions, not duplicate category chips. The actual editorial
+  // branch must mount idle curated photos as well as current-query results.
+  const editorialPhotos=Array.from(new Map(rotatingPhotos.map(photo=>[photo.imageUrl,photo])).values()).slice(0,activeTopic?10:24);
+  const leadPhotoCount=activeTopic?editorialPhotos.length:Math.min(3,editorialPhotos.length);
+  if(editorial)return <section ref={sectionRef} className="dsExploreFeatureSection hhLaunchpad" aria-label="Explore 1Muslim">
+    <HomePulseTopics onAsk={ask} combined photoLead={editorialPhotos.slice(0,leadPhotoCount).map((photo,index)=>picture(photo,index))} photoTail={editorialPhotos.slice(leadPhotoCount).map((photo,index)=>picture(photo,index+leadPhotoCount))}/>
+    <HomeShopExplore/>
     <div className="dsSectionHead"><h2>Explore 1Muslim</h2></div>
     <nav className="hhLaunchApps" aria-label="1Muslim apps and widgets" tabIndex={0}>
      {launchApps.map(app=>{
@@ -245,9 +269,8 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,onProfi
       return app.icon==="profile"&&onProfile?<button type="button" key={app.href} className="hhLaunchApp" data-tone={app.tone} onClick={onProfile}>{contents}</button>:<Link key={app.href} className="hhLaunchApp" data-tone={app.tone} href={app.href}>{contents}</Link>;
      })}
     </nav>
-    {lastQuery&&photos.length>0&&<section className="hhLaunchRelated" aria-label="Related search topics"><h3>{exploreTitle}</h3><nav ref={rail} className="dsFeatureRail dsImageExploreRail" aria-label="Related photographs" tabIndex={0}>{rotatingPhotos.slice(0,10).map((photo,index)=>picture(photo,index))}</nav></section>}
    </section>;
-  return <section className="dsExploreFeatureSection" aria-labelledby="dsExploreFeatureTitle">
+  return <section ref={sectionRef} className="dsExploreFeatureSection" aria-labelledby="dsExploreFeatureTitle">
     <div className="dsSectionHead"><h2 id="dsExploreFeatureTitle">{exploreTitle}</h2></div>
     <nav ref={rail} className="dsFeatureRail dsImageExploreRail" aria-label={showShortcuts?
       editorial?"Photos related to your search; tap a photo to ask HudHud":
@@ -260,7 +283,7 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,onProfi
         {item.icon==="posts"&&<span className="dsFeaturePostPulse" aria-hidden="true"/>}
       </Link>)}
       {rotatingPhotos.slice(0,3).map((photo,index)=>picture(photo,index))}
-      {!prophetQuery&&deepWatchCard}
+      {(!editorial||!showShortcuts)&&<>{!prophetQuery&&deepWatchCard}</>}
       {rotatingPhotos.slice(3).map((photo,index)=>picture(photo,index+3))}
       {editorial&&showShortcuts&&!photos.length&&<span className="dsEditorialPhotoNote">{prophetQuery?"Prophet names are presented in Arabic calligraphy above.":"Related photographs will appear when a relevant source is available."}</span>}
     </nav>
