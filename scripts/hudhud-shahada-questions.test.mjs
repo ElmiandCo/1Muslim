@@ -214,3 +214,37 @@ test("background and cached Shahada pages clear private words and discard pendin
   assert.ok(source.includes('window.removeEventListener("'+event+'",'+callback+')'));
  }
 });
+
+test("Shahada entry fails closed on unknown profile status or anonymous identity",async()=>{
+ const source=readFileSync(new URL("../app/components/HudHudShahadaV2.tsx",import.meta.url),"utf8");
+ const start=source.indexOf("(async()=>{\n   const {data:{user},error}=await db.auth.getUser();");
+ const end=source.indexOf("const suspendPrivateCapture",start);
+ assert.ok(start>=0&&end>start);
+ const initializer=source.slice(start,end).trim().replace(/;$/,"");
+ const run=new Function("env","with(env){return "+initializer+"}");
+ const member={id:"member-a",is_anonymous:false};
+ const cases=[
+  {name:"incomplete",user:member,profile:{id:member.id,shahada_verified_at:null},state:"ready"},
+  {name:"completed",user:member,profile:{id:member.id,shahada_verified_at:"saved"},state:"complete"},
+  {name:"read error",user:member,profile:null,profileError:{message:"offline"},blocked:true},
+  {name:"missing",user:member,profile:null,blocked:true},
+  {name:"wrong owner",user:member,profile:{id:"member-b",shahada_verified_at:null},blocked:true},
+  {name:"anonymous",user:{id:"guest",is_anonymous:true},blocked:true,noRead:true},
+  {name:"signed out",user:null,blocked:true,noRead:true},
+  {name:"auth error",user:member,userError:{message:"auth"},blocked:true,noRead:true},
+  {name:"session mismatch",user:member,observedOwner:"member-b",blocked:true,noRead:true},
+  {name:"switched while reading",user:member,profile:{id:member.id,shahada_verified_at:null},stale:true}
+ ];
+ for(const item of cases){
+  let state,blocked=false,read=0,nowCurrent=true;
+  const env={userId:{current:""},observedOwner:item.observedOwner,current:()=>nowCurrent,blockAccount:()=>{blocked=true;env.userId.current=""},setState:v=>{state=v},setMessage:()=>{},reminders:{current:[]},setTimeout:()=>1,
+   db:{auth:{getUser:async()=>({data:{user:item.user},error:item.userError})},from(table){assert.equal(table,"profiles");read++;return{select(columns){assert.equal(columns,"id,shahada_verified_at");return{eq(key,value){assert.equal(key,"id");assert.equal(value,item.user.id);return{async maybeSingle(){if(item.stale)nowCurrent=false;return{data:item.profile,error:item.profileError}}}}}}}}}};
+  await run(env);
+  assert.equal(blocked,Boolean(item.blocked),item.name);
+  assert.equal(state,item.state,item.name);
+  assert.equal(read,item.noRead?0:1,item.name);
+  if(item.blocked)assert.equal(env.userId.current,"",item.name);
+ }
+ assert.match(source,/session\?\.user\?\.is_anonymous===true\)\{blockAccount/);
+ assert.match(source,/userError\|\|!user\|\|user\.id!==owner\|\|user\.is_anonymous===true/);
+});

@@ -110,7 +110,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
   try{
    const {data:{user},error:userError}=await db.auth.getUser();
    if(!current())return;
-   if(userError||!user||user.id!==owner)throw Error("Your session needs to be refreshed. Sign in and try again.");
+   if(userError||!user||user.id!==owner||user.is_anonymous===true)throw Error("Your session needs to be refreshed. Sign in and try again.");
    let path:string|null=null;
    if(method==="speech-recognition-semantic-match"){
     if(!clip?.size)throw Error("We couldn't capture your audio. Please try again.");
@@ -160,28 +160,31 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
   mounted.current=true;userId.current="";setAuthBlocked(false);const epoch=++identityEpoch.current;let activeComponent=true;
   let observedOwner:string|null|undefined;
   const current=()=>activeComponent&&identityEpoch.current===epoch;
-  const blockAccount=()=>{
+  const blockAccount=(reason="Your account session changed. Reopen Shahada after signing in to continue.")=>{
    if(!current())return;
    identityEpoch.current++;userId.current="";stop(false);saved.current=false;
    setAuthBlocked(true);setTranscript("");setTypedDeclaration("");setHelpQuestion("");setHelpAnswer("");setManual(false);setTerms(false);setHeardError(false);setRetryMic(false);
-   setState("unavailable");setMessage("Your account session changed. Reopen Shahada after signing in to continue.");
+   setState("unavailable");setMessage(reason);
   };
   const db=createClient();
   // Session events only invalidate capture; identity still requires verified getUser.
   const {data:{subscription}}=db.auth.onAuthStateChange((event,session)=>{
    if(!current())return;
    const next=session?.user?.id??null;
-   if(event==="SIGNED_OUT"||(userId.current&&next!==userId.current)||(observedOwner!==undefined&&next!==observedOwner)){blockAccount();return}
+   if(event==="SIGNED_OUT"||(userId.current&&next!==userId.current)||(observedOwner!==undefined&&next!==observedOwner)||session?.user?.is_anonymous===true){blockAccount();return}
    observedOwner=next;
   });
   (async()=>{
    const {data:{user},error}=await db.auth.getUser();
    if(!current())return;
-   if(error||!user||(observedOwner!==undefined&&observedOwner!==user.id)){blockAccount();return}
+   if(error||!user||user.is_anonymous===true||(observedOwner!==undefined&&observedOwner!==user.id)){blockAccount();return}
    userId.current=user.id;
-   const {data:profile}=await db.from("profiles").select("shahada_verified_at").eq("id",user.id).maybeSingle();
+   const {data:profile,error:profileError}=await db.from("profiles").select("id,shahada_verified_at").eq("id",user.id).maybeSingle();
    if(!current())return;
-   if(profile?.shahada_verified_at){setState("complete");setMessage("You're already verified.");
+   // An unreadable or missing profile is not evidence of an incomplete Shahada.
+   // Do not capture or replace audio until the verified member record is known.
+   if(profileError||!profile||profile.id!==user.id){blockAccount("Couldn\'t check your Shahada status securely. Reopen this step after refreshing your session.");return}
+   if(profile.shahada_verified_at){setState("complete");setMessage("You're already verified.");
     reminders.current.push(setTimeout(()=>{if(!current()||!mounted.current)return;if(onComplete)onComplete();else router.replace(safeDestination(returnTo))},420));
     return;
    }
