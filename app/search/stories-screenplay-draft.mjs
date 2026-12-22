@@ -6,7 +6,7 @@ const id=v=>typeof v==="string"&&/^[A-Za-z0-9_-]{1,96}$/.test(v);
 const txt=(v,max)=>typeof v==="string"&&v.length<=max&&!v.includes("\u0000");
 const fail=code=>{throw Error(code)};
 export function readStudioSupport(s){
- if(!s||typeof s!=="object"||!(s.after===null||id(s.after))||!id(s.supports)||!["setup","bridge","reaction","insert","payoff"].includes(s.purpose)||!txt(s.rationale,600)||!s.rationale.trim()||!txt(s.dialogue,1200)||!txt(s.camera,240)||!s.camera.trim()||!Array.isArray(s.castIds)||s.castIds.length>12||s.castIds.some(x=>!id(x))||new Set(s.castIds).size!==s.castIds.length||s.locationId!=="location")return undefined;
+ if(!s||typeof s!=="object"||!(s.after===null||id(s.after))||!id(s.supports)||!["setup","bridge","reaction","insert","payoff"].includes(s.purpose)||!txt(s.rationale,600)||!s.rationale.trim()||!txt(s.dialogue,1200)||!txt(s.camera,240)||!Array.isArray(s.castIds)||s.castIds.length>12||s.castIds.some(x=>!id(x))||new Set(s.castIds).size!==s.castIds.length||s.locationId!=="location")return undefined;
  return {after:s.after,supports:s.supports,purpose:s.purpose,rationale:s.rationale,dialogue:s.dialogue,camera:s.camera,castIds:[...s.castIds],locationId:s.locationId};
 }
 export function prepareStudioScreenplay(project,{ownerId,projectId,revision,cast}){
