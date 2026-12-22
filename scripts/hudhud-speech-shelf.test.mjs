@@ -308,3 +308,21 @@ test("keyboard and composer follow actual pane size instead of a fixed width or 
  assert.match(css,/bottom:calc\(var\(--hh-keyboard-space\) \+ var\(--hh-keyboard-bottom,44px\) \+ 6px\)/);
  assert.match(css,/@container hh-voice-pane \(max-height:244px\)/);
 });
+
+
+test("typed letters enter the large draft mirror in their real position, not only the input",async()=>{
+ const {spawnSync}=await import("node:child_process");
+ const url=new URL("../app/lib/hudhud-writing-draft.ts",import.meta.url).href;
+ const program=`import assert from "node:assert/strict"; import {findTypedDraftInsertion} from "${url}"; for(const [before,after,expected] of [["","h",{"start":0,"glyph":"h"}],["ho","how",{"start":2,"glyph":"w"}],["h","hh",{"start":1,"glyph":"h"}],["cat","cart",{"start":2,"glyph":"r"}],["a","a😊",{"start":1,"glyph":"😊"}],["😊","😊j",{"start":2,"glyph":"j"}],["how","ho",null],["h","j",null],["","paste",null],["e","é",null],["how","how ",{"start":3,"glyph":" "}],["how","how",null]])assert.deepEqual(findTypedDraftInsertion(before,after),expected,[before,after].join(" → "));`;
+ const result=spawnSync(process.execPath,["--experimental-strip-types","--input-type=module","-e",program],{encoding:"utf8"});
+ assert.equal(result.status,0,result.stderr);
+ const keyboard=read("app/search/HudHudLightKeyboard.tsx"),css=read("app/search/hudhud-writing-keyboard.css");
+ assert.ok(keyboard.includes("<HudHudDraftGlyphPreview draft={draft}/>"));
+ assert.ok(keyboard.includes('className="hhDraftGlyphPreview" ref={line} dir="auto" aria-hidden="true"'));
+ assert.ok(keyboard.includes("draft.slice(current.start+current.glyph.length)"));
+ assert.ok(keyboard.includes("key={current.sequence}"));
+ assert.ok(css.includes("bottom:calc(100% + 4px)"));
+ assert.ok(css.includes("translateX(18px) scale(1.12)"));
+ assert.ok(css.includes("to{opacity:1;transform:none}"));
+ assert.ok(css.includes("prefers-reduced-motion:reduce"));
+});

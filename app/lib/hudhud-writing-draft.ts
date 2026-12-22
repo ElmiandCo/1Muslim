@@ -39,3 +39,15 @@ export function routeWritingSpeech(text:string,final:boolean){
  if(typeof window==="undefined")return false;
  return !window.dispatchEvent(new CustomEvent(WRITING_SPEECH_EVENT,{cancelable:true,detail:{text,final}}));
 }
+
+/** Return only a newly committed single glyph; replacements, deletions and bulk input stay static. */
+export function findTypedDraftInsertion(previous:string,next:string):{start:number;glyph:string}|null{
+ const before=Array.from(previous),after=Array.from(next);
+ if(after.length!==before.length+1)return null;
+ let index=0;
+ while(index<before.length&&before[index]===after[index])index++;
+ if(before.slice(index).join("")!==after.slice(index+1).join(""))return null;
+ const glyph=after[index];
+ if(!glyph||/^[\p{Mark}\u200d\ufe0f]$/u.test(glyph))return null;
+ return {start:after.slice(0,index).join("").length,glyph};
+}

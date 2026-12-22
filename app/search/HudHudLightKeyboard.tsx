@@ -1,9 +1,9 @@
 "use client";
-import {useEffect,useRef,useState,type ChangeEvent,type FormEvent,type PointerEvent} from "react";
+import {useEffect,useLayoutEffect,useRef,useState,type ChangeEvent,type FormEvent,type PointerEvent} from "react";
 import HudHudConversationRibbon from "./HudHudConversationRibbon";
 import {animateHudHudPage} from "./hudhud-page-motion";
 import "./hudhud-light-keyboard.css";
-import {applyWritingSpeech,editWritingDraft,undoWritingDraft,tidyWritingDraft,emptyWritingDraft,WRITING_SPEECH_EVENT} from "../lib/hudhud-writing-draft";
+import {findTypedDraftInsertion,applyWritingSpeech,editWritingDraft,undoWritingDraft,tidyWritingDraft,emptyWritingDraft,WRITING_SPEECH_EVENT} from "../lib/hudhud-writing-draft";
 import "./hudhud-writing-keyboard.css";
 
 const LETTERS=["qwertyuiop","asdfghjkl","zxcvbnm"];
@@ -13,6 +13,22 @@ const LIMIT=1800;
 const MAX_IMAGE=10*1024*1024;
 type Props={idle:boolean;available:boolean;searchKey:string;listening:boolean;onSend:(text:string)=>void;onHistory:()=>void;
  compact?:boolean;response?:string;transcript?:string;preparing?:boolean;speaking?:boolean;permissionReady?:boolean;micNotice?:string;onTalk?:()=>void;onExpand?:()=>void};
+
+/** Decorative mirror of the real controlled draft. Never captures input or changes voice. */
+function HudHudDraftGlyphPreview({draft}:{draft:string}){
+ const previous=useRef(""),sequence=useRef(0),line=useRef<HTMLDivElement>(null);
+ const [entry,setEntry]=useState<{text:string;start:number;glyph:string;sequence:number}|null>(null);
+ useLayoutEffect(()=>{
+  const insertion=findTypedDraftInsertion(previous.current,draft);
+  previous.current=draft;
+  setEntry(insertion?{...insertion,text:draft,sequence:++sequence.current}:null);
+ },[draft]);
+ useLayoutEffect(()=>{if(line.current)line.current.scrollTop=line.current.scrollHeight},[draft,entry]);
+ const current=entry?.text===draft?entry:null;
+ return <div className="hhDraftGlyphPreview" ref={line} dir="auto" aria-hidden="true">
+  {current?<>{draft.slice(0,current.start)}<span key={current.sequence} className="hhDraftGlyphArrival">{current.glyph}</span>{draft.slice(current.start+current.glyph.length)}</>:draft}
+ </div>;
+}
 
 export default function HudHudLightKeyboard({idle,available,searchKey,listening,onSend,onHistory,compact=false,response="",transcript="",preparing=false,speaking=false,permissionReady=true,micNotice="",onTalk,onExpand}:Props){
  const [writing,setWriting]=useState(emptyWritingDraft);
@@ -124,12 +140,15 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
     onKeyDown={event=>{if(event.nativeEvent.isComposing)return;if(event.key==="Enter"&&!event.shiftKey&&matchMedia("(pointer:fine)").matches){event.preventDefault();send()}}}/>
    {available&&<button type="button" className="hhDraftMic" aria-label={drafting&&listening?"Listening into draft":"Dictate into draft"} aria-pressed={drafting&&listening} onClick={()=>{begin();if(!listening)onTalk?.()}}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></svg></button>}
    <button type="submit" aria-label={draft.trim()?"Send message to HudHud":"Open chat history"} disabled={!!photo}>↑</button>
-   {drafting&&<div className="hhDraftTools" aria-label="Draft editing tools">
+   {(drafting||(available&&compact&&Boolean(draft)&&!photo&&!notice))&&<div className="hhDraftFeedback">
+    {available&&compact&&draft&&!photo&&!notice&&<HudHudDraftGlyphPreview draft={draft}/>}
+    {drafting&&<div className="hhDraftTools" aria-label="Draft editing tools">
     {interim&&<span className="hhDraftInterim" aria-label="Uncommitted dictation">{interim}</span>}
     <button type="button" disabled={!writing.undo.length} onClick={()=>setWriting(undoWritingDraft)}>Undo</button>
     <button type="button" disabled={!draft.trim()} onClick={()=>setWriting(old=>editWritingDraft(old,tidyWritingDraft(old.text)))}>Clean up</button>
     <button type="button" disabled={!draft} onClick={()=>setDraft("")}>Clear</button>
     <button type="button" onClick={finishDraft}>Done editing</button>
+    </div>}
    </div>}
    {photo&&<div className="hhLightPhotoPreview">
     {preview&&<img src={preview} alt="Selected photo preview"/>}
