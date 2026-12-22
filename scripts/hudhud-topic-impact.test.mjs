@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {runInNewContext} from "node:vm";
 import {topicImpactFrame,TOPIC_FLIGHT_MS,TOPIC_REVEAL_MS,topicImpactSubjectKey,reconcileTopicPhotoMetadata} from "../app/lib/hudhud-topic-impact.ts";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 test("real flight starts from actual position and lands once inside the presentation pane",()=>{
@@ -70,4 +71,51 @@ test("retained topic pixels accept corrected same-asset metadata without replayi
  assert.deepEqual(run(invalid,"home",[],[]),{action:"reject"});
  assert.deepEqual(run(original,"home",[correction],[],[original.src]),{action:"reject"});
  assert.deepEqual(run(original,"home",[original,correction]),{action:"correct",photo:correction,origin:"home"});
+});
+
+test("global notice claim rejects spoofed origins without verified owner authorization",async()=>{
+ const source=read("app/api/hudhud/topic-impact-notice/route.ts")
+  .replace(/^import .*;$/gm,"").replace(/export (const|async function)/g,"$1")
+  .replace("notice:string|null","notice").replace("req:NextRequest","req");
+ const calls=[];
+ let claimed=false;
+ async function invoke({env="production",hostname="1muslim.live",origin="https://1muslim.live",site=null,user=null,authError=null,owner=false,authorityError=false,insertError=null}={}){
+  const header={origin,"sec-fetch-site":site};
+  const context={
+   process:{env:{VERCEL_ENV:env,NEXT_PUBLIC_SUPABASE_URL:"https://fixture.invalid",SUPABASE_SERVICE_ROLE_KEY:"fixture"}},
+   NextResponse:{json:(body,options)=>({body,...options})},AbortSignal,
+   createSessionClient:async()=>({auth:{getUser:async()=>{calls.push("auth");return {data:{user},error:authError}}}}),
+   getHudHudAccountAuthority:async id=>{calls.push("authority:"+id);if(authorityError)throw Error("fixture");return {isOwner:owner}},
+   createClient:()=>({from:table=>({insert:row=>({abortSignal:async()=>{
+    calls.push("insert:"+table+":"+Object.keys(row).join(","));
+    if(insertError)return {error:insertError};
+    if(claimed)return {error:{code:"23505"}};
+    claimed=true;return {error:null};
+   }})})})
+  };
+  const post=runInNewContext(source+"\nPOST",context);
+  return post({nextUrl:{hostname},headers:{get:k=>header[k]??null}});
+ }
+ const identity={id:"fixture-owner",is_anonymous:false};
+ const check=async(options,status,expectedCalls,notice=false)=>{
+  calls.length=0;
+  const result=await invoke(options);
+  assert.equal(result.status,status);
+  assert.deepEqual(calls,expectedCalls);
+  assert.equal(typeof result.body.notice==="string",notice);
+  assert.equal(result.headers["Cache-Control"],"private, no-store");
+ };
+ await check({env:"preview",user:identity,owner:true},200,[]);
+ await check({hostname:"preview.invalid",user:identity,owner:true},200,[]);
+ await check({origin:"https://evil.invalid",user:identity,owner:true},200,[]);
+ await check({site:"cross-site",user:identity,owner:true},200,[]);
+ await check({},401,["auth"]);
+ await check({user:{...identity,is_anonymous:true},owner:true},401,["auth"]);
+ await check({user:identity,authError:new Error("fixture"),owner:true},401,["auth"]);
+ await check({user:identity},403,["auth","authority:fixture-owner"]);
+ await check({user:identity,authorityError:true},503,["auth","authority:fixture-owner"]);
+ const authorized=["auth","authority:fixture-owner","insert:hudhud_launch_notice_claims:release_key"];
+ await check({user:identity,owner:true,insertError:{code:"XX000"}},503,authorized);
+ await check({user:identity,owner:true,site:"same-origin"},200,authorized,true);
+ await check({user:identity,owner:true,site:"same-origin"},200,authorized);
 });
