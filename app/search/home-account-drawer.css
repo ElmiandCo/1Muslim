@@ -78,3 +78,17 @@ body:has(.hhPanes[data-full],.smhDialogBackdrop,.smhAudioIntroOverlay,.gscBackdr
 .smhSavedChats ul{list-style:none;padding:0;margin:10px 0;display:grid;gap:5px}
 .smhSavedChats li{border-radius:8px;padding:8px;background:var(--drawer-soft);font:500 12px/1.4 system-ui;overflow-wrap:anywhere;min-width:0}
 .smhSavedChatsManage{display:flex;justify-content:space-between;align-items:center;min-height:44px;color:inherit;font:600 12px/1.4 system-ui;text-decoration:none;gap:5px}
+
+/* Real, scoped foreground activity only. Stable turn IDs prevent repeat entrances. */
+.smhLiveRequests{margin:5px 0 10px;min-width:0}
+.smhLiveRequests h3{font:650 12px/1.35 system-ui;margin:0 5px 6px;color:var(--drawer-muted)}
+.smhLiveRequests ul{display:grid;gap:6px;list-style:none;margin:0;padding:0}
+.smhLiveRequest{display:flex;gap:10px;align-items:center;padding:10px 9px;border:1px solid var(--drawer-line);border-radius:12px;background:var(--drawer-soft);animation:smhLiveRequestArrival .34s cubic-bezier(.2,.8,.2,1) both}
+.smhLiveRequest>span:nth-child(2){display:grid;gap:3px;min-width:0}
+.smhLiveRequest strong{font:650 13px/1.3 system-ui}
+.smhLiveRequestDot{width:10px;height:10px;flex:none;border-radius:50%;background:var(--drawer-muted)}
+.smhLiveRequest[data-status="running"] .smhLiveRequestDot{background:#9856ed;animation:smhLiveRequestPulse 1.4s ease-out 3}
+.smhLiveRequest[data-status="completed"] .smhLiveRequestDot{background:#269d72}
+@keyframes smhLiveRequestArrival{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes smhLiveRequestPulse{0%,100%{box-shadow:0 0 0 0 #9856ed00}45%{box-shadow:0 0 0 6px #9856ed45}}
+@media(prefers-reduced-motion:reduce){.smhLiveRequest,.smhLiveRequestDot{animation:none!important}}

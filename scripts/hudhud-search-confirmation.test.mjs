@@ -221,3 +221,48 @@ test("guest drawer uses actual armed power state rather than transient native ac
  assert.match(drawer,/disabled=\{audio.microphone.disabled\} onClick=\{audio.microphone.onToggle\}/);
  assert.match(drawer,/audio.microphone.statusLabel\?\?/);
 });
+
+test("actual Home request activity is scoped, deduplicated, bounded and not a prompt store",async()=>{
+ const {createHomeRequestActivity,applyHomeRequestActivity,visibleHomeRequestActivity}=await import("../app/search/home-request-activity.mjs");
+ const s="11111111-1111-4111-8111-111111111111",s2="22222222-2222-4222-8222-222222222222",owner="33333333-3333-4333-8333-333333333333",other="44444444-4444-4444-8444-444444444444";
+ const id=n=>"aaaaaaaa-aaaa-4aaa-8aaa-"+String(n).padStart(12,"0");
+ const event=(n,status="running",extra={})=>({sessionId:s,ownerId:null,id:id(n),sequence:n,status,at:n*1000,...extra});
+ const empty=createHomeRequestActivity({sessionId:s,ownerId:null}),first=applyHomeRequestActivity(empty,event(1));
+ assert.equal(empty.rows.length,0);assert.equal(first.rows[0].status,"running");
+ assert.equal(applyHomeRequestActivity(first,event(1)),first);
+ const second=applyHomeRequestActivity(first,event(2));
+ assert.deepEqual(second.rows.map(r=>r.status),["running","cancelled"]);
+ assert.equal(applyHomeRequestActivity(second,event(1,"completed",{at:3000})),second);
+ assert.equal(applyHomeRequestActivity(second,event(2,"completed",{at:1999})),second);
+ assert.equal(applyHomeRequestActivity(second,event(2,"completed",{at:3000,sessionId:s2})),second);
+ const done=applyHomeRequestActivity(second,event(2,"completed",{at:3000,prompt:"private"}));
+ assert.deepEqual(done.rows.map(r=>r.status),["completed","cancelled"]);
+ assert.equal(applyHomeRequestActivity(done,event(2,"failed",{at:4000})),done);
+ assert.equal(Object.hasOwn(done.rows[0],"prompt"),false);
+ assert.deepEqual(visibleHomeRequestActivity(done,owner,s),[]);
+ assert.deepEqual(visibleHomeRequestActivity(done,null,s2),[]);
+ const member=createHomeRequestActivity({sessionId:s,ownerId:owner});
+ const active=applyHomeRequestActivity(member,event(1,"running",{ownerId:owner}));
+ assert.equal(visibleHomeRequestActivity(active,owner,s).length,1);
+ assert.deepEqual(visibleHomeRequestActivity(active,other,s),[]);
+ assert.deepEqual(applyHomeRequestActivity(active,event(1,"completed",{ownerId:owner,at:3000})).rows,[]);
+ const opted=createHomeRequestActivity({sessionId:s,ownerId:owner,historyConsent:true});
+ const optedActive=applyHomeRequestActivity(opted,event(1,"running",{ownerId:owner}));
+ assert.equal(applyHomeRequestActivity(optedActive,event(1,"failed",{ownerId:owner,at:3000})).rows[0].status,"failed");
+ const revoked=createHomeRequestActivity({sessionId:s2,ownerId:owner});
+ assert.equal(applyHomeRequestActivity(revoked,event(1,"completed",{ownerId:owner,at:3000})),revoked);
+ let bounded=empty;for(let n=1;n<=25;n++){bounded=applyHomeRequestActivity(bounded,event(n));bounded=applyHomeRequestActivity(bounded,event(n,"completed",{at:n*1000+1}));}
+ assert.equal(bounded.rows.length,12);assert.equal(bounded.rows[0].sequence,25);
+ assert.equal(createHomeRequestActivity({sessionId:"raw query",ownerId:null}),null);
+ assert.equal(applyHomeRequestActivity(empty,event(1,"running",{id:"raw prompt"})),empty);
+ assert.equal(applyHomeRequestActivity(empty,event(1,"running",{at:NaN})),empty);
+ const polluted={...done,rows:[{...done.rows[0],prompt:"private",url:"private"},...done.rows]};
+ assert.equal(visibleHomeRequestActivity(polluted,null,s).length,2);
+ assert.equal(Object.hasOwn(visibleHomeRequestActivity(polluted,null,s)[0],"prompt"),false);
+ assert.equal(Object.hasOwn(visibleHomeRequestActivity(polluted,null,s)[0],"url"),false);
+ const drawer=read("app/search/HomeAccountDrawer.tsx"),css=read("app/search/home-account-drawer.css");
+ assert.ok(drawer.includes("Working on your request…"));
+ assert.ok(drawer.includes("{open&&(guest||privateScope)&&<HomeRequestActivity"));
+ assert.ok(drawer.includes("key={row.id} data-status={row.status}"));
+ assert.ok(css.includes("@media(prefers-reduced-motion:reduce){.smhLiveRequest,.smhLiveRequestDot{animation:none!important}}"));
+});
