@@ -103,6 +103,7 @@ export function createHomeConversation(){
  let sequence=0,active:HomeTurn|null=null;
  let review:HudHudSpeechEntry[]=[];
  let context:Message[]=[];
+ let historyListener:((turn:HomeTurn,answer:string,evidence?:ContextPhotoEvidence)=>void)|null=null;
  let last:{prompt:Prompt;at:number;subject:string;chat:boolean;photoAnchor:ContextPhotoAnchor|null}|null=null;
  let voice:{key:string;at:number}|null=null;
  const offer:{current:HudHudPendingOffer|null}={current:null};
@@ -163,7 +164,18 @@ export function createHomeConversation(){
   review=[...review.slice(-38),
    {id:turn.id*2,speaker:"user",text:turn.message,at:turn.at,updatedAt:turn.at,pauseBeforeMs:gap>=1800?gap:0},
    {id:turn.id*2+1,speaker:"hudhud",text:assistant.content,at:now,updatedAt:now,pauseBeforeMs:0}];
+  historyListener?.(turn,assistant.content,photoEvidence);
   return true;
+ }
+ function restore(lines:Message[],subject:string,now=Date.now()){
+  reset();
+  const safe=lines.filter(line=>line&&(line.role==="user"||line.role==="assistant")&&typeof line.content==="string"&&line.content.trim()).slice(-40);
+  review=safe.map(line=>({id:++sequence,speaker:line.role==="user"?"user":"hudhud",text:line.content,at:now,updatedAt:now,pauseBeforeMs:0}));
+  // Subsequent new turns use larger IDs than restored rows.
+  sequence+=review.length;
+  context=homeContext(safe);
+  const assistant=safe.findLast(line=>line.role==="assistant");
+  if(assistant)last={prompt:homePrompt(assistant.content,subject),at:now,subject,chat:true,photoAnchor:null};
  }
  function reset(){
   active=null;voice=null;last=null;context=[];review=[];offer.current=null;
@@ -173,6 +185,7 @@ export function createHomeConversation(){
   if(!key||voice?.key===key&&now-voice.at<1600)return false;
   voice={key,at:now};return true;
  }
- return {classify,begin,complete,reset,acceptVoice,offer,get review(){return review},
+ return {classify,begin,complete,reset,restore,acceptVoice,offer,get review(){return review},
+  listenHistory(listener:typeof historyListener){historyListener=listener;return ()=>{if(historyListener===listener)historyListener=null}},
   cancel(){active=null},current(turn:HomeTurn){return active===turn}};
 }
