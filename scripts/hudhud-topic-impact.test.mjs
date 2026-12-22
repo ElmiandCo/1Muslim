@@ -37,3 +37,16 @@ test("first production-only notice uses a global primary key and no personal dat
  assert.match(migration,/revoke all on table .* from public, anon, authenticated, service_role/);
  assert.doesNotMatch(migration,/user_id|email|transcript/);
 });
+
+test("the visible impact photograph inherits the existing media and camera gesture contracts",()=>{
+ const media=read("app/search/hudhud-dual-media.css"),camera=read("app/search/hudhud-dual-home.css");
+ const stage=read("app/search/HudHudTopicImpact.tsx"),home=read("app/search/SearchHudHudCardStack.tsx");
+ assert.match(stage,/<div className="hhTopicImpactStage"[\s\S]*?<img ref=\{image\}/);
+ assert.match(home,/className="shcStableRoot"[\s\S]*?\{topicHero\.stage\}/);
+ const matches=[...media.matchAll(/\.hhPanes>\[data-media-(?:gestures|framing=true)\]\s*:is\(([^}]*?)\)\{([^}]+)\}/g)].filter(m=>m[1].includes(".hhTopicImpactStage>img"));
+ assert.equal(matches.length,3,"transform, active framing, and reduced-motion contracts");
+ assert.match(matches[0][2],/translate3d\(var\(--hh-media-x,0px\),var\(--hh-media-y,0px\),0\)\s*rotate\(var\(--hh-media-angle,0deg\)\) scale\(var\(--hh-media-scale,1\)\)/);
+ for(const m of matches.slice(1))assert.match(m[2],/transition:none!important/);
+ assert.match(camera,/\.hhPanes :is\([^}]*?\.hhTopicImpactStage>img[^}]*?\)\{\s*transform-origin:var\(--hh-origin,center\)!important;scale:var\(--hh-zoom,1\)!important/);
+ for(const m of matches)assert.doesNotMatch(m[1],/hhTopicImpact(?:Pulse|Bird|Credit)/);
+});

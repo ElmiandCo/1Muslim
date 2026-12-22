@@ -106,11 +106,11 @@ test("Chrome renders both moving grid cells and restores the controls in portrai
  try{
   const js=["hudhud-pane-exchange.ts","hudhud-media-gestures.ts"].map(path=>
    stripTypeScriptTypes(read(path)).replace(/^import .*$/gm,"").replaceAll("export ","")).join("\n");
-  const css=["hudhud-dual-home","hudhud-dual-media","hudhud-continuity","hudhud-media-controls"].map(name=>read(name+".css")).join("\n");
+  const css=["hudhud-dual-home","hudhud-dual-media","hudhud-continuity","hudhud-media-controls","hudhud-topic-impact"].map(name=>read(name+".css")).join("\n");
   const file=join(dir,"swap.html");
   writeFileSync(file,`<!doctype html><meta charset="utf-8"><style>${css}</style>
    <div class="hhPanes" data-media-pane="top" data-prices="hidden">
-    <div class="shcStableRoot"><video muted></video></div><section class="shcRestoredCommandDock"></section>
+    <div class="shcStableRoot"><video muted></video><div class="hhTopicImpactStage" data-phase="shown"><img alt=""><span class="hhTopicImpactBird"><img alt=""></span><div class="hhTopicImpactCredit">Source</div></div></div><section class="shcRestoredCommandDock"></section>
     <div class="hhCaptionSky"></div><div class="hhMediaControls"></div><div class="hhFlight"></div>
    </div><script>${js}
    try{
@@ -152,6 +152,20 @@ test("Chrome renders both moving grid cells and restores the controls in portrai
     check(b.dataset.paneDepth==="front"&&a.dataset.paneDepth==="back"&&root.dataset.mediaPane==="top","lift secondary by touch");
     swap.dispose();gesture.dispose();intro.reveal(false);
     check(!root.querySelector("[data-pane-depth],[data-media-dragging]")&&count===1,"clean remount");
+    const hero=a.querySelector(".hhTopicImpactStage>img"),credit=a.querySelector(".hhTopicImpactCredit"),bird=a.querySelector(".hhTopicImpactBird img");
+    const mediaGesture=mountMediaGestures({host:root,surface:a,onTap(){},onActivity(){},onTransfer(){}});
+    mediaGesture.rotate(90);
+    a.dataset.mediaFraming="true";
+    const rotated=new DOMMatrixReadOnly(getComputedStyle(hero).transform);
+    check(Math.abs(rotated.a)<.01&&Math.abs(rotated.b)>.9,"topic photo rotates with media controls");
+    a.style.setProperty("--hh-media-x","15px");a.style.setProperty("--hh-media-y","9px");
+    a.style.setProperty("--hh-media-scale","1.5");
+    const framed=new DOMMatrixReadOnly(getComputedStyle(hero).transform);
+    check(Math.abs(framed.e-15)<.01&&Math.abs(framed.f-9)<.01&&Math.abs(framed.b-1.5)<.01,"topic photo pans and zooms");
+    a.style.setProperty("--hh-zoom","2");a.style.setProperty("--hh-origin","25% 75%");
+    check(parseFloat(getComputedStyle(hero).scale)===2,"topic photo inherits camera zoom");
+    check(getComputedStyle(credit).transform==="none"&&getComputedStyle(bird).transform==="none"&&getComputedStyle(bird).scale==="none","decorations stay independently positioned");
+    mediaGesture.dispose();a.style.removeProperty("--hh-zoom");a.style.removeProperty("--hh-origin");
     document.body.textContent=wide?"LANDSCAPE":"PORTRAIT";
    }catch(error){document.body.textContent=String(error)}
    </script>`);

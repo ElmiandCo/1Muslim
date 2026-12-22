@@ -128,7 +128,7 @@ body:has(.hhPanes[data-full]){overflow:hidden}
 .hhTransport button[data-live=true]{color:#98ffdb}
 .hhTransport meter,.hhTransport>small{position:absolute;top:110%;left:5%;width:90%;border-radius:12px;background:#10223bd9;padding:4px}
 .hhTransport meter{height:22px}
-.hhPanes :is(.shcPhotoFloat>img,.shcTripleGallery,.hldPhotoCrossfade,.hldGeneratedArtwork,.hldMap,.hqaVisual,.shcProphetCalligraphy,.shcIdleMotionBackdrop,.shcSpeechNow:not(:has(.shcQuranTranslation))){
+.hhPanes :is(.shcPhotoFloat>img,.hhTopicImpactStage>img,.shcTripleGallery,.hldPhotoCrossfade,.hldGeneratedArtwork,.hldMap,.hqaVisual,.shcProphetCalligraphy,.shcIdleMotionBackdrop,.shcSpeechNow:not(:has(.shcQuranTranslation))){
  transform-origin:var(--hh-origin,center)!important;scale:var(--hh-zoom,1)!important;
  transition:scale .55s var(--ease),transform-origin .55s var(--ease),opacity .2s!important;
 }

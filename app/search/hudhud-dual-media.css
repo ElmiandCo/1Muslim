@@ -52,14 +52,14 @@
 
  /* Fill the canvas after rotation; controls share the same orientation
     with independent geometry so their labels remain readable. */
- .hhPanes>[data-media-gestures] :is(.shcPhotoFloat>img,.shcIdleMotionBackdrop,.hldPhotoCrossfade,
+ .hhPanes>[data-media-gestures] :is(.shcPhotoFloat>img,.hhTopicImpactStage>img,.shcIdleMotionBackdrop,.hldPhotoCrossfade,
   .hldGeneratedArtwork,.hldVideo>img,.hldVideo>video,.hudStoryVideoMount){
   transform-origin:center!important;
   transform:translate3d(var(--hh-media-x,0px),var(--hh-media-y,0px),0)
    rotate(var(--hh-media-angle,0deg)) scale(var(--hh-media-scale,1))!important;
   transition:transform .24s ease,opacity .2s ease!important;
  }
- .hhPanes>[data-media-framing=true] :is(.shcPhotoFloat>img,.shcIdleMotionBackdrop,.hldPhotoCrossfade,
+ .hhPanes>[data-media-framing=true] :is(.shcPhotoFloat>img,.hhTopicImpactStage>img,.shcIdleMotionBackdrop,.hldPhotoCrossfade,
   .hldGeneratedArtwork,.hldVideo>img,.hldVideo>video,.hudStoryVideoMount){transition:none!important}
  .hhPanes:has(>[data-media-gestures]) :is(.hhCinemaTransport,.hudStoryVideoActions)>button:first-child,
  .hhPanes:has(>[data-media-gestures]) :is(.hudStoryVideoTimeline,.hldCanvasResume,.hldDeck .hldSlideReplay){display:none!important}
@@ -70,7 +70,7 @@
  }
  .hhPanes[data-media-pane] .hhCinemaOffer{align-self:start;margin-top:50px}
  @media (prefers-reduced-motion:reduce),(update:slow){
-  .hhPanes>[data-media-gestures] :is(.shcPhotoFloat>img,.shcIdleMotionBackdrop,.hldPhotoCrossfade,
+  .hhPanes>[data-media-gestures] :is(.shcPhotoFloat>img,.hhTopicImpactStage>img,.shcIdleMotionBackdrop,.hldPhotoCrossfade,
    .hldGeneratedArtwork,.hldVideo>img,.hldVideo>video,.hudStoryVideoMount){transition:none!important}
  }
 }
