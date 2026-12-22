@@ -35,7 +35,7 @@ begin
  select * into j from public.stories_pilot_jobs where id=p_job and owner_id=p_owner for update;
  if not found or j.revision is distinct from p_revision
  or j.state->'cancelled' is distinct from 'false'::jsonb
- or not public.stories_pilot_authorize_media(p_owner,p_job,j.state->'reference') then return false; end if;
+ or not public.stories_pilot_authorize_media(p_owner,p_job,p_revision,j.state->'reference') then return false; end if;
  if jsonb_typeof(j.state->'shots') is distinct from 'array' then return false; end if;
  if jsonb_array_length(j.state->'shots')<>2 then return false; end if;
  for i in 0..1 loop
@@ -69,7 +69,7 @@ returns jsonb language sql security definer set search_path='' as $$
  and e.receipt->'sourceAssets'=jsonb_build_array(j.state->'shots'->0->'assetId',j.state->'shots'->1->'assetId')
  and coalesce(j.state->'shots'->0->'attempt'->>'phase','') in ('completed','failed')
  and coalesce(j.state->'shots'->1->'attempt'->>'phase','') in ('completed','failed')
- and public.stories_pilot_authorize_media(p_owner,p_job,e.reference);
+ and public.stories_pilot_authorize_media(p_owner,p_job,p_revision,e.reference);
 $$;
 revoke all on function public.stories_pilot_export_record(uuid,uuid,integer,jsonb) from public,anon,authenticated;
 revoke all on function public.stories_pilot_export_read(uuid,uuid,integer) from public,anon,authenticated;

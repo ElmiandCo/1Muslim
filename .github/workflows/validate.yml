@@ -84,6 +84,18 @@ jobs:
           "$STORIES_TEST_FFMPEG" -version
           "$STORIES_TEST_FFPROBE" -version
           node --experimental-strip-types --test --test-concurrency=1 scripts/stories-character-draft.test.mjs scripts/stories-render-reference.test.mjs scripts/stories-pilot-*.test.mjs
+      - name: Stories isolated PostgreSQL export revision fixture
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          db="$(docker run -d --network none -e POSTGRES_HOST_AUTH_METHOD=trust -v "$PWD:/repo:ro" postgres:17)"
+          trap 'docker rm -f "$db" >/dev/null' EXIT
+          for i in $(seq 1 45); do
+            if docker exec "$db" pg_isready -h 127.0.0.1 -U postgres >/dev/null; then break; fi
+            sleep 1
+          done
+          docker exec "$db" pg_isready -h 127.0.0.1 -U postgres
+          docker exec "$db" psql -h 127.0.0.1 -U postgres -d postgres -X -v ON_ERROR_STOP=1 -f /repo/scripts/stories-pilot-postgres-export.sql
       - name: TypeScript validation
         run: npx tsc --noEmit
       - name: Production build
