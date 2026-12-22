@@ -11,3 +11,11 @@ export function syncHomeDrawerMotion(previous, open) {
 export function drawerPrivateScope(open, guest, ownerId) {
   return open && !guest && typeof ownerId === "string" && ownerId.trim() ? ownerId : null;
 }
+
+/** Only explicitly known boundary transitions override native Tab. */
+export function drawerBoundaryFocus(position, reverse) {
+  if (position === "opener") return reverse ? "last" : "first";
+  if (position === "first" && reverse) return "opener";
+  if (position === "last" && !reverse) return "opener";
+  return null;
+}

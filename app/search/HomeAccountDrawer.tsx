@@ -2,12 +2,16 @@
 import {useEffect,useRef,useState,type ReactNode,type RefObject} from "react";
 import {createPortal} from "react-dom";
 import SocialConnectionsWidget from "../components/SocialConnectionsWidget";
-import {syncHomeDrawerMotion,drawerPrivateScope,type HomeDrawerMotion} from "./home-drawer-motion.mjs";
+import {syncHomeDrawerMotion,drawerPrivateScope,drawerBoundaryFocus,type HomeDrawerMotion,type DrawerFocusPosition} from "./home-drawer-motion.mjs";
 type Props={open:boolean;night:boolean;avatarUrl:string;name:string;opener:RefObject<HTMLButtonElement|null>;onClose:()=>void;onProfile:()=>void;children?:ReactNode;guest?:boolean;privateOwnerId?:string|null;privateContent?:ReactNode};
 
-const homeDrawerBlockingSurface=".hhPanes[data-full],.smhDialogBackdrop,.smhAudioIntroOverlay";
+const homeDrawerBlockingSurface='.hhPanes[data-full],.smhDialogBackdrop,.smhAudioIntroOverlay,.gscBackdrop,.gscSheet[aria-modal="true"],dialog[open]:not(.smhDrawerHost *)';
 function homeDrawerIsBlocked(){
- return Boolean(document.fullscreenElement||document.querySelector(homeDrawerBlockingSurface));
+ const fullscreen=document.fullscreenElement;
+ return Boolean((fullscreen&&!fullscreen.closest(".smhDrawerHost"))||document.querySelector(homeDrawerBlockingSurface));
+}
+function isAvailableControl(node:HTMLElement|null|undefined):node is HTMLElement{
+ return Boolean(node?.isConnected&&node.getClientRects().length&&getComputedStyle(node).visibility!=="hidden"&&!node.matches(":disabled")&&!node.closest("[inert]"));
 }
 
 /** Compact abstract side-panel glyph; current Home header owner mounts beside the theme control. */
@@ -59,28 +63,38 @@ export default function HomeAccountDrawer({open,night,avatarUrl,name,opener,onCl
  // UI mount gating only. Every content endpoint must still authorize the owner.
  const privateScope=drawerPrivateScope(open,guest,privateOwnerId);
  const closeButton=useRef<HTMLButtonElement>(null);
+ const firstControl=useRef<HTMLButtonElement>(null);
+ const lastControl=useRef<HTMLButtonElement>(null);
  const drawer=useRef<HTMLElement>(null);
+ const restoreAfterBlock=useRef(false);
  const closeRef=useRef(onClose);closeRef.current=onClose;
  useEffect(()=>{setMounted(true)},[]);
  useEffect(()=>{
   if(!open)return;
   let closingForSurface=false;
   const closeForBlockingSurface=()=>{
-   if(!closingForSurface&&homeDrawerIsBlocked()){closingForSurface=true;closeRef.current()}
+   if(!closingForSurface&&homeDrawerIsBlocked()){
+    closingForSurface=true;
+    restoreAfterBlock.current=true;
+    closeRef.current();
+   }
   };
   closeForBlockingSurface();
   const frame=requestAnimationFrame(()=>{if(!closingForSurface)closeButton.current?.focus({preventScroll:true})});
   const keyboard=(event:KeyboardEvent)=>{
+   if(event.defaultPrevented||event.isComposing)return;
    if(homeDrawerIsBlocked()){closeForBlockingSurface();return}
-   if(document.querySelector("dialog[open],.gscSheet[aria-modal=true]"))return;
+   // Drawer-owned native dialogs and video fullscreen retain their own keys.
+   if(document.fullscreenElement||drawer.current?.querySelector('dialog[open],[aria-modal="true"]'))return;
    if(event.key==="Escape"){event.preventDefault();closeRef.current();return}
    if(event.key!=="Tab")return;
-   const nodes=Array.from(drawer.current?.querySelectorAll<HTMLElement>("button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex=\"0\"]")||[]).filter(node=>node.getClientRects().length>0);
-   if(opener.current?.getClientRects().length&&!opener.current.disabled)nodes.unshift(opener.current);
-   if(!nodes.length)return;
-   const current=nodes.findIndex(node=>node===document.activeElement);
-   const next=current<0?(event.shiftKey?nodes.length-1:0):(current+(event.shiftKey?-1:1)+nodes.length)%nodes.length;
-   event.preventDefault();nodes[next]?.focus({preventScroll:true});
+   const active=document.activeElement;
+   const position:DrawerFocusPosition=active===opener.current?"opener":active===firstControl.current?"first":active===lastControl.current?"last":"other";
+   const boundary=drawerBoundaryFocus(position,event.shiftKey);
+   const target=boundary==="first"?firstControl.current:boundary==="last"?lastControl.current:boundary==="opener"?opener.current:null;
+   // Native Tab navigation inside the drawer remains untouched, including
+   // every shadow/native video control. Intercept only the explicit boundaries.
+   if(isAvailableControl(target)){event.preventDefault();target.focus({preventScroll:true})}
   };
   // Only observe potential fullscreen/modal additions and attributes while open.
   // Ignore text-node/transcript churn, never move/reparent or pause the presenter.
@@ -94,18 +108,44 @@ export default function HomeAccountDrawer({open,night,avatarUrl,name,opener,onCl
    cancelAnimationFrame(frame);observer.disconnect();
    document.removeEventListener("fullscreenchange",closeForBlockingSurface);
    window.removeEventListener("keydown",keyboard);
-   if(!closingForSurface&&!homeDrawerIsBlocked()&&opener.current?.isConnected)opener.current.focus({preventScroll:true});
+   if(!closingForSurface&&!homeDrawerIsBlocked()&&isAvailableControl(opener.current))opener.current.focus({preventScroll:true});
   };
  },[open,opener]);
+ // A modal owns focus while it is open. If its opener was a removed
+ // private drawer control, restore the real header button only after the
+ // external surface closes AND focus is otherwise lost.
+ useEffect(()=>{
+  if(open||!restoreAfterBlock.current)return;
+  let frame=0;
+  const restore=()=>{
+   if(homeDrawerIsBlocked()||frame)return;
+   frame=requestAnimationFrame(()=>{
+    frame=0;
+    if(homeDrawerIsBlocked())return;
+    const active=document.activeElement;
+    if((!active||active===document.body||active===document.documentElement||!active.isConnected)&&isAvailableControl(opener.current))opener.current.focus({preventScroll:true});
+    restoreAfterBlock.current=false;
+    observer.disconnect();
+    document.removeEventListener("fullscreenchange",restore);
+   });
+  };
+  const observer=new MutationObserver(restore);
+  observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["data-full","open","aria-modal"]});
+  document.addEventListener("fullscreenchange",restore);
+  restore();
+  return()=>{cancelAnimationFrame(frame);observer.disconnect();document.removeEventListener("fullscreenchange",restore)};
+ },[open,opener]);
  const settings=(section:string)=>{
+  // Give Settings a stable, connected focus return target, not an unmounted row.
+  if(isAvailableControl(opener.current))opener.current.focus({preventScroll:true});
   onClose();
-  requestAnimationFrame(()=>window.dispatchEvent(new CustomEvent("1muslim:open-settings",{detail:{section}})));
+  requestAnimationFrame(()=>{if(opener.current?.isConnected)window.dispatchEvent(new CustomEvent("1muslim:open-settings",{detail:{section}}))});
  };
  if(!mounted)return null;
  return createPortal(<div className="smhDrawerHost" data-open={open?"true":"false"} data-side={motion.side} data-night={night?"true":"false"}>
   <aside ref={drawer} id="smhAccountDrawer" className="smhDrawer" aria-label="Account and plugins" aria-hidden={!open} inert={!open}>
    <header className="smhDrawerHeader">
-    <button type="button" className="smhDrawerAvatar" onClick={onProfile} aria-label={guest?"Sign in to 1Muslim":"Open your profile"}>{!guest&&avatarUrl&&<img src={avatarUrl} alt=""/>}<span><strong>{name}</strong><small>{guest?"Sign in for private files and activity":"Your 1Muslim account"}</small></span></button>
+    <button type="button" ref={firstControl} className="smhDrawerAvatar" onClick={onProfile} aria-label={guest?"Sign in to 1Muslim":"Open your profile"}>{!guest&&avatarUrl&&<img src={avatarUrl} alt=""/>}<span><strong>{name}</strong><small>{guest?"Sign in for private files and activity":"Your 1Muslim account"}</small></span></button>
     <button type="button" ref={closeButton} className="smhDrawerClose" onClick={onClose} aria-label="Close account menu">×</button>
    </header>
    {privateScope&&<nav aria-label="Your HudHud account">
@@ -121,8 +161,8 @@ export default function HomeAccountDrawer({open,night,avatarUrl,name,opener,onCl
    {/* Legacy non-private controls may stay mounted on this draft. The integrated
        header entry never reparents live HudHud controls into this slot. */}
    {!guest&&<div className="smhDrawerAdmin">{children}</div>}
-   <footer>1Muslim.Live · HudHud</footer>
+   <footer><button type="button" ref={lastControl} className="smhDrawerReturn" onClick={onClose}>Return to Home</button><span>1Muslim.Live · HudHud</span></footer>
   </aside>
-  {open&&<button type="button" className="smhDrawerDismiss" onClick={onClose} aria-label="Return to the ongoing presentation"/>}
+  {open&&<button type="button" className="smhDrawerDismiss" tabIndex={-1} onClick={onClose} aria-label="Return to the ongoing presentation"/>}
  </div>,document.body);
 }

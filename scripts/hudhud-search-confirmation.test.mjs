@@ -83,7 +83,7 @@ test("Home drawer shifts the mounted screen without a media lifecycle callback",
  assert.match(css,/--smh-account-width:min\(58vw,340px\)/);
  assert.match(css,/\[data-home-drawer-motion-surface="true"\][^{}]*\{[^{}]*scale:\.96/);
  assert.doesNotMatch(css,/\.smhPage\[data-home-drawer-open(?:="true")?\]\s*\{[^}]*\b(?:scale|translate|transform)\s*:/);
- assert.match(css,/body:not\(:has\(\.hhPanes\[data-full\],\.smhDialogBackdrop,\.smhAudioIntroOverlay\)\)/);
+ assert.match(css,/body:not\(:has\(\.hhPanes\[data-full\],\.smhDialogBackdrop,\.smhAudioIntroOverlay,\.gscBackdrop,\.gscSheet/);
  assert.match(drawer,/function HomeDrawerHeaderEntry/);
  assert.match(drawer,/className="smhOrb hhHomeTheme smhHomeDrawerToggle"/);
  assert.match(drawer,/key=\{props.account\?\.id\?"member:"\+props.account.id:"guest"\}/);
@@ -136,4 +136,19 @@ test("drawer private content is fail-closed on close, guest or absent owner",asy
  for(const [open,guest,ownerId,expected] of [[true,false,"member-a","member-a"],[true,false,"member-b","member-b"],[false,false,"member-a",null],[true,true,"member-a",null],[true,false,null,null],[true,false,"",null],[true,false,"  ",null]]){
   assert.equal(drawerPrivateScope(open,guest,ownerId),expected);
  }
+});
+
+
+test("drawer respects global Settings and native media keyboard controls",async()=>{
+ const {drawerBoundaryFocus}=await import("../app/search/home-drawer-motion.mjs");
+ for(const [position,reverse,target] of [["opener",false,"first"],["opener",true,"last"],["first",true,"opener"],["first",false,null],["last",false,"opener"],["last",true,null],["other",true,null],["other",false,null]])assert.equal(drawerBoundaryFocus(position,reverse),target);
+ const drawer=read("app/search/HomeAccountDrawer.tsx"),css=read("app/search/home-account-drawer.css");
+ assert.match(drawer,/\.gscBackdrop,\.gscSheet\[aria-modal="true"\]/);
+ assert.match(drawer,/fullscreen&&!fullscreen.closest\("\.smhDrawerHost"\)/);
+ assert.match(drawer,/drawerBoundaryFocus\(position,event.shiftKey\)/);
+ assert.match(drawer,/ref=\{firstControl\}/);assert.match(drawer,/ref=\{lastControl\}/);
+ assert.match(drawer,/restoreAfterBlock\.current=true/);
+ assert.doesNotMatch(drawer,/nodes\[next\]/);
+ assert.match(css,/\.smhHeader:has\(\.smhHomeDrawerToggle\)/);
+ assert.doesNotMatch(css,/\.smhPage\[data-home-drawer-open\]/);
 });
