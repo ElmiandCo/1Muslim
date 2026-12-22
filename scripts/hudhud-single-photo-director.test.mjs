@@ -104,7 +104,11 @@ test("only an explicitly armed microphone can interrupt slides and hiding the pa
  assert.match(member,/if\(document.hidden\)\{disarmMic\(\);stopAudio\(\)\}/);
  assert.match(member,/micEnabledByTap\.current=false;\s*setPaused\(true\);stopRecognition\(\)/);
  assert.match(member,/enabled:micEnabledByTap.current&&autoMicEnabled/);
- assert.match(guest,/wanted\.current=true/);
+ // Intent stays armed through native reconnect but cannot imply live capture.
+ assert.match(guest,/const setWanted=useCallback\(\(value:boolean\)=>\{wanted.current=value;setArmed\(value\)\}/);
+ assert.match(guest,/const toggle=useCallback\(\(\)=>\{\s*if\(wanted.current\)\{stopListening\(\);return\}\s*setWanted\(true\)/);
+ assert.match(guest,/if\(!wanted.current\|\|recognizer.current\|\|document.hidden\)return/);
+ assert.match(guest,/const stopListening=useCallback\(\(\)=>\{\s*setWanted\(false\)/);
  assert.match(guest,/document.hidden\)stopListening\(\)/);
  assert.match(guest,/rec\.continuous=true/);
  assert.doesNotMatch(member,/MediaRecorder/);
