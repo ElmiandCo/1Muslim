@@ -1,0 +1,21 @@
+.hhPanes>.hhPresentationOrbit{position:absolute!important;grid-area:auto!important;transform:translate(-50%,-50%);z-index:30;pointer-events:none;isolation:isolate;perspective:540px;overflow:visible;color:#1b3655}
+.hhPresentationOrbit:not([data-compact=true]){touch-action:none}
+.hhPresentationOrbitRim{position:absolute;inset:13px 14px;border:1px solid rgba(100,145,191,.46);border-radius:50%;pointer-events:none;box-shadow:0 0 14px rgba(81,127,189,.13),inset 0 0 14px rgba(81,127,189,.12);transform:rotateZ(calc(var(--orbit-angle,0deg)*.15))}
+.hhPresentationOrbitRimInner{inset:22px 25px;border-color:rgba(125,148,212,.35);pointer-events:none;transform:rotateZ(calc(var(--orbit-angle,0deg)*-.18))}
+.hhPresentationOrbitRimTilt{inset:28px 17px;border-color:rgba(137,113,206,.32);transform:rotateZ(26deg) rotateX(42deg);pointer-events:none}
+.hhPresentationOrbitDock{position:absolute;left:50%;top:50%;width:1px;height:1px;pointer-events:none}
+.hhPresentationOrbit button{box-sizing:border-box;position:absolute;left:50%;top:50%;width:46px;height:46px;border:1px solid rgba(111,148,189,.37);border-radius:50%;display:grid;place-items:center;pointer-events:auto;touch-action:none;cursor:pointer;color:inherit;background:linear-gradient(145deg,rgba(255,255,255,.96),rgba(213,231,246,.89));box-shadow:0 3px 12px rgba(24,55,88,.19);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.hhPresentationOrbit button:disabled{opacity:.42!important;cursor:default}
+.hhPresentationOrbit button:focus-visible{outline:2px solid #486be0;outline-offset:3px;z-index:20!important}
+.hhPresentationOrbit button[data-orbit-action=play]{color:#315ac3;border-color:rgba(82,112,208,.6)}
+.hhPanes[data-night=true]>.hhPresentationOrbit{color:#e7f0ff}
+.hhPanes[data-night=true] .hhPresentationOrbit button{background:linear-gradient(145deg,rgba(45,64,98,.96),rgba(24,39,66,.92));border-color:rgba(150,173,224,.36);box-shadow:0 4px 16px #0004}
+.hhPanes[data-night=true] .hhPresentationOrbit button[data-orbit-action=play]{color:#b7c9ff}
+.hhPresentationOrbit[data-compact=true]{pointer-events:auto;display:flex;gap:5px;align-items:center;justify-content:flex-start;overflow-x:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:0 2px;touch-action:pan-x}
+.hhPresentationOrbit[data-compact=true] button{position:relative;flex:0 0 44px;width:44px;height:44px;top:auto;left:auto;touch-action:manipulation}
+.hhPresentationOrbitSr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.hhPanes[data-hudhud-transport-orbit-visible=true] .hhMediaControls :is(.hhCenterPlay,.hhForward),.hhPanes[data-hudhud-transport-orbit-visible=true] .hhPresentationTools button:is([aria-label="Previous scene"],[aria-label="Pause"],[aria-label="Play"],[aria-label="Restart presentation"]){display:none!important}
+@media(prefers-reduced-motion:reduce){.hhPresentationOrbitRim,.hhPresentationOrbit button{transition:none!important;animation:none!important}}
+@media(forced-colors:active){.hhPresentationOrbit button{border:1px solid ButtonText;background:ButtonFace;color:ButtonText;box-shadow:none}.hhPresentationOrbitRim{border-color:ButtonText}}
+
+.hhPresentationOrbitSpinGrip{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;touch-action:none}.hhPresentationOrbitSpinGrip ellipse{pointer-events:stroke;cursor:grab;touch-action:none}

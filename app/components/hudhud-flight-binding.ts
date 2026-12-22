@@ -45,6 +45,7 @@ export function bindHudHudFlight(layer:HTMLElement){
  let dock:Point|null=null;
  let lastDock:Point|null=null;
  let dockMix=0;
+ let transportDock=false,transportPress:{x:number;y:number;moved:boolean}|null=null;
  let lastFallbackDockPriority=false;
  let lastMeasuredMediaGeometry="";
  let dirty=true,nextRead=0,pointer:number|null=null;
@@ -84,8 +85,11 @@ export function bindHudHudFlight(layer:HTMLElement){
   lastMeasuredMediaGeometry=emptyMediaGeometryKey(root,upper,lower);
   lastFallbackDockPriority=Boolean(emptyPane()||centerLeg||exit);
   const marker=selectEmptyMediaAwareDock(root,lastFallbackDockPriority);
-  if(marker){
-   const box=rect(marker);
+  const transportMarker=root.querySelector('[data-hudhud-transport-dock="true"]');
+  transportDock=Boolean(transportMarker);
+  const activeMarker=transportMarker??marker;
+  if(activeMarker){
+   const box=rect(activeMarker);
    dock={x:(box.left+box.right)/2,y:(box.top+box.bottom)/2};
   }else dock=null;
   const top=rect(upper),bottom=rect(lower),photo=layer.dataset.orbOnly!=="true";
@@ -146,17 +150,21 @@ export function bindHudHudFlight(layer:HTMLElement){
   if(pointer!==null||!e.isPrimary||e.button!==0)return;
   e.stopPropagation();
   handle.setPointerCapture(e.pointerId);pointer=e.pointerId;
+  if(transportDock){transportPress={x:e.clientX,y:e.clientY,moved:false};return}
   flight.grab(sample(e));handle.dataset.held="true";
  }
  function move(e:PointerEvent){
   if(e.pointerId!==pointer)return;
   e.stopPropagation();
+  if(transportPress){if(Math.hypot(e.clientX-transportPress.x,e.clientY-transportPress.y)>=9)transportPress.moved=true;return}
   for(const point of e.getCoalescedEvents?.()??[])flight.move(sample(point));
   flight.move(sample(e));
  }
+ function tapHandle(){handle.dataset.orbitPointerTap="true";try{handle.click()}finally{delete handle.dataset.orbitPointerTap}}
  function finish(e:PointerEvent){
   if(e.pointerId!==pointer)return;
   e.stopPropagation();pointer=null;delete handle.dataset.held;
+  if(transportPress){const press=transportPress;transportPress=null;if(e.type==="pointerup"&&!press.moved&&Math.hypot(e.clientX-press.x,e.clientY-press.y)<9)tapHandle();return}
   if(e.type!=="pointerup"){flight.cancel();const queued=pendingMovement.get(root);if(queued)applyMovement(queued);return}
   const point=sample(e);
   const kind=flight.release(point,space);
@@ -168,7 +176,7 @@ export function bindHudHudFlight(layer:HTMLElement){
   }
   if(kind==="place"||kind==="throw")delete root.dataset.orbMovement;
   const queued=pendingMovement.get(root);if(queued)applyMovement(queued);
-  if(kind==="tap")handle.click();
+  if(kind==="tap")tapHandle();
  }
  // Accept the synthetic tap above and keyboard/assistive clicks. Discard the
  // browser's compatibility click after a drag, regardless of its duration.
@@ -185,6 +193,7 @@ export function bindHudHudFlight(layer:HTMLElement){
    // Refresh their measured boxes before choosing a center or exit target.
    if(emptyMediaGeometryKey(root,upper,lower)!==lastMeasuredMediaGeometry)dirty=true;
    if(Boolean(emptyPane()||centerLeg||exit)!==lastFallbackDockPriority)dirty=true;
+   if(Boolean(root.querySelector('[data-hudhud-transport-dock="true"]'))!==transportDock)dirty=true;
    if(dirty||now>=nextRead){
     space=measure();nextRead=now+160;dirty=false;flight.invalidate();
    }
@@ -227,7 +236,7 @@ export function bindHudHudFlight(layer:HTMLElement){
      const blend=dockMix*dockMix*(3-2*dockMix);
      flight.p={x:flight.p.x+(lastDock.x-flight.p.x)*blend,y:flight.p.y+(lastDock.y-flight.p.y)*blend};
     }
-    dock=null;dockMix=0;lastDock=null;
+    dock=null;dockMix=0;lastDock=null;transportDock=false;
     root.dataset.topicFlight="travel";
     if(flight.held||pointer!==null||flight.coast>0){
      topicLeg=null;topicInterrupted=true;topicRecovery=0;
@@ -331,10 +340,10 @@ export function bindHudHudFlight(layer:HTMLElement){
    }else if(!dockMix)lastDock=null;
    const x=flight.p.x+((lastDock?.x??flight.p.x)-flight.p.x)*blend;
    const y=flight.p.y+((lastDock?.y??flight.p.y)-flight.p.y)*blend;
-   const dockRadius=root.querySelector('[data-cinema-dock="true"]')?14:30;
+   const dockRadius=transportDock?30:root.querySelector('[data-cinema-dock="true"]')?14:30;
    const r=flight.radius+(dockRadius+energy*2-flight.radius)*blend;
    layer.style.opacity=String(flight.opacity+(1-flight.opacity)*blend);
-   handle.style.pointerEvents=flight.opacity<.3||!!dockMix?"none":"";
+   handle.style.pointerEvents=!transportDock&&(flight.opacity<.3||!!dockMix)?"none":"";
    const size=r/(.335*Math.min(space.w,space.h))*(resting?1+.025*Math.sin(now/880):1);
    layer.style.transform="translate3d("+(x-space.w/2)+"px,"+(y-space.h/2)+"px,0) scale("+(size*topicScale)+") rotate("+topicSpin+"deg)";
    const d=Math.max(44,2*r);
