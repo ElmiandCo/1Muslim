@@ -3,6 +3,7 @@ import {useCallback,useLayoutEffect,useRef,useState} from "react";
 import {createHomeRequestController,type HomeRequestController} from "./home-request-controller.mjs";
 import {visibleHomeRequestActivity,type HomeRequestActivityState} from "./home-request-activity.mjs";
 import type {HomeConversationAnchor} from "../lib/hudhud-conversation-metadata.mjs";
+import {announceRecentAction} from "../lib/account-recents-client";
 
 /** Mount once in the existing Home request owner, not in the drawer. Undefined
  * owner means unresolved identity (fail closed), null means verified guest.
@@ -50,8 +51,15 @@ export function useHomeRequestActivity(ownerId:string|null|undefined,historyCons
  },[scopeKey,ownerId,retain]);
  const begin=useCallback((eligible:boolean,anchor?:HomeConversationAnchor|null)=>{
   const lease=current.current;
-  return lease&&lease.key===scopeKey?lease.controller.begin(eligible,anchor):null;
- },[scopeKey]);
+  const started=lease&&lease.key===scopeKey?lease.controller.begin(eligible,anchor):null;
+  if(!started||!ownerId||!anchor||anchor.category==="Private")return started;
+  const id=ownerId;announceRecentAction(id,{kind:"search"});
+  return Object.freeze({id:started.id,finish(status:"completed"|"failed"|"cancelled"){
+   const accepted=started.finish(status);
+   if(accepted&&current.current?.controller===lease?.controller)announceRecentAction(id,{kind:status==="completed"?"searchCompleted":status==="failed"?"searchFailed":"searchCancelled"});
+   return accepted;
+  }});
+ },[scopeKey,ownerId]);
  const completedAnchor=useCallback((id:string)=>{
   const lease=current.current;
   if(!lease||lease.key!==scopeKey||ownerId===undefined)return null;

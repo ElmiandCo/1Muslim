@@ -3,6 +3,7 @@ import {useEffect,useRef,useState,type ReactNode,type RefObject,type PointerEven
 import {createPortal} from "react-dom";
 import SocialConnectionsWidget from "../components/SocialConnectionsWidget";
 import HomeSavedChats from "./HomeSavedChats";
+import AccountRecentGroups from "./AccountRecentGroups";
 import {visibleHomeRequestActivity,type HomeRequestActivityState} from "./home-request-activity.mjs";
 import {syncHomeDrawerMotion,drawerPrivateScope,drawerBoundaryFocus,drawerDragOffset,drawerShouldClose,type HomeDrawerMotion,type DrawerFocusPosition} from "./home-drawer-motion.mjs";
 type AudioToggle={enabled:boolean;onToggle:()=>void;statusLabel?:string;disabled?:boolean};
@@ -235,7 +236,8 @@ export default function HomeAccountDrawer({audio,open,night,avatarUrl,name,opene
    </nav>
    <h2 className="smhDrawerRecentsHeading">ReCents</h2>
    {open&&(guest||privateScope)&&<HomeRequestActivity state={requestActivity} ownerId={guest?null:privateScope} sessionId={requestSessionId} onSelect={onSelectActivity?async id=>{const selected=await onSelectActivity(id);if(selected)onClose();return selected}:undefined}/>}
-   {!privateScope&&<p className="smhDrawerEmpty">Sign in to see your saved chats.</p>}
+   {!privateScope&&<p className="smhDrawerEmpty">Sign in for your recent app activity.</p>}
+   {privateScope&&<AccountRecentGroups key={privateScope} ownerId={privateScope} onNavigate={navigate}/>}
    {privateScope&&<HomeSavedChats key={privateScope} ownerId={privateScope} onSelect={onSelectHistory?async id=>{const selected=await onSelectHistory(id);if(selected)onClose();return selected}:undefined}/>}
    {privateScope&&<nav aria-label="Your HudHud account">
     <button type="button" className="smhDrawerRow" aria-expanded={plugins} aria-controls="smhDrawerPlugins" onClick={()=>setPlugins(value=>!value)}>

@@ -1,3 +1,4 @@
+import "./account-recents.test.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {LIVE_RECENTS_LIMIT,mergeLiveRecent,projectLiveRecents} from "../app/lib/live-recents.mjs";

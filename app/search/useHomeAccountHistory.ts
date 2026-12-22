@@ -4,6 +4,7 @@ import {createClient} from "../../utils/supabase/client";
 import type {createHomeConversation} from "../lib/hudhud-home-conversation";
 import type {HudHudLine} from "../hudhud/HudHudFocusStage";
 import {decodeAccountChat,HUDHUD_HISTORY_CHANGED,type AccountChat} from "../lib/hudhud-account-history";
+import {announceRecentAction} from "../lib/account-recents-client";
 
 type Conversation=ReturnType<typeof createHomeConversation>;
 function makeId(){return crypto.randomUUID()}
@@ -44,7 +45,7 @@ export function useHomeAccountHistory(ownerId:string|undefined,conversation:Conv
     if(!valid())return;
     if(response.status===403){enabled.current=false;pending.current=[];return}
     if(!response.ok){setNotice("Could not save this conversation. Your current chat is still available.");return}
-    setNotice("");setTitles(old=>[{id:chat.id,title:chat.title},...old.filter(row=>row.id!==chat.id)]);window.dispatchEvent(new Event(HUDHUD_HISTORY_CHANGED));
+    setNotice("");setTitles(old=>[{id:chat.id,title:chat.title},...old.filter(row=>row.id!==chat.id)]);window.dispatchEvent(new Event(HUDHUD_HISTORY_CHANGED));announceRecentAction(scope,{kind:"conversation",targetId:chat.id});
    }).catch(()=>{if(valid())setNotice("Could not save this conversation. Your current chat is still available.")});
   };
   let preference:AbortController|null=null;
