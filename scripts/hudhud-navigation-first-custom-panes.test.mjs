@@ -68,7 +68,7 @@ test("expanded conversation keeps its upper visual and dismisses only overlay ch
  assert.ok(shelf.includes('onClick={toggleConversation}'));
  assert.ok(shelf.includes("onClick={dismissOverlay}"));
  assert.ok(shelf.includes("data-inline-reading={inlineReading}"));
- const dismiss=shelf.match(/const dismissOverlay=\(\)=>\{([\s\S]*?)\n \};/)?.[1];assert.ok(dismiss);assert.match(dismiss,/setInlineReading\(true\)/);assert.doesNotMatch(dismiss,/setMode|setDragHeight|dispatchEvent|scroll|reset\(/i.test("setInlineReading")?/never/:/setMode|setDragHeight|dispatchEvent|scrollTo|\.scrollTop|reset\(/);
+ const dismiss=shelf.match(/const dismissOverlay=\(\)=>\{([\s\S]*?)\n \};/)?.[1];assert.ok(dismiss);assert.match(dismiss,/setInlineReading\(true\)/);assert.doesNotMatch(dismiss,/setMode|setDragHeight|dispatchEvent|scrollTo|\.scrollTop|reset\(/);
  assert.ok(shelf.includes('target.closest(".shcSpeechHistory")'));
  assert.ok(cam.includes('setUserSplit(nextPaneSplit(false,"bottom"),"expanded")'));
  assert.ok(cam.includes('root.addEventListener("hudhud:toggle-conversation-pane",toggleConversationPane)'));

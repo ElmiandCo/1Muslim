@@ -105,7 +105,7 @@ function HomeRequestActivity({state,ownerId,sessionId,onSelect}:{state?:HomeRequ
   <h3>HudHud activity</h3>
   <ul>{rows.map(row=>{
    const content=<><span className="smhLiveRequestDot" aria-hidden="true"/>
-    <span><strong>{row.anchor?.title??requestActivityLabels[row.status]}</strong><small role={row.status==="running"?"status":undefined}>{[row.anchor?.category,row.anchor?requestActivityLabels[row.status]:null,"This session"].filter(Boolean).join(" · ")}</small></span></>;
+    <span><strong role={row.status==="running"&&!row.anchor?"status":undefined}>{row.anchor?.title??requestActivityLabels[row.status]}</strong><small role={row.status==="running"&&row.anchor?"status":undefined}>{[row.anchor?.category,row.anchor?requestActivityLabels[row.status]:null,"This session"].filter(Boolean).join(" · ")}</small></span></>;
    return <li key={row.id} data-status={row.status} className="smhLiveRequest">
     {row.anchor&&row.status==="completed"&&onSelect?<button type="button" className="smhLiveRequestOpen" aria-label={"Jump to "+row.anchor.title+" question"} disabled={selecting!==null} onClick={async()=>{if(selecting)return;setSelecting(row.id);try{setUnavailable(!await onSelect(row.id))}catch{setUnavailable(true)}finally{setSelecting(null)}}}>{content}</button>:content}
    </li>;
