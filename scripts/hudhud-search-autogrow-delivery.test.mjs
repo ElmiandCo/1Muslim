@@ -41,7 +41,9 @@ test("real member Search textarea wraps with focus and form submission preserved
  assert.match(card,/<form className="hhInlineComposer"[^>]*onSubmit=\{send\}/);
  assert.match(card,/<textarea ref=\{input\} rows=\{5\}/);
  assert.match(card,/value=\{draft\}/);
- assert.match(card,/onChange=\{event=>onChange\(event\.target\.value\)\}/);
+ // The local undo-aware handler must still forward the exact controlled value.
+ assert.match(card,/onChange=\{event=>update\(event\.target\.value\)\}/);
+ assert.match(card,/const update=\(value:string\)=>\{edits\.current=editWritingDraft\(edits\.current,value\);onChange\(value\)\}/);
  assert.match(card,/input\.current\?\.focus\(\{preventScroll:true\}\)/);
  assert.match(card,/if\(draft\.trim\(\)&&!disabled\)onSend\(\)/);
  assert.match(card,/disabled=\{!draft\.trim\(\)\|\|disabled\}/);
