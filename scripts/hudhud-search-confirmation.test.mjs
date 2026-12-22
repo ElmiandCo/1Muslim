@@ -146,7 +146,7 @@ test("drawer touch gestures are bounded, horizontal and isolated from the active
  const {drawerSwipeDirection}=await import("../app/search/home-drawer-motion.mjs");
  for(const [dx,dy,ms,result] of [[-80,6,160,"left"],[82,8,230,"right"],[48,32,800,"right"],[-47,0,100,null],[90,80,100,null],[2,140,100,null],[70,0,801,null],[70,0,-1,null],[NaN,0,120,null],[70,Infinity,150,null]])assert.equal(drawerSwipeDirection(dx,dy,ms),result);
  const drawer=read("app/search/HomeAccountDrawer.tsx"),css=read("app/search/home-account-drawer.css");
- assert.match(drawer,/event\.pointerType==="touch"&&event\.isPrimary/);
+ assert.match(drawer,/if\(!open\|\|event\.pointerType!=="touch"\|\|!event\.isPrimary\)return;/);
  assert.match(drawer,/onPointerCancel:reset,onLostPointerCapture:reset/);
  assert.match(drawer,/drawerShouldClose\(dx,dy,event.timeStamp-from.time,from.width\)/);
  assert.match(drawer,/disabled=\{blocked\} onClick=\{toggle\}/);
