@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useRef,useState,type ReactNode} from "react";
 import {PULSE_TOPICS,pulseGradient,pulsePostTitle,pulsePostTags,homePulseDiscovery,pulsePublicImage,type PulsePost} from "../lib/pulse";
 import PulseBrand from "../pulse/PulseBrand";
 import PulseTopicArtwork from "../pulse/PulseTopicArtwork";
@@ -69,10 +69,10 @@ export function HomePulseBrandLink(){
  return <Link href="/pulse" aria-label="Open 1PuLsE" prefetch={false}><PulseBrand compact/></Link>
 }
 /** Standalone composition retained for the existing narrow release until the shared owner mounts the exports above. */
-export default function HomePulseTopics({onAsk}:{onAsk?:(question:string)=>void}={}){
- return <section className={styles.section} aria-label="Explore PuLsE">
-  <div className={styles.heading}><h2>Explore PuLsE</h2><HomePulseBrandLink/></div>
-  <nav className={styles.rail} aria-label="Explore PuLsE topics"><HomePulseTopicCards onAsk={onAsk}/></nav>
+export default function HomePulseTopics({onAsk,photoLead,photoTail,combined=false}:{onAsk?:(question:string)=>void;photoLead?:ReactNode;photoTail?:ReactNode;combined?:boolean}={}){
+ return <section className={styles.section} aria-label={combined?"Topics":"Explore PuLsE"}>
+  <div className={styles.heading}><h2>{combined?"Topics":"Explore PuLsE"}</h2><HomePulseBrandLink/></div>
+  <nav className={styles.rail} aria-label={combined?"Topics and photographs":"Explore PuLsE topics"} tabIndex={combined?0:undefined}>{photoLead}<HomePulseTopicCards onAsk={onAsk}/>{photoTail}</nav>
   <HomePulseTrending/>
  </section>
 }

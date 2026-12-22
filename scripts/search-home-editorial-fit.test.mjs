@@ -54,7 +54,7 @@ test("specific topic images remain separate from the app shortcut navigation",()
  const css=read("app/search/search-home-editorial-fit.css");
  assert.match(rail,/layout\?:"default"\|"editorial"/);
  assert.match(rail,/layout==="editorial"&&activeTopic\?\(photosFor===activeTopic\?searchedPhotos:\[\]\):buildHomeGalleryPhotos/);
- assert.match(rail,/<nav className="hhLaunchApps"/);assert.match(rail,/activeTopic&&photos.length>0&&<section className="hhLaunchRelated"/);
+ assert.match(rail,/<nav className="hhLaunchApps"/);assert.match(rail,/<HomePulseTopics onAsk=\{ask\} combined photoLead=/);assert.doesNotMatch(rail,/className="hhLaunchRelated"/);
  assert.match(rail,/const activeTopic=query\.trim\(\)\.slice\(0,90\)\|\|\(layout==="editorial"\?"":lastQuery\)/);
  assert.match(rail,/const exploreTitle=editorial\?"Topics":"Explore 1Muslim"/);
  assert.doesNotMatch(rail,/sessionStorage|HOME_GALLERY_SEARCH_KEY/);

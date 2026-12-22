@@ -54,7 +54,8 @@ test("Home PuLsE topics reuse artwork and deep-link to real filtered feeds above
  const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
  const home=read("app/search/HomePulseTopics.tsx"),rail=read("app/search/SearchFeatureRails.tsx"),view=read("app/pulse/PulseExperience.tsx");
  assert.match(home,/PULSE_TOPICS.map/);assert.match(home,/<PulseTopicArtwork topic=\{id\} homeTone/);assert.ok(home.includes('/pulse?topic=all'));assert.ok(home.includes('/pulse?topic="+id'));
- assert.ok(rail.indexOf("<HomePulseTopics onAsk={ask}/>")<rail.indexOf("<h2>Explore 1Muslim</h2>"));
+ assert.ok(rail.indexOf("<HomePulseTopics onAsk={ask} combined")>=0);
+ assert.ok(rail.indexOf("<HomePulseTopics onAsk={ask} combined")<rail.indexOf("<h2>Explore 1Muslim</h2>"));
  assert.ok(view.includes('validPulseTopic(topicParam)?topicParam:""'));assert.ok(view.includes('selectedTopic||topicParam==="all"'));assert.ok(view.includes('if(topic)p.set("topic",topic)'));
 });
 test("Publishing includes an un-discarded AI preview in the same durable upload path as manual media",()=>{
@@ -175,4 +176,19 @@ test("1Shop below Explore uses verified photo rows in one scroll container witho
  assert.ok(shop.includes('No verified product photos'));assert.ok(shop.includes('AMAZON_AFFILIATE_DISCLOSURE'));
  assert.ok(css.includes('.homeShopMosaic{overflow-x:auto'));
  assert.ok(css.includes('.homeShopMosaicRow:first-child a:nth-child(even)'));
+});
+
+test("Mounted editorial Topics combines unique category cards and distinct idle/current photo actions",()=>{
+ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const home=read("app/search/HomePulseTopics.tsx"),rail=read("app/search/SearchFeatureRails.tsx");
+ const editorial=rail.slice(rail.indexOf("if(editorial)return"),rail.indexOf("  return <section ref={sectionRef} className=\"dsExploreFeatureSection\""));
+ assert.match(editorial,/<HomePulseTopics onAsk=\{ask\} combined photoLead=\{editorialPhotos\.slice\(0,leadPhotoCount\)/);
+ assert.match(editorial,/photoTail=\{editorialPhotos\.slice\(leadPhotoCount\)/);
+ assert.doesNotMatch(editorial,/hhLaunchRelated/);
+ assert.ok(home.includes('{photoLead}<HomePulseTopicCards onAsk={onAsk}/>{photoTail}'));
+ assert.equal((home.match(/<HomePulseTrending\/>/g)||[]).length,1);
+ assert.match(rail,/new Map\(rotatingPhotos\.map\(photo=>\[photo\.imageUrl,photo\]\)\)/);
+ assert.match(rail,/leadPhotoCount=activeTopic\?editorialPhotos\.length:Math\.min\(3,editorialPhotos\.length\)/);
+ assert.match(rail,/editorial\|\|photo\.topic==="Search result"\?photo\.title:photo\.topic/);
+ assert.ok(editorial.indexOf("</nav>")<editorial.indexOf("<HomeShopExplore/>"));
 });

@@ -225,7 +225,7 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,onProfi
   const picture=(photo:GalleryPhoto,index:number)=><div
     key={photo.topic+"|"+index} className="dsGalleryCard dsGalleryQuickCard">
     <button className="dsGalleryAsk" type="button"
-      aria-label={"Ask HudHud about "+(photo.topic==="Search result"?photo.title:photo.topic)}
+      aria-label={"Ask HudHud about "+(editorial||photo.topic==="Search result"?photo.title:photo.topic)}
       onClick={event=>{
        const curated=HOME_GALLERY_PHOTOS.find(item=>item.imageUrl===photo.imageUrl&&item.title===photo.title);
        const question=curated?"Tell me about "+curated.title:photoQuickHudHudQuery(photo);
@@ -235,7 +235,7 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,onProfi
       }}>
       <img key={photo.imageUrl} src={photo.imageUrl} alt={photo.title} loading={index<3?"eager":"lazy"}
         referrerPolicy="no-referrer" onError={event=>{event.currentTarget.style.opacity="0"}}/>
-      <span className="dsGalleryCaption"><strong>{photo.topic==="Search result"?photo.title:photo.topic}</strong>
+      <span className="dsGalleryCaption"><strong>{editorial||photo.topic==="Search result"?photo.title:photo.topic}</strong>
         <small>{photo.source}</small></span>
     </button>
     <a className="dsGallerySource" href={photo.pageUrl} target="_blank" rel="noopener noreferrer"
@@ -253,8 +253,12 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,onProfi
     <span className="dsGalleryPlay" aria-hidden="true">▶</span>
     <span className="dsGalleryCaption"><strong>DeepWatch</strong><small>{episode?"Movie · "+episode.title:"Movies · Cinema & shows"}</small></span>
   </Link>;
+  // Distinct photo actions, not duplicate category chips. The actual editorial
+  // branch must mount idle curated photos as well as current-query results.
+  const editorialPhotos=Array.from(new Map(rotatingPhotos.map(photo=>[photo.imageUrl,photo])).values()).slice(0,activeTopic?10:24);
+  const leadPhotoCount=activeTopic?editorialPhotos.length:Math.min(3,editorialPhotos.length);
   if(editorial)return <section ref={sectionRef} className="dsExploreFeatureSection hhLaunchpad" aria-label="Explore 1Muslim">
-    <HomePulseTopics onAsk={ask}/>
+    <HomePulseTopics onAsk={ask} combined photoLead={editorialPhotos.slice(0,leadPhotoCount).map((photo,index)=>picture(photo,index))} photoTail={editorialPhotos.slice(leadPhotoCount).map((photo,index)=>picture(photo,index+leadPhotoCount))}/>
     <div className="dsSectionHead"><h2>Explore 1Muslim</h2></div>
     <nav className="hhLaunchApps" aria-label="1Muslim apps and widgets" tabIndex={0}>
      {launchApps.map(app=>{
@@ -262,7 +266,6 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,onProfi
       return app.icon==="profile"&&onProfile?<button type="button" key={app.href} className="hhLaunchApp" data-tone={app.tone} onClick={onProfile}>{contents}</button>:<Link key={app.href} className="hhLaunchApp" data-tone={app.tone} href={app.href}>{contents}</Link>;
      })}
     </nav>
-    {activeTopic&&photos.length>0&&<section className="hhLaunchRelated" aria-label="Related search topics"><h3>Related topics</h3><nav ref={rail} className="dsFeatureRail dsImageExploreRail" aria-label="Related photographs" tabIndex={0}>{rotatingPhotos.slice(0,10).map((photo,index)=>picture(photo,index))}</nav></section>}
     <HomeShopExplore/>
    </section>;
   return <section ref={sectionRef} className="dsExploreFeatureSection" aria-labelledby="dsExploreFeatureTitle">

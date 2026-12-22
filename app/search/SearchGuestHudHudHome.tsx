@@ -53,9 +53,12 @@ import {parseHudHudLocalAction} from "../lib/hudhud-member-actions";
 import {pulseCommand,stagePulseHandoff} from "../lib/pulse";
 import {hudHudProfileSlideIntent} from "../lib/hudhud-profile-slide-intent.mjs";
 
+import type {HomeRequestLease} from "./home-request-controller.mjs";
+
 type GuestCanvas={active:boolean;draft:string;onChange:(text:string)=>void;onSend:()=>void;onClose:()=>void;onVoiceResult:(text:string)=>void;onProfileRequest:()=>void};
 type Props={night?:boolean;question:string;requestId:number;voiceOn:boolean;onSpeakerToggle?:()=>void;onOpenResults:(query:string)=>void;
  composer?:GuestCanvas;
+ onRequestBegin?:(eligible:boolean)=>HomeRequestLease|null;
  onVoiceQuestion?:(text:string)=>void;
  onPublicSearch?:(topic:string)=>void;
  localCommands?:FusionPort;
@@ -73,7 +76,7 @@ type Props={night?:boolean;question:string;requestId:number;voiceOn:boolean;onSp
  * route; the separate classic results view opens only through an explicit
  * "All search results" action. No invented images, links or search results.
  */
-export default function SearchGuestHudHudHome({night=false,localCommands,submittedScene,question,requestId,voiceOn,onSpeakerToggle,onOpenResults,onVoiceQuestion,onPublicSearch,registerMicStop,registerMicToggle,registerMicPowerToggle,registerMicDecline,onMicStateChange,onMicPowerStateChange,composer}:Props){
+export default function SearchGuestHudHudHome({night=false,localCommands,submittedScene,question,requestId,voiceOn,onSpeakerToggle,onOpenResults,onVoiceQuestion,onPublicSearch,registerMicStop,registerMicToggle,registerMicPowerToggle,registerMicDecline,onMicStateChange,onMicPowerStateChange,composer,onRequestBegin}:Props){
  const router=useRouter();
  const [conversation]=useState(createHomeConversation);
  const fallbackPort:FusionPort=useRef(null);
@@ -535,6 +538,10 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   if(resolvedPhoto)setSettledPhoto({requestId,voiceId:activeVoice?.id??null,message:q,request:resolvedPhoto});
   if(!isPersonalChat)onPublicSearch?.(turn.photoReference?resolvedPhoto||"":shortQuery);
   const controller=new AbortController();activeAsk.current=controller;
+  // Only the actual submitted foreground request, not a draft, speculative
+  // image lookup or personal chat. Bind every outcome to this original lease.
+  const activity=onRequestBegin?.(!isPersonalChat)??null;
+  if(activity)controller.signal.addEventListener("abort",()=>activity.finish("cancelled"),{once:true});
   let active=true;
   // Retire the old visual owner before paint, even when the next request fails.
   stop();lastLine.current=null;setLine(null);setStoryboard(null);
@@ -559,14 +566,14 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
      if(quotaMessage&&!response.ok)data.error=quotaMessage;
     }
     if(isHudHudFreeLimitError(data,response.status)){
-     if(active&&!controller.signal.aborted){publishHudHudUsage(data,false);setFreeLimitReached(true);setError("");setThinking(false)}
+     if(active&&!controller.signal.aborted){activity?.finish("failed");publishHudHudUsage(data,false);setFreeLimitReached(true);setError("");setThinking(false)}
      return;
     }
     if(!response.ok&&!isPersonalChat&&data.code==="HUDHUD_REPLY_UNAVAILABLE"&&imageQueryFromHudHud(replyQuestion)){
      if(!active||controller.signal.aborted)return;
      const local=homeReply(replyQuestion,{role:"assistant",content:"",images:[]});
      if(local.homeVisual==="photo"){
-      conversation.complete(turn,local.content);lastLine.current=local;setLine(local);setThinking(false);void play(local);return;
+      conversation.complete(turn,local.content);activity?.finish("completed");lastLine.current=local;setLine(local);setThinking(false);void play(local);return;
      }
     }
     if(!response.ok)throw Error(typeof data.error==="string"?data.error:"HudHud couldn't answer. Try again.");
@@ -581,7 +588,8 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
     };
     const clarification=turn.photoResolution?.kind==="clarify"?turn.photoResolution.question:null;
     const next:HudHudLine=data.maintenance===true?{...received,homeVisual:"answer",verses:Array.isArray(data.verses)?data.verses as HudHudLine["verses"]:undefined}:isPersonalChat?received:homeReply(replyQuestion,clarification?{...received,content:clarification}:received);
-    if(!conversation.complete(turn,next.content,Date.now(),data.maintenance===true?undefined:next))return;
+    if(!conversation.complete(turn,next.content,Date.now(),data.maintenance===true?undefined:next)){activity?.finish("cancelled");return}
+    activity?.finish(data.maintenance===true?"failed":"completed");
     if(data.maintenance!==true)publishHudHudUsage(data,!isPersonalChat);
     if(activeVoice&&!isPersonalChat&&(!activeVoice.topic||turn.photoReference))onVoiceQuestion?.(turn.photoReference&&!resolvedPhoto?"":hudHudTitle(shortQuery));
     lastLine.current=next;
@@ -592,7 +600,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
     void play(next);
    }catch(e){
     if(!active||controller.signal.aborted)return;
-    setError(e instanceof Error?e.message:"HudHud is unavailable.");setThinking(false);
+    activity?.finish("failed");setError(e instanceof Error?e.message:"HudHud is unavailable.");setThinking(false);
    }
   })();
   return()=>{active=false;controller.abort();conversation.cancel();stop()};
