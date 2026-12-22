@@ -122,3 +122,43 @@ action rather than retagging delayed events. The disposable fixtures exercise
 meaningful replay after trim, trim-triggered compaction, concurrent producer
 trim fences and clear. No migration, production activation, mounted producer
 or device proof is included; exact new-head PostgreSQL CI is required.
+
+### Minimum current-session request producer boundary
+The shipped #2127 drawer already renders requestActivity/requestSessionId, but
+neither production header passes these props; no activity rows can appear.
+This slice adds the actual per-request lease controller and a React scope adapter
+without another drawer, database, browser-storage key, telemetry or network call.
+It is NOT mounted yet. The shared Home owner must mount this narrow interface:
+
+- Guest: `const activity=useHomeRequestActivity(null)` in SearchGuestLanding;
+  pass `activity.requestActivity` and `activity.requestSessionId` to the
+  existing HomeDrawerHeaderEntry, and `activity.begin` as a stable callback to
+  SearchGuestHudHudHome. Do not capture drafts, interim voice, local commands,
+  excluded/private-mode work or speculative prefetch.
+- Start one lease exactly at the existing real foreground /api/discover/ask
+  request boundary, next to the existing AbortController/setThinking(true),
+  after local commands, greetings and empty-input early returns. Pass true only
+  for an eligible non-private request. Never pass q, raw speech, text, answer,
+  image URL, manifest or a persistent identifier to the producer.
+- The original async closure finishes its own lease exactly once: completed only
+  after an accepted actual answer (including the actual accepted local photo
+  fallback); failed for a quota rejection, missing/failed reply or other real
+  failure; cancelled in abort/reset/effect cleanup. A stale completion must not
+  touch a replacement. No lease means do not track, not do not run the request.
+  Keep all current thinking, playback, narration, provider and audio behavior.
+- Member: mount only under the verified current nonanonymous owner, use undefined
+  while identity is unresolved; use the existing authorized opt-in result, not
+  a guess, and never copy consent or rows across account generations. Without
+  verified consent, the generic active status only is visible and no terminal
+  history remains. With consent, bounded current-session generic statuses are
+  retained (not durable cross-session history). No recording or private text.
+- Drawer close is not a request cancellation; account/consent changes, unmount
+  and pagehide revoke the old leases. BFCache restore creates a fresh empty
+  scope, never retags an old async callback. The UI may display at most 12
+  current-session rows. Full 50-item durable references remain a separate,
+  reviewed server projection, not this in-memory adapter.
+- Test actual mounted guest and authenticated member paths, fast replacement,
+  failed/quota/abort/clear, private exclusion, opt-out and account changes,
+  iPhone Safari/desktop, then exact integrated CI and Vercel before release.
+  Presentation restoration remains separate until an authorized real manifest
+  resolver exists. No fabricated cards, no regeneration or autoplay.

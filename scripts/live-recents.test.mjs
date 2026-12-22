@@ -90,3 +90,72 @@ test("ordinary trim atomically fences evicted IDs and shares bounded generation 
  assert.match(compact,/revoke all on function public\.live_recents_compact_removed\(uuid\) from public,anon,authenticated,service_role/);
  assert.match(trim,/with evicted as \([\s\S]*?delete from public\.live_recents_references[\s\S]*?not o\.pinned and o\.status in \('ready','failed','cancelled'\)[\s\S]*?offset 50[\s\S]*?returning r\.owner_id,r\.activity_id[\s\S]*?insert into public\.live_recents_removed\(owner_id,activity_id\)[\s\S]*?select owner_id,activity_id from evicted[\s\S]*?select public\.live_recents_compact_removed\(p_owner\)/);
 });
+
+import {createHomeRequestController} from "../app/search/home-request-controller.mjs";
+import {visibleHomeRequestActivity} from "../app/search/home-request-activity.mjs";
+const activityUuid=n=>`00000000-0000-4000-8000-${String(n).padStart(12,"0")}`;
+const activityFixture=(ownerId=null,historyConsent=false)=>{
+ let tick=100,id=10;const changes=[];
+ const sessionId=activityUuid(1);
+ const controller=createHomeRequestController({sessionId,ownerId,historyConsent},{newId:()=>activityUuid(++id),now:()=>tick,onChange:s=>changes.push(s)});
+ const rows=()=>visibleHomeRequestActivity(controller.getSnapshot(),ownerId,sessionId);
+ return {controller,rows,changes,clock:n=>{tick=n},sessionId};
+};
+test("actual request lease projects running and one terminal row without text",()=>{
+ const {controller,rows,changes,clock}=activityFixture();
+ assert.equal(controller.begin(false),null);
+ assert.equal(rows().length,0);
+ const request=controller.begin(true);
+ assert.equal(rows()[0].id,request.id);assert.equal(rows()[0].status,"running");
+ assert.deepEqual(Object.keys(rows()[0]).sort(),["id","sequence","startedAt","status","updatedAt"].sort());
+ clock(120);assert.equal(request.finish("completed"),true);assert.equal(request.finish("failed"),false);
+ assert.equal(rows().length,1);assert.equal(rows()[0].status,"completed");assert.equal(rows()[0].updatedAt,120);
+ assert.equal(changes.length,2);
+});
+test("a replaced request is cancelled; late callbacks cannot finish a newer request",()=>{
+ const {controller,rows,clock}=activityFixture();
+ const old=controller.begin(true);clock(110);const next=controller.begin(true);
+ assert.deepEqual(rows().map(r=>r.status),["running","cancelled"]);
+ assert.equal(old.finish("completed"),false);assert.equal(old.finish("failed"),false);
+ assert.equal(rows()[0].id,next.id);assert.equal(next.finish("failed"),true);
+ assert.deepEqual(rows().map(r=>r.status),["failed","cancelled"]);
+});
+test("member history is retained only when consent is verified and scoped to its owner/session",()=>{
+ const owner=activityUuid(2),other=activityUuid(3);
+ const disabled=activityFixture(owner,false);
+ const lease=disabled.controller.begin(true);
+ assert.equal(disabled.rows()[0].status,"running");
+ assert.deepEqual(visibleHomeRequestActivity(disabled.controller.getSnapshot(),other,disabled.sessionId),[]);
+ assert.deepEqual(visibleHomeRequestActivity(disabled.controller.getSnapshot(),owner,activityUuid(9)),[]);
+ assert.equal(lease.finish("completed"),true);assert.deepEqual(disabled.rows(),[]);
+ const enabled=activityFixture(owner,true);
+ enabled.controller.begin(true).finish("completed");assert.equal(enabled.rows()[0].status,"completed");
+});
+test("closing a scope clears its snapshot and revokes every old callback",()=>{
+ const first=activityFixture(activityUuid(2),true);const lease=first.controller.begin(true);
+ first.controller.close();first.controller.close();
+ assert.equal(first.controller.getSnapshot(),null);assert.deepEqual(first.rows(),[]);
+ assert.equal(lease.finish("completed"),false);assert.equal(first.controller.begin(true),null);
+ assert.equal(first.changes.length,2);assert.equal(first.changes.at(-1),null);
+ const second=activityFixture(activityUuid(3),true);const next=second.controller.begin(true);
+ assert.equal(lease.finish("failed"),false);assert.equal(second.rows()[0].id,next.id);assert.equal(second.rows()[0].status,"running");
+});
+test("bounded session history and non-monotonic device clock cannot corrupt terminal timestamps",()=>{
+ const {controller,rows,clock}=activityFixture();
+ for(let i=0;i<16;i++){clock(100+i);const l=controller.begin(true);clock(50);assert.equal(l.finish("completed"),true)}
+ assert.equal(rows().length,12);assert.equal(rows()[0].sequence,16);assert.equal(rows()[0].startedAt,115);assert.equal(rows()[0].updatedAt,115);
+});
+test("invalid ID, invalid clock, unknown status and duplicate start fail closed",()=>{
+ const scope={sessionId:activityUuid(1),ownerId:null};
+ assert.equal(createHomeRequestController({...scope,sessionId:"invalid"}),null);
+ const bad=createHomeRequestController(scope,{newId:()=>{throw Error("unavailable")},now:()=>100});
+ assert.equal(bad.begin(true),null);
+ const time=createHomeRequestController(scope,{newId:()=>activityUuid(2),now:()=>NaN});
+ assert.equal(time.begin(true),null);
+ const duplicate=createHomeRequestController(scope,{newId:()=>activityUuid(2),now:()=>100});
+ const lease=duplicate.begin(true);assert.equal(duplicate.begin(true),null);assert.equal(lease.finish("running"),false);assert.equal(lease.finish("cancelled"),true);
+});
+test("a failing display observer cannot fail the underlying request lease",()=>{
+ const c=createHomeRequestController({sessionId:activityUuid(1),ownerId:null},{newId:()=>activityUuid(2),now:()=>100,onChange:()=>{throw Error("observer")}});
+ const lease=c.begin(true);assert.equal(lease.finish("completed"),true);assert.equal(c.getSnapshot().rows[0].status,"completed");
+});
