@@ -106,3 +106,19 @@ button.rowArt:active .thumbnail{transform:scale(.97);}
 @media(min-width:700px){.editorialRow{grid-template-columns:116px minmax(0,1fr);gap:20px;}.post[data-expanded=true] .editorialRow{grid-template-columns:152px minmax(0,1fr);}.post[data-detail=true] .editorialRow{grid-template-columns:190px minmax(0,1fr);}}
 @media(max-width:350px){.editorialRow{gap:10px;grid-template-columns:82px minmax(0,1fr);}.post[data-expanded=true] .editorialRow{grid-template-columns:99px minmax(0,1fr);}.rowCopy{gap:4px;}}
 @media(prefers-reduced-motion:reduce){.editorialRow,.rowArt .thumbnail{transition:none;}button.rowArt:active .thumbnail{transform:none;}}
+
+/* A compact private composer preview, not a full-size published card. */
+.compose .imageCard{min-height:0;height:clamp(126px,34vw,184px);max-height:184px;aspect-ratio:auto;margin:5px 0 7px;border-radius:12px;}
+.compose .imageCard>img{width:100%;height:100%;max-height:none;object-fit:contain;}
+.compose .imageCaption{padding:5px 8px;margin:5px;width:calc(100% - 10px);max-height:34%;border-radius:8px;}
+.compose .imageCaption strong{font-size:14px;-webkit-line-clamp:1;}
+.compose .imageCaption>span{display:none;}
+.compose .imagePreview{padding:8px;}
+.compose .changePhoto{padding:8px 12px;}
+.editPost{align-self:flex-start;border:1px solid var(--line);background:transparent;color:var(--accent)!important;font-size:12px!important;border-radius:999px;padding:5px 10px;margin:5px 0 0;}
+.postEditForm{display:grid;gap:10px;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:14px;min-width:0;}
+.postEditForm h3{margin:0;font-size:17px;}
+.postEditForm label{display:grid;gap:5px;font-size:13px;font-weight:700;}
+.postEditForm input,.postEditForm textarea{box-sizing:border-box;width:100%;min-width:0;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--paper);color:var(--ink);font-size:16px;resize:vertical;}
+.editAttachment{display:flex;align-items:center;gap:10px;color:var(--muted);}
+.editAttachment .thumbnail{display:block;width:72px;height:48px;flex:none;border-radius:8px;overflow:hidden;}
