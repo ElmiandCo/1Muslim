@@ -12,3 +12,5 @@ export function dateBuckets(start:string,end:string,granularity:Granularity):Dat
 export function summarize(rows:Map<string,DailyRow>,start:string,end:string,key:string,aggregation:Aggregation):number|null;
 export function compareBuckets(rows:Map<string,DailyRow>,start:string,end:string,granularity:Granularity,key:string,aggregation:Aggregation,compare:boolean):ComparePoint[];
 export function buildQuranTimeline(readings:readonly {verse_key:string;read_on:string}[],today:string,verseCounts:readonly number[],total:number):DailyRow[];
+
+export function compareJourneyBuckets(rows:Map<string,DailyRow>,reference:Map<string,DailyRow>,start:string,end:string,granularity:Granularity,key:string,aggregation:Aggregation,currentStart:string,previousStart:string):ComparePoint[];

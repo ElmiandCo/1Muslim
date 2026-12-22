@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useId,useMemo,useRef,useState,type PointerEvent} from "react";
-import {compareBuckets,dayNumber,presetRange,validRange,shiftDate,summarize,type DailyRow,type DateRange,type Granularity,type Aggregation,type Preset} from "../lib/interactive-chart-data.mjs";
+import {compareBuckets,compareJourneyBuckets,dayNumber,presetRange,validRange,type DailyRow,type DateRange,type Granularity,type Aggregation,type Preset} from "../lib/interactive-chart-data.mjs";
 import styles from "./AnalyticsTimeline.module.css";
 
 export type TimelineMetric={key:string;label:string;aggregation:Aggregation;format:"percent"|"integer"|"decimal";kind:"line"|"bar";ceiling?:number};
@@ -35,10 +35,8 @@ export default function AnalyticsTimeline({rows,metrics,initialMetric,initialPre
  const range=baseRange&&journeyCompare&&previousJourney?{start:baseRange.start<previousJourney.currentStart?previousJourney.currentStart:baseRange.start,end:baseRange.end}:baseRange;
  const points=useMemo(()=>{
   if(!range||!metric||!validRange(range.start,range.end))return [];
-  const current=compareBuckets(data,range.start,range.end,granularity,metric.key,metric.aggregation,compareMode==="period");
-  if(!journeyCompare||!previousJourney)return current;
-  const offset=dayNumber(previousJourney.previousStart)-dayNumber(previousJourney.currentStart);
-  return current.map(p=>{const previousStart=shiftDate(p.start,offset),previousEnd=shiftDate(p.end,offset);return {...p,previousStart,previousEnd,previous:summarize(reference,previousStart,previousEnd,metric.key,metric.aggregation)};});
+  if(journeyCompare&&previousJourney)return compareJourneyBuckets(data,reference,range.start,range.end,granularity,metric.key,metric.aggregation,previousJourney.currentStart,previousJourney.previousStart);
+  return compareBuckets(data,range.start,range.end,granularity,metric.key,metric.aggregation,compareMode==="period");
  },[data,range?.start,range?.end,granularity,metric?.key,metric?.aggregation,compareMode,journeyCompare,previousJourney,reference]);
  const index=points.findIndex(p=>p.start===selection);
  const selectedIndex=index>=0?index:Math.max(0,points.length-1);

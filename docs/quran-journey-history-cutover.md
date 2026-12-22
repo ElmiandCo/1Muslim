@@ -20,3 +20,6 @@ The isolated workflow uses local disposable PostgreSQL, synthetic accounts, no l
 
 ## Staged activation addition
 The private rollout singleton is false by default. Existing enrolled accounts continue if enrollment is closed. The first restart is one locked transaction using a null expected run and persistent request ID. New account-scoped legacy packets captured before cutover can reconcile into the original run; packets captured after cutover or erased history are rejected, never relabeled. Unowned legacy device caches remain quarantined.
+
+## Coordinated candidate #2259
+The chart/reader integration is now mounted in the actual Qur’an library, Profile/Settings, HudHud and existing analytics-insight endpoint in PR #2259. The per-account queue replaces unsafe unowned cache merging; old unowned device caches remain untouched, not automatically imported. The shared chart compares by elapsed days of the most recent prior run. All runs remain stored. Enrollment still defaults closed; test-account, authenticated device verification and reviewed migration are required before activation. Do not claim that guest/unowned local history has been recovered or that this is live.

@@ -38,4 +38,4 @@ jobs:
           PGPASSWORD: local-contract-only
         run: bash supabase/schema-review/quran-journeys.concurrent.sh
       - name: Test elapsed-day analytics
-        run: node --test scripts/quran-journey-comparison.test.mjs scripts/quran-journey-queue.test.mjs
+        run: node --test scripts/quran-journey-comparison.test.mjs scripts/quran-journey-queue.test.mjs scripts/interactive-chart-data.test.mjs scripts/quran-journey-integration.test.mjs

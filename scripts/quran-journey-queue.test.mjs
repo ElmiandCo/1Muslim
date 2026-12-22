@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {enqueueReading,pendingReadings,acknowledgeReading,pendingRestart,acknowledgeRestart,clearErasedOwnerQueue} from "../app/lib/quran-journey-queue.mjs";
+import {enqueueReading,pendingReadings,acknowledgeReading,pendingRestart,acknowledgeRestart,clearErasedOwnerQueue,listPendingRestarts} from "../app/lib/quran-journey-queue.mjs";
 class Store{map=new Map();get length(){return this.map.size}key(i){return [...this.map.keys()][i]??null}getItem(k){return this.map.get(k)??null}setItem(k,v){this.map.set(k,v)}removeItem(k){this.map.delete(k)}}
 const A="11111111-1111-4111-8111-111111111111",B="22222222-2222-4222-8222-222222222222",J="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",K="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",P="cccccccc-cccc-4ccc-8ccc-cccccccccccc",Q="dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const packet=(ownerId=A,journeyId=J,packetId=P)=>({ownerId,journeyId,packetId,capturedAt:"2026-12-22T12:00:00Z",verses:["1:2","1:1","1:1"]});
@@ -10,3 +10,4 @@ test("an immutable packet ID cannot be reused with another timestamp",()=>{const
 test("restart request survives reload and reuses original expected ID",()=>{const s=new Store,r=pendingRestart(s,A,J,P);assert.deepEqual(pendingRestart(s,A,J,Q),r);assert.throws(()=>acknowledgeRestart(s,A,r,{request_id:Q}));assert.deepEqual(pendingRestart(s,A,J,Q),r);acknowledgeRestart(s,A,r,{request_id:P});assert.equal(pendingRestart(s,A,J,Q).requestId,Q)});
 test("separate explicit erasure removes only this account's queue",()=>{const s=new Store;enqueueReading(s,packet());enqueueReading(s,packet(B));pendingRestart(s,A,J,P);clearErasedOwnerQueue(s,A);assert.equal(pendingReadings(s,A).length,0);assert.equal(pendingReadings(s,B).length,1);assert.equal(pendingRestart(s,A,J,Q).requestId,Q)});
 test("blocked or failing storage fails closed",()=>{const s=new Store;s.setItem=()=>{};assert.throws(()=>enqueueReading(s,packet()))});
+test("pending restart remains discoverable after current run changes and stays owner scoped",()=>{const s=new Store,first=pendingRestart(s,A,J,P);pendingRestart(s,B,K,Q);assert.deepEqual(listPendingRestarts(s,A),[first]);assert.equal(listPendingRestarts(s,B).length,1);acknowledgeRestart(s,A,first,{request_id:P});assert.deepEqual(listPendingRestarts(s,A),[]);assert.equal(listPendingRestarts(s,B).length,1)});

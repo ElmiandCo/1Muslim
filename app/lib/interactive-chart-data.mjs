@@ -79,4 +79,13 @@ function buildQuranTimeline(readings,today,verseCounts,total){
  }
  return output;
 }
-export {dayNumber,shiftDate,validRange,presetRange,dateBuckets,summarize,compareBuckets,buildQuranTimeline};
+function compareJourneyBuckets(rows,reference,start,end,granularity,key,aggregation,currentStart,previousStart){
+ const offset=dayNumber(previousStart)-dayNumber(currentStart);
+ if(!Number.isFinite(offset)||!validRange(start,end))return [];
+ const first=start<currentStart?currentStart:start;
+ return compareBuckets(rows,first,end,granularity,key,aggregation,false).map(p=>{
+  const previousStart=shiftDate(p.start,offset),previousEnd=shiftDate(p.end,offset);
+  return {...p,previousStart,previousEnd,previous:summarize(reference,previousStart,previousEnd,key,aggregation)};
+ });
+}
+export {dayNumber,shiftDate,validRange,presetRange,dateBuckets,summarize,compareBuckets,compareJourneyBuckets,buildQuranTimeline};
