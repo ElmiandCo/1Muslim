@@ -35,7 +35,8 @@ export async function GET(request:NextRequest){
    if(!rows.length)break;
    const ids=rows.map(row=>row.user_id).filter(Boolean);
    if(ids.length){
-    const {data:profiles,error:profileError}=await db.from("profiles")
+    // Privileged access is only for opt-in rows; the session client enforces profile visibility.
+    const {data:profiles,error:profileError}=await auth.from("profiles")
      .select("id,display_name,username,hide_1muslim_id,country,avatar_url,avatar_gender,avatar_config").in("id",ids);
     if(profileError)throw profileError;
     const byId=new Map(((profiles||[]) as Profile[]).map(p=>[p.id,p]));
