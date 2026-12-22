@@ -1,0 +1,7 @@
+/* #2193: escape the clipped conversation shell/scrolling feed. */
+.omConversationMenuTrigger{display:grid!important;place-items:center;flex:0 0 44px!important;width:44px!important;height:44px!important;margin-left:auto!important;padding:0!important;background:transparent!important;box-shadow:none!important;color:inherit!important;border:0!important;border-radius:14px!important;font:700 20px/1 system-ui,sans-serif!important;letter-spacing:2px;cursor:pointer}
+.omConversationMenuPortal{position:fixed;z-index:2147483000;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;padding:6px;background:#fff;color:#172033;border:1px solid #e3e7ec;border-radius:15px;box-shadow:0 12px 38px #0f172a26;font:14px/1.3 system-ui,-apple-system,sans-serif}
+.omConversationMenuPortal.isDark{background:#20262d;color:#f4f6f8;border-color:#3c454f}
+.omConversationMenuPortal button{display:block;width:100%;min-height:44px;padding:10px 12px;text-align:left;border:0;border-radius:9px;background:transparent;color:inherit;box-shadow:none;font:inherit;cursor:pointer}
+.omConversationMenuPortal button:hover,.omConversationMenuPortal button:focus-visible{background:#edf2f6;outline:2px solid #568bd6;outline-offset:-2px}
+.omConversationMenuPortal.isDark button:hover,.omConversationMenuPortal.isDark button:focus-visible{background:#353e49}

@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import {groupMessageNotificationHref} from "../lib/messenger-notification-link";
 import {useEffect,useRef,useState} from "react";
 import {createClient} from "../../utils/supabase/client";
 
 type Notice={id:string;type:string;title:string;body:string;entity_type:string|null;entity_id:string|null;actor_id?:string|null;created_at:string};
 const uuid=(value:string|null)=>!!value&&/^[0-9a-f-]{36}$/i.test(value);
 function destination(n:Notice){
+  const groupHref=groupMessageNotificationHref(n.entity_type,n.entity_id);if(groupHref)return groupHref;
   if(["ummah_post","post","ummah_comment","post_comment"].includes(n.entity_type||"")&&uuid(n.entity_id))return "/posts/story/"+encodeURIComponent(n.entity_id!);
   if(n.entity_type==="live_stream"&&n.entity_id)return "/streaming/live/"+encodeURIComponent(n.entity_id);
   if(n.entity_type==="live_schedule")return "/streaming/scheduled";

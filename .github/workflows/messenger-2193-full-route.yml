@@ -1,0 +1,86 @@
+name: Messenger feature-enabled full-route QA
+# Isolated QA and Messenger release branches only; no deployment, hosted project link or secrets.
+on:
+  push:
+    branches: ['qa/2193-feature-enabled-app', 'fix/2193-messenger-menu-filters']
+permissions:
+  contents: read
+concurrency:
+  group: messenger-2193-feature-enabled-app-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  full-route:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # Pin the existing action and CLI release to avoid unauthenticated latest-release discovery.
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1
+        with:
+          version: '3.7.0'
+          github-token: ${{ github.token }}
+      - name: Install app and disposable browser dependencies
+        run: |
+          npm install --no-audit --no-fund
+          mkdir -p "$RUNNER_TEMP/messenger-route-browser"
+          npm install --prefix "$RUNNER_TEMP/messenger-route-browser" --no-audit --no-fund playwright@1.51.1
+          "$RUNNER_TEMP/messenger-route-browser/node_modules/.bin/playwright" install --with-deps chromium webkit
+      - name: Start disposable local Supabase
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/messenger-route-db"
+          cd "$RUNNER_TEMP/messenger-route-db"
+          supabase init
+          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor
+          supabase status -o json > "$RUNNER_TEMP/messenger-route-status.json"
+      - name: Apply modeled route schema and exact four candidate migrations
+        run: |
+          set -euo pipefail
+          DB_URL="$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).DB_URL' "$RUNNER_TEMP/messenger-route-status.json")"
+          case "$DB_URL" in
+            postgresql://*@127.0.0.1:*|postgresql://*@localhost:*) ;;
+            *) echo 'Refusing nonlocal database URL'; exit 1 ;;
+          esac
+          run_sql() { psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$1"; }
+          run_sql scripts/messenger-2193-supabase-http/fixture.sql
+          run_sql scripts/messenger-2193-full-route/fixture.sql
+          run_sql supabase/migrations/20261217233000_messenger_inbox_state.sql
+          run_sql supabase/migrations/20261217234500_messenger_history_cutoff.sql
+          run_sql supabase/migrations/20261218032500_messenger_group_activity.sql
+          run_sql supabase/migrations/20261218043300_messenger_mute_notifications.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c "notify pgrst, 'reload schema';"
+          sleep 3
+      - name: Start real Next app with local-only feature-enabled configuration and exercise authenticated routes
+        run: |
+          set -euo pipefail
+          export NEXT_PUBLIC_SUPABASE_URL="$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).API_URL' "$RUNNER_TEMP/messenger-route-status.json")"
+          case "$NEXT_PUBLIC_SUPABASE_URL" in http://127.0.0.1:*|http://localhost:*) ;; *) exit 1 ;; esac
+          export NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).ANON_KEY' "$RUNNER_TEMP/messenger-route-status.json")"
+          export NEXT_PUBLIC_MESSENGER_INBOX_STATE_ENABLED=true
+          export NEXT_PUBLIC_HUDHUD_GUEST_MAINTENANCE=off
+          export NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3017
+          export NEXT_TELEMETRY_DISABLED=1
+          npm run dev -- --hostname 127.0.0.1 --port 3017 > "$RUNNER_TEMP/messenger-route-next.log" 2>&1 &
+          APP_PID=$!
+          trap 'kill "$APP_PID" 2>/dev/null || true' EXIT
+          ready=0
+          for i in $(seq 1 60); do
+            if curl --max-time 10 -fsS http://127.0.0.1:3017/messages >/dev/null; then ready=1; break; fi
+            sleep 3
+          done
+          test "$ready" = 1
+          node scripts/messenger-2193-full-route/check.mjs "$RUNNER_TEMP/messenger-route-status.json" "$RUNNER_TEMP/messenger-route-browser" http://127.0.0.1:3017
+      - name: App log on failure
+        if: failure()
+        run: |
+          if [ -f "$RUNNER_TEMP/messenger-route-next.log" ]; then tail -n 100 "$RUNNER_TEMP/messenger-route-next.log"; fi
+      - name: Stop local stack
+        if: always()
+        run: |
+          if [ -d "$RUNNER_TEMP/messenger-route-db" ]; then
+            cd "$RUNNER_TEMP/messenger-route-db"
+            supabase stop --no-backup
+          fi

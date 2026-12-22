@@ -1,13 +1,14 @@
 "use client";
 import {useEffect,useState} from "react";
 import Link from "next/link";
+import {groupMessageNotificationHref} from "../lib/messenger-notification-link";
 import {createClient} from "../../utils/supabase/client";
 
 type Notice={id:string;type:string;title:string;body:string;entity_type:string|null;entity_id:string|null;read_at:string|null;created_at:string};
 type Person={display_name:string|null;username:string|null;hide_1muslim_id?:boolean|null};
 const uuid=/^[0-9a-f-]{36}$/i;
 function followerId(n:Notice){return n.entity_id&&["follow","follower","user_follow","profile","user","member"].includes(n.entity_type||"")&&uuid.test(n.entity_id)?n.entity_id:null;}
-function target(n:Notice){const id=n.entity_id;if(followerId(n))return "/profile/"+encodeURIComponent(id!);if(["ummah_post","post","ummah_comment","post_comment"].includes(n.entity_type||"")&&id)return "/posts/story/"+encodeURIComponent(id);if(n.entity_type==="live_stream"&&id)return "/streaming/live/"+encodeURIComponent(id);if(n.entity_type==="live_schedule")return "/streaming/scheduled";if(["dm_message","message"].includes(n.entity_type||"")&&id&&uuid.test(id))return "/messages?message="+encodeURIComponent(id);if(["dm_conversation","conversation"].includes(n.entity_type||"")&&id&&uuid.test(id))return "/messages?conversation="+encodeURIComponent(id);if(n.entity_type==="featured_video_comment"&&id&&uuid.test(id))return "/?comment="+encodeURIComponent(id)+"#featured-video-comments";return "/notifications";}
+function target(n:Notice){const groupHref=groupMessageNotificationHref(n.entity_type,n.entity_id);if(groupHref)return groupHref;const id=n.entity_id;if(followerId(n))return "/profile/"+encodeURIComponent(id!);if(["ummah_post","post","ummah_comment","post_comment"].includes(n.entity_type||"")&&id)return "/posts/story/"+encodeURIComponent(id);if(n.entity_type==="live_stream"&&id)return "/streaming/live/"+encodeURIComponent(id);if(n.entity_type==="live_schedule")return "/streaming/scheduled";if(["dm_message","message"].includes(n.entity_type||"")&&id&&uuid.test(id))return "/messages?message="+encodeURIComponent(id);if(["dm_conversation","conversation"].includes(n.entity_type||"")&&id&&uuid.test(id))return "/messages?conversation="+encodeURIComponent(id);if(n.entity_type==="featured_video_comment"&&id&&uuid.test(id))return "/?comment="+encodeURIComponent(id)+"#featured-video-comments";return "/notifications";}
 function kind(n:Notice){const t=(n.type+" "+(n.entity_type||"")).toLowerCase();if(t.includes("follow"))return "follow";if(t.includes("comment")||t.includes("repl")||t.includes("like")||t.includes("react")||t.includes("save"))return "social";if(t.includes("message")||t.includes("dm_"))return "message";if(t.includes("live")||t.includes("stream"))return "live";if(t.includes("xp")||t.includes("milestone")||t.includes("badge"))return "reward";return "other";}
 const symbols:Record<string,string>={follow:"♙",social:"♡",message:"✉",live:"◉",reward:"✧",other:"✦"};
 export default function ProfileNotificationsGallery(){
