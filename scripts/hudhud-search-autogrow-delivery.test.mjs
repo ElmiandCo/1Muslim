@@ -35,7 +35,15 @@ test("real member Search textarea wraps with focus and form submission preserved
  const card=get("app/search/HudHudCardComposer.tsx");
  assert.match(home,/value=\{composerOpen\?"":manualDraft\}/);
  assert.match(home,/onFocus=\{\(\)=>\{setProfileSlideOpen\(false\);setFocused\(true\);clearHomeProfileMarker\(\);setComposerOpen\(true\)\}\} readOnly/);
- assert.match(home,/inlineComposer=\{\{active:composerOpen,draft:manualDraft,speechText:liveTranscript,listening,/);
+ assert.match(home,/inlineComposer=\{\{active:composerOpen,draft:manualDraft,speechText:liveTranscript,listening:listening\|\|bargeInActive,/);
+ 
+ // Both real writing surfaces must reflect the existing normal OR barge recognizer.
+ // Dictate enables listening idempotently; the dedicated off control still stops it.
+ assert.match(home,/onClose:\(\)=>setComposerOpen\(false\),onMicrophone:ensureMicListening\}\}/);
+ assert.match(home,/<HudHudCardComposer active=\{composerOpen\} draft=\{manualDraft\} speechText=\{liveTranscript\} listening=\{listening\|\|bargeInActive\}/);
+ assert.match(home,/onClose=\{\(\)=>setComposerOpen\(false\)\} onMicrophone=\{ensureMicListening\}/);
+ assert.match(home,/const ensureMicListening=\(\)=>\{\s*if\(listening\)return;\s*if\(bargeSession\.current\)return;/);
+ assert.match(home,/onCommandCenterTap=\{ensureMicListening\} onMicOff=\{disarmMic\}/);
  assert.match(home,/onChange:next=>\{setManualDraft\(next\);setSearch\(next\)\}/);
  assert.match(home,/onSend:\(\)=>\{const message=manualDraft\.trim\(\);if\(message\)\{setComposerOpen\(false\);triggerSubmitPulse\(\);runQuestion\(message,"search"\)\}\}/);
  assert.match(card,/<form className="hhInlineComposer"[^>]*onSubmit=\{send\}/);
