@@ -22,7 +22,7 @@ export function mountPaneIntro(host:HTMLElement){
  return {dismiss,reveal(reduced:boolean){
   if(signal.aborted)return;
   dismiss();
-  if(!reduced&&!document.hidden&&!host.dataset.focusPane&&!host.dataset.userSplit&&host.dataset.micLive!=="true")
+  if(!reduced&&!document.hidden&&!host.dataset.focusPane&&!host.dataset.userSplit&&!host.dataset.desktopCustomized&&host.dataset.micLive!=="true")
    host.dispatchEvent(new Event("hudhud:intro-exchange"));
  }};
 }
