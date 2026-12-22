@@ -93,7 +93,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
    if(session.current===s)session.current=null;
    s.recorder.ondataavailable=null;s.recorder.onerror=null;s.recorder.onstop=null;
    s.chunks.length=0;
-   if(mounted.current){setState("unavailable");setMessage("Couldn't finish the recording. Tap Start to retry.")}
+   if(mounted.current){setRetryMic(true);setState("unavailable");setMessage("Couldn't finish the recording. Restart the microphone or type your declaration.")}
   };
   if(accept)reminders.current.push(setTimeout(failAccepted,3000));
   if(s.recorder.state!=="inactive"){try{s.recorder.stop()}catch{if(accept)failAccepted()}}
@@ -290,7 +290,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
    if(!mounted.current||!attempts.current.owns(token))return;
    stop(false);setRetryMic(true);setState("unavailable");
    const permission=e instanceof DOMException&&["NotAllowedError","PermissionDeniedError"].includes(e.name);
-   setMessage(permission?"Allow microphone access in your browser, then tap Start to try again. You can also use Help.":"The microphone isn’t ready. Tap Start to retry or open Help.");
+   setMessage(permission?"Allow microphone access in your browser, then restart the microphone or type your declaration.":"The microphone isn’t ready. Restart it or type your declaration.");
   }
  },[language,stop,stopGuidance]);
  const openTyping=()=>{
@@ -362,7 +362,8 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
     </div>:<>
     <HudHudShahadaGuide
       state={state} seconds={seconds} heardSpeech={heardSpeech}
-      transcript={state==="typing"?typedDeclaration:transcript} language={language}
+      transcript={state==="typing"||typedDeclaration?typedDeclaration:transcript} language={language}
+      typedSource={state==="typing"||Boolean(typedDeclaration)} typedMatch={Boolean(typedDeclaration)&&hasShahada(typedDeclaration)}
       message={state==="listening"&&!heardError&&!message?"":message}
     />
     {state==="typing"&&<div className="hudV2TypedDeclaration">

@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import {shahadaTranscriptWindow} from "../lib/shahada-live-transcript";
 
 type Props={
@@ -9,6 +9,8 @@ type Props={
  heardSpeech:boolean;
  transcript:string;
  language:"ar"|"en";
+ typedSource:boolean;
+ typedMatch:boolean;
 };
 function phrase(text:string,limit=240){
  return text.replace(/\s+/g," ").trim().slice(0,limit);
@@ -18,8 +20,10 @@ function phrase(text:string,limit=240){
  * This is deliberately NOT an input: nobody can accidentally search instead
  * of completing Shahada, and the recording/verification remains separate.
  */
-export default function HudHudShahadaGuide({message,state,seconds,heardSpeech,transcript,language}:Props){
+export default function HudHudShahadaGuide({message,state,seconds,heardSpeech,transcript,language,typedSource,typedMatch}:Props){
  const [typed,setTyped]=useState("");
+ const wordsRef=useRef<HTMLDivElement>(null);
+ useEffect(()=>{const el=wordsRef.current;if(el)el.scrollTop=el.scrollHeight;},[transcript]);
  const text=phrase(message||(
   state==="checking"?"As-salamu alaykum. I'm HudHud. Preparing your Shahada.":
   state==="permission"?"Allow microphone access so I can listen.":
@@ -31,9 +35,10 @@ export default function HudHudShahadaGuide({message,state,seconds,heardSpeech,tr
   state==="unavailable"?"I'm here to help. Try again, or open Help.":
   "As-salamu alaykum. I'm HudHud. Ready when you are."
  ));
+ const immediate=Boolean(message)||state==="typing"||state==="permission"||state==="recognized"||state==="saving"||state==="complete"||state==="unavailable";
  useEffect(()=>{
   const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if(reduced){setTyped(text);return;}
+  if(reduced||immediate){setTyped(text);return;}
   setTyped("");
   let count=0;
   const id=window.setInterval(()=>{
@@ -42,10 +47,11 @@ export default function HudHudShahadaGuide({message,state,seconds,heardSpeech,tr
    if(count>=text.length)window.clearInterval(id);
   },Math.max(15,Math.min(36,2400/Math.max(1,text.length))));
   return()=>window.clearInterval(id);
- },[text]);
+ },[text,immediate]);
+ const displayed=immediate?text:typed;
  const live=shahadaTranscriptWindow(transcript);
  const arabic=/[\u0600-\u06ff]/.test(transcript)||(language==="ar"&&!transcript);
- const confirmed=Boolean(transcript)&&(state==="recognized"||state==="saving"||state==="complete");
+ const confirmed=Boolean(transcript)&&(typedSource?typedMatch:state==="recognized"||state==="saving"||state==="complete");
  const words=text.split(/\s+/).filter(Boolean).length;
  const scale=words<=4?"isShort":words<=12?"isMedium":"isLong";
  return <div className="hudV2GuideCard" aria-label="HudHud Shahada guidance">
@@ -53,15 +59,15 @@ export default function HudHudShahadaGuide({message,state,seconds,heardSpeech,tr
    <span className="hudV2GuideMode" aria-label="This is guidance, not an interactive search">GUIDANCE</span>
   </div>
   <div className="hudV2LiveWords" data-confirmed={confirmed?"true":"false"} data-language={arabic?"ar":"en"}>
-   <div className="hudV2LiveLabel">{state==="typing"?"YOUR TYPED WORDS":"YOUR SPOKEN WORDS"}{confirmed&&<span>✓ Full declaration detected</span>}</div>
-   {transcript?<div className="hudV2LiveText" dir="auto" lang={arabic?"ar":"en"} aria-label={transcript}>
+   <div className="hudV2LiveLabel">{typedSource?"YOUR TYPED WORDS":"YOUR SPOKEN WORDS"}{confirmed&&<span>{typedSource?"✓ Both clauses detected":"✓ Full declaration detected"}</span>}</div>
+   {transcript?<div ref={wordsRef} className="hudV2LiveText" role="region" tabIndex={0} dir="auto" lang={arabic?"ar":"en"} aria-label={transcript}>
      {live.older&&<span className="hudV2OlderWords">{live.older} </span>}<span className="hudV2NewestWords">{live.newest}</span>
-   </div>:<p className="hudV2LiveEmpty">{state==="typing"?"Your typing will appear here.":"Your actual words will appear here as you speak."}</p>}
+   </div>:<p className="hudV2LiveEmpty">{typedSource?"Your typing will appear here.":"Your actual words will appear here as you speak."}</p>}
    {live.hidden&&<details className="hudV2FullWords"><summary>Read all captured words</summary><p dir="auto" lang={arabic?"ar":"en"}>{transcript}</p></details>}
   </div>
   <div className={"hudV2GuideTypewriter "+scale} role="status" aria-live="polite" aria-atomic="true">
    <span className="hudV2ScreenReaderOnly">{text}</span>
-   <span aria-hidden="true" dir="auto">{typed}<span className={"hudV2TypeCaret"+(typed.length>=text.length?" isDone":"")}/></span>
+   <span aria-hidden="true" dir="auto">{displayed}<span className={"hudV2TypeCaret"+(displayed.length>=text.length?" isDone":"")}/></span>
   </div>
   <div className="hudV2GuideFoot" aria-live="off">
    {state==="listening"?<span className="hudV2GuideRecording"><span className="hudV2LiveDot" aria-hidden="true"/>{heardSpeech?<span>Recording · {seconds}s</span>:<span>Waiting for words · {seconds}s</span>}</span>:

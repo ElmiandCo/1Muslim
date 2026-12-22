@@ -153,7 +153,10 @@ test("actual mounted stage restarts safely, uses private live words and offers t
  assert.match(source,/health==="empty"[\s\S]*?stop\(false\);setRetryMic\(true\);setState\("unavailable"\)/);
  assert.match(source,/hasShahada\(finalValue\)&&!done.current/);
  assert.match(source,/previousFinal=mergeShahadaSpeech\(previousFinal,currentFinal\)/);
- assert.match(source,/transcript=\{state==="typing"\?typedDeclaration:transcript\}/);
+ assert.match(source,/transcript=\{state==="typing"\|\|typedDeclaration\?typedDeclaration:transcript\}/);
+ assert.match(source,/typedMatch=\{Boolean\(typedDeclaration\)&&hasShahada\(typedDeclaration\)\}/);
+ assert.match(guide,/const displayed=immediate\?text:typed/);
+ assert.match(guide,/el.scrollTop=el.scrollHeight/);
  assert.match(source,/onClick=\{openTyping\}>Type declaration/);
  assert.match(source,/state==="typing"&&!hasShahada\(typedDeclaration\)/);
  assert.match(source,/active.current\|\|mutedRef.current/);
