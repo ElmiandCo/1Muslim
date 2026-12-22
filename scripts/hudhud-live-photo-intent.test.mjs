@@ -45,7 +45,10 @@ test("speculative sources reuse the verified photo pipeline without a fixed disp
  assert.match(photos,/return sourcePhotos\(publicSubject,signal,retryMissing\)/);
  assert.match(file("app/search/HudHudConversationStill.tsx"),/prefetchHudHudTopicPhotos\(subject,controller\.signal,false\)/);
  assert.match(stage,/const fastPhoto=useHudHudLiveVoicePhotos\(/);
- assert.match(stage,/const displayedPreview=\(!directionMode&&fastPhoto.photo\)/);
+ assert.match(stage,/const previewCandidate=\(!directionMode&&fastPhoto.photo\)/);
+ // Speculative images remain available before the answer, but a late old
+ // preview must never replace a manually selected or differently narrated image.
+ assert.match(stage,/const displayedPreview=hasReply&&\(manualPhoto\|\|activeCue&&\(!previewCandidate\|\|!hudHudPhotoMatchesSpokenCue\(previewCandidate.title\|\|"",activeCue\)\)\)\?null:previewCandidate/);
  assert.match(stage,/fastPhoto.onPhotoLoaded\(imageUrl\)/);
  assert.match(stage,/fastPhoto.holdUrl/);
  assert.match(fast,/!hudHudFamilyPhotoMetadataAllowed\(photo\)/);
@@ -66,4 +69,19 @@ test("only foreground/first-topic empty lookups retry, and provider errors do no
  assert.match(photos,/fetchVerified\(\)\.then\(async images=>\{/);
  assert.match(photos,/if\(images\.length\|\|!retryMissing\|\|controller\.signal\.aborted\)return images/);
  assert.match(photos,/if\(controller\.signal\.aborted\)return \[\];\s*return fetchVerified\(\)/);
+});
+
+test("preview promotion cannot replace the current spoken subject or explicit selection",()=>{
+ const stage=file("app/search/SearchHudHudCardStack.tsx");
+ const match=stage.match(/const displayedPreview=([^;]+);/);
+ assert.ok(match,"mounted preview selection expression");
+ const select=new Function("hasReply","manualPhoto","activeCue","previewCandidate","hudHudPhotoMatchesSpokenCue","return "+match[1]);
+ const first={title:"Transformers 2007"},second={title:"Dark of the Moon 2011"};
+ const matches=(title,cue)=>title===cue.query;
+ assert.equal(select(false,null,{query:second.title},first,matches),first);
+ assert.equal(select(true,null,{query:second.title},first,matches),null);
+ assert.equal(select(true,null,{query:second.title},second,matches),second);
+ assert.equal(select(true,null,null,first,matches),first);
+ assert.equal(select(true,second,{query:second.title},first,matches),null);
+ assert.equal(select(true,null,{query:second.title},null,matches),null);
 });
