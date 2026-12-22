@@ -1,12 +1,4 @@
-/* Responsive key deck belongs to the resized HudHud pane, not the viewport. */
-.hhPanes .hhLightKeyboard[data-compact=true][data-visible=true]{inset:auto 7px 7px; height:clamp(132px,45%,250px);overflow:visible;align-items:flex-end;container-type:size}
-.hhPanes .hhLightKeyboard[data-compact=true] .hhLightKeyboardDeck{width:100%;max-width:none;gap:4px;padding:25px 5px 5px;overflow:visible;border-radius:17px;background:#e3e6ec;box-shadow:inset 0 1px 0 #ffffffb8}
-.hhPanes .hhLightKeyboard[data-compact=true] .hhLightKeyRow{gap:4px}
-.hhPanes .hhLightKeyboard[data-compact=true] .hhLightKeyRow>button{position:relative;overflow:visible;min-width:0;height:clamp(25px,calc((100cqh - 46px) / 4),52px);font-size:clamp(13px,4cqw,21px);background:#fff!important;color:#172131!important;border:0!important;box-shadow:0 1px 2px #141c2922!important;border-radius:7px!important}
-.hhPanes .hhLightKeyboard[data-compact=true] .hhLightKeyRow>button.hhLightKeyAction{background:#cbd2dd!important;font-size:clamp(12px,3cqw,17px)}
-.hhPanes[data-night=true] .hhLightKeyboardDeck{background:#29303b}
-.hhPanes[data-night=true] .hhLightKeyboard[data-compact=true] .hhLightKeyRow>button{background:#3b4657!important;color:#f6f8ff!important}
-.hhPanes[data-night=true] .hhLightKeyboard[data-compact=true] .hhLightKeyRow>button.hhLightKeyAction{background:#4c596c!important}
+/* Key previews and draft tools; shared pane sizing lives in hudhud-light-keyboard.css. */
 .hhKeyPop{position:absolute;z-index:30;pointer-events:none;bottom:calc(100% + 3px);left:50%;min-width:32px;padding:9px 12px;translate:-50% 0;border-radius:12px;background:#fff;color:#182237;box-shadow:0 5px 19px #101d3533;font:600 clamp(18px,5cqw,28px)/1 system-ui;animation:hhKeyPopIn .18s cubic-bezier(.18,.82,.2,1) both}
 @keyframes hhKeyPopIn{from{opacity:.3;transform:translateY(8px) scale(.82)}to{opacity:1;transform:none}}
 .hhDraftTools{position:absolute;bottom:calc(100% + 4px);left:0;right:0;display:flex;gap:5px;flex-wrap:wrap;align-items:center;background:var(--hh-chat-control,#fff);border:1px solid #81998844;border-radius:10px;padding:5px;z-index:3}
