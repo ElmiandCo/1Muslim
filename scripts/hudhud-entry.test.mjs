@@ -134,7 +134,10 @@ test("overlay preserves one mounted Home, existing voice, source loading, primar
  assert.doesNotMatch(reply,/setCardReply|setLine|setStoryboard|setHomeStoryboard|setShopSubject/);
  assert.doesNotMatch(reply,/addEventListener\("1muslim:hudhud:user-sound-start"/);
  const shop=read("app/search/HudHudShopHero.tsx"),voice=read("app/search/useHudHudShopNarration.ts");
- assert.match(shop,/products.find\(p=>p.productUrl===selected\)\|\|products\[0\]/);
+ // Unselected browsing may default to the first product; explicit listing identity must fail closed.
+ assert.match(shop,/const product=selected\?products\.find\(p=>p\.productUrl===selected\):products\[0\]/);
+ assert.doesNotMatch(shop,/products\.find\(p=>p\.productUrl===selected\)\s*\|\|\s*products\[0\]/);
+ assert.match(shop,/selected\?"This selected listing is no longer available\. Return to 1Shop or retry\."/);
  assert.match(shop,/showHudHudProduct\(owner,product\|\|null,voice.cancel\)/);
  assert.match(shop,/onInteraction\?\.\(\);voice.cancel\(\)/);
  assert.match(shop,/const hear=\(gesture=false\)=>\{onInteraction\?\.\(\);voice.hear\(gesture\)\}/);
