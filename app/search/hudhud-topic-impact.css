@@ -1,7 +1,7 @@
 /* The real orb delivers one stable source-backed background. No photo paints
    before the flight reports contact, and no narration clock drives the image. */
 @layer homePanes{
- .hhPanes[data-topic-hero=true]>.shcStableRoot{visibility:visible!important;opacity:1!important}
+ .hhPanes[data-topic-hero=true]>.shcStableRoot,.hhPanes[data-topic-hero=true][data-orb-mode=listening]>.shcStableRoot{visibility:visible!important;opacity:1!important}
  .hhPanes[data-topic-hero=true]>.shcStableRoot>:is(.shcStack,.shcStoryOverlay,.hhSlideSurface,.hhCreditHost){visibility:hidden!important;pointer-events:none!important;opacity:0!important}
  .hhPanes[data-topic-hero=true]>.hhActPhoto{display:none!important}
  .hhPanes[data-topic-flight]>.hhFlight{mask-image:none!important;z-index:8!important}

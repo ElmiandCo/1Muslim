@@ -2211,7 +2211,7 @@ export default function SearchHudHudCardStack({
  const impactEnabled=Boolean(impactSubject&&showOrb&&dual&&!entryPreview&&!salahRequest&&!salahGuide&&!quickReaction&&!privateConversation&&!pair&&!shopping&&!directionMode&&!requestedVerseKey&&!quranAnalytics&&!prophetVisual&&!inlineComposer?.active&&!noWebPhotos&&!cinema.open&&!nasa.open&&!heldColorCue&&!showingOffer&&!showingMembership&&!freeLimitReached&&!resetFading&&!errorMessage&&!liveColorCue&&
   !line?.verifiedHadith&&!line?.verses?.length&&!line?.profileAvatar&&!sourcePlayer&&
   !/\b(?:videos?|movies?|films?|trailer|play|watch|compare|versus|gallery|map|different types|multiple photos)\b/i.test(question)&&galleryPage===0&&
-  (!line?.presentation||["text","image"].includes(line.presentation.kind)));
+  (!line?.presentation||["text","image","gallery"].includes(line.presentation.kind)));
  const topicHero=useHudHudTopicImpact({root:panes.root,subject:impactSubject,enabled:impactEnabled,
   photos:[...(fastPhoto.photo?[fastPhoto.photo]:[]),...(pendingPhoto?[pendingPhoto]:[]),...sourceImages]});
  const noticeSpoken=useRef("");
