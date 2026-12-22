@@ -28,6 +28,22 @@ test("country previews require sign-in and both consents and hide private IDs", 
 test("region selection closes the unconsented directory and member traversal", async () => {
   const source = await readFile(new URL("../app/profile/page.tsx", import.meta.url), "utf8");
   assert.match(source, /selectedRegion\|\|selectedState\?<p role="status">/);
-  assert.match(source, /selectedIndex=selectedRegion\|\|selectedState\?-1/);
+  // The visitor redesign removes cross-member next/previous traversal entirely.
+  // Preserve the privacy guarantee rather than requiring the retired index variable.
+  assert.doesNotMatch(source, /const selectedIndex=|const moveMember=|aria-label="(?:Previous|Next) member"/);
+  assert.match(source, /onVisitorClose=\{closeMember\}/);
+  assert.match(source, /memberProfile\?\.id===selected\?<ProfileOrbitStudio/);
+  const map = await readFile(new URL("../app/components/RegionDiscovery.tsx", import.meta.url), "utf8");
+  assert.match(map, /fetch\("\/api\/member-regions\/people\?country="\+encodeURIComponent\(name\)/);
+  assert.match(map, /onOpenMember\(person\.id\)/);
   assert.match(source, /!selectedRegion&&!selectedState&&!memberLoading&&members\.length>0/);
+});
+
+test("member directory data is scoped to the current viewer, selected subject and loaded response", async () => {
+  const source = await readFile(new URL("../app/profile/page.tsx", import.meta.url), "utf8");
+  assert.match(source, /directoryKey=profile\.id\+":"\+memberFilter/);
+  assert.match(source, /\.eq\(sourceColumn,subjectId\)/);
+  assert.match(source, /regionRailMembers=useMemo\(\(\)=>directoryLoadedKey!==directoryKey\?\[\]/);
+  assert.match(source, /memberProfile\?\.id===selected\?/);
+  assert.match(source, /canonicalUsState\(m\.state\)\.toLowerCase\(\)===selectedState\.toLowerCase\(\)/);
 });
