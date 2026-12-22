@@ -1,4 +1,5 @@
 "use client";
+import {routeWritingSpeech} from "../lib/hudhud-writing-draft";
 import {parseParallelResearch} from "../lib/hudhud-parallel-research.mjs";
 import {createHomeConversation,homePhotoRequest} from "../lib/hudhud-home-conversation";
 import {useHudHudQuotaRefresh} from "../lib/use-hudhud-quota-refresh";
@@ -1585,6 +1586,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     }
     if(speechActive.current&&hudHudSoundsLikeOwnVoice(heard,lastSpokenText.current||""))return;
     // Dictation on the lower writing card remains editable until Send.
+    if(routeWritingSpeech(heard,allFinal)){
+     if(dictationSilence.current){clearTimeout(dictationSilence.current);dictationSilence.current=null}
+     spoken="";unfinishedVoice.current="";if(allFinal)consumed=total;
+     setLiveTranscript("");return;
+    }
     if(composerOpenRef.current){
      landingVoiceInterrupted.current=true;
      if(allFinal){
@@ -1836,6 +1842,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   acceptShortReply:Boolean(pendingAssistantOffer.current),
   isConversation:conversationTurn,
   onInterim:words=>{
+   if(routeWritingSpeech(words,false))return;
    if(hudHudLiveColorCue(words))return;
    inPlace.cancel();
    speechTranscribing.current=true;
@@ -1843,10 +1850,12 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    if(!storyPausedRef.current)yieldVoiceForUser(words);
   },
   onCamera:words=>{
+   if(routeWritingSpeech(words,true)){speechTranscribing.current=false;setLiveTranscript("");return true}
    if(!(nasaCommand(words)||interfaceAction(words)||paneRequest(words)||cinemaCommand(words)||paneCommand(words)||hudHudLiveColorCue(words))||!fusionPort.current?.(words))return false;
    speechTranscribing.current=false;setLiveTranscript("");setSearch("");return true;
   },
   onUtterance:words=>{
+   if(routeWritingSpeech(words,true)){speechTranscribing.current=false;setLiveTranscript("");return}
    if(composerOpenRef.current){
     setManualDraft(old=>[old.trim(),words.trim()].filter(Boolean).join(" ").slice(0,900));
     setLiveTranscript("");return;
@@ -2139,10 +2148,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   </div>
   {request?.mode!=="chat"&&request?.query&&homeWebResults?.results?.length? <SearchHomeTopResults query={request.query} data={homeWebResults}
    onOpenResults={query=>{stopRecognition();stopAudio();onOpenResults(query)}}/>:null}
-  <div className="smhExplore"><SearchFeatureRails layout="editorial" query={request?.mode==="chat"?"":request?.query||""} images={request?.mode==="chat"?[]:galleryReplyImages} onPhotoQuery={question=>runQuestion(question,"hudhud")}/></div>
-  {member&&!profileSlideOpen&&<button type="button" className="smhProfilePeek" onClick={()=>runQuestion("show my profile","hudhud")}
-    aria-label="Open my profile within HudHud Home"><img src={avatar(member)} alt=""/>
-    <span><strong>My profile</strong><small>Your World, posts and account settings</small></span><i aria-hidden="true">↗</i></button>}
+  <div className="smhExplore"><SearchFeatureRails layout="editorial" query={request?.mode==="chat"?"":request?.query||""} images={request?.mode==="chat"?[]:galleryReplyImages} onProfile={()=>runQuestion("show my profile","hudhud")} onPhotoQuery={question=>runQuestion(question,"hudhud")}/></div>
   {imageStudioPrompt&&<HudHudImageStudio key={imageStudioPrompt} request={imageStudioPrompt}
    onClose={()=>{setImageStudioPrompt(null);setPaused(studioMicPausedBefore.current)}}
    onCreated={item=>{setCreatedImage(item);setRequest(null);setCardReply(null);setThinking(false);}}/>}

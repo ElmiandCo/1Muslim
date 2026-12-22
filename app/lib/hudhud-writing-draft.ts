@@ -1,0 +1,41 @@
+/** Ephemeral on-device editing; recognizing speech is not permission to search. */
+export type WritingDraft={text:string;undo:string[]};
+const LIMIT=4000;
+export const emptyWritingDraft:WritingDraft={text:"",undo:[]};
+export function editWritingDraft(state:WritingDraft,text:string):WritingDraft{
+ const next=text.slice(0,LIMIT);
+ if(next===state.text)return state;
+ return {text:next,undo:[...state.undo,state.text].slice(-50)};
+}
+export function undoWritingDraft(state:WritingDraft):WritingDraft{
+ if(!state.undo.length)return state;
+ return {text:state.undo[state.undo.length-1],undo:state.undo.slice(0,-1)};
+}
+export function tidyWritingDraft(text:string){
+ const result=text.replace(/\b(?:um+|uh+|erm+)\b[ ,]*/gi,"").replace(/[ \t]+/g," ").replace(/ +([,.!?;:])/g,"$1").trim();
+ return result?result.charAt(0).toLocaleUpperCase()+result.slice(1):"";
+}
+export function applyWritingSpeech(state:WritingDraft,words:string):WritingDraft{
+ const raw=words.trim();
+ if(!raw)return state;
+ const command=raw.replace(/^(?:hud\s*hud[, ]+|(?:no[, ]+)?(?:wait[, ]+)+)/i,"").replace(/[.!?]+$/,"").trim();
+ if(/^(?:undo(?: that)?|bring (?:it|everything|that) back|restore (?:it|everything|that)|not everything[, ]+bring it back)$/i.test(command))return undoWritingDraft(state);
+ if(/^(?:(?:actually|please|let me)[, ]+)*(?:clear|erase|delete|wipe)(?: all| everything| it all| the whole draft| the draft| all text)$/i.test(command)||/^(?:actually[, ]+)?let me go back$/i.test(command))return editWritingDraft(state,"");
+ if(/^(?:please )?(?:clean (?:it|that) up|tidy (?:it|that) up|polish (?:the draft|it))$/i.test(command))return editWritingDraft(state,tidyWritingDraft(state.text));
+ const remove=command.match(/^(?:no[, ]+)?(?:please )?(?:just )?(?:erase|delete|remove) (?:just )?(?:that one word|the word|word) ["“']?([^"”']+?)["”']?$/i);
+ if(remove){
+  const word=remove[1].trim();
+  const escaped=word.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+  const re=new RegExp("(^|\\s)"+escaped+"(?=\\s|[.,!?;:]|$)","giu");
+  const matches=Array.from(state.text.matchAll(re));const hit=matches[matches.length-1];
+  if(!hit||hit.index===undefined)return state;
+  return editWritingDraft(state,(state.text.slice(0,hit.index)+hit[1]+state.text.slice(hit.index+hit[0].length)).replace(/ {2,}/g," ").trim());
+ }
+ if(/^(?:delete|erase|remove) (?:the )?last word$/i.test(command))return editWritingDraft(state,state.text.replace(/\s*\S+\s*$/,""));
+ return editWritingDraft(state,[state.text.trimEnd(),raw].filter(Boolean).join(" "));
+}
+export const WRITING_SPEECH_EVENT="1muslim:hudhud:writing-speech";
+export function routeWritingSpeech(text:string,final:boolean){
+ if(typeof window==="undefined")return false;
+ return !window.dispatchEvent(new CustomEvent(WRITING_SPEECH_EVENT,{cancelable:true,detail:{text,final}}));
+}

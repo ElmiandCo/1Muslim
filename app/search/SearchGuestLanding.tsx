@@ -195,10 +195,7 @@ export default function SearchGuestLanding({
     onOpenResults={onOpenResults}/>
   </div>
   <div className="smhExplore">
-   <button type="button" className="smhProfilePeek" onClick={onSignIn} aria-label="Sign in to view your profile">
-    <img src="/assets/avatars/default-male.jpg" alt=""/><span><strong>Your profile</strong><small>Sign in to see your posts, friends and followers</small></span><i aria-hidden="true">↗</i>
-   </button>
-   <SearchFeatureRails layout="editorial" query={publicTopic} onPhotoQuery={onPhotoQuery}/>
+   <SearchFeatureRails layout="editorial" query={publicTopic} onProfile={onSignIn} onPhotoQuery={onPhotoQuery}/>
    <footer style={{textAlign:"center",fontSize:14,lineHeight:1.6,padding:"20px 12px"}}>
     <Link href="/features/hudhud-ai" style={{color:"inherit",textUnderlineOffset:4}}>Meet HudHud, your Muslim AI voice assistant</Link>
    </footer>

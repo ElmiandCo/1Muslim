@@ -26,6 +26,8 @@ import {hudHudGuestCleanCaption} from "./hudhud-guest-voice-caption";
 import {hudHudChoiceReply} from "./hudhud-offered-followup.mjs";
 import {hudHudVisualConfirmationProposal,hudHudVisualConfirmationFollowup,type HudHudPendingVisual} from "./hudhud-visual-confirmation";
 
+import {routeWritingSpeech} from "./hudhud-writing-draft";
+
 type SpeechResult={isFinal:boolean;0:{transcript:string;confidence?:number}};
 type SpeechEvent={results:ArrayLike<SpeechResult>};
 type Recognizer={
@@ -158,6 +160,13 @@ export function useHudHudGuestVoiceCaption({fastLocalAllowed=false,isConversatio
     const heard=raw.startsWith(consumed)?raw.slice(consumed.length).trim():raw;
     if(!heard||hudHudSoundsLikeOwnVoice(heard,spoken.current))return;
     endpoint.update();failures.current=0;
+    const draftFinal=finals.join(" ").trim()===raw;
+    if(routeWritingSpeech(heard,draftFinal)){
+     clearSubmit();pending=null;unfinishedVoice.current=carried=rawCarry="";
+     pendingSearch.current="";pendingVisual.current=null;
+     if(draftFinal)consumed=raw;
+     setCaption(old=>({...old,visible:false}));return;
+    }
     if(consumed||!unfinishedVoice.current){carried="";rawCarry=""}
     rawTranscript.current=hudHudVoiceMergeRestart(rawCarry,heard);
     const fresh=finalIntent(correctWakeWord(heard,wakeConfidence(segments,heard)));
