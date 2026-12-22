@@ -36,6 +36,19 @@ const requestCue=/\b(?:who|whose|whom|what|what's|where|where's|when|why|how|whi
  * final. A clear conversational request with >=5 words may receive a chat
  * answer after quiet, even without a literal question mark.
  */
+/** Explicitly conversational, settled requests use the existing answer-only
+ * lane, even when the general planner inferred a topical presentation.
+ * Keep mixed requests for media, current research and real app actions on
+ * their existing paths. This classifier never starts the mic or a provider. */
+export function hudHudDirectConversation(raw){
+ const text=String(raw||"").trim().replace(/[’‘]/g,"'").replace(/\s+/gu," ")
+  .replace(/^(?:(?:hey|hi|okay|ok|well|so|um|uh|listen|hud\s?hud)\b[\s,!.-]*)+/i,"").trim();
+ if(!text||text.length>420||
+    /\b(?:show (?:me|us)|look up|search for|find (?:me|us)|photos? of|pictures? of|images? of|videos? (?:of|about)|play (?:me |the |a )?video|presentation|slideshow|open (?:the |a )?|navigate to|take me to|recite|read surah|buy|order|book)\b/i.test(text))return false;
+ if(/\b(?:and|or|but|because|if|then|to|about|of|with|my|our|the|a|an|actually|um|uh|let me think)\s*[,.!?]*$/i.test(text))return false;
+ return /^(?:what (?:do you think|are your thoughts)(?:\b|$)|what(?:'s| is) your (?:take|opinion)\b|how do you feel(?: about\b|[?.! ]*$)|do you (?:like|prefer|enjoy|agree|think)\b|would you rather\b|(?:can|could|may) we (?:just )?(?:talk|chat|have a conversation|role[ -]?play)\b|let(?:'s| us) (?:just )?(?:talk|chat|have a conversation|role[ -]?play|play a little role[ -]?play)\b|(?:pretend|imagine) (?:that )?we(?:'re| are)\b)/i.test(text);
+}
+
 export function hudHudVoiceSettledPlan(raw){
  const plan=hudHudSmartSpeechPlan(raw);
  const settled=hudHudVoiceLiveDraft(raw);
@@ -48,6 +61,9 @@ export function hudHudVoiceSettledPlan(raw){
   return {...plan,kind:"wait",autoSubmit:false,topic:""};
  const shopping=hudHudShoppingIntent(settled);
  if(shopping)return {...plan,kind:"search",autoSubmit:true,context:settled,topic:shopping,silenceMs:1250};
+ // The actual guest/member Home consumers already honor kind="chat" and
+ // do not launch the web-image storyboard. Preserve the complete question.
+ if(hudHudDirectConversation(settled))return {...plan,kind:"chat",autoSubmit:true,context:settled,topic:"",confidence:"high",silenceMs:700};
  // "Surah 114 verse 4" is a complete request even without a question verb.
  // Resolve the same verified reference as typed input, after the unfinished
  // thought guard. Both recognizers still require their normal quiet window.
