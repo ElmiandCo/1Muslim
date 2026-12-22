@@ -38,7 +38,7 @@ export default function HudHudConversationRibbon({response,transcript,listening,
  const erasing=idleMounted&&!showIdle;
  const visibleDraft=draftActive||Boolean(draft);
  const lines=role==="user"?hudHudConversationLines(text):[];
- useLayoutEffect(()=>{if(follow.current&&scroll.current)scroll.current.scrollTop=role==="user"&&!micNotice?scroll.current.scrollHeight:0},[text,voiceMode,role,micNotice,draft]);
+ useLayoutEffect(()=>{if((visibleDraft||follow.current)&&scroll.current)scroll.current.scrollTop=(visibleDraft||role==="user")&&!micNotice?scroll.current.scrollHeight:0},[text,voiceMode,role,micNotice,draft]);
  useLayoutEffect(()=>{if(micNotice&&scroll.current)scroll.current.scrollTop=0},[micNotice]);
  useEffect(()=>{if(!userText)follow.current=true},[userText]);
  const start=(event:TouchEvent<HTMLElement>)=>{
@@ -60,7 +60,7 @@ export default function HudHudConversationRibbon({response,transcript,listening,
  return <section className="hhConversationRibbon" data-compact="true" data-voice-mode={voiceMode?"true":"false"}
   data-role={role} data-speaking={speaking?"true":"false"} data-fading={fading?"true":"false"} data-idle={showIdle?"true":"false"} data-erasing={erasing?"true":"false"} data-draft={visibleDraft?"true":"false"}
   aria-label="HudHud conversation above the keyboard" onTouchStart={start} onTouchEnd={end} onTouchCancel={()=>{gesture.current=null}}>
-  {onNavigate&&<div className="hhConversationNav"><button type="button" aria-label="Previous screen" onClick={event=>{event.stopPropagation();onNavigate(-1)}}>‹</button><button type="button" aria-label="Next screen" onClick={event=>{event.stopPropagation();onNavigate(1)}}>›</button></div>}
+
   <div className="hhConversationText" ref={scroll} role="region" aria-label={role==="user"?"Your live transcript":"HudHud current response"}
    tabIndex={0} onScroll={event=>{const el=event.currentTarget;follow.current=el.scrollHeight-el.scrollTop-el.clientHeight<12}}
    onClick={event=>{event.stopPropagation();if(!visibleDraft&&preview===null&&Date.now()>=ignoreClickUntil.current)onTalk()}}>
