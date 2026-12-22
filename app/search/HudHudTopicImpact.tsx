@@ -52,6 +52,7 @@ export function useHudHudTopicImpact({root,subject,enabled,photos}:{root:RefObje
  useLayoutEffect(()=>{
   if(!key){setFrame(null);setUnavailable("");return}
   if(current)return;
+  if(frame&&frame.key!==key)setFrame(null);
   const ranked=[...(lookup?.key===key?lookup.photos:[]),...photos];
   const candidates=ranked.filter(p=>suitable(p,subject)).sort((a,b)=>Number(!!b.preferredVisual)-Number(!!a.preferredVisual));
   const photo=candidates.find(p=>{
@@ -60,7 +61,7 @@ export function useHudHudTopicImpact({root,subject,enabled,photos}:{root:RefObje
   });
   const src=photo&&(safeGalleryUrl(photo.imageUrl)||safeGalleryUrl(photo.thumbnailUrl));
   if(photo&&src)setFrame({key,id:"topic-"+(++nextId),photo,src,phase:"decoding"});
- },[key,subject,current,lookup,photos,rejected]);
+ },[key,subject,current,frame,lookup,photos,rejected]);
  const fail=(id:string,src:string)=>{
   if(activeKey.current!==key)return;
   setRejected(old=>({key,urls:[...(old.key===key?old.urls:[]),src].slice(-40)}));

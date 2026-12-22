@@ -2208,7 +2208,7 @@ export default function SearchHudHudCardStack({
  const earlyImpactTopic=earlyVoice&&/\b(?:show me|the topic is|images? of|photos? of|pictures? of|switch to|talk about|tell me about|explain)\b/i.test(liveTranscript)?actTopic(liveTranscript):"";
  const committedImpactTopic=actTopic(question)||hudHudOpenPublicPhotoSubject(question)||"";
  const impactSubject=earlyImpactTopic||committedImpactTopic;
- const impactEnabled=Boolean(impactSubject&&showOrb&&actAllowed&&!pair&&!shopping&&!directionMode&&!requestedVerseKey&&!quranAnalytics&&!prophetVisual&&!inlineComposer?.active&&!noWebPhotos&&
+ const impactEnabled=Boolean(impactSubject&&showOrb&&dual&&!entryPreview&&!salahRequest&&!salahGuide&&!quickReaction&&!privateConversation&&!pair&&!shopping&&!directionMode&&!requestedVerseKey&&!quranAnalytics&&!prophetVisual&&!inlineComposer?.active&&!noWebPhotos&&!cinema.open&&!nasa.open&&!heldColorCue&&!showingOffer&&!showingMembership&&!freeLimitReached&&!resetFading&&!errorMessage&&!liveColorCue&&
   !line?.verifiedHadith&&!line?.verses?.length&&!line?.profileAvatar&&!sourcePlayer&&
   !/\b(?:videos?|movies?|films?|trailer|play|watch|compare|versus|gallery|map|different types|multiple photos)\b/i.test(question)&&galleryPage===0&&
   (!line?.presentation||["text","image"].includes(line.presentation.kind)));
@@ -2216,9 +2216,9 @@ export default function SearchHudHudCardStack({
   photos:[...(fastPhoto.photo?[fastPhoto.photo]:[]),...(pendingPhoto?[pendingPhoto]:[]),...sourceImages]});
  const noticeSpoken=useRef("");
  useEffect(()=>{
-  if(!topicHero.notice||noticeSpoken.current===topicHero.notice||!speakerOn||speaking||preparing||listening||welcomeActive||!onDescribeMedia)return;
+  if(!topicHero.notice||noticeSpoken.current===topicHero.notice||!speakerOn||speaking||preparing||voicePending||storyboard?.playing||liveTranscript.trim()||welcomeActive||!onDescribeMedia)return;
   noticeSpoken.current=topicHero.notice;onDescribeMedia(topicHero.notice);
- },[topicHero.notice,speakerOn,speaking,preparing,listening,welcomeActive,onDescribeMedia]);
+ },[topicHero.notice,speakerOn,speaking,preparing,voicePending,storyboard?.playing,liveTranscript,welcomeActive,onDescribeMedia]);
  const interactiveMedia=!quickReaction&&!entryPreview&&!shopping&&!nasa.open&&(!!pair||dual&&!freeLimitReached&&!requestedVerseKey&&!directionMode&&!quranAnalytics&&
   !prophetVisual&&!privateConversation&&!resetFading&&!preparing&&!heldColorCue&&
   (cinema.open?!!cinema.player&&!cinema.closing:!suspended&&galleryPage===0&&
@@ -2255,10 +2255,10 @@ export default function SearchHudHudCardStack({
   ...(displayedPreview?[displayedPreview]:!hasReply&&!preparing&&!question.trim()&&(!dual||ambientImage&&showingIdle)?[galleryPhoto]:[])
  ]).flatMap(photo=>{
   const page=safeGalleryUrl(photo.pageUrl);
-  if(!page||!photo.title||hudHudHeelEvidence(photo.title,question)===false)return [];
+  if(!page||!photo.title||hudHudHeelEvidence(photo.title,topicHero.active?impactSubject:question)===false)return [];
   return [...new Set([photo.imageUrl,"thumbnailUrl" in photo?photo.thumbnailUrl:null])].flatMap(candidate=>{
    const url=safeGalleryUrl(candidate);
-   return url?[{imageUrl:url,pageUrl:page,title:photo.title,source:photo.source,target:publicTarget(exactBeat||question)}]:[];
+   return url?[{imageUrl:url,pageUrl:page,title:photo.title,source:photo.source,target:publicTarget(topicHero.active?impactSubject:exactBeat||question)}]:[];
   });
  }));
  useLayoutEffect(()=>{
@@ -2275,7 +2275,7 @@ export default function SearchHudHudCardStack({
  // The same existing mounted hero owns explicit photos and the official
  // first-party identity. A private greeting or ordinary chat is NOT eligible.
  // Pending and layered scenes still require their own verified stage leases.
- const emptyHeroEligible=Boolean(!topicHero.active&&dual&&showOrb&&hasReply&&!preparing&&(!privateConversation||localIdentity)&&!salahRequest&&!salahGuide&&!entryPreview&&
+ const emptyHeroEligible=Boolean(dual&&showOrb&&hasReply&&!preparing&&(!privateConversation||localIdentity)&&!salahRequest&&!salahGuide&&!entryPreview&&
   (localIdentity||line?.homeVisual==="photo"||line?.homeVisual==="unavailable")&&
   !layeredMedia&&!suspended&&!shopping&&!showPrices&&!showingMembership&&!showingOffer&&
   !freeLimitReached&&!resetFading&&!pair&&!selectedGallery.length&&!displayedPreview&&
@@ -2288,7 +2288,7 @@ export default function SearchHudHudCardStack({
   safeGalleryUrl(photo.imageUrl)===imageUrl||safeGalleryUrl(photo.thumbnailUrl)===imageUrl));
  // Retained painted media (including a source under revalidation) keeps the
  // existing stage. The orb must not steal that image while a successor loads.
- const emptyHeroMode=singleHeroEmptyMode({eligible:emptyHeroEligible,
+ const emptyHeroMode=singleHeroEmptyMode({eligible:emptyHeroEligible&&!topicHero.active,
   verifiedDecoded:emptyHeroVerified,existingVisual:emptyHeroDecoded||Boolean(previousPresentedUrl)});
  // Opaque identity shared by this exact answer/scene's empty and decoded states.
  const emptyHeroScope=useMemo(()=>({}),[line,frameKey]);

@@ -234,7 +234,7 @@ export function bindHudHudFlight(layer:HTMLElement){
      flight.step(elapsed/1000,space,"free");
      flight.opacity=1;
     }else{
-     const box=space.upper,view=space.visible;
+     const box=space.upper,view=fallbackVisible;
      const left=Math.max(box.left,view.left),right=Math.min(box.right,view.right);
      const top=Math.max(box.top,view.top),bottom=Math.min(box.bottom,view.bottom);
      if(right-left<50||bottom-top<50||document.hidden||handle.disabled){
@@ -262,7 +262,7 @@ export function bindHudHudFlight(layer:HTMLElement){
       }
      }
     }
-   }else if(now<topicImpactUntil){
+   }else if(now<topicImpactUntil&&!flight.held&&pointer===null){
     // A brief materialization fade, then the same orb resumes roaming.
     dock=null;dockMix=0;lastDock=null;root.dataset.topicFlight="impact";
     flight.opacity=Math.max(0,1-(now-(topicImpactUntil-TOPIC_REVEAL_MS))/TOPIC_REVEAL_MS);
@@ -281,7 +281,7 @@ export function bindHudHudFlight(layer:HTMLElement){
      root.dataset.hudhudEmptyMediaFlight=centerLeg.ms===700?"centered":"approaching";
     }
    }else{
-    if(root.dataset.topicFlight){delete root.dataset.topicFlight;flight.opacity=1}
+    if(root.dataset.topicFlight){delete root.dataset.topicFlight;flight.opacity=1;topicImpactUntil=0}
     // A cleared center request can also mean a subject change or another
     // view. Only a verified-current marker for the same turn and scene,
     // plus real mounted pixels, can authorize departure. No reveal delay.
