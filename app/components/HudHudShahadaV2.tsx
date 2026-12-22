@@ -6,17 +6,18 @@ import HudHudShahadaGuide from "./HudHudShahadaGuide";
 import {HUDHUD_SHAHADA_QUESTION_LIMIT,hudHudShahadaQuickAnswer} from "../lib/hudhud-shahada-quick-guidance";
 import {hasShahada,SHAHADA_ARABIC,SHAHADA_ENGLISH,type ShahadaLanguage} from "../lib/shahada-recognition";
 import {createShahadaCaptureAttempts} from "../lib/shahada-capture-attempts";
+import {SHAHADA_NO_WORDS_MS,mergeShahadaSpeech,readShahadaRecognition,shahadaMicHealth} from "../lib/shahada-live-transcript";
 import {safeShahadaReturn as safeDestination} from "../lib/shahada-return";
 import "./hudhud-shahada-v2.css";
 
 type WebRecognition={
  lang:string;continuous:boolean;interimResults:boolean;
  start:()=>void;stop:()=>void;abort:()=>void;
- onresult:((event:{results:ArrayLike<{0:{transcript:string}}>} )=>void)|null;
+ onresult:((event:{results:ArrayLike<{0:{transcript:string};isFinal?:boolean}>} )=>void)|null;
  onerror:((event:{error:string})=>void)|null;
  onend:(()=>void)|null;
 };
-type Status="checking"|"ready"|"permission"|"listening"|"recognized"|"saving"|"help"|"unavailable"|"complete";
+type Status="checking"|"ready"|"permission"|"listening"|"recognized"|"saving"|"help"|"typing"|"unavailable"|"complete";
 type Props={embedded?:boolean;returnTo?:string;onComplete?:()=>void;onExit?:()=>void};
 export default function HudHudShahadaV2({embedded=false,returnTo="/search",onComplete,onExit}:Props){
  const router=useRouter();
@@ -24,6 +25,9 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
  const [language,setLanguage]=useState<ShahadaLanguage>("ar");
  const [message,setMessage]=useState("");
  const [heardSpeech,setHeardSpeech]=useState(false);
+ const [transcript,setTranscript]=useState("");
+ const [typedDeclaration,setTypedDeclaration]=useState("");
+ const [retryMic,setRetryMic]=useState(false);
  const privacyNoteId=useId();
  const [muted,setMuted]=useState(false);
  const mutedRef=useRef(false);
@@ -48,7 +52,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
   if(mounted.current)setSpeaking(false);
  },[]);
  const guide=useCallback((sentence:string)=>{
-  if(mutedRef.current||document.hidden||!("speechSynthesis" in window))return;
+  if(active.current||mutedRef.current||document.hidden||!("speechSynthesis" in window))return;
   try{
    stopGuidance();
    const epoch=guidanceEpoch.current;
@@ -176,12 +180,12 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
  const begin=useCallback(async()=>{
   if(active.current||saved.current||!userId.current||!mounted.current||document.hidden)return;
   const token=attempts.current.begin();if(token===null)return;
-  stopGuidance();setHeardError(false);setHeardSpeech(false);setSeconds(60);setState("permission");setMessage("");
+  stopGuidance();setHeardError(false);setHeardSpeech(false);setTranscript("");setTypedDeclaration("");setRetryMic(false);setSeconds(60);setState("permission");setMessage("");
   const navigatorMedia=navigator.mediaDevices;
   const w=window as Window&{SpeechRecognition?:new()=>WebRecognition;webkitSpeechRecognition?:new()=>WebRecognition};
   const Voice=w.SpeechRecognition||w.webkitSpeechRecognition;
   if(!navigatorMedia?.getUserMedia||typeof MediaRecorder==="undefined"||!Voice){
-   attempts.current.cancel();setState("unavailable");setMessage("Speech recognition or recording is unavailable here. Tap Help for a written declaration.");return;
+   attempts.current.cancel();setState("unavailable");setRetryMic(true);setMessage("Voice recognition or recording is unavailable here. Restart the microphone or type your declaration.");return;
   }
   let granted:MediaStream|null=null;
   try{
@@ -196,7 +200,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
    recorder.ondataavailable=e=>{if(session.current===s&&e.data.size)s.chunks.push(e.data)};
    const failCapture=()=>{
     if(!attempts.current.owns(token)||session.current!==s)return;
-    stop(false);setState("unavailable");setMessage("Recording was interrupted. Tap Start to retry or Help for a written declaration.");
+    stop(false);setRetryMic(true);setState("unavailable");setMessage("Recording was interrupted. Restart the microphone or type your declaration.");
    };
    recorder.onerror=failCapture;
    recorder.onstop=()=>{
@@ -215,73 +219,89 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
    };
    recorder.start(250);
    setState("listening");setMessage("");
-   let heardAnySpeech=false;
+   let heardAnySpeech=false,lastWordsAt=startedAt.current,lastShown="",stallNotified=false;
    {
     const recognizer=new Voice();s.recognition=recognizer;
-    let previousText="",currentText="";
-    let nudgeSent=false,nudgeTimer:ReturnType<typeof setTimeout>|null=null;
+    let previousFinal="",currentFinal="",currentText="";
+    let settleTimer:ReturnType<typeof setTimeout>|null=null;
+    let cycle=0;
     recognizer.lang=language==="ar"?"ar-SA":"en-US";recognizer.continuous=true;recognizer.interimResults=true;
     recognizer.onresult=event=>{
-     if(!active.current||session.current!==s)return;
-     const parts=[];for(let i=0;i<event.results.length;i++)parts.push(event.results[i][0]?.transcript||"");
-     currentText=parts.join(" ").trim();
-     const value=[previousText,currentText].filter(Boolean).join(" ").slice(-850);
-     if(value&&!heardAnySpeech){heardAnySpeech=true;setHeardSpeech(true)}
-     if(nudgeTimer)clearTimeout(nudgeTimer);
-     // A single fast, friendly response after a genuine pause, never a
-     // repetitive loop and never reciting the declaration into the mic.
-     if(value&&!nudgeSent&&Date.now()-startedAt.current>4000){
-      nudgeTimer=setTimeout(()=>{
-       if(active.current&&attempts.current.owns(token)&&!done.current){nudgeSent=true;guide("I'm here. You can say the full Shahada whenever you're ready.")}
-      },1700);
-      reminders.current.push(nudgeTimer);
+     if(!active.current||session.current!==s||!attempts.current.owns(token))return;
+     const words=readShahadaRecognition(event.results);
+     currentText=words.text;currentFinal=words.finalText;
+     const value=mergeShahadaSpeech(previousFinal,currentText);
+     const finalValue=mergeShahadaSpeech(previousFinal,currentFinal);
+     if(value&&value!==lastShown){
+      lastShown=value;lastWordsAt=Date.now();stallNotified=false;setMessage("");setTranscript(value);
      }
-     if(hasShahada(value)&&!done.current){
-      done.current=true;setState("recognized");setMessage("Shahada recognized");
-      stop(true);
+     if(value&&!heardAnySpeech){heardAnySpeech=true;setHeardSpeech(true)}
+     if(settleTimer)clearTimeout(settleTimer);
+     // Display provisional words immediately, but never save a provisional match.
+     if(hasShahada(finalValue)&&!done.current){
+      done.current=true;setTranscript(finalValue);setState("recognized");setMessage("Shahada recognized — securing your recording.");stop(true);return;
+     }
+     // Some browsers keep a complete recitation provisional until stop().
+     // Ask for final results without stopping the original audio recording.
+     if(hasShahada(value)){
+      const expectedCycle=cycle,expectedText=value;
+      settleTimer=setTimeout(()=>{
+       if(active.current&&session.current===s&&attempts.current.owns(token)&&cycle===expectedCycle&&lastShown===expectedText){
+        try{recognizer.stop()}catch{failCapture()}
+       }
+      },650);
+      reminders.current.push(settleTimer);
      }
     };
     recognizer.onerror=e=>{
      if(!attempts.current.owns(token)||session.current!==s)return;
-     if(["not-allowed","service-not-allowed","audio-capture"].includes(e.error)){
-      stop(false);setState("unavailable");setHeardError(true);setMessage("Speech recognition isn't available. Tap Start to retry or Help for a written declaration.");
+     if(e.error!=="no-speech"&&e.error!=="aborted"){
+      stop(false);setRetryMic(true);setState("unavailable");setHeardError(true);
+      setMessage("Speech recognition stopped. Restart the microphone or type your declaration.");
      }
     };
     recognizer.onend=()=>{
-     if(currentText){previousText=[previousText,currentText].filter(Boolean).join(" ").slice(-850);currentText="";}
-     if(!active.current||session.current!==s||done.current)return;
+     if(!active.current||session.current!==s||done.current||!attempts.current.owns(token))return;
+     if(settleTimer)clearTimeout(settleTimer);
+     cycle++;
+     // Never promote discarded interim hypotheses into an accepted transcript.
+     previousFinal=mergeShahadaSpeech(previousFinal,currentFinal);currentText="";currentFinal="";
      reminders.current.push(setTimeout(()=>{if(active.current&&session.current===s&&attempts.current.owns(token))try{recognizer.start()}catch{failCapture()}},180));
     };
     try{recognizer.start()}catch{failCapture();return}
    }
-   timer.current=setInterval(()=>{
-    if(!active.current||!attempts.current.owns(token))return;
-    const elapsed=Math.floor((Date.now()-startedAt.current)/1000);
-    setSeconds(Math.max(0,60-elapsed));
-    if(elapsed>=60&&!done.current){
-     done.current=true;stop(false);setState("ready");setMessage("You can try again whenever you’re ready. Tap Start to begin again.");
+   const inspectMic=()=>{
+    if(!active.current||session.current!==s||!attempts.current.owns(token)||done.current)return;
+    const now=Date.now(),health=shahadaMicHealth(now,lastWordsAt,heardAnySpeech);
+    if(health==="empty"){
+     stop(false);setRetryMic(true);setState("unavailable");setMessage("No words detected in four seconds. The microphone has stopped. Restart it or type your declaration.");return;
     }
-   },300);
-   reminders.current.push(setTimeout(()=>{
-    if(active.current&&attempts.current.owns(token)&&!done.current)guide("As-salamu alaykum. I’m HudHud. The microphone is recording. You may begin your Shahada.");
-   },950));
-   reminders.current.push(setTimeout(()=>{
-    if(active.current&&attempts.current.owns(token)&&!done.current&&!heardAnySpeech){setMessage("Take your time. I’m listening. Say your Shahada whenever you’re ready.");guide("Take your time. I’m listening. Say your Shahada when you’re ready.");}
-   },30000));
+    if(health==="paused"&&!stallNotified){
+     stallNotified=true;setMessage("No new words detected. Continue speaking or restart the microphone.");
+    }
+    const elapsed=Math.floor((now-startedAt.current)/1000);
+    setSeconds(Math.max(0,60-elapsed));
+    if(elapsed>=60){done.current=true;stop(false);setRetryMic(true);setState("ready");setMessage("This attempt ended without a complete recognized declaration. Restart or type your declaration.")}
+   };
+   timer.current=setInterval(inspectMic,200);
+   reminders.current.push(setTimeout(inspectMic,SHAHADA_NO_WORDS_MS));
   }catch(e){
    granted?.getTracks().forEach(track=>track.stop());
    if(!mounted.current||!attempts.current.owns(token))return;
-   stop(false);setState("unavailable");
+   stop(false);setRetryMic(true);setState("unavailable");
    const permission=e instanceof DOMException&&["NotAllowedError","PermissionDeniedError"].includes(e.name);
    setMessage(permission?"Allow microphone access in your browser, then tap Start to try again. You can also use Help.":"The microphone isn’t ready. Tap Start to retry or open Help.");
   }
- },[guide,language,stop,stopGuidance]);
+ },[language,stop,stopGuidance]);
+ const openTyping=()=>{
+  stop(false);stopGuidance();setTranscript("");setTypedDeclaration("");setManual(false);setTerms(false);setMessage("");setState("typing");
+ };
  const openHelp=()=>{
   // Explicitly stop capture before accepting a procedural question.
   stop(false);stopGuidance();setState("help");setManual(false);setTerms(false);setMessage("");
-  setHelpQuestion("");setHelpAnswer("");
+  setHelpQuestion("");setHelpAnswer("");setTranscript("");setTypedDeclaration("");
  };
- const back=()=>{stopGuidance();setState("ready");setMessage("");setManual(false);setTerms(false)};
+ const back=()=>{stopGuidance();setState("ready");setMessage("");setManual(false);setTerms(false);setTranscript("");setTypedDeclaration("")};
  const reciteExample=()=>{
   // Only recite the full declaration inside Help after microphone capture
   // has stopped. This prevents HudHud's own speech from verifying itself.
@@ -299,11 +319,11 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
   }catch{setSpeaking(false)}
  };
  const completeManual=()=>{
-  if(!manual||!terms)return;
+  if(!manual||!terms||(state==="typing"&&!hasShahada(typedDeclaration)))return;
   stop(false);stopGuidance();void finalizeRef.current("self-attested-checkbox");
  };
  const exit=()=>{
-  stop(false);stopGuidance();
+  stop(false);stopGuidance();setTranscript("");setTypedDeclaration("");
   if(onExit){onExit();return}
   let next=returnTo;
   try{next=sessionStorage.getItem("1muslim:auth-return")||returnTo}catch{}
@@ -342,22 +362,32 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
     </div>:<>
     <HudHudShahadaGuide
       state={state} seconds={seconds} heardSpeech={heardSpeech}
+      transcript={state==="typing"?typedDeclaration:transcript} language={language}
       message={state==="listening"&&!heardError&&!message?"":message}
     />
-    {heardError&&state==="listening"&&<small className="hudV2Gentle">Your browser cannot recognize speech right now. Help offers another way.</small>}
+    {state==="typing"&&<div className="hudV2TypedDeclaration">
+     <label htmlFor="hudV2Declaration">Type your Shahada in {language==="ar"?"Arabic":"English"}</label>
+     <textarea id="hudV2Declaration" rows={3} dir={language==="ar"?"rtl":"ltr"} lang={language} maxLength={850} value={typedDeclaration} onChange={e=>setTypedDeclaration(e.target.value)} autoComplete="off" spellCheck={false}/>
+     <small>{hasShahada(typedDeclaration)?"Both declaration clauses detected. Personally affirm below to continue.":"Type both clauses of the declaration."}</small>
+     <details><summary>Read the declaration</summary><p dir="auto" lang={language}>{language==="ar"?SHAHADA_ARABIC:SHAHADA_ENGLISH}</p></details>
+     <label className="hudV2Check"><input type="checkbox" checked={manual} onChange={e=>setManual(e.target.checked)}/> I sincerely affirm this Shahada myself.</label>
+     <label className="hudV2Check"><input type="checkbox" checked={terms} onChange={e=>setTerms(e.target.checked)}/> I agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">community terms</a>.</label>
+     <div className="hudV2HelpActions"><button type="button" onClick={back}>← Back</button><button type="button" className="isPrimary" disabled={!manual||!terms||!hasShahada(typedDeclaration)||saved.current} onClick={completeManual}>Continue →</button></div>
+    </div>}
     {(state==="ready"||state==="unavailable")&&<p id={privacyNoteId} className="hudV2PrivacyNote">Your browser may use its speech-recognition service to process your voice. If the Shahada is recognized, we save the recording in the private Shahada vault. You can choose a written affirmation in Help without recording.</p>}
     <div className="hudV2ShahadaActions">
-     {(state==="ready"||state==="unavailable")&&<button type="button" className="hudV2Primary" aria-describedby={privacyNoteId} onClick={()=>void begin()}>Start recording</button>}
+     {(state==="ready"||state==="unavailable")&&<button type="button" className="hudV2Primary" aria-describedby={privacyNoteId} onClick={()=>void begin()}>{retryMic?"Restart microphone":"Start recording"}</button>}
      {state==="permission"&&<button type="button" className="hudV2QuietButton" onClick={()=>{stop(false);setState("ready");setMessage("Microphone request cancelled. Tap Start when you're ready.");}}>Cancel microphone request</button>}
-     {state==="listening"&&<><button type="button" className="hudV2QuietButton" onClick={()=>{stop(false);stopGuidance();setState("ready");setMessage("Recording paused. Tap Start when you're ready.");}}>Pause</button><button type="button" className="hudV2QuietButton" onClick={()=>{stop(false);stopGuidance();void begin()}}>Restart mic</button></>}
+     {state==="listening"&&<><button type="button" className="hudV2QuietButton" onClick={()=>{stop(false);stopGuidance();setState("ready");setMessage("Recording paused. Tap Start when you're ready.");}}>Pause</button><button type="button" className="hudV2QuietButton" onClick={()=>{stop(false);stopGuidance();void begin()}}>Restart microphone</button></>}
+     {(state==="ready"||state==="unavailable"||state==="listening"||state==="permission")&&<button type="button" className="hudV2QuietButton" onClick={openTyping}>Type declaration</button>}
      <button type="button" className="hudV2QuietButton" onClick={openHelp} disabled={state==="checking"||state==="saving"||state==="recognized"||state==="complete"}>Help</button>
      <button type="button" className="hudV2QuietButton" aria-label={muted?"Unmute HudHud guidance":"Mute HudHud guidance"} aria-pressed={muted}
        onClick={()=>{const next=!muted;mutedRef.current=next;setMuted(next);stopGuidance()}}>{muted?"Unmute":"Mute"}</button>
     </div>
     </>}
    {state!=="checking"&&state!=="help"&&state!=="recognized"&&state!=="complete"&&state!=="saving"&&<div className="hudV2Language" aria-label="Language preference">
-     <button type="button" aria-pressed={language==="ar"} onClick={()=>{stop(false);stopGuidance();setLanguage("ar");setState("ready")}}>العربية</button>
-     <button type="button" aria-pressed={language==="en"} onClick={()=>{stop(false);stopGuidance();setLanguage("en");setState("ready")}}>English</button>
+     <button type="button" aria-pressed={language==="ar"} onClick={()=>{stop(false);stopGuidance();setLanguage("ar");setState("ready");setMessage("");setTranscript("");setTypedDeclaration("");setManual(false);setTerms(false)}}>العربية</button>
+     <button type="button" aria-pressed={language==="en"} onClick={()=>{stop(false);stopGuidance();setLanguage("en");setState("ready");setMessage("");setTranscript("");setTypedDeclaration("");setManual(false);setTerms(false)}}>English</button>
     </div>}
   </div>
   {embedded&&<button type="button" className="hudV2ShahadaExit" onClick={exit} aria-label="Close Shahada">✕</button>}

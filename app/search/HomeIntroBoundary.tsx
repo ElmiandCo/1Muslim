@@ -271,6 +271,17 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
   return()=>{observer.disconnect();document.removeEventListener("pointerdown",outside,true);document.removeEventListener("keydown",outside,true);window.removeEventListener("scroll",dismiss,true)};
  },[open,promoHandoff]);
  const openPlans=()=>{chooseManually();onOpenPlans?.()};
+ const utilities=(position:"top"|"bottom")=><div className="hhEntryUtilities" data-position={position} role="group" aria-label={position==="top"?"Top entrance preferences and account":"Bottom entrance preferences and account"}>
+       <button type="button" className="hhEntryMic" aria-label={mic?.active?"Turn microphone off":"Enable HudHud microphone"} aria-pressed={!!mic?.active}
+        aria-busy={micRequested} disabled={!mic?.available&&!mic?.active&&!micRequested} title={mic?.status||(mic?.active?"Microphone on":"Microphone off")} onClick={toggleMic}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3m-3 0h6"/>{!mic?.active&&!micRequested&&<path d="M3 3l18 18"/>}</svg>
+       </button>
+       <button type="button" className="hhEntrySpeaker" aria-label={speaker?"Mute HudHud voice":"Enable HudHud voice"} aria-pressed={speaker} title={speaker?"HudHud sound on":"HudHud sound off"} onClick={toggleSpeaker}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4"/>{speaker?<><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/></>:<path d="m17 9 5 6m0-6-5 6"/>}</svg>
+       </button>
+       {position==="bottom"&&<span className="hhEntrySrOnly" role="status">{micRequested?"Waiting for microphone permission.":mic?.status||(mic?.active?"Microphone listening.":"Microphone off.")}</span>}
+       <span className="hhEntryAccount">{onOpenPlans&&<button type="button" className="hhEntryPro" onClick={openPlans}>Pro · Plans</button>}<button type="button" className="hhEntryContinue" aria-label="Enter Home" onClick={enter}>Enter ↗</button>{onSignOut?<button type="button" onClick={()=>void onSignOut()}>Sign out</button>:<><button type="button" onClick={onSignIn}>Sign in</button><button type="button" onClick={onSignUp}>Create account</button></>}</span>
+      </div>;
  return <EntryReady.Provider value={!open}><EntryLaunch.Provider value={{topic:launch,clear:clearLaunch,open:setLaunch}}><EntryMicRegister.Provider value={open?registerMic:null}>
   <div className="hhEntryHost" data-ready={!open} data-entered={revealed}>
    <div ref={content} className="hhEntryHome" inert={open||undefined}>{children}</div>
@@ -290,6 +301,7 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
     <div className="hhEntrySeam" aria-hidden="true"/>
     <h1 id="hhEntryTitle" className="hhEntrySrOnly">As-salāmu ʿalaykum — welcome to 1Muslim.Live</h1>
     <div className="hhEntryBody" data-portrait-ad={orbitHold??((adActive||adLeaving)&&adPortrait)} data-intro={introActive} data-single-orb={introActive&&!adLeaving}>
+     {utilities("top")}
      {(!introActive||adLeaving)&&<figure ref={promoAnchor} className="hhEntryPhoto" data-wallpaper-topic={selectedTopic} data-commercial={adActive||adLeaving} data-intro={introActive}>
       <HomeEntryTopicWallpaper topic={selectedTopic} active={open&&!exiting} showCredit={!adActive&&!introActive}/>
       {qiblaPrompt&&!navigationFocused&&!exiting&&selectedTopic==="kaaba"&&<section className="hhEntryQiblaOffer" aria-label="Qibla navigation option">
@@ -298,6 +310,10 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
       </section>}
      </figure>}
      <div className="hhEntryLockZone" data-navigation={navigationStarted?"active":"idle"} data-navigation-focused={navigationFocused} data-qibla-offer={qiblaPrompt} data-handoff={handoff} data-visual-night={night} data-captured={captured} data-topic={selectedTopic} data-intro-speaking={introSpeaking}>
+      <svg className="hhEntryConstellations" viewBox="0 0 400 320" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+       <g fill="none" stroke="currentColor" strokeWidth=".65" opacity=".5"><path d="M16 58l34-24 30 18 23-35M306 30l28 29 43-11 11 40M12 245l37-28 29 15 24 42M292 268l27-32 37 16 32-31"/></g>
+       {Array.from({length:44},(_,i)=><circle key={i} cx={(i*79+16)%397} cy={(i*53+23)%317} r={i%7===0?1.5:.65} fill="currentColor" opacity={.25+(i%5)*.12}/>)}
+      </svg>
       <div className="hhEntryDialStage">
       <button className="hhEntryGo" type="button" onClick={activateOrb} aria-label={introActive?"Enter HudHud":selectedTopic==="commercial"?"Play One Muslim commercial":selectedTopic!=="kaaba"?"Open "+chosen.label:captured?"Open Kaaba presentation":navigationFocused?"Unlock destinations":"Ask for Qibla direction"} aria-disabled={exiting}>
        <svg className="hhEntryWaveField" viewBox="0 0 280 280" fill="none" aria-hidden="true">
@@ -326,17 +342,7 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
        <span aria-hidden="true">✧</span> {direction.status==="locating"?"Finding direction…":direction.bearing!==null?(direction.live?(direction.aligned?"Qibla aligned":"Direction active"):Math.round(direction.bearing)+"° · north reference"):direction.status==="denied"?"Allow direction access":direction.status==="unavailable"?"Retry direction":"Enable direction"}
       </button>
       </div>
-      <div className="hhEntryUtilities" aria-label="Entrance preferences and account">
-       <button type="button" className="hhEntryMic" aria-label={mic?.active?"Turn microphone off":"Enable HudHud microphone"} aria-pressed={!!mic?.active}
-        aria-busy={micRequested} disabled={!mic?.available&&!mic?.active&&!micRequested} title={mic?.status||(mic?.active?"Microphone on":"Microphone off")} onClick={toggleMic}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3m-3 0h6"/>{!mic?.active&&!micRequested&&<path d="M3 3l18 18"/>}</svg>
-       </button>
-       <button type="button" className="hhEntrySpeaker" aria-label={speaker?"Mute HudHud voice":"Enable HudHud voice"} aria-pressed={speaker} title={speaker?"HudHud sound on":"HudHud sound off"} onClick={toggleSpeaker}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4"/>{speaker?<><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/></>:<path d="m17 9 5 6m0-6-5 6"/>}</svg>
-       </button>
-       <span className="hhEntrySrOnly" role="status">{micRequested?"Waiting for microphone permission.":mic?.status||(mic?.active?"Microphone listening.":"Microphone off.")}</span>
-       <span className="hhEntryAccount">{onOpenPlans&&<button type="button" className="hhEntryPro" onClick={openPlans}>Pro · Plans</button>}<button type="button" className="hhEntryContinue" aria-label="Enter Home" onClick={enter}>Enter ↗</button>{onSignOut?<button type="button" onClick={()=>void onSignOut()}>Sign out</button>:<><button type="button" onClick={onSignIn}>Sign in</button><button type="button" onClick={onSignUp}>Create account</button></>}</span>
-      </div>
+      {utilities("bottom")}
      </div>
     </div>
     </>}

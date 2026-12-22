@@ -95,8 +95,9 @@ test("recording disclosure precedes Start and the guide separates speech recogni
  const source=readFileSync(new URL("../app/components/HudHudShahadaV2.tsx",import.meta.url),"utf8");
  const guide=readFileSync(new URL("../app/components/HudHudShahadaGuide.tsx",import.meta.url),"utf8");
  assert.match(source,/className="hudV2PrivacyNote">Your browser may use its speech-recognition service[\s\S]*?without recording\.<\/p>/);
- assert.match(source,/aria-describedby=\{privacyNoteId\}[\s\S]*?>Start recording<\/button>/);
- assert.doesNotMatch(source,/setTranscript|Boolean\(transcript\)/);
+ assert.match(source,/aria-describedby=\{privacyNoteId\}[\s\S]*?\{retryMic\?"Restart microphone":"Start recording"\}/);
+ assert.match(source,/setTranscript\(value\)/);
+ assert.doesNotMatch(source,/sessionStorage\.setItem\([^\n]*(transcript|typedDeclaration)|localStorage\.setItem\([^\n]*(transcript|typedDeclaration)/);
  assert.match(source,/active\.current=false;resetTimers\(\);stopGuidance\(\);\s*if\(mounted\.current\)setHeardSpeech\(false\)/);
  assert.match(source,/if\(session\.current===s&&e\.data\.size\)s\.chunks\.push\(e\.data\)/);
  assert.match(guide,/state==="recognized"\?<span>Speech recognized<\/span>:/);
@@ -123,4 +124,40 @@ test("embedded Home and standalone admission use the same guarded return",()=>{
  assert.match(home,/<HudHudShahadaV2 embedded returnTo=/);
  assert.match(recorder,/safeShahadaReturn as safeDestination/);
  assert.match(recorder,/router\.replace\(safeDestination\(next\)\)/);
+});
+
+import {SHAHADA_NO_WORDS_MS,mergeShahadaSpeech,readShahadaRecognition,shahadaMicHealth,shahadaTranscriptWindow} from "../app/lib/shahada-live-transcript.ts";
+import {hasShahada,SHAHADA_ARABIC,SHAHADA_ENGLISH} from "../app/lib/shahada-recognition.ts";
+test("live words preserve actual browser interim text while only finalized phrases can pass the existing Shahada gate",()=>{
+ const result=readShahadaRecognition([{0:{transcript:"I bear witness"},isFinal:true},{0:{transcript:"that there is no god except Allah"},isFinal:false}]);
+ assert.equal(result.text,"I bear witness that there is no god except Allah");assert.equal(result.finalText,"I bear witness");
+ assert.equal(hasShahada(result.finalText),false);
+ for(const text of [SHAHADA_ENGLISH,SHAHADA_ARABIC]){
+  const interim=readShahadaRecognition([{0:{transcript:text},isFinal:false}]);assert.equal(interim.text,text);assert.equal(hasShahada(interim.finalText),false);
+  const settled=readShahadaRecognition([{0:{transcript:text},isFinal:true}]);assert.equal(hasShahada(settled.finalText),true);
+ }
+ assert.equal(mergeShahadaSpeech("I bear witness","bear witness that"),"I bear witness that");
+ assert.equal(mergeShahadaSpeech("أشهد أن","أن لا إله"),"أشهد أن لا إله");
+});
+test("four-second no-word watchdog and rolling live typography have bounded states",()=>{
+ assert.equal(SHAHADA_NO_WORDS_MS,4000);
+ assert.equal(shahadaMicHealth(3999,0,false),"waiting");assert.equal(shahadaMicHealth(4000,0,false),"empty");
+ assert.equal(shahadaMicHealth(5000,4000,true),"active");assert.equal(shahadaMicHealth(8000,4000,true),"paused");
+ const text=Array.from({length:30},(_,i)=>"word"+i).join(" ");const window=shahadaTranscriptWindow(text);
+ assert.equal(window.hidden,true);assert.equal(window.newest.split(" ").length,13);assert.equal(window.older.split(" ").length,11);assert.ok(window.newest.endsWith("word29"));
+ assert.deepEqual(shahadaTranscriptWindow("أشهد أن"),{older:"",newest:"أشهد أن",hidden:false});
+});
+test("actual mounted stage restarts safely, uses private live words and offers typed affirmation directly",()=>{
+ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const source=read("app/components/HudHudShahadaV2.tsx"),guide=read("app/components/HudHudShahadaGuide.tsx");
+ assert.match(source,/health==="empty"[\s\S]*?stop\(false\);setRetryMic\(true\);setState\("unavailable"\)/);
+ assert.match(source,/hasShahada\(finalValue\)&&!done.current/);
+ assert.match(source,/previousFinal=mergeShahadaSpeech\(previousFinal,currentFinal\)/);
+ assert.match(source,/transcript=\{state==="typing"\?typedDeclaration:transcript\}/);
+ assert.match(source,/onClick=\{openTyping\}>Type declaration/);
+ assert.match(source,/state==="typing"&&!hasShahada\(typedDeclaration\)/);
+ assert.match(source,/active.current\|\|mutedRef.current/);
+ assert.match(guide,/hudV2LiveWords/);assert.match(guide,/hudV2OlderWords/);
+ assert.match(guide,/Your actual words will appear here as you speak/);
+ assert.match(guide,/data-confirmed=\{confirmed/);
 });
