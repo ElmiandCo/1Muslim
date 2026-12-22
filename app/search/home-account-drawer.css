@@ -8,8 +8,8 @@ body:has(.hhPanes[data-full],.smhDialogBackdrop,.smhAudioIntroOverlay,.gscBackdr
 .smhDrawerHost[data-night="true"]{--drawer-bg:rgba(18,27,39,.72);--drawer-ink:#eef3f6;--drawer-muted:#d0dbe2;--drawer-line:rgba(206,222,231,.19);--drawer-soft:rgba(41,53,68,.5);--drawer-shadow:8px 9px 32px rgba(0,0,0,.36)}
 .smhDrawerHost[data-side="right"]{--drawer-entry-x:108%;--drawer-shadow:-8px 9px 32px rgba(19,35,46,.19)}
 .smhDrawerHost[data-night="true"][data-side="right"]{--drawer-shadow:-8px 9px 32px rgba(0,0,0,.36)}
-.smhDrawer{position:absolute;inset:var(--smh-drawer-top) auto max(10px,env(safe-area-inset-bottom,0px)) 0;width:var(--smh-account-width);box-sizing:border-box;display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain;background:var(--drawer-bg);color:var(--drawer-ink);padding:17px 14px 18px;translate:var(--drawer-entry-x) 0;visibility:hidden;transition:translate 320ms cubic-bezier(.2,.8,.2,1),visibility 0s linear 320ms;box-shadow:var(--drawer-shadow);border:1px solid var(--drawer-line);border-radius:0 22px 22px 0;-webkit-backdrop-filter:blur(12px) saturate(1.06);backdrop-filter:blur(12px) saturate(1.06)}
-.smhDrawerHost[data-side="right"] .smhDrawer{left:auto;right:0;border-radius:22px 0 0 22px}
+.smhDrawer{position:absolute;inset:var(--smh-drawer-top) auto 0 0;width:var(--smh-account-width);box-sizing:border-box;display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain;background:var(--drawer-bg);color:var(--drawer-ink);padding:12px 14px max(18px,env(safe-area-inset-bottom,0px));translate:var(--drawer-entry-x) 0;visibility:hidden;transition:translate 320ms cubic-bezier(.2,.8,.2,1),visibility 0s linear 320ms;box-shadow:var(--drawer-shadow);border:1px solid var(--drawer-line);border-radius:0 22px 0 0;-webkit-backdrop-filter:blur(12px) saturate(1.06);backdrop-filter:blur(12px) saturate(1.06)}
+.smhDrawerHost[data-side="right"] .smhDrawer{left:auto;right:0;border-radius:22px 0 0 0}
 .smhDrawerHost[data-open="true"] .smhDrawer{translate:var(--smh-drawer-drag,0px) 0;visibility:visible;transition:translate 320ms cubic-bezier(.2,.8,.2,1),visibility 0s;pointer-events:auto;z-index:1}
 @keyframes smhDrawerEnter{from{translate:var(--drawer-entry-x) 0}to{translate:0 0}}
 .smhDrawerDismiss{position:absolute;inset:0;border:0;background:rgba(0,0,0,.13);pointer-events:auto;cursor:pointer}
@@ -68,8 +68,6 @@ body:has(.hhPanes[data-full],.smhDialogBackdrop,.smhAudioIntroOverlay,.gscBackdr
 .smhDrawerPinned h2,.smhDrawerRecentsHeading{font:700 15px/1.3 system-ui;margin:12px 4px 5px}
 .smhDrawerRow:disabled{opacity:.65;cursor:default}
 .smhDrawerEmpty{color:var(--drawer-muted);font:450 12px/1.4 system-ui;margin:8px 5px}
-.smhDrawerSwipeGrip{display:flex;align-items:center;justify-content:center;flex:none;min-height:24px;margin:-9px 0 6px;cursor:grab;user-select:none;-webkit-user-select:none}
-.smhDrawerSwipeGrip>span{width:42px;height:4px;border-radius:99px;background:var(--drawer-muted);opacity:.42;pointer-events:none}
 
 /* Existing consented saved titles, distinct from the full activity projection. */
 .smhSavedChats{min-width:0;margin:16px 0 6px;padding:12px 8px;border-top:1px solid var(--drawer-line)}

@@ -204,7 +204,6 @@ export default function HomeAccountDrawer({audio,open,night,avatarUrl,name,opene
  if(!mounted)return null;
  return createPortal(<div className="smhDrawerHost" data-open={open?"true":"false"} data-side={motion.side} data-night={night?"true":"false"} data-dragging={drag.offset!==0?"true":"false"} style={{"--smh-drawer-drag":drag.offset+"px"} as CSSProperties}>
   <aside ref={drawer} id="smhAccountDrawer" className="smhDrawer" aria-label="Live ReCents menu" aria-hidden={!open} inert={!open} {...drag.handlers}>
-   <div className="smhDrawerSwipeGrip" aria-hidden="true"><span/></div>
    <header className="smhDrawerHeader">
     <button type="button" ref={firstControl} className="smhDrawerAvatar" onClick={onProfile} aria-label={guest?"Sign in to 1Muslim":"Open your profile"}>{!guest&&avatarUrl&&<img src={avatarUrl} alt=""/>}<span><strong>{name}</strong><small>{guest?"Sign in for private files and activity":"Your 1Muslim account"}</small></span></button>
     <button type="button" ref={closeButton} className="smhDrawerClose" onClick={onClose} aria-label="Close account menu"><HomeDrawerToggleIcon/></button>
@@ -215,9 +214,9 @@ export default function HomeAccountDrawer({audio,open,night,avatarUrl,name,opene
      {audio.microphone&&<button type="button" aria-pressed={audio.microphone.enabled} disabled={audio.microphone.disabled} onClick={audio.microphone.onToggle}><span>Mic</span><small>{audio.microphone.statusLabel??(audio.microphone.enabled?"On":"Off")}</small></button>}
      {audio.hudhud&&<button type="button" aria-pressed={audio.hudhud.enabled} onClick={audio.hudhud.onToggle}><span>HudHud</span><small>{audio.hudhud.enabled?audio.hudhud.status:"Off"}</small></button>}
     </div>
-    <div className="smhDrawerMeter" aria-label="Audio level">
-     {typeof audio.level==="number"&&Number.isFinite(audio.level)?<meter min={0} max={1} value={Math.min(1,Math.max(0,audio.level))}/>:<small>{audio.microphone&&!audio.microphone.enabled?"Mic off · ":""}Live level unavailable</small>}
-    </div>
+    {typeof audio.level==="number"&&Number.isFinite(audio.level)&&<div className="smhDrawerMeter" aria-label="Audio level">
+     <meter min={0} max={1} value={Math.min(1,Math.max(0,audio.level))}/>
+    </div>}
    </section>}
    <nav className="smhDrawerPinned" aria-label="Pinned">
     <h2>Pinned</h2>
@@ -243,7 +242,7 @@ export default function HomeAccountDrawer({audio,open,night,avatarUrl,name,opene
    {/* Legacy non-private controls may stay mounted on this draft. The integrated
        header entry never reparents live HudHud controls into this slot. */}
    {!guest&&<div className="smhDrawerAdmin">{children}</div>}
-   <footer><button type="button" ref={lastControl} className="smhDrawerReturn" onClick={onClose}>Return to Home</button><span>1Muslim.Live · HudHud</span></footer>
+   <footer><button type="button" ref={lastControl} className="smhDrawerReturn" onClick={onClose}>Return to Home</button></footer>
   </aside>
   {open&&<button type="button" className="smhDrawerDismiss" tabIndex={-1} {...drag.handlers} onClick={event=>{if(!drag.consumeClick(event))onClose()}} aria-label="Return to the ongoing presentation"/>}
  </div>,document.body);

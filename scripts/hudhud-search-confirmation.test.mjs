@@ -150,7 +150,7 @@ test("drawer touch gestures are bounded, horizontal and isolated from the active
  assert.match(drawer,/onPointerCancel:reset,onLostPointerCapture:reset/);
  assert.match(drawer,/drawerShouldClose\(dx,dy,event.timeStamp-from.time,from.width\)/);
  assert.match(drawer,/disabled=\{blocked\} onClick=\{toggle\}/);
- assert.match(drawer,/className="smhDrawerSwipeGrip" aria-hidden="true"/);
+ assert.doesNotMatch(drawer,/smhDrawerSwipeGrip/);
  assert.match(css,/\.smhDrawer,\.smhDrawerDismiss\{touch-action:pan-y pinch-zoom\}/);
  assert.doesNotMatch(drawer,/addEventListener\(["'](?:touchstart|touchmove|pointerdown|pointermove)["']/);
 });
@@ -265,4 +265,15 @@ test("actual Home request activity is scoped, deduplicated, bounded and not a pr
  assert.ok(drawer.includes("{open&&(guest||privateScope)&&<HomeRequestActivity"));
  assert.ok(drawer.includes("key={row.id} data-status={row.status}"));
  assert.ok(css.includes("@media(prefers-reduced-motion:reduce){.smhLiveRequest,.smhLiveRequestDot{animation:none!important}}"));
+});
+
+test("drawer extends flush to the bottom, keeps safe-area padding and hides unconnected audio meter",()=>{
+ const drawer=read("app/search/HomeAccountDrawer.tsx"),css=read("app/search/home-account-drawer.css");
+ assert.doesNotMatch(drawer,/smhDrawerSwipeGrip|1Muslim\.Live · HudHud|Live level unavailable/);
+ assert.doesNotMatch(css,/smhDrawerSwipeGrip/);
+ assert.ok(css.includes("inset:var(--smh-drawer-top) auto 0 0;"));
+ assert.ok(css.includes("padding:12px 14px max(18px,env(safe-area-inset-bottom,0px))"));
+ assert.ok(drawer.includes('{typeof audio.level==="number"&&Number.isFinite(audio.level)&&<div className="smhDrawerMeter"'));
+ assert.ok(drawer.includes('ref={lastControl} className="smhDrawerReturn"'));
+ assert.ok(drawer.includes('drawerShouldClose(dx,dy,event.timeStamp-from.time,from.width)'));
 });
