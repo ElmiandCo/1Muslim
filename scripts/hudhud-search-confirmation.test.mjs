@@ -82,8 +82,9 @@ test("Home drawer overlays the mounted screen without a media lifecycle callback
  assert.match(guest,/<HomeDrawerHeaderEntry night=\{night\} account=\{null\} onSignIn=\{onSignIn\} audio=\{\{speaker:/);
  assert.match(guest,/className="smhGuestJoin"/);
  assert.match(member,/<div className="smhHeaderLeft">\{member\?\.id&&<HomeDrawerHeaderEntry night=\{night\} account=\{\{id:member\.id,name:displayName,avatarUrl:avatar\(member\)\}\}/);
- assert.match(member,/onOpenProfile=\{\(\)=>runQuestion\("show my profile","hudhud"\)\}/);
- assert.match(member,/blocked=\{profileSlideOpen\|\|nameEditor\|\|Boolean\(imageStudioPrompt\)\}/);
+ assert.match(member,/onOpenProfile=\{\(\)=>\{if\(!profileSlideOpen\)runQuestion\("show my profile","hudhud"\)\}\}/);
+ assert.match(member,/blocked=\{nameEditor\|\|Boolean\(imageStudioPrompt\)\}/);
+ assert.doesNotMatch(member,/blocked=\{[^}]*profileSlideOpen/);
  assert.match(member,/aria-label="Sign out"/);
  assert.match(drawer,/account:null;onSignIn:\(\)=>void;onOpenProfile\?:never/);
  assert.match(drawer,/<SocialConnectionsWidget\/>/);
