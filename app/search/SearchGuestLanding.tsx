@@ -117,8 +117,7 @@ export default function SearchGuestLanding({
   if(value.trim())micStop.current?.();
   if((cinemaCommand(value)||paneRequest(value)||/\b(?:pane|screen|on the (?:left|right|top|bottom))\b/i.test(value))&&localCommands.current?.(value)){onValueChange("");submittedScene.current=null;return}
   if(hudHudLiveColorCue(value)&&localCommands.current?.(value)){onValueChange("");return}
-  if(value.trim())onSubmit();
-  if(value.trim())setComposerOpen(false);
+  if(value.trim()){onSubmit();onValueChange("");setComposerOpen(false)}
  };
  return <main className={"smhPage dsPage dsHomeMode smhEditorialFit smhGuestMemberParity "+(night?"smhCinematicNight smhNight":"smhCinematicDay")}
   aria-label="1Muslim Search Home — guest">
@@ -196,10 +195,7 @@ export default function SearchGuestLanding({
     onOpenResults={onOpenResults}/>
   </div>
   <div className="smhExplore" data-home-drawer-motion-surface="true">
-   <button type="button" className="smhProfilePeek" onClick={onSignIn} aria-label="Sign in to view your profile">
-    <img src="/assets/avatars/default-male.jpg" alt=""/><span><strong>Your profile</strong><small>Sign in to see your posts, friends and followers</small></span><i aria-hidden="true">↗</i>
-   </button>
-   <SearchFeatureRails layout="editorial" query={publicTopic} onPhotoQuery={onPhotoQuery}/>
+   <SearchFeatureRails layout="editorial" query={publicTopic} onProfile={onSignIn} onPhotoQuery={onPhotoQuery}/>
    <footer style={{textAlign:"center",fontSize:14,lineHeight:1.6,padding:"20px 12px"}}>
     <Link href="/features/hudhud-ai" style={{color:"inherit",textUnderlineOffset:4}}>Meet HudHud, your Muslim AI voice assistant</Link>
    </footer>
