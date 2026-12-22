@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
-import {topicImpactFrame,TOPIC_FLIGHT_MS,TOPIC_REVEAL_MS,topicImpactSubjectKey,reconcileTopicPhotoMetadata,selectTopicImpactPhoto} from "../app/lib/hudhud-topic-impact.ts";
+import {topicImpactFrame,TOPIC_FLIGHT_MS,TOPIC_REVEAL_MS,topicImpactSubjectKey,reconcileTopicPhotoMetadata,selectTopicImpactPhoto,rememberTopicPhotoRejections} from "../app/lib/hudhud-topic-impact.ts";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 test("real flight starts from actual position and lands once inside the presentation pane",()=>{
  const a={x:22,y:40},b={x:460,y:230};
@@ -167,4 +167,28 @@ test("initial topic acquisition never leases a stale lookup copy against authori
  const hero=read("app/search/HudHudTopicImpact.tsx");
  assert.match(hero,/selectTopicImpactPhoto\(photos,prefetched,photoSrc/);
  assert.match(hero,/if\(selected\)setFrame\(\{key,id:"topic-"\+\(\+\+nextId\),\.\.\.selected,phase:"decoding"\}\)/);
+});
+
+
+test("explicit Home rejection remains blocked across partial feed updates within the request",()=>{
+ const a={src:"https://fixture.invalid/a",valid:true,preferred:true};
+ const bad={...a,valid:false},b={src:"https://fixture.invalid/b",valid:true,preferred:false};
+ const remember=(previous,home)=>rememberTopicPhotoRejections(previous,home,p=>p.src,p=>p.valid);
+ const select=(home,lookup,blocked=[])=>selectTopicImpactPhoto(home,lookup,p=>p.src,p=>p.valid,p=>p.preferred,blocked);
+ const empty=[];assert.equal(remember(empty,[a]),empty);
+ const blocked=remember(empty,[bad]);assert.deepEqual(blocked,[a.src]);
+ assert.equal(remember(blocked,[]),blocked);
+ assert.equal(remember(blocked,[bad]),blocked);
+ assert.equal(remember(blocked,[a]),blocked);
+ assert.equal(select([],[a],blocked),null);
+ assert.deepEqual(select([],[a,b],blocked),{photo:b,src:b.src,origin:"lookup"});
+ assert.equal(select([],[a],remember([],[])).photo,a,"new lease starts independently");
+ const full=Array.from({length:40},(_,i)=>"https://fixture.invalid/"+i);
+ assert.equal(remember(full,[]),full);
+ assert.equal(remember(full,[bad]),null,"overflow must not forget earlier rejections");
+ const hero=read("app/search/HudHudTopicImpact.tsx");
+ assert.match(hero,/homeRejections\?\.key===key\?homeRejections\.urls:\[\]/);
+ assert.match(hero,/if\(!observed\)\{activeKey\.current=null;setUnavailable\(key\);return\}/);
+ assert.match(hero,/if\(observed!==previous\)setHomeRejections\(\{key,urls:observed\}\)/);
+ assert.match(hero,/const blocked=\[\.\.\.\(rejected\.key===key\?rejected\.urls:\[\]\),\.\.\.observed\]/);
 });

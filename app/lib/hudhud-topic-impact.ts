@@ -50,3 +50,15 @@ export function selectTopicImpactPhoto<T>(home:readonly T[],lookup:readonly T[],
  }
  return candidates.sort((a,b)=>Number(preferred(b.photo))-Number(preferred(a.photo)))[0]??null;
 }
+
+/** A negative Home observation survives partial result updates for this request.
+ * Overflow is an unavailable lease, not permission to evict an earlier rejection. */
+export function rememberTopicPhotoRejections<T>(previous:readonly string[],home:readonly T[],sourceOf:(photo:T)=>string|null|undefined,eligible:(photo:T)=>boolean):readonly string[]|null{
+ const next=new Set(previous);
+ for(const photo of home){
+  const src=sourceOf(photo);
+  if(src&&!eligible(photo))next.add(src);
+  if(next.size>40)return null;
+ }
+ return next.size===previous.length?previous:[...next];
+}

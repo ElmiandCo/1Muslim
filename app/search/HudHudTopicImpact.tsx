@@ -11,7 +11,7 @@ import {historicalImageEvidence} from "../lib/hudhud-home-media";
 import {visualEvidence,visualLock} from "../lib/hudhud-open-visual-intent";
 import {matchesContext} from "../lib/hudhud-visual-training";
 import {decodeHomePhoto} from "../lib/hudhud-rendered-photo";
-import {reconcileTopicPhotoMetadata,selectTopicImpactPhoto,topicImpactSubjectKey,type ImpactPoint,type TopicPhotoOrigin} from "../lib/hudhud-topic-impact";
+import {reconcileTopicPhotoMetadata,rememberTopicPhotoRejections,selectTopicImpactPhoto,topicImpactSubjectKey,type ImpactPoint,type TopicPhotoOrigin} from "../lib/hudhud-topic-impact";
 import "./hudhud-topic-impact.css";
 
 type TopicLease={subjectKey:string;requestScope:string|number|undefined};
@@ -37,13 +37,13 @@ export function useHudHudTopicImpact({root,subject,enabled,photos,requestScope}:
  const [lookup,setLookup]=useState<{key:TopicLease;photos:HudHudImage[]}|null>(null);
  const [frame,setFrame]=useState<TopicFrame|null>(null);
  const [rejected,setRejected]=useState<{key:TopicLease|null;urls:string[]}>({key:null,urls:[]});
+ const [homeRejections,setHomeRejections]=useState<{key:TopicLease;urls:readonly string[]}|null>(null);
  const [notice,setNotice]=useState("");
  const [unavailable,setUnavailable]=useState<TopicLease|null>(null);
  const image=useRef<HTMLImageElement>(null);
  const active=!!key&&unavailable!==key;
  const activeKey=useRef<TopicLease|null>(null);activeKey.current=active?key:null;
  const current=active&&frame?.key===key?frame:null;
- const blocked=rejected.key===key?rejected.urls:[];
  // A fixed public subject uses the shared verified provider cache, including
  // Google Images via Serper. Never send interim free-form speech.
  useEffect(()=>{
@@ -59,6 +59,11 @@ export function useHudHudTopicImpact({root,subject,enabled,photos,requestScope}:
  },[key,subject,active]);
  useLayoutEffect(()=>{
   if(!active||!key){if(frame)setFrame(null);return}
+  const previous=homeRejections?.key===key?homeRejections.urls:[];
+  const observed=rememberTopicPhotoRejections(previous,photos,photoSrc,p=>suitable(p,subject));
+  if(!observed){activeKey.current=null;setUnavailable(key);return}
+  if(observed!==previous)setHomeRejections({key,urls:observed});
+  const blocked=[...(rejected.key===key?rejected.urls:[]),...observed];
   const prefetched=lookup?.key===key?lookup.photos:[];
   if(current){
    const revision=reconcileTopicPhotoMetadata(current.photo,current.src,current.origin,photos,prefetched,photoSrc,p=>suitable(p,subject),blocked);
@@ -71,7 +76,7 @@ export function useHudHudTopicImpact({root,subject,enabled,photos,requestScope}:
   if(frame&&frame.key!==key)setFrame(null);
   const selected=selectTopicImpactPhoto(photos,prefetched,photoSrc,p=>suitable(p,subject),p=>!!p.preferredVisual,blocked);
   if(selected)setFrame({key,id:"topic-"+(++nextId),...selected,phase:"decoding"});
- },[key,subject,current,frame,lookup,photos,rejected,active]);
+ },[key,subject,current,frame,lookup,photos,rejected,homeRejections,active]);
  const fail=(id:string,src:string)=>{
   if(!key||activeKey.current!==key)return;
   setRejected(old=>({key,urls:[...(old.key===key?old.urls:[]),src].slice(-40)}));
