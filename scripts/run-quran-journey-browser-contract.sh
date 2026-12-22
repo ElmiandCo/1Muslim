@@ -13,11 +13,9 @@ cd "$stack"
 npx --yes supabase@2.79.0 init
 mkdir -p supabase/migrations
 cp "$repo/supabase/migrations/20261111001000_quran_reading_events.sql" supabase/migrations/
-npx --yes supabase@2.79.0 migration new quran_journey_history
-mapfile -t generated < <(find supabase/migrations -name '*_quran_journey_history.sql' -type f)
-[[ "${#generated[@]}" -eq 1 ]]
-cp "$repo/supabase/schema-review/quran-journeys.sql" "${generated[0]}"
-printf 'CLI-generated migration: %s\n' "$(basename "${generated[0]}")"
+generated=("supabase/migrations/20261222195947_quran_journey_history.sql")
+cp "$repo/${generated[0]}" "${generated[0]}"
+printf 'Canonical applied migration: %s\n' "$(basename "${generated[0]}")"
 npx --yes supabase@2.79.0 start
 npx --yes supabase@2.79.0 status -o env >"$scratch/local.env"
 # Read only the local CLI-generated endpoint/keys, not environment secrets.

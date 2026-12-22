@@ -10,7 +10,7 @@ grant usage on schema auth to authenticated,anon;
 grant execute on function auth.uid() to authenticated,anon;
 \ir ../migrations/20261111001000_quran_reading_events.sql
 grant select,insert,delete on public.quran_reading_events to authenticated;
-\ir quran-journeys.sql
+\ir ../migrations/20261222195947_quran_journey_history.sql
 insert into auth.users values('11111111-1111-4111-8111-111111111111'),('22222222-2222-4222-8222-222222222222'),('33333333-3333-4333-8333-333333333333');
 insert into public.quran_reading_events(user_id,verse_key,read_on,created_at) values
  ('11111111-1111-4111-8111-111111111111','1:1',(clock_timestamp() at time zone 'UTC')::date-1,clock_timestamp()-interval '1 day'),

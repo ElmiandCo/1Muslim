@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'supabase/schema-review/quran-journeys*'
+      - 'supabase/migrations/*_quran_journey_history.sql'
       - 'app/lib/quran-journey-*'
       - 'scripts/quran-journey-*.test.mjs'
       - 'scripts/run-quran-journey-browser-contract.sh'
@@ -63,7 +64,7 @@ jobs:
           npx playwright install --with-deps chromium webkit
       - name: Real local authenticated mobile and desktop journey contract
         run: bash scripts/run-quran-journey-browser-contract.sh
-      - name: Retain CLI-generated migration candidate (no credentials)
+      - name: Retain canonical migration (no credentials)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: reviewed-quran-journey-migration
