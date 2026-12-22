@@ -207,17 +207,17 @@ end $$;
 
 -- An expected-owner assertion protects queued mutations across session changes.
 create function quran_journey_private.assert_owner(p_owner uuid) returns void
-language plpgsql security invoker set search_path='' as $
+language plpgsql security invoker set search_path='' as $$
 begin
  if auth.uid() is null or p_owner is distinct from auth.uid() then raise exception 'quran_journey_owner_changed' using errcode='28000'; end if;
-end $;
+end $$;
 
 -- Exposed RPCs are invokers. Privileged internals live in a non-exposed
 -- schema, have a fixed empty search_path, and independently derive auth.uid().
-create function public.quran_journey_enroll_v1(p_owner uuid) returns jsonb language plpgsql security invoker set search_path='' as $ begin perform quran_journey_private.assert_owner(p_owner); return quran_journey_private.enroll(p_owner); end $;
-create function public.quran_journey_restart_v1(p_owner uuid,p_expected uuid,p_request uuid) returns jsonb language plpgsql security invoker set search_path='' as $ begin perform quran_journey_private.assert_owner(p_owner); return quran_journey_private.restart(p_owner,p_expected,p_request); end $;
-create function public.quran_journey_record_v1(p_owner uuid,p_journey uuid,p_captured_at timestamptz,p_verses text[]) returns jsonb language plpgsql security invoker set search_path='' as $ begin perform quran_journey_private.assert_owner(p_owner); return quran_journey_private.record(p_owner,p_journey,p_captured_at,p_verses); end $;
-create function public.quran_journey_erase_v1(p_owner uuid,p_expected uuid,p_confirmation text) returns jsonb language plpgsql security invoker set search_path='' as $ begin perform quran_journey_private.assert_owner(p_owner); return quran_journey_private.erase_history(p_owner,p_expected,p_confirmation); end $;
+create function public.quran_journey_enroll_v1(p_owner uuid) returns jsonb language plpgsql security invoker set search_path='' as $$ begin perform quran_journey_private.assert_owner(p_owner); return quran_journey_private.enroll(p_owner); end $$;
+create function public.quran_journey_restart_v1(p_owner uuid,p_expected uuid,p_request uuid) returns jsonb language plpgsql security invoker set search_path='' as $$ begin perform quran_journey_private.assert_owner(p_owner); return quran_journey_private.restart(p_owner,p_expected,p_request); end $$;
+create function public.quran_journey_record_v1(p_owner uuid,p_journey uuid,p_captured_at timestamptz,p_verses text[]) returns jsonb language plpgsql security invoker set search_path='' as $$ begin perform quran_journey_private.assert_owner(p_owner); return quran_journey_private.record(p_owner,p_journey,p_captured_at,p_verses); end $$;
+create function public.quran_journey_erase_v1(p_owner uuid,p_expected uuid,p_confirmation text) returns jsonb language plpgsql security invoker set search_path='' as $$ begin perform quran_journey_private.assert_owner(p_owner); return quran_journey_private.erase_history(p_owner,p_expected,p_confirmation); end $$;
 
 revoke all on all functions in schema quran_journey_private from public,anon,authenticated;
 grant execute on function quran_journey_private.assert_owner(uuid),quran_journey_private.enroll(uuid),quran_journey_private.restart(uuid,uuid,uuid),quran_journey_private.record(uuid,uuid,timestamptz,text[]),quran_journey_private.erase_history(uuid,uuid,text) to authenticated;
