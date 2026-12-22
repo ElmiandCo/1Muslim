@@ -23,3 +23,15 @@ test("avatar publishing is explicit, owner-bound, uses existing storage and pres
  assert.ok(a.includes('url.pathname!=="/api/hudhud/stories-portraits"'));assert.ok(a.includes("upsert:false"));
  assert.ok(s.includes("Private library synced"));assert.ok(s.includes("Project text stays in this browser session"));
 });
+
+import {readStoryDraftIndex,putStoryDraft,STORY_DRAFT_LIMIT} from "../app/search/stories-studio-library.ts";
+test("My Library stores bounded real session drafts and replaces only the same project",()=>{
+ const raw=JSON.stringify({mode:"video",story:"A scene",script:"Draft"});
+ let rows=putStoryDraft([],"first","First",raw,1);rows=putStoryDraft(rows,"second","Second",raw,2);rows=putStoryDraft(rows,"first","Renamed",raw,3);
+ assert.deepEqual(readStoryDraftIndex(JSON.stringify(rows)).map(v=>[v.id,v.title]),[["first","Renamed"],["second","Second"]]);assert.deepEqual(readStoryDraftIndex("{broken"),[]);assert.throws(()=>putStoryDraft([],"bad/id","Test",raw,4));
+ for(let i=0;i<20;i++)rows=putStoryDraft(rows,"id-"+i,"Project",raw,10+i);assert.equal(rows.length,STORY_DRAFT_LIMIT);
+});
+test("character creation shares the director and the library describes actual storage",()=>{
+ const s=read("app/search/HudHudCreatorStudio.tsx"),d=read("app/search/StoriesDirectorInput.tsx"),w=read("app/stories/StoriesWorkspace.tsx"),p=read("app/stories/page.tsx");
+ assert.ok(s.includes('mode={characterEditor?"character":project.mode}'));assert.ok(d.includes('mode==="character"?400'));assert.ok(s.includes("putStoryDraft("));assert.ok(s.includes("reopenDraft(row)"));assert.ok(s.includes("account file storage is not connected yet"));assert.ok(w.includes("client.auth.onAuthStateChange"));assert.ok(w.includes("launch&&authorized"));assert.ok(p.includes("config?.selectedAvatarUrl"));assert.ok(s.includes("data-fit={fitImage}"));
+});

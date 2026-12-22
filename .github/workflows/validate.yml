@@ -83,7 +83,7 @@ jobs:
           test -x "$STORIES_TEST_FFPROBE"
           "$STORIES_TEST_FFMPEG" -version
           "$STORIES_TEST_FFPROBE" -version
-          node --experimental-strip-types --test --test-concurrency=1 scripts/stories-character-draft.test.mjs scripts/stories-render-reference.test.mjs scripts/stories-pilot-*.test.mjs
+          node --experimental-strip-types --test --test-concurrency=1 scripts/stories-character-draft.test.mjs scripts/stories-director.test.mjs scripts/stories-studio-redesign.test.mjs scripts/stories-production-access.test.mjs scripts/stories-render-reference.test.mjs scripts/stories-pilot-*.test.mjs
       - name: Stories isolated PostgreSQL export revision fixture
         timeout-minutes: 5
         run: |
