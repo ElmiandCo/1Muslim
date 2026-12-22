@@ -193,16 +193,16 @@
 }
 
 /* Keyboard follows the actual HudHud panel in both split and stacked layouts.
- * The panel is already explicitly sized by the workspace grid. One shared
+ * The speech window fills the workspace's explicitly sized panel. One shared
  * dimension positions the key deck AND its composer; no viewport-sized caps. */
 @supports(container-type:size){
- .hhPanes>.shcRestoredCommandDock .shcVoiceFloat:has(>.hhLightKeyboard[data-compact=true][data-visible=true]){
+ .hhPanes>.shcRestoredCommandDock .shcSpeechWindow:has(>.hhLightKeyboard[data-compact=true][data-visible=true]){
   container:hh-voice-pane / size;
-  --hh-keyboard-space:max(0px,min(55cqh,calc(100cqh - 96px),calc(22cqh + 26cqw)));
-  --hh-keyboard-gutter:7px;
+  --hh-keyboard-space:max(0px,min(55cqh,calc(100cqh - 136px),calc(22cqh + 26cqw)));
+  --hh-keyboard-gutter:7px;--hh-keyboard-bottom:44px;
  }
- .hhPanes>.shcRestoredCommandDock .shcVoiceFloat>.hhLightKeyboard[data-compact=true][data-visible=true]{
-  inset:auto var(--hh-keyboard-gutter,7px) var(--hh-keyboard-gutter,7px);
+ .hhPanes>.shcRestoredCommandDock .shcSpeechWindow>.hhLightKeyboard[data-compact=true][data-visible=true]{
+  inset:auto var(--hh-keyboard-gutter,7px) var(--hh-keyboard-bottom,44px);
   height:var(--hh-keyboard-space);width:auto;max-width:none;overflow:visible;
   align-items:stretch;justify-content:stretch;z-index:12;
   container:hh-light / size;
@@ -238,20 +238,21 @@
  .hhPanes[data-night=true]>.shcRestoredCommandDock .hhLightKeyboard[data-compact=true] .hhLightKeyRow>button{background:#3b4657!important;color:#f6f8ff!important}
  .hhPanes[data-night=true]>.shcRestoredCommandDock .hhLightKeyboard[data-compact=true] .hhLightKeyAction{background:#4c596c!important}
  @layer homePanes{
-  .hhPanes>.shcRestoredCommandDock .shcVoiceFloat:has(>.hhLightKeyboard[data-compact=true][data-visible=true])>.hhLightChatBar[data-compact=true]{
-   bottom:calc(var(--hh-keyboard-space) + var(--hh-keyboard-gutter,7px) + 6px)!important;
+  .hhPanes>.shcRestoredCommandDock .shcSpeechWindow:has(>.hhLightKeyboard[data-compact=true][data-visible=true])>.hhLightChatBar[data-compact=true]{
+   bottom:calc(var(--hh-keyboard-space) + var(--hh-keyboard-bottom,44px) + 6px)!important;
    left:var(--hh-keyboard-gutter,7px)!important;right:var(--hh-keyboard-gutter,7px)!important;
    min-height:40px!important;animation:none!important;translate:none!important;
   }
  }
  /* A collapsed strip cannot fit four usable key rows. Retain the editable
     composer there, and let the keyboard return automatically as it grows. */
- @container hh-voice-pane (max-height:210px){
-  .hhPanes>.shcRestoredCommandDock .shcVoiceFloat>.hhLightKeyboard[data-compact=true][data-visible=true]{visibility:hidden}
+ @container hh-voice-pane (max-height:244px){
+  .hhPanes>.shcRestoredCommandDock .shcSpeechWindow>.hhLightKeyboard[data-compact=true][data-visible=true]{visibility:hidden}
   @layer homePanes{
-   .hhPanes>.shcRestoredCommandDock .shcVoiceFloat:has(>.hhLightKeyboard[data-compact=true][data-visible=true])>.hhLightChatBar[data-compact=true]{bottom:7px!important}
+   .hhPanes>.shcRestoredCommandDock .shcSpeechWindow:has(>.hhLightKeyboard[data-compact=true][data-visible=true])>.hhLightChatBar[data-compact=true]{bottom:44px!important}
   }
  }
+ .hhPanes>.shcRestoredCommandDock .shcSpeechWindow:has(>.shcSpeechShelf:not([data-mode=hidden]))>:is(.hhLightKeyboard,.hhLightChatBar){display:none!important}
  @media(forced-colors:active){
   .hhPanes>.shcRestoredCommandDock .hhLightKeyboard[data-compact=true] .hhLightKeyRow>button{border:1px solid ButtonText!important;background:ButtonFace!important;color:ButtonText!important}
  }
