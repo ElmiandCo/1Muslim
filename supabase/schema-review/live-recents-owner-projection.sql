@@ -3,7 +3,7 @@
 -- source revision, opaque reference mapping and current consent BEFORE calling.
 -- No text, URL, raw prompt, transcript, audio, credentials or payload columns.
 -- First slices: consent, owner read, trusted upsert, clear, authenticated pin and atomic ordinary trim.
--- Individual removal uses bounded opaque replay fences; no underlying entity is deleted.
+-- Individual removal and ordinary trim use bounded opaque replay fences; no underlying entity is deleted.
 -- Exempt retention, producers, realtime, device tests and migration approval remain separate gates.
 begin;
 
@@ -35,7 +35,7 @@ create index live_recents_ordinary_order on public.live_recents_references
  (owner_id,activity_at desc,activity_id)
  where not pinned and status in ('ready','failed','cancelled');
 
--- Internal replay fence: retain only opaque activity IDs. No client or producer
+-- Internal replay fence: retain only opaque removed/trimmed activity IDs. No client or producer
 -- table grants. All mutations share the owner preference lock.
 create table public.live_recents_removed (
  owner_id uuid not null references public.live_recents_preferences(owner_id) on delete cascade,
@@ -83,15 +83,37 @@ end; $$;
 revoke all on function public.live_recents_set_consent(boolean,boolean) from public,anon,authenticated,service_role;
 grant execute on function public.live_recents_set_consent(boolean,boolean) to authenticated;
 
+-- Internal fence compaction: callers already hold the owner preference lock.
+-- Rotate generation before discarding fences. A retry must retain the original
+-- generation, not fetch a new generation for an old event.
+create function public.live_recents_compact_removed(p_owner uuid)
+returns void language plpgsql set search_path='' as $$
+begin
+ if (select count(*) from public.live_recents_removed where owner_id=p_owner)>512 then
+  update public.live_recents_preferences set generation=pg_catalog.gen_random_uuid() where owner_id=p_owner;
+  delete from public.live_recents_removed r where r.owner_id=p_owner and r.activity_id in (
+   select o.activity_id from public.live_recents_removed o where o.owner_id=p_owner
+   order by o.removed_at desc,o.activity_id offset 256
+  );
+ end if;
+end; $$;
+revoke all on function public.live_recents_compact_removed(uuid) from public,anon,authenticated,service_role;
+
 -- Internal trim helper; all callers must hold the same preference-row lock.
--- Nobody outside these security-definer functions receives EXECUTE.
+-- Fence evicted references atomically, including when unpin triggers trim.
+-- Neither internal helper is callable by clients or service producers.
 create function public.live_recents_trim_ordinary(p_owner uuid)
 returns void language sql set search_path='' as $$
- delete from public.live_recents_references r where r.owner_id=p_owner and r.activity_id in (
-  select o.activity_id from public.live_recents_references o
-   where o.owner_id=p_owner and not o.pinned and o.status in ('ready','failed','cancelled')
-   order by o.activity_at desc,o.activity_id offset 50
- );
+ with evicted as (
+  delete from public.live_recents_references r where r.owner_id=p_owner and r.activity_id in (
+   select o.activity_id from public.live_recents_references o
+    where o.owner_id=p_owner and not o.pinned and o.status in ('ready','failed','cancelled')
+    order by o.activity_at desc,o.activity_id offset 50
+  ) returning r.owner_id,r.activity_id
+ )
+ insert into public.live_recents_removed(owner_id,activity_id)
+  select owner_id,activity_id from evicted on conflict(owner_id,activity_id) do nothing;
+ select public.live_recents_compact_removed(p_owner);
 $$;
 revoke all on function public.live_recents_trim_ordinary(uuid) from public,anon,authenticated,service_role;
 
@@ -136,13 +158,7 @@ begin
  if not found then return false; end if;
  insert into public.live_recents_removed(owner_id,activity_id) values(v_owner,p_id)
  on conflict(owner_id,activity_id) do nothing;
- if (select count(*) from public.live_recents_removed where owner_id=v_owner)>512 then
-  update public.live_recents_preferences set generation=pg_catalog.gen_random_uuid() where owner_id=v_owner;
-  delete from public.live_recents_removed r where r.owner_id=v_owner and r.activity_id in (
-   select o.activity_id from public.live_recents_removed o where o.owner_id=v_owner
-   order by o.removed_at desc,o.activity_id offset 256
-  );
- end if;
+ perform public.live_recents_compact_removed(v_owner);
  return true;
 end; $$;
 revoke all on function public.live_recents_remove(uuid) from public,anon,authenticated,service_role;
@@ -177,7 +193,7 @@ begin
  select * into v_pref from public.live_recents_preferences where owner_id=p_owner for update;
  if not found or not v_pref.enabled or v_pref.generation is distinct from p_generation
  or not exists(select 1 from auth.users u where u.id=p_owner and u.is_anonymous is false) then return false; end if;
- -- A removed activity is never restored by a later job/status event.
+ -- A removed or evicted activity is never restored by a later job/status event.
  if exists(select 1 from public.live_recents_removed where owner_id=p_owner and activity_id=p_id) then return false; end if;
  select * into v_old from public.live_recents_references where owner_id=p_owner and activity_id=p_id;
  if found then
@@ -211,6 +227,5 @@ commit;
 -- simultaneous owner writes and clear serialize; 52 ordinary refs trim oldest 2;
 -- pinned and active refs survive trim; quiet refresh does not reorder or reinsert;
 -- no trigger/FK modifies source posts, assets, chats, auth or Shahada data.
--- Remaining review: authoritative producer identity/resolver, meaningful replay
--- suppression after ordinary trim, bounded exempt retention,
+-- Remaining review: authoritative producer identity/resolver, bounded exempt retention,
 -- pin lifecycle/retention policy, progress precision, indexes and publication scope.

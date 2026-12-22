@@ -74,9 +74,19 @@ test("individual removal shares the owner lock and blocks replays before writes"
  assert.match(remove,/where owner_id=v_owner for update/);
  assert.match(remove,/delete from public\.live_recents_references where owner_id=v_owner and activity_id=p_id/);
  assert.match(remove,/insert into public\.live_recents_removed\(owner_id,activity_id\)/);
- assert.match(remove,/\)>512 then[\s\S]*?set generation=pg_catalog\.gen_random_uuid\(\)[\s\S]*?offset 256/);
+ assert.match(remove,/perform public\.live_recents_compact_removed\(v_owner\)/);
  assert.match(sql,/revoke all on public\.live_recents_removed from public,anon,authenticated,service_role/);
  assert.match(sql,/alter table public\.live_recents_removed enable row level security/);
  assert.match(sql,/if exists\(select 1 from public\.live_recents_removed where owner_id=p_owner and activity_id=p_id\) then return false; end if;\s*select \* into v_old/);
  assert.match(sql,/delete from public\.live_recents_removed where owner_id=v_owner;\s*update public\.live_recents_preferences/);
+});
+
+test("ordinary trim atomically fences evicted IDs and shares bounded generation compaction",async()=>{
+ const {readFile}=await import("node:fs/promises");
+ const sql=await readFile(new URL("../supabase/schema-review/live-recents-owner-projection.sql",import.meta.url),"utf8");
+ const compact=sql.slice(sql.indexOf("create function public.live_recents_compact_removed("),sql.indexOf("-- Internal trim helper"));
+ const trim=sql.slice(sql.indexOf("create function public.live_recents_trim_ordinary("),sql.indexOf("-- Pin is a user preference"));
+ assert.match(compact,/where owner_id=p_owner\)>512 then[\s\S]*?set generation=pg_catalog\.gen_random_uuid\(\)[\s\S]*?offset 256/);
+ assert.match(compact,/revoke all on function public\.live_recents_compact_removed\(uuid\) from public,anon,authenticated,service_role/);
+ assert.match(trim,/with evicted as \([\s\S]*?delete from public\.live_recents_references[\s\S]*?not o\.pinned and o\.status in \('ready','failed','cancelled'\)[\s\S]*?offset 50[\s\S]*?returning r\.owner_id,r\.activity_id[\s\S]*?insert into public\.live_recents_removed\(owner_id,activity_id\)[\s\S]*?select owner_id,activity_id from evicted[\s\S]*?select public\.live_recents_compact_removed\(p_owner\)/);
 });

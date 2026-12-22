@@ -120,7 +120,19 @@ do $$begin
  or not exists(select 1 from public.live_recents_references where activity_id='40000000-0000-0000-0000-000000000001' and status='running')
  or exists(select 1 from public.live_recents_references where activity_id in ('30000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000003'))
  then raise exception 'concurrent trim/pin/active invariant failed'; end if;
+ if (select count(*) from public.live_recents_removed where activity_id in ('30000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000003'))<>2
+ then raise exception 'Concurrent trim did not retain both replay fences'; end if;
 end$$;
+set role service_role;
+do $$
+declare a uuid:='00000000-0000-0000-0000-000000000001'; g uuid;
+begin
+ select generation into g from public.live_recents_preferences where owner_id=a;
+ if public.live_recents_record(a,g,'30000000-0000-0000-0000-000000000002','post','ready',9,now(),now(),true)
+ or public.live_recents_record(a,g,'30000000-0000-0000-0000-000000000003','post','ready',9,now(),now(),false)
+ then raise exception 'Concurrent trim replay accepted'; end if;
+end$$;
+reset role;
 SQL
 # Race 2: clear rotates the generation while a stale producer waits. The
 # producer must return false rather than restore the cleared history.
@@ -147,5 +159,6 @@ peer_pid=$!
 await_peer_lock
 finish_hold
 [[ "$(scalar "select count(*) from public.live_recents_references")" == 0 ]]
+[[ "$(scalar "select count(*) from public.live_recents_removed")" == 0 ]]
 [[ "$(scalar "select generation from public.live_recents_preferences where owner_id='00000000-0000-0000-0000-000000000001'")" != "$generation" ]]
 echo 'Concurrent owner trim and clear-generation races passed.'

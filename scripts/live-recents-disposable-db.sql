@@ -39,6 +39,9 @@ do $$begin
  or has_function_privilege('authenticated','public.live_recents_record(uuid,uuid,uuid,text,text,bigint,timestamptz,timestamptz,boolean,integer,integer,numeric)','EXECUTE')
  or has_function_privilege('anon','public.live_recents_set_pin(uuid,boolean)','EXECUTE')
  or has_function_privilege('service_role','public.live_recents_trim_ordinary(uuid)','EXECUTE')
+ or has_function_privilege('anon','public.live_recents_compact_removed(uuid)','EXECUTE')
+ or has_function_privilege('authenticated','public.live_recents_compact_removed(uuid)','EXECUTE')
+ or has_function_privilege('service_role','public.live_recents_compact_removed(uuid)','EXECUTE')
  or has_function_privilege('anon','public.live_recents_remove(uuid)','EXECUTE')
  or has_function_privilege('service_role','public.live_recents_remove(uuid)','EXECUTE')
  or not has_function_privilege('authenticated','public.live_recents_remove(uuid)','EXECUTE')
@@ -121,8 +124,9 @@ begin
    raise exception 'Post insert rejected: %',i;
   end if;
  end loop;
- if public.live_recents_record(a,g,'20000000-0000-0000-0000-000000000001','post','ready',2,ts,ts+interval '2 minutes',false,2,0,null) then
-  raise exception 'Quiet update recreated an expired reference';
+ if public.live_recents_record(a,g,'20000000-0000-0000-0000-000000000001','post','ready',2,ts,ts+interval '2 minutes',false,2,0,null)
+ or public.live_recents_record(a,g,'20000000-0000-0000-0000-000000000001','post','ready',3,now(),now(),true,3,0,null) then
+  raise exception 'Quiet or meaningful replay recreated an expired reference';
  end if;
 end$$;
 reset role;
@@ -161,6 +165,7 @@ begin
  new_generation:=public.live_recents_set_consent(true,true);
  if new_generation=old_generation or exists(select 1 from public.live_recents_references where owner_id=a)
  or public.live_recents_record(a,old_generation,'20000000-0000-0000-0000-000000000099','post','ready',1,now(),now(),true,0,0,null)
+ or exists(select 1 from public.live_recents_removed where owner_id=a)
  or (select count(*) from public.live_recents_references where owner_id<>a)<>1 then
   raise exception 'Clear isolation or stale generation rejection failed';
  end if;
@@ -227,6 +232,32 @@ begin
  perform public.live_recents_set_consent(true,true);
  if exists(select 1 from public.live_recents_removed where owner_id=a)
  then raise exception 'Clear did not purge replay fences'; end if;
+end$$;
+-- Exercise trim-triggered fence compaction on the cleared synthetic owner.
+insert into public.live_recents_removed(owner_id,activity_id,removed_at)
+ select '00000000-0000-0000-0000-000000000001',gen_random_uuid(),now()-interval '1 day'
+ from generate_series(1,512);
+insert into public.live_recents_references(owner_id,activity_id,kind,status,source_version,activity_at,updated_at)
+ select '00000000-0000-0000-0000-000000000001',
+ ('60000000-0000-0000-0000-'||lpad(i::text,12,'0'))::uuid,
+ 'post','ready',1,now()-interval '1 hour'+i*interval '1 second',now()
+ from generate_series(1,50) as i;
+do $$
+declare a uuid:='00000000-0000-0000-0000-000000000001'; old_generation uuid; new_generation uuid;
+begin
+ select generation into old_generation from public.live_recents_preferences where owner_id=a;
+ if not public.live_recents_record(a,old_generation,'60000000-0000-0000-0000-000000000051','post','ready',1,now(),now(),true) then
+  raise exception 'Trigger event for trim compaction rejected';
+ end if;
+ select generation into new_generation from public.live_recents_preferences where owner_id=a;
+ if new_generation=old_generation
+ or (select count(*) from public.live_recents_removed where owner_id=a)<>256
+ or not exists(select 1 from public.live_recents_removed where owner_id=a and activity_id='60000000-0000-0000-0000-000000000001')
+ or (select count(*) from public.live_recents_references where owner_id=a)<>50
+ or public.live_recents_record(a,old_generation,'60000000-0000-0000-0000-000000000099','post','ready',1,now(),now(),true)
+ or public.live_recents_record(a,new_generation,'60000000-0000-0000-0000-000000000001','post','ready',2,now(),now(),true)
+ or (select count(*) from public.live_recents_references where owner_id<>a)<>1
+ then raise exception 'Trim fence compaction or owner isolation failed'; end if;
 end$$;
 -- Even a legacy preference cannot let a guest receive durable producer events.
 insert into public.live_recents_preferences(owner_id,enabled) values ('00000000-0000-0000-0000-000000000003',true);

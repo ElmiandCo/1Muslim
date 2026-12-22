@@ -104,3 +104,21 @@ compaction. This is not a production migration or mounted feature. The
 scratch PostgreSQL fixture checks cross-owner/anonymous denial, single-item
 removal, active/pinned reference removal, both kinds of replay, bounded
 compaction, clear and privilege isolation. Exact new-head CI must pass.
+
+### Ordinary trim replay fence (review only)
+A quiet replay was already rejected after ordinary retention trim, but a
+higher-version meaningful replay of the same opaque activity ID could recreate
+an evicted row. Ordinary trim now deletes only eligible references and
+atomically records their IDs in the existing private replay fence table.
+Explicit removal and trim share one bounded compaction routine under the
+same owner preference lock. Clear/disable purges all fences. A genuinely new
+action must have a new activity ID; a delayed status or metric event must
+retain its original action ID and generation.
+When the combined fence count exceeds 512, rotate the generation before
+compacting to 256. This extends the existing trade-off to high-volume ordinary
+retention: older in-flight events for otherwise retained jobs may be rejected.
+Producers must reconcile current authoritative jobs under a newly authorized
+action rather than retagging delayed events. The disposable fixtures exercise
+meaningful replay after trim, trim-triggered compaction, concurrent producer
+trim fences and clear. No migration, production activation, mounted producer
+or device proof is included; exact new-head PostgreSQL CI is required.
