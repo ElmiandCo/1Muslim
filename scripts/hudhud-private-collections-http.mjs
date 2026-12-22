@@ -444,6 +444,39 @@ assert.ok([...recentA.items,...recentB.items].every(i=>Object.keys(i).sort().joi
 assert.equal((await recentFor(anon)).kind,'unauthorized');
 console.log('PASS JWT-scoped private recent media listing, deleted/unlinked exclusion, minimal metadata and anonymous/cross-account denial.');
 
+// Post-ready withdrawal: hide the item atomically, never return a link if
+// the signing request observes withdrawal, and disallow ordinary restoration.
+// A link actually issued before withdrawal remains a bounded bearer capability.
+const publishedItem={id:workerReady.itemId,object_path:a.id+'/'+workerReady.itemId+'.mp4'};
+const beforeWithdrawal=await issue(a.token,publishedItem);
+assert.equal(beforeWithdrawal.expiresIn,60);
+expiringUrl=new URL(beforeWithdrawal.signedUrl.startsWith('/object/')?'/storage/v1'+beforeWithdrawal.signedUrl:beforeWithdrawal.signedUrl,api);
+assert.equal(expiringUrl.origin,api);
+assert.ok((await fetch(expiringUrl,{redirect:'error',signal:AbortSignal.timeout(20000)})).ok);
+const racingLink=await issuePrivateMediaLink({accessToken:a.token,itemId:publishedItem.id},{
+ ...deps,signObject:async(...args)=>{
+  const link=await deps.signObject(...args);
+  await revokeFixture(workerQ);
+  return link;
+ }
+});
+assert.equal(racingLink,null,'withdrawal observed during signing discards capability');
+assert.equal(await issue(a.token,publishedItem),null,'no new owner link after withdrawal');
+assert.equal(await issue(b.token,publishedItem),null);assert.equal(await issue(anon,publishedItem),null);
+const afterWithdrawal=await statusFor(a.token,workerQ.id);
+assert.equal(afterWithdrawal.status.stage,'unavailable');
+assert.equal(afterWithdrawal.status.percent,null);
+assert.equal(afterWithdrawal.status.revision,workerReady.revision+1);
+assert.ok(!Object.hasOwn(afterWithdrawal.status,'itemId'));
+assert.ok(!(await recentFor(a.token)).items.some(i=>i.id===publishedItem.id));
+const withdrawn=pass(await req(table+'?id=eq.'+publishedItem.id+'&select=deleted_at,rights_revoked_at',service),'withdrawn metadata');
+assert.equal(withdrawn.length,1);assert.ok(withdrawn[0].deleted_at&&withdrawn[0].rights_revoked_at);
+denied(await req(table+'?id=eq.'+publishedItem.id,service,'PATCH',{deleted_at:null}),'withdrawn item cannot be restored like ordinary deletion');
+denied(await req(fixtureRightsPath(workerQ),service,'PATCH',{source_revoked_at:null}),'revocation cannot be cleared');
+denied(await req(fixtureRightsPath(workerQ),a.token,'PATCH',{source_revoked_at:null}),'owner cannot reset rights');
+denied(await download(a.token,publishedItem),'withdrawn direct owner read');
+console.log('PASS post-ready rights withdrawal hides collection and verified readiness atomically, blocks new signing and observed signing race; pre-existing bearer link expires normally.');
+
 // Check the actual last signed URL after expiration, without retaining or logging it.
 await new Promise(resolve=>setTimeout(resolve,66000));
 const expired=await fetch(expiringUrl,{redirect:'error',signal:AbortSignal.timeout(20000)});

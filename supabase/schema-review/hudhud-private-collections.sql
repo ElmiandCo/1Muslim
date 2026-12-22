@@ -9,6 +9,9 @@ create table public.hudhud_private_collection_items (
  byte_count bigint not null check(byte_count between 1 and 67108863),
  created_at timestamptz not null default now(),
  deleted_at timestamptz,
+ -- Rights withdrawal is not a user-restorable Recently Deleted action.
+ rights_revoked_at timestamptz,
+ check (rights_revoked_at is null or deleted_at is not null),
  check (object_path = owner_id::text || '/' || id::text ||
    case media_type when 'image/png' then '.png' when 'image/jpeg' then '.jpg' else '.mp4' end)
 );

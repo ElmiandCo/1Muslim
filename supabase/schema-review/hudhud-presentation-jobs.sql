@@ -39,6 +39,33 @@ alter table public.hudhud_presentation_attempts enable row level security;
 revoke all on public.hudhud_presentation_jobs,public.hudhud_presentation_attempts from public,anon,authenticated;
 grant select,insert,update on public.hudhud_presentation_jobs,public.hudhud_presentation_attempts to service_role;
 
+-- Post-publication rights withdrawal and collection removal are atomic.
+-- Keep the terminal job/artifact for audit; the status projection sees the
+-- unavailable item, and existing bearer links expire under their fixed TTL.
+-- No physical deletion here: issued links and retention need reviewed policy.
+create function public.hudhud_presentation_revoke_ready()
+returns trigger language plpgsql set search_path=pg_catalog as $
+begin
+ if old.source_revoked_at is not null and new.source_revoked_at is distinct from old.source_revoked_at
+   then raise exception 'presentation source revocation is permanent' using errcode='23514'; end if;
+ if old.stage='ready' then
+   if new.source_authorized_at is distinct from old.source_authorized_at
+     then raise exception 'published source approval is immutable; revoke explicitly' using errcode='23514'; end if;
+   if old.source_revoked_at is null and new.source_revoked_at is not null then
+     update public.hudhud_private_collection_items
+       set deleted_at=coalesce(deleted_at,clock_timestamp()),rights_revoked_at=new.source_revoked_at
+       where id=old.item_id and owner_id=old.owner_id;
+     new.revision:=least(old.revision+1,9007199254740991);
+   end if;
+ end if;
+ return new;
+end $;
+revoke all on function public.hudhud_presentation_revoke_ready() from public,anon,authenticated;
+grant execute on function public.hudhud_presentation_revoke_ready() to service_role;
+create trigger hudhud_presentation_revoke_ready_guard
+ before update of source_authorized_at,source_revoked_at on public.hudhud_presentation_jobs
+ for each row execute function public.hudhud_presentation_revoke_ready();
+
 create function public.hudhud_presentation_job_json(p public.hudhud_presentation_jobs)
 returns jsonb language sql stable set search_path=pg_catalog as $$
  select jsonb_build_object('id',(p).id,'ownerId',(p).owner_id,'snapshotSha256',(p).snapshot_sha256,
