@@ -58,7 +58,7 @@ export default function SearchGuestLanding({
 }:Props){
  const activity=useHomeRequestActivity(null);
  const guestHomeRoot=useRef<HTMLElement>(null);
- const selectActivity=(id:string)=>{
+ const selectActivity=async(id:string)=>{
   const anchor=activity.completedAnchor(id);if(!anchor)return false;
   return jumpToHomeConversationEntry(guestHomeRoot.current,anchor,()=>{const current=activity.completedAnchor(id);return current?.conversationId===anchor.conversationId&&current?.messageId===anchor.messageId});
  };

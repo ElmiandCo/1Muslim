@@ -194,7 +194,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  };
  const {liveTranscript,setLiveTranscript,heardTurns,rememberHeard,clearHeard}=useHudHudHeardReview();
  const [conversation]=useState(createHomeConversation);
- const selectActivity=(id:string)=>{
+ const selectActivity=async(id:string)=>{
   const anchor=activity.completedAnchor(id);if(!anchor||!conversation.resolveAnchor(anchor))return false;
   return jumpToHomeConversationEntry(homeRoot.current,anchor,()=>{const current=activity.completedAnchor(id);return current?.conversationId===anchor.conversationId&&current?.messageId===anchor.messageId&&Boolean(conversation.resolveAnchor(anchor))});
  };

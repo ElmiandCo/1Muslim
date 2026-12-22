@@ -2,7 +2,7 @@ import {decodeHomeConversationAnchor,type HomeConversationAnchor} from "../lib/h
 
 /** Scroll only the actual mounted transcript, rechecking the current activity
  * scope on deferred frames. Never submit, regenerate, focus, or scroll the page. */
-export function jumpToHomeConversationEntry(root:HTMLElement|null,value:HomeConversationAnchor,isCurrent:()=>boolean){
+export async function jumpToHomeConversationEntry(root:HTMLElement|null,value:HomeConversationAnchor,isCurrent:()=>boolean){
  const anchor=decodeHomeConversationAnchor(value);
  if(!root||!anchor||!root.isConnected||!isCurrent())return false;
  const selector='[data-history-conversation-id="'+anchor.conversationId+'"][data-history-turn-id="'+anchor.turnId+'"][data-history-message-id="'+anchor.messageId+'"]';
@@ -13,18 +13,19 @@ export function jumpToHomeConversationEntry(root:HTMLElement|null,value:HomeConv
  if(!target||!pane||!scroller||!root.contains(pane)||!root.contains(scroller))return false;
  const shelf=target.closest<HTMLElement>(".shcSpeechShelf");
  if(shelf?.dataset.mode==="hidden")pane.dispatchEvent(new CustomEvent("hudhud:shelf",{detail:"half"}));
+ return new Promise<boolean>(resolve=>{
  let frames=0;
  const scroll=()=>{
-  if(!root.isConnected||!isCurrent())return;
+  if(!root.isConnected||!isCurrent()){resolve(false);return}
   const item=find(),viewport=item?.closest<HTMLElement>(".shcSpeechHistory");
-  if(!item||!viewport||!root.contains(viewport))return;
+  if(!item||!viewport||!root.contains(viewport)){resolve(false);return}
   if(!viewport.clientHeight||!item.getClientRects().length){
-   if(++frames<30)requestAnimationFrame(scroll);
+   if(++frames<30)requestAnimationFrame(scroll);else resolve(false);
    return;
   }
   const top=viewport.scrollTop+item.getBoundingClientRect().top-viewport.getBoundingClientRect().top-8;
-  viewport.scrollTo({top:Math.max(0,top),behavior:"auto"});
+  viewport.scrollTo({top:Math.max(0,top),behavior:"auto"});resolve(true);
  };
  requestAnimationFrame(()=>requestAnimationFrame(scroll));
- return true;
+ });
 }
