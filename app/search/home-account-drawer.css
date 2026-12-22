@@ -1,0 +1,92 @@
+/* Partial smoked-glass overlay. Only explicitly reviewed in-flow visual
+   surfaces move; never transform the Home root or a fullscreen/modal ancestor.
+   The header and existing presenter remain mounted in their original positions. */
+.smhDrawerHost{--smh-account-width:min(82vw,360px);--smh-drawer-top:env(safe-area-inset-top,0px)}
+body:has(.hhPanes[data-full],.smhDialogBackdrop,.smhAudioIntroOverlay,.gscBackdrop,.gscSheet[aria-modal="true"],dialog[open]:not(.smhDrawerHost *)) .smhDrawerHost{visibility:hidden!important;pointer-events:none!important}
+body:has(.hhPanes[data-full],.smhDialogBackdrop,.smhAudioIntroOverlay,.gscBackdrop,.gscSheet[aria-modal="true"],dialog[open]:not(.smhDrawerHost *)) .smhDrawerHost :is(.smhDrawer,.smhDrawerDismiss){visibility:hidden!important;pointer-events:none!important}
+.smhDrawerHost{position:fixed;inset:0;z-index:2147482000;pointer-events:none;overflow:clip;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--drawer-bg:rgba(255,255,255,.66);--drawer-ink:#203137;--drawer-muted:#445b62;--drawer-line:rgba(66,90,98,.18);--drawer-soft:rgba(255,255,255,.48);--drawer-entry-x:-108%;--drawer-shadow:8px 9px 32px rgba(19,35,46,.19)}
+.smhDrawerHost[data-night="true"]{--drawer-bg:rgba(18,27,39,.72);--drawer-ink:#eef3f6;--drawer-muted:#d0dbe2;--drawer-line:rgba(206,222,231,.19);--drawer-soft:rgba(41,53,68,.5);--drawer-shadow:8px 9px 32px rgba(0,0,0,.36)}
+.smhDrawerHost[data-side="right"]{--drawer-entry-x:108%;--drawer-shadow:-8px 9px 32px rgba(19,35,46,.19)}
+.smhDrawerHost[data-night="true"][data-side="right"]{--drawer-shadow:-8px 9px 32px rgba(0,0,0,.36)}
+.smhDrawer{position:absolute;inset:var(--smh-drawer-top) auto 0 0;width:var(--smh-account-width);box-sizing:border-box;display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain;background:var(--drawer-bg);color:var(--drawer-ink);padding:12px 14px max(18px,env(safe-area-inset-bottom,0px));translate:var(--drawer-entry-x) 0;visibility:hidden;transition:translate 320ms cubic-bezier(.2,.8,.2,1),visibility 0s linear 320ms;box-shadow:var(--drawer-shadow);border:1px solid var(--drawer-line);border-radius:0 22px 0 0;-webkit-backdrop-filter:blur(12px) saturate(1.06);backdrop-filter:blur(12px) saturate(1.06)}
+.smhDrawerHost[data-side="right"] .smhDrawer{left:auto;right:0;border-radius:22px 0 0 0}
+.smhDrawerHost[data-open="true"] .smhDrawer{translate:var(--smh-drawer-drag,0px) 0;visibility:visible;transition:translate 320ms cubic-bezier(.2,.8,.2,1),visibility 0s;pointer-events:auto;z-index:1}
+@keyframes smhDrawerEnter{from{translate:var(--drawer-entry-x) 0}to{translate:0 0}}
+.smhDrawerDismiss{position:absolute;inset:0;border:0;background:rgba(0,0,0,.13);pointer-events:auto;cursor:pointer}
+.smhDrawerHost[data-side="right"] .smhDrawerDismiss{left:0;right:var(--smh-account-width)}
+.smhDrawerToggleGlyph{width:20px;height:20px;filter:drop-shadow(0 2px 3px rgba(20,35,47,.13))}
+@supports not ((backdrop-filter:blur(12px)) or (-webkit-backdrop-filter:blur(12px))){.smhDrawerHost{--drawer-bg:rgba(255,255,255,.86)}.smhDrawerHost[data-night="true"]{--drawer-bg:rgba(18,27,39,.88)}}
+@media(prefers-reduced-transparency:reduce){.smhDrawerHost{--drawer-bg:#f7fafb}.smhDrawerHost[data-night="true"]{--drawer-bg:#172331}.smhDrawer{-webkit-backdrop-filter:none;backdrop-filter:none}}
+.smhDrawerHeader{display:flex;align-items:center;gap:8px;padding:0 0 23px;margin-bottom:9px;border-bottom:1px solid var(--drawer-line)}
+.smhDrawerAvatar{display:flex;align-items:center;gap:10px;flex:1;min-width:0;text-align:left;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.smhDrawerAvatar img{width:48px;height:48px;flex:none;object-fit:cover;border-radius:50%;border:1px solid var(--drawer-line)}
+.smhDrawerAvatar>span,.smhDrawerRow>span:nth-child(2){display:grid;gap:3px;min-width:0;flex:1}
+.smhDrawerAvatar strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px}
+.smhDrawer small{color:var(--drawer-muted);font-size:11px;line-height:1.3;font-weight:450}
+.smhDrawerClose{width:36px;height:36px;flex:none;border:1px solid var(--drawer-line);border-radius:50%;background:var(--drawer-soft);color:inherit;font:22px/1 system-ui;cursor:pointer}
+.smhDrawerRow{display:flex;align-items:center;gap:10px;width:100%;min-height:58px;padding:8px 5px;text-align:left;border:0;background:transparent;color:inherit;font:650 14px/1.3 system-ui;cursor:pointer;border-radius:12px}
+.smhDrawerRow:hover,.smhDrawerRow[aria-expanded=true]{background:var(--drawer-soft)}
+.smhDrawerIcon{display:grid;place-items:center;width:34px;height:34px;flex:none;font-size:22px;color:var(--drawer-muted)}
+.smhDrawerIcon svg{width:22px;height:22px}
+.smhDrawerRow i{font:22px/1 system-ui;color:var(--drawer-muted)}
+.smhDrawerPluginPanel{padding:8px 0 14px;min-width:0;overflow-wrap:anywhere}
+.smhDrawerPluginPanel .pcxShell{min-width:0;max-width:100%}
+.smhDrawerAdmin{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:16px}
+.smhDrawerAdmin:empty{display:none}
+.smhDrawerAdmin .hvLaunch,.smhDrawerAdminLink{display:inline-flex;align-items:center;min-height:38px;border:1px solid var(--drawer-line);background:var(--drawer-soft);color:var(--drawer-ink);border-radius:12px;padding:8px 12px;text-decoration:none;font:650 13px system-ui;cursor:pointer}
+.smhDrawer footer{margin-top:auto;padding-top:24px;color:var(--drawer-muted);font-size:11px}
+.smhDrawer :is(button,a):focus-visible,.smhDrawerDismiss:focus-visible{outline:2px solid #7d9db5;outline-offset:2px}
+/* Match the actual shared header entry, not the obsolete root attribute.
+   Keep the moon and drawer on the same utility row, and never hide an
+   existing control when Director/Stories makes a member header crowded. */
+.smhPage.smhEditorialFit .smhHeader:has(.smhHomeDrawerToggle){flex-wrap:nowrap;align-items:center;gap:6px}
+.smhPage.smhEditorialFit .smhHeader:has(.smhHomeDrawerToggle) .smhHeaderLeft{min-width:0;flex-shrink:0;gap:3px}
+.smhPage.smhEditorialFit .smhHeader:has(.smhHomeDrawerToggle) .smhUtilities{min-width:0;flex-wrap:nowrap;gap:3px;overflow-x:auto;overscroll-behavior-inline:contain;padding-block:4px;margin-block:-4px;scrollbar-width:thin}
+.smhPage.smhEditorialFit .smhHeader:has(.smhHomeDrawerToggle) .smhUtilities>*{flex-shrink:0}
+.smhDrawerPrivateContent{min-width:0;width:100%;container-type:inline-size;overflow-wrap:anywhere}
+.smhDrawer footer{display:grid;gap:10px}
+.smhDrawerReturn{min-height:44px;width:100%;padding:5px 8px;border:1px solid var(--drawer-line);border-radius:12px;background:var(--drawer-soft);color:var(--drawer-ink);font:600 13px/1.25 system-ui;cursor:pointer}
+@media(max-width:380px){
+ .smhPage.smhEditorialFit .smhHeader:has(.smhHomeDrawerToggle){padding-inline:7px;gap:3px}
+ .smhPage.smhEditorialFit .smhHeader:has(.smhHomeDrawerToggle) .smhUtilities,.smhPage.smhEditorialFit .smhHeader:has(.smhHomeDrawerToggle) .smhHeaderLeft{gap:2px}
+ .smhPage.smhEditorialFit .smhHeader:has(.smhHomeDrawerToggle) :is(.smhOrb,.smhHeaderSpeaker){width:29px;height:34px;min-height:34px;flex-basis:29px}
+ .smhPage.smhEditorialFit .smhHeader:has(.smhHomeDrawerToggle) .smhLogo{font-size:18px}
+ .smhPage.smhEditorialFit.smhGuestMemberParity .smhHeader:has(.smhHomeDrawerToggle) .smhGuestJoin{padding-inline:8px;font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){.smhDrawer,.smhPage [data-home-drawer-motion-surface="true"]{transition:none!important;animation:none!important}.smhPage [data-home-drawer-motion-surface="true"]{translate:none!important;scale:none!important}}
+
+/* Deliberate touch surfaces only: do not override page-wide scroll, native
+   media, composer, browser edge gestures or the active HudHud canvas. */
+.smhDrawer,.smhDrawerDismiss{touch-action:pan-y pinch-zoom}
+.smhDrawerHost[data-dragging="true"] .smhDrawer{transition:none}
+.smhDrawerAudio{display:grid;gap:8px;margin-bottom:14px}
+.smhDrawerAudioRow{display:flex;gap:6px}
+.smhDrawerAudioRow button{flex:1;min-width:0;min-height:48px;display:grid;gap:3px;padding:6px;border:1px solid var(--drawer-line);border-radius:12px;background:var(--drawer-soft);color:inherit;font:650 12px/1.3 system-ui;cursor:pointer}
+.smhDrawerAudioRow button[aria-pressed=true]{border-color:#9856ed}
+.smhDrawerMeter{min-height:34px;display:grid;place-items:center;border-radius:10px;background:rgba(115,57,184,.15);color:var(--drawer-ink)}
+.smhDrawerMeter meter{width:90%;accent-color:#9856ed}
+.smhDrawerPinned h2,.smhDrawerRecentsHeading{font:700 15px/1.3 system-ui;margin:12px 4px 5px}
+.smhDrawerRow:disabled{opacity:.65;cursor:default}
+.smhDrawerEmpty{color:var(--drawer-muted);font:450 12px/1.4 system-ui;margin:8px 5px}
+
+/* Existing consented saved titles, distinct from the full activity projection. */
+.smhSavedChats{min-width:0;margin:16px 0 6px;padding:12px 8px;border-top:1px solid var(--drawer-line)}
+.smhSavedChats h2{font:650 14px/1.3 system-ui;margin:0 0 4px}
+.smhSavedChats p{font:450 12px/1.5 system-ui;color:var(--drawer-muted);margin:10px 0}
+.smhSavedChats ul{list-style:none;padding:0;margin:10px 0;display:grid;gap:5px}
+.smhSavedChats li{border-radius:8px;padding:8px;background:var(--drawer-soft);font:500 12px/1.4 system-ui;overflow-wrap:anywhere;min-width:0}
+.smhSavedChatsManage{display:flex;justify-content:space-between;align-items:center;min-height:44px;color:inherit;font:600 12px/1.4 system-ui;text-decoration:none;gap:5px}
+
+/* Real, scoped foreground activity only. Stable turn IDs prevent repeat entrances. */
+.smhLiveRequests{margin:5px 0 10px;min-width:0}
+.smhLiveRequests h3{font:650 12px/1.35 system-ui;margin:0 5px 6px;color:var(--drawer-muted)}
+.smhLiveRequests ul{display:grid;gap:6px;list-style:none;margin:0;padding:0}
+.smhLiveRequest{display:flex;gap:10px;align-items:center;padding:10px 9px;border:1px solid var(--drawer-line);border-radius:12px;background:var(--drawer-soft);animation:smhLiveRequestArrival .34s cubic-bezier(.2,.8,.2,1) both}
+.smhLiveRequest>span:nth-child(2){display:grid;gap:3px;min-width:0}
+.smhLiveRequest strong{font:650 13px/1.3 system-ui}
+.smhLiveRequestDot{width:10px;height:10px;flex:none;border-radius:50%;background:var(--drawer-muted)}
+.smhLiveRequest[data-status="running"] .smhLiveRequestDot{background:#9856ed;animation:smhLiveRequestPulse 1.4s ease-out 3}
+.smhLiveRequest[data-status="completed"] .smhLiveRequestDot{background:#269d72}
+@keyframes smhLiveRequestArrival{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes smhLiveRequestPulse{0%,100%{box-shadow:0 0 0 0 #9856ed00}45%{box-shadow:0 0 0 6px #9856ed45}}
+@media(prefers-reduced-motion:reduce){.smhLiveRequest,.smhLiveRequestDot{animation:none!important}}
