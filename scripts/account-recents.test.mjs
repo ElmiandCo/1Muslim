@@ -31,3 +31,17 @@ test("mounted separately from optional AI memory, with verified owner and no bro
  assert.ok(drawer.includes("<AccountRecentGroups"));assert.ok(drawer.includes("<HomeSavedChats"));
  assert.doesNotMatch(ribbon,/Tap to talk|hhIdleTypography|hhConversationNav/);assert.ok(ribbon.includes("onNavigate?.(direction)"));
 });
+
+test("device activity requires a distinct affirmative versioned choice, never a legacy pause flag",()=>{
+ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const client=read("app/lib/account-recents-client.ts"),groups=read("app/search/AccountRecentGroups.tsx"),layout=read("app/layout.tsx");
+ assert.match(client,/RECENTS_CONSENT_SUFFIX=":consent:2026-12-22"/);
+ assert.match(client,/getItem\(key\+RECENTS_CONSENT_SUFFIX\)===RECENTS_CONSENT_VALUE/);
+ assert.match(client,/hasDeviceRecentConsent\(key\)&&localStorage\.getItem\(key\+RECENTS_PAUSE_SUFFIX\)==="0"/);
+ assert.equal((client.match(/if\(!mayWriteDeviceRecent\(key\)\)return false;/g)||[]).length,2);
+ assert.match(groups,/setRows\(allowed\?readAccountRecents\(localStorage\.getItem\(key\)\):\[\]\)/);
+ assert.match(groups,/if\(action==="clear"\)[\s\S]*?setItem\(key\+RECENTS_PAUSE_SUFFIX,"1"\);localStorage\.removeItem\(key\+RECENTS_CONSENT_SUFFIX\);localStorage\.removeItem\(key\)/);
+ assert.match(groups,/else if\(action==="enable"\)[\s\S]*?localStorage\.removeItem\(key\);\s*localStorage\.setItem\(key\+RECENTS_CONSENT_SUFFIX,RECENTS_CONSENT_VALUE\)/);
+ assert.match(groups,/if\(!hasDeviceRecentConsent\(key\)\)return;/);
+ assert.doesNotMatch(layout.match(/if\(GUEST_MAINTENANCE\)return ([^\n]+)/)?.[1]||"",/<AccountRecentCapture/);
+});
