@@ -5,6 +5,12 @@ on:
       - 'supabase/schema-review/quran-journeys*'
       - 'app/lib/quran-journey-*'
       - 'scripts/quran-journey-*.test.mjs'
+      - 'scripts/run-quran-journey-browser-contract.sh'
+      - 'scripts/fixtures/quran-journey-browser-page.tsx.txt'
+      - 'app/components/AnalyticsTimeline*'
+      - 'app/components/QuranJourneyControls.tsx'
+      - 'app/components/QuranAnalyticsChart.tsx'
+      - 'app/components/useQuranJourneyActivity.ts'
       - '.github/workflows/quran-journey-contracts.yml'
   workflow_dispatch:
 permissions:
@@ -39,3 +45,28 @@ jobs:
         run: bash supabase/schema-review/quran-journeys.concurrent.sh
       - name: Test elapsed-day analytics
         run: node --test scripts/quran-journey-comparison.test.mjs scripts/quran-journey-queue.test.mjs scripts/interactive-chart-data.test.mjs scripts/quran-journey-integration.test.mjs
+
+  authenticated-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install scoped local test dependencies
+        run: |
+          npm install --no-audit --no-fund
+          npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps chromium webkit
+      - name: Real local authenticated mobile and desktop journey contract
+        run: bash scripts/run-quran-journey-browser-contract.sh
+      - name: Retain CLI-generated migration candidate (no credentials)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: reviewed-quran-journey-migration
+          path: journey-migration-candidate/*_quran_journey_history.sql
+          if-no-files-found: error
+          retention-days: 3
