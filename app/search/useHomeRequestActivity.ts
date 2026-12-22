@@ -25,7 +25,7 @@ export function useHomeRequestActivity(ownerId:string|null|undefined,historyCons
    if(disposed||scopeKey===null||ownerId===undefined)return;
    let sessionId:string;
    try{sessionId=globalThis.crypto.randomUUID()}catch{return}
-   const controller=createHomeRequestController({sessionId,ownerId,historyConsent:retain},{
+   const controller:HomeRequestController|null=createHomeRequestController({sessionId,ownerId,historyConsent:retain},{
     onChange:state=>{
      if(!disposed&&current.current?.controller===controller)setView(state?{key:scopeKey,state}:null);
     }
@@ -51,6 +51,6 @@ export function useHomeRequestActivity(ownerId:string|null|undefined,historyCons
   const lease=current.current;
   return lease&&lease.key===scopeKey?lease.controller.begin(eligible):null;
  },[scopeKey]);
- const requestActivity=view?.key===scopeKey?view.state:undefined;
+ const requestActivity=view&&view.key===scopeKey?view.state:undefined;
  return {begin,requestActivity,requestSessionId:requestActivity?.sessionId};
 }

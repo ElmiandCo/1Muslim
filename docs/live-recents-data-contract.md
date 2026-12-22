@@ -162,3 +162,21 @@ It is NOT mounted yet. The shared Home owner must mount this narrow interface:
   iPhone Safari/desktop, then exact integrated CI and Vercel before release.
   Presentation restoration remains separate until an authorized real manifest
   resolver exists. No fabricated cards, no regeneration or autoplay.
+
+### Actual Home integration candidate (current main)
+After the shared HudHud writer completed its active pass, the narrow coordinated
+mount was added in existing #2221, not a second drawer or branch. Guest
+SearchGuestLanding and member SearchMemberHome now pass scoped state to the
+existing drawer and the same begin callback to the actual request owner.
+Guest SearchGuestHudHudHome binds at the real foreground fetch; member
+ProfileImmersiveStage binds one original lease to the actual AbortController.
+Early committed member voice and its subsequent effect share that exact lease.
+Personal chat, profile avatar, local-only operations and speculative prefetch
+are excluded. Maintenance, quota and failed replies are not successes.
+Member scope is verified by the existing getUser and revoked on auth events;
+no member terminal history is retained until dedicated activity-history consent
+and durable projection are actually available. Guest terminal rows remain
+ephemeral (up to 12). Source contracts and controller fixtures exercise these
+boundaries; full exact-head builds and actual browser/device acceptance remain.
+No change to provider calls, voice playback, capture, route payload, payment,
+hosted schema or public saved-chat endpoint. This is not deployed yet.

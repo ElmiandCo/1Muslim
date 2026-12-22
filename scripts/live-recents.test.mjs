@@ -159,3 +159,41 @@ test("a failing display observer cannot fail the underlying request lease",()=>{
  const c=createHomeRequestController({sessionId:activityUuid(1),ownerId:null},{newId:()=>activityUuid(2),now:()=>100,onChange:()=>{throw Error("observer")}});
  const lease=c.begin(true);assert.equal(lease.finish("completed"),true);assert.equal(c.getSnapshot().rows[0].status,"completed");
 });
+
+test("both actual Home headers pass the scoped live request state to the existing drawer",async()=>{
+ const {readFile}=await import("node:fs/promises");
+ const read=p=>readFile(new URL("../"+p,import.meta.url),"utf8");
+ const [guestLanding,memberHome,adapter]=await Promise.all([read("app/search/SearchGuestLanding.tsx"),read("app/search/SearchMemberHome.tsx"),read("app/search/useHomeRequestActivity.ts")]);
+ for(const source of [guestLanding,memberHome]){
+  assert.match(source,/<HomeDrawerHeaderEntry[^>]*requestActivity=\{activity.requestActivity\} requestSessionId=\{activity.requestSessionId\}/);
+  assert.match(source,/onRequestBegin=\{activity.begin\}/);
+ }
+ assert.match(guestLanding,/const activity=useHomeRequestActivity\(null\)/);
+ assert.match(memberHome,/useHomeRequestActivity\(member\?\.id===activityOwner\?activityOwner:undefined,false\)/);
+ assert.match(memberHome,/setActivityOwner\(!activityRevoked&&user.is_anonymous!==true&&/);
+ assert.match(memberHome,/activityRevoked=true;setActivityOwner\(undefined\)/);
+ assert.match(memberHome,/activityAuth.unsubscribe\(\)/);
+ assert.match(adapter,/const pagehide=\(\)=>revoke\(\)/);
+ assert.match(adapter,/if\(event.persisted\)start\(\)/);
+ assert.doesNotMatch(adapter,/localStorage|sessionStorage|dispatchEvent|fetch\(/);
+});
+test("real guest and member transport retain original leases across outcome and abort paths",async()=>{
+ const {readFile}=await import("node:fs/promises");
+ const read=p=>readFile(new URL("../"+p,import.meta.url),"utf8");
+ const [guest,stage]=await Promise.all([read("app/search/SearchGuestHudHudHome.tsx"),read("app/profile/ProfileImmersiveStage.tsx")]);
+ assert.match(guest,/const controller=new AbortController\(\);activeAsk.current=controller;[\s\S]*?const activity=onRequestBegin\?\.\(!isPersonalChat\)\?\?null/);
+ assert.match(guest,/controller.signal.addEventListener\("abort",\(\)=>activity.finish\("cancelled"\),\{once:true\}\)/);
+ assert.match(guest,/isHudHudFreeLimitError\(data,response.status\)[\s\S]*?activity\?\.finish\("failed"\)/);
+ assert.match(guest,/conversation.complete\(turn,local.content\);activity\?\.finish\("completed"\)/);
+ assert.match(guest,/conversation.complete\(turn,next.content,Date.now\(\),data.maintenance===true\?undefined:next\)\)\{activity\?\.finish\("cancelled"\);return\}/);
+ assert.match(guest,/activity\?\.finish\(data.maintenance===true\?"failed":"completed"\)/);
+ assert.match(stage,/if\(request.mode!=="search"&&request.mode!=="hudhud"\)return null/);
+ assert.match(stage,/controller.signal.addEventListener\("abort",\(\)=>lease.finish\("cancelled"\),\{once:true\}\)/);
+ assert.match(stage,/activity=beginActivity\(next,controller\),response=ask\(next,controller\)/);
+ assert.match(stage,/pending.current=\{request:next,controller,response,activity\}/);
+ assert.match(stage,/const activity=early\?early.activity:beginActivity\(request,controller\)/);
+ assert.match(stage,/isHudHudFreeLimitError\(payload,response.status\)\)\{\s*activity\?\.finish\("failed"\)/);
+ assert.match(stage,/if\(ai\)\{\s*activity\?\.finish\(ai.maintenance===true\?"failed":"completed"\)/);
+ assert.match(stage,/if\(!webResult\)\{\s*activity\?\.finish\("failed"\)/);
+ assert.match(stage,/activity\?\.finish\("failed"\);\s*const assistant:HudHudLine=\{role:"assistant",content:hudHudExplanationPrompt/);
+});
