@@ -119,3 +119,31 @@ test("global notice claim rejects spoofed origins without verified owner authori
  await check({user:identity,owner:true,site:"same-origin"},200,authorized,true);
  await check({user:identity,owner:true,site:"same-origin"},200,authorized);
 });
+
+test("the topic image acquisition deadline releases the stage and rejects late results",()=>{
+ const hero=read("app/search/HudHudTopicImpact.tsx");
+ const effect=hero.match(/const waiting=!current\|\|current\.phase==="decoding";\s*useLayoutEffect\(\(\)=>\{([\s\S]*?)\n \},\[key,active,waiting\]\);/);
+ assert.ok(effect,"deadline is stable across failed decoding candidates");
+ const activeExpression=hero.match(/const active=([^;]+);/)[1];
+ const activeFor=(key,unavailable)=>runInNewContext(activeExpression,{key,unavailable});
+ const key={subjectKey:"cats"},next={subjectKey:"dogs"},repeat={subjectKey:"cats"};
+ let unavailable=null,activeKey={current:key},pending=null,clears=0;
+ const window={setTimeout(fn,ms){assert.equal(ms,12000);pending=fn;return 1}};
+ const clearTimeout=()=>{pending=null;clears++};
+ const arm=(key,active,waiting)=>runInNewContext("(function(){"+effect[1]+"})()",{key,active,waiting,activeKey,window,clearTimeout,setUnavailable:v=>{unavailable=v}});
+ assert.equal(activeFor(key,unavailable),true);
+ const cleanup=arm(key,true,true);assert.equal(typeof pending,"function");
+ pending();assert.equal(activeKey.current,null);assert.equal(unavailable,key);
+ assert.equal(activeFor(key,unavailable),false);cleanup();assert.equal(clears,1);
+ assert.equal(arm(key,false,true),undefined);assert.equal(pending,null);
+ assert.equal(activeFor(repeat,unavailable),true);
+ activeKey.current=next;const cancelOld=arm(key,true,true);pending();
+ assert.equal(activeKey.current,next);assert.equal(unavailable,key);cancelOld();
+ assert.equal(arm(next,true,false),undefined);assert.equal(pending,null);
+ assert.match(hero,/useMemo<TopicLease\|null>\(\(\)=>subjectKey\?\{subjectKey,requestScope\}:null,\[subjectKey,requestScope\]\)/);
+ assert.match(hero,/activeKey\.current=active\?key:null/);
+ assert.match(hero,/!ctrl\.signal\.aborted&&activeKey\.current===key\)setLookup/);
+ assert.match(hero,/if\(!active\|\|!key\)\{if\(frame\)setFrame\(null\);return\}/);
+ assert.match(hero,/const current=active&&frame\?\.key===key\?frame:null/);
+ assert.match(hero,/const stage=active\?<div/);
+});

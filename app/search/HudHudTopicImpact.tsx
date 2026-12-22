@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useLayoutEffect,useRef,useState,type RefObject,type CSSProperties} from "react";
+import {useEffect,useLayoutEffect,useMemo,useRef,useState,type RefObject,type CSSProperties} from "react";
 import type {HudHudImage} from "../hudhud/HudHudFocusStage";
 import {requestHudHudTopicImpact} from "../components/hudhud-flight-binding";
 import {UnsplashPhotoCredit} from "../components/UnsplashPhotoCredit";
@@ -14,7 +14,8 @@ import {decodeHomePhoto} from "../lib/hudhud-rendered-photo";
 import {reconcileTopicPhotoMetadata,topicImpactSubjectKey,type ImpactPoint,type TopicPhotoOrigin} from "../lib/hudhud-topic-impact";
 import "./hudhud-topic-impact.css";
 
-type TopicFrame={key:string;id:string;photo:HudHudImage;src:string;origin:TopicPhotoOrigin;phase:"decoding"|"flight"|"shown";point?:ImpactPoint};
+type TopicLease={subjectKey:string;requestScope:string|number|undefined};
+type TopicFrame={key:TopicLease;id:string;photo:HudHudImage;src:string;origin:TopicPhotoOrigin;phase:"decoding"|"flight"|"shown";point?:ImpactPoint};
 let nextId=0;
 const photoSrc=(photo:HudHudImage)=>safeGalleryUrl(photo.imageUrl)||safeGalleryUrl(photo.thumbnailUrl);
 const metadataFields=["title","imageUrl","thumbnailUrl","pageUrl","source","width","height","attribution","photographerUrl","downloadLocation","preferredVisual"] as const;
@@ -28,21 +29,25 @@ function suitable(photo:HudHudImage,subject:string){
 }
 /** Topic identity, not narration offsets or source arrivals, owns the first
  * image. A correction or explicit source rejection invalidates the lease. */
-export function useHudHudTopicImpact({root,subject,enabled,photos}:{root:RefObject<HTMLDivElement|null>;subject:string;enabled:boolean;photos:HudHudImage[]}){
- const key=enabled?topicImpactSubjectKey(subject):"";
- const [lookup,setLookup]=useState<{key:string;photos:HudHudImage[]}|null>(null);
+export function useHudHudTopicImpact({root,subject,enabled,photos,requestScope}:{root:RefObject<HTMLDivElement|null>;subject:string;enabled:boolean;photos:HudHudImage[];requestScope?:string|number}){
+ const subjectKey=enabled?topicImpactSubjectKey(subject):"";
+ // Each activation is a separate lease, even when returning to the same subject.
+ // The shared stage may additionally supply its actual request/cue generation.
+ const key=useMemo<TopicLease|null>(()=>subjectKey?{subjectKey,requestScope}:null,[subjectKey,requestScope]);
+ const [lookup,setLookup]=useState<{key:TopicLease;photos:HudHudImage[]}|null>(null);
  const [frame,setFrame]=useState<TopicFrame|null>(null);
- const [rejected,setRejected]=useState<{key:string;urls:string[]}>({key:"",urls:[]});
+ const [rejected,setRejected]=useState<{key:TopicLease|null;urls:string[]}>({key:null,urls:[]});
  const [notice,setNotice]=useState("");
- const [unavailable,setUnavailable]=useState("");
+ const [unavailable,setUnavailable]=useState<TopicLease|null>(null);
  const image=useRef<HTMLImageElement>(null);
- const activeKey=useRef(key);activeKey.current=key;
- const current=frame?.key===key?frame:null;
+ const active=!!key&&unavailable!==key;
+ const activeKey=useRef<TopicLease|null>(null);activeKey.current=active?key:null;
+ const current=active&&frame?.key===key?frame:null;
  const blocked=rejected.key===key?rejected.urls:[];
  // A fixed public subject uses the shared verified provider cache, including
  // Google Images via Serper. Never send interim free-form speech.
  useEffect(()=>{
-  if(!key)return;
+  if(!active||!key)return;
   const ctrl=new AbortController();
   const timer=window.setTimeout(()=>{
    if(document.hidden||ctrl.signal.aborted)return;
@@ -51,9 +56,9 @@ export function useHudHudTopicImpact({root,subject,enabled,photos}:{root:RefObje
    }).catch(()=>{if(!ctrl.signal.aborted&&activeKey.current===key)setLookup({key,photos:[]})});
   },180);
   return()=>{clearTimeout(timer);ctrl.abort()};
- },[key,subject]);
+ },[key,subject,active]);
  useLayoutEffect(()=>{
-  if(!key){setFrame(null);setUnavailable("");return}
+  if(!active||!key){if(frame)setFrame(null);return}
   const prefetched=lookup?.key===key?lookup.photos:[];
   if(current){
    const revision=reconcileTopicPhotoMetadata(current.photo,current.src,current.origin,photos,prefetched,photoSrc,p=>suitable(p,subject),blocked);
@@ -72,9 +77,9 @@ export function useHudHudTopicImpact({root,subject,enabled,photos}:{root:RefObje
   });
   const src=photo&&(safeGalleryUrl(photo.imageUrl)||safeGalleryUrl(photo.thumbnailUrl));
   if(photo&&src)setFrame({key,id:"topic-"+(++nextId),photo,src,origin:photos.includes(photo)?"home":"lookup",phase:"decoding"});
- },[key,subject,current,frame,lookup,photos,rejected]);
+ },[key,subject,current,frame,lookup,photos,rejected,active]);
  const fail=(id:string,src:string)=>{
-  if(activeKey.current!==key)return;
+  if(!key||activeKey.current!==key)return;
   setRejected(old=>({key,urls:[...(old.key===key?old.urls:[]),src].slice(-40)}));
   setFrame(old=>old?.id===id?null:old);
  };
@@ -104,11 +109,18 @@ export function useHudHudTopicImpact({root,subject,enabled,photos}:{root:RefObje
    setFrame(old=>old?.id===id&&old.phase==="flight"?{...old,phase:"shown",point}:old);
   });
  },[key,current?.id,current?.phase,root]);
- useEffect(()=>{
-  if(!key||current)return;
-  const timeout=window.setTimeout(()=>{if(activeKey.current===key)setUnavailable(key)},12000);
+ // Bound the whole image acquisition interval, not each individual candidate.
+ // Successful decoding releases the deadline so an intentional orb grab is not timed out.
+ const waiting=!current||current.phase==="decoding";
+ useLayoutEffect(()=>{
+  if(!active||!key||!waiting)return;
+  const timeout=window.setTimeout(()=>{
+   if(activeKey.current!==key)return;
+   activeKey.current=null;
+   setUnavailable(key);
+  },12000);
   return()=>clearTimeout(timeout);
- },[key,current?.id]);
+ },[key,active,waiting]);
  useEffect(()=>{
   if(!current)return;
   const reject=(event:Event)=>{
@@ -128,14 +140,12 @@ export function useHudHudTopicImpact({root,subject,enabled,photos}:{root:RefObje
    }).catch(()=>{/* No local repeat or guessed global claim. */});
  },[current?.phase,claimAttempted]);
  const shown=current?.phase==="shown";
- const active=!!key;
  const style=current?.point?{"--hh-impact-x":(current.point.x*100)+"%","--hh-impact-y":(current.point.y*100)+"%"} as CSSProperties:undefined;
  const stage=active?<div className="hhTopicImpactStage" data-phase={current?.phase||"waiting"} style={style}>
   {current&&<img ref={image} key={current.id} src={current.src} data-home-photo="" data-ready={shown?"true":"false"}
    alt={shown?current.photo.title:""} aria-hidden={!shown} decoding="async" fetchPriority="high" referrerPolicy="no-referrer"/>}
   {shown&&<><span className="hhTopicImpactPulse" aria-hidden="true"/><span className="hhTopicImpactBird" aria-hidden="true"><img src="/assets/hudhud-logo.PNG" alt=""/></span>
    <div className="hhTopicImpactCredit">{current.photo.photographerUrl?<UnsplashPhotoCredit photo={current.photo}/>:<a href={current.photo.pageUrl} target="_blank" rel="noreferrer noopener" aria-label={"Image source: "+current.photo.source}>Source ↗</a>}</div></>}
-  {!current&&unavailable===key&&<span className="hhTopicImpactUnavailable" role="status">No verified image available</span>}
- </div>:null;
+ </div>:key&&unavailable===key?<span className="sr-only" role="status">No verified topic image available. Continuing presentation.</span>:null;
  return {active,stage,photo:shown?{...current.photo,imageUrl:current.src}:null,notice,clearNotice:()=>setNotice("")};
 }
