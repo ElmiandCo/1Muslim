@@ -196,3 +196,18 @@ test("full mounted conversation keeps the earliest turns beyond 50 recent refere
  const pending=c.begin("Tell me more",true,3000);
  c.reset();assert.deepEqual(c.review,[]);assert.equal(c.complete(pending,"Late answer",3010),false);
 });
+
+
+test("actual Home conversations name safe topics, keep follow-up identity and resolve exact repeated-text turns",()=>{
+ const c=createHomeConversation(),other=createHomeConversation();
+ const first=c.begin("What came first Nike or Adidas",false,100);assert.ok(first.recentAnchor);assert.equal(first.recentAnchor.title,"Sportswear Brand History");assert.equal(first.recentAnchor.category,"Business");
+ assert.ok(c.complete(first,"Adidas came first.",200));
+ const second=c.begin("Tell me more",true,300);assert.equal(second.recentAnchor.conversationId,first.recentAnchor.conversationId);assert.ok(c.complete(second,"More details.",400));
+ const third=c.begin("Tell me more",true,500);assert.ok(c.complete(third,"More details.",600));
+ assert.equal(c.resolveAnchor(second.recentAnchor).id,second.id*2);assert.equal(c.resolveAnchor(third.recentAnchor).id,third.id*2);assert.notEqual(second.recentAnchor.messageId,third.recentAnchor.messageId);
+ const changed=c.begin("New topic space and NASA",false,700);assert.notEqual(changed.recentAnchor.conversationId,first.recentAnchor.conversationId);assert.equal(changed.recentAnchor.category,"Science");assert.ok(c.complete(changed,"Space discussion.",800));
+ assert.ok(c.resolveAnchor(first.recentAnchor));assert.equal(other.resolveAnchor(first.recentAnchor),null);
+ const stale=c.begin("Show me cats",false,900);const newer=c.begin("Show me dogs",false,1000);assert.equal(c.complete(stale,"Late response.",1100),false);assert.equal(c.resolveAnchor(stale.recentAnchor),null);assert.ok(c.complete(newer,"Dogs.",1100));
+ c.reset();assert.equal(c.resolveAnchor(first.recentAnchor),null);assert.equal(c.resolveAnchor(newer.recentAnchor),null);
+ const restored=Array.from({length:160},(_,i)=>({role:i%2?"assistant":"user",content:"Restored "+i}));c.restore(restored,"Saved conversation",1200);assert.equal(c.review.length,160);assert.equal(c.review[0].text,"Restored 0");assert.equal(c.review.at(-1).text,"Restored 159");assert.equal(new Set(c.review.map(row=>row.id)).size,160);assert.ok(c.begin("Continue",true,1300).history.length<=6);
+});

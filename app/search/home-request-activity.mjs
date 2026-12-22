@@ -1,3 +1,4 @@
+import {decodeHomeConversationAnchor} from "../lib/hudhud-conversation-metadata.mjs";
 /** Ephemeral Home request lifecycle projection. The actual request controller owns
  * one fresh session UUID per mount/account/consent generation, one UUID per
  * submitted turn, and a monotonic sequence. Pass the original scope on every
@@ -20,7 +21,8 @@ export function applyHomeRequestActivity(state,event){
  if(event.status==="running"){
   if(event.sequence<=state.lastSequence||state.rows.some(row=>row.id===event.id))return state;
   const history=state.retainHistory?state.rows.map(row=>row.status==="running"?{...row,status:"cancelled",updatedAt:Math.max(row.updatedAt,event.at)}:row):[];
-  return {...state,lastSequence:event.sequence,rows:trimRows([{id:event.id,sequence:event.sequence,status:"running",startedAt:event.at,updatedAt:event.at},...history])};
+  const anchor=decodeHomeConversationAnchor(event.anchor);
+  return {...state,lastSequence:event.sequence,rows:trimRows([{id:event.id,sequence:event.sequence,status:"running",startedAt:event.at,updatedAt:event.at,...(anchor?{anchor}:{})},...history])};
  }
  if(!terminal.has(event.status)||event.sequence!==state.lastSequence)return state;
  const current=state.rows.find(row=>row.id===event.id&&row.sequence===event.sequence&&row.status==="running");
@@ -35,5 +37,5 @@ export function visibleHomeRequestActivity(state,ownerId,sessionId){
     !validTime(row.startedAt)||!validTime(row.updatedAt)||row.updatedAt<row.startedAt||
     (row.status==="running"?row.sequence!==state.lastSequence:!state.retainHistory||!terminal.has(row.status)))return false;
   seen.add(row.id);return true;
- })).map(({id,sequence,status,startedAt,updatedAt})=>({id,sequence,status,startedAt,updatedAt}));
+ })).map(({id,sequence,status,startedAt,updatedAt,anchor})=>{const safe=decodeHomeConversationAnchor(anchor);return {id,sequence,status,startedAt,updatedAt,...(safe?{anchor:safe}:{})}});
 }

@@ -11,6 +11,7 @@ import HudHudHomeTheme from "./HudHudHomeTheme";
 import {HomeDrawerHeaderEntry} from "./HomeAccountDrawer";
 import {useHomeAccountHistory} from "./useHomeAccountHistory";
 import {useHomeRequestActivity} from "./useHomeRequestActivity";
+import {jumpToHomeConversationEntry} from "./home-conversation-jump";
 import "./home-account-drawer.css";
 import {interfaceAction} from "../lib/hudhud-interface";
 
@@ -193,6 +194,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  };
  const {liveTranscript,setLiveTranscript,heardTurns,rememberHeard,clearHeard}=useHudHudHeardReview();
  const [conversation]=useState(createHomeConversation);
+ const selectActivity=(id:string)=>{
+  const anchor=activity.completedAnchor(id);if(!anchor||!conversation.resolveAnchor(anchor))return false;
+  return jumpToHomeConversationEntry(homeRoot.current,anchor,()=>{const current=activity.completedAnchor(id);return current?.conversationId===anchor.conversationId&&current?.messageId===anchor.messageId&&Boolean(conversation.resolveAnchor(anchor))});
+ };
  const accountHistory=useHomeAccountHistory(member?.id,conversation);
  useEffect(()=>{if(liveTranscript.trim())clearHistorySuggestion()},[liveTranscript]);
  useEffect(()=>{if(!restoredChat)return;const frame=requestAnimationFrame(()=>homeRoot.current?.querySelector(".hhPanes")?.dispatchEvent(new CustomEvent("hudhud:shelf",{detail:"half"})));return()=>cancelAnimationFrame(frame)},[restoredChat]);
@@ -2044,7 +2049,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  return <main ref={homeRoot} className={"smhPage dsPage dsHomeMode smhEditorialFit "+(night?"smhCinematicNight smhNight":"smhCinematicDay")+(arriving?" smhArriving":"")+(arrival.stage===4&&audioIntroPhase!=="hidden"?" smhVoiceIntroActive":"")} aria-label="Your One Muslim Search Home">
   <SearchCinematicRipples/>
   <header className="smhHeader">
-   <div className="smhHeaderLeft">{member?.id&&<HomeDrawerHeaderEntry night={night} account={{id:member.id,name:displayName,avatarUrl:avatar(member)}} requestActivity={activity.requestActivity} requestSessionId={activity.requestSessionId}
+   <div className="smhHeaderLeft">{member?.id&&<HomeDrawerHeaderEntry night={night} account={{id:member.id,name:displayName,avatarUrl:avatar(member)}} requestActivity={activity.requestActivity} requestSessionId={activity.requestSessionId} onSelectActivity={selectActivity}
      onOpenProfile={()=>runQuestion("show my profile","hudhud")} onSelectHistory={openHistory} blocked={profileSlideOpen||nameEditor||Boolean(imageStudioPrompt)}/> }<Link className="smhLogo" href="/search" aria-label="One Muslim.Live home"><AnimatedMuslimBrand/><span className="smhLogoLive">.Live</span></Link>
     {member?.id&&<HudHudVisualMode key={member.id} userId={member.id} night={night} listening={listening}
      speaker={voiceOn} onSound={toggleVoice} channel={visualSpeech} silence={stopAudio} pause={disarmMic}

@@ -198,7 +198,7 @@ type Props={
   liveSecondWait?:boolean;
   /** Latest completed voice request (in memory for this visit only). */
   heardText?:string;
-  speechHistory?:readonly HudHudSpeechEntry[];
+  speechHistory?:readonly (HudHudSpeechEntry&{conversationId?:string;turnId?:number})[];
   historyNavigation?:{older?:()=>void;newer?:()=>void};
   actionQuery?:string;
   rawSpeech?:string;
@@ -1860,7 +1860,7 @@ export default function SearchHudHudCardStack({
          <p className="shcSpeechHistoryHint">Earlier messages</p>
          {speechHistory.map(entry=>
           <article key={entry.id} className="shcSpeechHistoryEntry"
-           data-messenger-speaker={entry.speaker} data-speech-history-entry="true" tabIndex={0}
+           data-messenger-speaker={entry.speaker} data-speech-history-entry="true" data-history-message-id={entry.id} data-history-conversation-id={entry.conversationId} data-history-turn-id={entry.turnId} tabIndex={0}
            aria-label={(entry.speaker==="user"?"You":"HudHud")+" at "+new Date(entry.at).toLocaleTimeString()}>
            {entry.pauseBeforeMs>0&&<span className="shcSpeechPause">{hudHudSpeechPauseLabel(entry.pauseBeforeMs)}</span>}
            <small>{entry.speaker==="user"?"You":"HudHud"} · <time dateTime={new Date(entry.at).toISOString()}>{new Date(entry.at).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})}</time></small>

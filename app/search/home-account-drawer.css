@@ -90,3 +90,8 @@ body:has(.hhPanes[data-full],.smhDialogBackdrop,.smhAudioIntroOverlay,.gscBackdr
 @keyframes smhLiveRequestArrival{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 @keyframes smhLiveRequestPulse{0%,100%{box-shadow:0 0 0 0 #9856ed00}45%{box-shadow:0 0 0 6px #9856ed45}}
 @media(prefers-reduced-motion:reduce){.smhLiveRequest,.smhLiveRequestDot{animation:none!important}}
+
+.smhLiveRequest:has(>.smhLiveRequestOpen){padding:0}
+.smhLiveRequestOpen{display:flex;align-items:center;gap:10px;width:100%;min-width:0;padding:10px 9px;border:0;background:transparent;color:inherit;text-align:start;cursor:pointer;border-radius:12px;font:inherit}
+.smhLiveRequestOpen>span:nth-child(2){display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.smhLiveRequestOpen:focus-visible{outline:2px solid currentColor;outline-offset:2px}

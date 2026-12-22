@@ -7,7 +7,7 @@ import {visibleHomeRequestActivity,type HomeRequestActivityState} from "./home-r
 import {syncHomeDrawerMotion,drawerPrivateScope,drawerBoundaryFocus,drawerDragOffset,drawerShouldClose,type HomeDrawerMotion,type DrawerFocusPosition} from "./home-drawer-motion.mjs";
 type AudioToggle={enabled:boolean;onToggle:()=>void;statusLabel?:string;disabled?:boolean};
 export type HomeDrawerAudioControls={speaker:AudioToggle;microphone?:AudioToggle;hudhud?:AudioToggle&{status:"listening"|"speaking"|"idle"};level?:number|null};
-type Props={audio?:HomeDrawerAudioControls;open:boolean;night:boolean;avatarUrl:string;name:string;opener:RefObject<HTMLButtonElement|null>;onClose:()=>void;onProfile:()=>void;children?:ReactNode;guest?:boolean;privateOwnerId?:string|null;privateContent?:ReactNode;requestActivity?:HomeRequestActivityState;requestSessionId?:string;onSelectHistory?:(id:string)=>Promise<boolean>};
+type Props={audio?:HomeDrawerAudioControls;open:boolean;night:boolean;avatarUrl:string;name:string;opener:RefObject<HTMLButtonElement|null>;onClose:()=>void;onProfile:()=>void;children?:ReactNode;guest?:boolean;privateOwnerId?:string|null;privateContent?:ReactNode;requestActivity?:HomeRequestActivityState;requestSessionId?:string;onSelectHistory?:(id:string)=>Promise<boolean>;onSelectActivity?:(id:string)=>boolean};
 
 const homeDrawerBlockingSurface='.hhPanes[data-full],.smhDialogBackdrop,.smhAudioIntroOverlay,.gscBackdrop,.gscSheet[aria-modal="true"],dialog[open]:not(.smhDrawerHost *)';
 function homeDrawerIsBlocked(){
@@ -66,6 +66,7 @@ type HeaderEntryProps={
  requestActivity?:HomeRequestActivityState;
  requestSessionId?:string;
  onSelectHistory?:(id:string)=>Promise<boolean>;
+ onSelectActivity?:(id:string)=>boolean;
  /** Only actual authorized Drive/ReCents content from the existing content owner. */
  privateContent?:ReactNode;
  blocked?:boolean;
@@ -79,7 +80,7 @@ type HeaderEntryProps={
 export function HomeDrawerHeaderEntry(props:HeaderEntryProps){
  return <HomeDrawerHeaderSession key={props.account?.id?"member:"+props.account.id:"guest"} {...props}/>;
 }
-function HomeDrawerHeaderSession({night,account,onSignIn,onOpenProfile,privateContent,audio,openerRef,requestActivity,requestSessionId,onSelectHistory,blocked=false}:HeaderEntryProps){
+function HomeDrawerHeaderSession({night,account,onSignIn,onOpenProfile,privateContent,audio,openerRef,requestActivity,requestSessionId,onSelectHistory,onSelectActivity,blocked=false}:HeaderEntryProps){
  const [open,setOpen]=useState(false);
  const localOpener=useRef<HTMLButtonElement>(null);
  const opener=openerRef||localOpener;
@@ -90,26 +91,31 @@ function HomeDrawerHeaderSession({night,account,onSignIn,onOpenProfile,privateCo
   <button type="button" ref={opener} className={audio?"smhHeaderSpeaker smhHomeDrawerToggle":"smhOrb hhHomeTheme smhHomeDrawerToggle"} aria-label={visible?"Close Home drawer":"Open Home drawer"} title={visible?"Close menu":"Open menu"} aria-expanded={visible} aria-controls="smhAccountDrawer" disabled={blocked} onClick={toggle}><HomeDrawerToggleIcon/></button>
   <HomeAccountDrawer audio={audio} open={visible} night={night} avatarUrl={account?.avatarUrl||""} name={account?.name||"Guest"} guest={!account} privateOwnerId={account?.id||null}
    opener={opener} onClose={()=>setOpen(false)} onProfile={()=>{setOpen(false);if(account)onOpenProfile?.();else onSignIn?.()}}
-   privateContent={privateContent} requestActivity={requestActivity} requestSessionId={requestSessionId} onSelectHistory={onSelectHistory}/>
+   privateContent={privateContent} requestActivity={requestActivity} requestSessionId={requestSessionId} onSelectHistory={onSelectHistory} onSelectActivity={onSelectActivity}/>
  </>;
 }
 
 const requestActivityLabels={running:"Working on your request…",completed:"Request completed",failed:"Request unsuccessful",cancelled:"Request cancelled"} as const;
-function HomeRequestActivity({state,ownerId,sessionId}:{state?:HomeRequestActivityState;ownerId:string|null;sessionId?:string}){
+function HomeRequestActivity({state,ownerId,sessionId,onSelect}:{state?:HomeRequestActivityState;ownerId:string|null;sessionId?:string;onSelect?:(id:string)=>boolean}){
+ const [unavailable,setUnavailable]=useState(false);
  const rows=visibleHomeRequestActivity(state,ownerId,sessionId);
  if(!rows.length)return null;
  return <section className="smhLiveRequests" aria-label="Current session request activity">
   <h3>HudHud activity</h3>
-  <ul>{rows.map(row=><li key={row.id} data-status={row.status} className="smhLiveRequest">
-   <span className="smhLiveRequestDot" aria-hidden="true"/>
-   <span><strong role={row.status==="running"?"status":undefined}>{requestActivityLabels[row.status]}</strong><small>{row.status==="running"?"In progress · this session":"This session"}</small></span>
-  </li>)}</ul>
+  <ul>{rows.map(row=>{
+   const content=<><span className="smhLiveRequestDot" aria-hidden="true"/>
+    <span><strong>{row.anchor?.title??requestActivityLabels[row.status]}</strong><small role={row.status==="running"?"status":undefined}>{[row.anchor?.category,row.anchor?requestActivityLabels[row.status]:null,"This session"].filter(Boolean).join(" · ")}</small></span></>;
+   return <li key={row.id} data-status={row.status} className="smhLiveRequest">
+    {row.anchor&&row.status==="completed"&&onSelect?<button type="button" className="smhLiveRequestOpen" aria-label={"Jump to "+row.anchor.title+" question"} onClick={()=>setUnavailable(!onSelect(row.id))}>{content}</button>:content}
+   </li>;
+  })}</ul>
+  {unavailable&&<p role="status">That message is no longer available in this session.</p>}
  </section>;
 }
 
 /** A navigation surface, not a second HudHud session. It never touches the
  * presenter, recognition, playback, volume state or search lifecycle. */
-export default function HomeAccountDrawer({audio,open,night,avatarUrl,name,opener,onClose,onProfile,children,guest=false,privateOwnerId=null,privateContent,requestActivity,requestSessionId,onSelectHistory}:Props){
+export default function HomeAccountDrawer({audio,open,night,avatarUrl,name,opener,onClose,onProfile,children,guest=false,privateOwnerId=null,privateContent,requestActivity,requestSessionId,onSelectHistory,onSelectActivity}:Props){
  const [motion,setMotion]=useState<HomeDrawerMotion>(()=>({open,side:"left",hasOpened:open}));
  // Adjust on a prop transition before commit, not after an entrance frame.
  // Opening and closing use the same left edge. Home is never remounted.
@@ -227,7 +233,7 @@ export default function HomeAccountDrawer({audio,open,night,avatarUrl,name,opene
     <button type="button" className="smhDrawerRow" onClick={()=>settings("home")}><span className="smhDrawerIcon" aria-hidden="true">⚙</span><span>Settings</span><i aria-hidden="true">›</i></button>
    </nav>
    <h2 className="smhDrawerRecentsHeading">ReCents</h2>
-   {open&&(guest||privateScope)&&<HomeRequestActivity state={requestActivity} ownerId={guest?null:privateScope} sessionId={requestSessionId}/>}
+   {open&&(guest||privateScope)&&<HomeRequestActivity state={requestActivity} ownerId={guest?null:privateScope} sessionId={requestSessionId} onSelect={onSelectActivity?id=>{const selected=onSelectActivity(id);if(selected)onClose();return selected}:undefined}/>}
    {!privateScope&&<p className="smhDrawerEmpty">Sign in to see your saved chats.</p>}
    {privateScope&&<HomeSavedChats key={privateScope} ownerId={privateScope} onSelect={onSelectHistory?async id=>{const selected=await onSelectHistory(id);if(selected)onClose();return selected}:undefined}/>}
    {privateScope&&<nav aria-label="Your HudHud account">

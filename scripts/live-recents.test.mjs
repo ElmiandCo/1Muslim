@@ -214,7 +214,7 @@ test("real guest and member transport retain original leases across outcome and 
  const {readFile}=await import("node:fs/promises");
  const read=p=>readFile(new URL("../"+p,import.meta.url),"utf8");
  const [guest,stage]=await Promise.all([read("app/search/SearchGuestHudHudHome.tsx"),read("app/profile/ProfileImmersiveStage.tsx")]);
- assert.match(guest,/const controller=new AbortController\(\);activeAsk.current=controller;[\s\S]*?const activity=onRequestBegin\?\.\(!isPersonalChat\)\?\?null/);
+ assert.match(guest,/const controller=new AbortController\(\);activeAsk.current=controller;[\s\S]*?const activity=onRequestBegin\?\.\(!isPersonalChat,turn\.recentAnchor\)\?\?null/);
  assert.match(guest,/controller.signal.addEventListener\("abort",\(\)=>activity.finish\("cancelled"\),\{once:true\}\)/);
  assert.match(guest,/isHudHudFreeLimitError\(data,response.status\)[\s\S]*?activity\?\.finish\("failed"\)/);
  assert.match(guest,/conversation.complete\(turn,local.content\);activity\?\.finish\("completed"\)/);
@@ -229,4 +229,19 @@ test("real guest and member transport retain original leases across outcome and 
  assert.match(stage,/if\(ai\)\{\s*activity\?\.finish\(ai.maintenance===true\?"failed":"completed"\)/);
  assert.match(stage,/if\(!webResult\)\{\s*activity\?\.finish\("failed"\)/);
  assert.match(stage,/activity\?\.finish\("failed"\);\s*const assistant:HudHudLine=\{role:"assistant",content:hudHudExplanationPrompt/);
+});
+
+
+test("local Recents attaches only a decoded safe turn anchor and rejects another account or session",async()=>{
+ const {deriveHomeConversationLabel,decodeHomeConversationAnchor,resolveHomeConversationMessage}=await import("../app/lib/hudhud-conversation-metadata.mjs");
+ const owner=activityUuid(2),other=activityUuid(3),scope=activityUuid(1);
+ const anchor={conversationId:activityUuid(7),turnId:2,messageId:4,...deriveHomeConversationLabel("what came first nike or adidas")};
+ assert.equal(anchor.title,"Sportswear Brand History");assert.equal(anchor.category,"Business");
+ assert.deepEqual(deriveHomeConversationLabel("my password and Nike"),{title:"Private conversation",category:"Private"});
+ assert.deepEqual(deriveHomeConversationLabel("name@example.com",false),{title:"Private conversation",category:"Private"});
+ assert.equal(decodeHomeConversationAnchor({...anchor,title:"raw private text"}),null);assert.equal(decodeHomeConversationAnchor({...anchor,messageId:5}),null);
+ const {controller,rows,sessionId}=activityFixture(owner,false);const lease=controller.begin(true,anchor);assert.deepEqual(rows()[0].anchor,anchor);lease.finish("completed");assert.deepEqual(rows()[0].anchor,anchor);
+ assert.deepEqual(visibleHomeRequestActivity(controller.getSnapshot(),other,sessionId),[]);assert.deepEqual(visibleHomeRequestActivity(controller.getSnapshot(),owner,activityUuid(99)),[]);
+ const entries=[{id:4,speaker:"user",conversationId:anchor.conversationId,turnId:2,text:"Repeated"},{id:6,speaker:"user",conversationId:anchor.conversationId,turnId:3,text:"Repeated"}];
+ assert.equal(resolveHomeConversationMessage(entries,anchor),entries[0]);assert.equal(resolveHomeConversationMessage(entries,{...anchor,conversationId:scope}),null);assert.equal(resolveHomeConversationMessage([],anchor),null);
 });
