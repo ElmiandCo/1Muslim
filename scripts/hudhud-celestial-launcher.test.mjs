@@ -6,10 +6,10 @@ import {registerNasaQuestionContext,nasaQuestionFollowup} from "../app/lib/hudhu
 import {hudHudDirectionScene,hudHudCompassFeatureReply} from "../app/lib/hudhud-direction-intent.mjs";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 test("six visible destinations cycle locally and legacy routes remain available",()=>{
- assert.deepEqual(ENTRY_TOPICS.map(x=>x.id),["kaaba","quran","prayer","deepwatch","search","messenger","shop","space","nature","commercial"]);
+ assert.deepEqual(ENTRY_TOPICS.map(x=>x.id),["kaaba","quran","prayer","deepwatch","search","messenger","shop","space","nature","commercial","news"]);
  assert.deepEqual(ENTRY_ORBIT_TOPICS.map(x=>x.id),["kaaba","quran","deepwatch","search","messenger","shop"]);
  assert.equal(entryTopicStep(0,-1),5);assert.equal(entryTopicStep(5,1),0);
- assert.equal(entryRoute("quran"),"/quran-library");assert.equal(entryRoute("prayer"),"/widget-tools/prayer");assert.equal(entryRoute("messenger"),"/messages");assert.equal(entryRoute("space"),null);
+ assert.equal(entryRoute("quran"),"/quran-library");assert.equal(entryRoute("prayer"),"/widget-tools/prayer");assert.equal(entryRoute("messenger"),"/messages");assert.equal(entryRoute("space"),null);assert.equal(entryRoute("news"),"/qibla/newsroom");
 });
 test("true alignment uses hysteresis and never claims a north-reference fallback is aligned",()=>{
  assert.equal(qiblaAngularError(359),1);assert.equal(qiblaAngularError(-359),1);
