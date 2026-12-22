@@ -32,7 +32,7 @@ export async function GET() {
     // Service role fetches ONLY the safe public display fields of those public-post authors.
     // Never enumerate or expose non-posting/private profile records to anonymous visitors.
     const { data: activeProfiles, error: lookupError } = authorIds.length
-      ? await adminDb().from("profiles").select("id,display_name,username,hide_1muslim_id,avatar_url,xp_total").in("id", authorIds)
+      ? await (user?db:adminDb()).from("profiles").select("id,display_name,username,hide_1muslim_id,avatar_url,xp_total").in("id", authorIds)
       : { data: [], error: null };
     if (lookupError) throw lookupError;
 
@@ -62,7 +62,7 @@ export async function GET() {
       href: "/profile?member=" + encodeURIComponent(profile.id)
     }));
     return NextResponse.json({ recommended }, {
-      headers: { "Cache-Control": "private, max-age=40", "X-Content-Type-Options": "nosniff" }
+      headers: { "Cache-Control": user?"private, no-store":"private, max-age=40", "X-Content-Type-Options": "nosniff" }
     });
   } catch {
     return NextResponse.json({ recommended: [], error: "Creator suggestions are temporarily unavailable." }, {

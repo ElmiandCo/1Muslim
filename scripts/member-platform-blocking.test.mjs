@@ -39,3 +39,11 @@ test("one canonical owner block, private unblock list and capability-gated UI",(
  assert.ok(helper.includes("PGRST202"));
  assert.ok(helper.includes("window.dispatchEvent"));
 });
+
+test("signed-in recommendations and Ummah presence use session visibility",()=>{
+ const presence=read("app/api/ummah-world/presence/route.ts"),creators=read("app/api/discover/creators/route.ts");
+ assert.ok(presence.includes('auth.from("profiles")'));
+ assert.ok(!presence.includes('db.from("profiles")'));
+ assert.ok(creators.includes('(user?db:adminDb()).from("profiles")'));
+ assert.ok(creators.includes('user?"private, no-store"'));
+});

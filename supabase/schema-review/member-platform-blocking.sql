@@ -195,6 +195,41 @@ returns integer language sql stable security invoker set search_path='' as $$
  select case when auth.uid() is not null then 1 else null end
 $$;
 
+
+-- Keep the existing RPC contract for caller-relative DM checks. The old function
+-- allowed any authenticated account to probe arbitrary third-party block pairs.
+-- The scheduled outbox runs under the postgres-owned definer with no JWT.
+create or replace function public.dm_can_contact(a uuid,b uuid)
+returns boolean language plpgsql stable security invoker set search_path='' as $$
+declare me uuid:=auth.uid();
+begin
+ if a is null or b is null then return false;end if;
+ if me=a then return member_safety_private.visible_member(b);end if;
+ if me=b then return member_safety_private.visible_member(a);end if;
+ if me is null and current_user='postgres' then
+  return not member_safety_private.pair_blocked(a,b);
+ end if;
+ return false;
+end $$;
+revoke all on function public.dm_can_contact(uuid,uuid) from public,anon;
+grant execute on function public.dm_can_contact(uuid,uuid) to authenticated;
+
+-- Do not let an authenticated member invite someone who blocked them into a
+-- new group through the existing privileged group-creation RPC.
+-- Other members can still participate in a mutually shared group; messages and
+-- targeted replies remain viewer-filtered, without destroying group history.
+create or replace function member_safety_private.guard_group_invite()
+returns trigger language plpgsql security definer set search_path='' as $$
+begin
+ if auth.uid() is not null and auth.uid()<>new.user_id then
+  perform member_safety_private.assert_pair(auth.uid(),new.user_id);
+ end if;
+ return new;
+end $$;
+drop trigger if exists member_safety_guard_group_invite on public.dm_group_members;
+create trigger member_safety_guard_group_invite before insert on public.dm_group_members
+ for each row execute function member_safety_private.guard_group_invite();
+
 revoke all on all functions in schema member_safety_private from public, anon, authenticated;
 grant execute on function member_safety_private.visible_member(uuid),
  member_safety_private.ummah_reply_allowed(uuid,uuid),
@@ -271,4 +306,5 @@ drop policy if exists member_safety_read on storage.objects;
 create policy member_safety_read on storage.objects as restrictive for select to authenticated using ((case when bucket_id='community-media' then member_safety_private.path_member_visible(name,1) when bucket_id='dm-group-attachments' then member_safety_private.path_member_visible(name,2) else true end));
 drop policy if exists member_safety_dm_upload on storage.objects;
 create policy member_safety_dm_upload on storage.objects as restrictive for insert to authenticated with check ((bucket_id<>'dm-attachments' or member_safety_private.can_upload_dm(name)));
+notify pgrst, 'reload schema';
 commit;

@@ -118,6 +118,9 @@ insert into public.dm_group_members values
 insert into public.dm_group_messages(id,group_id,sender_id) values('70000000-0000-4000-8000-000000000001','60000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000002');
 insert into public.notifications(recipient_id,actor_id) values('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000002');
 insert into storage.objects(bucket_id,name) values('community-media','00000000-0000-4000-8000-000000000002/example.jpg'),('dm-group-attachments','60000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000002/file.jpg'),('community-media','bad-uuid/file.jpg');
+create function public.fixture_group_invite(g uuid,target uuid) returns void language sql security definer set search_path='' as $$insert into public.dm_group_members values(g,target)$$;
+revoke all on function public.fixture_group_invite(uuid,uuid) from public,anon;
+grant execute on function public.fixture_group_invite(uuid,uuid) to authenticated;
 \ir ../supabase/schema-review/member-platform-blocking.sql
 
 -- A owns an old block. It hides B both directions across real SQL policies.
@@ -167,6 +170,11 @@ begin
  begin
   perform member_safety_private.pair_blocked(auth.uid(),'00000000-0000-4000-8000-000000000002');raise exception 'Arbitrary internal lookup exposed';
  exception when insufficient_privilege then null; end;
+ begin
+  perform public.fixture_group_invite('60000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000002');raise exception 'Blocked group invite bypass';
+ exception when insufficient_privilege then null;end;
+ if public.dm_can_contact(auth.uid(),'00000000-0000-4000-8000-000000000002') then raise exception 'Blocked DM RPC allowed';end if;
+ if not public.dm_can_contact(auth.uid(),'00000000-0000-4000-8000-000000000003') then raise exception 'Unrelated DM RPC denied';end if;
  -- Existing unrelated community remains usable.
  insert into public.ummah_post_comments values(gen_random_uuid(),'20000000-0000-4000-8000-000000000003',auth.uid(),'40000000-0000-4000-8000-000000000003');
  insert into public.dm_group_messages(group_id,sender_id) values('60000000-0000-4000-8000-000000000001',auth.uid());
@@ -179,6 +187,8 @@ select set_config('request.jwt.claim.sub','',false);
 do $$begin
  if (select count(*) from public.profile_follows)<>1 then raise exception 'Mutual follow cleanup or unrelated relationship failed';end if;
  if exists(select 1 from public.dm_calls where status in ('ringing','accepted')) then raise exception 'Active direct call not ended';end if;
+ if public.dm_can_contact('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000002') then raise exception 'Scheduled DM guard bypass';end if;
+ if not public.dm_can_contact('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000003') then raise exception 'Scheduled unrelated DM denied';end if;
  begin
   insert into public.dm_calls(caller_id,callee_id,status) values('00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000001','ringing');raise exception 'Service role call bypass';
  exception when insufficient_privilege then null;end;
@@ -201,6 +211,7 @@ end $$;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000003',false);
 do $$begin
  if (select count(*) from public.profiles)<>4 or (select count(*) from public.ummah_feed_posts)<>4 then raise exception 'Unrelated viewer visibility changed';end if;
+ if public.dm_can_contact('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000002') or public.dm_can_contact('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000004') then raise exception 'Third party block-state oracle';end if;
 end $$;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
 delete from public.dm_blocks where blocker_id=auth.uid() and blocked_id='00000000-0000-4000-8000-000000000002';
