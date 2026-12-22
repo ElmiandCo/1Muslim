@@ -172,7 +172,14 @@ test("1Shop below Explore uses verified photo rows in one scroll container witho
  assert.ok(shop.includes('[requested,setRequested]=useState(false)'));
  assert.ok(shop.includes('useHudHudShopResults("shop for "+current.query,requested)'));
  assert.ok(shop.includes('[0,1].map(row=>'));assert.ok(shop.includes('images.filter((_,index)=>index%2===row)'));
- assert.ok(shop.includes('amazonProductAffiliateUrl(product.productUrl,product.merchant)'));
+ assert.ok(shop.includes('homeShopProductHref(current.query,product.productUrl)'));
+ assert.ok(shop.includes('<DecodedPublicPhoto key={image}'));
+ assert.ok(shop.includes('prefetch={false} aria-label={"View "+product.title'));
+ const page=read('app/shop/page.tsx'),detail=read('app/search/HudHudShopHero.tsx');
+ assert.ok(page.includes('initialProductUrl={selection.productUrl}'));
+ assert.ok(page.includes('selection===undefined?'));
+ assert.ok(detail.includes('selected?products.find(p=>p.productUrl===selected):products[0]'));
+ assert.ok(detail.includes('amazonProductAffiliateUrl(product.productUrl,product.merchant)'));
  assert.ok(shop.includes('No verified product photos'));assert.ok(shop.includes('AMAZON_AFFILIATE_DISCLOSURE'));
  assert.ok(css.includes('.homeShopMosaic{overflow-x:auto'));
  assert.ok(css.includes('.homeShopMosaicRow:first-child a:nth-child(even)'));

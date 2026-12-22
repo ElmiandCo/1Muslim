@@ -26,3 +26,20 @@ export type ShopHomeCategory=typeof SHOP_HOME_CATEGORIES[number];
 /** Standalone shelves are loaded near the viewport. Embedded Home stays compact. */
 export const SHOP_STOREFRONT_FEATURED=[0,2,1,9,7,14].map(index=>SHOP_HOME_CATEGORIES[index]);
 export const SHOP_STOREFRONT_LAYOUTS=["showcase","grid","rail","grid","rail","grid"] as const;
+
+/** Public listing identity only; the detail matches the moderated feed and
+ * never fetches or navigates directly to an untrusted route parameter. */
+export type HomeShopProductSelection={category:string;productUrl:string};
+function validHomeShopProductUrl(value:string){
+ if(!value||value.length>2048)return false;
+ try{const url=new URL(value);return url.protocol==="https:"&&!url.username&&!url.password&&!url.port}
+ catch{return false}
+}
+export function homeShopProductHref(category:string,productUrl:string){
+ if(!SHOP_HOME_FEATURED.some(item=>item.query===category)||!validHomeShopProductUrl(productUrl))return null;
+ return "/shop?"+new URLSearchParams({category,product:productUrl}).toString();
+}
+export function readHomeShopProductSelection(params:URLSearchParams):HomeShopProductSelection|null{
+ const category=params.get("category")||"",productUrl=params.get("product")||"";
+ return homeShopProductHref(category,productUrl)?{category,productUrl}:null;
+}

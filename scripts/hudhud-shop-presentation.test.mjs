@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {shopProductDetails,shopProductNarration,shopProductOpinion,shopMerchantHome} from "../app/lib/hudhud-shop-presentation.ts";
+import {homeShopProductHref,readHomeShopProductSelection} from "../app/lib/hudhud-shop-home.ts";
 
 const listing={title:"Black Premium Jersey Hijab",merchant:"Haute Hijab",
  productUrl:"https://www.hautehijab.com/products/premium-jersey-hijab-jet-black",
@@ -30,4 +31,17 @@ test("black non-clothing products receive category-appropriate advice",()=>{
  assert.match(book,/edition, language and publisher/);assert.doesNotMatch(book,/outfits|fabric/);
  const mat=shopProductOpinion({...listing,title:"Black Padded Prayer Mat"});
  assert.match(mat,/dimensions and padding/);assert.doesNotMatch(mat,/outfits/);
+});
+
+test("Home listing route round-trips only a supported category and exact product identity",()=>{
+ const product="https://www.amazon.com/dp/B012345678?tag=source&variant=black";
+ const href=homeShopProductHref("hijabs",product);
+ assert.ok(href.startsWith("/shop?"));
+ assert.deepEqual(readHomeShopProductSelection(new URL(href,"https://1muslim.live").searchParams),{category:"hijabs",productUrl:product});
+ for(const value of ["","http://example.com/item","javascript:alert(1)","https://user:pass@example.com/item","https://example.com:444/item","https://example.com/"+"x".repeat(2048)]){
+  assert.equal(homeShopProductHref("hijabs",value),null);
+  assert.equal(readHomeShopProductSelection(new URLSearchParams({category:"hijabs",product:value})),null);
+ }
+ assert.equal(homeShopProductHref("unknown",product),null);
+ assert.equal(readHomeShopProductSelection(new URLSearchParams({category:"hijabs"})),null);
 });
