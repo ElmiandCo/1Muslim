@@ -164,7 +164,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const [night,setNight]=useState(false);
  const fusionPort:FusionPort=useRef(null);
  const [search,setSearch]=useState("");
- const [manualDraft,setManualDraft]=useState("");
+ const [manualDraft,setManualDraftState]=useState("");
+ const manualDraftRef=useRef("");
+ const setManualDraft=(value:string)=>{manualDraftRef.current=value;setManualDraftState(value)};
  const [historyDraftMode,setHistoryDraftMode]=useState(false);
  const historySuggestion=useRef(false);
  const [restoredChat,setRestoredChat]=useState<{id:string;title:string;epoch:number}|null>(null);
@@ -195,7 +197,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  useEffect(()=>{if(liveTranscript.trim())clearHistorySuggestion()},[liveTranscript]);
  useEffect(()=>{if(!restoredChat)return;const frame=requestAnimationFrame(()=>homeRoot.current?.querySelector(".hhPanes")?.dispatchEvent(new CustomEvent("hudhud:shelf",{detail:"half"})));return()=>cancelAnimationFrame(frame)},[restoredChat]);
  const [focused,setFocused]=useState(false);
- const [composerOpen,setComposerOpen]=useState(false);
+ const [composerOpen,setComposerOpenState]=useState(false);
+ const composerOpenRef=useRef(false);
+ const setComposerOpen=(value:boolean)=>{composerOpenRef.current=value;setComposerOpenState(value)};
  const composerOpenRef=useRef(composerOpen);composerOpenRef.current=composerOpen;
  const [profileSlideOpen,setProfileSlideOpen]=useState(false);
  const [request,updateRequest]=useState<ProfileSearchRequest|null>(null);
@@ -895,7 +899,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   setRequest(null);setThinking(false);setRevisionPending(false);setAnswerFailure("");setVisualConfirmation("");setVisualConfirmationChar(-1);
   pendingVisualConfirmation.current=null;pendingAssistantOffer.current=null;pendingSearchReview.current="";
   setShopSubject("");setCreatedImage(null);setClosingIllustration(null);setHomeWebResults(null);setQuranAnalytics(false);setQuranAnalyticsExpanded(false);
-  setComposerOpen(false);setProfileSlideOpen(false);setWelcomeActive(false);clearHeard();setLiveTranscript("");
+  setProfileSlideOpen(false);setWelcomeActive(false);clearHeard();setLiveTranscript("");
   const lastUser=session.lines.map(line=>line.role).lastIndexOf("user");
   const answer=session.lines.slice(lastUser+1).filter(line=>line.role==="assistant");
   const line:HudHudLine|null=answer.length?{...answer[0],content:answer.map(item=>item.content).join("")}:null;
@@ -903,7 +907,12 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   homeImageReply.current=line?{line,index:0}:null;
   setHomeStoryboard(line&&buildHudHudStoryboard(line).length?{sessionId:"history-"+session.id,index:0,sceneIndex:0,activeChar:-1,playing:false}:null);
   const topic=session.title==="Private conversation"?"":session.title;
-  historySuggestion.current=Boolean(topic);setHistoryDraftMode(true);setManualDraft(topic);setSearch(topic);
+  // A history selection may finish after the user starts typing. Never replace
+  // their unsent draft or change the already-open composer. Only prefill an
+  // empty field or an untouched previous history suggestion.
+  if(!composerOpenRef.current&&(!manualDraftRef.current.trim()||historySuggestion.current)){
+   historySuggestion.current=Boolean(topic);setHistoryDraftMode(true);setManualDraft(topic);setSearch(topic);
+  }
   setRestoredChat(old=>({id:session.id,title:session.title,epoch:(old?.epoch||0)+1}));
   return true;
  };
@@ -2175,7 +2184,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
        playHomeImageStory(homeImageReply.current.line,homeImageReply.current.index,sceneIndex);
      }}
       inlineComposer={{active:composerOpen,draft:manualDraft,speechText:liveTranscript,listening:listening||bargeInActive,
-     disabled:thinking,onChange:next=>{setManualDraft(next);setSearch(next)},
+     disabled:thinking,onChange:next=>{historySuggestion.current=false;setManualDraft(next);setSearch(next)},
      onSend:()=>{const message=manualDraft.trim();if(message){setComposerOpen(false);triggerSubmitPulse();runQuestion(message,"search")}},
      onClose:()=>setComposerOpen(false),onMicrophone:ensureMicListening}} introText="Hello! As-salamu alaykum. I'm HudHud. Welcome back. What can I help you explore today?"/>}
    {/* The overlapping two-card presenter is the default answer experience.
@@ -2199,7 +2208,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     }}>All search results ↗</Link>}
    {composerOpen&&createdImage&&<div className="smhCompanionComposer">
     <HudHudCardComposer active={composerOpen} draft={manualDraft} speechText={liveTranscript} listening={listening||bargeInActive} disabled={thinking}
-     onChange={next=>{setManualDraft(next);setSearch(next)}} onSend={()=>{const message=manualDraft.trim();if(message&&!thinking){setComposerOpen(false);triggerSubmitPulse();runQuestion(message,"search")}}}
+     onChange={next=>{historySuggestion.current=false;setManualDraft(next);setSearch(next)}} onSend={()=>{const message=manualDraft.trim();if(message&&!thinking){setComposerOpen(false);triggerSubmitPulse();runQuestion(message,"search")}}}
      onClose={()=>setComposerOpen(false)} onMicrophone={ensureMicListening}/>
    </div>}
   </div>
