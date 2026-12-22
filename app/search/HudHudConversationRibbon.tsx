@@ -46,7 +46,7 @@ export default function HudHudConversationRibbon({response,transcript,listening,
    onClick={event=>{event.stopPropagation();if(Date.now()>=ignoreClickUntil.current)onTalk()}}>
    <div className="hhConversationMicNotice" role="status" aria-live="polite" aria-atomic="true" onClick={event=>{if(micNotice)event.stopPropagation()}}>{micNotice}</div>
    {role==="user"?<p aria-label={text} dir="auto">{lines.map((line,index)=><span key={index} className="hhConversationUserLine" style={{animationDelay:Math.min(index,7)*75+"ms"}} aria-hidden="true">{line}</span>)}</p>:
-    <p dir="auto" className={role==="thinking"?"hhConversationThinkingCopy":undefined}>{text}</p>}
+    <p dir="auto" className={role==="thinking"?"hhConversationThinkingCopy":undefined}>{role==="thinking"&&<span className="hhConversationThinking" aria-hidden="true"/>}{text}</p>}
   </div>
  </section>;
 }

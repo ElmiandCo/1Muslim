@@ -56,3 +56,9 @@
    foreground query is actually eligible; preserve fallback/private text. */
 .hhPanes:not([data-focus-pane=top],[data-chat-full=true]):has(>.hhLivingQuery) .hhConversationRibbon[data-role=thinking] .hhConversationThinkingCopy{display:none}
 .hhPanes:not([data-focus-pane=top],[data-chat-full=true]):has(>.hhLivingQuery) .shcSpeechWindow:has(>.hhConversationRibbon[data-role=thinking]) .hhParallelResearch{margin-top:25px}
+
+/* The fallback (no foreground query) retains the existing reduced-motion-aware
+   thinking pulse, with a CSS dot rather than a pictograph. */
+.hhConversationThinkingCopy .hhConversationThinking{width:6px;height:6px;margin-inline-end:7px;vertical-align:middle;border-radius:50%;background:currentColor}
+.hhPanes:not([data-focus-pane=top],[data-chat-full=true]):has(>.hhLivingQuery) .hhConversationRibbon[data-role=thinking]:has(.hhConversationMicNotice:empty){height:auto;pointer-events:none;top:4px}
+.hhPanes:not([data-focus-pane=top],[data-chat-full=true]):has(>.hhLivingQuery) .hhConversationRibbon[data-role=thinking]:has(.hhConversationMicNotice:empty) .hhConversationText{display:none}
