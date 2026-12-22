@@ -9,6 +9,7 @@ import type {HudHudShopVoice} from "../lib/hudhud-shop-presentation";
 import {acousticTurn,continuousVoiceEnabled,voiceTimings,shortLocalVoiceTurn,HUDHUD_LOCAL_VOICE_FALLBACK_MS} from "../lib/hudhud-acoustic-turn";
 import HudHudHomeTheme from "./HudHudHomeTheme";
 import {HomeDrawerHeaderEntry} from "./HomeAccountDrawer";
+import {useHomeAccountHistory} from "./useHomeAccountHistory";
 import "./home-account-drawer.css";
 import {interfaceAction} from "../lib/hudhud-interface";
 
@@ -160,6 +161,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const fusionPort:FusionPort=useRef(null);
  const [search,setSearch]=useState("");
  const [manualDraft,setManualDraft]=useState("");
+ const [historyDraftMode,setHistoryDraftMode]=useState(false);
+ const historySuggestion=useRef(false);
+ const [restoredChat,setRestoredChat]=useState<{id:string;title:string;epoch:number}|null>(null);
+ const homeRoot=useRef<HTMLElement>(null);
+ const clearHistorySuggestion=()=>{if(!historySuggestion.current)return;historySuggestion.current=false;setManualDraft("");setSearch("")};
  // Each signed-in member teaches HudHud whether they prefer quick automatic
  // searches or a confirmation first. Store only small habit counters, not text.
  const pendingSearchReview=useRef("");
@@ -181,6 +187,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  };
  const {liveTranscript,setLiveTranscript,heardTurns,rememberHeard,clearHeard}=useHudHudHeardReview();
  const [conversation]=useState(createHomeConversation);
+ const accountHistory=useHomeAccountHistory(member?.id,conversation);
+ useEffect(()=>{if(liveTranscript.trim())clearHistorySuggestion()},[liveTranscript]);
+ useEffect(()=>{if(!restoredChat)return;const frame=requestAnimationFrame(()=>homeRoot.current?.querySelector(".hhPanes")?.dispatchEvent(new CustomEvent("hudhud:shelf",{detail:"half"})));return()=>cancelAnimationFrame(frame)},[restoredChat]);
  const [focused,setFocused]=useState(false);
  const [composerOpen,setComposerOpen]=useState(false);
  const composerOpenRef=useRef(composerOpen);composerOpenRef.current=composerOpen;
@@ -861,7 +870,28 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   }catch(error){if(!controller.signal.aborted)setStoriesNotice(error instanceof Error?error.message:"Could not load the character.")}
   finally{if(storiesLookup.current===controller)storiesLookup.current=null}
  };
+ const openHistory=async(id:string)=>{
+  const session=await accountHistory.select(id);if(!session)return false;
+  stopAudio();requestSequence.current++;conversation.cancel();
+  conversation.restore(session.lines,session.title);
+  setRequest(null);setThinking(false);setRevisionPending(false);setAnswerFailure("");setVisualConfirmation("");setVisualConfirmationChar(-1);
+  pendingVisualConfirmation.current=null;pendingAssistantOffer.current=null;pendingSearchReview.current="";
+  setShopSubject("");setCreatedImage(null);setClosingIllustration(null);setHomeWebResults(null);setQuranAnalytics(false);setQuranAnalyticsExpanded(false);
+  setComposerOpen(false);setProfileSlideOpen(false);setWelcomeActive(false);clearHeard();setLiveTranscript("");
+  const lastUser=session.lines.map(line=>line.role).lastIndexOf("user");
+  const answer=session.lines.slice(lastUser+1).filter(line=>line.role==="assistant");
+  const line:HudHudLine|null=answer.length?{...answer[0],content:answer.map(item=>item.content).join("")}:null;
+  setCardReply(line);setPresentationQuestion(session.title);setCompletedPresentation(null);setGalleryReplyImages(line?.images||[]);
+  homeImageReply.current=line?{line,index:0}:null;
+  setHomeStoryboard(line&&buildHudHudStoryboard(line).length?{sessionId:"history-"+session.id,index:0,sceneIndex:0,activeChar:-1,playing:false}:null);
+  const topic=session.title==="Private conversation"?"":session.title;
+  historySuggestion.current=Boolean(topic);setHistoryDraftMode(true);setManualDraft(topic);setSearch(topic);
+  setRestoredChat(old=>({id:session.id,title:session.title,epoch:(old?.epoch||0)+1}));
+  return true;
+ };
  const runQuestion=(text:string,mode:"search"|"hudhud"|"chat",displayTopic="")=>{
+  if(historyDraftMode&&mode!=="search"&&/^(?:hud\s*hud[, ]+)?(?:erase|clear|delete)(?: it| (?:the |this )?(?:query|suggestion|draft))[.!?]*$/i.test(text.trim())){historySuggestion.current=false;setManualDraft("");setSearch("");setLiveTranscript("");return}
+  historySuggestion.current=false;setHistoryDraftMode(false);setRestoredChat(null);
   const storiesCommand=canOpenStories?parseStoriesHomeCharacter(text):null;
   if(storiesCommand?.kind==="return"&&(storiesSelection||storiesLookup.current||storiesNotice)){
    clearStoriesSelection();setSearch("");setManualDraft("");setLiveTranscript("");return;
@@ -1985,7 +2015,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const coverSetting=member?.avatar_config?.profileCoverUrl;
  const profileCover=typeof coverSetting==="string"&&/^(https:\/\/|\/assets\/)/.test(coverSetting)?coverSetting:
   member?.profile_background_image_url||"/assets/profile-backgrounds/obsidian.PNG";
- return <main className={"smhPage dsPage dsHomeMode smhEditorialFit "+(night?"smhCinematicNight smhNight":"smhCinematicDay")+(arriving?" smhArriving":"")+(arrival.stage===4&&audioIntroPhase!=="hidden"?" smhVoiceIntroActive":"")} aria-label="Your One Muslim Search Home">
+ return <main ref={homeRoot} className={"smhPage dsPage dsHomeMode smhEditorialFit "+(night?"smhCinematicNight smhNight":"smhCinematicDay")+(arriving?" smhArriving":"")+(arrival.stage===4&&audioIntroPhase!=="hidden"?" smhVoiceIntroActive":"")} aria-label="Your One Muslim Search Home">
   <SearchCinematicRipples/>
   <header className="smhHeader">
    <div className="smhHeaderLeft"><button type="button" ref={headerSpeaker} className="smhHeaderSpeaker" aria-label={voiceOn?"Mute HudHud voice":"Enable HudHud voice"} title={voiceOn?"HudHud voice on":"HudHud voice off"} aria-pressed={voiceOn} onClick={toggleVoice}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4"/>{voiceOn?<><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/></>:<path d="m17 9 5 6m0-6-5 6"/>}</svg></button><Link className="smhLogo" href="/search" aria-label="One Muslim.Live home"><AnimatedMuslimBrand/><span className="smhLogoLive">.Live</span></Link>
@@ -1996,7 +2026,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    <nav aria-label="Account shortcuts" className="smhUtilities">
     <HudHudHomeTheme night={night}/>
     {member?.id&&<HomeDrawerHeaderEntry night={night} account={{id:member.id,name:displayName,avatarUrl:avatar(member)}}
-     onOpenProfile={()=>runQuestion("show my profile","hudhud")} blocked={profileSlideOpen||nameEditor||Boolean(imageStudioPrompt)}/> }
+     onOpenProfile={()=>runQuestion("show my profile","hudhud")} onSelectHistory={openHistory} blocked={profileSlideOpen||nameEditor||Boolean(imageStudioPrompt)}/> }
     {(hudhudAuthority.mode==="director"||hudhudAuthority.isOwner)&&
      <Link className="smhOrb" href="/admin/hudhud-director" aria-label="HudHud Director and account relationships" title="HudHud Director">D</Link>}
     {canOpenStories&&<button className="smhOrb" type="button" aria-label="Open Stories by HudHud" title="Stories by HudHud" onClick={()=>openStories()}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3Z"/></svg></button>}
@@ -2042,18 +2072,20 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
       <button type="button" className="smhAvatar" aria-label="Show my profile presentation" onClick={()=>runQuestion("show my profile","hudhud")}><img src={avatar(member)} alt=""/></button>
       <div className="smhInputWrap">
        <textarea ref={userInput} aria-label="Search 1Muslim with HudHud" value={composerOpen?"":manualDraft} placeholder={composerOpen?"Writing in HudHud…":!focused&&!liveTranscript?title:""} rows={1}
-        onChange={e=>{landingVoiceInterrupted.current=true;setManualDraft(e.target.value);setSearch(e.target.value)}}
+        onChange={e=>{landingVoiceInterrupted.current=true;historySuggestion.current=false;setManualDraft(e.target.value);setSearch(e.target.value)}}
         onKeyDown={e=>{
+         if(historyDraftMode&&e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();if(manualDraft.trim()&&!thinking)e.currentTarget.form?.requestSubmit();return}
          if(homeSearchEnterSubmits(e.key,e.shiftKey,e.nativeEvent.isComposing,
           window.matchMedia("(pointer:fine)").matches)){
           e.preventDefault();if(manualDraft.trim()&&!thinking)e.currentTarget.form?.requestSubmit();
          }
         }}
-        onFocus={()=>{setProfileSlideOpen(false);setFocused(true);clearHomeProfileMarker();setComposerOpen(true)}} readOnly
+        onFocus={event=>{setProfileSlideOpen(false);setFocused(true);clearHomeProfileMarker();if(historyDraftMode){if(historySuggestion.current)event.currentTarget.select();return}setComposerOpen(true)}} readOnly={!historyDraftMode}
         onBlur={()=>setFocused(false)} autoComplete="off" spellCheck maxLength={900}/>
        <span className="smhSearchSizeMirror" ref={userInputMeasure} aria-hidden="true">{composerOpen?" ":manualDraft||" "}</span>
        {!composerOpen&&!title&&!manualDraft&&!liveTranscript&&!thinking&&!focused&&<span aria-hidden="true" className="smhTypewriter"><span>{cursor.text.slice(0,cursor.caret)}</span><i className={cursor.visible?"":"smhCaretOff"}/><span>{cursor.text.slice(cursor.caret)}</span></span>}
       </div>
+      {historyDraftMode&&manualDraft&&<button type="button" className="smhHistoryClear" aria-label="Clear suggested topic" onClick={()=>{historySuggestion.current=false;setManualDraft("");setSearch("");userInput.current?.focus()}}>×</button>}
       <button className="smhSubmit" type="submit" disabled={!(manualDraft.trim()||pendingSearchReview.current)||thinking}
        aria-label={awaitingConfirmation?"Confirm your spoken answer and send to HudHud":"Ask HudHud"}
        title={awaitingConfirmation?"Tap to confirm, or say HudHud confirm it":"Send to HudHud"}>↗</button>
@@ -2076,6 +2108,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    {revisionPending&&thinking&&<span className="smhSilentBargeHint" role="status">Updating with your new factor…</span>}
    <div className="smhResponseSpace" data-has-request={request||createdImage||storiesSelection?"true":"false"}
    >
+      {accountHistory.notice&&<p role="status" className="smhHistoryNotice">{accountHistory.notice}</p>}
       {storiesNotice&&<p role="status" style={{padding:12,textAlign:"center"}}>{storiesNotice}</p>}
       {storiesSelection&&<StoriesHomeCharacterCard key={storiesSelection.character.id+":"+storiesSelection.mode} selection={storiesSelection} night={night} onClose={clearStoriesSelection} hasAnswer={Boolean(cardReply?.content&&request?.mode!=="chat")} onRead={()=>{if(cardReply?.content&&request?.mode!=="chat"){const prior=homeImageReply.current;if(prior)playHomeImageStory(prior.line,prior.index,homeStoryboard?.sceneIndex??0);else say(cardReply.content)}}}/>}
       {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>{studioMicPausedBefore.current=paused;setPaused(true);stopRecognition();stopAudio();setImageStudioPrompt(createdImage.prompt);}}/>}
@@ -2100,7 +2133,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      preparing={thinking} voicePending={speechPending} night={night} editorial forceCommandCenter introPermissionReady={micPermission!=="checking"||!autoMicEnabled}
      settledVoice={request?.mode==="hudhud"?request.voiceContext:""}
      actionQuery={request?.mode==="chat"?"":request?.query} rawSpeech={liveTranscript?rawTranscript.current:""}
-     question={request?.mode==="chat"?"":thinking&&cardReply?presentationQuestion:request?.query||""}
+     question={request?.mode==="chat"?"":thinking&&cardReply?presentationQuestion:request?.query||restoredChat?.title||""}
      conversationVisualSubject={request?.mode==="chat"&&member?.id&&conversationVisual.current?.line===cardReply&&conversationVisual.current.session==="member-"+member.id+"-"+(request.token??0)?conversationVisual.current.subject:""} speechHistory={conversation.review} shopSubject={shopSubject} onShopNarrate={narrateShop} onShopInteraction={inPlace.cancel} readerSession={"member-"+(request?.token??0)} readerVoice={()=>readerPlayer.current??=createHudHudAiVoicePlayer()}
      visualConfirmation={visualConfirmation} visualConfirmationChar={visualConfirmationChar} onOrbMovementReply={answer=>inPlace.reply({answer})} onOrbListen={()=>{
        if(bargeInActive||listening||recognition.current||micPermission==="denied")return;
