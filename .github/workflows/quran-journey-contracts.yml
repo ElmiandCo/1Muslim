@@ -1,0 +1,73 @@
+name: Quran journey isolated SQL contracts
+on:
+  pull_request:
+    paths:
+      - 'supabase/schema-review/quran-journeys*'
+      - 'supabase/migrations/*_quran_journey_history.sql'
+      - 'app/lib/quran-journey-*'
+      - 'scripts/quran-journey-*.test.mjs'
+      - 'scripts/run-quran-journey-browser-contract.sh'
+      - 'scripts/fixtures/quran-journey-browser-page.tsx.txt'
+      - 'app/components/AnalyticsTimeline*'
+      - 'app/components/QuranJourneyControls.tsx'
+      - 'app/components/QuranAnalyticsChart.tsx'
+      - 'app/components/useQuranJourneyActivity.ts'
+      - '.github/workflows/quran-journey-contracts.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17.6
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: local-contract-only
+          POSTGRES_DB: journey_contract
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d journey_contract"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Test isolated PostgreSQL contracts (no application secrets)
+        env:
+          PGPASSWORD: local-contract-only
+        run: psql --host 127.0.0.1 --port 5432 --username postgres --dbname journey_contract --file supabase/schema-review/quran-journeys.test.sql
+      - name: Test concurrency on isolated PostgreSQL
+        env:
+          PGPASSWORD: local-contract-only
+        run: bash supabase/schema-review/quran-journeys.concurrent.sh
+      - name: Test elapsed-day analytics
+        run: node --test scripts/quran-journey-comparison.test.mjs scripts/quran-journey-queue.test.mjs scripts/interactive-chart-data.test.mjs scripts/quran-journey-integration.test.mjs
+
+  authenticated-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install scoped local test dependencies
+        run: |
+          npm install --no-audit --no-fund
+          npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps chromium webkit
+      - name: Real local authenticated mobile and desktop journey contract
+        run: bash scripts/run-quran-journey-browser-contract.sh
+      - name: Retain canonical migration (no credentials)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: reviewed-quran-journey-migration
+          path: journey-migration-candidate/*_quran_journey_history.sql
+          if-no-files-found: error
+          retention-days: 3

@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {journeyMetrics,compareJourneys} from "../app/lib/quran-journey-comparison.mjs";
+const run=(started_on,ended_on=null)=>({started_on,ended_on});
+const row=(verse_key,read_on)=>({verse_key,read_on});
+test("an empty newly started run is actual zero, not missing",()=>{const points=journeyMetrics(run("2026-12-22"),[],"2026-12-22",[7]);assert.equal(points.length,1);assert.equal(points[0].unique,0);assert.equal(points[0].elapsedDay,1)});
+test("aligns day one across different dates and preserves historical end",()=>{const p=compareJourneys(run("2026-12-21"),[row("1:1","2026-12-21")],run("2026-12-10","2026-12-10"),[row("1:2","2026-12-10")],"2026-12-22",[7]);assert.equal(p[0].current.date,"2026-12-21");assert.equal(p[0].previous.date,"2026-12-10");assert.equal(p[1].previous,null);assert.equal(p[1].current.unique,1)});
+test("same-day restart is represented by independent event collections",()=>{const p=compareJourneys(run("2026-12-22"),[],run("2026-12-22","2026-12-22"),[row("1:1","2026-12-22")],"2026-12-22",[7]);assert.equal(p[0].current.unique,0);assert.equal(p[0].previous.unique,1)});
+test("visits dedup per day, unique verses per run; invalid rows excluded",()=>{const p=journeyMetrics(run("2026-12-20"),[row("1:1","2026-12-20"),row("1:1","2026-12-20"),row("1:1","2026-12-21"),row("1:2","2026-12-21"),row("1:8","2026-12-21"),row("1:3","2026-12-23")],"2026-12-22",[7]);assert.equal(p[0].visits,1);assert.equal(p[1].visits,2);assert.equal(p[1].unique,2);assert.equal(p[1].newVerses,1);assert.equal(p[2].visits,0)});
+test("no previous run is missing, never fabricated zero",()=>{const p=compareJourneys(run("2026-12-22"),[],null,[],"2026-12-22",[7]);assert.equal(p[0].previous,null)});
+test("bad date coverage fails closed",()=>assert.throws(()=>journeyMetrics(run("2026-02-30"),[],"2026-12-22",[7])));

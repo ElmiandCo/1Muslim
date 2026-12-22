@@ -1,4 +1,5 @@
 "use client";
+import {createWritingSpeechRouter} from "../lib/hudhud-writing-draft";
 import {hudHudConversationVisualSubject} from "../lib/hudhud-conversation-visual.mjs";
 import {parseParallelResearch} from "../lib/hudhud-parallel-research.mjs";
 import {createHomeConversation,homePhotoRequest} from "../lib/hudhud-home-conversation";
@@ -8,6 +9,7 @@ import type {HudHudShopVoice} from "../lib/hudhud-shop-presentation";
 import {acousticTurn,continuousVoiceEnabled,voiceTimings,shortLocalVoiceTurn,HUDHUD_LOCAL_VOICE_FALLBACK_MS} from "../lib/hudhud-acoustic-turn";
 import HudHudHomeTheme from "./HudHudHomeTheme";
 import {HomeDrawerHeaderEntry} from "./HomeAccountDrawer";
+import {useHomeRequestActivity} from "./useHomeRequestActivity";
 import "./home-account-drawer.css";
 import {interfaceAction} from "../lib/hudhud-interface";
 
@@ -143,6 +145,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const entryReady=useHomeEntryReady();
  const router=useRouter();
  const [member,setMember]=useState<Member|null>(null);
+ const [activityOwner,setActivityOwner]=useState<string|undefined>(undefined);
+ // No verified durable activity consent yet: show the generic active request
+ // only for a verified nonanonymous member; keep no terminal rows.
+ const activity=useHomeRequestActivity(member?.id===activityOwner?activityOwner:undefined,false);
  const [hudhudAuthority,setHudhudAuthority]=useState<{mode:string|null;isOwner:boolean}>({mode:null,isOwner:false});
  useEffect(()=>{
   if(!member?.id){setHudhudAuthority({mode:null,isOwner:false});return}
@@ -389,10 +395,23 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  },[member?.id]);
 
  useEffect(()=>{
-  let live=true;
-  void createClient().auth.getUser().then(async ({data:{user}})=>{
+  let live=true,activityRevoked=false;
+  let observedActivityOwner:string|undefined;
+  const db=createClient();
+  // Revoke this status scope on account changes, even before keyed Home remount.
+  // Session events never grant owner identity.
+  const {data:{subscription:activityAuth}}=db.auth.onAuthStateChange((event,session)=>{
+   if(!live)return;
+   const next=session?.user;
+   if(event==="SIGNED_OUT"||!next||next.is_anonymous===true||
+      (observedActivityOwner!==undefined&&observedActivityOwner!==next.id)){
+    activityRevoked=true;setActivityOwner(undefined);
+   }
+   if(next)observedActivityOwner=next.id;
+  });
+  void db.auth.getUser().then(async ({data:{user}})=>{
    if(!user||!live)return;
-   const {data}=await createClient().from("profiles")
+   const {data}=await db.from("profiles")
     .select(MEMBER_HOME_PROFILE_FIELDS)
     .eq("id",user.id).maybeSingle();
    if(!live)return;
@@ -402,6 +421,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     lastVisitAt.current=Number.isFinite(previous)&&previous>0?previous:null;
     localStorage.setItem(key,String(Date.now()));
    }catch{lastVisitAt.current=null}
+   setActivityOwner(!activityRevoked&&user.is_anonymous!==true&&(observedActivityOwner===undefined||observedActivityOwner===user.id)?user.id:undefined);
    setMember((data||{id:user.id,display_name:String(user.user_metadata?.display_name||user.user_metadata?.full_name||"Member")}) as Member);
    let fresh=true;
    try{
@@ -419,7 +439,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    // whenever the signed-in Home is entered again.
    setArriving(!wantsHomeProfile()&&!reduced());
   }).catch(()=>{});
-  return()=>{live=false};
+  return()=>{live=false;activityAuth.unsubscribe()};
  },[]);
 
  // Refresh the same authenticated member after the existing embedded editor saves.
@@ -1359,6 +1379,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   if(!Voice){setMicPermission("unsupported");setVoiceError("Voice recognition is unavailable here. You can type.");return}
   try{
    const rec=new Voice();
+   const routeWritingSpeech=createWritingSpeechRouter();
    let finalChunk=false;
    let spoken="",consumed="",pendingRecognizedDraft="";
    let carried=unfinishedVoice.current;
@@ -1383,6 +1404,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     if(recognition.current!==rec||greetingGuard.current.active)return;
     endpoint.start();
     if(dictationSilence.current){clearTimeout(dictationSilence.current);dictationSilence.current=null}
+    if(!visualSpeech.current&&routeWritingSpeech.begin(composerOpenRef.current)){
+     spoken="";pendingRecognizedDraft="";unfinishedVoice.current=carried=rawCarry="";rawTranscript.current="";
+     speechTranscribing.current=false;setLiveTranscript("");
+    }
     if(recognition.current===rec&&!greetingGuard.current.active)window.dispatchEvent(new Event("1muslim:hudhud:user-sound-start"));
    };
    rec.onspeechend=()=>{
@@ -1557,7 +1582,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     endpoint.update();
     // The same consented recognizer has one consumer. No interim drill text
     // can enter the ordinary search input, conversation history or AI request.
-    if(visualSpeech.current){
+    if(visualSpeech.current&&!routeWritingSpeech.hasLease()){
      if(!nativeStarted){nativeStarted=true;clearLaunchTimeout();setListening(true);setMicPermission("granted")}
      for(let i=reviewedSegment;i<event.results.length;i++){
       const segment=event.results[i];
@@ -1590,15 +1615,13 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      return;
     }
     if(speechActive.current&&hudHudSoundsLikeOwnVoice(heard,lastSpokenText.current||""))return;
-    // Dictation on the lower writing card remains editable until Send.
-    if(composerOpenRef.current){
-     landingVoiceInterrupted.current=true;
-     if(allFinal){
-      consumed=total;
-      setManualDraft(old=>[old.trim(),heard].filter(Boolean).join(" ").slice(0,900));
-      setLiveTranscript("");
-     }else setLiveTranscript(heard);
-     return;
+    // Only the explicitly opted-in editor may change its private draft.
+    // Unclaimed speech while the inline canvas is open is discarded, not
+    // appended or submitted. An in-flight turn remains scoped through close.
+    if(routeWritingSpeech(heard,allFinal,composerOpenRef.current)){
+     if(dictationSilence.current){clearTimeout(dictationSilence.current);dictationSilence.current=null}
+     spoken="";pendingRecognizedDraft="";unfinishedVoice.current=carried=rawCarry="";rawTranscript.current="";if(allFinal)consumed=total;
+     speechTranscribing.current=false;setLiveTranscript("");return;
     }
     if(consumed||!unfinishedVoice.current){carried="";rawCarry=""}
     rawTranscript.current=hudHudVoiceMergeRestart(rawCarry,heard);
@@ -1841,6 +1864,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   spokenText:voiceAckWord||lastSpokenText.current||"",
   acceptShortReply:Boolean(pendingAssistantOffer.current),
   isConversation:conversationTurn,
+  onDraftCaptured:()=>{speechTranscribing.current=false;setLiveTranscript("")},
+  isWritingCanvasOpen:()=>composerOpenRef.current,
   onInterim:words=>{
    if(hudHudLiveColorCue(words))return;
    inPlace.cancel();
@@ -1853,9 +1878,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    speechTranscribing.current=false;setLiveTranscript("");setSearch("");return true;
   },
   onUtterance:words=>{
+   // A canvas may have opened after a normal utterance was scheduled.
+   // Do not silently append or submit that earlier speech.
    if(composerOpenRef.current){
-    setManualDraft(old=>[old.trim(),words.trim()].filter(Boolean).join(" ").slice(0,900));
-    setLiveTranscript("");return;
+    rawTranscript.current="";speechTranscribing.current=false;setLiveTranscript("");return;
    }
    if(hudHudOrbMovementIntent(words)&&answerCurrent(words)){speechTranscribing.current=false;return}
     if((nasaCommand(words)||interfaceAction(words)||paneRequest(words)||paneCommand(words)||hudHudLiveColorCue(words))&&fusionPort.current?.(words)){speechTranscribing.current=false;setLiveTranscript("");setSearch("");return}
@@ -1988,7 +2014,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    </div>
    <nav aria-label="Account shortcuts" className="smhUtilities">
     <HudHudHomeTheme night={night}/>
-    {member?.id&&<HomeDrawerHeaderEntry night={night} account={{id:member.id,name:displayName,avatarUrl:avatar(member)}}
+    {member?.id&&<HomeDrawerHeaderEntry night={night} account={{id:member.id,name:displayName,avatarUrl:avatar(member)}} requestActivity={activity.requestActivity} requestSessionId={activity.requestSessionId}
      onOpenProfile={()=>runQuestion("show my profile","hudhud")} blocked={profileSlideOpen||nameEditor||Boolean(imageStudioPrompt)}/> }
     {(hudhudAuthority.mode==="director"||hudhudAuthority.isOwner)&&
      <Link className="smhOrb" href="/admin/hudhud-director" aria-label="HudHud Director and account relationships" title="HudHud Director">D</Link>}
@@ -2116,17 +2142,17 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
        const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));player.prime();
        playHomeImageStory(homeImageReply.current.line,homeImageReply.current.index,sceneIndex);
      }}
-      inlineComposer={{active:composerOpen,draft:manualDraft,speechText:liveTranscript,listening,
+      inlineComposer={{active:composerOpen,draft:manualDraft,speechText:liveTranscript,listening:listening||bargeInActive,
      disabled:thinking,onChange:next=>{setManualDraft(next);setSearch(next)},
      onSend:()=>{const message=manualDraft.trim();if(message){setComposerOpen(false);triggerSubmitPulse();runQuestion(message,"search")}},
-     onClose:()=>setComposerOpen(false),onMicrophone:toggleMic}} introText="Hello! As-salamu alaykum. I'm HudHud. Welcome back. What can I help you explore today?"/>}
+     onClose:()=>setComposerOpen(false),onMicrophone:ensureMicListening}} introText="Hello! As-salamu alaykum. I'm HudHud. Welcome back. What can I help you explore today?"/>}
    {/* The overlapping two-card presenter is the default answer experience.
        Keep the authoritative complete answer, evidence and media mounted for
        voice synchronization and screen readers; expose it on request instead
        of showing the retired giant passage panel under every new scene. */}
    {!createdImage&&<details className="smhSourceDisclosure">
     <summary>Read full answer &amp; verified sources <span aria-hidden="true">↗</span></summary>
-    <ProfileImmersiveStage request={request} onReply={onReply} prepareVoice={prepareVoice} onError={onAnswerError} onSettled={onSettled} persist={Boolean(homeStoryboard)} showEmpty={false} speaking={speaking} spokenChars={spokenChars}
+    <ProfileImmersiveStage request={request} onRequestBegin={activity.begin} onReply={onReply} prepareVoice={prepareVoice} onError={onAnswerError} onSettled={onSettled} persist={Boolean(homeStoryboard)} showEmpty={false} speaking={speaking} spokenChars={spokenChars}
      storyboard={homeStoryboard} onStoryboardInterrupt={stopAudio}
      onStoryboardReplay={()=>{if(homeImageReply.current)playHomeImageStory(homeImageReply.current.line,homeImageReply.current.index)}}/>
    </details>}
@@ -2140,17 +2166,14 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      onOpenResults(request.query);
     }}>All search results ↗</Link>}
    {composerOpen&&createdImage&&<div className="smhCompanionComposer">
-    <HudHudCardComposer active={composerOpen} draft={manualDraft} speechText={liveTranscript} listening={listening} disabled={thinking}
+    <HudHudCardComposer active={composerOpen} draft={manualDraft} speechText={liveTranscript} listening={listening||bargeInActive} disabled={thinking}
      onChange={next=>{setManualDraft(next);setSearch(next)}} onSend={()=>{const message=manualDraft.trim();if(message&&!thinking){setComposerOpen(false);triggerSubmitPulse();runQuestion(message,"search")}}}
-     onClose={()=>setComposerOpen(false)} onMicrophone={toggleMic}/>
+     onClose={()=>setComposerOpen(false)} onMicrophone={ensureMicListening}/>
    </div>}
   </div>
   {request?.mode!=="chat"&&request?.query&&homeWebResults?.results?.length? <SearchHomeTopResults query={request.query} data={homeWebResults}
    onOpenResults={query=>{stopRecognition();stopAudio();onOpenResults(query)}}/>:null}
-  <div className="smhExplore" data-home-drawer-motion-surface="true"><SearchFeatureRails layout="editorial" query={request?.mode==="chat"?"":request?.query||""} images={request?.mode==="chat"?[]:galleryReplyImages} onPhotoQuery={question=>runQuestion(question,"hudhud")}/></div>
-  {member&&!profileSlideOpen&&<button type="button" className="smhProfilePeek" onClick={()=>runQuestion("show my profile","hudhud")}
-    aria-label="Open my profile within HudHud Home"><img src={avatar(member)} alt=""/>
-    <span><strong>My profile</strong><small>Your World, posts and account settings</small></span><i aria-hidden="true">↗</i></button>}
+  <div className="smhExplore" data-home-drawer-motion-surface="true"><SearchFeatureRails layout="editorial" query={request?.mode==="chat"?"":request?.query||""} images={request?.mode==="chat"?[]:galleryReplyImages} onProfile={()=>runQuestion("show my profile","hudhud")} onPhotoQuery={question=>runQuestion(question,"hudhud")}/></div>
   {imageStudioPrompt&&<HudHudImageStudio key={imageStudioPrompt} request={imageStudioPrompt}
    onClose={()=>{setImageStudioPrompt(null);setPaused(studioMicPausedBefore.current)}}
    onCreated={item=>{setCreatedImage(item);setRequest(null);setCardReply(null);setThinking(false);}}/>}
