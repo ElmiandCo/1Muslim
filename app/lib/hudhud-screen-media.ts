@@ -65,12 +65,34 @@ export function hudHudScreenMediaSeries(question:string):string|null{
 }
 const titlePattern=/^(.{3,96}?)\s*[([]\s*((?:19[3-9]\d|20[0-3]\d))\s*[)\]]/;
 const NOT_HEADING=/^(?:released|the\s+film\s+was|this\s+movie|directed|starring|it\s+stars|plot|the\s+first\s+time|in\s+the\s+year)\b/i;
-/** Screen titles are read from actual numbered/headed response lines, never
- * fabricated as a list of assumed franchise installments. */
-export function hudHudScreenTitles(question:string,answer:string,limit=8):HudHudScreenTitle[]{
+/** Extract real public film titles and exact spoken offsets, including
+ * multiple explicitly dated titles within a paragraph. Distinct retrieval
+ * queries stay deduplicated; playback can return to a previous subject. */
+const INLINE_SCREEN_TITLE=/^[\p{L}\p{N}][\p{L}\p{N}\s&'’.,:!?–—-]*$/u;
+const PERSONAL_SCREEN_TITLE=/\b(?:my|our|your)\s+(?:child|children|daughter|son|spouse|family|friend|relative|patient|account|profile|address|email|phone|pictures?|photos?)\b/i;
+export function hudHudScreenTitles(question:string,answer:string,limit=8,repeatMentions=false):HudHudScreenTitle[]{
  if(!hudHudScreenMediaSeries(question)||!answer.trim())return [];
- const out:HudHudScreenTitle[]=[],seen=new Set<string>();
- const capped=answer.slice(0,9000);
+ const capped=answer.slice(0,9000),candidates:HudHudScreenTitle[]=[];
+ const add=(title:string,year:string,start:number,inline=false)=>{
+  if(start<0||capped.slice(start,start+title.length)!==title||
+   NOT_HEADING.test(title)||STOP_TITLE.test(title)||title.split(/\s+/).length>12||
+   title.length>85||!/[A-Za-z]{3}/.test(title)||PRIVATE.test(title)||
+   SACRED.test(title)||PERSONAL_SCREEN_TITLE.test(title)||NO_MEDIA.test(title))return;
+  if(inline&&(!INLINE_SCREEN_TITLE.test(title)||!/[\p{Lu}]/u.test(title)||
+   /^\d{1,2}[.)]\s/.test(title)))return;
+  candidates.push({title,year,start});
+ };
+ const quoted=/(?:"([^"\r\n]{2,85})"|“([^”\r\n]{2,85})”|\*\*([^*\r\n]{2,85})\*\*)\s*(?:\*\*)?\s*[\[(]\s*((?:19[3-9]\d|20[0-3]\d))\s*[\])]/g;
+ for(const match of capped.matchAll(quoted)){
+  const raw=match[1]||match[2]||match[3],title=raw.trim();
+  add(title,match[4],(match.index??0)+match[0].indexOf(raw)+raw.indexOf(title),true);
+ }
+ const boldDated=/\*\*([^*\r\n]{2,85}?)\s*[\[(]\s*((?:19[3-9]\d|20[0-3]\d))\s*[\])]\*\*/g;
+ for(const match of capped.matchAll(boldDated)){
+  const raw=match[1],title=raw.trim();
+  add(title,match[2],(match.index??0)+match[0].indexOf(raw)+raw.indexOf(title),true);
+ }
+ // Keep the existing plain, numbered, and Markdown release-year headings.
  for(const match of capped.matchAll(/(?:^|\n)([^\n]{3,180})/g)){
   const raw=match[1],at=(match.index||0)+(match[0].startsWith("\n")?1:0);
   const head=raw.trim().replace(/^#{1,5}\s*/,"").replace(/^[-•]\s*/,"")
@@ -79,14 +101,20 @@ export function hudHudScreenTitles(question:string,answer:string,limit=8):HudHud
   const hit=titlePattern.exec(head);
   if(!hit)continue;
   const title=hit[1].replace(/\*+$/,"").replace(/\s+[-–—:]$/,"").trim();
-  if(NOT_HEADING.test(title)||title.split(/\s+/).length>12||title.length>85||
-   !/[A-Za-z]{3}/.test(title))continue;
-  const key=title.toLowerCase()+"|"+hit[2];
+  // A prose prefix ending in a quoted/bold title is not itself a title.
+  if(/["“”*]/.test(title)||/\b(?:was|were)\s+born\b/i.test(title))continue;
+  const offset=raw.indexOf(title);
+  if(offset<0)continue;
+  add(title,hit[2],at+offset);
+ }
+ const seen=new Set<string>(),out:HudHudScreenTitle[]=[];
+ const bounded=Number.isFinite(limit)?Math.max(1,Math.min(Math.floor(limit),12)):8;
+ for(const entry of candidates.sort((a,b)=>a.start-b.start||b.title.length-a.title.length)){
+  const key=entry.title.toLowerCase().replace(/\s+/g," ")+"|"+entry.year+
+   (repeatMentions?"|"+entry.start:"");
   if(seen.has(key))continue;
-  const titleStart=raw.indexOf(title);
-  if(titleStart<0)continue;
-  seen.add(key);out.push({title,year:hit[2],start:at+titleStart});
-  if(out.length>=Math.max(1,Math.min(limit,12)))break;
+  seen.add(key);out.push(entry);
+  if(out.length>=bounded)break;
  }
  return out;
 }

@@ -49,7 +49,7 @@ export function hudHudVisualKeywordCues(
  }
  // Poster beats synchronize to their actual numbered narration heading.
  // A reported 2012 film must not display a different 2019 sequel's poster.
- for(const entry of hudHudScreenTitles(question,source,12)){
+ for(const entry of hudHudScreenTitles(question,source,12,true)){
   cues.push({start:entry.start,end:entry.start+entry.title.length,
    spoken:entry.title,query:hudHudScreenPosterQuery(entry.title,entry.year),
    kind:"topic"});
@@ -88,8 +88,8 @@ export function hudHudVisualKeywordCues(
   if(selected.some(old=>cue.start<old.end&&old.start<cue.end))continue;
   const key=cue.query.toLowerCase();
   const last=seenByQuery.get(key)??-10000;
-  // Avoid image thrashing for repeated mentions close together.
-  if(cue.start-last<85)continue;
+  // Suppress immediate repeats, not a return after a distinct subject.
+  if(cue.start-last<85&&selected[selected.length-1]?.query.toLowerCase()===key)continue;
   seenByQuery.set(key,cue.start);
   selected.push(cue);
   if(selected.length>=bounded)break;

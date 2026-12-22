@@ -174,3 +174,33 @@ test("Warner source ranking accepts exact studio imagery, not merely an official
   "The Amazing World of Gumball official tv still","The Amazing World of Gumball tv poster"
  ]);
 });
+
+
+test("running film narration supplies exact poster anchors without leaking prose",()=>{
+ const question="Show me the Transformers movies chronologically";
+ const narration='The film series began with "Transformers" (2007), then "Revenge of the Fallen" (2009), “Dark of the Moon” (2011), **Age of Extinction** (2014), **The Last Knight (2017)** and "Bumblebee" (2018).';
+ const expected=[["Transformers","2007"],["Revenge of the Fallen","2009"],["Dark of the Moon","2011"],["Age of Extinction","2014"],["The Last Knight","2017"],["Bumblebee","2018"]];
+ const titles=hudHudScreenTitles(question,narration,12);
+ assert.deepEqual(titles.map(t=>[t.title,t.year]),expected);
+ for(const t of titles)assert.equal(narration.slice(t.start,t.start+t.title.length),t.title);
+ assert.ok(hudHudScreenPosterTopics(question,narration).includes("Bumblebee 2018 movie poster"));
+ assert.deepEqual(hudHudScreenTitles("Show me the Transformers movies without images",narration),[]);
+ assert.deepEqual(hudHudScreenTitles("Show me movies from my private family account",narration),[]);
+ assert.deepEqual(hudHudScreenTitles(question,'The film was "my private account" (2007).'),[]);
+ assert.deepEqual(hudHudScreenTitles(question,'Released in 2007. The director was born (1970).'),[]);
+ assert.deepEqual(hudHudScreenTitles(question,'The director was born (1970).'),[]);
+ assert.deepEqual(hudHudScreenTitles(question,narration,2).map(t=>t.title),["Transformers","Revenge of the Fallen"]);
+});
+
+test("film cue return retains A-B-A and deduplicates retrieval",()=>{
+ const question="Show me the Transformers movies chronologically";
+ const narration='"Transformers" (2007), "Dark of the Moon" (2011), "Transformers" (2007), "Transformers" (2007).';
+ assert.deepEqual(hudHudScreenTitles(question,narration,12).map(t=>t.title),["Transformers","Dark of the Moon"]);
+ assert.deepEqual(hudHudScreenTitles(question,narration,12,true).map(t=>t.title),["Transformers","Dark of the Moon","Transformers","Transformers"]);
+ const {visualTrack,spokenPhotos}=hudHudMediaTestModules();
+ const cues=visualTrack.hudHudVisualKeywordCues(question,narration).filter(c=>c.query.endsWith("movie poster"));
+ assert.deepEqual(cues.map(c=>c.spoken),["Transformers","Dark of the Moon","Transformers"]);
+ for(const c of cues)assert.equal(narration.slice(c.start,c.end),c.spoken);
+ assert.equal(spokenPhotos.hudHudSpokenCueAtChar(cues,cues[2].start)?.query,"Transformers 2007 movie poster");
+ assert.deepEqual(visualTrack.hudHudKeywordImageTopics(question,narration).filter(q=>q.endsWith("movie poster")),["Transformers 2007 movie poster","Dark of the Moon 2011 movie poster"]);
+});
