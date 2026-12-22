@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {topicImpactFrame,TOPIC_FLIGHT_MS,TOPIC_REVEAL_MS,topicImpactSubjectKey} from "../app/lib/hudhud-topic-impact.ts";
+import {topicImpactFrame,TOPIC_FLIGHT_MS,TOPIC_REVEAL_MS,topicImpactSubjectKey,reconcileTopicPhotoMetadata} from "../app/lib/hudhud-topic-impact.ts";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 test("real flight starts from actual position and lands once inside the presentation pane",()=>{
  const a={x:22,y:40},b={x:460,y:230};
@@ -25,7 +25,9 @@ test("decoded source must wait for the actual orb impact; user grabs defer rathe
  assert.match(home,/topicHero\.active\?\(topicHero\.photo\?/);
  assert.match(home,/actAllowed&&!topicHero\.active/);
  assert.match(hero,/prefetchHudHudTopicPhotos\(subject,ctrl\.signal\)/);
- assert.match(hero,/if\(current\)return/);
+ assert.match(hero,/reconcileTopicPhotoMetadata\(current\.photo,current\.src,current\.origin,photos,prefetched/);
+ assert.match(hero,/old\?\.id===current\.id\?\{\.\.\.old,photo:revision\.photo,origin:revision\.origin\}/);
+ assert.match(hero,/revision\.action==="reject"\)\{fail\(current\.id,current\.src\)/);
 });
 test("first production-only notice uses a global primary key and no personal data",()=>{
  const route=read("app/api/hudhud/topic-impact-notice/route.ts"),migration=read("supabase/migrations/20261222032633_hudhud_launch_notice_claims.sql");
@@ -49,4 +51,23 @@ test("the visible impact photograph inherits the existing media and camera gestu
  for(const m of matches.slice(1))assert.match(m[2],/transition:none!important/);
  assert.match(camera,/\.hhPanes :is\([^}]*?\.hhTopicImpactStage>img[^}]*?\)\{\s*transform-origin:var\(--hh-origin,center\)!important;scale:var\(--hh-zoom,1\)!important/);
  for(const m of matches)assert.doesNotMatch(m[1],/hhTopicImpact(?:Pulse|Bird|Credit)/);
+});
+
+test("retained topic pixels accept corrected same-asset metadata without replaying flight",()=>{
+ const original={src:"https://example.test/1.jpg",title:"old",source:"old-credit",valid:true};
+ const correction={...original,title:"corrected",source:"new-credit"};
+ const invalid={...correction,valid:false};
+ const unrelated={...original,src:"https://example.test/2.jpg"};
+ const run=(current=original,origin="lookup",home=[],lookup=[],blocked=[])=>reconcileTopicPhotoMetadata(current,current.src,origin,home,lookup,p=>p.src,p=>p.valid,blocked);
+ assert.deepEqual(run(),{action:"retain"});
+ assert.deepEqual(run(original,"lookup",[unrelated]),{action:"retain"});
+ assert.deepEqual(run(original,"lookup",[correction],[original]),{action:"correct",photo:correction,origin:"home"});
+ assert.deepEqual(run(original,"lookup",[],[correction]),{action:"correct",photo:correction,origin:"lookup"});
+ assert.deepEqual(run(correction,"home",[],[original]),{action:"retain"});
+ assert.deepEqual(run(original,"home",[invalid],[original]),{action:"reject"});
+ assert.deepEqual(run(original,"lookup",[correction,invalid],[original]),{action:"reject"});
+ assert.deepEqual(run(original,"lookup",[],[invalid]),{action:"reject"});
+ assert.deepEqual(run(invalid,"home",[],[]),{action:"reject"});
+ assert.deepEqual(run(original,"home",[correction],[],[original.src]),{action:"reject"});
+ assert.deepEqual(run(original,"home",[original,correction]),{action:"correct",photo:correction,origin:"home"});
 });

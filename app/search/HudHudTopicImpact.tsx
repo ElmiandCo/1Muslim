@@ -11,11 +11,14 @@ import {historicalImageEvidence} from "../lib/hudhud-home-media";
 import {visualEvidence,visualLock} from "../lib/hudhud-open-visual-intent";
 import {matchesContext} from "../lib/hudhud-visual-training";
 import {decodeHomePhoto} from "../lib/hudhud-rendered-photo";
-import {topicImpactSubjectKey,type ImpactPoint} from "../lib/hudhud-topic-impact";
+import {reconcileTopicPhotoMetadata,topicImpactSubjectKey,type ImpactPoint,type TopicPhotoOrigin} from "../lib/hudhud-topic-impact";
 import "./hudhud-topic-impact.css";
 
-type TopicFrame={key:string;id:string;photo:HudHudImage;src:string;phase:"decoding"|"flight"|"shown";point?:ImpactPoint};
+type TopicFrame={key:string;id:string;photo:HudHudImage;src:string;origin:TopicPhotoOrigin;phase:"decoding"|"flight"|"shown";point?:ImpactPoint};
 let nextId=0;
+const photoSrc=(photo:HudHudImage)=>safeGalleryUrl(photo.imageUrl)||safeGalleryUrl(photo.thumbnailUrl);
+const metadataFields=["title","imageUrl","thumbnailUrl","pageUrl","source","width","height","attribution","photographerUrl","downloadLocation","preferredVisual"] as const;
+const sameMetadata=(a:HudHudImage,b:HudHudImage)=>metadataFields.every(key=>a[key]===b[key]);
 function suitable(photo:HudHudImage,subject:string){
  const src=safeGalleryUrl(photo.imageUrl)||safeGalleryUrl(photo.thumbnailUrl);
  const locked=visualLock(subject);
@@ -51,16 +54,24 @@ export function useHudHudTopicImpact({root,subject,enabled,photos}:{root:RefObje
  },[key,subject]);
  useLayoutEffect(()=>{
   if(!key){setFrame(null);setUnavailable("");return}
-  if(current)return;
+  const prefetched=lookup?.key===key?lookup.photos:[];
+  if(current){
+   const revision=reconcileTopicPhotoMetadata(current.photo,current.src,current.origin,photos,prefetched,photoSrc,p=>suitable(p,subject),blocked);
+   if(revision.action==="reject"){fail(current.id,current.src);return}
+   if(revision.action==="correct"&&(revision.origin!==current.origin||!sameMetadata(current.photo,revision.photo))){
+    setFrame(old=>old?.id===current.id?{...old,photo:revision.photo,origin:revision.origin}:old);
+   }
+   return;
+  }
   if(frame&&frame.key!==key)setFrame(null);
-  const ranked=[...(lookup?.key===key?lookup.photos:[]),...photos];
+  const ranked=[...prefetched,...photos];
   const candidates=ranked.filter(p=>suitable(p,subject)).sort((a,b)=>Number(!!b.preferredVisual)-Number(!!a.preferredVisual));
   const photo=candidates.find(p=>{
    const src=safeGalleryUrl(p.imageUrl)||safeGalleryUrl(p.thumbnailUrl);
    return !!src&&!blocked.includes(src);
   });
   const src=photo&&(safeGalleryUrl(photo.imageUrl)||safeGalleryUrl(photo.thumbnailUrl));
-  if(photo&&src)setFrame({key,id:"topic-"+(++nextId),photo,src,phase:"decoding"});
+  if(photo&&src)setFrame({key,id:"topic-"+(++nextId),photo,src,origin:photos.includes(photo)?"home":"lookup",phase:"decoding"});
  },[key,subject,current,frame,lookup,photos,rejected]);
  const fail=(id:string,src:string)=>{
   if(activeKey.current!==key)return;
@@ -106,7 +117,7 @@ export function useHudHudTopicImpact({root,subject,enabled,photos}:{root:RefObje
   };
   window.addEventListener("hudhud:reject-visible",reject);
   return()=>window.removeEventListener("hudhud:reject-visible",reject);
- },[current?.id,current?.src,key]);
+ },[current?.id,current?.src,current?.photo.imageUrl,current?.photo.thumbnailUrl,key]);
  const [claimAttempted,setClaimAttempted]=useState(false);
  useEffect(()=>{
   if(current?.phase!=="shown"||claimAttempted||document.hidden||location.hostname!=="1muslim.live")return;

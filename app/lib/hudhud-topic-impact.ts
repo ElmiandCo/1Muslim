@@ -13,3 +13,17 @@ export function topicImpactFrame(from:ImpactPoint,to:ImpactPoint,elapsed:number,
   spin:reduce?0:360*eased,scale:1+.17*Math.sin(Math.PI*t),done:t===1};
 }
 export function topicImpactSubjectKey(subject:string){return subject.trim().toLowerCase().replace(/\s+/g," ")}
+
+export type TopicPhotoOrigin="home"|"lookup";
+export type TopicPhotoRevision<T>={action:"retain"}|{action:"reject"}|{action:"correct";photo:T;origin:TopicPhotoOrigin};
+/** Keep decoded pixels separate from mutable source metadata. Missing rows in
+ * a partial result are not revocations. Once Home has supplied a correction,
+ * the older prefetched lookup must not overwrite it when Home is temporarily empty.
+ * An explicit conflicting ineligible same-asset candidate fails closed. */
+export function reconcileTopicPhotoMetadata<T>(current:T,src:string,origin:TopicPhotoOrigin,home:readonly T[],lookup:readonly T[],sourceOf:(photo:T)=>string|null|undefined,eligible:(photo:T)=>boolean,blocked:readonly string[]):TopicPhotoRevision<T>{
+ const primary=home.filter(photo=>sourceOf(photo)===src);
+ const candidates=primary.length?primary:origin==="lookup"?lookup.filter(photo=>sourceOf(photo)===src):[];
+ if(blocked.includes(src)||!eligible(current)||candidates.some(photo=>!eligible(photo)))return {action:"reject"};
+ if(!candidates.length)return {action:"retain"};
+ return {action:"correct",photo:candidates[candidates.length-1],origin:primary.length?"home":"lookup"};
+}
