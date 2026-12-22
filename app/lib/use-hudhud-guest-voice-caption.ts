@@ -65,6 +65,11 @@ export function useHudHudGuestVoiceCaption({fastLocalAllowed=false,isConversatio
  const [caption,setCaption]=useState<Caption>({text:"",secondWait:false,visible:false});
  const recognizer=useRef<Recognizer|null>(null);
  const wanted=useRef(false);
+ // Armed is the user's foreground listening intention, not proof of live
+ // browser capture. It remains true across native start/reconnect gaps so
+ // the drawer can always offer an explicit off action.
+ const [armed,setArmed]=useState(false);
+ const setWanted=useCallback((value:boolean)=>{wanted.current=value;setArmed(value)},[]);
  const submitted=useRef("");
  const pendingVisual=useRef<HudHudPendingVisual|null>(null);
  // Guest confirmation habits stay ephemeral in this visit. Never save the
@@ -86,7 +91,7 @@ export function useHudHudGuestVoiceCaption({fastLocalAllowed=false,isConversatio
   hide.current=setTimeout(()=>setCaption(old=>({...old,visible:false})),3900);
  };
  const stopListening=useCallback(()=>{
-  wanted.current=false;
+  setWanted(false);
   setCaption(old=>old.visible?{...old,visible:false}:old);
   pendingVisual.current=null;pendingSearch.current="";callbacks.current.onVisualPrompt?.("");
   if(retry.current)clearTimeout(retry.current);
@@ -97,12 +102,12 @@ export function useHudHudGuestVoiceCaption({fastLocalAllowed=false,isConversatio
   window.dispatchEvent(new Event("1muslim:hudhud:user-sound-end"));
   if(old){old.onstart=null;old.onend=null;old.onerror=null;old.onresult=null;old.onspeechstart=null;old.onspeechend=null;try{old.abort()}catch{}}
   setActive(false);
- },[]);
+ },[setWanted]);
  const startRecognition=useCallback(function start(){
   if(!wanted.current||recognizer.current||document.hidden)return;
   const host=window as VoiceWindow;
   const Voice=host.SpeechRecognition||host.webkitSpeechRecognition;
-  if(!Voice){wanted.current=false;setAvailable(false);setPermissionResolved(true);setStatus("Microphone transcription unavailable on this browser.");return}
+  if(!Voice){setWanted(false);setAvailable(false);setPermissionResolved(true);setStatus("Microphone transcription unavailable on this browser.");return}
   try{
    const rec=new Voice();
    recognizer.current=rec;
@@ -351,12 +356,12 @@ export function useHudHudGuestVoiceCaption({fastLocalAllowed=false,isConversatio
     recognizer.current=null;setActive(false);
     if(["not-allowed","service-not-allowed","audio-capture"].includes(error.error)){
      setPermissionResolved(true); // Native Cancel / denial also unlocks the intro.
-     wanted.current=false;
+     setWanted(false);clearSubmit();unfinishedVoice.current="";
      setStatus("Microphone unavailable. Use the Search field above.");
     }else if(failures.current++<2){
      retry.current=setTimeout(start,800);
     }else{
-     wanted.current=false;setStatus("Voice recognition stopped. Tap to retry.");
+     setWanted(false);clearSubmit();unfinishedVoice.current="";setStatus("Voice recognition stopped. Tap to retry.");
     }
    };
    rec.onend=()=>{
@@ -375,10 +380,10 @@ export function useHudHudGuestVoiceCaption({fastLocalAllowed=false,isConversatio
    rec.start(); // Only the real onstart event can report mic-on.
   }catch{
    setPermissionResolved(true); // A rejected microphone attempt has settled.
-   wanted.current=false;recognizer.current=null;setActive(false);
+   stopListening();
    setStatus("Tap the microphone again or type your question.");
   }
- },[stopListening]);
+ },[stopListening,setWanted]);
  const deferPermission=useCallback(()=>{
   // "Not now" never activates recording or stores the decision.
   stopListening();setPermissionResolved(true);
@@ -394,15 +399,15 @@ export function useHudHudGuestVoiceCaption({fastLocalAllowed=false,isConversatio
    pending.onstart=null;pending.onend=null;pending.onerror=null;pending.onresult=null;
    try{pending.abort()}catch{}
   }
-  wanted.current=true;submitted.current="";failures.current=0;
+  setWanted(true);submitted.current="";failures.current=0;
   startRecognition(); // iOS user activation stays inside the click handler
- },[active,startRecognition]);
+ },[active,startRecognition,setWanted]);
  const toggle=useCallback(()=>{
   if(wanted.current){stopListening();return}
-  wanted.current=true;submitted.current="";
+  setWanted(true);submitted.current="";
   failures.current=0;
   startRecognition(); // Must run synchronously from the user's click.
- },[startRecognition,stopListening]);
+ },[startRecognition,stopListening,setWanted]);
  useEffect(()=>{
   // Returning guests with an already decided microphone choice do not
   // receive a new OS prompt; allow their intro without requesting access.
@@ -442,5 +447,5 @@ export function useHudHudGuestVoiceCaption({fastLocalAllowed=false,isConversatio
    if(hide.current)clearTimeout(hide.current);
   };
  },[stopListening]);
- return {timing,rawTranscript,caption,active,available,status,toggle,ensureListening,stopListening,deferPermission,permissionResolved};
+ return {timing,rawTranscript,caption,active,armed,available,status,toggle,ensureListening,stopListening,deferPermission,permissionResolved};
 }

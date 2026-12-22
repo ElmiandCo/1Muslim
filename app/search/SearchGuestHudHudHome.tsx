@@ -62,6 +62,8 @@ type Props={night?:boolean;question:string;requestId:number;voiceOn:boolean;onSp
  submittedScene?:{current:ReturnType<typeof captureHomeReference>};
  registerMicStop?:(stop:(()=>void)|null)=>void;
  registerMicToggle?:(toggle:(()=>void)|null)=>void;
+ registerMicPowerToggle?:(toggle:(()=>void)|null)=>void;
+ onMicPowerStateChange?:(armed:boolean,active:boolean,available:boolean)=>void;
  registerMicDecline?:(decline:(()=>void)|null)=>void;
  onMicStateChange?:(active:boolean,status:string,resolved:boolean)=>void;};
 
@@ -71,7 +73,7 @@ type Props={night?:boolean;question:string;requestId:number;voiceOn:boolean;onSp
  * route; the separate classic results view opens only through an explicit
  * "All search results" action. No invented images, links or search results.
  */
-export default function SearchGuestHudHudHome({night=false,localCommands,submittedScene,question,requestId,voiceOn,onSpeakerToggle,onOpenResults,onVoiceQuestion,onPublicSearch,registerMicStop,registerMicToggle,registerMicDecline,onMicStateChange,composer}:Props){
+export default function SearchGuestHudHudHome({night=false,localCommands,submittedScene,question,requestId,voiceOn,onSpeakerToggle,onOpenResults,onVoiceQuestion,onPublicSearch,registerMicStop,registerMicToggle,registerMicPowerToggle,registerMicDecline,onMicStateChange,onMicPowerStateChange,composer}:Props){
  const router=useRouter();
  const [conversation]=useState(createHomeConversation);
  const fallbackPort:FusionPort=useRef(null);
@@ -406,6 +408,15 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   registerMicToggle?.(dictation.active?dictation.toggle:dictation.ensureListening);
   return()=>registerMicToggle?.(null);
  },[registerMicToggle,dictation.active,dictation.toggle,dictation.ensureListening]);
+ // Unlike a recovery tap, the drawer's power toggle must disarm even
+ // while native recognition is starting or reconnecting.
+ useEffect(()=>{
+  registerMicPowerToggle?.(dictation.toggle);
+  return()=>registerMicPowerToggle?.(null);
+ },[registerMicPowerToggle,dictation.toggle]);
+ useEffect(()=>{
+  onMicPowerStateChange?.(dictation.armed,dictation.active,dictation.available);
+ },[onMicPowerStateChange,dictation.armed,dictation.active,dictation.available]);
  useEffect(()=>{
   registerMicStop?.(dictation.stopListening);
   return()=>registerMicStop?.(null);
