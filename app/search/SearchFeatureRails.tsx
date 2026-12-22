@@ -78,7 +78,9 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,onProfi
   const [searchedPhotos,setSearchedPhotos]=useState<GalleryPhoto[]>([]);
   const [photosFor,setPhotosFor]=useState("");
   // The editorial Home is current-turn discovery, never the history drawer.
-  const activeTopic=query.trim().slice(0,90)||(layout==="editorial"?"":lastQuery);
+  // Keep full local intent for safety checks and the shared source-cache key.
+  // Only normalized public subjects are sent to the image provider.
+  const activeTopic=query.trim()||(layout==="editorial"?"":lastQuery);
   const [approvedMovies,setApprovedMovies]=useState<{id:string;title:string;cover:string|null}[]>([]);
   const [videoCentered,setVideoCentered]=useState(false);
   const [featureSlot,setFeatureSlot]=useState(0);
@@ -104,7 +106,7 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,onProfi
   // uses the current query prop; history belongs in the authorized drawer.
   useEffect(()=>{
     if(layout==="editorial"){setLastQuery("");return}
-    const clean=query.trim().slice(0,90);
+    const clean=query.trim();
     if(!clean||isHudHudSceneQuestion(clean))return;
     setLastQuery(clean);
   },[query,layout]);
@@ -112,7 +114,7 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,onProfi
     if(layout==="editorial")return;
     const sync=(event:Event)=>{
       const detail=(event as CustomEvent<{query?:string}>).detail;
-      const clean=typeof detail?.query==="string"?detail.query.trim().slice(0,90):"";
+      const clean=typeof detail?.query==="string"?detail.query.trim():"";
       if(!clean||isHudHudSceneQuestion(clean))return;
       setLastQuery(clean);
     };
@@ -138,7 +140,7 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,onProfi
     // Search and HudHud use the SAME public source label, e.g. the spoken
     // "What does engine oil do?" searches actual "engine oil" photos.
     // Identical requests coalesce in the existing server provider cache.
-    // Keep the full submitted question only for the local Explore label.
+    // Keep the full submitted question local for safety, matching and cache identity.
     const publicTopic=planHudHudMedia(activeTopic,"").subject;
     if(!publicTopic){setPhotosFor("");return}
     void fetch("/api/web-search/images?q="+encodeURIComponent(publicTopic),{signal:controller.signal,cache:"no-store"})

@@ -3,6 +3,7 @@ import test from "node:test";
 import {readFileSync} from "node:fs";
 import {HOME_GALLERY_PHOTOS,HOME_AMBIENT_PHOTOS,HOME_GALLERY_SEARCH_KEY,safeGalleryUrl,galleryPhotosFromSource,buildHomeGalleryPhotos,photoQuickHudHudQuery}
  from "../app/search/search-home-gallery-data.ts";
+import {hudHudProphetVisual} from "../app/lib/hudhud-prophet-visual.ts";
 
 test("first visit has fifteen varied, source-linked real photos and no fabricated scripture",()=>{
  assert.ok(HOME_GALLERY_PHOTOS.length>=15);
@@ -104,4 +105,34 @@ test("idle media selects sharp editorial ambience, not the last blurry search-re
  assert.doesNotMatch(card,/useHomeInterestReel\(/);
  assert.match(card,/const photoUrl=safeGalleryUrl\(currentPhoto\?\.imageUrl\)\|\|safeGalleryUrl\(currentPhoto\?\.thumbnailUrl\)/);
  assert.match(layered,/safeGalleryUrl\(item\.imageUrl\)\|\|safeGalleryUrl\(item\.thumbnailUrl\)/);
+});
+
+test("full submitted query reaches religious safety and source reuse even beyond 90 characters",()=>{
+ const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+ const rail=read("app/search/SearchFeatureRails.tsx");
+ const expression=rail.match(/const activeTopic=([^;]+);/)?.[1];
+ assert.ok(expression,"actual mounted query selection must exist");
+ const activeTopic=new Function("query","layout","lastQuery","return "+expression);
+ const cache=read("app/search/hudhud-home-sourced-photos.ts");
+ const keyExpression=cache.match(/const keyFor=\(value:string\)=>([^;]+);/)?.[1];
+ assert.ok(keyExpression);
+ const keyFor=new Function("value","return "+keyExpression);
+ const long="Tell me about the life, teachings, early community, and important historical events involving Prophet Muhammad.";
+ assert.ok(long.indexOf("Prophet")>90);
+ assert.equal(hudHudProphetVisual(long.slice(0,90)),null);
+ for(const layout of ["editorial","default"]){
+  const selected=activeTopic("  "+long+"  ",layout,"prior topic");
+  assert.equal(selected,long);
+  assert.equal(hudHudProphetVisual(selected)?.id,"Muhammad");
+  assert.equal(keyFor(selected),keyFor(long));
+ }
+ assert.notEqual(keyFor(long.slice(0,90)),keyFor(long));
+ assert.equal(activeTopic("","editorial","prior topic"),"");
+ assert.equal(activeTopic("","default",long),long);
+ assert.match(rail,/const clean=query\.trim\(\);/);
+ assert.match(rail,/detail\.query\.trim\(\):""/);
+ assert.match(rail,/hudHudProphetVisual\(activeTopic\)/);
+ assert.match(rail,/publishHomeSourcedPhotos\(activeTopic,sourced\)/);
+ assert.match(rail,/publishHomeSourcedPhotos\(activeTopic,photos\)/);
+ assert.match(rail,/encodeURIComponent\(publicTopic\)/);
 });
