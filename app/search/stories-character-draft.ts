@@ -45,3 +45,21 @@ export function characterPortraitPrompt(character:StoryCharacter):string{
  const brief=[character.description,character.wardrobe&&"Wardrobe: "+character.wardrobe].filter(Boolean).join(". ");
  return (prefix+brief).slice(0,600);
 }
+
+export function parseCharacterBrief(raw:unknown) {
+ const description=typeof raw==="string"?raw.trim().slice(0,400):"";
+ // Only extract a clearly delimited name. Never guess from free-form prose.
+ const match=description.match(/^(?:named\s+|called\s+|name\s*:\s*)([\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N} .’'-]{0,59}?)(?:\s*[,;:\n]\s*|\s+(?=who\b|with\b)|$)([\s\S]*)$/iu);
+ if(!match)return {name:"",description};
+ const name=match[1].trim(),brief=match[2].trim();
+ // Without a delimiter, a multiword natural-language phrase could be a description.
+ if(!brief&&!/^name\s*:/i.test(description)&&/\s/u.test(name))return {name:"",description};
+ // A name-only prompt still needs a description before a portrait can be requested.
+ return {name,description:brief};
+}
+
+// Remove only the preview that actually failed or was approved; preserve newer generations.
+export function discardPortraitPreview<T extends {src:string}>(previews:Record<string,T>,id:string,src:string):Record<string,T>{
+ if(!Object.hasOwn(previews,id)||previews[id].src!==src)return previews;
+ const next={...previews};delete next[id];return next;
+}
