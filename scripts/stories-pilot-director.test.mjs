@@ -88,3 +88,19 @@ test('same-turn privacy revocation during admitted storage read discards the cli
  assert.equal((await f.d.readCurrentShot(f.deps,f.request)).kind,'unavailable');
  assert.equal(f.d.snapshot().action,'voice');
 });
+
+test('explicit interim withdrawal remains terminal until a new trusted turn',()=>{
+ for(const patch of [{visualAllowed:false},{exposure:'private'}]){
+  const d=director(),a=d.advance(event({kind:'atlas-video'}));
+  assert.equal(d.advance(event({sequence:2,...patch})).action,'voice');
+  assert.equal(d.isCurrent(a.lease),false);
+  assert.equal(d.advance(event({sequence:3,kind:'atlas-video'})).accepted,false);
+  assert.equal(d.advance(event({sequence:4,phase:'settled',kind:'atlas-video'})).accepted,false);
+  assert.equal(d.snapshot().action,'voice');
+  assert.equal(d.advance(event({turn:2,sequence:0})).action,'preview');
+ }
+});
+test('provisional unknown exposure never prepares media but can become verified public',()=>{
+ const d=director();assert.equal(d.advance(event({exposure:'unknown',kind:'atlas-video'})).action,'voice');
+ assert.equal(d.advance(event({sequence:2,kind:'atlas-video'})).action,'prepare');
+});
