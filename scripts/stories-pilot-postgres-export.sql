@@ -106,7 +106,7 @@ reset role;
 -- Unrelated account removal must not create a pilot erasure request.
 insert into auth.users values('00000000-0000-4000-8000-000000000099');
 delete from auth.users where id='00000000-0000-4000-8000-000000000099';
-do $
+do $$
 begin
  if exists(select 1 from public.stories_pilot_erasure_queue)
  then raise exception 'unrelated deletion enqueued'; end if;
@@ -114,12 +114,12 @@ begin
  or has_table_privilege('service_role','public.stories_pilot_erasure_queue','DELETE')
  or has_function_privilege('service_role','public.stories_pilot_quarantine_deleted_owner()','EXECUTE')
  then raise exception 'unexpected erasure quarantine privilege'; end if;
-end $;
+end $$;
 -- Restore live authorization to prove deletion itself revokes it, not previous fixture.
 update public.stories_pilot_budget set enabled=true,expires_at=clock_timestamp()+interval '1 hour';
 update public.stories_pilot_submission_grants set revoked_at=null;
 delete from auth.users where id='00000000-0000-4000-8000-000000000001';
-do $
+do $$
 declare
  o constant uuid := '00000000-0000-4000-8000-000000000001';
  j constant uuid := '00000000-0000-4000-8000-000000000002';
@@ -132,9 +132,9 @@ begin
  -- Deliberately retained until actual provider/storage erasure; never claim bytes deleted.
  if not exists(select 1 from public.stories_pilot_exports where job_id=j)
  then raise exception 'cleanup evidence removed before verified erasure'; end if;
-end $;
+end $$;
 set local role service_role;
-do $
+do $$
 declare
  o constant uuid := '00000000-0000-4000-8000-000000000001';
  j constant uuid := '00000000-0000-4000-8000-000000000002';
@@ -144,7 +144,7 @@ begin
  or public.stories_pilot_authorize_media(o,j,5,r) is distinct from false
  or public.stories_pilot_reserve('00000000-0000-4000-8000-000000000004',o,r,7,8) is not null
  then raise exception 'deleted owner retained media or new spending authorization'; end if;
-end $;
+end $$;
 reset role;
 rollback;
 \echo 'Stories PostgreSQL export revision fixture passed (rollback only)'
