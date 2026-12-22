@@ -115,3 +115,18 @@ test("standalone 1Shop owns navigation and expanded retailer shelves, with revie
  assert.ok(server.includes("seen.size>=9"));
  assert.ok(server.includes("moderateHudHudPublicImages"));
 });
+
+
+test("1Shop category searches reuse verified public results and expose retry",()=>{
+ const route=read("app/api/hudhud/shop/route.ts");
+ const hook=read("app/search/useHudHudShopResults.ts");
+ const home=read("app/search/HudHudShopHome.tsx");
+ assert.ok(route.includes("publicCategories.has(subject)"));
+ assert.ok(route.includes("claimSearchQuota(req,\"shop\")"));
+ assert.ok(route.includes("revalidate:1800"));
+ assert.ok(route.includes("GUEST_MAINTENANCE||process.env.HUDHUD_SHOP"));
+ assert.ok(route.includes("approvedShopProductVideo(p.videoUrl,p.productUrl,reviewed)"));
+ assert.ok(hook.includes("res.status===429"));
+ assert.ok(hook.includes("300_000"));
+ assert.ok(home.includes("onClick={retry}"));
+});
