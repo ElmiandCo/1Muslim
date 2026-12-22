@@ -47,7 +47,7 @@ jobs:
         run: node --test scripts/quran-journey-comparison.test.mjs scripts/quran-journey-queue.test.mjs scripts/interactive-chart-data.test.mjs scripts/quran-journey-integration.test.mjs
 
   authenticated-browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683

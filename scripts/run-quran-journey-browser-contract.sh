@@ -11,6 +11,7 @@ cleanup(){ if [[ -n "${next_pid:-}" ]]; then kill "$next_pid" 2>/dev/null || tru
 trap cleanup EXIT
 cd "$stack"
 npx --yes supabase@2.79.0 init
+mkdir -p supabase/migrations
 cp "$repo/supabase/migrations/20261111001000_quran_reading_events.sql" supabase/migrations/
 npx --yes supabase@2.79.0 migration new quran_journey_history
 mapfile -t generated < <(find supabase/migrations -name '*_quran_journey_history.sql' -type f)
