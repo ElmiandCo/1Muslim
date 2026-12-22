@@ -109,7 +109,7 @@ test("guest and member share the same consented visual presenter and retain the 
  assert.match(stack,/const voiceLabel=actTopic\(settledVoice\)/);
  assert.match(stack,/const explicitPreview=earlyVoice&&!privateConversation&&!requestedVerseKey/);
  assert.match(stack,/const actSubject=explicitPreview\?actTopic\(interimIntent\.topic\):\s*!earlyVoice&&!liveTranscript\.trim\(\)&&\(preparing\|\|hasReply\)\?voiceLabel:""/);
- assert.match(stack,/actAllowed&&<HudHudActPhoto topic=\{actSubject\} settled=\{!earlyVoice&&!!voiceLabel\}/);
+ assert.match(stack,/actAllowed&&!topicHero\.active&&<HudHudActPhoto topic=\{actSubject\} settled=\{!earlyVoice&&!!voiceLabel\}/);
  assert.doesNotMatch(stack,/earlyVoice\?actTopic\(liveTranscript\)/);
  assert.doesNotMatch(stack,/hhTapCluster/);
 });

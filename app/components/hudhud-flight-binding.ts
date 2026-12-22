@@ -1,4 +1,5 @@
 import {avatarDock} from "./hudhud-avatar-dock";
+import {topicImpactFrame,TOPIC_REVEAL_MS,TOPIC_RECOVERY_MS,type ImpactPoint} from "../lib/hudhud-topic-impact";
 import {HudHudFlight,type Box,type Point,type Space} from "../lib/hudhud-flight";
 import {emptyMediaCenter,advanceEmptyMediaFlight,emptyMediaExitTarget,emptyMediaStageMatches,findEmptyMediaStagePane,getEmptyMediaStageImage,refreshEmptyMediaExit,selectEmptyMediaAwareDock,emptyMediaGeometryKey,scopedPhotoCenterMask,type EmptyMediaFlightLeg,type EmptyMediaExit} from "../lib/hudhud-empty-media-policy.mjs";
 
@@ -7,6 +8,12 @@ import type {HudHudMovement} from "../lib/hudhud-orb-movement";
 const key="1muslim:hudhud:placement:1";
 const activeFlights=new WeakMap<HTMLElement,(mode:HudHudMovement)=>void>();
 const pendingMovement=new WeakMap<HTMLElement,HudHudMovement>();
+type TopicImpactRequest={id:string;impact:(point:ImpactPoint)=>void};
+const topicImpacts=new WeakMap<HTMLElement,TopicImpactRequest>();
+export function requestHudHudTopicImpact(root:HTMLElement,id:string,impact:(point:ImpactPoint)=>void){
+ const request={id,impact};topicImpacts.set(root,request);
+ return ()=>{if(topicImpacts.get(root)===request){topicImpacts.delete(root);delete root.dataset.topicFlight}};
+}
 /** Scope a command to the current Home root, including a temporary orb remount. */
 export function requestHudHudFlightMovement(root:HTMLElement|null,mode:HudHudMovement){
  if(!root||!root.isConnected)return false;
@@ -38,6 +45,7 @@ export function bindHudHudFlight(layer:HTMLElement){
  let dock:Point|null=null;
  let lastDock:Point|null=null;
  let dockMix=0;
+ let transportDock=false,transportPress:{x:number;y:number;moved:boolean}|null=null;
  let lastFallbackDockPriority=false;
  let lastMeasuredMediaGeometry="";
  let dirty=true,nextRead=0,pointer:number|null=null;
@@ -45,6 +53,10 @@ export function bindHudHudFlight(layer:HTMLElement){
  let centeredPane:HTMLElement|null=null;
  let centeredScope:string|null=null;
  let exit:EmptyMediaExit|null=null;
+ let topicRequest:TopicImpactRequest|null=null;
+ let topicLeg:{from:Point;ms:number;radius:number}|null=null;
+ let topicInterrupted=false,topicRecovery=0,topicImpactUntil=0;
+ let topicSpin=0,topicScale=1;
  let fallbackBlocked:Box[]=[];
  let fallbackVisible:Box={left:0,right:0,top:0,bottom:0};
  // The stage must publish the resolved current scoped mode on exactly one
@@ -73,8 +85,11 @@ export function bindHudHudFlight(layer:HTMLElement){
   lastMeasuredMediaGeometry=emptyMediaGeometryKey(root,upper,lower);
   lastFallbackDockPriority=Boolean(emptyPane()||centerLeg||exit);
   const marker=selectEmptyMediaAwareDock(root,lastFallbackDockPriority);
-  if(marker){
-   const box=rect(marker);
+  const transportMarker=root.querySelector('[data-hudhud-transport-dock="true"]');
+  transportDock=Boolean(transportMarker);
+  const activeMarker=transportMarker??marker;
+  if(activeMarker){
+   const box=rect(activeMarker);
    dock={x:(box.left+box.right)/2,y:(box.top+box.bottom)/2};
   }else dock=null;
   const top=rect(upper),bottom=rect(lower),photo=layer.dataset.orbOnly!=="true";
@@ -135,21 +150,25 @@ export function bindHudHudFlight(layer:HTMLElement){
   if(pointer!==null||!e.isPrimary||e.button!==0)return;
   e.stopPropagation();
   handle.setPointerCapture(e.pointerId);pointer=e.pointerId;
+  if(transportDock){transportPress={x:e.clientX,y:e.clientY,moved:false};return}
   flight.grab(sample(e));handle.dataset.held="true";
  }
  function move(e:PointerEvent){
   if(e.pointerId!==pointer)return;
   e.stopPropagation();
+  if(transportPress){if(Math.hypot(e.clientX-transportPress.x,e.clientY-transportPress.y)>=9)transportPress.moved=true;return}
   for(const point of e.getCoalescedEvents?.()??[])flight.move(sample(point));
   flight.move(sample(e));
  }
+ function tapHandle(){handle.dataset.orbitPointerTap="true";try{handle.click()}finally{delete handle.dataset.orbitPointerTap}}
  function finish(e:PointerEvent){
   if(e.pointerId!==pointer)return;
   e.stopPropagation();pointer=null;delete handle.dataset.held;
+  if(transportPress){const press=transportPress;transportPress=null;if(e.type==="pointerup"&&!press.moved&&Math.hypot(e.clientX-press.x,e.clientY-press.y)<9)tapHandle();return}
   if(e.type!=="pointerup"){flight.cancel();const queued=pendingMovement.get(root);if(queued)applyMovement(queued);return}
   const point=sample(e);
   const kind=flight.release(point,space);
-  if(kind==="throw"&&avatar.throwOut(point,flight.v,space.w,space.h)){
+  if(kind==="throw"&&!topicImpacts.has(root)&&avatar.throwOut(point,flight.v,space.w,space.h)){
    flight.coast=0;flight.v={x:0,y:0};flight.anchor=null;dirty=true;flight.invalidate();
   }
   if(kind==="place"){
@@ -157,7 +176,7 @@ export function bindHudHudFlight(layer:HTMLElement){
   }
   if(kind==="place"||kind==="throw")delete root.dataset.orbMovement;
   const queued=pendingMovement.get(root);if(queued)applyMovement(queued);
-  if(kind==="tap")handle.click();
+  if(kind==="tap")tapHandle();
  }
  // Accept the synthetic tap above and keyboard/assistive clicks. Discard the
  // browser's compatibility click after a drag, regardless of its duration.
@@ -174,6 +193,7 @@ export function bindHudHudFlight(layer:HTMLElement){
    // Refresh their measured boxes before choosing a center or exit target.
    if(emptyMediaGeometryKey(root,upper,lower)!==lastMeasuredMediaGeometry)dirty=true;
    if(Boolean(emptyPane()||centerLeg||exit)!==lastFallbackDockPriority)dirty=true;
+   if(Boolean(root.querySelector('[data-hudhud-transport-dock="true"]'))!==transportDock)dirty=true;
    if(dirty||now>=nextRead){
     space=measure();nextRead=now+160;dirty=false;flight.invalidate();
    }
@@ -188,6 +208,11 @@ export function bindHudHudFlight(layer:HTMLElement){
    if(space.reduce&&root.dataset.idleDeck==="true")space.photo=true;
    const finished=flight.introComplete;
    const resting=root.dataset.sleeping==="true"&&!active&&!space.reduce&&!flight.movement;
+   const pendingTopic=topicImpacts.get(root)||null;
+   if(topicRequest!==pendingTopic){
+    topicRequest=pendingTopic;topicLeg=null;topicInterrupted=false;topicRecovery=0;
+   }
+   topicSpin=0;topicScale=1;
    const pane=emptyPane();
    const movement=root.dataset.orbMovement;
    const canAutoFlight=Boolean(!handle.disabled&&!handle.hasAttribute("inert")&&
@@ -200,7 +225,59 @@ export function bindHudHudFlight(layer:HTMLElement){
    const center=pane&&canAutoFlight?emptyMediaCenter({mode:"center",media:pane===upper?space.upper:space.lower,
     visible:fallbackVisible,radius:Math.max(40,flight.radius+3),elapsedMs:now,
     reducedMotion:space.reduce,placementAllowed:true,blocked:fallbackBlocked}):null;
-   if(center&&pane){
+   if(pendingTopic){
+    // A user grab or throw is real physics, not a replacement animation.
+    // Resume the same reveal request from the actual released position.
+    centerLeg=null;centeredPane=null;centeredScope=null;exit=null;
+    delete root.dataset.hudhudEmptyMediaFlight;
+    space.intro=false;space.depart=false;
+    if(root.dataset.avatarDock)avatar.returnToFlight();
+    if(dockMix&&lastDock){
+     const blend=dockMix*dockMix*(3-2*dockMix);
+     flight.p={x:flight.p.x+(lastDock.x-flight.p.x)*blend,y:flight.p.y+(lastDock.y-flight.p.y)*blend};
+    }
+    dock=null;dockMix=0;lastDock=null;transportDock=false;
+    root.dataset.topicFlight="travel";
+    if(flight.held||pointer!==null||flight.coast>0){
+     topicLeg=null;topicInterrupted=true;topicRecovery=0;
+     flight.step(elapsed/1000,space,"free");
+     flight.opacity=1;
+    }else{
+     const box=space.upper,view=fallbackVisible;
+     const left=Math.max(box.left,view.left),right=Math.min(box.right,view.right);
+     const top=Math.max(box.top,view.top),bottom=Math.min(box.bottom,view.bottom);
+     if(right-left<50||bottom-top<50||document.hidden||handle.disabled){
+      topicLeg=null;flight.step(elapsed/1000,space,"free");
+     }else if(topicInterrupted&&!space.reduce&&topicRecovery<TOPIC_RECOVERY_MS){
+      root.dataset.topicFlight="recover";topicRecovery+=elapsed;
+      flight.step(0,space,"free");flight.v={x:0,y:0};flight.opacity=1;
+      topicSpin=Math.sin(topicRecovery/26)*12*(1-topicRecovery/TOPIC_RECOVERY_MS);
+     }else{
+      const target={x:(left+right)/2,y:(top+bottom)/2};
+      if(!topicLeg){
+       flight.step(0,space,"free");
+       topicLeg={from:{...flight.p},ms:0,radius:flight.radius};
+      }
+      topicLeg.ms+=elapsed;
+      const pose=topicImpactFrame(topicLeg.from,target,topicLeg.ms,space.reduce);
+      flight.p={x:pose.x,y:pose.y};flight.v={x:0,y:0};flight.opacity=1;
+      flight.radius=topicLeg.radius+(Math.max(22,Math.min(34,Math.min(space.w,space.h)*.074))-topicLeg.radius)*Math.min(1,topicLeg.ms/500);
+      topicSpin=pose.spin;topicScale=pose.scale;
+      if(pose.done&&topicImpacts.get(root)===pendingTopic){
+       topicImpacts.delete(root);topicLeg=null;topicRequest=null;
+       topicImpactUntil=now+(space.reduce?0:TOPIC_REVEAL_MS);
+       root.dataset.topicFlight="impact";flight.invalidate();
+       pendingTopic.impact({x:(target.x-box.left)/Math.max(1,box.right-box.left),y:(target.y-box.top)/Math.max(1,box.bottom-box.top)});
+      }
+     }
+    }
+   }else if(now<topicImpactUntil&&!flight.held&&pointer===null){
+    // A brief materialization fade, then the same orb resumes roaming.
+    dock=null;dockMix=0;lastDock=null;root.dataset.topicFlight="impact";
+    flight.opacity=Math.max(0,1-(now-(topicImpactUntil-TOPIC_REVEAL_MS))/TOPIC_REVEAL_MS);
+   }else if(center&&pane){
+    delete root.dataset.topicFlight;
+    flight.opacity=1;
     const scope=root.dataset.hudhudMediaScope??null;
     if(centeredScope!==scope||centeredPane!==pane)centerLeg=null;
     exit=null;centeredPane=pane;centeredScope=scope;
@@ -213,6 +290,7 @@ export function bindHudHudFlight(layer:HTMLElement){
      root.dataset.hudhudEmptyMediaFlight=centerLeg.ms===700?"centered":"approaching";
     }
    }else{
+    if(root.dataset.topicFlight){delete root.dataset.topicFlight;flight.opacity=1;topicImpactUntil=0}
     // A cleared center request can also mean a subject change or another
     // view. Only a verified-current marker for the same turn and scene,
     // plus real mounted pixels, can authorize departure. No reveal delay.
@@ -262,18 +340,19 @@ export function bindHudHudFlight(layer:HTMLElement){
    }else if(!dockMix)lastDock=null;
    const x=flight.p.x+((lastDock?.x??flight.p.x)-flight.p.x)*blend;
    const y=flight.p.y+((lastDock?.y??flight.p.y)-flight.p.y)*blend;
-   const dockRadius=root.querySelector('[data-cinema-dock="true"]')?14:30;
+   const dockRadius=transportDock?30:root.querySelector('[data-cinema-dock="true"]')?14:30;
    const r=flight.radius+(dockRadius+energy*2-flight.radius)*blend;
    layer.style.opacity=String(flight.opacity+(1-flight.opacity)*blend);
-   handle.style.pointerEvents=flight.opacity<.3||!!dockMix?"none":"";
+   handle.style.pointerEvents=!transportDock&&(flight.opacity<.3||!!dockMix)?"none":"";
    const size=r/(.335*Math.min(space.w,space.h))*(resting?1+.025*Math.sin(now/880):1);
-   layer.style.transform="translate3d("+(x-space.w/2)+"px,"+(y-space.h/2)+"px,0) scale("+size+")";
+   layer.style.transform="translate3d("+(x-space.w/2)+"px,"+(y-space.h/2)+"px,0) scale("+(size*topicScale)+") rotate("+topicSpin+"deg)";
    const d=Math.max(44,2*r);
    handle.style.transform="translate3d("+(x-d/2)+"px,"+(y-d/2)+"px,0)";
    handle.style.width=handle.style.height=d+"px";
   },
   dispose(){
    delete root.dataset.hudhudEmptyMediaFlight;
+   delete root.dataset.topicFlight;
    if(activeFlights.get(root)===applyMovement){
     activeFlights.delete(root);
     if(flight.movement&&!pendingMovement.has(root))pendingMovement.set(root,flight.movement);

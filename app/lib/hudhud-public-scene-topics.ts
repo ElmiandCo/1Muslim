@@ -38,6 +38,7 @@ export const HUDHUD_PUBLIC_PHOTO_TOPICS:readonly HudHudPublicPhotoTopic[]=[
  {id:"texas-map",query:"Texas state map",
   spoken:/\bTexas\b(?!\s+(?:Instruments|Hold['’]?em|Rangers|Tech|Longhorns))\b/i,
   caption:/\b(?:Texas\b.{0,40}\b(?:map|outline|state\s+shape)|(?:map|outline)\b.{0,40}\bTexas)\b/i},
+ {id:"basketball",query:"basketball sport ball court",spoken:/\bbasketballs?\b/i,caption:/\bbasketballs?\b/i},
  {id:"ants",query:"ants colony nature macro",spoken:/\bants?\b/i,caption:/\bants?\b/i},
  {id:"blue-jays",query:"blue jay bird wildlife",spoken:/\bblue[\s-]+jays?\b/i,caption:/\bblue[\s-]+jays?\b/i},
  {id:"birds",query:"birds wildlife photography",spoken:/\bbirds?\b/i,caption:/\b(?:birds?|hoopoes?|eagles?|sparrows?|pigeons?|falcons?|owls?|parrots?|hawks?|peacocks?|swallows?|robins?|hummingbirds?|ducks?|geese|goose|swans?|ravens?|crows?|storks?|herons?)\b/i},

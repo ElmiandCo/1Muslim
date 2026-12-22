@@ -82,7 +82,9 @@ test("guest and member keep a single renderer above color and below the transpor
  assert.match(css,/\.hhTransport\{\s*position:absolute;z-index:10/);
  assert.match(css,/data-orb-mode=listening\]\{background:#fff/);
  const binding=read("app/components/hudhud-flight-binding.ts");
- assert.match(binding,/if\(kind==="tap"\)handle.click\(\)/);
+ assert.match(binding,/if\(kind==="tap"\)tapHandle\(\)/);
+ assert.match(binding,/function tapHandle\(\)\{handle.dataset.orbitPointerTap="true";try\{handle.click\(\)\}finally\{delete handle.dataset.orbitPointerTap\}\}/);
+ assert.match(binding,/!press\.moved&&Math.hypot\(e.clientX-press.x,e.clientY-press.y\)<9\)tapHandle\(\)/);
  assert.match(binding,/e.detail>0/);
 });
 test("bookmark owns pause only for the same playing answer and uses existing consent paths",()=>{

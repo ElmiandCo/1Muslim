@@ -1,0 +1,9 @@
+export const ORBIT_TAP_MS:number;
+export type PresentationOrbitTap={session:string;at:number};
+export type PresentationOrbitBox={left:number;right:number;top:number;bottom:number};
+export type PresentationOrbitLayout={x:number;y:number;width:number;height:number;radius:number;compact:boolean};
+export function presentationOrbitTap(previous:PresentationOrbitTap|null,session:string,now:number,pointer:boolean):{activate:boolean;pending:PresentationOrbitTap|null};
+export function presentationOrbitDelta(from:number,to:number):number;
+export function presentationOrbitPoint(index:number,count:number,rotation:number,radius:number):{x:number;y:number;scale:number;opacity:number;zIndex:number};
+export function presentationOrbitLayout(root:PresentationOrbitBox,pane:PresentationOrbitBox,viewport:PresentationOrbitBox,composers?:PresentationOrbitBox[],captions?:PresentationOrbitBox[]):PresentationOrbitLayout|null;
+export function presentationOrbitSeek(clock:{ready?:boolean;canSeek:boolean;currentTime:number;duration:number}|null|undefined,offset:number):number|null;

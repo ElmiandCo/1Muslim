@@ -47,7 +47,7 @@ export function watchHomePhoto(stage:HTMLElement,sources:HudHudVisibleScene[],
  let alive=true,frame=0;
  const decoded=new WeakMap<HTMLImageElement,string>();
  const pending=new WeakMap<HTMLImageElement,string>();
- const selector=".shcStoryOverlay[data-active=true] img.hldPhotoCurrent, .shcPhotoFloat>img[data-home-photo]";
+ const selector=".shcStoryOverlay[data-active=true] img.hldPhotoCurrent, .shcPhotoFloat>img[data-home-photo], .hhTopicImpactStage>img[data-home-photo]";
  const check=()=>{
   if(!alive)return;
   const images=Array.from(stage.querySelectorAll<HTMLImageElement>(selector)).reverse();
