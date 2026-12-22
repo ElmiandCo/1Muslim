@@ -88,8 +88,12 @@ export function hudHudVisualKeywordCues(
   if(selected.some(old=>cue.start<old.end&&old.start<cue.end))continue;
   const key=cue.query.toLowerCase();
   const last=seenByQuery.get(key)??-10000;
-  // Suppress immediate repeats, not a return after a distinct subject.
-  if(cue.start-last<85&&selected[selected.length-1]?.query.toLowerCase()===key)continue;
+  // A dated film poster holds while the same subject is narrated, even
+  // after a long interval. A genuine A-B-A film return remains eligible.
+  // Preserve the established debounce for all non-film public subjects.
+  if(/ movie poster$/i.test(cue.query)&&last!==-10000){
+   if(selected[selected.length-1]?.query.toLowerCase()===key)continue;
+  }else if(cue.start-last<85)continue;
   seenByQuery.set(key,cue.start);
   selected.push(cue);
   if(selected.length>=bounded)break;

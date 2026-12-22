@@ -204,3 +204,28 @@ test("film cue return retains A-B-A and deduplicates retrieval",()=>{
  assert.equal(spokenPhotos.hudHudSpokenCueAtChar(cues,cues[2].start)?.query,"Transformers 2007 movie poster");
  assert.deepEqual(visualTrack.hudHudKeywordImageTopics(question,narration).filter(q=>q.endsWith("movie poster")),["Transformers 2007 movie poster","Dark of the Moon 2011 movie poster"]);
 });
+
+
+test("named franchise explanations cannot be collapsed into a single identified show",()=>{
+ const question="What is the Transformers film series?";
+ const narration='The film is called "Transformers" (2007), followed by "Revenge of the Fallen" (2009).';
+ assert.equal(hudHudScreenMediaSeries(question),"Transformers");
+ assert.equal(hudHudResolvedScreenTitle(question,narration),null);
+ assert.deepEqual(hudHudScreenPosterTopics(question,narration),[
+  "Transformers movie poster","Transformers 2007 movie poster","Revenge of the Fallen 2009 movie poster"
+ ]);
+ const {visualTrack}=hudHudMediaTestModules();
+ assert.deepEqual(visualTrack.hudHudVisualKeywordCues(question,narration).filter(c=>c.query.endsWith("movie poster")).map(c=>c.query),[
+  "Transformers 2007 movie poster","Revenge of the Fallen 2009 movie poster"
+ ]);
+ assert.equal(hudHudResolvedScreenTitle("What was that cartoon?",'The show is called "The Amazing World of Gumball."').title,"The Amazing World of Gumball");
+ assert.equal(hudHudResolvedScreenTitle("What was my private family show called?",narration),null);
+});
+
+test("a repeated film mention holds across a long passage and a distinct film return remains eligible",()=>{
+ const question="Show me the Transformers movies chronologically";
+ const narration='"Transformers" (2007). '+ 'The story follows the original adventure. '.repeat(4)+'"Transformers" (2007), "Dark of the Moon" (2011), "Transformers" (2007).';
+ const {visualTrack}=hudHudMediaTestModules();
+ const cues=visualTrack.hudHudVisualKeywordCues(question,narration).filter(c=>c.query.endsWith("movie poster"));
+ assert.deepEqual(cues.map(c=>c.query),["Transformers 2007 movie poster","Dark of the Moon 2011 movie poster","Transformers 2007 movie poster"]);
+});

@@ -31,6 +31,10 @@ export function hudHudResolvedScreenTitle(question:string,answer:string):HudHudS
  if(!hudHudScreenIdentificationQuestion(q))return null;
  const text=answer.slice(0,650);
  if(text&&(PRIVATE.test(text)||SACRED.test(text)||EXTRA_PRIVATE.test(text)))return null;
+ // A named franchise with multiple explicit release titles is not a request
+ // to identify one mystery show. Do not collapse its poster/cue plan into a
+ // single official-still query or globally reject the later installments.
+ if(hudHudScreenTitles(q,answer,2).length>1)return null;
  const pair=COYOTE_PAIR.exec(text);
  if(pair)return {title:COYOTE_TITLE,year:null,start:pair.index};
  const hit=ANSWER_TITLE.exec(text);
