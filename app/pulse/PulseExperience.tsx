@@ -147,7 +147,9 @@ export default function PulseExperience({embedded=false,onClose}:{embedded?:bool
   }catch(e){setNotice(e instanceof Error?e.message:"Publishing failed. Your draft is safe.")}finally{posting.current=false;setBusy(false)}
  }
  function startEditing(p:PulsePost){
-  if(!viewer||p.author_id!==viewer||p.post_type!=="pulse"||editing||editInFlight.current)return;
+  if(!viewer||p.author_id!==viewer||p.post_type!=="pulse"||editInFlight.current)return;
+  if(editing?.id===p.id)return;
+  if(editing&&!window.confirm("Discard your unsaved changes to the other post?"))return;
   setEditError("");setEditing({id:p.id,title:p.pulse_title||pulseTitle(p.body),body:p.pulse_text??p.body});
  }
  async function saveEdit(e:FormEvent){
@@ -176,7 +178,7 @@ export default function PulseExperience({embedded=false,onClose}:{embedded?:bool
      <div className={styles.summaryMeta}><button type="button" className={styles.rowTopic} onClick={()=>openTopic(tags[0])}>{pretty(tags[0])}</button><time dateTime={p.created_at}>{dateLabel(p.created_at)}</time></div>
      {authorLink(p)}
      <PulseViewCounter postId={p.id} viewerId={viewer} initial={p.view_count}/>
-      {viewer===p.author_id&&p.post_type==="pulse"&&<button type="button" className={styles.editPost} disabled={!!editing||editSaving} onClick={()=>startEditing(p)}>Edit post</button>}
+      {viewer===p.author_id&&p.post_type==="pulse"&&<button type="button" className={styles.editPost} disabled={editing?.id===p.id||editSaving} onClick={()=>startEditing(p)}>Edit post</button>}
     </div>
    </div>
    {editing?.id===p.id&&viewer===p.author_id&&<form className={styles.postEditForm} onSubmit={saveEdit}>
