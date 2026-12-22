@@ -162,15 +162,15 @@ test("saved chat titles fail closed across accounts, opt-out and malformed respo
  for(const value of [a,{...a,ownerId:undefined},{...a,signedIn:false},{...a,enabled:"true"},{...a,sessions:null}])assert.equal(decodeSavedChatTitles(value,"b").status,"unavailable");
  assert.deepEqual(decodeSavedChatTitles({...a,enabled:false},"a"),{status:"off",rows:[]});
  for(const value of [{...a,ownerId:undefined},{...a,signedIn:false},{...a,enabled:"true"},{...a,sessions:null}])assert.equal(decodeSavedChatTitles(value,"a").status,"unavailable");
- assert.equal(decodeSavedChatTitles({...a,sessions:Array.from({length:25},(_,i)=>({id:"chat-"+i,title:"Title "+i}))},"a").rows.length,20);
+ assert.equal(decodeSavedChatTitles({...a,sessions:Array.from({length:25},(_,i)=>({id:"chat-"+i,title:"Title "+i}))},"a").rows.length,25);
 });
 test("saved chats use consent-gated server title projection and abort on identity/visibility changes",()=>{
  const api=read("app/api/hudhud/memory/route.ts"),ui=read("app/search/HomeSavedChats.tsx"),drawer=read("app/search/HomeAccountDrawer.tsx");
  const start=api.indexOf("if(titlesOnly){"),end=api.indexOf("// Even when future memory is paused");
  assert.ok(start>0&&end>start);
  const titleView=api.slice(start,end);
- assert.match(api,/if\(titlesOnly&&user\.is_anonymous\)return reply\(\{signedIn:false,enabled:false,sessions:\[\]\},403\)/);
- assert.match(api,/if\(titlesOnly&&req\.headers\.get\("x-hudhud-owner"\)!==user\.id\)/);
+ assert.ok(api.includes("if(error||!user||user.is_anonymous)"));
+ assert.ok(api.includes('req.headers.get("x-hudhud-owner")!==user.id'));
  assert.match(titleView,/preference\?\.enabled!==true/);
  assert.match(titleView,/\.select\("id,title"\)\.eq\("user_id",user\.id\)/);
  assert.doesNotMatch(titleView,/\blines\b/);
@@ -186,8 +186,8 @@ test("saved chats use consent-gated server title projection and abort on identit
  assert.match(ui,/pending\?\.abort\(\)/);
  assert.match(ui,/visibilitychange/);
  assert.match(ui,/subscription\.unsubscribe\(\)/);
- assert.match(ui,/href="\/hudhud"/);
- assert.doesNotMatch(ui,/localStorage|sessionStorage|\?session=|\.lines\b/);
+ assert.ok(ui.includes('href="/settings#hudhud-ai"'));
+ assert.doesNotMatch(ui,/localStorage|sessionStorage|\.lines\b/);
  assert.match(drawer,/privateScope&&<HomeSavedChats key=\{privateScope\} ownerId=\{privateScope\}/);
 });
 
@@ -276,4 +276,23 @@ test("drawer extends flush to the bottom, keeps safe-area padding and hides unco
  assert.ok(drawer.includes('{typeof audio.level==="number"&&Number.isFinite(audio.level)&&<div className="smhDrawerMeter"'));
  assert.ok(drawer.includes('ref={lastControl} className="smhDrawerReturn"'));
  assert.ok(drawer.includes('drawerShouldClose(dx,dy,event.timeStamp-from.time,from.width)'));
+});
+
+test("onboarding history choice is owner-scoped, preserves prior opt-out and has no 20-chat save cap",()=>{
+ const api=read("app/api/hudhud/memory/route.ts"),legacy=read("app/components/ShahadaOnboardingExperience.tsx"),voice=read("app/components/HudHudShahadaV2.tsx");
+ assert.ok(api.includes('body.action==="onboarding-history"'));
+ assert.ok(api.includes("ignoreDuplicates:true"));
+ assert.ok(api.includes("body.termsAccepted!==true"));
+ assert.doesNotMatch(api,/Memory is full|\.limit\(20\)/);
+ assert.ok(legacy.includes("recordOnboardingHistory(user.id,historyEnabled)"));
+ assert.ok(voice.includes("recordOnboardingHistory(user.id,historyEnabled)"));
+});
+test("saved topic restoration uses an owner-scoped read and non-submitting draft",()=>{
+ const home=read("app/search/SearchMemberHome.tsx"),hook=read("app/search/useHomeAccountHistory.ts"),api=read("app/api/hudhud/memory/route.ts");
+ assert.ok(home.includes("conversation.restore(session.lines,session.title)"));
+ assert.ok(home.includes("setManualDraft(topic);setSearch(topic)"));
+ assert.ok(home.includes('aria-label="Clear suggested topic"'));
+ assert.ok(home.includes('if(liveTranscript.trim())clearHistorySuggestion()'));
+ assert.ok(hook.includes('"x-hudhud-owner":scope'));
+ assert.ok(api.includes('.eq("user_id",user.id).eq("id",selectedId)'));
 });
