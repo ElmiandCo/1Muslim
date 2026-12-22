@@ -1,0 +1,11 @@
+export type StudioSupport={after:string|null;supports:string;purpose:string;rationale:string;dialogue:string;camera:string;castIds:string[];locationId:string};
+export type StudioScene={id:string;description:string;frames?:number;support?:StudioSupport};
+type Draft={mode:string;fictional:boolean;branded:boolean;story:string;script:string;location:string;duration:string;wardrobe:string;props:string;style:string;pacing:string;aspect:string;scenes:StudioScene[]};
+export type StudioSnapshot<P extends Draft>={source:P;base:unknown;message:string};
+export type StudioReview={version:string;notes:string;usedFrames:number;remainingFrames:number;additions:{after:string|null;supports:string;purpose:string;rationale:string;scene:{id:string;action:string;dialogue:string;camera:string;frames:number}}[]};
+export type StudioApplied<P extends Draft>={project:P;snapshot:StudioSnapshot<P>;review:StudioReview};
+export function readStudioSupport(value:unknown):StudioSupport|undefined;
+export function prepareStudioScreenplay<P extends Draft>(project:P,context:{ownerId:string;projectId:string;revision:number;cast:{id:string;canon:string}[]}):StudioSnapshot<P>;
+export function parseStudioScreenplay<P extends Draft>(snapshot:StudioSnapshot<P>,response:string):StudioReview;
+export function applyStudioScreenplay<P extends Draft>(project:P,snapshot:StudioSnapshot<P>,review:StudioReview,approved:boolean):StudioApplied<P>;
+export function undoStudioScreenplay<P extends Draft>(project:P,applied:StudioApplied<P>,approved:boolean):P;
