@@ -1,8 +1,8 @@
 "use client";
-import {useEffect,useRef,useState,type ReactNode,type RefObject} from "react";
+import {useEffect,useRef,useState,type ReactNode,type RefObject,type PointerEvent as ReactPointerEvent,type MouseEvent as ReactMouseEvent} from "react";
 import {createPortal} from "react-dom";
 import SocialConnectionsWidget from "../components/SocialConnectionsWidget";
-import {syncHomeDrawerMotion,drawerPrivateScope,drawerBoundaryFocus,type HomeDrawerMotion,type DrawerFocusPosition} from "./home-drawer-motion.mjs";
+import {syncHomeDrawerMotion,drawerPrivateScope,drawerBoundaryFocus,drawerSwipeDirection,type HomeDrawerMotion,type DrawerFocusPosition} from "./home-drawer-motion.mjs";
 type Props={open:boolean;night:boolean;avatarUrl:string;name:string;opener:RefObject<HTMLButtonElement|null>;onClose:()=>void;onProfile:()=>void;children?:ReactNode;guest?:boolean;privateOwnerId?:string|null;privateContent?:ReactNode};
 
 const homeDrawerBlockingSurface='.hhPanes[data-full],.smhDialogBackdrop,.smhAudioIntroOverlay,.gscBackdrop,.gscSheet[aria-modal="true"],dialog[open]:not(.smhDrawerHost *)';
@@ -12,6 +12,33 @@ function homeDrawerIsBlocked(){
 }
 function isAvailableControl(node:HTMLElement|null|undefined):node is HTMLElement{
  return Boolean(node?.isConnected&&node.getClientRects().length&&getComputedStyle(node).visibility!=="hidden"&&!node.matches(":disabled")&&!node.closest("[inert]"));
+}
+
+/** Only opt-in drawer controls own this gesture. Native scroll, media, pinch,
+ * composer and canvas listeners are never captured at the Home/document level. */
+function useDrawerTouchSwipe(onSwipe:(direction:"left"|"right")=>void){
+ const start=useRef<{id:number;x:number;y:number;time:number}|null>(null);
+ const consumed=useRef<number|null>(null);
+ const reset=()=>{start.current=null};
+ const onPointerDown=(event:ReactPointerEvent<HTMLElement>)=>{
+  start.current=null;consumed.current=null;
+  if(event.pointerType==="touch"&&event.isPrimary)start.current={id:event.pointerId,x:event.clientX,y:event.clientY,time:event.timeStamp};
+ };
+ const onPointerUp=(event:ReactPointerEvent<HTMLElement>)=>{
+  const from=start.current;reset();
+  if(!from||event.pointerType!=="touch"||!event.isPrimary||from.id!==event.pointerId)return;
+  const direction=drawerSwipeDirection(event.clientX-from.x,event.clientY-from.y,event.timeStamp-from.time);
+  if(!direction)return;
+  consumed.current=event.timeStamp;
+  onSwipe(direction);
+ };
+ const consumeClick=(event:ReactMouseEvent<HTMLElement>)=>{
+  // Keep keyboard/AT clicks. Suppress only the compatibility click belonging
+  // to a completed touch swipe; a fresh pointerdown always clears the marker.
+  const time=consumed.current;consumed.current=null;
+  return event.detail!==0&&time!==null&&event.timeStamp>=time&&event.timeStamp-time<800;
+ };
+ return {handlers:{onPointerDown,onPointerUp,onPointerCancel:reset,onLostPointerCapture:reset},consumeClick};
 }
 
 /** Compact abstract side-panel glyph; current Home header owner mounts beside the theme control. */
@@ -40,8 +67,9 @@ function HomeDrawerHeaderSession({night,account,onSignIn,onOpenProfile,privateCo
  const visible=open&&!blocked;
  useEffect(()=>{if(blocked)setOpen(false)},[blocked]);
  const toggle=()=>{if(open){setOpen(false);return}if(!blocked&&!homeDrawerIsBlocked())setOpen(true)};
+ const swipe=useDrawerTouchSwipe(toggle);
  return <>
-  <button type="button" ref={opener} className="smhOrb hhHomeTheme smhHomeDrawerToggle" aria-label={visible?"Close Home drawer":"Open Home drawer"} title={visible?"Close menu":"Open menu"} aria-expanded={visible} aria-controls="smhAccountDrawer" disabled={blocked} onClick={toggle}><HomeDrawerToggleIcon/></button>
+  <button type="button" ref={opener} className="smhOrb hhHomeTheme smhHomeDrawerToggle" aria-label={visible?"Close Home drawer":"Open Home drawer"} title={visible?"Close menu":"Open menu"} aria-expanded={visible} aria-controls="smhAccountDrawer" disabled={blocked} {...swipe.handlers} onClick={event=>{if(!swipe.consumeClick(event))toggle()}}><HomeDrawerToggleIcon/></button>
   <HomeAccountDrawer open={visible} night={night} avatarUrl={account?.avatarUrl||""} name={account?.name||"Guest"} guest={!account} privateOwnerId={account?.id||null}
    opener={opener} onClose={()=>setOpen(false)} onProfile={()=>{setOpen(false);if(account)onOpenProfile?.();else onSignIn?.()}}
    privateContent={privateContent}/>
@@ -68,6 +96,7 @@ export default function HomeAccountDrawer({open,night,avatarUrl,name,opener,onCl
  const drawer=useRef<HTMLElement>(null);
  const restoreAfterBlock=useRef(false);
  const closeRef=useRef(onClose);closeRef.current=onClose;
+ const gripSwipe=useDrawerTouchSwipe(direction=>{if(open&&direction===motion.side&&!homeDrawerIsBlocked())closeRef.current()});
  useEffect(()=>{setMounted(true)},[]);
  useEffect(()=>{
   if(!open)return;
@@ -144,6 +173,7 @@ export default function HomeAccountDrawer({open,night,avatarUrl,name,opener,onCl
  if(!mounted)return null;
  return createPortal(<div className="smhDrawerHost" data-open={open?"true":"false"} data-side={motion.side} data-night={night?"true":"false"}>
   <aside ref={drawer} id="smhAccountDrawer" className="smhDrawer" aria-label="Account and plugins" aria-hidden={!open} inert={!open}>
+   <div className="smhDrawerSwipeGrip" aria-hidden="true" {...gripSwipe.handlers}><span/></div>
    <header className="smhDrawerHeader">
     <button type="button" ref={firstControl} className="smhDrawerAvatar" onClick={onProfile} aria-label={guest?"Sign in to 1Muslim":"Open your profile"}>{!guest&&avatarUrl&&<img src={avatarUrl} alt=""/>}<span><strong>{name}</strong><small>{guest?"Sign in for private files and activity":"Your 1Muslim account"}</small></span></button>
     <button type="button" ref={closeButton} className="smhDrawerClose" onClick={onClose} aria-label="Close account menu">×</button>

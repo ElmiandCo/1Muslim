@@ -19,3 +19,11 @@ export function drawerBoundaryFocus(position, reverse) {
   if (position === "last" && !reverse) return "opener";
   return null;
 }
+
+/** A short, deliberate horizontal touch; leave vertical scrolling/pinch alone.
+ * Open/close is decided by the existing alternating drawer state, not by audio. */
+export function drawerSwipeDirection(dx,dy,elapsedMs){
+  if(![dx,dy,elapsedMs].every(Number.isFinite)||elapsedMs<0||elapsedMs>800)return null;
+  if(Math.abs(dx)<48||Math.abs(dx)<Math.abs(dy)*1.5)return null;
+  return dx<0?"left":"right";
+}

@@ -5,3 +5,5 @@ export function drawerPrivateScope(open: boolean, guest: boolean, ownerId: strin
 
 export type DrawerFocusPosition = "opener"|"first"|"last"|"other";
 export function drawerBoundaryFocus(position: DrawerFocusPosition, reverse: boolean): "opener"|"first"|"last"|null;
+
+export function drawerSwipeDirection(dx:number,dy:number,elapsedMs:number):"left"|"right"|null;

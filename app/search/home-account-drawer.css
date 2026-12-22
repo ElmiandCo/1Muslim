@@ -58,3 +58,9 @@ body:has(.hhPanes[data-full],.smhDialogBackdrop,.smhAudioIntroOverlay,.gscBackdr
  .smhPage.smhEditorialFit.smhGuestMemberParity .smhHeader:has(.smhHomeDrawerToggle) .smhGuestJoin{padding-inline:8px;font-size:11px}
 }
 @media(prefers-reduced-motion:reduce){.smhDrawer,.smhPage [data-home-drawer-motion-surface="true"]{transition:none!important;animation:none!important}.smhPage [data-home-drawer-motion-surface="true"]{translate:none!important;scale:none!important}}
+
+/* Deliberate touch surfaces only: do not override page-wide scroll, native
+   media, composer, browser edge gestures or the active HudHud canvas. */
+.smhHomeDrawerToggle,.smhDrawerSwipeGrip{touch-action:pan-y pinch-zoom}
+.smhDrawerSwipeGrip{display:flex;align-items:center;justify-content:center;flex:none;min-height:24px;margin:-9px 0 6px;cursor:grab;user-select:none;-webkit-user-select:none}
+.smhDrawerSwipeGrip>span{width:42px;height:4px;border-radius:99px;background:var(--drawer-muted);opacity:.42;pointer-events:none}
