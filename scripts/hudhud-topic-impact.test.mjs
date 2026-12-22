@@ -192,3 +192,37 @@ test("explicit Home rejection remains blocked across partial feed updates within
  assert.match(hero,/if\(observed!==previous\)setHomeRejections\(\{key,urls:observed\}\)/);
  assert.match(hero,/const blocked=\[\.\.\.\(rejected\.key===key\?rejected\.urls:\[\]\),\.\.\.observed\]/);
 });
+
+test("explicit scene navigation relinquishes topic hero for this request only",()=>{
+ const home=read("app/search/SearchHudHudCardStack.tsx");
+ const sessionExpression=home.match(/const presentationSession=([^;]+);/)?.[1];
+ const manualExpression=home.match(/const manualTopicSelection=([^;]+);/)?.[1];
+ const selectBody=home.match(/const selectManualSlide=useCallback\(\(index:number\)=>\{([\s\S]*?)\n\s*\},/)?.[1];
+ const playBody=home.match(/const playSelectedSlide=useCallback\(\(index:number,preserveSound\?:boolean\)=>\{([\s\S]*?)\n\s*\},/)?.[1];
+ assert.ok(sessionExpression&&manualExpression&&selectBody&&playBody);
+ const scope=(readerSession,storyboard,question)=>runInNewContext(sessionExpression,{readerSession,storyboard,question});
+ const first=scope("guest-1-0",null,"cats"),repeat=scope("guest-2-0",null,"cats");
+ assert.notEqual(first,repeat);
+ assert.equal(scope("member-1",{sessionId:"auto-scene-2"},"cats"),"member-1");
+ let manualTopicSession=null;const calls=[];
+ const selected=presentationSession=>runInNewContext(manualExpression,{manualTopicSession,presentationSession});
+ const select=(index,presentationSession=first)=>runInNewContext("(function(){"+selectBody+"})()",{index,presentationSession,scenes:[1,2,3],selectSlideFromOwner:i=>calls.push(i),setManualTopicSession:v=>{manualTopicSession=v}});
+ assert.equal(selected(first),false);
+ select(-1);select(3);select(1.5);assert.deepEqual(calls,[]);
+ assert.equal(selected(first),false);
+ select(1);assert.deepEqual(calls,[1]);assert.equal(selected(first),true);
+ select(0);assert.deepEqual(calls,[1,0]);assert.equal(selected(first),true);
+ assert.equal(selected(repeat),false);
+ const play=(index,sceneIndex)=>runInNewContext("(function(){"+playBody+"})()",{index,sceneIndex,preserveSound:true,presentationSession:repeat,scenes:[1,2,3],playSlideFromOwner:(i,s)=>calls.push(i,s),setManualTopicSession:v=>{manualTopicSession=v}});
+ play(0,0);assert.equal(selected(repeat),false);
+ play(2,0);assert.equal(selected(repeat),true);assert.deepEqual(calls.slice(-2),[2,true]);
+ assert.match(home,/impactSubject&&!manualTopicSelection&&!manualPhoto&&!activeDirectedPhoto\?\.pinned&&showOrb/);
+ assert.match(home,/useHudHudTopicImpact\(\{root:panes\.root,subject:impactSubject,enabled:impactEnabled,requestScope:presentationSession,/);
+ assert.match(home,/togglePause=\{onPause\} playFrom=\{onPlayFrom\} select=\{onSelectSlide\}/);
+ assert.match(home,/onPause=\{onPause\} onSelectSlide=\{onSelectSlide\} onReset=\{requestPresentationReset\}/);
+ assert.match(home,/select=\{onSelectSlide\} playFrom=\{onPlayFrom\} togglePause=\{onPause\}/);
+ assert.match(home,/if\(next!==sceneIndex\)onSelectSlide\(next\)/);
+ const guest=read("app/search/SearchGuestHudHudHome.tsx"),member=read("app/search/SearchMemberHome.tsx");
+ assert.match(guest,/readerSession=\{"guest-"\+requestId\+"-"\+\(activeVoice\?\.id\?\?0\)\}/);
+ assert.match(member,/readerSession=\{"member-"\+\(request\?\.token\?\?0\)\}/);
+});

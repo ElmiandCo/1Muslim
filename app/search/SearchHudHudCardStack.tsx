@@ -288,7 +288,7 @@ function sceneIllustration(text:string){
  */
 export default function SearchHudHudCardStack({
  line=null,shopSubject="",onShopNarrate,onShopInteraction,errorMessage="",freeLimitReached=false,accessTier,voicePending=false,dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",visualConfirmation="",visualConfirmationChar=-1,liveSecondWait=false,heardText="",speechHistory=[],actionQuery="",rawSpeech="",playbackPaused=false,
- introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",privateConversation=false,conversationVisualSubject="",editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,stopWelcome,startWelcome,deferWelcome,settledVoice="",onOrbListen,onMicOff,readerVoice,readerSession="",onPause,acceptContinuation,onPlayFrom,onSelectSlide,onReset,onStopForReset,onColorSelected,onDescribeMedia,onOrbMovementReply,onIdlePhotoQuery,fusionPort,onCommandCenterTap,onMessengerSend,onMessengerMicrophone,onSpeakerToggle,speakerOn=true,quranAnalytics=false,quranAnalyticsUserId=null,quranAnalyticsExpanded=false,onQuranAnalyticsExpandedChange,inlineComposer
+ introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",privateConversation=false,conversationVisualSubject="",editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,stopWelcome,startWelcome,deferWelcome,settledVoice="",onOrbListen,onMicOff,readerVoice,readerSession="",onPause,acceptContinuation,onPlayFrom:playSlideFromOwner,onSelectSlide:selectSlideFromOwner,onReset,onStopForReset,onColorSelected,onDescribeMedia,onOrbMovementReply,onIdlePhotoQuery,fusionPort,onCommandCenterTap,onMessengerSend,onMessengerMicrophone,onSpeakerToggle,speakerOn=true,quranAnalytics=false,quranAnalyticsUserId=null,quranAnalyticsExpanded=false,onQuranAnalyticsExpandedChange,inlineComposer
 }:Props){
  const limitOffer=hudHudLimitOffer(accessTier??null);
  const drag=useHudHudCardPositions(dragStorageKey,allowCardDrag);
@@ -452,6 +452,21 @@ export default function SearchHudHudCardStack({
  // The chapter and both playback controls belong to this one Home session.
  // New requests receive fresh tokens even when the same ayah is requested twice.
  const presentationSession=readerSession||storyboard?.sessionId||question;
+ // Explicit scene selection owns the ordinary renderer for this request.
+ // Automatic narration never changes this state; a fresh request resets it.
+ const [manualTopicSession,setManualTopicSession]=useState<string|null>(null);
+ const manualTopicSelection=manualTopicSession===presentationSession;
+ const selectManualSlide=useCallback((index:number)=>{
+  if(!selectSlideFromOwner||!Number.isInteger(index)||index<0||index>=scenes.length)return;
+  setManualTopicSession(presentationSession);
+  selectSlideFromOwner(index);
+ },[selectSlideFromOwner,scenes.length,presentationSession]);
+ const onSelectSlide=selectSlideFromOwner?selectManualSlide:undefined;
+ const playSelectedSlide=useCallback((index:number,preserveSound?:boolean)=>{
+  if(Number.isInteger(index)&&index>=0&&index<scenes.length&&sceneIndex>=0&&index!==sceneIndex)setManualTopicSession(presentationSession);
+  playSlideFromOwner?.(index,preserveSound);
+ },[playSlideFromOwner,scenes.length,sceneIndex,presentationSession]);
+ const onPlayFrom=playSlideFromOwner?playSelectedSlide:undefined;
  const [followState,setFollowState]=useState({session:presentationSession,following:true});
  const followNarration=followState.session!==presentationSession||followState.following;
  const updateFollow=(following:boolean)=>setFollowState({session:presentationSession,following});
@@ -2238,11 +2253,11 @@ export default function SearchHudHudCardStack({
  const earlyImpactTopic=earlyVoice&&/\b(?:show me|the topic is|images? of|photos? of|pictures? of|switch to|talk about|tell me about|explain)\b/i.test(liveTranscript)?actTopic(liveTranscript):"";
  const committedImpactTopic=actTopic(question)||hudHudOpenPublicPhotoSubject(question)||"";
  const impactSubject=earlyImpactTopic||committedImpactTopic;
- const impactEnabled=Boolean(impactSubject&&showOrb&&dual&&!entryPreview&&!salahRequest&&!salahGuide&&!quickReaction&&!privateConversation&&!pair&&!shopping&&!directionMode&&!requestedVerseKey&&!quranAnalytics&&!prophetVisual&&!inlineComposer?.active&&!noWebPhotos&&!cinema.open&&!nasa.open&&!heldColorCue&&!showingOffer&&!showingMembership&&!freeLimitReached&&!resetFading&&!errorMessage&&!liveColorCue&&
+ const impactEnabled=Boolean(impactSubject&&!manualTopicSelection&&!manualPhoto&&!activeDirectedPhoto?.pinned&&showOrb&&dual&&!entryPreview&&!salahRequest&&!salahGuide&&!quickReaction&&!privateConversation&&!pair&&!shopping&&!directionMode&&!requestedVerseKey&&!quranAnalytics&&!prophetVisual&&!inlineComposer?.active&&!noWebPhotos&&!cinema.open&&!nasa.open&&!heldColorCue&&!showingOffer&&!showingMembership&&!freeLimitReached&&!resetFading&&!errorMessage&&!liveColorCue&&
   !line?.verifiedHadith&&!line?.verses?.length&&!line?.profileAvatar&&!sourcePlayer&&
   !/\b(?:videos?|movies?|films?|trailer|play|watch|compare|versus|gallery|map|different types|multiple photos)\b/i.test(question)&&galleryPage===0&&
   (!line?.presentation||["text","image","gallery"].includes(line.presentation.kind)));
- const topicHero=useHudHudTopicImpact({root:panes.root,subject:impactSubject,enabled:impactEnabled,
+ const topicHero=useHudHudTopicImpact({root:panes.root,subject:impactSubject,enabled:impactEnabled,requestScope:presentationSession,
   photos:[...(fastPhoto.photo?[fastPhoto.photo]:[]),...(pendingPhoto?[pendingPhoto]:[]),...sourceImages]});
  const noticeSpoken=useRef("");
  useEffect(()=>{
