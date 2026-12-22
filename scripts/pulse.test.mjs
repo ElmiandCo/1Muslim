@@ -150,3 +150,24 @@ test("Approved 1PuLsE waveform has an automatic app-theme night palette with acc
  for(const bg of ["#0b111b","#151928","#141419"])for(const ink of ["#f5f1ff","#cbb8ff","#e2c47b"])assert.ok(ratio(ink,bg)>=4.5);
  for(const stop of ["#493099","#6146b4","#126660"])assert.ok(ratio("#ffffff",stop)>=4.5);
 });
+
+test("PuLsE composer uses one compact attachment preview without a duplicate empty photo tile",()=>{
+ const view=readFileSync(new URL("../app/pulse/PulseExperience.tsx",import.meta.url),"utf8"),css=readFileSync(new URL("../app/pulse/pulse.module.css",import.meta.url),"utf8");
+ assert.ok(view.includes("preview&&!generated&&"));
+ assert.ok(view.includes("preview||generated?styles.changePhoto:styles.attach"));
+ assert.ok(view.includes("setGenerated(null);setFile(null);setGeneratedFile(false)"));
+ assert.match(css,/\.compose \.imageCard\{[^}]*max-height:184px/);
+ assert.match(css,/\.compose \.imageCard>img\{[^}]*object-fit:contain/);
+});
+test("PuLsE edit controls are author-only and PATCH preserves the post ID while refreshing topics",()=>{
+ const view=readFileSync(new URL("../app/pulse/PulseExperience.tsx",import.meta.url),"utf8"),api=readFileSync(new URL("../app/api/community-posts/route.ts",import.meta.url),"utf8");
+ assert.ok(view.includes('viewer===p.author_id&&p.post_type==="pulse"'));
+ assert.ok(view.includes('method:"PATCH"'));
+ assert.ok(view.includes("setPosts(old=>old.map(updated))"));
+ const patch=api.slice(api.indexOf("export async function PATCH("),api.indexOf("export async function DELETE("));
+ assert.ok(patch.includes('.eq("id",id).eq("author_id",user.id).eq("post_type","pulse")'));
+ assert.ok(patch.indexOf('if(!owned||owned.post_type!=="pulse")')<patch.indexOf("await classifyPulse(request,text)"));
+ assert.ok(patch.includes("pulse_tags:classification.tags"));
+ assert.ok(patch.includes("pulse_text:pulseText"));
+ assert.doesNotMatch(patch,/\.insert\(|\.delete\(|claim_community_post_xp/);
+});
