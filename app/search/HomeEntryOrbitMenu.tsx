@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useLayoutEffect,useRef,useState,type PointerEvent,type CSSProperties} from "react";
+import HomeEntrySphere from "./HomeEntrySphere";
 import {ENTRY_ORBIT_TOPICS as ENTRY_TOPICS,ENTRY_ORBIT_STEP,entryTopicStep,entryOrbitPoint,entryOrbitDelta,entrySpinStep,entryGateSettleAngle,type EntryTopic} from "../lib/hudhud-entry-launch";
 
 /** Consistent, recognizable vector icons. No external font or emoji glyph dependency. */
@@ -34,6 +35,8 @@ export function EntryDestinationIcon({id}:{id:EntryTopic}){
   </>:id==="commercial"?<>
    <path d="M3 5h18v14H3zM3 9h18M7 5l3 4m4-4 3 4" strokeWidth="1.5"/>
    <path d="m10 12 5 2.5-5 2.5z" fill="currentColor" stroke="none"/>
+  </>:id==="news"?<>
+   <rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h5v5H7zM15 8h3m-3 4h3M7 16h11"/>
   </>:id==="space"?<>
    <circle cx="12" cy="12" r="6.7" fill="var(--orbit-icon-fill)"/>
    <ellipse cx="12" cy="12" rx="11" ry="3.5" transform="rotate(-32 12 12)"/>
@@ -47,7 +50,7 @@ type Center={x:number;y:number;size:number};
 const centerOf=(node:HTMLElement):Center=>{const b=node.getBoundingClientRect();return {x:b.left+b.width/2,y:b.top+b.height/2,size:b.width}};
 /** The carbon ring and icon transforms share one frame clock. No React
  * render or left/top layout on each finger movement. */
-export default function HomeEntryOrbitMenu({selected,onSelect,onSpinStart,onSpinEnd,captured=false,focused=false}:{selected:EntryTopic;onSelect:(id:EntryTopic)=>void;onSpinStart?:()=>void;onSpinEnd?:()=>void;captured?:boolean;focused?:boolean}){
+function DirectionEntryOrbitMenu({selected,onSelect,onSpinStart,onSpinEnd,captured=false,focused=false}:{selected:EntryTopic;onSelect:(id:EntryTopic)=>void;onSpinStart?:()=>void;onSpinEnd?:()=>void;captured?:boolean;focused?:boolean}){
  const active=Math.max(0,ENTRY_TOPICS.findIndex(x=>x.id===selected));
  const menu=useRef<HTMLDivElement>(null),rotor=useRef<HTMLDivElement>(null),latch=useRef<HTMLSpanElement>(null);
  const buttons=useRef<(HTMLButtonElement|null)[]>([]);
@@ -223,4 +226,10 @@ export default function HomeEntryOrbitMenu({selected,onSelect,onSpinStart,onSpin
    })}
   </div>
  </div>;
+}
+
+/** Preserve the dedicated Qibla sensor view while normal entrance navigation
+ * uses independent 3D axes. Globe rotation never fabricates a compass bearing. */
+export default function HomeEntryOrbitMenu(props:Parameters<typeof DirectionEntryOrbitMenu>[0]){
+ return props.focused?<DirectionEntryOrbitMenu {...props}/>:<HomeEntrySphere selected={props.selected} onSelect={props.onSelect} onSpinStart={props.onSpinStart} onSpinEnd={props.onSpinEnd} Icon={EntryDestinationIcon}/>;
 }

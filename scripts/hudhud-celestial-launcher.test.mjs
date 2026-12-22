@@ -6,10 +6,10 @@ import {registerNasaQuestionContext,nasaQuestionFollowup} from "../app/lib/hudhu
 import {hudHudDirectionScene,hudHudCompassFeatureReply} from "../app/lib/hudhud-direction-intent.mjs";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 test("six visible destinations cycle locally and legacy routes remain available",()=>{
- assert.deepEqual(ENTRY_TOPICS.map(x=>x.id),["kaaba","quran","prayer","deepwatch","search","messenger","shop","space","nature","commercial"]);
+ assert.deepEqual(ENTRY_TOPICS.map(x=>x.id),["kaaba","quran","prayer","deepwatch","search","messenger","shop","space","nature","commercial","news"]);
  assert.deepEqual(ENTRY_ORBIT_TOPICS.map(x=>x.id),["kaaba","quran","deepwatch","search","messenger","shop"]);
  assert.equal(entryTopicStep(0,-1),5);assert.equal(entryTopicStep(5,1),0);
- assert.equal(entryRoute("quran"),"/quran-library");assert.equal(entryRoute("prayer"),"/widget-tools/prayer");assert.equal(entryRoute("messenger"),"/messages");assert.equal(entryRoute("space"),null);
+ assert.equal(entryRoute("quran"),"/quran-library");assert.equal(entryRoute("prayer"),"/widget-tools/prayer");assert.equal(entryRoute("messenger"),"/messages");assert.equal(entryRoute("space"),null);assert.equal(entryRoute("news"),"/qibla/newsroom");
 });
 test("true alignment uses hysteresis and never claims a north-reference fallback is aligned",()=>{
  assert.equal(qiblaAngularError(359),1);assert.equal(qiblaAngularError(-359),1);
@@ -39,4 +39,50 @@ test("NASA context has a single owner and scoped questions do not change the map
  assert.ok(stack.includes("nasa.expanded&&!inlineComposer?.active"));
  assert.ok(!stack.includes("inert={nasa.expanded"));
  for(const path of ["app/search/SearchMemberHome.tsx","app/search/SearchGuestHudHudHome.tsx"])assert.ok(read(path).includes("nasaQuestionFollowup(text)"));
+});
+
+test("3D sphere has independent depth, rotation and a reachable rear newsroom",async()=>{
+ const {SPHERE_DESTINATIONS,SPHERE_RINGS,destinationPoint,focusSphere,projectSphere,rotateSphere,orbitalPaths}=await import("../app/lib/hudhud-entry-sphere.ts");
+ assert.equal(SPHERE_DESTINATIONS.length,7);assert.equal(SPHERE_DESTINATIONS.at(-1),"news");
+ const identity={yaw:0,pitch:0,roll:0};
+ const news=destinationPoint(6),initial=projectSphere(news);
+ assert.ok(news.z<0);assert.equal(initial.occluded,true);
+ for(let i=0;i<SPHERE_DESTINATIONS.length;i++){
+  const p=destinationPoint(i),front=projectSphere(rotateSphere(p,focusSphere(p)));
+  assert.ok(Math.abs(Math.hypot(p.x,p.y,p.z)-1)<1e-9);
+  assert.ok(front.z>0);assert.equal(front.occluded,false);
+  const full=rotateSphere(p,{yaw:Math.PI*2,pitch:Math.PI*2,roll:0});
+  assert.ok(Math.hypot(full.x-p.x,full.y-p.y,full.z-p.z)<1e-9);
+ }
+ const front=projectSphere({x:.7,y:0,z:.7}),back=projectSphere({x:.7,y:0,z:-.7});
+ assert.ok(front.scale>back.scale&&front.opacity>back.opacity);
+ for(let i=0;i<SPHERE_RINGS.length;i++){
+  const at=orbitalPaths(i,identity,0),later=orbitalPaths(i,identity,10);
+  assert.ok(at.front&&at.back);assert.notDeepEqual(at,later);
+ }
+ const sphere=read("app/search/HomeEntrySphere.tsx"),gate=read("app/search/HomeIntroBoundary.tsx"),styles=read("app/search/hudhud-entry-promo-dock.css");
+ assert.ok(sphere.includes("requestAnimationFrame(tick)"));assert.ok(sphere.includes("suppressClickUntil"));assert.ok(sphere.includes("prefers-reduced-motion: reduce"));assert.ok(sphere.includes("onPointerCancel"));assert.ok(sphere.includes("ArrowRight"));
+ assert.ok(gate.includes('utilities("top")')&&gate.includes('utilities("bottom")'));
+ assert.ok(styles.includes('[data-night=true] .hhEntryConstellations'));assert.ok(styles.includes("border:0!important;outline:0!important;box-shadow:none!important"));
+});
+
+test("virtual trackball has real 3-axis rotation and frame-independent inertial friction",async()=>{
+ const {SPHERE_IDENTITY,sphereTrackball,sphereDragDelta,applySphereAngularDelta,rotateSphereQuaternion,sphereQuaternionFromPose,rotateSphere,coastSphere,orbitalQuaternionPaths}=await import("../app/lib/hudhud-entry-sphere.ts");
+ const p={x:.4,y:.6,z:Math.sqrt(.48)},pose={yaw:1.2,pitch:-.8,roll:.5};
+ const q=sphereQuaternionFromPose(pose),actual=rotateSphereQuaternion(p,q),expected=rotateSphere(p,pose);
+ assert.ok(Math.hypot(actual.x-expected.x,actual.y-expected.y,actual.z-expected.z)<1e-9);
+ const delta=sphereDragDelta(sphereTrackball(.85,0),sphereTrackball(.84,.2));
+ assert.ok(Math.abs(delta.z)>.05,"a rim drag must roll the entire ball");
+ const rotated=applySphereAngularDelta(SPHERE_IDENTITY,delta);
+ assert.ok(Math.abs(Math.hypot(rotated.x,rotated.y,rotated.z,rotated.w)-1)<1e-9);
+ const v={x:2,y:-1,z:.4};
+ let a={pose:SPHERE_IDENTITY,velocity:v},b={pose:SPHERE_IDENTITY,velocity:v};
+ for(let i=0;i<60;i++)a=coastSphere(a.pose,a.velocity,1/60);
+ for(let i=0;i<120;i++)b=coastSphere(b.pose,b.velocity,1/120);
+ assert.ok(Math.hypot(a.pose.x-b.pose.x,a.pose.y-b.pose.y,a.pose.z-b.pose.z,a.pose.w-b.pose.w)<1e-8);
+ assert.ok(Math.hypot(a.velocity.x,a.velocity.y,a.velocity.z)<.03);
+ const paths=orbitalQuaternionPaths(0,rotated,0);
+ assert.ok(paths.front.startsWith("M")&&paths.back.startsWith("M"));
+ const sphere=read("app/search/HomeEntrySphere.tsx");
+ assert.ok(sphere.includes("getCoalescedEvents")&&sphere.includes("sphereDragDelta")&&sphere.includes("coastSphere"));
 });
