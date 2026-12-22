@@ -261,6 +261,7 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,onProfi
   const leadPhotoCount=activeTopic?editorialPhotos.length:Math.min(3,editorialPhotos.length);
   if(editorial)return <section ref={sectionRef} className="dsExploreFeatureSection hhLaunchpad" aria-label="Explore 1Muslim">
     <HomePulseTopics onAsk={ask} combined photoLead={editorialPhotos.slice(0,leadPhotoCount).map((photo,index)=>picture(photo,index))} photoTail={editorialPhotos.slice(leadPhotoCount).map((photo,index)=>picture(photo,index+leadPhotoCount))}/>
+    <HomeShopExplore/>
     <div className="dsSectionHead"><h2>Explore 1Muslim</h2></div>
     <nav className="hhLaunchApps" aria-label="1Muslim apps and widgets" tabIndex={0}>
      {launchApps.map(app=>{
@@ -268,7 +269,6 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,onProfi
       return app.icon==="profile"&&onProfile?<button type="button" key={app.href} className="hhLaunchApp" data-tone={app.tone} onClick={onProfile}>{contents}</button>:<Link key={app.href} className="hhLaunchApp" data-tone={app.tone} href={app.href}>{contents}</Link>;
      })}
     </nav>
-    <HomeShopExplore/>
    </section>;
   return <section ref={sectionRef} className="dsExploreFeatureSection" aria-labelledby="dsExploreFeatureTitle">
     <div className="dsSectionHead"><h2 id="dsExploreFeatureTitle">{exploreTitle}</h2></div>
