@@ -24,7 +24,9 @@ test("no opaque rectangular orb backing; keep sourced photos, color, Qur'an and 
  const home=read("app/search/SearchHudHudCardStack.tsx");
  assert.match(home,/const techOrbVisible=editorial&&!directionMode&&!requestedVerseKey/);
  assert.match(home,/data-nano-transparent=\{/);
- assert.doesNotMatch(home,/<HudHudPresentationOrb/);
+ assert.doesNotMatch(home,/<HudHudPresentationOrb\b/);
+ assert.equal(home.match(/<HudHudNanoOrb\b/g)?.length,1);
+ assert.match(home,/<HudHudPresentationOrbit\b/);
  assert.match(home,/const techOrbOnly=techOrbVisible&&!heldColorCue&&\(!hasReply\|\|/);
  assert.match(home,/data-nano-transparent=\{techOrbOnly\?"true":"false"\}/);
  assert.match(read("app/search/HudHudNumberedBeat.tsx"),/<HudHudNanoOrb speaking=\{speaking\}/);
