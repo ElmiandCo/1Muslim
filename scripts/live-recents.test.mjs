@@ -165,7 +165,10 @@ test("both actual Home headers pass the scoped live request state to the existin
  const read=p=>readFile(new URL("../"+p,import.meta.url),"utf8");
  const [guestLanding,memberHome,adapter]=await Promise.all([read("app/search/SearchGuestLanding.tsx"),read("app/search/SearchMemberHome.tsx"),read("app/search/useHomeRequestActivity.ts")]);
  for(const source of [guestLanding,memberHome]){
-  assert.match(source,/<HomeDrawerHeaderEntry[^>]*requestActivity=\{activity.requestActivity\} requestSessionId=\{activity.requestSessionId\}/);
+  const start=source.indexOf("<HomeDrawerHeaderEntry ");
+  const end=source.indexOf("/>",start);
+  assert.ok(start>=0&&end>start);
+  assert.match(source.slice(start,end),/requestActivity=\{activity.requestActivity\} requestSessionId=\{activity.requestSessionId\}/);
   assert.match(source,/onRequestBegin=\{activity.begin\}/);
  }
  assert.match(guestLanding,/const activity=useHomeRequestActivity\(null\)/);

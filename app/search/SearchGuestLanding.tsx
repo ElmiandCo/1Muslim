@@ -126,7 +126,7 @@ export default function SearchGuestLanding({
   <SearchCinematicRipples/>
   <header className="smhHeader">
    <div className="smhHeaderLeft">
-    <HomeDrawerHeaderEntry night={night} account={null} onSignIn={onSignIn} requestActivity={activity.requestActivity} requestSessionId={activity.requestSessionId} audio={{speaker:{enabled:voiceOn,onToggle:onToggleVoice},microphone:{enabled:micPower.armed,statusLabel:!micPower.armed?(micPower.available?"Off":"Unavailable"):micPower.active?"Listening":"Starting / reconnecting",disabled:!micPower.available&&!micPower.armed,onToggle:()=>micPowerToggle.current?.()}}}/>
+    <HomeDrawerHeaderEntry night={night} account={null} onSignIn={onSignIn} audio={{speaker:{enabled:voiceOn,onToggle:onToggleVoice},microphone:{enabled:micPower.armed,statusLabel:!micPower.armed?(micPower.available?"Off":"Unavailable"):micPower.active?"Listening":"Starting / reconnecting",disabled:!micPower.available&&!micPower.armed,onToggle:()=>micPowerToggle.current?.()}}} requestActivity={activity.requestActivity} requestSessionId={activity.requestSessionId}/>
     <Link className="smhLogo" href="/search" aria-label="One Muslim.Live home">
      <AnimatedMuslimBrand/><span className="smhLogoLive">.Live</span>
     </Link>
