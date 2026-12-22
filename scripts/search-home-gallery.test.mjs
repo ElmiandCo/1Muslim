@@ -66,7 +66,20 @@ test("all three Explore surfaces submit photo taps into HudHud; source remains a
  const profile=read("app/profile/ProfileSearchHome.tsx");
  const hud=read("app/hudhud/page.tsx");
  const css=read("app/search/search-feature-rails.css");
- assert.match(rail,/onClick=\{\(\)=>onPhotoQuery\(photoQuickHudHudQuery\(photo\)\)\}/);
+ // The card now selects the trusted curated caption (or the existing safe
+ // sourced-photo query), seeds only a loaded eligible image, and uses the
+ // shared dispatcher once. Keep the actual guest/member/profile wiring below.
+ const photoHandler=rail.slice(rail.indexOf("const picture="),rail.indexOf("const deepWatchCard="));
+ const askHandler=rail.slice(rail.indexOf("const ask="),rail.indexOf("const picture="));
+ assert.match(photoHandler,/const question=curated\?"Tell me about "\+curated\.title:photoQuickHudHudQuery\(photo\)/);
+ assert.match(photoHandler,/selectedImage\?\.complete&&selectedImage\.naturalWidth>0&&!hudHudConversationNeedsNoWebPhotos\(question\)&&!hudHudProphetVisual\(question\)/);
+ assert.match(photoHandler,/publishHomeSourcedPhotos\(question,\[photo\]\)/);
+ assert.equal((photoHandler.match(/\bask\(question\)/g)||[]).length,1);
+ assert.equal((askHandler.match(/\bonPhotoQuery\(question\)/g)||[]).length,1);
+ assert.match(askHandler,/\.scrollIntoView\(\{behavior:window\.matchMedia\("\(prefers-reduced-motion: reduce\)"\)\.matches\?"auto":"smooth",block:"start"\}\)/);
+ assert.match(askHandler,/querySelector<HTMLElement>\("\.smhResponseSpace"\)/);
+ assert.match(member,/className="smhResponseSpace"/);
+ assert.match(read("app/search/SearchGuestLanding.tsx"),/className="smhResponseSpace smhGuestResponseSpace"/);
  assert.match(rail,/className="dsGallerySource"/);
  assert.match(rail,/type="button"/);
  assert.match(member,/onPhotoQuery=\{question=>runQuestion\(question,"hudhud"\)\}/);
