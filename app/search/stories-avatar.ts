@@ -49,7 +49,8 @@ export async function equipStoriesAvatar(memberId:string,source:string,signal:Ab
   query=original===null?query.is("avatar_config",null):query.eq("avatar_config",JSON.stringify(original));
   updateAttempted=true;
   const {data,error}=await query.select("avatar_config").maybeSingle();
-  if(error||!data)throw Error("Avatar settings changed or could not be saved. Reopen and retry.");
+  if(!error&&!data){updateAttempted=false;throw Error("Avatar settings changed. Reopen and retry.")}
+  if(error)throw Error("Avatar settings could not be saved. Reopen and retry.");
   // A concurrent sign-out must not display the old owner's photo.
   await verify();
   window.dispatchEvent(new Event("1muslim:profile-saved"));window.dispatchEvent(new Event("1muslim:profile-avatar-updated"));

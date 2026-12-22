@@ -1,3 +1,5 @@
+import "./stories-director.test.mjs";
+import "./stories-production-access.test.mjs";
 import "./stories-studio-redesign.test.mjs";
 import "./stories-character-draft.test.mjs";
 import assert from "node:assert/strict";
