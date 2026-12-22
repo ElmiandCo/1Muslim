@@ -96,3 +96,16 @@ test("Safari recoverable recognition errors preserve pending full utterance",()=
 });
 
 import "./hudhud-home-2030.test.mjs";
+
+import {hudHudDirectConversation as directConversation} from "../app/lib/hudhud-voice-live-draft.mjs";
+test("owner Live Conversation: settled opinions and roleplay use real answer-only Home lane",()=>{
+ for(const raw of ["What do you think about cats?", "Hey HudHud, what do you think about the United States being the world power currently?", "What's your take on space exploration?", "Do you like cats?", "Let's roleplay", "Can we just chat?"]){
+  assert.equal(directConversation(raw),true,raw);
+  const p=hudHudVoiceSettledPlan(raw);assert.equal(p.kind,"chat",raw);assert.equal(p.autoSubmit,true,raw);assert.equal(p.topic,"",raw);assert.equal(p.silenceMs,700,raw);
+ }
+});
+test("do not swallow explicit media, app actions or incomplete microphone turns",()=>{
+ for(const raw of ["What do you think about", "What do you think about cats, but", "What do you think about cats, show me photos of cats", "Show me pictures of cats", "Give me a presentation about cats", "Open DeepWatch", "Let's play a game", "What do you think? Look up the latest results"]){assert.equal(directConversation(raw),false,raw)}
+ assert.equal(hudHudVoiceSettledPlan("Show me photos of cats").kind,"search");
+ assert.equal(hudHudVoiceSettledPlan("What do you think about").autoSubmit,false);
+});

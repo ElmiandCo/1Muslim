@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {storiesPilotPrivateMedia} from '../lib/server/stories-pilot-private-media.mjs';
+import {storiesPilotPrivateMedia,readApprovedStoriesPresentationShot} from '../lib/server/stories-pilot-private-media.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 function fixture(){
  const ownerId='owner',jobId='job',shot=0,attemptId='attempt',operation='operation',seconds=7;
@@ -62,3 +62,25 @@ test('reject bucket policy changes during shot read-back and before upload',asyn
  }
  const h=fixture();h.config.file_size_limit=16;assert.equal((await h.media.putPrivate(h.input)).kind,'unresolved');assert.equal(h.calls.length,0);
 });
+
+function presentationFixture(){
+ const ownerId='11111111-1111-1111-1111-111111111111',jobId='22222222-2222-2222-2222-222222222222',assetId='a'.repeat(64),sha256='b'.repeat(64);
+ const request={ownerId,jobId,revision:4,shot:0,assetId,sha256,sessionKey:'session',intentKey:'red-chilies',sceneKey:'beat1',role:'base'};
+ const job={id:jobId,ownerId,revision:4,cancelled:false,reference:{characterId:'synthetic',version:'33333333-3333-3333-3333-333333333333',sha256:'c'.repeat(64)},shots:[{assetId,assetSha256:sha256,seconds:5,attempt:{phase:'completed'}}]};
+ const f={request,job,reads:0,current:true,consented:true,approved:true};
+ f.read={kind:'read',private:true,ownerId,jobId,assetId,sha256,seconds:5,mediaType:'video/mp4',bytes:new Uint8Array(32)};
+ f.deps={verifiedOwnerId:ownerId,store:{get:async()=>job},media:{readShot:async()=>{f.reads++;return f.read}},authorize:async()=>f.consented,approve:async()=>f.approved,isCurrent:async()=>f.current};
+ return f;
+}
+test("AVB1 admission: exact approved asset",async()=>{assert.equal(await (async f=>{const r=await readApprovedStoriesPresentationShot(f.deps,f.request);return r.kind==='approved-presentation-shot'&&r.intentKey===f.request.intentKey&&r.bytes===f.read.bytes&&f.reads===1})(presentationFixture()),true);});
+test("AVB1 admission: wrong owner",async()=>{assert.equal(await (async f=>{f.request.ownerId='other';return (await readApprovedStoriesPresentationShot(f.deps,f.request)).kind==='unavailable'&&f.reads===0})(presentationFixture()),true);});
+test("AVB1 admission: unapproved semantic asset",async()=>{assert.equal(await (async f=>{f.approved=false;return (await readApprovedStoriesPresentationShot(f.deps,f.request)).kind==='unavailable'&&f.reads===0})(presentationFixture()),true);});
+test("AVB1 admission: stale intent",async()=>{assert.equal(await (async f=>{f.current=false;return (await readApprovedStoriesPresentationShot(f.deps,f.request)).kind==='unavailable'&&f.reads===0})(presentationFixture()),true);});
+test("AVB1 admission: old failed rerender",async()=>{assert.equal(await (async f=>{f.job.shots[0].attempt.phase='failed';return (await readApprovedStoriesPresentationShot(f.deps,f.request)).kind==='unavailable'&&f.reads===0})(presentationFixture()),true);});
+test("AVB1 admission: revoked consent during read",async()=>{assert.equal(await (async f=>{f.deps.media.readShot=async()=>{f.consented=false;return f.read};return (await readApprovedStoriesPresentationShot(f.deps,f.request)).kind==='unavailable'})(presentationFixture()),true);});
+test("AVB1 admission: red to red chilies during read",async()=>{assert.equal(await (async f=>{f.deps.media.readShot=async()=>{f.current=false;return f.read};return (await readApprovedStoriesPresentationShot(f.deps,f.request)).kind==='unavailable'})(presentationFixture()),true);});
+test("AVB1 admission: changed revision during read",async()=>{assert.equal(await (async f=>{f.deps.media.readShot=async()=>{f.job.revision++;return f.read};return (await readApprovedStoriesPresentationShot(f.deps,f.request)).kind==='unavailable'})(presentationFixture()),true);});
+test("AVB1 admission: withdrawn approval during read",async()=>{assert.equal(await (async f=>{f.deps.media.readShot=async()=>{f.approved=false;return f.read};return (await readApprovedStoriesPresentationShot(f.deps,f.request)).kind==='unavailable'})(presentationFixture()),true);});
+test("AVB1 admission: substituted digest",async()=>{assert.equal(await (async f=>{f.read.sha256='d'.repeat(64);return (await readApprovedStoriesPresentationShot(f.deps,f.request)).kind==='unavailable'})(presentationFixture()),true);});
+test("AVB1 admission: public receipt rejected",async()=>{assert.equal(await (async f=>{f.read.private=false;return (await readApprovedStoriesPresentationShot(f.deps,f.request)).kind==='unavailable'})(presentationFixture()),true);});
+test("AVB1 admission: no approval authority",async()=>{assert.equal(await (async f=>{delete f.deps.approve;return (await readApprovedStoriesPresentationShot(f.deps,f.request)).kind==='unavailable'&&f.reads===0})(presentationFixture()),true);});
