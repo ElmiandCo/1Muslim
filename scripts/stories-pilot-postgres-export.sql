@@ -17,6 +17,7 @@ create function auth.jwt() returns jsonb language sql as $$ select '{}'::jsonb $
 \ir ../supabase/schema-review/stories-pilot-journal.sql
 \ir ../supabase/schema-review/stories-pilot-media-authorization.sql
 \ir ../supabase/schema-review/stories-pilot-export-index.sql
+\ir ../supabase/schema-review/stories-pilot-erasure-quarantine.sql
 
 -- Fixture setup only: use real constraints and exact reference digest.
 do $$
@@ -99,6 +100,51 @@ begin
  or public.stories_pilot_export_record(o,j,4,receipt) is distinct from false
  then raise exception 'revoked grant accepted'; end if;
 end $$;
+reset role;
+-- Account erasure quarantine: the real auth.users delete path must disable
+-- new work and existing media before an asynchronous storage cleanup consumer.
+-- Unrelated account removal must not create a pilot erasure request.
+insert into auth.users values('00000000-0000-4000-8000-000000000099');
+delete from auth.users where id='00000000-0000-4000-8000-000000000099';
+do $
+begin
+ if exists(select 1 from public.stories_pilot_erasure_queue)
+ then raise exception 'unrelated deletion enqueued'; end if;
+ if has_table_privilege('authenticated','public.stories_pilot_erasure_queue','SELECT')
+ or has_table_privilege('service_role','public.stories_pilot_erasure_queue','DELETE')
+ or has_function_privilege('service_role','public.stories_pilot_quarantine_deleted_owner()','EXECUTE')
+ then raise exception 'unexpected erasure quarantine privilege'; end if;
+end $;
+-- Restore live authorization to prove deletion itself revokes it, not previous fixture.
+update public.stories_pilot_budget set enabled=true,expires_at=clock_timestamp()+interval '1 hour';
+update public.stories_pilot_submission_grants set revoked_at=null;
+delete from auth.users where id='00000000-0000-4000-8000-000000000001';
+do $
+declare
+ o constant uuid := '00000000-0000-4000-8000-000000000001';
+ j constant uuid := '00000000-0000-4000-8000-000000000002';
+begin
+ if not exists(select 1 from public.stories_pilot_erasure_queue where owner_id=o)
+ or not exists(select 1 from public.stories_pilot_budget where owner_id=o and not enabled and cap_cents=500 and reserved_cents=230)
+ or not exists(select 1 from public.stories_pilot_jobs where id=j and revision=5 and committed_cents=150 and state->'cancelled'='true'::jsonb and state->'revision'='5'::jsonb)
+ or not exists(select 1 from public.stories_pilot_submission_grants where job_id=j and revoked_at is not null)
+ then raise exception 'account deletion did not quarantine pilot atomically'; end if;
+ -- Deliberately retained until actual provider/storage erasure; never claim bytes deleted.
+ if not exists(select 1 from public.stories_pilot_exports where job_id=j)
+ then raise exception 'cleanup evidence removed before verified erasure'; end if;
+end $;
+set local role service_role;
+do $
+declare
+ o constant uuid := '00000000-0000-4000-8000-000000000001';
+ j constant uuid := '00000000-0000-4000-8000-000000000002';
+ r jsonb := jsonb_build_object('characterId','fixture','version','00000000-0000-4000-8000-000000000003','sha256',encode(sha256(convert_to('synthetic-sql-fixture','UTF8')),'hex'));
+begin
+ if public.stories_pilot_export_read(o,j,4) is not null
+ or public.stories_pilot_authorize_media(o,j,5,r) is distinct from false
+ or public.stories_pilot_reserve('00000000-0000-4000-8000-000000000004',o,r,7,8) is not null
+ then raise exception 'deleted owner retained media or new spending authorization'; end if;
+end $;
 reset role;
 rollback;
 \echo 'Stories PostgreSQL export revision fixture passed (rollback only)'
