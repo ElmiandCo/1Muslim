@@ -136,10 +136,12 @@ declare
  r jsonb := jsonb_build_object('characterId','fixture','version','00000000-0000-4000-8000-000000000003','sha256',encode(sha256(convert_to('synthetic-sql-fixture','UTF8')),'hex'));
 begin
  if public.stories_pilot_media_write_begin(o,j,4,r,w) is distinct from true
- or public.stories_pilot_media_write_begin(o,j,4,r,w) is distinct from false
- or public.stories_pilot_media_write_begin(o,j,3,r,'00000000-0000-4000-8000-000000000056') is distinct from false
+ then raise exception 'writer ticket claim failed'; end if;
+ if public.stories_pilot_media_write_begin(o,j,4,r,w) is distinct from false
+ then raise exception 'writer ticket replay guard failed'; end if;
+ if public.stories_pilot_media_write_begin(o,j,3,r,'00000000-0000-4000-8000-000000000056') is distinct from false
  or public.stories_pilot_erasure_registered_writers_idle(o) is distinct from false
- then raise exception 'writer ticket claim or replay guard failed'; end if;
+ then raise exception 'stale writer ticket or idle guard failed'; end if;
 end $$;
 reset role;
 delete from auth.users where id='00000000-0000-4000-8000-000000000001';
@@ -186,11 +188,15 @@ begin
  or public.stories_pilot_media_write_settle(o,j,5,w) is distinct from false
  or public.stories_pilot_erasure_registered_writers_idle(o) is distinct from false
  then raise exception 'quarantine or foreign ticket settlement failed'; end if;
+ -- Separate mutations from STABLE readers: within a single SQL expression the
+ -- reader sees the statement's original snapshot, not a preceding volatile write.
  if public.stories_pilot_media_write_settle(o,j,4,w) is distinct from true
- or public.stories_pilot_media_write_settle(o,j,4,w) is distinct from true
- or public.stories_pilot_erasure_registered_writers_idle(o) is distinct from true
- or public.stories_pilot_erasure_registered_writers_idle(foreign_owner) is distinct from false
  then raise exception 'late exact writer settlement failed'; end if;
+ if public.stories_pilot_media_write_settle(o,j,4,w) is distinct from true
+ then raise exception 'writer settlement replay failed'; end if;
+ if public.stories_pilot_erasure_registered_writers_idle(o) is distinct from true
+ or public.stories_pilot_erasure_registered_writers_idle(foreign_owner) is distinct from false
+ then raise exception 'post-settlement idle predicate failed'; end if;
 end $$;
 reset role;
 rollback;
