@@ -18,6 +18,8 @@ import {visualLock,visualEvidence} from "../lib/hudhud-open-visual-intent";
 import {paneRequest,type PanePair} from "../lib/hudhud-pane-request";
 import HudHudPinnedScenes from "./HudHudPinnedScenes";
 import HudHudDualMedia from "./HudHudDualMedia";
+import HudHudPresentationOrbit from "./HudHudPresentationOrbit";
+import {presentationOrbitTap,type PresentationOrbitTap} from "../lib/hudhud-presentation-orbit.mjs";
 import type {HudHudClipTransport} from "../components/HudHudClipPlayer";
 import {useHudHudCinema} from "./useHudHudCinema";
 import HudHudLivingQuery from "./HudHudLivingQuery";
@@ -2013,6 +2015,13 @@ export default function SearchHudHudCardStack({
   (cinema.open?!!cinema.player&&!cinema.closing:!suspended&&galleryPage===0&&
    (presentationVisible&&!!(storyboard||imageUrl||sourcePlayer)||(idleMotionActive||holdingIdle)&&!!(imageUrl||ambientImage&&idlePhoto))));
  const slideCount=storyboard&&presentationVisible?scenes.length:0;
+ const orbitAvailable=Boolean(dual&&showOrb&&presentationVisible&&!suspended&&!pair&&!freeLimitReached&&!resetFading&&!preparing&&!welcomeActive&&!requestedVerseKey&&!privateConversation&&!prophetVisual&&!directionMode&&!quranAnalytics&&!cinema.open&&!nasa.open&&(slideCount>0||activePlayer));
+ const [orbitOwner,setOrbitOwner]=useState<{session:string;line:HudHudLine|null}|null>(null);
+ const orbitTap=useRef<PresentationOrbitTap|null>(null);
+ const orbitOpen=orbitAvailable&&orbitOwner?.session===presentationSession&&orbitOwner?.line===line;
+ const closeOrbit=useCallback(()=>{orbitTap.current=null;setOrbitOwner(null)},[]);
+ useEffect(()=>{orbitTap.current=null},[presentationSession,line]);
+ useEffect(()=>{if(!orbitOpen&&orbitOwner)closeOrbit()},[orbitOpen,orbitOwner,closeOrbit]);
  const completed=!!line&&completedPresentation?.line===line&&!playing&&!playbackPaused&&!preparing&&
   !privateConversation&&!requestedVerseKey&&!directionMode&&!cinema.open&&!resetFading&&!freeLimitReached;
  const acceptedAt=useRef<number|null>(null);
@@ -2327,9 +2336,17 @@ export default function SearchHudHudCardStack({
   !freeLimitReached&&!liveTranscript.trim()&&actionQuery&&<HudHudLivingQuery query={actionQuery} raw={rawSpeech}/>}
  {(showOrb||retainOrb)&&<>
       <button type="button" className="hhOrbHandle" disabled={!showOrb||cinema.open||nasa.open}
-       aria-label={suspended?"Restore presentation":orb.mode==="docked"?"Pause presentation and listen":"HudHud. Dock during presentation or listen when idle. Drag to place or flick to throw."}
+       aria-expanded={orbitAvailable?orbitOpen:undefined}
+       aria-label={orbitAvailable?(orbitOpen?"HudHud. Double-tap to close presentation controls; keyboard activation closes.":"HudHud. Double-tap to open presentation controls; keyboard activation opens."):suspended?"Restore presentation":orb.mode==="docked"?"Pause presentation and listen":"HudHud. Dock during presentation or listen when idle. Drag to place or flick to throw."}
        onClick={event=>{
         event.stopPropagation();
+        if(orbitAvailable){
+         const tap=presentationOrbitTap(orbitTap.current,presentationSession,performance.now(),event.currentTarget.dataset.orbitPointerTap==="true");
+         orbitTap.current=tap.pending;
+         if(tap.activate){if(orbitOpen)closeOrbit();else{orb.releaseFlight();setOrbitOwner({session:presentationSession,line})}}
+         return;
+        }
+        orbitTap.current=null;
         if(welcomeActive&&stopWelcome){stopWelcome();return}
         if(suspended||hasReply||heldColorCue||speaking||preparing||storyboard?.playing||playbackPaused){orb.tap();return}
         togglePanelMicrophone(true);
@@ -2343,6 +2360,9 @@ export default function SearchHudHudCardStack({
         hasSearchText={Boolean(question.trim()||heardText.trim())}
         />
       </div></div></>}
+ {orbitOpen&&<HudHudPresentationOrbit key={presentationSession} host={panes.root} player={activePlayer}
+  sceneCount={slideCount} sceneIndex={sceneIndex} playing={playing} paused={playbackPaused} speakerOn={speakerOn}
+  togglePause={onPause} playFrom={onPlayFrom} select={onSelectSlide} onClose={closeOrbit}/>}
  {idleDeck&&ambientPhase!=="handoff"&&<div className="hhAmbientVeil" aria-hidden="true"><span>1Muslim<span>.Live</span></span></div>}
  {dual&&!cinema.open&&!listening&&!liveTranscript.trim()&&!suspended&&!freeLimitReached&&!pinned&&
   (completed||idleDeck&&!welcomeActive)&&

@@ -1,4 +1,6 @@
 import test from "node:test";
+import "./hudhud-presentation-orbit.test.mjs";
+import "./hudhud-conversation-visual.test.mjs";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {hudHudLivePhotoSubject} from "../app/lib/hudhud-live-photo-intent.mjs";
@@ -39,7 +41,9 @@ test("speculative sources reuse the verified photo pipeline without a fixed disp
  assert.doesNotMatch(fast,/hudHudPhotoHoldRemaining\(lastVisiblePhoto.current.shownAt\)/);
  assert.match(fast,/setHold\(\{subject,url:held.src\}\)/);
  assert.match(photos,/export function prefetchHudHudTopicPhotos/);
- assert.match(photos,/return sourcePhotos\(publicSubject,signal\)/);
+ assert.match(photos,/prefetchHudHudTopicPhotos\(publicSubject:string,signal\?:AbortSignal,retryMissing=true\)/);
+ assert.match(photos,/return sourcePhotos\(publicSubject,signal,retryMissing\)/);
+ assert.match(file("app/search/HudHudConversationStill.tsx"),/prefetchHudHudTopicPhotos\(subject,controller\.signal,false\)/);
  assert.match(stage,/const fastPhoto=useHudHudLiveVoicePhotos\(/);
  assert.match(stage,/const displayedPreview=\(!directionMode&&fastPhoto.photo\)/);
  assert.match(stage,/fastPhoto.onPhotoLoaded\(imageUrl\)/);

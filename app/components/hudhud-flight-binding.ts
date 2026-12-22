@@ -25,6 +25,7 @@ export function bindHudHudFlight(layer:HTMLElement){
  let dock:Point|null=null;
  let lastDock:Point|null=null;
  let dockMix=0;
+ let transportDock=false,transportPress:Point|null=null;
  let dirty=true,nextRead=0,pointer:number|null=null;
  const mark=()=>{dirty=true};
  const observer=new ResizeObserver(mark);
@@ -38,7 +39,9 @@ export function bindHudHudFlight(layer:HTMLElement){
    const a=node.getBoundingClientRect();
    return {left:a.left-b.left,right:a.right-b.left,top:a.top-b.top,bottom:a.bottom-b.top};
   };
-  const marker=root.querySelector('[data-cinema-dock="true"]');
+  const transportMarker=root.querySelector('[data-hudhud-transport-dock="true"]');
+  transportDock=Boolean(transportMarker);
+  const marker=transportMarker??root.querySelector('[data-cinema-dock="true"]');
   if(marker){
    const box=rect(marker);
    dock={x:(box.left+box.right)/2,y:(box.top+box.bottom)/2};
@@ -90,17 +93,21 @@ export function bindHudHudFlight(layer:HTMLElement){
   if(pointer!==null||!e.isPrimary||e.button!==0)return;
   e.stopPropagation();
   handle.setPointerCapture(e.pointerId);pointer=e.pointerId;
+  if(transportDock){transportPress={x:e.clientX,y:e.clientY};return}
   flight.grab(sample(e));handle.dataset.held="true";
  }
  function move(e:PointerEvent){
   if(e.pointerId!==pointer)return;
   e.stopPropagation();
+  if(transportPress)return;
   for(const point of e.getCoalescedEvents?.()??[])flight.move(sample(point));
   flight.move(sample(e));
  }
+ function tapHandle(){handle.dataset.orbitPointerTap="true";try{handle.click()}finally{delete handle.dataset.orbitPointerTap}}
  function finish(e:PointerEvent){
   if(e.pointerId!==pointer)return;
   e.stopPropagation();pointer=null;delete handle.dataset.held;
+  if(transportPress){const start=transportPress;transportPress=null;if(e.type==="pointerup"&&Math.hypot(e.clientX-start.x,e.clientY-start.y)<9)tapHandle();return}
   if(e.type!=="pointerup"){flight.cancel();return}
   const point=sample(e);
   const kind=flight.release(point,space);
@@ -110,7 +117,7 @@ export function bindHudHudFlight(layer:HTMLElement){
   if(kind==="place"){
    try{sessionStorage.setItem(key,JSON.stringify(flight.anchor))}catch{/* in-memory preference remains */}
   }
-  if(kind==="tap")handle.click();
+  if(kind==="tap")tapHandle();
  }
  // Accept the synthetic tap above and keyboard/assistive clicks. Discard the
  // browser's compatibility click after a drag, regardless of its duration.
@@ -149,9 +156,9 @@ export function bindHudHudFlight(layer:HTMLElement){
    }else if(!dockMix)lastDock=null;
    const x=flight.p.x+((lastDock?.x??flight.p.x)-flight.p.x)*blend;
    const y=flight.p.y+((lastDock?.y??flight.p.y)-flight.p.y)*blend;
-   const r=flight.radius+(14+energy*2-flight.radius)*blend;
+   const r=flight.radius+((transportDock?30:14)+energy*2-flight.radius)*blend;
    layer.style.opacity=String(flight.opacity+(1-flight.opacity)*blend);
-   handle.style.pointerEvents=flight.opacity<.3||!!dockMix?"none":"";
+   handle.style.pointerEvents=!transportDock&&(flight.opacity<.3||!!dockMix)?"none":"";
    const size=r/(.335*Math.min(space.w,space.h))*(resting?1+.025*Math.sin(now/880):1);
    layer.style.transform="translate3d("+(x-space.w/2)+"px,"+(y-space.h/2)+"px,0) scale("+size+")";
    const d=Math.max(44,2*r);
