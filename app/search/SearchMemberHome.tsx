@@ -7,6 +7,8 @@ import {hudHudShoppingIntent} from "../lib/hudhud-shopping-intent";
 import type {HudHudShopVoice} from "../lib/hudhud-shop-presentation";
 import {acousticTurn,continuousVoiceEnabled,voiceTimings,shortLocalVoiceTurn,HUDHUD_LOCAL_VOICE_FALLBACK_MS} from "../lib/hudhud-acoustic-turn";
 import HudHudHomeTheme from "./HudHudHomeTheme";
+import {HomeDrawerHeaderEntry} from "./HomeAccountDrawer";
+import "./home-account-drawer.css";
 import {interfaceAction} from "../lib/hudhud-interface";
 
 import {useHudHudArrival} from "./HudHudArrival";
@@ -1986,6 +1988,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    </div>
    <nav aria-label="Account shortcuts" className="smhUtilities">
     <HudHudHomeTheme night={night}/>
+    {member?.id&&<HomeDrawerHeaderEntry night={night} account={{id:member.id,name:displayName,avatarUrl:avatar(member)}}
+     onOpenProfile={()=>runQuestion("show my profile","hudhud")} blocked={profileSlideOpen||nameEditor||Boolean(imageStudioPrompt)}/> }
     {(hudhudAuthority.mode==="director"||hudhudAuthority.isOwner)&&
      <Link className="smhOrb" href="/admin/hudhud-director" aria-label="HudHud Director and account relationships" title="HudHud Director">D</Link>}
     {canOpenStories&&<button className="smhOrb" type="button" aria-label="Open Stories by HudHud" title="Stories by HudHud" onClick={()=>openStories()}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3Z"/></svg></button>}
@@ -2143,7 +2147,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   </div>
   {request?.mode!=="chat"&&request?.query&&homeWebResults?.results?.length? <SearchHomeTopResults query={request.query} data={homeWebResults}
    onOpenResults={query=>{stopRecognition();stopAudio();onOpenResults(query)}}/>:null}
-  <div className="smhExplore"><SearchFeatureRails layout="editorial" query={request?.mode==="chat"?"":request?.query||""} images={request?.mode==="chat"?[]:galleryReplyImages} onPhotoQuery={question=>runQuestion(question,"hudhud")}/></div>
+  <div className="smhExplore" data-home-drawer-motion-surface="true"><SearchFeatureRails layout="editorial" query={request?.mode==="chat"?"":request?.query||""} images={request?.mode==="chat"?[]:galleryReplyImages} onPhotoQuery={question=>runQuestion(question,"hudhud")}/></div>
   {member&&!profileSlideOpen&&<button type="button" className="smhProfilePeek" onClick={()=>runQuestion("show my profile","hudhud")}
     aria-label="Open my profile within HudHud Home"><img src={avatar(member)} alt=""/>
     <span><strong>My profile</strong><small>Your World, posts and account settings</small></span><i aria-hidden="true">↗</i></button>}

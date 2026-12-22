@@ -36,3 +36,20 @@ test("optional editorial table absence does not falsely report a healthy archive
  assert.match(page,/optionalEditorialMissing=editorial\.error\?\.code==="PGRST205"\|\|editorial\.error\?\.code==="42P01"/);
  assert.match(page,/if\(legacy\.error\|\|\(editorial\.error&&!optionalEditorialMissing\)\)setError/);
 });
+
+test("1News motion and emoji-free story controls preserve the published archive",()=>{
+ const page=read("app/qibla/newsroom/Newsroom.tsx"),motion=read("app/qibla/newsroom/NewsroomMotion.tsx"),css=read("app/qibla/newsroom/news.module.css");
+ assert.doesNotMatch(page,/↗|←/);
+ assert.match(page,/direction="horizontal"/);assert.match(page,/direction="vertical"/);
+ assert.match(page,/Browse all matching stories/);assert.match(page,/aria-label="Article topics"/);
+ assert.match(motion,/setTimeout\(\(\)=>advance\(1\),4000\)/);
+ assert.match(motion,/prefers-reduced-motion/);assert.match(motion,/SearchDraggableDisplayName/);
+ assert.match(motion,/layoutScope="newsroom"/);assert.match(motion,/className="smhSearchForm"/);
+ assert.match(css,/object-fit:contain/);assert.match(css,/newsSlideUp/);assert.match(css,/newsSlideLeft/);
+});
+test("topic matching and wraparound are deterministic",async()=>{
+ const {matchesNewsTopic,nextStoryIndex}=await import("../app/qibla/newsroom/newsroom-motion.mjs");
+ assert.equal(nextStoryIndex(4,1,5),0);assert.equal(nextStoryIndex(0,-1,5),4);assert.equal(nextStoryIndex(0,1,0),0);
+ const story={title:"Immune memory",description:"How vaccines protect people"};
+ assert.equal(matchesNewsTopic(story,"Health"),true);assert.equal(matchesNewsTopic(story,"Business"),false);assert.equal(matchesNewsTopic(story,"All topics"),true);
+});
