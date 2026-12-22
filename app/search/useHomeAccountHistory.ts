@@ -29,8 +29,10 @@ export function useHomeAccountHistory(ownerId:string|undefined,conversation:Conv
  const queue=useRef<Promise<void>>(Promise.resolve());
  const pending=useRef<AccountChat[]>([]);
  const [notice,setNotice]=useState("");
+ const [titles,setTitles]=useState<Array<{id:string;title:string}>>([]);
+ const [selectedId,setSelectedId]=useState("");
  useEffect(()=>{
-  const epoch=++generation.current;active.current=null;pending.current=[];enabled.current=null;setNotice("");
+  const epoch=++generation.current;active.current=null;pending.current=[];enabled.current=null;setNotice("");setTitles([]);setSelectedId("");
   if(!ownerId)return;
   const scope=ownerId;
   const valid=()=>generation.current===epoch&&owner.current===scope;
@@ -42,7 +44,7 @@ export function useHomeAccountHistory(ownerId:string|undefined,conversation:Conv
     if(!valid())return;
     if(response.status===403){enabled.current=false;pending.current=[];return}
     if(!response.ok){setNotice("Could not save this conversation. Your current chat is still available.");return}
-    setNotice("");window.dispatchEvent(new Event(HUDHUD_HISTORY_CHANGED));
+    setNotice("");setTitles(old=>[{id:chat.id,title:chat.title},...old.filter(row=>row.id!==chat.id)]);window.dispatchEvent(new Event(HUDHUD_HISTORY_CHANGED));
    }).catch(()=>{if(valid())setNotice("Could not save this conversation. Your current chat is still available.")});
   };
   let preference:AbortController|null=null;
@@ -53,6 +55,7 @@ export function useHomeAccountHistory(ownerId:string|undefined,conversation:Conv
     .then(data=>{
      if(!valid()||controller.signal.aborted||data.ownerId!==scope)return;
      enabled.current=data.enabled===true;
+     setTitles(Array.isArray(data.sessions)?data.sessions.filter((row:unknown):row is {id:string;title:string}=>!!row&&typeof row==="object"&&typeof (row as {id?:unknown}).id==="string"&&typeof (row as {title?:unknown}).title==="string"):[]);
      const buffered=pending.current;pending.current=[];
      if(enabled.current)buffered.forEach(write);
     }).catch(()=>{if(valid()&&!controller.signal.aborted){enabled.current=null;pending.current=[]}});
@@ -68,7 +71,7 @@ export function useHomeAccountHistory(ownerId:string|undefined,conversation:Conv
    let next:AccountChat=append?{...previous,lines:[...previous.lines,...pair]}:{id:makeId(),title,lines:pair};
    if(!fitLines(next.lines))next={id:makeId(),title,lines:pair.map(({role,content})=>({role,content}))};
    if(!fitLines(next.lines))return;
-   active.current=next;
+   active.current=next;setSelectedId(next.id);
    if(enabled.current===true)write(next);
    else {const index=pending.current.findIndex(x=>x.id===next.id);if(index>=0)pending.current[index]=next;else pending.current.push(next)}
   });
@@ -76,7 +79,7 @@ export function useHomeAccountHistory(ownerId:string|undefined,conversation:Conv
   const {data:{subscription}}=db.auth.onAuthStateChange((event,session)=>{
    if(!valid())return;
    if(event==="SIGNED_OUT"||session?.user?.id!==scope||session.user.is_anonymous){
-    enabled.current=false;pending.current=[];active.current=null;loadController.current?.abort();
+    enabled.current=false;pending.current=[];active.current=null;setTitles([]);setSelectedId("");conversation.reset();loadController.current?.abort();
    }else refresh();
   });
   const onFocus=()=>refresh();
@@ -96,8 +99,9 @@ export function useHomeAccountHistory(ownerId:string|undefined,conversation:Conv
    const data=await response.json();
    if(controller.signal.aborted||generation.current!==epoch||owner.current!==scope||data.ownerId!==scope)return null;
    const session=decodeAccountChat(data.session);if(!session)throw Error("Invalid conversation");
-   enabled.current=data.enabled===true;active.current=session;setNotice("");return session;
+   enabled.current=data.enabled===true;active.current=session;setSelectedId(session.id);setNotice("");return session;
   }catch{if(!controller.signal.aborted&&generation.current===epoch)setNotice("Could not open this conversation. Please try again.");return null}
  };
- return {select,notice};
+ const position=titles.findIndex(row=>row.id===selectedId);
+ return {select,notice,older:position>=0?titles[position+1]?.id:undefined,newer:position>0?titles[position-1]?.id:undefined};
 }
