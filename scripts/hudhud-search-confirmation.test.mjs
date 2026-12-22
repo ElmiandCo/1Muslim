@@ -155,3 +155,33 @@ test("drawer touch gestures are bounded, horizontal and isolated from the active
  assert.match(css,/\.smhHomeDrawerToggle,\.smhDrawerSwipeGrip\{touch-action:pan-y pinch-zoom\}/);
  assert.doesNotMatch(drawer,/addEventListener\(["'](?:touchstart|touchmove|pointerdown|pointermove)["']/);
 });
+
+test("saved chat titles fail closed across accounts, opt-out and malformed responses",async()=>{
+ const {decodeSavedChatTitles}=await import("../app/search/home-saved-chat-titles.mjs");
+ const a={signedIn:true,ownerId:"a",enabled:true,sessions:[{id:"chat-1",title:"Saved title",lines:["not retained"]},{id:"chat-1",title:"duplicate"},{id:"bad/id",title:"bad"},{id:"empty",title:" "}]};
+ assert.deepEqual(decodeSavedChatTitles(a,"a"),{status:"ready",rows:[{id:"chat-1",title:"Saved title"}]});
+ for(const value of [a,{...a,ownerId:undefined},{...a,signedIn:false},{...a,enabled:"true"},{...a,sessions:null}])assert.equal(decodeSavedChatTitles(value,"b").status,"unavailable");
+ assert.deepEqual(decodeSavedChatTitles({...a,enabled:false},"a"),{status:"off",rows:[]});
+ for(const value of [{...a,ownerId:undefined},{...a,signedIn:false},{...a,enabled:"true"},{...a,sessions:null}])assert.equal(decodeSavedChatTitles(value,"a").status,"unavailable");
+ assert.equal(decodeSavedChatTitles({...a,sessions:Array.from({length:25},(_,i)=>({id:"chat-"+i,title:"Title "+i}))},"a").rows.length,20);
+});
+test("saved chats use consent-gated server title projection and abort on identity/visibility changes",()=>{
+ const api=read("app/api/hudhud/memory/route.ts"),ui=read("app/search/HomeSavedChats.tsx"),drawer=read("app/search/HomeAccountDrawer.tsx");
+ const start=api.indexOf("if(titlesOnly){"),end=api.indexOf("// Even when future memory is paused");
+ assert.ok(start>0&&end>start);
+ const titleView=api.slice(start,end);
+ assert.match(api,/if\(titlesOnly&&req\.headers\.get\("x-hudhud-owner"\)!==user\.id\)/);
+ assert.match(titleView,/preference\?\.enabled!==true/);
+ assert.match(titleView,/\.select\("id,title"\)\.eq\("user_id",user\.id\)/);
+ assert.doesNotMatch(titleView,/\blines\b/);
+ assert.match(titleView,/!containsRestrictedHudHudSecret\(row\.title\)/);
+ assert.match(ui,/onAuthStateChange/);
+ assert.match(ui,/session\?\.user\?\.id===ownerId/);
+ assert.match(ui,/pending===request&&!request\.signal\.aborted/);
+ assert.match(ui,/pending\?\.abort\(\)/);
+ assert.match(ui,/visibilitychange/);
+ assert.match(ui,/subscription\.unsubscribe\(\)/);
+ assert.match(ui,/href="\/hudhud"/);
+ assert.doesNotMatch(ui,/localStorage|sessionStorage|\?session=|\.lines\b/);
+ assert.match(drawer,/privateScope&&<HomeSavedChats key=\{privateScope\} ownerId=\{privateScope\}/);
+});

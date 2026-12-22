@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState,type ReactNode,type RefObject,type PointerEvent as ReactPointerEvent,type MouseEvent as ReactMouseEvent} from "react";
 import {createPortal} from "react-dom";
 import SocialConnectionsWidget from "../components/SocialConnectionsWidget";
+import HomeSavedChats from "./HomeSavedChats";
 import {syncHomeDrawerMotion,drawerPrivateScope,drawerBoundaryFocus,drawerSwipeDirection,type HomeDrawerMotion,type DrawerFocusPosition} from "./home-drawer-motion.mjs";
 type Props={open:boolean;night:boolean;avatarUrl:string;name:string;opener:RefObject<HTMLButtonElement|null>;onClose:()=>void;onProfile:()=>void;children?:ReactNode;guest?:boolean;privateOwnerId?:string|null;privateContent?:ReactNode};
 
@@ -187,6 +188,7 @@ export default function HomeAccountDrawer({open,night,avatarUrl,name,opener,onCl
     <button type="button" className="smhDrawerRow" onClick={()=>settings("app")}><span className="smhDrawerIcon" aria-hidden="true">⌘</span><span>Permissions & privacy<small>Control your app preferences</small></span><i aria-hidden="true">›</i></button>
     <button type="button" className="smhDrawerRow" onClick={()=>settings("home")}><span className="smhDrawerIcon" aria-hidden="true">⚙</span><span>Account settings<small>Your profile and HudHud</small></span><i aria-hidden="true">›</i></button>
    </nav>}
+   {privateScope&&<HomeSavedChats key={privateScope} ownerId={privateScope}/>}
    {privateScope&&privateContent&&<section key={privateScope} className="smhDrawerPrivateContent" aria-label="Your private files and activity">{privateContent}</section>}
    {/* Legacy non-private controls may stay mounted on this draft. The integrated
        header entry never reparents live HudHud controls into this slot. */}

@@ -12,13 +12,26 @@ async function current(){
  const {data:{user},error}=await db.auth.getUser();
  return {db,user,error};
 }
-export async function GET(){
+export async function GET(req:NextRequest){
  try{
   const {db,user,error}=await current();
   if(error||!user)return reply({signedIn:false,enabled:false,sessions:[]});
+  const titlesOnly=req.nextUrl.searchParams.get("view")==="titles";
+  // The expected identity is a comparison only; all data queries use verified server auth.
+  if(titlesOnly&&req.headers.get("x-hudhud-owner")!==user.id)
+   return reply({signedIn:false,enabled:false,sessions:[]},403);
   const {data:preference,error:prefError}=await db.from("hudhud_memory_preferences")
    .select("enabled").eq("user_id",user.id).maybeSingle();
   if(prefError)throw prefError;
+  if(titlesOnly){
+   if(preference?.enabled!==true)return reply({signedIn:true,ownerId:user.id,enabled:false,sessions:[]});
+   const {data:titles,error:titleError}=await db.from("hudhud_ai_chat_sessions")
+    .select("id,title").eq("user_id",user.id).order("updated_at",{ascending:false}).limit(20);
+   if(titleError)throw titleError;
+   const sessions=(titles||[]).filter(row=>sessionId(row.id)&&typeof row.title==="string"&&row.title.trim()&&row.title.length<=100&&!containsRestrictedHudHudSecret(row.title))
+    .map(row=>({id:row.id,title:row.title}));
+   return reply({signedIn:true,ownerId:user.id,enabled:true,sessions});
+  }
   // Even when future memory is paused, users must be able to review and delete previously saved chats.
   const {data:rows,error:sessionError}=await db.from("hudhud_ai_chat_sessions")
    .select("id,title,lines").eq("user_id",user.id)
