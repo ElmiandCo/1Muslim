@@ -61,3 +61,20 @@ test("real member Search textarea wraps with focus and form submission preserved
  assert.match(css,/\.smhWelcome\[data-search-expanded="true"\]> :first-child/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
 });
+
+test("foreground thinking belongs below the living query, with background research retained",()=>{
+ const query=get("app/search/HudHudLivingQuery.tsx"),ribbon=get("app/search/HudHudConversationRibbon.tsx");
+ const css=get("app/search/hudhud-living.css"),meter=get("app/components/hudhud-voice-ribbon.css");
+ const parallel=get("app/search/HudHudParallelResearch.tsx");
+ assert.ok(query.indexOf("<WordChange key={from+")<query.indexOf('className="hhLivingQueryThinking"'));
+ assert.match(query,/className="hhLivingQueryThinking" aria-hidden="true">Thinking…/);
+ assert.match(ribbon,/role==="thinking"\?"hhConversationThinkingCopy":undefined/);
+ assert.doesNotMatch(ribbon,/🤔/);
+ assert.match(css,/:has\(>\.hhLivingQuery\)[^\n]*\.hhConversationThinkingCopy\{display:none\}/);
+ assert.match(css,/\.hhLivingQueryContent\{display:grid;justify-items:center/);
+ assert.match(css,/\.hhParallelResearch\{margin-top:25px\}/);
+ assert.match(parallel,/Working on your request…/);
+ assert.match(meter,/left:15%;right:15%;/);
+ assert.match(meter,/bottom:calc\(var\(--hh-ribbon-bottom\) \+ min\(24px,6%\)\)/);
+ assert.match(meter,/pointer-events:none/);
+});
