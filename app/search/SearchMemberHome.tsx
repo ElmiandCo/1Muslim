@@ -200,7 +200,6 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const [composerOpen,setComposerOpenState]=useState(false);
  const composerOpenRef=useRef(false);
  const setComposerOpen=(value:boolean)=>{composerOpenRef.current=value;setComposerOpenState(value)};
- const composerOpenRef=useRef(composerOpen);composerOpenRef.current=composerOpen;
  const [profileSlideOpen,setProfileSlideOpen]=useState(false);
  const [request,updateRequest]=useState<ProfileSearchRequest|null>(null);
  const prepareVoice=useRef<((next:ProfileSearchRequest|null)=>void)|null>(null);
