@@ -64,3 +64,19 @@ test("schema-review routines use matched PostgreSQL dollar-quoted bodies",async(
  assert.equal(sql.split("$$").length-1,names.length*2);
  assert.doesNotMatch(sql,/(?:as|;)\s+\$(?!\$)/);
 });
+
+
+test("individual removal shares the owner lock and blocks replays before writes",async()=>{
+ const {readFile}=await import("node:fs/promises");
+ const sql=await readFile(new URL("../supabase/schema-review/live-recents-owner-projection.sql",import.meta.url),"utf8");
+ const remove=sql.slice(sql.indexOf("create function public.live_recents_remove("),sql.indexOf("-- Atomic owner lock shared"));
+ assert.match(remove,/v_owner uuid := auth\.uid\(\)/);
+ assert.match(remove,/where owner_id=v_owner for update/);
+ assert.match(remove,/delete from public\.live_recents_references where owner_id=v_owner and activity_id=p_id/);
+ assert.match(remove,/insert into public\.live_recents_removed\(owner_id,activity_id\)/);
+ assert.match(remove,/\)>512 then[\s\S]*?set generation=pg_catalog\.gen_random_uuid\(\)[\s\S]*?offset 256/);
+ assert.match(sql,/revoke all on public\.live_recents_removed from public,anon,authenticated,service_role/);
+ assert.match(sql,/alter table public\.live_recents_removed enable row level security/);
+ assert.match(sql,/if exists\(select 1 from public\.live_recents_removed where owner_id=p_owner and activity_id=p_id\) then return false; end if;\s*select \* into v_old/);
+ assert.match(sql,/delete from public\.live_recents_removed where owner_id=v_owner;\s*update public\.live_recents_preferences/);
+});

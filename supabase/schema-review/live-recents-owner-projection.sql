@@ -3,8 +3,8 @@
 -- source revision, opaque reference mapping and current consent BEFORE calling.
 -- No text, URL, raw prompt, transcript, audio, credentials or payload columns.
 -- First slices: consent, owner read, trusted upsert, clear, authenticated pin and atomic ordinary trim.
--- Single-item removal/tombstones, retention for exempt items,
--- producer wiring, realtime publication and device tests are separate gates.
+-- Individual removal uses bounded opaque replay fences; no underlying entity is deleted.
+-- Exempt retention, producers, realtime, device tests and migration approval remain separate gates.
 begin;
 
 create table public.live_recents_preferences (
@@ -35,6 +35,17 @@ create index live_recents_ordinary_order on public.live_recents_references
  (owner_id,activity_at desc,activity_id)
  where not pinned and status in ('ready','failed','cancelled');
 
+-- Internal replay fence: retain only opaque activity IDs. No client or producer
+-- table grants. All mutations share the owner preference lock.
+create table public.live_recents_removed (
+ owner_id uuid not null references public.live_recents_preferences(owner_id) on delete cascade,
+ activity_id uuid not null,
+ removed_at timestamptz not null default pg_catalog.clock_timestamp(),
+ primary key (owner_id,activity_id)
+);
+alter table public.live_recents_removed enable row level security;
+revoke all on public.live_recents_removed from public,anon,authenticated,service_role;
+
 alter table public.live_recents_preferences enable row level security;
 alter table public.live_recents_references enable row level security;
 revoke all on public.live_recents_preferences,public.live_recents_references from public,anon,authenticated,service_role;
@@ -63,6 +74,7 @@ begin
  select * into v_pref from public.live_recents_preferences where owner_id=v_owner for update;
  if v_pref.enabled is distinct from p_enabled or p_clear then
   delete from public.live_recents_references where owner_id=v_owner;
+  delete from public.live_recents_removed where owner_id=v_owner;
   update public.live_recents_preferences set enabled=p_enabled,generation=pg_catalog.gen_random_uuid()
    where owner_id=v_owner returning * into v_pref;
  end if;
@@ -105,7 +117,38 @@ end; $$;
 revoke all on function public.live_recents_set_pin(uuid,boolean) from public,anon,authenticated,service_role;
 grant execute on function public.live_recents_set_pin(uuid,boolean) to authenticated;
 
--- Atomic owner lock shared with consent/clear/pin. Caller passes the generation
+-- Remove exactly one owner-owned activity reference, including a pinned or
+-- active reference. Domain assets and jobs are not touched. Reject subsequent
+-- meaningful and quiet replay of that ID. The owner lock serializes removal,
+-- producer writes and consent changes. At most 512 fences per owner: compact
+-- to 256 only after rotating the generation, invalidating all delayed events
+-- from the discarded generation. Producers must never retag old events.
+create function public.live_recents_remove(p_id uuid)
+returns boolean language plpgsql security definer set search_path='' as $$
+declare v_owner uuid := auth.uid(); v_pref public.live_recents_preferences%rowtype;
+begin
+ if v_owner is null or p_id is null
+ or coalesce(auth.jwt()->>'is_anonymous','false') = 'true'
+ or not exists(select 1 from auth.users u where u.id=v_owner and u.is_anonymous is false) then return false; end if;
+ select * into v_pref from public.live_recents_preferences where owner_id=v_owner for update;
+ if not found or not v_pref.enabled then return false; end if;
+ delete from public.live_recents_references where owner_id=v_owner and activity_id=p_id;
+ if not found then return false; end if;
+ insert into public.live_recents_removed(owner_id,activity_id) values(v_owner,p_id)
+ on conflict(owner_id,activity_id) do nothing;
+ if (select count(*) from public.live_recents_removed where owner_id=v_owner)>512 then
+  update public.live_recents_preferences set generation=pg_catalog.gen_random_uuid() where owner_id=v_owner;
+  delete from public.live_recents_removed r where r.owner_id=v_owner and r.activity_id in (
+   select o.activity_id from public.live_recents_removed o where o.owner_id=v_owner
+   order by o.removed_at desc,o.activity_id offset 256
+  );
+ end if;
+ return true;
+end; $$;
+revoke all on function public.live_recents_remove(uuid) from public,anon,authenticated,service_role;
+grant execute on function public.live_recents_remove(uuid) to authenticated;
+
+-- Atomic owner lock shared with consent/clear/pin/remove. Caller passes the generation
 -- captured when the authorized event originated, NOT refreshed at replay.
 -- p_activity_at is the authoritative original action or meaningful milestone,
 -- not the timestamp of a quiet metric refresh. No direct client writes.
@@ -134,6 +177,8 @@ begin
  select * into v_pref from public.live_recents_preferences where owner_id=p_owner for update;
  if not found or not v_pref.enabled or v_pref.generation is distinct from p_generation
  or not exists(select 1 from auth.users u where u.id=p_owner and u.is_anonymous is false) then return false; end if;
+ -- A removed activity is never restored by a later job/status event.
+ if exists(select 1 from public.live_recents_removed where owner_id=p_owner and activity_id=p_id) then return false; end if;
  select * into v_old from public.live_recents_references where owner_id=p_owner and activity_id=p_id;
  if found then
   if v_old.kind<>p_kind or v_old.source_version>=p_version or v_old.updated_at>p_updated_at then return false; end if;
@@ -167,5 +212,5 @@ commit;
 -- pinned and active refs survive trim; quiet refresh does not reorder or reinsert;
 -- no trigger/FK modifies source posts, assets, chats, auth or Shahada data.
 -- Remaining review: authoritative producer identity/resolver, meaningful replay
--- suppression after trim, item removal tombstones, bounded exempt retention,
+-- suppression after ordinary trim, bounded exempt retention,
 -- pin lifecycle/retention policy, progress precision, indexes and publication scope.

@@ -38,7 +38,13 @@ do $$begin
  or has_table_privilege('authenticated','public.live_recents_references','DELETE')
  or has_function_privilege('authenticated','public.live_recents_record(uuid,uuid,uuid,text,text,bigint,timestamptz,timestamptz,boolean,integer,integer,numeric)','EXECUTE')
  or has_function_privilege('anon','public.live_recents_set_pin(uuid,boolean)','EXECUTE')
- or has_function_privilege('service_role','public.live_recents_trim_ordinary(uuid)','EXECUTE') then
+ or has_function_privilege('service_role','public.live_recents_trim_ordinary(uuid)','EXECUTE')
+ or has_function_privilege('anon','public.live_recents_remove(uuid)','EXECUTE')
+ or has_function_privilege('service_role','public.live_recents_remove(uuid)','EXECUTE')
+ or not has_function_privilege('authenticated','public.live_recents_remove(uuid)','EXECUTE')
+ or has_table_privilege('authenticated','public.live_recents_removed','SELECT')
+ or has_table_privilege('authenticated','public.live_recents_removed','INSERT')
+ or has_table_privilege('service_role','public.live_recents_removed','SELECT') then
   raise exception 'Unexpected grants';
  end if;
 end$$;
@@ -158,6 +164,69 @@ begin
  or (select count(*) from public.live_recents_references where owner_id<>a)<>1 then
   raise exception 'Clear isolation or stale generation rejection failed';
  end if;
+end$$;
+-- Owner removal: perform real operations under the owner lock; reject both
+-- quiet and meaningful replay. Use new synthetic IDs after clear.
+set local role service_role;
+do $$
+declare a uuid:='00000000-0000-0000-0000-000000000001'; g uuid;
+begin
+ select generation into g from public.live_recents_preferences where owner_id=a;
+ if not public.live_recents_record(a,g,'50000000-0000-0000-0000-000000000001','post','ready',1,now(),now(),true)
+ or not public.live_recents_record(a,g,'50000000-0000-0000-0000-000000000002','image','running',1,now(),now(),true)
+ then raise exception 'Removal fixture seed failed'; end if;
+end$$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+do $$begin
+ if public.live_recents_remove('50000000-0000-0000-0000-000000000001') then raise exception 'Cross-owner removal accepted'; end if;
+end$$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+select set_config('request.jwt.claims','{"is_anonymous":true}',true);
+do $$begin
+ if public.live_recents_remove('50000000-0000-0000-0000-000000000001') then raise exception 'Anonymous claim removal accepted'; end if;
+end$$;
+select set_config('request.jwt.claims','{}',true);
+do $$begin
+ if not public.live_recents_set_pin('50000000-0000-0000-0000-000000000001',true) then raise exception 'Pin before removal failed'; end if;
+ if not public.live_recents_remove('50000000-0000-0000-0000-000000000001') then raise exception 'Individual removal failed'; end if;
+ if public.live_recents_remove('50000000-0000-0000-0000-000000000001')
+ or (select count(*) from public.live_recents_references)<>1
+ or not exists(select 1 from public.live_recents_references where activity_id='50000000-0000-0000-0000-000000000002')
+ then raise exception 'Duplicate removal accepted or removed another activity'; end if;
+end$$;
+reset role;
+set local role service_role;
+do $$
+declare a uuid:='00000000-0000-0000-0000-000000000001'; g uuid;
+begin
+ select generation into g from public.live_recents_preferences where owner_id=a;
+ if public.live_recents_record(a,g,'50000000-0000-0000-0000-000000000001','post','ready',2,now(),now(),true)
+ or public.live_recents_record(a,g,'50000000-0000-0000-0000-000000000001','post','ready',3,now(),now(),false)
+ then raise exception 'Removed reference was replayed'; end if;
+end$$;
+reset role;
+-- Simulate a full bounded replay-fence set without thousands of activity
+-- writes. Keep original events, rotate only on compaction, reject old generation.
+insert into public.live_recents_removed(owner_id,activity_id,removed_at)
+ select '00000000-0000-0000-0000-000000000001',gen_random_uuid(),now()-interval '1 day'
+ from generate_series(1,511);
+do $$
+declare a uuid:='00000000-0000-0000-0000-000000000001'; old_generation uuid; new_generation uuid;
+begin
+ select generation into old_generation from public.live_recents_preferences where owner_id=a;
+ if not public.live_recents_remove('50000000-0000-0000-0000-000000000002') then raise exception 'Active reference removal failed'; end if;
+ select generation into new_generation from public.live_recents_preferences where owner_id=a;
+ if new_generation=old_generation
+ or (select count(*) from public.live_recents_removed where owner_id=a)<>256
+ or not exists(select 1 from public.live_recents_removed where owner_id=a and activity_id='50000000-0000-0000-0000-000000000002')
+ or public.live_recents_record(a,old_generation,'50000000-0000-0000-0000-000000000002','image','ready',2,now(),now(),true)
+ or (select count(*) from public.live_recents_references where owner_id<>a)<>1
+ then raise exception 'Fence compaction, generation or account isolation failed'; end if;
+ perform public.live_recents_set_consent(true,true);
+ if exists(select 1 from public.live_recents_removed where owner_id=a)
+ then raise exception 'Clear did not purge replay fences'; end if;
 end$$;
 -- Even a legacy preference cannot let a guest receive durable producer events.
 insert into public.live_recents_preferences(owner_id,enabled) values ('00000000-0000-0000-0000-000000000003',true);

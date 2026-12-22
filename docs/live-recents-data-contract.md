@@ -87,3 +87,20 @@ producer/resolver/UI remain open.
 
 ### Guest isolation (review only)
 Supabase anonymous sign-ins use the authenticated role and may have a real auth UID. The projection now denies anonymous JWTs in read policies and consent/pin RPCs, and checks the authoritative auth.users.is_anonymous flag for consent, pin and trusted producer writes. This is an explicit no-guest persistence policy, not a separate guest history store. The disposable fixture adds synthetic anonymous JWT/account coverage; real Supabase HTTP/RLS and guest-to-permanent account transition tests are still required. Existing valid nonanonymous owners retain their consent and history. No production activation is included.
+
+### Individual removal and bounded replay protection (schema review)
+The owner-only `live_recents_remove(id)` routine removes only the selected
+activity reference (including a pinned or active reference), never its post,
+file or generation job. The same owner lock guards producer writes, pinning,
+removal and consent. Internal opaque replay fences reject later meaningful or
+quiet events for removed IDs. No direct table access is granted to clients or
+service producers; RLS is enabled. Clear and consent revocation purge fences
+and rotate the generation. A per-owner 512-fence bound compacts to the newest
+256 only after rotating the generation, which invalidates delayed events
+from the discarded generation. The trusted producer MUST preserve the
+original event generation on retry, not capture a new one for an old job;
+this trade-off may reject old in-flight events for other activities after
+compaction. This is not a production migration or mounted feature. The
+scratch PostgreSQL fixture checks cross-owner/anonymous denial, single-item
+removal, active/pinned reference removal, both kinds of replay, bounded
+compaction, clear and privilege isolation. Exact new-head CI must pass.
