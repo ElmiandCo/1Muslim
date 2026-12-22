@@ -3,11 +3,11 @@ set -euo pipefail
 # This script requires the disposable local service after quran-journeys.test.sql.
 db=(psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 5432 -U postgres -d journey_contract -Atq)
 identity="set role authenticated; select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',false);"
-old=$("${db[@]}" -c "$identity select public.quran_journey_enroll_v1()->'current'->>'id';" | tail -1)
+old=$("${db[@]}" -c "$identity select public.quran_journey_enroll_v1(auth.uid())->'current'->>'id';" | tail -1)
 [[ "$old" =~ ^[0-9a-f-]{36}$ ]]
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
-try_restart(){ "${db[@]}" -c "$identity select public.quran_journey_restart_v1('$old','$1');" >"$dir/$1.out" 2>"$dir/$1.err"; }
+try_restart(){ "${db[@]}" -c "$identity select public.quran_journey_restart_v1(auth.uid(),'$old','$1');" >"$dir/$1.out" 2>"$dir/$1.err"; }
 set +e
 try_restart 'dddddddd-dddd-4ddd-8ddd-dddddddddddd' & a=$!
 try_restart 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee' & b=$!

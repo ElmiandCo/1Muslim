@@ -4,7 +4,7 @@ on:
     paths:
       - 'supabase/schema-review/quran-journeys*'
       - 'app/lib/quran-journey-*'
-      - 'scripts/quran-journey-comparison.test.mjs'
+      - 'scripts/quran-journey-*.test.mjs'
       - '.github/workflows/quran-journey-contracts.yml'
   workflow_dispatch:
 permissions:
@@ -38,4 +38,4 @@ jobs:
           PGPASSWORD: local-contract-only
         run: bash supabase/schema-review/quran-journeys.concurrent.sh
       - name: Test elapsed-day analytics
-        run: node --test scripts/quran-journey-comparison.test.mjs
+        run: node --test scripts/quran-journey-comparison.test.mjs scripts/quran-journey-queue.test.mjs

@@ -36,16 +36,21 @@ async function stateCall(db:SupabaseClient,fn:"quran_journey_state_v1"|"quran_jo
 // Read-only state: callers must not enroll automatically until the reviewed
 // feature rollout has migrated every legacy writer and account-scoped queue.
 export const getQuranJourneyState=(db:SupabaseClient,expectedOwner?:string)=>stateCall(db,"quran_journey_state_v1",{},expectedOwner);
-export const enrollQuranJourney=(db:SupabaseClient,expectedOwner:string)=>stateCall(db,"quran_journey_enroll_v1",{},expectedOwner);
+export const enrollQuranJourney=(db:SupabaseClient,expectedOwner:string)=>stateCall(db,"quran_journey_enroll_v1",{p_owner:expectedOwner},expectedOwner);
 export async function restartQuranJourney(db:SupabaseClient,expectedOwner:string,expectedJourney:string,requestId:string){
  if(!isUuid(expectedJourney)||!isUuid(requestId)||expectedJourney===requestId)throw Error("Invalid restart request.");
  // Persist requestId with the original expectedJourney until acknowledgment.
- return stateCall(db,"quran_journey_restart_v1",{p_expected:expectedJourney,p_request:requestId},expectedOwner);
+ await owner(db,expectedOwner);
+ const {data,error}=await db.rpc("quran_journey_restart_v1",{p_owner:expectedOwner,p_expected:expectedJourney,p_request:requestId});
+ if(error)throw Error(error.message);
+ await owner(db,expectedOwner);
+ if(!data||data.request_id!==requestId)throw Error("Restart acknowledgment unavailable.");
+ return {...parseState(data),request_id:requestId,replayed:data.replayed===true};
 }
 export async function recordQuranJourneyPacket(db:SupabaseClient,packet:QuranJourneyPacket){
  if(!isUuid(packet.journeyId)||!timestamp(packet.capturedAt)||!Array.isArray(packet.verses)||!packet.verses.length||packet.verses.length>200||packet.verses.some(k=>typeof k!=="string"||!/^\d{1,3}:\d{1,3}$/.test(k)))throw Error("Invalid reading event.");
  await owner(db,packet.ownerId);
- const {data,error}=await db.rpc("quran_journey_record_v1",{p_journey:packet.journeyId,p_captured_at:packet.capturedAt,p_verses:packet.verses});
+ const {data,error}=await db.rpc("quran_journey_record_v1",{p_owner:packet.ownerId,p_journey:packet.journeyId,p_captured_at:packet.capturedAt,p_verses:packet.verses});
  if(error)throw Error(error.message);
  await owner(db,packet.ownerId);
  if(!data||data.accepted!==true||data.journey_id!==packet.journeyId)throw Error("Reading acknowledgment unavailable.");

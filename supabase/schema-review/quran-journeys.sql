@@ -108,11 +108,12 @@ end $$;
 -- First enrollment retains every legacy row in the first run (including
 -- malformed historical verse keys only if structurally valid; valid data
 -- is copied exactly; invalid structural records fail closed rather than lost).
-create function quran_journey_private.enroll() returns jsonb
+create function quran_journey_private.enroll(p_owner uuid) returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare owner_id uuid; active_id uuid; first_at timestamptz; first_on date; stamp timestamptz;
 begin
  owner_id:=quran_journey_private.lock_owner();
+ if p_owner is distinct from owner_id then raise exception 'quran_journey_owner_changed' using errcode='28000'; end if;
  select j.id into active_id from public.quran_reading_journeys j where j.user_id=owner_id and j.ended_at is null;
  if active_id is not null then return public.quran_journey_state_v1(); end if;
  if exists(select 1 from public.quran_reading_journeys j where j.user_id=owner_id) then
@@ -131,11 +132,12 @@ end $$;
 
 -- A request UUID is the new run ID. A retry is idempotent even after a later
 -- restart; it returns the actual current state, never rewinds the active run.
-create function quran_journey_private.restart(p_expected uuid,p_request uuid) returns jsonb
+create function quran_journey_private.restart(p_owner uuid,p_expected uuid,p_request uuid) returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare owner_id uuid; active public.quran_reading_journeys%rowtype; replay public.quran_reading_journeys%rowtype; stamp timestamptz;
 begin
  owner_id:=quran_journey_private.lock_owner();
+ if p_owner is distinct from owner_id then raise exception 'quran_journey_owner_changed' using errcode='28000'; end if;
  if p_expected is null or p_request is null or p_expected=p_request then raise exception 'invalid_restart_request' using errcode='22023'; end if;
  select * into replay from public.quran_reading_journeys j where j.user_id=owner_id and j.id=p_request;
  if found then
@@ -154,11 +156,12 @@ end $$;
 -- Explicit journey ID + original timestamp from the reader queue. Late
 -- packets belonging to an ended journey are accepted only within its original
 -- time interval. Never relabel an old packet with the new active ID.
-create function quran_journey_private.record(p_journey uuid,p_captured_at timestamptz,p_verses text[]) returns jsonb
+create function quran_journey_private.record(p_owner uuid,p_journey uuid,p_captured_at timestamptz,p_verses text[]) returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare owner_id uuid; run public.quran_reading_journeys%rowtype; stamp timestamptz; logged_on date; inserted_count int;
 begin
  owner_id:=quran_journey_private.lock_owner();
+ if p_owner is distinct from owner_id then raise exception 'quran_journey_owner_changed' using errcode='28000'; end if;
  if p_journey is null or p_captured_at is null or not pg_catalog.isfinite(p_captured_at) or p_verses is null or cardinality(p_verses) not between 1 and 200
  or exists(select 1 from unnest(p_verses) k where k is null or not quran_journey_private.valid_verse(k)) then
   raise exception 'invalid_quran_event' using errcode='22023';
@@ -186,11 +189,12 @@ end $$;
 -- confirmation is required in UI; RPC independently checks phrase + expected
 -- active run. Keeps an empty active run so stale queued packets cannot
 -- repopulate erased history. No other profile/bookmark/badge records touched.
-create function quran_journey_private.erase_history(p_expected uuid,p_confirmation text) returns jsonb
+create function quran_journey_private.erase_history(p_owner uuid,p_expected uuid,p_confirmation text) returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare owner_id uuid; active_id uuid; stamp timestamptz;
 begin
  owner_id:=quran_journey_private.lock_owner();
+ if p_owner is distinct from owner_id then raise exception 'quran_journey_owner_changed' using errcode='28000'; end if;
  if p_expected is null or p_confirmation is distinct from 'DELETE MY QURAN HISTORY' then raise exception 'explicit_history_deletion_required' using errcode='22023'; end if;
  select id into active_id from public.quran_reading_journeys j where j.user_id=owner_id and j.ended_at is null;
  if active_id is distinct from p_expected then raise exception 'quran_journey_changed' using errcode='55000'; end if;
@@ -201,15 +205,22 @@ begin
  return public.quran_journey_state_v1();
 end $$;
 
+-- An expected-owner assertion protects queued mutations across session changes.
+create function quran_journey_private.assert_owner(p_owner uuid) returns void
+language plpgsql security invoker set search_path='' as $
+begin
+ if auth.uid() is null or p_owner is distinct from auth.uid() then raise exception 'quran_journey_owner_changed' using errcode='28000'; end if;
+end $;
+
 -- Exposed RPCs are invokers. Privileged internals live in a non-exposed
 -- schema, have a fixed empty search_path, and independently derive auth.uid().
-create function public.quran_journey_enroll_v1() returns jsonb language sql security invoker set search_path='' as $$ select quran_journey_private.enroll() $$;
-create function public.quran_journey_restart_v1(p_expected uuid,p_request uuid) returns jsonb language sql security invoker set search_path='' as $$ select quran_journey_private.restart(p_expected,p_request) $$;
-create function public.quran_journey_record_v1(p_journey uuid,p_captured_at timestamptz,p_verses text[]) returns jsonb language sql security invoker set search_path='' as $$ select quran_journey_private.record(p_journey,p_captured_at,p_verses) $$;
-create function public.quran_journey_erase_v1(p_expected uuid,p_confirmation text) returns jsonb language sql security invoker set search_path='' as $$ select quran_journey_private.erase_history(p_expected,p_confirmation) $$;
+create function public.quran_journey_enroll_v1(p_owner uuid) returns jsonb language plpgsql security invoker set search_path='' as $ begin perform quran_journey_private.assert_owner(p_owner); return quran_journey_private.enroll(p_owner); end $;
+create function public.quran_journey_restart_v1(p_owner uuid,p_expected uuid,p_request uuid) returns jsonb language plpgsql security invoker set search_path='' as $ begin perform quran_journey_private.assert_owner(p_owner); return quran_journey_private.restart(p_owner,p_expected,p_request); end $;
+create function public.quran_journey_record_v1(p_owner uuid,p_journey uuid,p_captured_at timestamptz,p_verses text[]) returns jsonb language plpgsql security invoker set search_path='' as $ begin perform quran_journey_private.assert_owner(p_owner); return quran_journey_private.record(p_owner,p_journey,p_captured_at,p_verses); end $;
+create function public.quran_journey_erase_v1(p_owner uuid,p_expected uuid,p_confirmation text) returns jsonb language plpgsql security invoker set search_path='' as $ begin perform quran_journey_private.assert_owner(p_owner); return quran_journey_private.erase_history(p_owner,p_expected,p_confirmation); end $;
 
 revoke all on all functions in schema quran_journey_private from public,anon,authenticated;
-grant execute on function quran_journey_private.enroll(),quran_journey_private.restart(uuid,uuid),quran_journey_private.record(uuid,timestamptz,text[]),quran_journey_private.erase_history(uuid,text) to authenticated;
-revoke all on function public.quran_journey_state_v1(),public.quran_journey_enroll_v1(),public.quran_journey_restart_v1(uuid,uuid),public.quran_journey_record_v1(uuid,timestamptz,text[]),public.quran_journey_erase_v1(uuid,text) from public,anon,authenticated;
-grant execute on function public.quran_journey_state_v1(),public.quran_journey_enroll_v1(),public.quran_journey_restart_v1(uuid,uuid),public.quran_journey_record_v1(uuid,timestamptz,text[]),public.quran_journey_erase_v1(uuid,text) to authenticated;
+grant execute on function quran_journey_private.assert_owner(uuid),quran_journey_private.enroll(uuid),quran_journey_private.restart(uuid,uuid,uuid),quran_journey_private.record(uuid,uuid,timestamptz,text[]),quran_journey_private.erase_history(uuid,uuid,text) to authenticated;
+revoke all on function public.quran_journey_state_v1(),public.quran_journey_enroll_v1(uuid),public.quran_journey_restart_v1(uuid,uuid,uuid),public.quran_journey_record_v1(uuid,uuid,timestamptz,text[]),public.quran_journey_erase_v1(uuid,uuid,text) from public,anon,authenticated;
+grant execute on function public.quran_journey_state_v1(),public.quran_journey_enroll_v1(uuid),public.quran_journey_restart_v1(uuid,uuid,uuid),public.quran_journey_record_v1(uuid,uuid,timestamptz,text[]),public.quran_journey_erase_v1(uuid,uuid,text) to authenticated;
 commit;
