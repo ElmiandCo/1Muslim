@@ -28,6 +28,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
  const [transcript,setTranscript]=useState("");
  const [typedDeclaration,setTypedDeclaration]=useState("");
  const [retryMic,setRetryMic]=useState(false);
+ const [authBlocked,setAuthBlocked]=useState(false);
  const privacyNoteId=useId();
  const [muted,setMuted]=useState(false);
  const mutedRef=useRef(false);
@@ -44,6 +45,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
  const timer=useRef<ReturnType<typeof setInterval>|null>(null);
  const reminders=useRef<Array<ReturnType<typeof setTimeout>>>([]);
  const saved=useRef(false),mounted=useRef(true),userId=useRef("");
+ const identityEpoch=useRef(0);
  const guidanceEpoch=useRef(0);
  const stopGuidance=useCallback(()=>{
   // Invalidate queued callbacks BEFORE cancel; a browser may deliver them late.
@@ -101,17 +103,21 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
   s.stream.getTracks().forEach(t=>t.stop());
  },[stopGuidance]);
  const finalize=useCallback(async(method:"speech-recognition-semantic-match"|"self-attested-checkbox",clip?:Blob)=>{
-  if(saved.current)return;saved.current=true;setState("saving");setMessage("Saving your Shahada securely…");
+  const owner=userId.current,epoch=identityEpoch.current;
+  const current=()=>mounted.current&&Boolean(owner)&&userId.current===owner&&identityEpoch.current===epoch;
+  if(saved.current||!current())return;saved.current=true;setState("saving");setMessage("Saving your Shahada securely…");
   const db=createClient();
   try{
    const {data:{user},error:userError}=await db.auth.getUser();
-   if(userError||!user||user.id!==userId.current)throw Error("Your session needs to be refreshed. Sign in and try again.");
+   if(!current())return;
+   if(userError||!user||user.id!==owner)throw Error("Your session needs to be refreshed. Sign in and try again.");
    let path:string|null=null;
    if(method==="speech-recognition-semantic-match"){
     if(!clip?.size)throw Error("We couldn't capture your audio. Please try again.");
     const ext=clip.type.includes("mp4")?"m4a":clip.type.includes("wav")?"wav":"webm";
     path=user.id+"/shahada-"+Date.now()+"."+ext;
     const {error}=await db.storage.from("shahada-safe-vault").upload(path,clip,{upsert:false,contentType:clip.type||"audio/webm"});
+    if(!current())return;
     if(error)throw Error("Recording couldn't be securely saved. Please try again.");
    }
    const record:Record<string,string|null>={
@@ -119,48 +125,66 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
     shahada_language:language
    };
    if(path){record.shahada_audio_path=path;record.shahada_audio_recorded_at=new Date().toISOString()}
-   const {error:updateError}=await db.from("profiles").update(record).eq("id",user.id);
+   if(!current())return;
+   const {error:updateError}=await db.from("profiles").update(record).eq("id",owner);
+   if(!current())return;
    if(updateError){
     if(path)await db.storage.from("shahada-safe-vault").remove([path]);
     throw Error("Couldn't complete your verification. Please try again.");
    }
    // Never strand a verified member on an unrelated badge-service failure.
    try{await db.rpc("award_profile_badge",{p_badge_key:"shahadah",p_badge_name:"Shahada Verified",p_description:"Completed Shahada verification during onboarding."})}catch{}
-   if(!mounted.current)return;
+   if(!current())return;
    setState("complete");setMessage("Shahada step saved");
    try{sessionStorage.setItem("1muslim:shahada-welcome","yes")}catch{}
    window.dispatchEvent(new Event("1muslim:profile-saved"));
-   window.setTimeout(()=>{
-    if(!mounted.current)return;
+   reminders.current.push(setTimeout(()=>{
+    if(!current())return;
     if(onComplete){onComplete();return}
     let next=returnTo;
     try{next=sessionStorage.getItem("1muslim:auth-return")||returnTo;sessionStorage.removeItem("1muslim:auth-return")}catch{}
     router.replace(safeDestination(next));
-   },600);
+   },600));
   }catch(e){
-   if(!mounted.current)return;
+   if(!current())return;
    saved.current=false;setMessage(e instanceof Error?e.message:"Couldn't save your Shahada. Please retry.");
    setState("unavailable");
   }
  },[language,onComplete,returnTo,router]);
  const finalizeRef=useRef(finalize);finalizeRef.current=finalize;
  useEffect(()=>{
-  mounted.current=true;let activeComponent=true;
+  mounted.current=true;userId.current="";setAuthBlocked(false);const epoch=++identityEpoch.current;let activeComponent=true;
+  let observedOwner:string|null|undefined;
+  const current=()=>activeComponent&&identityEpoch.current===epoch;
+  const blockAccount=()=>{
+   if(!current())return;
+   identityEpoch.current++;userId.current="";stop(false);saved.current=false;
+   setAuthBlocked(true);setTranscript("");setTypedDeclaration("");setHelpQuestion("");setHelpAnswer("");setManual(false);setTerms(false);setHeardError(false);setRetryMic(false);
+   setState("unavailable");setMessage("Your account session changed. Reopen Shahada after signing in to continue.");
+  };
+  const db=createClient();
+  // Session events only invalidate capture; identity still requires verified getUser.
+  const {data:{subscription}}=db.auth.onAuthStateChange((event,session)=>{
+   if(!current())return;
+   const next=session?.user?.id??null;
+   if(event==="SIGNED_OUT"||(userId.current&&next!==userId.current)||(observedOwner!==undefined&&next!==observedOwner)){blockAccount();return}
+   observedOwner=next;
+  });
   (async()=>{
-   const db=createClient();const {data:{user}}=await db.auth.getUser();
-   if(!activeComponent)return;
-   if(!user){setState("unavailable");setMessage("Please sign in before Shahada verification.");return}
+   const {data:{user},error}=await db.auth.getUser();
+   if(!current())return;
+   if(error||!user||(observedOwner!==undefined&&observedOwner!==user.id)){blockAccount();return}
    userId.current=user.id;
    const {data:profile}=await db.from("profiles").select("shahada_verified_at").eq("id",user.id).maybeSingle();
-   if(!activeComponent)return;
+   if(!current())return;
    if(profile?.shahada_verified_at){setState("complete");setMessage("You're already verified.");
-    window.setTimeout(()=>{if(!mounted.current)return;if(onComplete)onComplete();else router.replace(safeDestination(returnTo))},420);
+    reminders.current.push(setTimeout(()=>{if(!current()||!mounted.current)return;if(onComplete)onComplete();else router.replace(safeDestination(returnTo))},420));
     return;
    }
    setState("ready");
    // A fresh user gesture is required before opening the microphone.
    setMessage("Tap Start recording when you're ready.");
-  })().catch(()=>{if(activeComponent){setState("unavailable");setMessage("We couldn't prepare HudHud. Please refresh or retry.")}});
+  })().catch(()=>{if(current())blockAccount()});
   const visibility=()=>{
    if(!document.hidden)return;
    // Help/sample speech must also stop on background, even without a mic.
@@ -170,7 +194,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
   };
   document.addEventListener("visibilitychange",visibility);
   return()=>{
-   activeComponent=false;mounted.current=false;
+   activeComponent=false;mounted.current=false;identityEpoch.current++;userId.current="";subscription.unsubscribe();
    document.removeEventListener("visibilitychange",visibility);
    stop(false);resetTimers();
   };
@@ -323,7 +347,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
   stop(false);stopGuidance();void finalizeRef.current("self-attested-checkbox");
  };
  const exit=()=>{
-  stop(false);stopGuidance();setTranscript("");setTypedDeclaration("");
+  identityEpoch.current++;userId.current="";stop(false);stopGuidance();setTranscript("");setTypedDeclaration("");
   if(onExit){onExit();return}
   let next=returnTo;
   try{next=sessionStorage.getItem("1muslim:auth-return")||returnTo}catch{}
@@ -333,6 +357,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
   {!embedded&&<header className="hudV2Brand"><button type="button" onClick={exit} aria-label="Back to 1Muslim Search Home">1Muslim<span>.live</span></button></header>}
   <div className="hudV2ShahadaBody">
    <h1>Shahada</h1>
+   {authBlocked?<p role="alert">{message}</p>:<>
    {state==="help"?<div className="hudV2Help">
      <p>The Shahada is the declaration of belief in Allah and His Messenger. You can speak it in Arabic or English, or personally affirm it here if recording isn't possible.</p>
      <small className="hudV2PrivacyNote">Your browser may use its speech-recognition service to process voice. A recognized recording is stored only in our private Shahada vault. You can instead use the declaration below without recording.</small>
@@ -390,6 +415,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
      <button type="button" aria-pressed={language==="ar"} onClick={()=>{stop(false);stopGuidance();setLanguage("ar");setState("ready");setMessage("");setTranscript("");setTypedDeclaration("");setManual(false);setTerms(false)}}>العربية</button>
      <button type="button" aria-pressed={language==="en"} onClick={()=>{stop(false);stopGuidance();setLanguage("en");setState("ready");setMessage("");setTranscript("");setTypedDeclaration("");setManual(false);setTerms(false)}}>English</button>
     </div>}
+   </>}
   </div>
   {embedded&&<button type="button" className="hudV2ShahadaExit" onClick={exit} aria-label="Close Shahada">✕</button>}
  </section>;

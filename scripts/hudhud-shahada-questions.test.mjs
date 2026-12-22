@@ -164,3 +164,8 @@ test("actual mounted stage restarts safely, uses private live words and offers t
  assert.match(guide,/Your actual words will appear here as you speak/);
  assert.match(guide,/data-confirmed=\{confirmed/);
 });
+
+test("Shahada account changes invalidate pending capture, private text and late completion",()=>{
+ const source=readFileSync(new URL("../app/components/HudHudShahadaV2.tsx",import.meta.url),"utf8");
+ for(const marker of ["db.auth.onAuthStateChange((event,session)=>","event===\"SIGNED_OUT\"||(userId.current&&next!==userId.current)","identityEpoch.current++;userId.current=\"\";stop(false)","setAuthBlocked(true);setTranscript(\"\");setTypedDeclaration(\"\");setHelpQuestion(\"\");setHelpAnswer(\"\")","if(!current())return;\n   if(userError||!user||user.id!==owner)","update(record).eq(\"id\",owner);\n   if(!current())return;","reminders.current.push(setTimeout(()=>{","subscription.unsubscribe()","authBlocked?<p role=\"alert\">{message}"])assert.ok(source.includes(marker),marker);
+});

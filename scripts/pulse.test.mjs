@@ -48,3 +48,105 @@ test("PuLsE controls use decorative SVG paths, never emoji or Unicode icon glyph
  assert.match(icon,/<svg[^>]*viewBox="0 0 24 24"[^>]*stroke="currentColor"[^>]*aria-hidden="true"[^>]*focusable="false"/);
  assert.match(css,/\.arrow,\.allTopics \.arrow\{[^}]*background:none/);
 });
+
+
+test("Home PuLsE topics reuse artwork and deep-link to real filtered feeds above Explore",()=>{
+ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const home=read("app/search/HomePulseTopics.tsx"),rail=read("app/search/SearchFeatureRails.tsx"),view=read("app/pulse/PulseExperience.tsx");
+ assert.match(home,/PULSE_TOPICS.map/);assert.match(home,/<PulseTopicArtwork topic=\{id\}/);assert.ok(home.includes('/pulse?topic=all'));assert.ok(home.includes('/pulse?topic="+id'));
+ assert.ok(rail.indexOf("<HomePulseTopics/>")<rail.indexOf('id="dsExploreFeatureTitle"'));
+ assert.ok(view.includes('validPulseTopic(topicParam)?topicParam:""'));assert.ok(view.includes('selectedTopic||topicParam==="all"'));assert.ok(view.includes('if(topic)p.set("topic",topic)'));
+});
+test("Publishing includes an un-discarded AI preview in the same durable upload path as manual media",()=>{
+ const view=readFileSync(new URL("../app/pulse/PulseExperience.tsx",import.meta.url),"utf8");
+ assert.ok(view.includes("const attachment=generated?await generatedImageFile(generated):file"));
+ assert.ok(view.includes('.upload(path,attachment,{contentType:attachment.type,upsert:false})'));
+ assert.ok(view.indexOf("const attachment=generated?")<view.indexOf('fetch("/api/community-posts",{method:"POST"'));
+ assert.ok(view.includes('if(upload.error)throw Error("Image upload failed. Your draft is safe.")'));
+ assert.ok(view.includes('setFile(f);setGenerated(null);setGeneratedFile(false)'));
+});
+
+import {homePulseDiscovery} from "../app/lib/pulse.ts";
+test("Home Pulse trending ranks real recent views and does not invent trends",()=>{
+ const now=Date.parse("2026-12-19T12:00:00Z");
+ const row=(id,days,views)=>({id,created_at:new Date(now-days*86400000).toISOString(),view_count:views});
+ const result=homePulseDiscovery([row("old",8,10000),row("fresh",0,10),row("older",3,20),row("unknown",0,null),row("zero",0,0),row("future",-1,1000)],now);
+ assert.equal(result.kind,"trending");assert.deepEqual(result.posts.map(p=>p.id),["fresh","older"]);
+ const fallback=homePulseDiscovery([row("old",8,100),row("unknown",1,null),row("zero",0,0)],now);
+ assert.equal(fallback.kind,"recent");assert.deepEqual(fallback.posts.map(p=>p.id),["zero","unknown","old"]);
+ assert.deepEqual(homePulseDiscovery([],now).posts,[]);
+ assert.equal(homePulseDiscovery(Array.from({length:12},(_,i)=>row(String(i),0,i+1)),now).posts.length,6);
+});
+test("Home trending uses existing permission-scoped Pulse feed and links to the actual post",()=>{
+ const home=readFileSync(new URL("../app/search/HomePulseTopics.tsx",import.meta.url),"utf8");
+ assert.ok(home.includes("/api/community-posts?pulse=1&post_type=pulse&limit=24"));
+ assert.ok(home.includes('href={"/pulse?post="+encodeURIComponent(post.id)}'));
+ assert.ok(home.includes('discovery.kind==="trending"?"Trending on PuLsE":"Recent on PuLsE"'));
+ assert.ok(home.indexOf("<HomePulseTrending/>")>home.indexOf("</nav>"));
+});
+
+import {pulsePublicImage} from "../app/lib/pulse.ts";
+test("Profile Pulse uses actual HTTPS image attachments, including images following video; rejects unsafe URLs",()=>{
+ const image="https://example.com/storage/v1/object/public/community-media/a.png";
+ assert.equal(pulsePublicImage({media_url:image,media_type:"image/png"}),image);
+ assert.equal(pulsePublicImage({media_url:"https://example.com/movie.mp4",media_type:"video/mp4",media_items:[null,{url:image,type:"image/webp"}]}),image);
+ assert.equal(pulsePublicImage({media_url:"javascript:alert(1)",media_type:"image/png"}),null);
+ assert.equal(pulsePublicImage({media_url:"https://user:pass@example.com/a.png",media_type:"image/png"}),null);
+ assert.equal(pulsePublicImage({media_url:"http://example.com/a.png",media_type:"image/png"}),null);
+ assert.equal(pulsePublicImage({}),null);
+});
+test("Marked Home profile PuLsE section retains auth and navigation, uses actual covers and honest trending fallback",()=>{
+ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const view=read("app/search/HudHudProfileDiscovery.tsx"),css=read("app/search/ProfilePulseDiscovery.module.css");
+ assert.ok(view.includes('data-discovery="pulse"'));
+ assert.ok(view.includes("<PulseBrand/>"));
+ assert.ok(view.includes('href={"/pulse?topic="+id}'));
+ assert.ok(view.includes('href={"/pulse?post="+encodeURIComponent(post.id)}'));
+ assert.ok(view.includes('href="/pulse?compose=1"'));
+ assert.ok(view.includes('image:pulsePublicImage(row)'));
+ assert.ok(view.includes('<PulseTopicArtwork topic={post.topic}/>'));
+ assert.ok(view.includes('trend.kind==="trending"?"Trending posts":"Recent posts"'));
+ assert.ok(view.includes('row.author_id===owner'));
+ assert.ok(view.includes('user?.id!==memberId'));
+ assert.ok(view.includes('controller.abort();subscription.unsubscribe()'));
+ assert.ok(css.includes('.panel .creatorCopy>strong')&&css.includes('color:#fff!important'));
+ assert.ok(css.includes('data-lead=true')&&css.includes('prefers-reduced-motion:reduce')&&css.includes('forced-colors:active'));
+});
+
+import {homePulseCategoryId,PULSE_TOPICS as CANONICAL_HOME_TOPICS} from "../app/lib/pulse.ts";
+test("Canonical Home topics: 22 unique IDs, equivalent labels, no raw search terms",()=>{
+ const ids=["all",...CANONICAL_HOME_TOPICS.map(t=>t[1])];assert.equal(ids.length,22);assert.equal(new Set(ids).size,22);
+ for(const [label,id] of CANONICAL_HOME_TOPICS){assert.equal(homePulseCategoryId(label),id);assert.equal(homePulseCategoryId(id),id)}
+ assert.equal(homePulseCategoryId("  Quran "), "quran");assert.equal(homePulseCategoryId("Qur'an"),"quran");assert.equal(homePulseCategoryId("ALL"),"all");assert.equal(homePulseCategoryId("my private Quran notes"),null);assert.equal(homePulseCategoryId("red chilies"),null);
+});
+test("Shared Home Topics exports no nested rail and all surfaces reuse one original 1PuLsE waveform",()=>{
+ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const home=read("app/search/HomePulseTopics.tsx"),profile=read("app/search/HudHudProfileDiscovery.tsx"),experience=read("app/pulse/PulseExperience.tsx"),brand=read("app/pulse/PulseBrand.tsx");
+ const cards=home.slice(home.indexOf("export function HomePulseTopicCards"),home.indexOf("export function HomePulseBrandLink"));
+ assert.ok(cards.includes("PULSE_TOPICS.map"));assert.ok(cards.includes('data-pulse-topic="all"'));assert.doesNotMatch(cards,/<nav|fetch\(|<h2/);
+ assert.ok(home.includes("export function HomePulseTrending"));assert.ok(home.includes("pulsePublicImage(post)"));
+ const mark="M4 18h7l4-9 6 18 4-9h7";assert.ok(brand.includes(mark));assert.ok(brand.includes('aria-label="1PuLsE"'));
+ for(const source of [home,profile,experience]){assert.ok(source.includes("<PulseBrand"));assert.ok(!source.includes(mark))}
+});
+
+test("Approved 1PuLsE waveform has an automatic app-theme night palette with accessible contrast",()=>{
+ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const css=read("app/pulse/PulseBrand.module.css"),brand=read("app/pulse/PulseBrand.tsx");
+ assert.ok(css.includes(":global(.smhNight) .brand"));
+ assert.ok(css.includes(':global([data-night="true"]) .brand'));
+ assert.ok(css.includes(':global([data-night="false"]) .brand'));
+ assert.ok(css.includes("#4c359f,#7557d2 54%,#267d77"));
+ assert.ok(css.includes("#493099,#6146b4 54%,#126660"));
+ assert.ok(css.includes("--pulse-brand-accent:#cbb8ff"));
+ assert.ok(css.includes("--pulse-brand-dot:#e2c47b"));
+ assert.ok(css.includes("color:#f5f1ff!important"));
+ assert.ok(css.includes("prefers-reduced-motion")||!css.includes("animation:"));
+ assert.ok(css.includes("forced-colors:active"));
+ assert.ok(brand.includes("M4 18h7l4-9 6 18 4-9h7"));
+ for(const p of ["app/search/SearchMemberHome.tsx","app/search/SearchGuestLanding.tsx"])assert.ok(read(p).includes("smhNight"));
+ for(const p of ["app/search/HudHudProfileSlide.tsx","app/pulse/PulseExperience.tsx"])assert.ok(read(p).includes('data-night={night?"true":"false"}'));
+ const luminance=hex=>{const c=hex.match(/[0-9a-f]{2}/gi).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2]};
+ const ratio=(a,b)=>{const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+ for(const bg of ["#0b111b","#151928","#141419"])for(const ink of ["#f5f1ff","#cbb8ff","#e2c47b"])assert.ok(ratio(ink,bg)>=4.5);
+ for(const stop of ["#493099","#6146b4","#126660"])assert.ok(ratio("#ffffff",stop)>=4.5);
+});
