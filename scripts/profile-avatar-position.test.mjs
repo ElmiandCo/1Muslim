@@ -29,6 +29,11 @@ test("signed-in Home avatar uses a fixed square border box and a full-bleed cent
  assert.ok(css.includes("--smh-avatar-size:38px"));
 });
 
+import {memberSince,memberDirectoryHref,validMemberId,ownMembershipLabels} from "../app/lib/member-profile-view.ts";
+test("member relationship links use fixed destinations and UUIDs",()=>{const member="12345678-1234-1234-1234-123456789abc",subject="12345678-1234-1234-1234-123456789def";assert.equal(validMemberId(member),true);assert.equal(memberDirectoryHref("following",subject,member),"/profile?section=muslimeen&filter=following&subject="+subject+"&member="+member);assert.equal(memberDirectoryHref("all","https://evil.test","//evil.test"),"/profile?section=muslimeen")});
+test("member tenure and verified owner membership use real data",()=>{assert.deepEqual(memberSince("2026-12-01T00:00:00Z",Date.parse("2026-12-22T00:00:00Z")),{date:"Dec 1, 2026",days:21});assert.equal(memberSince("invalid",0),null);assert.equal(ownMembershipLabels({plan:"pro"}),null);assert.equal(ownMembershipLabels({unlocked:true,securityAccess:true,plan:"pro"}).tier,"HudHud Pro")});
+test("cinematic visitors close to People and use subject-scoped relationships and existing DM blocking",()=>{const p=readFileSync(new URL("../app/profile/page.tsx",import.meta.url),"utf8"),o=readFileSync(new URL("../app/components/ProfileCinematicOverlay.tsx",import.meta.url),"utf8");assert.ok(p.includes("if(!isOwner)return cinematicView"));assert.ok(p.includes("onVisitorClose={closeMember}"));assert.ok(!p.includes("memberProfile?<ProfileOverview"));assert.ok(p.includes(".eq(sourceColumn,subjectId)"));assert.ok(o.includes("Membership status is private"));assert.ok(o.includes("user?.id!==profile.id"));assert.ok(o.includes("dm_can_contact"));assert.ok(o.includes('db.from("dm_blocks").insert({blocker_id:viewerId,blocked_id:memberId})'));assert.ok(o.includes("Public feed blocking is not yet available"))});
+
 test("Home Messenger keeps saved profile photos and accessible compact filters",()=>{
  const source=readFileSync(new URL("../app/components/HomeMessagesChooser.tsx",import.meta.url),"utf8");
  const css=readFileSync(new URL("../app/components/home-messenger.module.css",import.meta.url),"utf8");

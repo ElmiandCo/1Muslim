@@ -1,0 +1,63 @@
+name: Member blocking disposable PostgreSQL
+on:
+  pull_request:
+    branches: [main, release/v3.9]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'supabase/schema-review/member-platform-blocking.sql'
+      - 'scripts/member-platform-blocking-db.sql'
+      - 'scripts/member-platform-blocking-concurrency.sh'
+      - 'scripts/member-platform-blocking.test.mjs'
+      - '.github/workflows/member-platform-blocking.yml'
+      - 'app/components/ProfileCinematicOverlay.tsx'
+      - 'app/settings/MemberBlockedSettings.tsx'
+      - 'app/api/dm-calls/route.ts'
+      - 'app/api/dm-call-links/route.ts'
+      - 'app/api/member-regions/people/route.ts'
+      - 'app/api/ummah-world/presence/route.ts'
+      - 'app/api/discover/creators/route.ts'
+permissions:
+  contents: read
+jobs:
+  disposable-postgres:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: scratch-ci-only
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Source and integration contract
+        run: node --test scripts/member-platform-blocking.test.mjs
+      - name: Apply review SQL and verify reciprocal access in disposable PostgreSQL
+        env:
+          SCRATCH_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$SCRATCH_CONTAINER"
+          docker exec "$SCRATCH_CONTAINER" mkdir -p /tmp/member-safety/scripts /tmp/member-safety/supabase/schema-review
+          docker cp scripts/member-platform-blocking-db.sql "$SCRATCH_CONTAINER:/tmp/member-safety/scripts/"
+          docker cp supabase/schema-review/member-platform-blocking.sql "$SCRATCH_CONTAINER:/tmp/member-safety/supabase/schema-review/"
+          docker exec "$SCRATCH_CONTAINER" createdb -U postgres member_safety_test
+          docker exec "$SCRATCH_CONTAINER" psql -X -U postgres -v ON_ERROR_STOP=1 -d member_safety_test -f /tmp/member-safety/scripts/member-platform-blocking-db.sql
+      - name: Verify two concurrent PostgreSQL sessions in both commit orders
+        env:
+          SCRATCH_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker cp scripts/member-platform-blocking-concurrency.sh "$SCRATCH_CONTAINER:/tmp/member-safety/scripts/"
+          docker exec "$SCRATCH_CONTAINER" bash /tmp/member-safety/scripts/member-platform-blocking-concurrency.sh
