@@ -58,6 +58,8 @@ export default function PulseExperience({embedded=false,onClose}:{embedded?:bool
  const [interests,setInterests]=useState<string[]>([]),[following,setFollowing]=useState<string[]>([]),[saved,setSaved]=useState<string[]>([]);
  const [title,setTitle]=useState(""),[body,setBody]=useState(""),[file,setFile]=useState<File|null>(null),[preview,setPreview]=useState(""),[imagePrompt,setImagePrompt]=useState(""),[studioPrompt,setStudioPrompt]=useState(""),[generated,setGenerated]=useState<HudHudCreatedImage|null>(null),[generatedFile,setGeneratedFile]=useState(false);
  const [busy,setBusy]=useState(false),[assistBusy,setAssistBusy]=useState(false),[notice,setNotice]=useState(""),[assist,setAssist]=useState<{title:string;body:string;method:string}|null>(null),[incoming,setIncoming]=useState<Draft|null>(null),[publishedId,setPublishedId]=useState("");
+ const [editing,setEditing]=useState<{id:string;title:string;body:string}|null>(null),[editSaving,setEditSaving]=useState(false),[editError,setEditError]=useState("");
+ const editInFlight=useRef(false);
  const [hydrated,setHydrated]=useState(false);
  const prevScroll=useRef(0),loadedOffset=useRef(0),revision=useRef(0),queryVersion=useRef(0),posting=useRef(false),topicPending=useRef(new Set<string>()),touch=useRef<{x:number;y:number}|null>(null),mounted=useRef(true);
  const [db]=useState(()=>createClient());
@@ -144,6 +146,23 @@ export default function PulseExperience({embedded=false,onClose}:{embedded?:bool
    setAuthor("");setAuthorId("");setSubmitted("");setTopic("");setMode("latest");setView("feed");setNotice("Your PuLsE post is published.");window.scrollTo(0,0);
   }catch(e){setNotice(e instanceof Error?e.message:"Publishing failed. Your draft is safe.")}finally{posting.current=false;setBusy(false)}
  }
+ function startEditing(p:PulsePost){
+  if(!viewer||p.author_id!==viewer||p.post_type!=="pulse"||editing||editInFlight.current)return;
+  setEditError("");setEditing({id:p.id,title:p.pulse_title||pulseTitle(p.body),body:p.pulse_text??p.body});
+ }
+ async function saveEdit(e:FormEvent){
+  e.preventDefault();if(!editing||editInFlight.current)return;
+  const draft=editing,heading=draft.title.trim()||pulseTitle(draft.body),body=draft.body.trim();
+  if(!body||pulseBody(heading,body).length>2000){setEditError("Write a post of no more than 2,000 characters.");return}
+  editInFlight.current=true;setEditSaving(true);setEditError("");
+  try{
+   const response=await fetch("/api/community-posts",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:draft.id,pulse:{title:heading,body}})}),data=await response.json();
+   if(!response.ok||!data.post||data.post.id!==draft.id)throw Error(data.error||"Could not save changes.");
+   const updated=(p:PulsePost)=>p.id===draft.id?{...p,...data.post}:p;
+   setPosts(old=>old.map(updated));setSelected(old=>old?updated(old):old);setEditing(null);setNotice("Your PuLsE post was updated.");
+   window.dispatchEvent(new Event("1muslim:community-post-published"));
+  }catch(e){setEditError(e instanceof Error?e.message:"Could not save changes. Your edit is safe.")}finally{editInFlight.current=false;setEditSaving(false)}
+ }
  async function message(id:string,post?:string){try{const {data:{user}}=await db.auth.getUser();if(!user){router.push("/auth?next="+encodeURIComponent(post?"/pulse?post="+post:"/pulse"));return}if(user.id===id)return;const {data,error}=await db.rpc("dm_start_conversation",{other_user:id});if(error||!data)throw Error("Unable to open Messenger.");router.push("/messages?conversation="+encodeURIComponent(String(data)))}catch(e){setNotice(e instanceof Error?e.message:"Unable to open Messenger")}}
  function authorLink(p:PulsePost){return <Link className={styles.authorLink} href={pulseAuthorProfileHref(p.author_id)} aria-label={"View profile of "+(p.author_name||"Community member")}>{p.author_avatar_url?<img src={p.author_avatar_url} alt="" loading="lazy" onError={e=>{e.currentTarget.hidden=true}}/>:null}<span className={styles.authorInitial} aria-hidden="true">{p.author_name?.slice(0,1)||"M"}</span><strong>{p.author_name||"Community member"}</strong></Link>}
  function card(p:PulsePost,detail=false){
@@ -157,9 +176,19 @@ export default function PulseExperience({embedded=false,onClose}:{embedded?:bool
      <div className={styles.summaryMeta}><button type="button" className={styles.rowTopic} onClick={()=>openTopic(tags[0])}>{pretty(tags[0])}</button><time dateTime={p.created_at}>{dateLabel(p.created_at)}</time></div>
      {authorLink(p)}
      <PulseViewCounter postId={p.id} viewerId={viewer} initial={p.view_count}/>
+      {viewer===p.author_id&&p.post_type==="pulse"&&<button type="button" className={styles.editPost} disabled={!!editing||editSaving} onClick={()=>startEditing(p)}>Edit post</button>}
     </div>
    </div>
-   <div id={region} hidden={!expanded} className={styles.expandedContent}>
+   {editing?.id===p.id&&viewer===p.author_id&&<form className={styles.postEditForm} onSubmit={saveEdit}>
+     <h3>Edit your post</h3>
+     <label>Title<input value={editing.title} maxLength={84} disabled={editSaving} onChange={e=>setEditing(old=>old?{...old,title:e.target.value}:old)}/></label>
+     <label>Post<textarea value={editing.body} maxLength={1900} rows={4} disabled={editSaving} onChange={e=>setEditing(old=>old?{...old,body:e.target.value}:old)}/></label>
+     {image&&<div className={styles.editAttachment}><PulseThumbnail src={image} topic={tags[0]}/><small>Existing photo will be kept.</small></div>}
+     <p className={styles.compactNotice}>Your existing media and engagement stay on this post. Topics update when you save.</p>
+     {editError&&<p className={styles.notice} role="alert">{editError}</p>}
+     <div className={styles.pulseActionRow}><button className={styles.assist} type="button" disabled={editSaving} onClick={()=>{setEditing(null);setEditError("")}}>Cancel</button><button className={styles.publish} type="submit" disabled={editSaving||!editing.body.trim()||pulseBody(editing.title||pulseTitle(editing.body),editing.body).length>2000}>{editSaving?"Saving…":"Save changes"}</button></div>
+    </form>}
+    <div id={region} hidden={!expanded} className={styles.expandedContent}>
     {expanded&&<>
      {copy.body&&<p className={styles.fullText}>{copy.body}</p>}
      {p.media_type?.startsWith("video/")&&p.media_url&&<video src={p.media_url} controls playsInline preload="metadata"/>}
@@ -195,11 +224,11 @@ export default function PulseExperience({embedded=false,onClose}:{embedded?:bool
  <div className={styles.pulseActionRow}><PulseDictation disabled={busy||!!studioPrompt} onText={text=>{revision.current++;setAssist(null);setBody(old=>(old+(old?" ":"")+text).slice(0,1900))}}/><button type="button" disabled={assistBusy||busy||!body.trim()} className={styles.assist} onClick={()=>void polish()}><PulseIcon name="sparkles"/> {assistBusy?"HudHud is drafting…":"Help me write"}</button></div>
  <div className={styles.chips} aria-label="Suggested topics">{pulseTags(title+" "+body).map(t=><span key={t}>{pretty(t)}</span>)}</div>
  {assist&&<div className={styles.suggestion}><strong>{assist.method==="ai"?"HudHud suggestion":"Suggested title"}</strong><h3>{assist.title}</h3><p>{assist.body}</p><button type="button" onClick={()=>{setTitle(assist.title);setBody(assist.body);setAssist(null);revision.current++}}>Use suggestion</button><button type="button" onClick={()=>setAssist(null)}>Keep my draft</button></div>}
- {preview&&<section className={styles.livePreview} aria-label="Live post preview"><div className={styles.previewLabel}>Live preview <small>How your post will look when opened</small></div><PulseImageCard src={preview} title={title.trim()||pulseTitle(body)} body={body} topic={pulseTags(title+" "+body)[0]}/></section>}
- <label className={preview?styles.changePhoto:styles.attach} style={preview?undefined:{background:pulseGradient(pulseTags(title+" "+body)[0])}}>{preview?<span>Change photo</span>:<span><PulseIcon name="image"/> Add a photo <small>Optional · gradient if no photo</small></span>}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={busy} onChange={e=>chooseFile(e.target.files?.[0])}/></label>
- {file&&<><p className={styles.generatedTag}>{generatedFile?"HudHud-generated artwork":"Your uploaded image"}</p><button type="button" className={styles.assist} disabled={busy} onClick={()=>{setFile(null);setGenerated(null);setGeneratedFile(false)}}>Remove image</button></>}
- <label>Or create an image with HudHud<div className={styles.imagePrompt}><input value={imagePrompt} maxLength={300} placeholder="e.g. an elephant in a green landscape" onChange={e=>setImagePrompt(e.target.value)}/><button type="button" disabled={busy||imagePrompt.trim().length<8} onClick={()=>{setGenerated(null);setStudioPrompt(imagePrompt.trim())}}>Create</button></div></label>
- {generated&&<div className={styles.imagePreview}><div className={styles.previewLabel}>Generated image preview <small>Included when you publish unless discarded</small></div><PulseImageCard src={generated.src} title={title.trim()||pulseTitle(body)} body={body} topic={pulseTags(title+" "+body)[0]}/><button type="button" disabled={busy} onClick={()=>void acceptGenerated()}>Use this image</button><button type="button" disabled={busy} onClick={()=>setGenerated(null)}>Discard</button></div>}
+ {preview&&!generated&&<section className={styles.livePreview} aria-label="Live post preview"><div className={styles.previewLabel}>Attached image <small>Compact preview · original image is preserved</small></div><PulseImageCard src={preview} title={title.trim()||pulseTitle(body)} body={body} topic={pulseTags(title+" "+body)[0]}/></section>}
+ <label className={preview||generated?styles.changePhoto:styles.attach} style={preview||generated?undefined:{background:pulseGradient(pulseTags(title+" "+body)[0])}}>{preview||generated?<span>Replace photo</span>:<span><PulseIcon name="image"/> Add a photo <small>Optional · gradient if no photo</small></span>}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={busy} onChange={e=>chooseFile(e.target.files?.[0])}/></label>
+ {file&&!generated&&<><p className={styles.generatedTag}>{generatedFile?"HudHud-generated artwork":"Your uploaded image"}</p><button type="button" className={styles.assist} disabled={busy} onClick={()=>{setFile(null);setGenerated(null);setGeneratedFile(false)}}>Remove image</button></>}
+ <label>Or create an image with HudHud<div className={styles.imagePrompt}><input value={imagePrompt} maxLength={300} placeholder="e.g. an elephant in a green landscape" onChange={e=>setImagePrompt(e.target.value)}/><button type="button" disabled={busy||imagePrompt.trim().length<8} onClick={()=>{setStudioPrompt(imagePrompt.trim())}}>Create</button></div></label>
+ {generated&&<div className={styles.imagePreview}><div className={styles.previewLabel}>HudHud image attached <small>Included when you publish unless removed</small></div><PulseImageCard src={generated.src} title={title.trim()||pulseTitle(body)} body={body} topic={pulseTags(title+" "+body)[0]}/><button type="button" disabled={busy} onClick={()=>void acceptGenerated()}>Use this image</button><button type="button" disabled={busy} onClick={()=>{setGenerated(null);setFile(null);setGeneratedFile(false)}}>Remove image</button></div>}
  <p className={styles.compactNotice}>HudHud categorizes the post when you publish. Nothing is posted until you press Publish.</p>
  <button className={styles.publish} type="submit" disabled={busy||!!studioPrompt||!body.trim()||pulseBody(title||pulseTitle(body),body).length>2000}>{busy?"Publishing…":"Publish to PuLsE"} {!busy&&<PulseIcon name="arrow-up-right"/>}</button></form>
  {studioPrompt&&<HudHudImageStudio request={studioPrompt} onClose={()=>setStudioPrompt("")} onCreated={image=>setGenerated(image)}/>}
