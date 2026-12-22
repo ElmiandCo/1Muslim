@@ -1,0 +1,39 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {topicImpactFrame,TOPIC_FLIGHT_MS,TOPIC_REVEAL_MS,topicImpactSubjectKey} from "../app/lib/hudhud-topic-impact.ts";
+const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+test("real flight starts from actual position and lands once inside the presentation pane",()=>{
+ const a={x:22,y:40},b={x:460,y:230};
+ assert.deepEqual(topicImpactFrame(a,b,0),{...a,spin:0,scale:1,done:false});
+ const half=topicImpactFrame(a,b,540);assert.equal(half.done,false);assert.ok(half.x>a.x&&half.x<b.x);
+ const end=topicImpactFrame(a,b,TOPIC_FLIGHT_MS);
+ assert.ok(Math.abs(end.x-b.x)<.0001&&Math.abs(end.y-b.y)<.0001);
+ assert.equal(end.done,true);assert.ok(TOPIC_FLIGHT_MS+TOPIC_REVEAL_MS<2000);
+ assert.equal(topicImpactFrame(a,b,0,true).done,true);
+ assert.equal(topicImpactSubjectKey(" Basketball  "),"basketball");
+});
+test("decoded source must wait for the actual orb impact; user grabs defer rather than reveal",()=>{
+ const hero=read("app/search/HudHudTopicImpact.tsx"),flight=read("app/components/hudhud-flight-binding.ts"),css=read("app/search/hudhud-topic-impact.css"),home=read("app/search/SearchHudHudCardStack.tsx");
+ assert.match(hero,/await decodeHomePhoto\(node,current\.src\)/);
+ assert.match(hero,/requestHudHudTopicImpact\(host,id,point=>/);
+ assert.match(hero,/old\.phase==="flight"\?\{\.\.\.old,phase:"shown",point\}/);
+ assert.match(flight,/flight\.held\|\|pointer!==null\|\|flight\.coast>0/);
+ assert.match(flight,/topicImpacts\.get\(root\)===pendingTopic/);
+ assert.match(css,/visibility:hidden;opacity:0/);
+ assert.match(css,/clip-path:circle\(0 at var\(--hh-impact-x/);
+ assert.match(home,/topicHero\.active\?\(topicHero\.photo\?/);
+ assert.match(home,/actAllowed&&!topicHero\.active/);
+ assert.match(hero,/prefetchHudHudTopicPhotos\(subject,ctrl\.signal\)/);
+ assert.match(hero,/if\(current\)return/);
+});
+test("first production-only notice uses a global primary key and no personal data",()=>{
+ const route=read("app/api/hudhud/topic-impact-notice/route.ts"),migration=read("supabase/migrations/20261222032633_hudhud_launch_notice_claims.sql");
+ assert.match(route,/VERCEL_ENV!=="production"/);
+ assert.match(route,/req\.nextUrl\.hostname!=="1muslim\.live"/);
+ assert.match(route,/error\?\.code==="23505"/);
+ assert.match(migration,/release_key text primary key/);
+ assert.match(migration,/enable row level security/);
+ assert.match(migration,/revoke all on table .* from public, anon, authenticated, service_role/);
+ assert.doesNotMatch(migration,/user_id|email|transcript/);
+});
