@@ -31,7 +31,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
  const [seconds,setSeconds]=useState(60);
  const [manual,setManual]=useState(false);
  const [terms,setTerms]=useState(false);
- const [historyEnabled,setHistoryEnabled]=useState(true);
+ const [historyEnabled,setHistoryEnabled]=useState(false);
  const [heardError,setHeardError]=useState(false);
  const [speaking,setSpeaking]=useState(false);
  const session=useRef<{stream:MediaStream;recorder:MediaRecorder;recognition:WebRecognition|null;chunks:BlobPart[]}|null>(null);
