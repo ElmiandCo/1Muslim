@@ -29,17 +29,23 @@ export default function HomeSavedChats({ownerId}:{ownerId:string}){
   const client=createClient();
   const {data:{subscription}}=client.auth.onAuthStateChange((event,session)=>{
    if(disposed)return;
-   authorized=event!=="SIGNED_OUT"&&session?.user?.id===ownerId;
+   authorized=event!=="SIGNED_OUT"&&session?.user?.id===ownerId&&session.user.is_anonymous!==true;
    if(!authorized){clear("unavailable");return}
    refresh();
   });
   const visibility=()=>{if(document.visibilityState==="hidden")clear("loading");else refresh()};
+  // Clear private text before a browser stores this page in its back/forward cache.
+  const pagehide=()=>clear("loading");
+  window.addEventListener("pagehide",pagehide);
+  window.addEventListener("pageshow",refresh);
   window.addEventListener("focus",refresh);
   document.addEventListener("visibilitychange",visibility);
   return()=>{
    disposed=true;authorized=false;pending?.abort();pending=null;
    subscription.unsubscribe();
    window.removeEventListener("focus",refresh);
+   window.removeEventListener("pagehide",pagehide);
+   window.removeEventListener("pageshow",refresh);
    document.removeEventListener("visibilitychange",visibility);
   };
  },[ownerId]);

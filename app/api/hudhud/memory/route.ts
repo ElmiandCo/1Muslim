@@ -18,6 +18,7 @@ export async function GET(req:NextRequest){
   if(error||!user)return reply({signedIn:false,enabled:false,sessions:[]});
   const titlesOnly=req.nextUrl.searchParams.get("view")==="titles";
   // The expected identity is a comparison only; all data queries use verified server auth.
+  if(titlesOnly&&user.is_anonymous)return reply({signedIn:false,enabled:false,sessions:[]},403);
   if(titlesOnly&&req.headers.get("x-hudhud-owner")!==user.id)
    return reply({signedIn:false,enabled:false,sessions:[]},403);
   const {data:preference,error:prefError}=await db.from("hudhud_memory_preferences")
