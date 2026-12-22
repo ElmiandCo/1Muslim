@@ -851,15 +851,6 @@ export default function SearchHudHudCardStack({
  const [failedSources,setFailedSources]=useState<{turn:typeof line;session:string;urls:string[]}|null>(null);
  const failedUrls=failedSources?.turn===line&&failedSources?.session===readerSession?failedSources?.urls:undefined;
  const sourceImageEligible=useCallback((image:HudHudImage)=>{
-    return true;
- },[question,compound,africa,keywordCues,scenes,blockedByOwner]);
- const sourceImages=useMemo(()=>{
-  const seen=new Set<string>();
-  if(line?.homeVisual==="unavailable"||salahGuide||salahRequest||localIdentity)return [];
-  if(line?.homeVisual==="reference")return (line.images||[]).filter(photo=>
-   safeGalleryUrl(photo.imageUrl)&&safeGalleryUrl(photo.pageUrl)&&hudHudFamilyPhotoMetadataAllowed(photo)&&
-   !failedUrls?.includes(photo.imageUrl));
-  return requestedVerseKey||hudHudConversationNeedsNoWebPhotos(question)?[]:[...(line?.images||[]),...topicImages].filter(image=>{
    const src=safeGalleryUrl(image.imageUrl)||safeGalleryUrl(image.thumbnailUrl);
    const page=safeGalleryUrl(image.pageUrl);
    // A precise later beat may not occur in the first words of the full
@@ -869,12 +860,20 @@ export default function SearchHudHudCardStack({
     scenes.some(part=>hudHudPhotoIsRelevant(image.title,question,part.narration));
    if(blockedByOwner?.includes(image.imageUrl)||blockedByOwner?.includes(image.thumbnailUrl||""))return false;
    if(!src||!page||!topicalTitle(image.title,question)||hudHudHeelEvidence(image.title,question)===false||historicalImageEvidence(image.title,question)===false||!hudHudFamilyPhotoMetadataAllowed(image)||!hudHudPhotoIsSuitableDisplayFormat(image,question)||
-    seen.has(src)||!image.title?.trim()||!relevant)return false;
+    !image.title?.trim()||!relevant)return false;
+   return true;
+ },[question,compound,africa,keywordCues,scenes,blockedByOwner]);
+ const sourceImages=useMemo(()=>{
+  const seen=new Set<string>();
+  if(line?.homeVisual==="unavailable"||salahGuide||salahRequest||localIdentity)return [];
+  if(line?.homeVisual==="reference")return (line.images||[]).filter(photo=>
+   safeGalleryUrl(photo.imageUrl)&&safeGalleryUrl(photo.pageUrl)&&hudHudFamilyPhotoMetadataAllowed(photo)&&
+   !failedUrls?.includes(photo.imageUrl));
+  return requestedVerseKey||hudHudConversationNeedsNoWebPhotos(question)?[]:[...(line?.images||[]),...topicImages].filter(image=>{
+   const src=safeGalleryUrl(image.imageUrl)||safeGalleryUrl(image.thumbnailUrl);
+   if(!src||seen.has(src)||!sourceImageEligible(image))return false;
    seen.add(src);return true;
-  }).flatMa    const src=safeGalleryUrl(image.imageUrl)||safeGalleryUrl(image.thumbnailUrl);
-    if(!src||seen.has(src)||!sourceImageEligible(image))return false;
-    seen.add(src);return true;
-   }).flatMap(image=>{
+  }).flatMap(image=>{
    if(!failedUrls?.includes(image.imageUrl))return [image];
    const alt=safeGalleryUrl(image.thumbnailUrl);
    return alt&&!failedUrls.includes(alt)?[{...image,imageUrl:alt}]:[];

@@ -254,3 +254,31 @@ test("authoritative pre-filtered Home metadata rejects old lookup and retained a
  assert.match(home,/authoritativeRejectedUrls:authoritativeTopicRejections/);
  assert.match(hero,/rememberTopicPhotoRejections\(previous,photos,photoSrc,p=>suitable\(p,subject\),authoritativeRejectedUrls\)/);
 });
+
+test("shared actual Home eligibility callback keeps existing safety gates before duplicate filtering",()=>{
+ const home=read("app/search/SearchHudHudCardStack.tsx");
+ const body=home.match(/const sourceImageEligible=useCallback\(\(image:HudHudImage\)=>\{([\s\S]*?)\n\s*\},\[/)?.[1];
+ assert.ok(body&&body.includes("hudHudFamilyPhotoMetadataAllowed(image)"));
+ const a={imageUrl:"https://fixture.invalid/a",thumbnailUrl:"https://fixture.invalid/t",pageUrl:"https://fixture.invalid/p",title:"cat",valid:true};
+ const eligible=(image,blockedByOwner=[])=>runInNewContext("(function(){"+body+"})()",{
+  image,blockedByOwner,compound:null,africa:false,question:"cats",keywordCues:[],scenes:[],
+  safeGalleryUrl:v=>typeof v==="string"&&v.startsWith("https://")?v:null,
+  visualEvidence:()=>true,hudHudPhotoIsRelevant:title=>title==="cat",hudHudPhotoMatchesSpokenCue:()=>false,
+  topicalTitle:()=>true,hudHudHeelEvidence:()=>true,historicalImageEvidence:()=>true,
+  hudHudFamilyPhotoMetadataAllowed:p=>p.valid,hudHudPhotoIsSuitableDisplayFormat:()=>true
+ });
+ assert.equal(eligible(a),true);
+ assert.equal(eligible({...a,valid:false}),false);
+ assert.equal(eligible({...a,pageUrl:""}),false);
+ assert.equal(eligible({...a,title:"dog"}),false);
+ assert.equal(eligible(a,[a.thumbnailUrl]),false);
+ const actual=home.match(/const sourceImages=useMemo\(\(\)=>\{([\s\S]*?)\n\s*\},\[/)?.[1]?.replace("new Set<string>()","new Set()");
+ assert.ok(actual);
+ const render=rows=>runInNewContext("(function(){"+actual+"})()",{
+  line:{images:rows},topicImages:[],question:"cats",requestedVerseKey:null,salahGuide:false,salahRequest:false,localIdentity:false,failedUrls:[],
+  hudHudConversationNeedsNoWebPhotos:()=>false,safeGalleryUrl:v=>v||null,sourceImageEligible:eligible
+ });
+ assert.equal(render([a,a]).length,1);
+ assert.equal(render([{...a,valid:false},a]).length,1);
+ assert.equal(render([{...a,valid:false}]).length,0);
+});
