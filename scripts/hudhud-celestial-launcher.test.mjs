@@ -65,3 +65,24 @@ test("3D sphere has independent depth, rotation and a reachable rear newsroom",a
  assert.ok(gate.includes('utilities("top")')&&gate.includes('utilities("bottom")'));
  assert.ok(styles.includes('[data-night=true] .hhEntryConstellations'));assert.ok(styles.includes("border:0!important;outline:0!important;box-shadow:none!important"));
 });
+
+test("virtual trackball has real 3-axis rotation and frame-independent inertial friction",async()=>{
+ const {SPHERE_IDENTITY,sphereTrackball,sphereDragDelta,applySphereAngularDelta,rotateSphereQuaternion,sphereQuaternionFromPose,rotateSphere,coastSphere,orbitalQuaternionPaths}=await import("../app/lib/hudhud-entry-sphere.ts");
+ const p={x:.4,y:.6,z:Math.sqrt(.48)},pose={yaw:1.2,pitch:-.8,roll:.5};
+ const q=sphereQuaternionFromPose(pose),actual=rotateSphereQuaternion(p,q),expected=rotateSphere(p,pose);
+ assert.ok(Math.hypot(actual.x-expected.x,actual.y-expected.y,actual.z-expected.z)<1e-9);
+ const delta=sphereDragDelta(sphereTrackball(.85,0),sphereTrackball(.84,.2));
+ assert.ok(Math.abs(delta.z)>.05,"a rim drag must roll the entire ball");
+ const rotated=applySphereAngularDelta(SPHERE_IDENTITY,delta);
+ assert.ok(Math.abs(Math.hypot(rotated.x,rotated.y,rotated.z,rotated.w)-1)<1e-9);
+ const v={x:2,y:-1,z:.4};
+ let a={pose:SPHERE_IDENTITY,velocity:v},b={pose:SPHERE_IDENTITY,velocity:v};
+ for(let i=0;i<60;i++)a=coastSphere(a.pose,a.velocity,1/60);
+ for(let i=0;i<120;i++)b=coastSphere(b.pose,b.velocity,1/120);
+ assert.ok(Math.hypot(a.pose.x-b.pose.x,a.pose.y-b.pose.y,a.pose.z-b.pose.z,a.pose.w-b.pose.w)<1e-8);
+ assert.ok(Math.hypot(a.velocity.x,a.velocity.y,a.velocity.z)<.03);
+ const paths=orbitalQuaternionPaths(0,rotated,0);
+ assert.ok(paths.front.startsWith("M")&&paths.back.startsWith("M"));
+ const sphere=read("app/search/HomeEntrySphere.tsx");
+ assert.ok(sphere.includes("getCoalescedEvents")&&sphere.includes("sphereDragDelta")&&sphere.includes("coastSphere"));
+});
