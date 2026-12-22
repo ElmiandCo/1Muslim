@@ -167,5 +167,18 @@ test("actual mounted stage restarts safely, uses private live words and offers t
 
 test("Shahada account changes invalidate pending capture, private text and late completion",()=>{
  const source=readFileSync(new URL("../app/components/HudHudShahadaV2.tsx",import.meta.url),"utf8");
- for(const marker of ["db.auth.onAuthStateChange((event,session)=>","event===\"SIGNED_OUT\"||(userId.current&&next!==userId.current)","identityEpoch.current++;userId.current=\"\";stop(false)","setAuthBlocked(true);setTranscript(\"\");setTypedDeclaration(\"\");setHelpQuestion(\"\");setHelpAnswer(\"\")","if(!current())return;\n   if(userError||!user||user.id!==owner)","update(record).eq(\"id\",owner);\n   if(!current())return;","reminders.current.push(setTimeout(()=>{","subscription.unsubscribe()","authBlocked?<p role=\"alert\">{message}"])assert.ok(source.includes(marker),marker);
+ for(const marker of ["db.auth.onAuthStateChange((event,session)=>","event===\"SIGNED_OUT\"||(userId.current&&next!==userId.current)","identityEpoch.current++;userId.current=\"\";stop(false)","setAuthBlocked(true);setTranscript(\"\");setTypedDeclaration(\"\");setHelpQuestion(\"\");setHelpAnswer(\"\")","if(!current())return;\n   if(userError||!user||user.id!==owner)","update(record).eq(\"id\",owner)\n    .select(\"id,shahada_verified_at\").maybeSingle();\n   if(!current())return;","reminders.current.push(setTimeout(()=>{","subscription.unsubscribe()","authBlocked?<p role=\"alert\">{message}"])assert.ok(source.includes(marker),marker);
+});
+
+test("Shahada completion requires confirmation of the saved owner profile",()=>{
+ const source=readFileSync(new URL("../app/components/HudHudShahadaV2.tsx",import.meta.url),"utf8");
+ const start=source.indexOf("const finalize=useCallback");
+ const end=source.indexOf("const finalizeRef=",start);
+ const save=source.slice(start,end);
+ assert.match(save,/update\(record\)\.eq\("id",owner\)\s*\.select\("id,shahada_verified_at"\)\.maybeSingle\(\)/);
+ assert.match(save,/if\(updateError\)throw Error\(/);
+ assert.match(save,/if\(!confirmed\|\|confirmed\.id!==owner\|\|!confirmed\.shahada_verified_at\)/);
+ assert.match(save,/if\(!confirmed&&path\)await db\.storage/);
+ assert.ok(save.indexOf("if(!confirmed||")<save.indexOf('db.rpc("award_profile_badge"'));
+ assert.ok(save.indexOf("if(!confirmed||")<save.indexOf('setState("complete")'));
 });

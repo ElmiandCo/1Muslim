@@ -126,10 +126,14 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
    };
    if(path){record.shahada_audio_path=path;record.shahada_audio_recorded_at=new Date().toISOString()}
    if(!current())return;
-   const {error:updateError}=await db.from("profiles").update(record).eq("id",owner);
+   const {data:confirmed,error:updateError}=await db.from("profiles").update(record).eq("id",owner)
+    .select("id,shahada_verified_at").maybeSingle();
    if(!current())return;
-   if(updateError){
-    if(path)await db.storage.from("shahada-safe-vault").remove([path]);
+   // An empty update can succeed at the transport layer without saving a profile.
+   // An uncertain write may already have committed: never remove its possible audio reference.
+   if(updateError)throw Error("Couldn't confirm your saved Shahada. Reopen this step to check before retrying.");
+   if(!confirmed||confirmed.id!==owner||!confirmed.shahada_verified_at){
+    if(!confirmed&&path)await db.storage.from("shahada-safe-vault").remove([path]);
     throw Error("Couldn't complete your verification. Please try again.");
    }
    // Never strand a verified member on an unrelated badge-service failure.
