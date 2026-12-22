@@ -2,6 +2,7 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {useRouter} from "next/navigation";
 import {createClient} from "../../utils/supabase/client";
+import {HUDHUD_HISTORY_NOTICE,recordOnboardingHistory} from "../lib/hudhud-account-history";
 import HudHudShahadaGuide from "./HudHudShahadaGuide";
 import {hasShahada,SHAHADA_ARABIC,SHAHADA_ENGLISH,type ShahadaLanguage} from "../lib/shahada-recognition";
 import "./hudhud-shahada-v2.css";
@@ -30,6 +31,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
  const [seconds,setSeconds]=useState(60);
  const [manual,setManual]=useState(false);
  const [terms,setTerms]=useState(false);
+ const [historyEnabled,setHistoryEnabled]=useState(true);
  const [heardError,setHeardError]=useState(false);
  const [speaking,setSpeaking]=useState(false);
  const session=useRef<{stream:MediaStream;recorder:MediaRecorder;recognition:WebRecognition|null;chunks:BlobPart[]}|null>(null);
@@ -72,6 +74,8 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
   try{
    const {data:{user},error:userError}=await db.auth.getUser();
    if(userError||!user)throw Error("Your session needs to be refreshed. Sign in and try again.");
+   if(!terms)throw Error("Review and accept the account terms before continuing.");
+   await recordOnboardingHistory(user.id,historyEnabled);
    let path:string|null=null;
    if(method==="speech-recognition-semantic-match"){
     if(!clip?.size)throw Error("We couldn't capture your audio. Please try again.");
@@ -108,7 +112,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
    saved.current=false;setMessage(e instanceof Error?e.message:"Couldn't save your Shahada. Please retry.");
    setState("unavailable");
   }
- },[language,onComplete,returnTo,router]);
+ },[language,onComplete,returnTo,router,terms,historyEnabled]);
  const finalizeRef=useRef(finalize);finalizeRef.current=finalize;
  useEffect(()=>{
   mounted.current=true;let activeComponent=true;
@@ -224,8 +228,8 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
   }
  },[guide,language,stop,spoken]);
  voiceRef.current=begin;
- const openHelp=()=>{stop(false);stopGuidance();setState("help");setManual(false);setTerms(false);setMessage("")};
- const back=()=>{setState("ready");setMessage("");setManual(false);setTerms(false)};
+ const openHelp=()=>{stop(false);stopGuidance();setState("help");setManual(false);setMessage("")};
+ const back=()=>{setState("ready");setMessage("");setManual(false)};
  const reciteExample=()=>{
   // Only recite the full declaration inside Help after microphone capture
   // has stopped. This prevents HudHud's own speech from verifying itself.
@@ -243,6 +247,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
   if(!manual||!terms)return;
   stop(false);stopGuidance();void finalizeRef.current("self-attested-checkbox");
  };
+ const accountTerms=<div className="hudV2HistoryTerms"><p className="hudV2PrivacyNote">{HUDHUD_HISTORY_NOTICE}</p><label className="hudV2Check"><input type="checkbox" checked={historyEnabled} onChange={e=>setHistoryEnabled(e.target.checked)}/> Save my HudHud history to my account (optional).</label><label className="hudV2Check"><input type="checkbox" checked={terms} onChange={e=>setTerms(e.target.checked)}/> I agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">community terms</a> and <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</label></div>;
  const exit=()=>{
   stop(false);stopGuidance();
   if(onExit){onExit();return}
@@ -260,7 +265,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
      <p className="hudV2Arabic" lang="ar" dir="rtl">{SHAHADA_ARABIC}</p><p>{SHAHADA_ENGLISH}</p>
      <button type="button" className="hudV2HelpListen" onClick={reciteExample}>▶ Hear the Shahada</button>
      <label className="hudV2Check"><input type="checkbox" checked={manual} onChange={e=>setManual(e.target.checked)}/> I sincerely affirm this Shahada myself.</label>
-     <label className="hudV2Check"><input type="checkbox" checked={terms} onChange={e=>setTerms(e.target.checked)}/> I agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">community terms</a>.</label>
+     {accountTerms}
      <div className="hudV2HelpActions"><button onClick={back} type="button">← Back</button><button className="isPrimary" disabled={!manual||!terms||saved.current} onClick={completeManual} type="button">Continue →</button></div>
     </div>:<>
     <HudHudShahadaGuide
@@ -268,8 +273,9 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
       message={state==="listening"&&!heardError&&!message?"":message}
     />
     {heardError&&state==="listening"&&<small className="hudV2Gentle">Your browser cannot recognize speech right now. Help offers another way.</small>}
+    {(state==="ready"||state==="unavailable")&&accountTerms}
     <div className="hudV2ShahadaActions">
-     {(state==="ready"||state==="unavailable")&&<button type="button" className="hudV2Primary" onClick={()=>void begin()}>Start recording</button>}
+     {(state==="ready"||state==="unavailable")&&<button type="button" className="hudV2Primary" disabled={!terms} onClick={()=>void begin()}>Start recording</button>}
      {state==="listening"&&<button type="button" className="hudV2QuietButton" onClick={()=>{stop(false);setState("ready");setMessage("Recording paused. Tap Start when you're ready.");}}>Pause</button>}
      <button type="button" className="hudV2QuietButton" onClick={openHelp} disabled={state==="saving"||state==="recognized"||state==="complete"}>Help</button>
      <button type="button" className="hudV2QuietButton" aria-label={muted?"Unmute HudHud guidance":"Mute HudHud guidance"} aria-pressed={muted}
