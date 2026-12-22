@@ -48,7 +48,7 @@ import {hudHudPhotoIsRelevant,hudHudVideoIsRelevant,hudHudSourceMatchesSubject,h
 import {cleanHudHudPresentationText} from "../lib/hudhud-media-copy";
 import {HUDHUD_CINEMATIC_IMAGE_FADE_MS} from "../lib/hudhud-cinematic-timing";
 import {useHudHudSinglePhotoDirector} from "../lib/use-hudhud-single-photo-director";
-import {hudHudCinematicTransitionFor,type HudHudPhotoLane,type HudHudQueuedPhoto} from "../lib/hudhud-single-photo-director";
+import {hudHudCinematicTransitionFor,hudHudRapidCueTransition,HUDHUD_RAPID_CUE_TRANSITION_MS,type HudHudPhotoLane,type HudHudQueuedPhoto} from "../lib/hudhud-single-photo-director";
 import {hudHudApprovedPlaceVisual} from "../lib/hudhud-visual-places";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import "./hudhud-layered-presentation.css";
@@ -483,6 +483,7 @@ export default function HudHudLayeredPresentation({
  ),[question,scenes,visualIndex]);
  const syncedCue=keywordSync?
   hudHudSpokenCueAtChar(spokenVisualCues,storyboard?.activeChar??-1):null;
+ const rapidCueTransition=hudHudRapidCueTransition(spokenVisualCues,syncedCue);
  const syncedCandidate=syncedCue?mediaPhotos.find(item=>
   hudHudPhotoMatchesSpokenCue(item.title,syncedCue))||null:null;
  const syncedPhoto=syncedCandidate?{
@@ -504,20 +505,29 @@ export default function HudHudLayeredPresentation({
   const nextSrc=found&&(safeGalleryUrl(found.imageUrl)||safeGalleryUrl(found.thumbnailUrl));
   if(!nextSrc||blockedPhotos.has(nextSrc))return;
   const preloader=new Image();
-  preloader.src=nextSrc;
+  preloader.referrerPolicy="no-referrer";preloader.src=nextSrc;
+  if(preloader.decode)void preloader.decode().catch(()=>{});
  },[keywordSync,storyboard?.activeChar,spokenVisualCues,mediaPhotos,rejectedPhotoUrls,failedPhotoUrls]);
  const exactBeat=sentenceSubject(question,scenes[visualIndex]?.narration||"",storyboard?.activeChar??0);
  const photoContenders=useMemo(()=>{
   const next:HudHudQueuedPhoto[]=[];
   const present=new Set<string>();
   const offer=(candidate:Photo|null|undefined,lane:HudHudPhotoLane)=>{
-   if(!matchesContext(candidate?.title||"",exactBeat))return;
+   if(syncedCue?!hudHudPhotoMatchesSpokenCue(candidate?.title||"",syncedCue):!matchesContext(candidate?.title||"",exactBeat))return;
    if(!candidate?.src||!visualEvidence(candidate.title||"",compound)||blockedPhotos.has(candidate.src)||present.has(hudHudPhotoAssetKey(candidate.src)))return;
    present.add(hudHudPhotoAssetKey(candidate.src));
    next.push({photo:candidate,lane,order:next.length});
   };
   // A verified spoken keyword leads the editorial queue. The accepted
   // opening image stays on-screen while subsequent candidates are scored.
+  if(syncedCue){
+   if(syncedPhoto?.src)offer(syncedPhoto,"spoken");
+   for(const item of mediaPhotos){
+    const src=safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl);
+    if(src)offer({src,title:item.title,source:item.source},"spoken");
+   }
+   return next;
+  }
   if(compound){
    for(const item of mediaPhotos){
     const src=safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl);
@@ -525,33 +535,35 @@ export default function HudHudLayeredPresentation({
    }
    return next;
   }
-  if(syncedPhoto?.src)offer(syncedPhoto,"spoken");
   offer(automaticPhoto,"scene");
   if(!syncedCue)for(const entry of scenePhotoPool)offer(entry,"rotation");
   return next;
- },[compound,mediaPhotos,automaticPhoto?.src,syncedPhoto?.src,syncedCue?.start,
+ },[compound,mediaPhotos,automaticPhoto?.src,automaticPhoto?.title,automaticPhoto?.source,syncedPhoto?.src,syncedCue,
     scenePhotoPool,rejectedPhotoUrls,failedPhotoUrls,rejectedByOwner,exactBeat]);
  const directedPhoto=useHudHudSinglePhotoDirector({
-  presentationKey,sceneKey:compound||visualIndex+"|"+(syncedCue?.start??"scene"),
-  contenders:photoContenders,spokenContext:scenes[visualIndex]?.narration||"",
+  presentationKey,sceneKey:JSON.stringify([compound||"",syncedCue?.query||visualIndex]),
+  contenders:photoContenders,spokenContext:syncedCue?.query||scenes[visualIndex]?.narration||"",manualScene:browsing,
   playing:Boolean(!compound&&(speaking||storyboard?.playing)&&!playbackPaused&&!browsing&&!mediaExpanded&&!videoPlaying),
   pinned:pinnedPhoto&&!blockedPhotos.has(pinnedPhoto.src)?pinnedPhoto:null,
   blocked:[...rejectedPhotoUrls,...failedPhotoUrls,...(rejectedByOwner||[])]
  });
- const portraitMode=portraitFrame!==undefined&&!pinnedPhoto&&!prophetSubject&&!browsing;
+ const portraitMode=portraitFrame!==undefined&&!pinnedPhoto&&!prophetSubject&&!browsing&&
+  (!syncedCue||Boolean(portraitFrame&&hudHudPhotoMatchesSpokenCue(portraitFrame.title||"",syncedCue)));
  const photo:Photo|null=pinnedPhoto&&!blockedPhotos.has(pinnedPhoto.src)?{...pinnedPhoto,pinned:true}:
-  portraitMode?(portraitFrame&&!blockedPhotos.has(portraitFrame.src)?portraitFrame:null):directedPhoto&&matchesContext(directedPhoto.title||"",exactBeat)&&!blockedPhotos.has(directedPhoto.src)?directedPhoto:null;
+  portraitMode?(portraitFrame&&!blockedPhotos.has(portraitFrame.src)?portraitFrame:null):directedPhoto&&(syncedCue?hudHudPhotoMatchesSpokenCue(directedPhoto.title||"",syncedCue):matchesContext(directedPhoto.title||"",exactBeat))&&!blockedPhotos.has(directedPhoto.src)?directedPhoto:null;
  // Signed-in and guest Search Home display this SAME accepted frame in their
  // fixed top media stage. Only this director decides when it changes.
  useEffect(()=>{
   if(staticHomeMedia&&chosen===visualIndex)onDirectedPhotoChange?.(photo);
- },[photo?.src,photo?.pinned,staticHomeMedia,onDirectedPhotoChange,chosen,visualIndex]);
+ },[photo?.src,photo?.title,photo?.source,photo?.pinned,staticHomeMedia,onDirectedPhotoChange,chosen,visualIndex]);
  // Never flash to white while a new remote image loads.
  // Keep the old image underneath until the next is confirmed decoded/onLoad.
  const lastPicture=useRef<Photo|null>(null);
  // Keep the previous decoded frame through even rapid slide changes.
  const lastSettledPicture=useRef<Photo|null>(null);
- const pictureKey=JSON.stringify([presentationKey,visualIndex,syncedCue?.start,portraitMode]);
+ const pictureKey=JSON.stringify([presentationKey,syncedCue?.query||visualIndex,portraitMode]);
+ const lastPicturePresentation=useRef(presentationKey);
+ const [rapidDeparting,setRapidDeparting]=useState<{key:string;incoming:string;photo:Photo}|null>(null);
  const lastPictureKey=useRef(pictureKey);
  const [previousPictureState,setPreviousPicture]=useState<{key:string;photo:Photo}|null>(null);
  const [loadedPicture,setLoadedPicture]=useState<{key:string;src:string}|null>(null);
@@ -559,27 +571,45 @@ export default function HudHudLayeredPresentation({
  // repeated URL in a new scene must not inherit an earlier decode.
  const loadedPhotoSrc=loadedPicture?.key===pictureKey?loadedPicture.src:"";
  const previousPicture=previousPictureState?.key===pictureKey&&
-  matchesContext(previousPictureState.photo.title||"",exactBeat)&&
+  (syncedCue?hudHudPhotoMatchesSpokenCue(previousPictureState.photo.title||"",syncedCue):matchesContext(previousPictureState.photo.title||"",exactBeat))&&
   !blockedPhotos.has(previousPictureState.photo.src)?previousPictureState.photo:null;
  useLayoutEffect(()=>{
   const sameAnswer=lastPictureKey.current===pictureKey;
   // A metadata/owner-rejection update must not clear a still-current decode.
   // The render-time relevance and blocklist guards still reject old frames.
   if(sameAnswer&&lastPicture.current?.src===photo?.src)return;
+  // The outgoing image is animation-only, never a substitute for an unready
+  // new subject. It can be shown beneath the already-decoded next image.
+  const outgoing=lastSettledPicture.current;
+  const samePresentation=lastPicturePresentation.current===presentationKey;
+  setRapidDeparting(rapidCueTransition&&samePresentation&&photo?.src&&outgoing?.src&&
+   outgoing.src!==photo.src&&!blockedPhotos.has(outgoing.src)&&mediaPhotos.some(item=>
+    item.imageUrl===outgoing.src||item.thumbnailUrl===outgoing.src)?{key:pictureKey,incoming:photo.src,photo:outgoing}:null);
+  lastPicturePresentation.current=presentationKey;
   // A partially loaded candidate never displaces the last settled photo.
   // Distinct requests cannot inherit an unrelated predecessor.
   if(!sameAnswer){
    lastPictureKey.current=pictureKey;
    lastSettledPicture.current=null;
   }
-  const old=sameAnswer&&lastSettledPicture.current?.src!==photo?.src&&matchesContext(lastSettledPicture.current?.title||"",exactBeat)&&
+  const old=sameAnswer&&lastSettledPicture.current?.src!==photo?.src&&
+   (syncedCue?hudHudPhotoMatchesSpokenCue(lastSettledPicture.current?.title||"",syncedCue):matchesContext(lastSettledPicture.current?.title||"",exactBeat))&&
    !blockedPhotos.has(lastSettledPicture.current?.src||"")?
    lastSettledPicture.current:null;
   if(old?.src===photo?.src)return;
   setPreviousPicture(old&&old.src!==photo?.src?{key:pictureKey,photo:old}:null);
   setLoadedPicture(null);
   lastPicture.current=photo||null;
- },[photo?.src,pictureKey,exactBeat,rejectedByOwner]);
+ },[photo?.src,pictureKey,exactBeat,rejectedByOwner,rapidCueTransition,presentationKey]);
+ const rapidOutgoingPhoto=rapidCueTransition&&photo?.src&&loadedPhotoSrc===photo.src&&
+  rapidDeparting?.key===pictureKey&&rapidDeparting.incoming===photo.src&&
+  !blockedPhotos.has(rapidDeparting.photo.src)&&mediaPhotos.some(item=>
+   item.imageUrl===rapidDeparting.photo.src||item.thumbnailUrl===rapidDeparting.photo.src)?rapidDeparting.photo:null;
+ useEffect(()=>{
+  if(!rapidOutgoingPhoto)return;
+  const timer=window.setTimeout(()=>setRapidDeparting(null),HUDHUD_RAPID_CUE_TRANSITION_MS+40);
+  return()=>window.clearTimeout(timer);
+ },[rapidOutgoingPhoto?.src,loadedPhotoSrc,pictureKey]);
  useEffect(()=>{
   if(!previousPicture?.src||!photo?.src||loadedPhotoSrc!==photo.src)return;
   const timer=window.setTimeout(()=>setPreviousPicture(null),HUDHUD_IMAGE_DISSOLVE_MS+100);
@@ -901,7 +931,7 @@ export default function HudHudLayeredPresentation({
   (loadedPhotoSrc&&lastSettledPicture.current?.src===loadedPhotoSrc?
    lastSettledPicture.current:previousPicture):null;
  const heldPicture=gapCandidate&&!gapCandidate.pinned&&
-  !blockedPhotos.has(gapCandidate.src)&&matchesContext(gapCandidate.title||"",exactBeat)&&
+  !blockedPhotos.has(gapCandidate.src)&&(syncedCue?hudHudPhotoMatchesSpokenCue(gapCandidate.title||"",syncedCue):matchesContext(gapCandidate.title||"",exactBeat))&&
   visualEvidence(gapCandidate.title||"",compound)&&
   hudHudPhotoIsRelevant(gapCandidate.title||"",visualQuestion,scenes[visualIndex]?.narration||"")&&
   hudHudCarBrandMatches(gapCandidate.title||"",scenes[visualIndex]?.narration||"")&&
@@ -1223,7 +1253,8 @@ export default function HudHudLayeredPresentation({
       <img src={closingIllustration.src} alt={closingIllustration.title||"HudHud's generated closing illustration"} loading="eager"/>
       <span>AI-generated illustration · HudHud by One Muslim · not a documentary photograph</span>
     </div>:
-    renderPhoto&&hasLoadedPicture?<><div className="hldPhotoCrossfade" data-transition={hudHudCinematicTransitionFor(renderPhoto.src,visualIndex)}>
+    renderPhoto&&hasLoadedPicture?<><div className="hldPhotoCrossfade" data-transition={hudHudCinematicTransitionFor(renderPhoto.src,visualIndex)} data-rapid-transition={rapidCueTransition||undefined}>
+       {rapidOutgoingPhoto&&!previousPicture&&<img className="hldPhotoPrevious hldRapidOutgoing" src={rapidOutgoingPhoto.src} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
        {lastPictureKey.current===pictureKey&&previousPicture?.src&&previousPicture.src!==renderPhoto.src&&
         <img className="hldPhotoPrevious" src={previousPicture.src} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
        <img className="hldPhotoCurrent" key={renderPhoto.src} data-ready={shownPhotoSrc===renderPhoto.src?"true":"false"}

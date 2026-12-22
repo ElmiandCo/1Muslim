@@ -59,7 +59,7 @@ import {hudHudQuietNudgeAt,hudHudQuietNudgeText,type HudHudQuietNudge} from "../
 import {hudHudLiveWords} from "../lib/hudhud-live-words";
 import {hudHudGuestSecondWaitParts} from "../lib/hudhud-guest-voice-caption";
 import {HUDHUD_COMPLETED_STORY_HOLD_MS,HUDHUD_CINEMATIC_IMAGE_FADE_MS,HUDHUD_HOME_TOPIC_IMAGE_FADE_MS,hudHudMayRestoreOriginal} from "../lib/hudhud-cinematic-timing";
-import {hudHudCinematicTransitionFor} from "../lib/hudhud-single-photo-director";
+import {hudHudCinematicTransitionFor,hudHudRapidCueTransition,HUDHUD_RAPID_CUE_TRANSITION_MS} from "../lib/hudhud-single-photo-director";
 import {hudHudPreviewRailClearance} from "../lib/hudhud-preview-rail-clearance.mjs";
 import {chooseHudHudAmbientVisual} from "../lib/hudhud-presenter-plan";
 import {HOME_GALLERY_PHOTOS,HOME_AMBIENT_PHOTOS,photoQuickHudHudQuery,safeGalleryUrl} from "./search-home-gallery-data";
@@ -831,6 +831,7 @@ export default function SearchHudHudCardStack({
  const sceneCues=useMemo(()=>hudHudVisualKeywordCues(question,scene?.narration||"",20),
   [question,scene?.narration]);
  const activeCue=spokenCueEnabled?hudHudSpokenCueAtChar(sceneCues,activeChar):null;
+ const rapidCueTransition=hudHudRapidCueTransition(sceneCues,activeCue);
  const matchedCuePhoto=activeCue?
   sourceImages.find(image=>hudHudPhotoMatchesSpokenCue(image.title,activeCue))||null:null;
  // Warm exactly one next sourced image before the corresponding phrase.
@@ -840,7 +841,7 @@ export default function SearchHudHudCardStack({
   if(!upcoming)return;
   const next=sourceImages.find(photo=>hudHudPhotoMatchesSpokenCue(photo.title,upcoming));
   const url=next&&(safeGalleryUrl(next.imageUrl)||safeGalleryUrl(next.thumbnailUrl));
-  if(url){const image=new Image();image.referrerPolicy="no-referrer";image.src=url;}
+  if(url){const image=new Image();image.referrerPolicy="no-referrer";image.src=url;if(image.decode)void image.decode().catch(()=>{});}
  },[spokenCueEnabled,sceneCues,activeChar,sourceImages]);
  const frameKey=homeFrameKey(readerSession,question,compound||line?.homeVisual==="photo"?0:sceneIndex,
   line?.homeVisual==="photo"?"":activeCue?.query||"");
@@ -854,7 +855,7 @@ export default function SearchHudHudCardStack({
  const acceptDirectedPhoto=useCallback((photo:StagePhoto|null)=>{
   if(!line)return;
   setDirectedPresentationPhoto(previous=>
-   previous?.line===line&&previous.frameKey===frameKey&&previous.photo?.src===photo?.src&&previous.photo?.pinned===photo?.pinned?previous:{line,frameKey,photo});
+   previous?.line===line&&previous.frameKey===frameKey&&previous.photo?.src===photo?.src&&previous.photo?.title===photo?.title&&previous.photo?.source===photo?.source&&previous.photo?.pinned===photo?.pinned?previous:{line,frameKey,photo});
  },[line,frameKey]);
  const activeDirectedPhoto=directedPresentationPhoto?.line===line&&directedPresentationPhoto.frameKey===frameKey?
   directedPresentationPhoto.photo:null;
@@ -867,7 +868,7 @@ export default function SearchHudHudCardStack({
  useLayoutEffect(()=>{currentFrame.current=frameKey},[frameKey]);
  const homePhotoReady=(src:string)=>{
   if(!line||!src||currentFrame.current!==frameKey)return;
-  const previous=paintedHomePhoto.current.line===line&&(portraitActive||africa||paintedHomePhoto.current.frameKey===frameKey)?paintedHomePhoto.current.src:null;
+  const previous=paintedHomePhoto.current.line===line&&(portraitActive||africa||rapidCueTransition||paintedHomePhoto.current.frameKey===frameKey)?paintedHomePhoto.current.src:null;
   if(previous===src&&paintedHomePhoto.current.frameKey===frameKey)return;
   paintedHomePhoto.current={line,frameKey,src};
   setDepartingHomePhoto(previous&&previous!==src?{line,frameKey,src:previous}:null);
@@ -875,7 +876,7 @@ export default function SearchHudHudCardStack({
   if(homeFadeTimer.current!==null)clearTimeout(homeFadeTimer.current);
   homeFadeTimer.current=window.setTimeout(()=>{
    setDepartingHomePhoto(null);homeFadeTimer.current=null;
-  },(voiceLabel?HUDHUD_CINEMATIC_IMAGE_FADE_MS:HUDHUD_HOME_TOPIC_IMAGE_FADE_MS)+100);
+  },rapidCueTransition?HUDHUD_RAPID_CUE_TRANSITION_MS+40:(voiceLabel?HUDHUD_CINEMATIC_IMAGE_FADE_MS:HUDHUD_HOME_TOPIC_IMAGE_FADE_MS)+100);
  };
  const manualPhoto=promotedPhoto?.frameKey===frameKey&&sourceImages.some(item=>item.imageUrl===promotedPhoto.photo.imageUrl)?promotedPhoto.photo:null;
  // The current beat may temporarily lack a newly sourced picture. Retain
@@ -915,15 +916,17 @@ export default function SearchHudHudCardStack({
   !directionMode&&!prophetVisual&&!line?.profileAvatar&&!heldColorCue&&!quranAnalytics&&gamePhase==="off"&&
   !showingMembership&&!rapidPhotoSubject&&!preparing&&!resetFading&&!hudHudConversationNeedsNoWebPhotos(question)),
   readerSession,question,scenes,Math.max(0,sceneIndex),storyboard?.activeChar??0);
- const portraitActive=portraits.active&&!pinned&&!manualPhoto&&!activeDirectedPhoto?.pinned&&!galleryPage;
+ const portraitActive=portraits.active&&!pinned&&!manualPhoto&&!activeDirectedPhoto?.pinned&&!galleryPage&&
+  (!activeCue||Boolean(portraits.photo&&hudHudPhotoMatchesSpokenCue(portraits.photo.title,activeCue)));
  const portrait=portraitActive&&portraits.photo&&!failedUrls?.includes(portraits.photo.imageUrl)?portraits.photo:null;
  const lastInAnswer=paintedHomePhoto.current.line===line?paintedHomePhoto.current.src:null;
  const heldSource=portraitActive&&!portrait?sourceImages.find(item=>item.imageUrl===lastInAnswer):null;
  const matchingBeat=exactBeat?[extraPhoto,matchedCuePhoto,...sourceImages].find(p=>p&&matchesContext(p.title,exactBeat)):null;
  const currentPhoto=hasReply?(
-  manualPhoto||(portraitActive&&(portrait||heldSource))||
-  (exactBeat?matchingBeat:(compound?sourceImages[0]:null)||extraPhoto||plannedPhoto||(activeCue?matchedCuePhoto:null)||
-  scenePhotos[sceneIndex]||recentBeatPhoto||(beatSubject||sceneIndex>0?null:sourceImages[0]))||null
+  manualPhoto||(activeCue?((portraitActive&&portrait)||matchedCuePhoto):
+   ((portraitActive&&(portrait||heldSource))||
+    (exactBeat?matchingBeat:(compound?sourceImages[0]:null)||extraPhoto||plannedPhoto||
+     scenePhotos[sceneIndex]||recentBeatPhoto||(beatSubject||sceneIndex>0?null:sourceImages[0]))))||null
  ):null;
  const photoUrl=safeGalleryUrl(currentPhoto?.imageUrl)||safeGalleryUrl(currentPhoto?.thumbnailUrl);
  // One real motion query per public subject; an exact spoken cue wins over
@@ -1133,7 +1136,8 @@ export default function SearchHudHudCardStack({
  const lastIdleWheelAt=useRef(0);
  // While HudHud explains a response, NEVER return to the idle carousel.
  // The car shown during a rocket story was a stale unrelated idle photo.
- const displayedPreview=(!directionMode&&fastPhoto.photo)||quickPersonPhoto||pendingPhoto;
+ const previewCandidate=(!directionMode&&fastPhoto.photo)||quickPersonPhoto||pendingPhoto;
+ const displayedPreview=hasReply&&(manualPhoto||activeCue&&(!previewCandidate||!hudHudPhotoMatchesSpokenCue(previewCandidate.title||"",activeCue)))?null:previewCandidate;
  const requestedDirectedUrl=hasReply?safeGalleryUrl(activeDirectedPhoto?.src):null;
  const directedSourceImage=requestedDirectedUrl?sourceImages.find(item=>
   safeGalleryUrl(item.thumbnailUrl)===requestedDirectedUrl||
@@ -1141,7 +1145,7 @@ export default function SearchHudHudCardStack({
  // Do not let a stale director frame override the exact active spoken
  // species/beat. The existing sourced-photo list and current narration
  // must both agree; a missing exact image uses the neutral fallback stage.
- const directedUrl=requestedDirectedUrl&&directedSourceImage&&matchesContext(directedSourceImage.title,exactBeat)&&!portraitActive&&!plannedPhoto&&visualEvidence(directedSourceImage.title,compound)&&
+ const directedUrl=requestedDirectedUrl&&directedSourceImage&&(activeCue?hudHudPhotoMatchesSpokenCue(directedSourceImage.title,activeCue):matchesContext(directedSourceImage.title,exactBeat))&&!portraitActive&&(!plannedPhoto||Boolean(activeCue))&&visualEvidence(directedSourceImage.title,compound)&&
   (activeCue?hudHudPhotoMatchesSpokenCue(directedSourceImage.title,activeCue):
    !scene?.narration||hudHudPhotoIsRelevant(directedSourceImage.title,question,scene.narration))
   ?requestedDirectedUrl:null;
@@ -1182,9 +1186,12 @@ export default function SearchHudHudCardStack({
   return ()=>clearTimeout(timer);
  },[imageUrl,frameKey,line,sourceImages.length,downloading]);
  const lastPainted=portraitActive||africa?lastInAnswer:paintedHomePhoto.current.line===line&&paintedHomePhoto.current.frameKey===frameKey?paintedHomePhoto.current.src:null;
- const previousPresentedUrl=hasReply&&imageUrl&&galleryPage===0&&(!exactBeat||matchesContext(sourceImages.find(p=>p.imageUrl===lastPainted)?.title||"",exactBeat))?
+ const previousPresentedUrl=hasReply&&imageUrl&&galleryPage===0&&(!activeCue||hudHudPhotoMatchesSpokenCue(sourceImages.find(p=>p.imageUrl===lastPainted||p.thumbnailUrl===lastPainted)?.title||"",activeCue))&&(!exactBeat||matchesContext(sourceImages.find(p=>p.imageUrl===lastPainted)?.title||"",exactBeat))?
   (imageUrl!==lastPainted?lastPainted:
    departingHomePhoto?.line===line&&departingHomePhoto.frameKey===frameKey?departingHomePhoto.src:null):null;
+ const rapidOutgoingUrl=rapidCueTransition&&!manualPhoto&&settledHomePhoto?.line===line&&settledHomePhoto.frameKey===frameKey&&settledHomePhoto.src===imageUrl&&
+  departingHomePhoto?.line===line&&departingHomePhoto.frameKey===frameKey&&departingHomePhoto.src!==imageUrl&&
+  sourceImages.some(p=>p.imageUrl===departingHomePhoto.src||p.thumbnailUrl===departingHomePhoto.src)?departingHomePhoto.src:null;
  // Replace the THREE idle price cells with ONE connected image information
  // rail only while an actual sourced image is on the Home media stage.
  // Only the legacy non-editorial surface uses this information rail.
@@ -2174,10 +2181,12 @@ export default function SearchHudHudCardStack({
       }):
       !requestedVerseKey&&imageUrl?<>{hasReply&&previousPresentedUrl&&<img className="shcPresentPrevious"
         src={previousPresentedUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
+       {hasReply&&rapidOutgoingUrl&&!previousPresentedUrl&&<img className="shcPresentPrevious shcRapidOutgoing" src={rapidOutgoingUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
        {previousGalleryUrl&&!hasReply&&!question.trim()&&!preparing&&<img className="shcCyclePrevious" src={previousGalleryUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
        <img key={frameKey+"|"+imageUrl} className={hasReply?"shcPresentCurrent":previousGalleryUrl?"shcCycleCurrent":""} data-home-photo=""
         data-ready={hasReply?(settledHomePhoto?.line===line&&settledHomePhoto.frameKey===frameKey&&settledHomePhoto.src===imageUrl?"true":"false"):undefined}
         data-transition={hasReply?hudHudCinematicTransitionFor(imageUrl,sceneIndex):undefined}
+        data-rapid-transition={hasReply&&!manualPhoto&&!pinned?rapidCueTransition||undefined:undefined}
         src={imageUrl} alt={portrait?.title||displayedPreview?.title||(hasReply?(manualPhoto?.title||activeDirectedPhoto?.title||currentPhoto?.title||""):galleryPhoto.title)}
         loading="eager" referrerPolicy="no-referrer"
         onLoad={async event=>{

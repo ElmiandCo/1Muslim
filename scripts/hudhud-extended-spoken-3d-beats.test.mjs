@@ -59,7 +59,11 @@ test("No stock 'no matching image' text; the tech orb replaces the emerald fallb
  assert.match(layer,/HudHudPresentationOrb visible=\{Boolean\(alwaysVisualStage&&mediaKind==="none"\)\}/);
  assert.match(layer,/HudHudNumberedBeat key=\{chosen\+":"\+spokenBeat.order\}/);
  assert.match(css,/:is\(\.shcPhotoFloat,\.hldMedia\) \.shcNumberedBeatWords/);
- assert.doesNotMatch(card,/<HudHudPresentationOrb/);
+ // Match the retired JSX component name, not the new PresentationOrbit prefix.
+ const retiredOrb=/<HudHudPresentationOrb(?=[\s/>])/;
+ assert.doesNotMatch(card,retiredOrb);
+ assert.equal(retiredOrb.test("<HudHudPresentationOrbit key={session}/>"),false);
+ assert.equal(retiredOrb.test("<HudHudPresentationOrb visible/>"),true);
  assert.match(card,/data-orb-only=\{techOrbOnly\?"true":"false"\}/);
  assert.match(comp,/<HudHudNanoOrb speaking=\{speaking\}/);
  assert.doesNotMatch(comp,/hudV2Sphere|hudV2OrbitSwarm/);

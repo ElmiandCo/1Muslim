@@ -1134,3 +1134,23 @@
 .smhPage.smhEditorialFit .shcStableRoot[data-fusion-zoom="true"][data-quran-home-layout="landing"] .shcQuranLanding .shcQuranReadingBody .hudVerseArabic{
  font-size:clamp(38px,6.6vw,70px)!important
 }
+
+/* Fast spoken beats share the same 280ms entry and outgoing treatment as
+   the layered presenter. Do not animate or show an unready incoming frame. */
+.shcStack[data-has-reply="true"] .shcPhotoFloat>img.shcPresentCurrent[data-rapid-transition][data-ready="true"]{
+ animation:shcRapidCueInLeft 280ms cubic-bezier(.22,.73,.24,1) both!important;
+ box-shadow:-8px 0 20px rgba(0,0,0,.12);
+}
+.shcStack[data-has-reply="true"] .shcPhotoFloat>img.shcPresentCurrent[data-rapid-transition="rapid-right"][data-ready="true"]{
+ animation-name:shcRapidCueInRight!important;box-shadow:8px 0 20px rgba(0,0,0,.12)
+}
+.shcPhotoFloat:has(>img.shcPresentCurrent[data-rapid-transition][data-ready="true"])>img.shcPresentPrevious{animation:shcRapidCueOutLeft 280ms cubic-bezier(.22,.73,.24,1) both!important}
+.shcPhotoFloat:has(>img.shcPresentCurrent[data-rapid-transition="rapid-right"][data-ready="true"])>img.shcPresentPrevious{animation-name:shcRapidCueOutRight!important}
+@keyframes shcRapidCueInLeft{from{opacity:.35;transform:translate3d(14%,0,0) scale(.98)}to{opacity:1;transform:none}}
+@keyframes shcRapidCueInRight{from{opacity:.35;transform:translate3d(-14%,0,0) scale(.98)}to{opacity:1;transform:none}}
+@keyframes shcRapidCueOutLeft{from{opacity:1;transform:none}to{opacity:0;transform:translate3d(-9%,0,0) scale(.97)}}
+@keyframes shcRapidCueOutRight{from{opacity:1;transform:none}to{opacity:0;transform:translate3d(9%,0,0) scale(.97)}}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .shcStack[data-has-reply="true"] .shcPhotoFloat>img.shcPresentCurrent[data-rapid-transition][data-ready="true"]{opacity:1!important;animation:none!important;transform:none!important;box-shadow:none}
+ .shcPhotoFloat>img.shcRapidOutgoing{display:none}
+}

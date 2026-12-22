@@ -63,3 +63,21 @@ export function hudHudCinematicTransitionFor(src:string,sceneIndex:number):HudHu
  for(let i=0;i<src.length;i++)hash=(Math.imul(hash,31)+src.charCodeAt(i))|0;
  return PREMIUM_TRANSITIONS[Math.abs(hash%PREMIUM_TRANSITIONS.length)];
 }
+
+/** Dense spoken cues use a quick visual overlap, not a wall-clock cue.
+ * Character spacing only chooses the animation style; the existing
+ * storyboard playback cursor still decides when each image changes. */
+export const HUDHUD_RAPID_CUE_TRANSITION_MS=280;
+export type HudHudRapidCueTransition="rapid-left"|"rapid-right";
+export function hudHudRapidCueTransition(
+ cues:readonly {start:number;query:string}[],active:{start:number;query:string}|null
+):HudHudRapidCueTransition|null{
+ if(!active)return null;
+ const index=cues.findIndex(c=>c.start===active.start&&c.query===active.query);
+ if(index<0)return null;
+ const subject=active.query.trim().toLowerCase();
+ const before=cues.slice(0,index).reverse().find(c=>c.query.trim().toLowerCase()!==subject);
+ const after=cues.slice(index+1).find(c=>c.query.trim().toLowerCase()!==subject);
+ if(!(before&&active.start-before.start<=180)&&!(after&&after.start-active.start<=180))return null;
+ return index%2===0?"rapid-left":"rapid-right";
+}

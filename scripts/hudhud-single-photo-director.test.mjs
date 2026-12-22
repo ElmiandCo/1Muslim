@@ -6,7 +6,7 @@ import {hudHudNamedBirdCaption} from "../app/lib/hudhud-public-scene-topics.ts";
 import {
  HUDHUD_SINGLE_DIRECTOR_FADE_MS,HUDHUD_SINGLE_DIRECTOR_HOLD_MS,
  HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX,hudHudChooseThreeQueuedPhotos,
- hudHudCinematicTransitionFor
+ hudHudCinematicTransitionFor,hudHudRapidCueTransition,HUDHUD_RAPID_CUE_TRANSITION_MS
 } from "../app/lib/hudhud-single-photo-director.ts";
 import {hudHudConversationalWelcome} from "../app/lib/hudhud-conversational-welcome.ts";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
@@ -56,16 +56,15 @@ test("premium variants are exclusively one of six 1.5 second transitions",()=>{
  assert.match(css,/hldPhotoPrevious/);
  assert.match(css,/prefers-reduced-motion:reduce/);
 });
-test("one scheduler owns swaps; rejected images clear, queued results cannot displace first photo",()=>{
+test("one cue director owns swaps; rejected images clear and late batches cannot displace first photo",()=>{
  const hook=read("app/lib/use-hudhud-single-photo-director.ts");
  const layered=read("app/components/HudHudLayeredPresentation.tsx");
  assert.match(hook,/const st=state.current/);
- assert.match(hook,/st\.timer=setTimeout/);
- assert.match(hook,/HUDHUD_SINGLE_DIRECTOR_HOLD_MS/);
- assert.match(hook,/hudHudChooseThreeQueuedPhotos\(st.queue/);
- assert.match(hook,/st\.current=picked?|st\.current=pick\.photo/);
- assert.match(hook,/if\(st.current&&blocked.includes\(st.current.src\)\)/);
- assert.match(hook,/st\.queue=safe\.filter/);
+ assert.doesNotMatch(hook,/\b(?:setTimeout|setInterval)\s*\(/);
+ assert.match(hook,/hudHudChooseThreeQueuedPhotos\(safe,null,spokenContext\)/);
+ assert.match(hook,/st\.current=next/);
+ assert.match(hook,/!blocked.includes\(item.photo.src\)/);
+ assert.match(hook,/const retained=st.current\?safe.find/);
  assert.match(hook,/st\.key!==presentationKey/);
  assert.doesNotMatch(layered,/setScenePhotoTick|setInterval\(\(\)=>setScenePhotoTick/);
  assert.match(layered,/useHudHudSinglePhotoDirector\(\{/);
@@ -124,8 +123,8 @@ test("owner screenshot: correct blue jay is never replaced by a pelican in the s
  assert.equal(hudHudChooseThreeQueuedPhotos([pelican],null,context,[]),null);
  assert.equal(hudHudChooseThreeQueuedPhotos([pelican],blue.photo.src,context,[blue.photo.src]),null);
  const hook=read("app/lib/use-hudhud-single-photo-director.ts");
- assert.match(hook,/hudHudNamedBirdCaption\(contextRef\.current\)/);
- assert.match(hook,/namedBird\.test\(st\.current\.title\|\|""\)\)return/);
+ assert.match(hook,/hudHudChooseThreeQueuedPhotos\(\[item\],null,spokenContext\)/);
+ assert.match(hook,/return eligible.find/);
 });
 
 
@@ -359,12 +358,15 @@ function exerciseDirectorPaint(loadHook,choose,namedBird,hold,max){
  check("blocked current replaced before paint",r.paint({...base,presentationKey:"two",contenders:[a,c],blocked:[a.photo.src]})?.src??null,c.photo.src);r.settle();
  check("no verified candidate stays empty for caller fallback",r.paint({...base,presentationKey:"three",contenders:[]})?.src??null,null);r.settle();
  r=runner();r.paint({...base,contenders:[a,c],playing:true});r.settle();
- check("one rotation clock while playing",r.count(),1);
+ check("no rotation clock while playing",r.count(),0);
  check("pause keeps photo before paint",r.paint({...base,contenders:[a,c]})?.src??null,a.photo.src);
  check("pause cancels old clock before paint",r.count(),0);r.settle();
  r.paint({...base,contenders:[a,c],playing:true});
- check("resume arms one clock before paint",r.count(),1);r.settle();
- check("valid timed rotation still works",r.fire()?.src??null,c.photo.src);
+ check("resume never arms a photo rotation clock",r.count(),0);r.settle();
+ check("elapsed time alone cannot displace the eligible subject",r.fire()?.src??null,a.photo.src);
+ check("repeated same subject stays held across a cue",r.paint({...base,sceneKey:"same-subject-repeat",contenders:[a,c],playing:true})?.src??null,a.photo.src);
+ check("actual new subject replaces the old image",r.paint({...base,sceneKey:"b",spokenContext:"Dog",contenders:[b],playing:true})?.src??null,b.photo.src);
+ check("return to a previously seen subject is allowed",r.paint({...base,contenders:[a],playing:true})?.src??null,a.photo.src);
  r=runner();r.paint({...base,contenders:[a,c],playing:true});r.settle();
  check("new turn without media cannot inherit old photo",r.paint({...base,presentationKey:"two",contenders:[]})?.src??null,null);
  check("new turn cancels previous clock before paint",r.count(),0);r.settle();
@@ -377,4 +379,21 @@ test("eligible image selection and pause cancellation reconcile before the next 
  const loadHook=new Function("useState","useRef","useEffect","useLayoutEffect","hudHudChooseThreeQueuedPhotos","hudHudNamedBirdCaption","HUDHUD_SINGLE_DIRECTOR_HOLD_MS","HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX","document","setTimeout","clearTimeout",js+"\nreturn useHudHudSinglePhotoDirector;");
  for(const c of exerciseDirectorPaint(loadHook,hudHudChooseThreeQueuedPhotos,hudHudNamedBirdCaption,HUDHUD_SINGLE_DIRECTOR_HOLD_MS,HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX))
   assert.equal(c.actual,c.expected,c.name);
+});
+
+test("rapid distinct spoken cues use one bounded transition; long passages and repeated subjects do not",()=>{
+ const a={start:0,query:"Transformers 2007"},b={start:90,query:"Revenge of the Fallen 2009"},c={start:170,query:"Transformers 2007"};
+ assert.equal(HUDHUD_RAPID_CUE_TRANSITION_MS,280);
+ assert.equal(hudHudRapidCueTransition([a,b,c],a),"rapid-left");
+ assert.equal(hudHudRapidCueTransition([a,b,c],b),"rapid-right");
+ assert.equal(hudHudRapidCueTransition([a,b,c],c),"rapid-left");
+ assert.equal(hudHudRapidCueTransition([a,{start:50,query:a.query}],a),null);
+ assert.equal(hudHudRapidCueTransition([a,{start:450,query:b.query}],a),null);
+ for(const path of ["app/components/HudHudLayeredPresentation.tsx","app/search/SearchHudHudCardStack.tsx"]){
+  assert.match(read(path),/data-rapid-transition=/);
+  assert.match(read(path),/hudHudPhotoMatchesSpokenCue/);
+ }
+ for(const path of ["app/components/hudhud-layered-presentation.css","app/search/search-hudhud-cards.css"]){
+  assert.match(read(path),/280ms/);assert.match(read(path),/prefers-reduced-motion:reduce/);
+ }
 });

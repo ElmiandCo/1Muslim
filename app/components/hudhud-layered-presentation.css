@@ -903,3 +903,26 @@
 .hldTripleUnsplashCredits span,.hldTripleUnsplashCredits a{color:#fff;font-size:9px}
 .hldInlineUnsplashCredits{display:flex;flex-wrap:wrap;gap:3px 9px;max-height:65px;overflow-y:auto}
 .hldInlineUnsplashCredits span{font-size:9px}
+
+/* Speech-cue transitions only animate decoded incoming pixels. The optional
+   outgoing frame is never used as the waiting image of a different subject. */
+.hldPhotoCrossfade[data-rapid-transition] .hldPhotoCurrent[data-ready="true"]{
+ transition:none!important;animation:hhRapidCueInLeft 280ms cubic-bezier(.22,.73,.24,1) both!important;
+ box-shadow:-8px 0 20px rgba(0,0,0,.12);
+}
+.hldPhotoCrossfade[data-rapid-transition="rapid-right"] .hldPhotoCurrent[data-ready="true"]{
+ animation-name:hhRapidCueInRight!important;box-shadow:8px 0 20px rgba(0,0,0,.12);
+}
+.hldPhotoCrossfade[data-rapid-transition]:has(.hldPhotoCurrent[data-ready="true"]) .hldPhotoPrevious{
+ animation:hhRapidCueOutLeft 280ms cubic-bezier(.22,.73,.24,1) both!important;
+}
+.hldPhotoCrossfade[data-rapid-transition="rapid-right"]:has(.hldPhotoCurrent[data-ready="true"]) .hldPhotoPrevious{animation-name:hhRapidCueOutRight!important}
+.hldPhotoCrossfade[data-rapid-transition] .hldPhotoCurrent:not([data-ready="true"]){opacity:0!important;animation:none!important}
+@keyframes hhRapidCueInLeft{from{opacity:.35;transform:translate3d(14%,0,0) scale(.98)}to{opacity:1;transform:none}}
+@keyframes hhRapidCueInRight{from{opacity:.35;transform:translate3d(-14%,0,0) scale(.98)}to{opacity:1;transform:none}}
+@keyframes hhRapidCueOutLeft{from{opacity:1;transform:none}to{opacity:0;transform:translate3d(-9%,0,0) scale(.97)}}
+@keyframes hhRapidCueOutRight{from{opacity:1;transform:none}to{opacity:0;transform:translate3d(9%,0,0) scale(.97)}}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .hldPhotoCrossfade[data-rapid-transition] .hldPhotoCurrent[data-ready="true"]{opacity:1!important;animation:none!important;transition:none!important;transform:none!important;box-shadow:none}
+ .hldPhotoCrossfade[data-rapid-transition] .hldRapidOutgoing{display:none}
+}
