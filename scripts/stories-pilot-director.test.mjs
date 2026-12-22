@@ -69,3 +69,22 @@ test('final durable authority failure or supersession after admission fails clos
  assert.equal((await g.d.readCurrentShot(g.deps,g.request)).kind,'unavailable');
  assert.equal(calls,6);assert.equal(g.reads,1);
 });
+
+test('newer privacy or visual opt-out revokes even a finalized turn without reopening it',()=>{
+ for(const patch of [{visualAllowed:false},{exposure:'private'},{exposure:'unknown'}]){
+  const d=director(),a=d.advance(event({phase:'settled',kind:'atlas-video'}));
+  assert.equal(d.advance(event({sequence:1,...patch})).accepted,false);
+  assert.equal(d.advance(event({sequence:2,sessionKey:'other',...patch})).accepted,false);
+  assert.equal(d.isCurrent(a.lease),true);
+  const revoked=d.advance(event({sequence:2,...patch}));
+  assert.equal(revoked.accepted,true);assert.equal(revoked.action,'voice');
+  assert.equal(d.isCurrent(a.lease),false);
+  assert.equal(d.advance(event({sequence:3,phase:'settled',kind:'atlas-video'})).accepted,false);
+  assert.equal(d.advance(event({turn:2,sequence:0})).action,'preview');
+ }
+});
+test('same-turn privacy revocation during admitted storage read discards the clip',async()=>{
+ const f=fixture();f.deps.media.readShot=async()=>{f.d.advance(event({sequence:2,exposure:'private'}));return f.read};
+ assert.equal((await f.d.readCurrentShot(f.deps,f.request)).kind,'unavailable');
+ assert.equal(f.d.snapshot().action,'voice');
+});
