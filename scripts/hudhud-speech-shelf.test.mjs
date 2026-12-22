@@ -281,3 +281,14 @@ test("compact ribbon preserves the real microphone failure/help status without d
  assert.doesNotMatch(keyboard+ribbon,/getUserMedia|SpeechRecognition|speechSynthesis/);
  assert.doesNotMatch(keyboard,/inert=\{voiceMode\}/);
 });
+
+test("keyboard and composer follow actual pane size instead of a fixed width or height",()=>{
+ const css=read("app/search/hudhud-light-keyboard.css");
+ assert.match(css,/container:hh-voice-pane \/ size/);
+ assert.match(css,/--hh-keyboard-space:max\(0px,min\(55cqh,calc\(100cqh - 96px\),calc\(22cqh \+ 26cqw\)\)\)/);
+ assert.match(css,/height:var\(--hh-keyboard-space\);width:auto;max-width:none/);
+ assert.match(css,/width:100%;height:100%;max-width:none;max-height:none/);
+ assert.match(css,/grid-template-rows:repeat\(4,minmax\(0,1fr\)\)/);
+ assert.match(css,/bottom:calc\(var\(--hh-keyboard-space\) \+ var\(--hh-keyboard-gutter,7px\) \+ 6px\)/);
+ assert.match(css,/@container hh-voice-pane \(max-height:210px\)/);
+});
