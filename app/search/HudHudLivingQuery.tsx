@@ -58,7 +58,10 @@ export default function HudHudLivingQuery({query,raw}:{query:string;raw:string})
   hudHudLatestVoiceIntent(raw)===query?raw:query;
  const from=label==="Preparing your answer"?label:previous;
  return <div role="status" className="hhLivingQuery" dir="auto">
-  <span className="shcIntentScreenReader">{label}</span>
-  <WordChange key={from+"|"+label} from={from} to={label}/>
+  <span className="shcIntentScreenReader">{label}. Thinking…</span>
+  <div className="hhLivingQueryContent">
+   <WordChange key={from+"|"+label} from={from} to={label}/>
+   <span className="hhLivingQueryThinking" aria-hidden="true">Thinking…</span>
+  </div>
  </div>;
 }

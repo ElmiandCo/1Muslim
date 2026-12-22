@@ -55,3 +55,5 @@ html[data-one-chrome="night"] .hhInlineComposerHeader button,.smhNight .hhInline
 .hhInlineComposer footer{display:flex;flex-direction:column;align-items:stretch;gap:6px;min-height:0;margin-top:auto}
 .hhInlineComposer footer .hhInlineComposeCount{align-self:flex-end}
 .hhInlineComposer footer .hhInlineComposeSend{flex:0 0 48px;width:100%;min-width:0;max-width:none;justify-content:space-between;padding:0 18px}
+
+.hhInlineDraftActions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.hhInlineDraftActions>button{font:600 12px system-ui;color:inherit;background:transparent;border:1px solid #91a2b740;border-radius:10px;padding:8px;cursor:pointer}

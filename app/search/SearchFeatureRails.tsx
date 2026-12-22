@@ -1,8 +1,11 @@
 "use client";
 import Link from "next/link";
+import HomePulseTopics from "./HomePulseTopics";
+import HomeShopExplore from "./HomeShopExplore";
+import "./home-app-launchpad.css";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {createClient} from "../../utils/supabase/client";
-import {buildHomeGalleryPhotos,galleryPhotosFromSource,photoQuickHudHudQuery,safeGalleryUrl,type GalleryPhoto} from "./search-home-gallery-data";
+import {HOME_GALLERY_PHOTOS,buildHomeGalleryPhotos,galleryPhotosFromSource,photoQuickHudHudQuery,safeGalleryUrl,type GalleryPhoto} from "./search-home-gallery-data";
 import {homeFeatureSlot,homeFeatureNextTick,homeFeatureIndex} from "../lib/home-feature-rotation";
 import {isHudHudSceneQuestion} from "../lib/hudhud-live-screen-context";
 import {planHudHudMedia} from "../lib/hudhud-media-director";
@@ -43,12 +46,33 @@ function FeatureIcon({icon}:{icon:Destination["icon"]}) {
 }
 
 
+const launchApps=[
+ {label:"Profile",detail:"Your world",href:"/profile",icon:"profile",tone:"blue"},
+ {label:"Stories",detail:"Create & watch",href:"/stories",icon:"stories",tone:"violet"},
+ {label:"1PuLsE",detail:"Community posts",href:"/pulse",icon:"posts",tone:"rose"},
+ {label:"1News",detail:"Current stories",href:"/qibla/newsroom",icon:"news",tone:"blue",logo:"/assets/1news-logo.svg"},
+ {label:"1Shop",detail:"Find products",href:"/shop",icon:"shop",tone:"green",logo:"/assets/1shop-logo.png"},
+ {label:"HudHud",detail:"AI companion",href:"/hudhud",icon:"ai",tone:"violet",logo:"/assets/hudhud-logo.PNG"},
+ {label:"Plans",detail:"Membership & Pro",href:"/membership",icon:"plans",tone:"gold"},
+ {label:"DeepWatch",detail:"Films & shows",href:"/deepwatch",icon:"watch",tone:"rose"},
+ {label:"Prayer",detail:"Times & learning",href:"/widget-tools/prayer",icon:"prayer",tone:"green"},
+ {label:"Qur’an",detail:"Read & listen",href:"/quran-library",icon:"book",tone:"gold"},
+ {label:"Messenger",detail:"Conversations",href:"/messages",icon:"message",tone:"blue"},
+ {label:"Live",detail:"Join the Ummah",href:"/streaming",icon:"live",tone:"rose"},
+ {label:"Qibla",detail:"Direction compass",href:"/profile?compass=1",icon:"compass",tone:"green"}
+] as const;
+function LaunchGlyph({icon}:{icon:string}){
+ const paths:Record<string,string>={profile:"M5 20c0-4 3-6 7-6s7 2 7 6M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8",stories:"M4 4h16v16H4z M9 8l7 4-7 4z",plans:"M4 7h16v13H4z M7 7V4h10v3 M4 11h16 M8 16h3"};
+ if(paths[icon])return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[icon]}/></svg>;
+ return <FeatureIcon icon={icon as Destination["icon"]}/>;
+}
+
 type Episode={video_id:string;title:string|null;canonical_title:string|null;episode_title:string|null;cover_url:string|null;episode_number:number|null;categories?:string[]|null};
 /** A single rail for guests and members: images first; real app shortcuts
  * return on the left after this tab's first explicitly submitted search.
  * HudHud-supplied photos take priority; never persist photo data or publish art.
  */
-export default function SearchFeatureRails({query="",images,onPhotoQuery,layout="default"}:{query?:string;images?:unknown;onPhotoQuery:(question:string)=>void;layout?:"default"|"editorial"}){
+export default function SearchFeatureRails({query="",images,onPhotoQuery,onProfile,layout="default"}:{query?:string;images?:unknown;onPhotoQuery:(question:string)=>void;onProfile?:()=>void;layout?:"default"|"editorial"}){
   const rail=useRef<HTMLElement>(null);
   const [lastQuery,setLastQuery]=useState("");
   const [searchedPhotos,setSearchedPhotos]=useState<GalleryPhoto[]>([]);
@@ -192,11 +216,23 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
   const showShortcuts=Boolean(activeTopic);
   const editorial=layout==="editorial";
   const exploreTitle=editorial?"Topics":"Explore 1Muslim";
+  const sectionRef=useRef<HTMLElement>(null);
+  const ask=(question:string)=>{
+    const stage=sectionRef.current?.closest(".smhPage")?.querySelector<HTMLElement>(".smhResponseSpace");
+    stage?.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
+    onPhotoQuery(question);
+  };
   const picture=(photo:GalleryPhoto,index:number)=><div
     key={photo.topic+"|"+index} className="dsGalleryCard dsGalleryQuickCard">
     <button className="dsGalleryAsk" type="button"
       aria-label={"Ask HudHud about "+(photo.topic==="Search result"?photo.title:photo.topic)}
-      onClick={()=>onPhotoQuery(photoQuickHudHudQuery(photo))}>
+      onClick={event=>{
+       const curated=HOME_GALLERY_PHOTOS.find(item=>item.imageUrl===photo.imageUrl&&item.title===photo.title);
+       const question=curated?"Tell me about "+curated.title:photoQuickHudHudQuery(photo);
+       const selectedImage=event.currentTarget.querySelector("img");
+       if(selectedImage?.complete&&selectedImage.naturalWidth>0&&!hudHudConversationNeedsNoWebPhotos(question)&&!hudHudProphetVisual(question))publishHomeSourcedPhotos(question,[photo]);
+       ask(question);
+      }}>
       <img key={photo.imageUrl} src={photo.imageUrl} alt={photo.title} loading={index<3?"eager":"lazy"}
         referrerPolicy="no-referrer" onError={event=>{event.currentTarget.style.opacity="0"}}/>
       <span className="dsGalleryCaption"><strong>{photo.topic==="Search result"?photo.title:photo.topic}</strong>
@@ -217,7 +253,19 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
     <span className="dsGalleryPlay" aria-hidden="true">▶</span>
     <span className="dsGalleryCaption"><strong>DeepWatch</strong><small>{episode?"Movie · "+episode.title:"Movies · Cinema & shows"}</small></span>
   </Link>;
-  return <section className="dsExploreFeatureSection" aria-labelledby="dsExploreFeatureTitle">
+  if(editorial)return <section ref={sectionRef} className="dsExploreFeatureSection hhLaunchpad" aria-label="Explore 1Muslim">
+    <HomePulseTopics onAsk={ask}/>
+    <div className="dsSectionHead"><h2>Explore 1Muslim</h2></div>
+    <nav className="hhLaunchApps" aria-label="1Muslim apps and widgets" tabIndex={0}>
+     {launchApps.map(app=>{
+      const contents=<><span className="hhLaunchGlyph">{("logo" in app)?<img src={app.logo} alt="" loading="lazy"/>:<LaunchGlyph icon={app.icon}/>}</span><span className="hhLaunchCopy"><strong>{app.label}</strong><small>{app.detail}</small></span><span className="hhLaunchArrow" aria-hidden="true">↗</span></>;
+      return app.icon==="profile"&&onProfile?<button type="button" key={app.href} className="hhLaunchApp" data-tone={app.tone} onClick={onProfile}>{contents}</button>:<Link key={app.href} className="hhLaunchApp" data-tone={app.tone} href={app.href}>{contents}</Link>;
+     })}
+    </nav>
+    {activeTopic&&photos.length>0&&<section className="hhLaunchRelated" aria-label="Related search topics"><h3>Related topics</h3><nav ref={rail} className="dsFeatureRail dsImageExploreRail" aria-label="Related photographs" tabIndex={0}>{rotatingPhotos.slice(0,10).map((photo,index)=>picture(photo,index))}</nav></section>}
+    <HomeShopExplore/>
+   </section>;
+  return <section ref={sectionRef} className="dsExploreFeatureSection" aria-labelledby="dsExploreFeatureTitle">
     <div className="dsSectionHead"><h2 id="dsExploreFeatureTitle">{exploreTitle}</h2></div>
     <nav ref={rail} className="dsFeatureRail dsImageExploreRail" aria-label={showShortcuts?
       editorial?"Photos related to your search; tap a photo to ask HudHud":
@@ -234,7 +282,7 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
       {rotatingPhotos.slice(3).map((photo,index)=>picture(photo,index+3))}
       {editorial&&showShortcuts&&!photos.length&&<span className="dsEditorialPhotoNote">{prophetQuery?"Prophet names are presented in Arabic calligraphy above.":"Related photographs will appear when a relevant source is available."}</span>}
     </nav>
-    {editorial&&!showShortcuts&&<nav className="dsEditorialDestinations" aria-label="Explore 1Muslim sections">
+    {editorial&&showShortcuts&&<nav className="dsEditorialDestinations" aria-label="Explore 1Muslim sections">
       {destinations.map(item=><Link className="dsFeatureCard" href={item.href} key={item.href}
         aria-label={item.label+": "+item.detail}>
          <span className="dsFeatureIcon"><FeatureIcon icon={item.icon}/></span>
