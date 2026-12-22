@@ -1245,10 +1245,10 @@ export default function SearchHudHudCardStack({
  const idleMotionSubjects=useMemo(()=>Array.from(new Set(Object.values(HUDHUD_IDLE_MOTION_SUBJECTS))),[]);
  const [idleMotionIndex,setIdleMotionIndex]=useState(0);
  useEffect(()=>{
-  if(!idleMotionActive||listening||inlineComposer?.active)return;
+  if(!idleMotionActive||inlineComposer?.active)return;
   const timer=window.setInterval(()=>{if(!document.hidden)setIdleMotionIndex(old=>(old+1)%idleMotionSubjects.length)},45000);
   return()=>window.clearInterval(timer);
- },[idleMotionActive,listening,inlineComposer?.active,idleMotionSubjects]);
+ },[idleMotionActive,inlineComposer?.active,idleMotionSubjects]);
  const motionSubject=hasReply?(activeCue?.query||motionPlan.subject):
   idleMotionSubjects[idleMotionIndex]||hudHudIdleMotionSubject(galleryPhoto.title);
  const motionAllowed=Boolean(!salahRequest&&!salahGuide&&!compound&&!pinned&&!portraitActive&&!singleHero&&!historicalTopic(question)&&!privateConversation&&!directionMode&&!requestedVerseKey&&
@@ -2468,7 +2468,7 @@ export default function SearchHudHudCardStack({
      {/* Continue live public-media discovery for all other topics. Only ONE
          director owns the stage: no simultaneous GIF/photo swaps. */}
      {!quranAnalytics&&<HudHudMotionOverlay subject={motionSubject}
-      enabled={motionAllowed&&(!idleMotionActive||!listening&&!inlineComposer?.active&&(!dual||ambientImage&&showingIdle))&&
+      enabled={motionAllowed&&(hasReply||idleMotionActive&&!inlineComposer?.active&&(!dual||ambientImage&&showingIdle))&&
        !presentationVisible&&galleryPage===0&&selectedGallery.length===0}
       paused={Boolean(liveTranscript.trim()||inlineComposer?.active)} idleMode={idleMotionActive} maxVideoSeconds={18}
       onStart={idleMotionActive?()=>{idleClipStarted.current=true}:undefined}

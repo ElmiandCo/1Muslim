@@ -1,13 +1,32 @@
 "use client";
 import {useEffect,useLayoutEffect,useRef,type FormEvent} from "react";
 import "./hudhud-card-composer.css";
+import {applyWritingSpeech,editWritingDraft,undoWritingDraft,tidyWritingDraft,emptyWritingDraft,WRITING_SPEECH_EVENT} from "../lib/hudhud-writing-draft";
 
 export type HudHudInlineComposer={
  active:boolean;draft:string;speechText:string;listening:boolean;disabled?:boolean;
  onChange:(value:string)=>void;onSend:()=>void;onClose:()=>void;onMicrophone:()=>void;
 };
-export default function HudHudCardComposer({active,draft,speechText,listening,disabled,onChange,onSend,onClose}:HudHudInlineComposer){
+export default function HudHudCardComposer({active,draft,speechText,listening,disabled,onChange,onSend,onClose,onMicrophone}:HudHudInlineComposer){
  const input=useRef<HTMLTextAreaElement>(null);
+ const edits=useRef(emptyWritingDraft);
+ const actions=useRef({draft,onChange});
+ actions.current={draft,onChange};
+ const update=(value:string)=>{edits.current=editWritingDraft(edits.current,value);onChange(value)};
+ useEffect(()=>{
+  if(!active)return;
+  edits.current=editWritingDraft(edits.current,actions.current.draft);
+  const capture=(event:Event)=>{
+   if(!input.current?.getClientRects().length||getComputedStyle(input.current).visibility==="hidden")return;
+   const {text,final}=(event as CustomEvent<{text:string;final:boolean}>).detail;
+   event.preventDefault();
+   if(!final)return;
+   edits.current=applyWritingSpeech(editWritingDraft(edits.current,actions.current.draft),text);
+   actions.current.onChange(edits.current.text.slice(0,900));
+  };
+  window.addEventListener(WRITING_SPEECH_EVENT,capture);
+  return()=>window.removeEventListener(WRITING_SPEECH_EVENT,capture);
+ },[active]);
  const speech=useRef<HTMLParagraphElement>(null);
  const followSpeech=useRef(true);
  useLayoutEffect(()=>{if(active&&speech.current&&followSpeech.current)speech.current.scrollTop=speech.current.scrollHeight},[active,speechText]);
@@ -31,10 +50,11 @@ export default function HudHudCardComposer({active,draft,speechText,listening,di
    </header>
    <textarea ref={input} rows={5} maxLength={900} aria-label="Type your message directly in the HudHud card"
     value={draft} placeholder="Ask HudHud anything…" autoComplete="off" spellCheck
-    onChange={event=>onChange(event.target.value)}
+    onChange={event=>update(event.target.value)}
     onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.nativeEvent.isComposing&&window.matchMedia("(pointer:fine)").matches){event.preventDefault();if(draft.trim()&&!disabled)onSend()}}}/>
    {speechText.trim()&&<p ref={speech} className="hhInlineComposeInterim" role="status" aria-live="polite" onScroll={event=>{const p=event.currentTarget;followSpeech.current=p.scrollHeight-p.scrollTop-p.clientHeight<12}}><span aria-hidden="true">◉ </span>{speechText}</p>}
    <footer>
+    <div className="hhInlineDraftActions"><button type="button" className="hhInlineComposeMic" onClick={onMicrophone} aria-pressed={listening}>{listening?"Listening":"Dictate"}</button><button type="button" onClick={()=>{edits.current=undoWritingDraft(edits.current);onChange(edits.current.text)}}>Undo</button><button type="button" onClick={()=>update(tidyWritingDraft(draft))}>Clean up</button><button type="button" onClick={()=>update("")}>Clear</button></div>
     <span className="hhInlineComposeCount" aria-label={draft.length+" of 900 characters"}>{draft.length} / 900</span>
     <button className="hhInlineComposeSend" type="submit" disabled={!draft.trim()||disabled} aria-label="Send your message to HudHud"><span>Send</span><span aria-hidden="true">↑</span></button>
    </footer>

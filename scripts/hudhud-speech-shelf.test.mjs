@@ -130,8 +130,9 @@ test("light keyboard reuses Home command routing and preserves the native input 
  assert.match(card,/<HudHudLightKeyboard idle=\{canCanvasMic/);
  assert.match(card,/<HudHudLightKeyboard[^\n]+onSend=\{text=>\(onMessengerSend\?\?onIdlePhotoQuery\)\?\.\(text\)\}/);
  assert.match(card,/<HudHudSpeechShelf/);
- assert.match(keyboard,/const \[draft,setDraft\]=useState\(""\)/);
- assert.match(keyboard,/onFocus=\{\(\)=>setNative\(true\)\}/);
+ assert.match(keyboard,/const \[writing,setWriting\]=useState\(emptyWritingDraft\)/);
+ assert.match(keyboard,/const draft=writing\.text/);
+ assert.match(keyboard,/onFocus=\{\(\)=>\{begin\(\);setNative\(true\)\}\}/);
  assert.match(keyboard,/onBlur=\{\(\)=>setNative\(false\)\}/);
  assert.match(keyboard,/inert=\{!visible\}/);
  assert.match(keyboard,/onSend\(draft\.trim\(\)\)/);
@@ -280,4 +281,18 @@ test("compact ribbon preserves the real microphone failure/help status without d
  assert.ok(css.includes(".hhConversationMicNotice:not(:empty)"));
  assert.doesNotMatch(keyboard+ribbon,/getUserMedia|SpeechRecognition|speechSynthesis/);
  assert.doesNotMatch(keyboard,/inert=\{voiceMode\}/);
+});
+
+test("writing draft edits preserve the original text and never send it",async()=>{
+ const {spawnSync}=await import("node:child_process");
+ const url=new URL("../app/lib/hudhud-writing-draft.ts",import.meta.url).href;
+ const program=`import assert from "node:assert/strict"; import {emptyWritingDraft,editWritingDraft,applyWritingSpeech} from "${url}"; let d=editWritingDraft(emptyWritingDraft,"My favorite color is"); d=applyWritingSpeech(d,"blue"); assert.equal(d.text,"My favorite color is blue"); d=applyWritingSpeech(d,"erase everything"); assert.equal(d.text,""); d=applyWritingSpeech(d,"bring it back"); assert.equal(d.text,"My favorite color is blue"); d=applyWritingSpeech(d,"just erase the word blue"); assert.equal(d.text,"My favorite color is"); d=applyWritingSpeech(d,"green"); assert.equal(d.text,"My favorite color is green");`;
+ const result=spawnSync(process.execPath,["--experimental-strip-types","--input-type=module","-e",program],{encoding:"utf8"});
+ assert.equal(result.status,0,result.stderr);
+ const guest=read("app/lib/use-hudhud-guest-voice-caption.ts"),member=read("app/search/SearchMemberHome.tsx");
+ assert.ok(guest.includes("if(routeWritingSpeech(heard,draftFinal))"));
+ assert.ok(member.includes("if(routeWritingSpeech(heard,allFinal))"));
+ const keys=read("app/search/HudHudLightKeyboard.tsx");
+ assert.ok(keys.includes("applyWritingSpeech(old,text)"));
+ assert.ok(keys.includes("className=\"hhKeyPop\""));
 });

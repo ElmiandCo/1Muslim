@@ -1,6 +1,6 @@
 /** Ephemeral on-device editing; recognizing speech is not permission to search. */
 export type WritingDraft={text:string;undo:string[]};
-const LIMIT=4000;
+const LIMIT=1800;
 export const emptyWritingDraft:WritingDraft={text:"",undo:[]};
 export function editWritingDraft(state:WritingDraft,text:string):WritingDraft{
  const next=text.slice(0,LIMIT);

@@ -2101,7 +2101,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
        micEnabledByTap.current=true;setPaused(false);setVoiceError("");startRecognition(true);
       }} onPause={toggleHomeStory} playbackPaused={storyPaused} onStopForReset={()=>{stopAudio()}} onDescribeMedia={description=>say(description)}
       fusionPort={fusionPort} onIdlePhotoQuery={topic=>runQuestion(topic,"hudhud")}
-      onMessengerSend={text=>runQuestion(text,"hudhud")}
+      onMessengerSend={text=>{disarmMic();setSearch("");setManualDraft("");setLiveTranscript("");runQuestion(text,"search")}}
       onMessengerMicrophone={ensureMicListening} speakerOn={voiceOn} onSpeakerToggle={toggleVoice}
       onCommandCenterTap={ensureMicListening} onMicOff={disarmMic}
      onReset={closeQuranPresentation}

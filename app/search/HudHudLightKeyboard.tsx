@@ -9,7 +9,7 @@ import "./hudhud-writing-keyboard.css";
 const LETTERS=["qwertyuiop","asdfghjkl","zxcvbnm"];
 const SYMBOLS=["1234567890","@#$%&*()-","!?.,:;/'"];
 const EMOJI=["😊","❤️","😂","👍","✨","🤔","🤲","☝️","🌙","📚","💚","👋","🙏","🌍","✅"];
-const LIMIT=4000;
+const LIMIT=1800;
 const MAX_IMAGE=10*1024*1024;
 type Props={idle:boolean;available:boolean;searchKey:string;listening:boolean;onSend:(text:string)=>void;onHistory:()=>void;
  compact?:boolean;response?:string;transcript?:string;preparing?:boolean;speaking?:boolean;permissionReady?:boolean;micNotice?:string;onTalk?:()=>void;onExpand?:()=>void};
@@ -39,7 +39,7 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
  useEffect(()=>{
   if(!available||!compact)return;
   const receive=(event:Event)=>{
-   if(!draftingRef.current||!input.current?.getClientRects().length||input.current.closest("[inert]"))return;
+   if(!draftingRef.current||!input.current?.getClientRects().length||input.current.closest("[inert]")||getComputedStyle(input.current).visibility==="hidden")return;
    const {text,final}=(event as CustomEvent<{text:string;final:boolean}>).detail;
    event.preventDefault();
    if(final){setWriting(old=>applyWritingSpeech(old,text));setInterim("")}else setInterim(text);
@@ -101,7 +101,7 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
     (symbols?SYMBOLS:LETTERS).map((row,index)=><div className="hhLightKeyRow" key={index} data-row={index}>
      {index===2&&!symbols&&<button type="button" className="hhLightKeyAction" aria-label="Shift" aria-pressed={shift} onClick={()=>setShift(v=>!v)}>⇧</button>}
      {Array.from(row).map(key=><button type="button" key={key}
-      onClick={()=>append(shift&&!symbols?key.toUpperCase():key)}>{shift&&!symbols?key.toUpperCase():key}{pop(shift&&!symbols?key.toUpperCase():key)||pop(key.toUpperCase())}</button>)}
+      onClick={()=>append(shift&&!symbols?key.toUpperCase():key)}>{shift&&!symbols?key.toUpperCase():key}{pop(key)||pop(key.toUpperCase())}</button>)}
      {index===2&&<button type="button" className="hhLightKeyAction" aria-label="Delete last character" onClick={erase}>⌫{pop("⌫")}</button>}
     </div>)}
     <div className="hhLightKeyRow hhLightKeyBottom">
@@ -121,7 +121,7 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
    <textarea ref={input} rows={1} aria-label="Ask HudHud using your device keyboard" placeholder="Ask HudHud"
     value={draft} maxLength={LIMIT} dir="auto" autoComplete="off"
     onChange={event=>{begin();setDraft(event.target.value)}} onFocus={()=>{begin();setNative(true)}} onBlur={()=>setNative(false)}
-    onKeyDown={event=>{if(event.nativeEvent.isComposing&&event.key==="Enter")event.stopPropagation()}}/>
+    onKeyDown={event=>{if(event.nativeEvent.isComposing)return;if(event.key==="Enter"&&!event.shiftKey&&matchMedia("(pointer:fine)").matches){event.preventDefault();send()}}}/>
    {available&&<button type="button" className="hhDraftMic" aria-label={drafting&&listening?"Listening into draft":"Dictate into draft"} aria-pressed={drafting&&listening} onClick={()=>{begin();if(!listening)onTalk?.()}}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></svg></button>}
    <button type="submit" aria-label={draft.trim()?"Send message to HudHud":"Open chat history"} disabled={!!photo}>↑</button>
    {drafting&&<div className="hhDraftTools" aria-label="Draft editing tools">
