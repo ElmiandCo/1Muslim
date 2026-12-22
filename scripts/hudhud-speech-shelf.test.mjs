@@ -391,12 +391,15 @@ test("explicit Stop fences delayed first results even without speechstart or int
  assert.ok(inline.includes('removeEventListener(WRITING_SPEECH_EVENT,capture);endWritingDictation(dictationIntent.current)'));
 });
 
-test("idle typography erases both complete halves together; actual activity hides the prompt",()=>{
- const ribbon=read("app/search/HudHudConversationRibbon.tsx"),css=read("app/search/hudhud-light-keyboard.css");
- assert.ok(ribbon.includes('<span>Tap to talk,</span>{" "}<span>or Type below.</span>'));
+test("owner-approved clean keyboard ribbon has no idle coaching or lower arrows, retains actual speech states and gestures",()=>{
+ const ribbon=read("app/search/HudHudConversationRibbon.tsx");
+ assert.doesNotMatch(ribbon,/Tap to talk|or Type below|hhIdleTypography|hhConversationNav|hhConversationIdentity/);
  assert.ok(ribbon.includes('!draftActive&&!draft&&!talkIntent&&!speaking&&!micNotice'));
- assert.ok(css.includes('hhEraseIdleHalf 280ms steps(14,end) both'));
- assert.doesNotMatch(ribbon,/hhConversationIdentity/);
+ assert.ok(ribbon.includes('role==="thinking"?"Thinking…"'));
+ assert.ok(ribbon.includes('role==="listening"?"I’m listening."'));
+ assert.ok(ribbon.includes('hhConversationMicNotice'));
+ assert.ok(ribbon.includes('onNavigate?.(direction)'));
+ assert.ok(ribbon.includes('onExpand()'));
 });
 test("idle preview selects a local visual preference and never starts audio recognition",()=>{
  const ribbon=read("app/search/HudHudConversationRibbon.tsx"),voice=read("app/components/HudHudVoiceRibbon.tsx"),stack=read("app/search/SearchHudHudCardStack.tsx");
