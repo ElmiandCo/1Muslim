@@ -63,8 +63,6 @@ function Confidence({readings,loading,userId}:{readings:QuranReading[];loading:b
  const thisWeek=Array.from({length:7},(_,i)=>shift(today,i-6));
  const weeklyVisits=thisWeek.reduce((n,d)=>n+(indexed.byDate.get(d)?.size||0),0);
  const lastWeek=thisWeek.reduce((n,d)=>n+(indexed.byDate.get(shift(d,-7))?.size||0),0);
- const weeks=Array.from({length:14},(_,i)=>shift(today,i-13));
- const maxVisits=Math.max(1,...weeks.map(d=>indexed.byDate.get(d)?.size||0));
  const chapters=VERSES.map((total,i)=>{
   const keys=indexed.chapterKeys.get(i+1)||[];
   return {id:i+1,name:SURAHS[i]||"Surah "+(i+1),total,count:keys.length,keys};
@@ -147,7 +145,7 @@ function Confidence({readings,loading,userId}:{readings:QuranReading[];loading:b
   </section>
   <div className={styles.lowerGrid}>
    <section className={styles.activity}><div className={styles.sectionHead}><div><span className={styles.eyebrow}>YOUR READING RHYTHM</span><h3>Last 14 days</h3></div><span>{number(weeklyVisits)} visits · 7D</span></div>
-    <div className={styles.activityGrid} aria-label="Verse visits during the last fourteen calendar days">{weeks.map(date=>{const count=indexed.byDate.get(date)?.size||0;return <div key={date} className={styles.activitySlot} title={labelDate(date)+": "+number(count)+" verses logged"}><b>{count||"·"}</b><div><i style={{height:Math.max(3,Math.round(count/maxVisits*100))+"%"}}/></div><small>{labelDate(date,true)}</small></div>})}</div>
+    <QuranAnalyticsChart readings={readings} today={today} compact loading={loading} initialMetric="visits" initialPreset="14D"/>
     <p className={styles.muted}>Each bar represents verse visits recorded on that day. The main completion graph counts each distinct verse only once.</p>
    </section>
    <section className={styles.inspiration}><div className={styles.sectionHead}><div><span className={styles.eyebrow}>A VERSE TO REVISIT</span><h3>{saved.includes(preferred||"")?"⭐ From your saved verses":"From your reading history"}</h3></div><span>QUR'AN</span></div>

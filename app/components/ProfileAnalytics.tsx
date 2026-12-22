@@ -1,5 +1,7 @@
 "use client";
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useEffect,useMemo,useState} from "react";
+import AnalyticsTimeline,{type TimelineMetric} from "./AnalyticsTimeline";
+import {dayNumber,type DailyRow} from "../lib/interactive-chart-data.mjs";
 import {createClient} from "../../utils/supabase/client";
 import Link from "next/link";
 import ProfileMemberStats from "./ProfileMemberStats";
@@ -9,6 +11,7 @@ import "./profile-activity-dashboard.css";
 type Reading={verse_key:string;read_on:string};
 function ArrowIcon(){return <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 19 19 5M8 5h11v11"/></svg>}
 const TIME_KEY="1muslim:page-screen-time-v1";
+const SCREEN_METRICS:TimelineMetric[]=[{key:"minutes",label:"Screen time (minutes)",aggregation:"sum",format:"decimal",kind:"bar"}];
 const SPACES_VISIBILITY_KEY="1muslim:analytics:top-spaces-expanded:v1:";
 const fmt=(s:number)=>s>=3600?`${Math.floor(s/3600)}h ${Math.round(s%3600/60)}m`:`${Math.floor(s/60)}m`;
 const day=(offset:number)=>{const d=new Date();d.setDate(d.getDate()-offset);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
@@ -56,7 +59,6 @@ export function ProfileActivityTracker(){
  return null;
 }
 export default function ProfileAnalytics({inline=false,userId}:{inline?:boolean;userId?:string}={}){
- const [resetConfirm,setResetConfirm]=useState(false),[resetBusy,setResetBusy]=useState(false),[resetError,setResetError]=useState("");
  const [placesExpanded,setPlacesExpanded]=useState(true);
  useEffect(()=>{try{const saved=localStorage.getItem(SPACES_VISIBILITY_KEY+(userId||"device"));setPlacesExpanded(saved!=="0")}catch{setPlacesExpanded(true)}},[userId]);
  const togglePlaces=()=>setPlacesExpanded(current=>{const next=!current;try{localStorage.setItem(SPACES_VISIBILITY_KEY+(userId||"device"),next?"1":"0")}catch{}return next});
@@ -69,14 +71,7 @@ export default function ProfileAnalytics({inline=false,userId}:{inline?:boolean;
   }catch(e){setRefreshError(e instanceof Error?e.message:"Could not refresh Qur’an progress.")}finally{setLoading(false)}
  },[]);
  useEffect(()=>{if(!open&&!inline)return;void reload();const refresh=()=>{if(document.visibilityState==="visible")void reload()};window.addEventListener("focus",refresh);document.addEventListener("visibilitychange",refresh);window.addEventListener("1muslim:quran-reading-updated",refresh);return()=>{window.removeEventListener("focus",refresh);document.removeEventListener("visibilitychange",refresh);window.removeEventListener("1muslim:quran-reading-updated",refresh)}},[open,inline,reload]);
- const resetReading=async()=>{
-  if(resetBusy)return;setResetBusy(true);setResetError("");
-  try{const db=createClient();const {data:{user},error:authError}=await db.auth.getUser();if(authError||!user)throw Error("Sign in to reset synchronized reading progress.");
-   const {error}=await db.from("quran_reading_events").delete().eq("user_id",user.id);if(error)throw error;
-   localStorage.removeItem("1muslim:quran-reading-events");localStorage.removeItem("1muslim:quran-library-visited");
-   setReadings([]);setResetConfirm(false);window.dispatchEvent(new Event("1muslim:quran-progress-reset"));
-  }catch(e){setResetError(e instanceof Error?e.message:"Unable to reset reading progress. Please retry.")}finally{setResetBusy(false)}
- };
+ const screenChartRows=useMemo<DailyRow[]>(()=>Object.entries(screen).filter(([date,values])=>Number.isFinite(dayNumber(date))&&values&&typeof values==="object"&&Object.values(values).every(n=>typeof n==="number"&&Number.isFinite(n)&&n>=0)).map(([date,values])=>({date,minutes:Object.values(values).reduce((a,b)=>a+b,0)/60})),[screen]);
  const dates=Array.from({length:7},(_,i)=>day(6-i));
  const today=screen[day(0)]||{},week=dates.reduce((total,d)=>total+Object.values(screen[d]||{}).reduce((a,b)=>a+b,0),0);
  const todaySeconds=Object.values(today).reduce((a,b)=>a+b,0);
@@ -92,7 +87,6 @@ export default function ProfileAnalytics({inline=false,userId}:{inline?:boolean;
  },{} as Record<string,{path:string;seconds:number;largestVisit:number}>));
  const topPages=timeBySpace.sort((a,b)=>b.seconds-a.seconds).slice(0,5).map(({path,seconds})=>[path,seconds] as [string,number]);
  const dayTotals=dates.map(date=>({date,seconds:Object.values(screen[date]||{}).reduce((a,b)=>a+b,0)}));
- const peak=Math.max(1,...dayTotals.map(d=>d.seconds));
  const activeDays=dayTotals.filter(d=>d.seconds>0).length;
  const topTotal=topPages[0]?.[1]||1;
  const spotlight=topPages[0]?pageDetails(topPages[0][0]):null;
@@ -107,15 +101,7 @@ export default function ProfileAnalytics({inline=false,userId}:{inline?:boolean;
    <div className="activityHeroPrimary"><span>Last 7 days</span><strong>{fmt(week)}</strong><small>{activeDays} of 7 days active</small></div>
    <div className="activityHeroSecondary"><span>Today</span><strong>{fmt(todaySeconds)}</strong><small>Daily average · {fmt(average)}</small></div>
   </div>
-  <div className="activityWeekGraph" aria-label="Daily screen time for the past seven days">
-   <div className="activityGraphHead"><strong>Daily rhythm</strong><span>LAST 7 DAYS</span></div>
-   <div className="activityGraphGrid">
-    {dayTotals.map(({date,seconds},index)=><div key={date} className={"activityGraphDay"+(index===6?" isToday":"")} title={new Date(date+"T12:00:00").toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"})+" · "+fmt(seconds)} aria-label={new Date(date+"T12:00:00").toLocaleDateString(undefined,{weekday:"long"})+": "+fmt(seconds)}>
-     <div className="activityGraphColumn"><div className="activityGraphFill" style={{height:seconds?Math.max(5,Math.round(seconds/peak*100))+"%":"0%"}}/></div>
-     <span>{new Date(date+"T12:00:00").toLocaleDateString(undefined,{weekday:"short"}).slice(0,2)}</span>
-    </div>)}
-   </div>
-  </div>
+  <AnalyticsTimeline rows={screenChartRows} metrics={SCREEN_METRICS} today={day(0)} initialPreset="7D" source="This device only · recorded foreground activity; missing device dates are unavailable"/>
   {spotlight&&<p className="activityWeekNote"><span aria-hidden="true">✦</span> You spent the most time in <strong>{spotlight.name}</strong> this week.</p>}
  </section>
  <section className="activityPlaces" aria-label="Where your time went">
@@ -131,8 +117,8 @@ export default function ProfileAnalytics({inline=false,userId}:{inline?:boolean;
  </section>
  {refreshError&&<p className="profileAnalyticsResetError" role="alert">{refreshError}</p>}
  <QuranIntelligenceDashboard readings={readings} loading={loading} userId={userId}/>
- <div className="profileAnalyticsProgressHeading"><h3>Reading journey controls <small>Only your Qur’an activity is affected by a reset.</small></h3><button type="button" onClick={()=>setResetConfirm(true)} disabled={resetBusy}>↻ Start new journey</button></div>
- {resetConfirm&&<div className="profileAnalyticsResetConfirm" role="group" aria-label="Confirm reset Qur’an progress"><strong>Start a new reading journey?</strong><p>This clears your saved verse history and completion graph across devices. Screen time and other profile information remain unchanged. This cannot be undone.</p><div><button type="button" onClick={()=>setResetConfirm(false)} disabled={resetBusy}>Cancel</button><button type="button" onClick={()=>void resetReading()} disabled={resetBusy}>{resetBusy?"Resetting…":"Reset reading progress"}</button></div></div>}{resetError&&<p role="alert" className="profileAnalyticsResetError">{resetError}</p>}
+ <div className="profileAnalyticsProgressHeading"><h3>Reading journey controls <small>Your saved reading history is protected.</small></h3><button type="button" disabled aria-describedby="quran-journey-restart-status">↻ Start new journey</button></div>
+ <p id="quran-journey-restart-status" className="profileAnalyticsMuted" role="status">Restart is temporarily unavailable while we add history-preserving journeys. Your saved verse history remains intact.</p>
  {loading&&<p className="profileAnalyticsMuted">Loading reading history…</p>}<p className="profileAnalyticsMuted">Qur’an Intelligence uses your real saved verse activity. Starred verse shortcuts are currently stored on this device; reading progress remains synced. Screen time is tracked on this device only.</p>
  <a className="profileAnalyticsLink" href="/quran-library">Open Qur’an Library →</a>
  {userId&&<div className="profileAnalyticsJourney" aria-label="Member journey insights"><ProfileMemberStats userId={userId}/></div>}

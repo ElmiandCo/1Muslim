@@ -19,6 +19,7 @@ export default function HudHudQuranAnalyticsSlideshow({userId,stepRef,expanded=f
  stepRef?:{current:((step:number)=>void)|null};userId:string|null;expanded?:boolean;onExpandedChange?:(expanded:boolean)=>void;
 }){
  const [rows,setRows]=useState<QuranReading[]>([]);
+ const [loadedFor,setLoadedFor]=useState<string|null>(null);
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState(false);
  const [slide,setSlide]=useState(0);
@@ -27,7 +28,7 @@ export default function HudHudQuranAnalyticsSlideshow({userId,stepRef,expanded=f
 
  useEffect(()=>{
   let active=true;
-  setLoading(true);setError(false);setRows([]);
+  setLoading(true);setError(false);setRows([]);setLoadedFor(null);
   if(!userId){setRows([]);setLoading(false);return()=>{active=false}};
   const client=createClient();
   void (async()=>{
@@ -42,7 +43,7 @@ export default function HudHudQuranAnalyticsSlideshow({userId,stepRef,expanded=f
      collected.push(...batch);
      if(batch.length<1000)break;
     }
-    if(active)setRows(collected);
+    if(active){setRows(collected);setLoadedFor(userId);}
    }catch{
     if(active){setRows([]);setError(true)}
    }finally{
@@ -52,7 +53,7 @@ export default function HudHudQuranAnalyticsSlideshow({userId,stepRef,expanded=f
   return()=>{active=false};
  },[userId]);
 
- const validRows=useMemo(()=>rows.filter(row=>validVerseKey(row.verse_key)&&/^\d{4}-\d{2}-\d{2}$/.test(row.read_on)),[rows]);
+ const validRows=useMemo(()=>loadedFor===userId?rows.filter(row=>validVerseKey(row.verse_key)&&/^\d{4}-\d{2}-\d{2}$/.test(row.read_on)):[],[rows,loadedFor,userId]);
  const uniqueDates=useMemo(()=>{
   const dates=new Map<string,string>();
   for(const row of validRows){
@@ -112,7 +113,7 @@ export default function HudHudQuranAnalyticsSlideshow({userId,stepRef,expanded=f
    if(event.key==="ArrowRight"){event.preventDefault();moveSlide(1)}
    if(event.key==="ArrowLeft"){event.preventDefault();moveSlide(-1)}
   }}>
-   {loading?<div className="hqaMessage" role="status">Loading your saved reading history…</div>:
+   {(loading||Boolean(userId&&loadedFor!==userId&&!error))?<div className="hqaMessage" role="status">Loading your saved reading history…</div>:
     error?<div className="hqaMessage" role="status">Your Qur’an analytics could not load right now.</div>:
     !userId?<div className="hqaMessage" role="status">Sign in to view your saved Qur’an reading history.</div>:
     validRows.length===0?<div className="hqaMessage" role="status">Your reading history will appear here after you save verses in the Qur’an Reader.</div>:
