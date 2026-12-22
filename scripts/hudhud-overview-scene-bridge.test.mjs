@@ -221,3 +221,16 @@ test("owner screenshot: blue jay narration rejects pelican photos and retains pr
   assert.equal(spoken.hudHudPhotoMatchesSpokenCue("Pelican beside a lake",cue),false);
  }
 });
+
+
+test("wolf presentation never switches to a domestic dog because of taxonomy or comparison",()=>{
+ const q="Explain wolves to me";
+ const beat="Wolves are social mammals in the canine family, related to dogs.";
+ const relevance=hudHudMediaTestModules().relevance;
+ assert.equal(hudHudPublicBeatFocus(beat)?.id,"wolves");
+ assert.equal(hudHudDomesticBeatFocus(beat),null);
+ assert.equal(buildHudHudSceneVisuals([{kind:"passage",narration:beat}])[0].topic,"wolves");
+ assert.equal(relevance.hudHudPhotoIsRelevant("Small terrier dog portrait",q,beat),false);
+ assert.equal(relevance.hudHudPhotoIsRelevant("Gray wolf in forest",q,beat),true);
+ assert.equal(hudHudDomesticBeatFocus("Dogs and wolves are related."),"dogs");
+});
