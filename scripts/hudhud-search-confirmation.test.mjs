@@ -67,19 +67,19 @@ test("member and guest use existing recognizer, arrow pipeline and pending corre
  // This feature adds no recognizer; other existing media features are untouched.
 });
 
-test("Home drawer shifts the mounted screen without a media lifecycle callback",()=>{
+test("Home drawer overlays the mounted screen without a media lifecycle callback",()=>{
  const member=read("app/search/SearchMemberHome.tsx"),guest=read("app/search/SearchGuestLanding.tsx");
  const drawer=read("app/search/HomeAccountDrawer.tsx");
  const css=read("app/search/home-account-drawer.css");
  for(const home of [guest,member]){
   assert.match(home,/import \{HomeDrawerHeaderEntry\} from "\.\/HomeAccountDrawer";/);
   assert.match(home,/import "\.\/home-account-drawer\.css";/);
-  assert.match(home,/className="smhHeaderSpeaker"[\s\S]*?<HudHudHomeTheme night=\{night\}\/>/);
+  assert.match(home,/<HudHudHomeTheme night=\{night\}\/>/);
   assert.match(home,/<div className="smhExplore" data-home-drawer-motion-surface="true">/);
   assert.doesNotMatch(home,/data-home-drawer-open=|privateContent=\{/);
   assert.equal((home.match(/<HomeDrawerHeaderEntry\b/g)||[]).length,1);
  }
- assert.match(guest,/<HudHudHomeTheme night=\{night\}\/>\s*<HomeDrawerHeaderEntry night=\{night\} account=\{null\} onSignIn=\{onSignIn\}\/>/);
+ assert.match(guest,/<HomeDrawerHeaderEntry night=\{night\} account=\{null\} onSignIn=\{onSignIn\} audio=\{\{speaker:/);
  assert.match(guest,/className="smhGuestJoin"/);
  assert.match(member,/<HudHudHomeTheme night=\{night\}\/>\s*\{member\?\.id&&<HomeDrawerHeaderEntry night=\{night\} account=\{\{id:member\.id,name:displayName,avatarUrl:avatar\(member\)\}\}/);
  assert.match(member,/onOpenProfile=\{\(\)=>runQuestion\("show my profile","hudhud"\)\}/);
@@ -92,27 +92,26 @@ test("Home drawer shifts the mounted screen without a media lifecycle callback",
  assert.match(drawer,/data-side=\{motion.side\}/);
  assert.match(drawer,/syncHomeDrawerMotion\(motion,open\)/);
  assert.match(drawer,/HomeDrawerToggleIcon/);
- assert.match(css,/--smh-account-width:min\(58vw,340px\)/);
- assert.match(css,/\[data-home-drawer-motion-surface="true"\][^{}]*\{[^{}]*scale:\.96/);
+ assert.match(css,/--smh-account-width:min\(82vw,360px\)/);
+ assert.doesNotMatch(css,/\[data-home-drawer-motion-surface="true"\][^{}]*\{[^{}]*scale:\.96/);
  assert.doesNotMatch(css,/\.smhPage\[data-home-drawer-open(?:="true")?\]\s*\{[^}]*\b(?:scale|translate|transform)\s*:/);
- assert.match(css,/body:not\(:has\(\.hhPanes\[data-full\],\.smhDialogBackdrop,\.smhAudioIntroOverlay,\.gscBackdrop,\.gscSheet/);
+ assert.match(css,/body:has\(\.hhPanes\[data-full\],\.smhDialogBackdrop,\.smhAudioIntroOverlay,\.gscBackdrop,\.gscSheet/);
  assert.match(drawer,/function HomeDrawerHeaderEntry/);
- assert.match(drawer,/className="smhOrb hhHomeTheme smhHomeDrawerToggle"/);
+ assert.match(drawer,/smhHeaderSpeaker smhHomeDrawerToggle/);
  assert.match(drawer,/key=\{props.account\?\.id\?"member:"\+props.account.id:"guest"\}/);
  assert.match(drawer,/privateScope&&privateContent&&<section key=\{privateScope\}/);
  assert.match(drawer,/observer.disconnect\(\)/);
- assert.match(css,/data-side="left"[\s\S]*?translate:var\(--smh-drawer-drift\) 0/);
- assert.match(css,/data-side="right"[\s\S]*?translate:calc\(-1 \* var\(--smh-drawer-drift\)\) 0/);
+ assert.match(css,/translate:var\(--smh-drawer-drag,0px\) 0/);
  assert.match(css,/backdrop-filter:blur\(12px\)/);
  assert.match(css,/--drawer-bg:rgba\(255,255,255,\.66\)/);
- assert.match(css,/--smh-drawer-top:calc\(env\(safe-area-inset-top,0px\) \+ 70px\)/);
+ assert.match(css,/--smh-drawer-top:env\(safe-area-inset-top,0px\)/);
  assert.match(css,/prefers-reduced-motion/);
 });
 
-test("drawer alternates edges only when opened and closes on its current edge",async()=>{
+test("drawer consistently opens and closes on the left edge",async()=>{
  const {syncHomeDrawerMotion}=await import("../app/search/home-drawer-motion.mjs");
  let state={open:false,side:"left",hasOpened:false};
- for(const [open,side] of [[true,"left"],[false,"left"],[true,"right"],[false,"right"],[true,"left"],[false,"left"]]){
+ for(const [open,side] of [[true,"left"],[false,"left"],[true,"left"],[false,"left"],[true,"left"],[false,"left"]]){
   state=syncHomeDrawerMotion(state,open);
   assert.equal(state.open,open);assert.equal(state.side,side);
   assert.equal(syncHomeDrawerMotion(state,open),state);
@@ -149,10 +148,10 @@ test("drawer touch gestures are bounded, horizontal and isolated from the active
  const drawer=read("app/search/HomeAccountDrawer.tsx"),css=read("app/search/home-account-drawer.css");
  assert.match(drawer,/event\.pointerType==="touch"&&event\.isPrimary/);
  assert.match(drawer,/onPointerCancel:reset,onLostPointerCapture:reset/);
- assert.match(drawer,/direction===motion\.side/);
- assert.match(drawer,/if\(!swipe\.consumeClick\(event\)\)toggle\(\)/);
- assert.match(drawer,/className="smhDrawerSwipeGrip" aria-hidden="true" \{\.\.\.gripSwipe\.handlers\}/);
- assert.match(css,/\.smhHomeDrawerToggle,\.smhDrawerSwipeGrip\{touch-action:pan-y pinch-zoom\}/);
+ assert.match(drawer,/drawerShouldClose\(dx,dy,event.timeStamp-from.time,from.width\)/);
+ assert.match(drawer,/disabled=\{blocked\} onClick=\{toggle\}/);
+ assert.match(drawer,/className="smhDrawerSwipeGrip" aria-hidden="true"/);
+ assert.match(css,/\.smhDrawer,\.smhDrawerDismiss\{touch-action:pan-y pinch-zoom\}/);
  assert.doesNotMatch(drawer,/addEventListener\(["'](?:touchstart|touchmove|pointerdown|pointermove)["']/);
 });
 
@@ -191,3 +190,12 @@ test("saved chats use consent-gated server title projection and abort on identit
  assert.doesNotMatch(ui,/localStorage|sessionStorage|\?session=|\.lines\b/);
  assert.match(drawer,/privateScope&&<HomeSavedChats key=\{privateScope\} ownerId=\{privateScope\}/);
 });
+
+ test("partial drawer drag follows finger and snaps back until close threshold",async()=>{
+ const {drawerDragOffset,drawerShouldClose}=await import("../app/search/home-drawer-motion.mjs");
+ assert.equal(drawerDragOffset(-30,2,300),-30);
+ assert.equal(drawerDragOffset(40,0,300),0);
+ assert.equal(drawerDragOffset(-40,100,300),0);
+ assert.equal(drawerDragOffset(-400,0,300),-300);
+ for(const [dx,dy,ms,width,expected] of [[-30,0,500,300,false],[-100,0,500,300,false],[-115,0,500,300,true],[-60,1,90,300,true],[50,0,50,300,false],[-100,200,90,300,false]])assert.equal(drawerShouldClose(dx,dy,ms,width),expected);
+ });
