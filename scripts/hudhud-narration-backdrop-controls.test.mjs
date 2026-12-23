@@ -11,7 +11,7 @@ test("the lower reel is scoped to the existing approved visual track",()=>{
  assert.match(director,/entry\.kind!=="photo"/);
  assert.match(director,/independentTrack\?independentEntries/);
  assert.match(stack,/narrationReel\?\.session===presentationSession/);
- assert.match(tracks,/<HudHudNarrationBackdrop photos=\{backdropPhotos\}/);
+ assert.match(tracks,/<HudHudNarrationBackdrop photos=\{backdropPhotos\?\?\[\]\}/);
 });
 test("the backdrop holds one decoded asset, credits it and cleans up visibility",()=>{
  const reel=read("app/search/HudHudNarrationBackdrop.tsx");
@@ -28,7 +28,9 @@ test("the backdrop holds one decoded asset, credits it and cleans up visibility"
  assert.match(reel,/document\.addEventListener\("visibilitychange",start\)/);
  assert.match(reel,/document\.removeEventListener\("visibilitychange",start\)/);
  assert.match(reel,/data-still=\{true\}/);
- assert.match(css,/\.hhNarrationBackdrop img\[data-still=true\]\{opacity:\.25;animation:none\}/);
+ assert.match(css,/\.hhNarrationBackdrop img\[data-still=true\]\{opacity:1;animation:none\}/);
+ assert.match(css,/\.hhNarrationTrack\[data-following=false\] \.hhNarrationBackdrop img\[data-still=true\]\{opacity:\.10\}/);
+ assert.match(css,/object-fit:cover;object-position:center;opacity:1;transition:opacity \.38s ease/);
  assert.match(css,/\.hhNarrationText\{text-align:center\}/);
  assert.match(css,/prefers-reduced-motion:reduce/);
 });
@@ -74,7 +76,7 @@ test("the actual backdrop effect has bounded fallbacks, no rotation timer and no
  assert.ok(start>=0&&end>start);
  const body=reel.slice(start,end+" },[scopeKey,sceneIndex,visibleSrc,renderFailures]);".length)
   .replace(" as [number,string[]]","").replace("pending:HTMLImageElement|null=null","pending=null").replace("(ok:boolean)","(ok)");
- const images=[],frames=[],timers=new Map(),listeners=new Map();
+ const images=[],frames=[],timers=new Map(),listeners=new Map(),leadByScene={current:new Map()};
  let timerId=0,frame=null,cleanup;
  const window={setTimeout(fn){timers.set(++timerId,fn);return timerId}};
  const document={hidden:false,addEventListener(k,fn){listeners.set(k,fn)},removeEventListener(k,fn){if(listeners.get(k)===fn)listeners.delete(k)}};
@@ -83,8 +85,8 @@ test("the actual backdrop effect has bounded fallbacks, no rotation timer and no
   decode(){return new Promise(resolve=>{this.finish=resolve})}
   removeAttribute(){this.removed=true;}
  }
- const run=new Function("useLayoutEffect","currentScope","scopeKey","sceneIndex","visibleSrc","renderFailures","setFrame","window","document","Image","clearTimeout",body);
- const begin=(scene,sources,visibleSrc="",renderFailures=null)=>run(fn=>{cleanup=fn()},{current:""},JSON.stringify([scene,sources]),scene,visibleSrc,renderFailures,value=>{
+ const run=new Function("useLayoutEffect","currentScope","scopeKey","sceneIndex","visibleSrc","renderFailures","leadByScene","setFrame","window","document","Image","clearTimeout",body);
+ const begin=(scene,sources,visibleSrc="",renderFailures=null)=>run(fn=>{cleanup=fn()},{current:""},JSON.stringify([scene,sources]),scene,visibleSrc,renderFailures,leadByScene,value=>{
   frame=typeof value==="function"?value(frame):value;if(frame)frames.push(frame);
  },window,document,MockImage,id=>timers.delete(id));
  begin(1,["a","b","c"]);
@@ -109,4 +111,22 @@ test("the actual backdrop effect has bounded fallbacks, no rotation timer and no
  begin(4,["g","h"],"",{scope:JSON.stringify([4,["g","h"]]),urls:["g"]});
  assert.equal(images.length,before+1);assert.equal(images.at(-1).src,"h","render-failed asset is skipped");
  cleanup();
+ begin(1,["c","a","b"]);assert.equal(images.at(-1).src,"b","return keeps the same approved decoded lead after reorder");cleanup();
+ begin(1,["c","a"]);assert.equal(images.at(-1).src,"c","a removed lead cannot be reused");cleanup();
+});
+
+
+test("temporary review returns only during actual narration and does not replay or replace the photo",()=>{
+ const track=read("app/search/HudHudPresentationTracks.tsx"),stack=read("app/search/SearchHudHudCardStack.tsx");
+ const start=track.indexOf("const REVIEW_QUIET_MS="),end=track.indexOf("export function HudHudNarrationTrack",start);
+ const model=new Function(track.slice(start,end).replace("reviewedAt:number,now:number,busy:boolean","reviewedAt,now,busy")+"return narrationReviewDelay")();
+ assert.equal(model(1000,1000,false),5000);assert.equal(model(1000,5999,false),1);assert.equal(model(1000,6000,false),0);
+ assert.equal(model(1000,9000,true),1000);assert.equal(model(2000,1000,false),5000);
+ assert.match(track,/if\(following\|\|!narrating\|\|reviewedAt===null\)return/);
+ assert.match(track,/heldPointers\.current\.size>0\|\|Boolean\(window\.getSelection\(\)\?\.toString\(\)\)/);
+ assert.match(track,/if\(!live\|\|document\.hidden\)return/);
+ assert.match(track,/setReviewedAt\(null\);latestFollow\.current\(true\)/);
+ assert.match(stack,/onFollowingChange=\{updateFollow\} narrating=\{playing\}/);
+ assert.doesNotMatch(track,/onClick=\{\(\)=>\{if\(!window\.getSelection\(\)\?\.toString\(\)\)playSection/);
+ assert.match(track,/onClick=\{event=>\{event\.stopPropagation\(\);playSection\(section\.sceneIndex\)\}\}/);
 });

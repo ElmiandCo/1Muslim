@@ -28,8 +28,8 @@ test("all explanation text, including unscripted gaps, stays in source order",()
  assert.equal(hudHudNarrationSections(answer,[{kind:"answer",narration:"not in source"}])[0].sceneIndex,-1);
 });
 
-// Owner regression: review detaches until the reader chooses Follow. A selected
-// paragraph still seeks the existing scene instead of generating again.
+// Owner update: temporary reading gestures detach, then live narration can
+// rejoin after a quiet interval. Explicit section Play seeks without regeneration.
 test("narration rejoin eases for two seconds; normal follow advances in one-second batches",async()=>{
  const {readFileSync}=await import("node:fs");
  const ui=readFileSync(new URL("../app/search/HudHudPresentationTracks.tsx",import.meta.url),"utf8");
@@ -39,7 +39,8 @@ test("narration rejoin eases for two seconds; normal follow advances in one-seco
  assert.ok(ui.includes("cancelMotion();onFollowingChange(true);onReview?.();onPlay(index)"));
  assert.ok(ui.includes('matchMedia("(prefers-reduced-motion: reduce)")'));
  assert.ok(!ui.includes("Following HudHud"));
- assert.match(ui,/onClick=\{\(\)=>\{if\(!window\.getSelection\(\)\?\.toString\(\)\)playSection\(section\.sceneIndex\)\}\}/);
+ assert.match(ui,/onClick=\{event=>\{event\.stopPropagation\(\);playSection\(section\.sceneIndex\)\}\}/);
+ assert.match(ui,/if\(following\|\|!narrating\|\|reviewedAt===null\)return/);
 });
 
 test("layered incoming images remain concealed until ready, including reduced motion and slow displays",async()=>{

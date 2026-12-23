@@ -2072,7 +2072,7 @@ export default function SearchHudHudCardStack({
          </button>}
          <QuranReturnButton running={Boolean(storyboard?.playing&&!playbackPaused)} embedded={embeddedStory} onReturn={returnToStory}/>
         </section>:independentNarration&&line?<HudHudNarrationTrack key={presentationSession}
-        answer={line.content} scenes={scenes} sceneIndex={sceneIndex} activeChar={storyboard?.activeChar??-1} following={followNarration} onFollowingChange={updateFollow}
+        answer={line.content} scenes={scenes} sceneIndex={sceneIndex} activeChar={storyboard?.activeChar??-1} following={followNarration} onFollowingChange={updateFollow} narrating={playing}
         backdropPhotos={narrationReel?.session===presentationSession?narrationReel.photos:undefined}
         onCreditHost={setCreditFooterHost} onReview={readerInteracted} onPlay={onPlayFrom?index=>onPlayFrom(index,true):undefined}/>:reviewingSlide?<div key={"review-"+sceneIndex} className="shcPausedSlideReview" role="region" aria-label="Read the complete current slide" tabIndex={0} onClick={event=>event.stopPropagation()}>
           <p dir="auto">{displayNarration}</p>

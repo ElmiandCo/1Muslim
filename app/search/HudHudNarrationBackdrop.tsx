@@ -16,6 +16,7 @@ export default function HudHudNarrationBackdrop({photos,sceneIndex}:{photos:read
  const [frame,setFrame]=useState<{sceneIndex:number;src:string}|null>(null);
  const [renderFailures,setRenderFailures]=useState<{scope:string;urls:string[]}|null>(null);
  const currentScope=useRef(scopeKey);
+ const leadByScene=useRef(new Map<number,string>());
  // Keep a decoded asset on metadata refresh or candidate additions, but
  // never paint it outside its current approved scene/asset list.
  const photo=frame?.sceneIndex===sceneIndex?
@@ -27,6 +28,10 @@ export default function HudHudNarrationBackdrop({photos,sceneIndex}:{photos:read
   if(visibleSrc)return;
   setFrame(previous=>previous?null:previous);
   const [,sources]=JSON.parse(scopeKey) as [number,string[]];
+  // Revisit the same approved lead, not a new choice after browsing/reorder.
+  const remembered=leadByScene.current.get(sceneIndex);
+  const rememberedIndex=remembered?sources.indexOf(remembered):-1;
+  if(rememberedIndex>0)sources.unshift(...sources.splice(rememberedIndex,1));
   const failed=new Set(renderFailures?.scope===scopeKey?renderFailures.urls:[]);
   let stopped=false,loadTimer=0,pending:HTMLImageElement|null=null,generation=0;
   const stop=()=>{generation++;clearTimeout(loadTimer);if(pending){pending.onload=null;pending.onerror=null;pending.removeAttribute("src");pending=null}};
@@ -44,6 +49,8 @@ export default function HudHudNarrationBackdrop({photos,sceneIndex}:{photos:read
      clearTimeout(loadTimer);img.onload=null;img.onerror=null;pending=null;
      if(!ok){img.removeAttribute("src");advance();return}
      // Stop on the first decoded approved candidate. No timed replacement.
+     leadByScene.current.set(sceneIndex,src);
+     if(leadByScene.current.size>64){const oldest=leadByScene.current.keys().next().value;if(oldest!==undefined)leadByScene.current.delete(oldest)}
      setFrame({sceneIndex,src});
     };
     img.referrerPolicy="no-referrer";
@@ -65,6 +72,7 @@ export default function HudHudNarrationBackdrop({photos,sceneIndex}:{photos:read
  return <>
   <div className="hhNarrationBackdrop" aria-hidden="true"><img key={photo.src} data-still={true} src={photo.src} alt="" draggable={false} referrerPolicy="no-referrer" onError={event=>{
    if(!event.currentTarget.isConnected||currentScope.current!==scopeKey)return;
+   if(leadByScene.current.get(sceneIndex)===photo.src)leadByScene.current.delete(sceneIndex);
    setRenderFailures(previous=>({scope:scopeKey,urls:[...new Set([...(previous?.scope===scopeKey?previous.urls:[]),photo.src])]}));
    setFrame(previous=>previous?.sceneIndex===sceneIndex&&previous.src===photo.src?null:previous);
   }}/></div>
