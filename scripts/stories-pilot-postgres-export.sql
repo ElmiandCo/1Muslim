@@ -322,14 +322,26 @@ declare
  d constant uuid := '00000000-0000-4000-8000-000000000083';
  other_d constant uuid := '00000000-0000-4000-8000-000000000085';
 begin
+ -- Separate each RPC into its own statement, matching the actual caller.
+ -- STABLE reads share their calling statement's snapshot; a boolean OR
+ -- expression does not guarantee either evaluation order or fresh visibility
+ -- of an earlier VOLATILE claim's writes.
  if public.stories_pilot_erasure_authorize_unsubmitted_drain(o,d) is distinct from false
- or public.stories_pilot_erasure_claim_unsubmitted_drain(o,d) is distinct from true
- or public.stories_pilot_erasure_claim_unsubmitted_drain(o,d) is distinct from true
- or public.stories_pilot_erasure_claim_unsubmitted_drain(o,other_d) is distinct from false
- or public.stories_pilot_erasure_authorize_unsubmitted_drain(o,other_d) is distinct from false
- or public.stories_pilot_erasure_authorize_unsubmitted_drain(o,d) is distinct from true
- or public.stories_pilot_erasure_authorize_unsubmitted_drain(null,d) is distinct from false
- then raise exception 'never-submitted drain lease mismatch'; end if;
+ then raise exception 'unclaimed drain authorized'; end if;
+ if public.stories_pilot_erasure_claim_unsubmitted_drain(o,d) is distinct from true
+ then raise exception 'eligible drain claim denied'; end if;
+ if public.stories_pilot_erasure_authorize_unsubmitted_drain(o,d) is distinct from true
+ then raise exception 'newly claimed drain not authorized'; end if;
+ if public.stories_pilot_erasure_claim_unsubmitted_drain(o,d) is distinct from true
+ then raise exception 'idempotent drain claim denied'; end if;
+ if public.stories_pilot_erasure_claim_unsubmitted_drain(o,other_d) is distinct from false
+ then raise exception 'competing drain claim accepted'; end if;
+ if public.stories_pilot_erasure_authorize_unsubmitted_drain(o,other_d) is distinct from false
+ then raise exception 'competing drain authorized'; end if;
+ if public.stories_pilot_erasure_authorize_unsubmitted_drain(o,d) is distinct from true
+ then raise exception 'original drain lost after competing claim'; end if;
+ if public.stories_pilot_erasure_authorize_unsubmitted_drain(null,d) is distinct from false
+ then raise exception 'null-owner drain authorized'; end if;
 end $$;
 reset role;
 update public.stories_pilot_jobs set committed_cents=70 where id='00000000-0000-4000-8000-000000000082';
