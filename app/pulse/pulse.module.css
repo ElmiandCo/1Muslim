@@ -122,3 +122,29 @@ button.rowArt:active .thumbnail{transform:scale(.97);}
 .postEditForm input,.postEditForm textarea{box-sizing:border-box;width:100%;min-width:0;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--paper);color:var(--ink);font-size:16px;resize:vertical;}
 .editAttachment{display:flex;align-items:center;gap:10px;color:var(--muted);}
 .editAttachment .thumbnail{display:block;width:72px;height:48px;flex:none;border-radius:8px;overflow:hidden;}
+
+/* Standalone direction-aware search. Only the permanent brand row is pinned;
+   topics and feed are ordinary document content. The embedded composer is unchanged. */
+.shell[data-pulse-page=true] .discoveryHeader{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:4px;align-items:center;border-bottom:0;min-height:54px;padding-block:10px;}
+.shell[data-pulse-page=true] .discoveryHeader .logo{justify-self:center;display:flex;min-width:0;}
+.shell[data-pulse-page=true] .discoveryHeader .create{justify-self:end;margin-left:0;min-height:40px;padding:8px clamp(7px,2vw,16px);font-size:clamp(12px,3.2vw,16px)!important;white-space:nowrap;}
+.pulseHomeBrand{justify-self:start;min-width:0;max-width:100%;border:0;background:none;padding:6px 0;min-height:44px;font-size:clamp(12px,3.5vw,22px)!important;font-weight:850!important;letter-spacing:-.065em;white-space:nowrap;text-align:left;}
+.shell[data-pulse-page=true] .liveSearchBar{position:sticky;top:var(--pulse-header-height,64px);z-index:7;background:var(--paper);margin:0;padding:8px 10px;border:1px solid var(--line);border-radius:14px;min-height:44px;box-sizing:border-box;transition:top .24s cubic-bezier(.2,.8,.2,1);}
+.shell[data-pulse-page=true] .liveSearchBar[data-revealed=false]{top:-90px;}
+.shell[data-pulse-page=true] .liveSearchBar:focus-within{top:var(--pulse-header-height,64px);}
+.discoveryResults{display:flex;gap:0;overflow-x:auto;scrollbar-width:none;padding:3px 0 5px;scroll-snap-type:x proximity;}
+.discoverySlot{flex:0 0 120px;min-width:0;box-sizing:border-box;padding-inline:4px;overflow:hidden;scroll-snap-align:start;animation:discoveryEnter .18s ease both;}
+.discoverySlot[data-leaving=true]{animation:discoveryExit .18s ease both;pointer-events:none;}
+.discoveryCard{display:grid;gap:4px;width:112px;min-height:124px;padding:5px;border:1px solid var(--line);border-radius:12px;background:var(--paper);text-align:left;align-content:start;}
+.discoveryCard[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--paper));}
+.discoveryArtwork{height:70px;display:grid;place-items:center;position:relative;overflow:hidden;border-radius:8px;color:white;}
+.discoveryArtwork .art,.discoveryArtwork img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0;}
+.discoveryArtwork>strong{font-size:25px;}
+.discoveryCard>small{color:var(--muted);font-size:10px;}
+.discoveryCard>strong{font-size:12px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;}
+.discoveryStatus{font-size:12px;color:var(--muted);margin:8px 0 2px;}
+.discoveryContent{animation:pulseOpen .24s ease both;}
+@keyframes discoveryEnter{from{opacity:0;flex-basis:0;padding-inline:0;transform:translateY(-5px) scale(.92)}to{opacity:1;flex-basis:120px;padding-inline:4px;transform:none}}
+@keyframes discoveryExit{from{opacity:1;flex-basis:120px;padding-inline:4px;transform:none}to{opacity:0;flex-basis:0;padding-inline:0;transform:translateY(9px) scale(.86)}}
+@media(max-width:360px){.shell[data-pulse-page=true] .discoveryHeader .logo>*{font-size:17px}.shell[data-pulse-page=true] .discoveryHeader .create{gap:3px}.pulseHomeBrand{font-size:12px!important}}
+@media(prefers-reduced-motion:reduce){.shell[data-pulse-page=true] .liveSearchBar,.discoverySlot,.discoverySlot[data-leaving=true],.discoveryContent{transition:none;animation:none;transform:none}}

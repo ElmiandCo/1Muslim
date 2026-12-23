@@ -18,7 +18,10 @@ async function handler(request:Request,method:"GET"|"POST"){
   const call=calls?.[0];if(!call)return NextResponse.json({call:null});
   const {data:members}=await db.from("dm_participants").select("user_id").eq("conversation_id",call.conversation_id);
   if(!members?.some(m=>m.user_id===user.id))return NextResponse.json({call:null});
-  const {data:profile}=await db.from("profiles").select("display_name,username,avatar_url").eq("id",call.caller_id).maybeSingle();
+  const contact=await session.rpc("dm_can_contact",{a:user.id,b:call.caller_id});
+  if(contact.error)return NextResponse.json({error:"Could not check incoming calls"},{status:503});
+  if(contact.data!==true)return NextResponse.json({call:null});
+  const {data:profile}=await session.from("profiles").select("display_name,username,avatar_url").eq("id",call.caller_id).maybeSingle();
   return NextResponse.json({call:{...call,peerName:profile?.display_name||profile?.username||"1Muslim member",peerAvatar:profile?.avatar_url||null}});
  }
  if(!uuid(conversationId))return NextResponse.json({error:"Invalid conversation"},{status:400});
@@ -32,7 +35,8 @@ async function handler(request:Request,method:"GET"|"POST"){
  if(botProfiles?.length)return NextResponse.json({error:"Calling the 1MuslimAi Bot is disabled"},{status:403});
  const {data:conversation}=await db.from("dm_conversations").select("request_status").eq("id",conversationId).maybeSingle();
  if(conversation?.request_status!=="accepted")return NextResponse.json({error:"Messaging request must be accepted first"},{status:403});
- const {data:blocks}=await db.from("dm_blocks").select("blocker_id").in("blocker_id",[user.id,peer]).in("blocked_id",[user.id,peer]);
+ const {data:blocks,error:blockError}=await db.from("dm_blocks").select("blocker_id").in("blocker_id",[user.id,peer]).in("blocked_id",[user.id,peer]);
+ if(blockError)return NextResponse.json({error:"Call unavailable"},{status:503});
  if(blocks?.length)return NextResponse.json({error:"Call unavailable"},{status:403});
  if(method==="GET"){
   const {data,error}=await db.from("dm_calls").select("id,caller_id,callee_id,mode,status,created_at").eq("conversation_id",conversationId).in("status",["ringing","accepted"]).order("created_at",{ascending:false}).limit(1);

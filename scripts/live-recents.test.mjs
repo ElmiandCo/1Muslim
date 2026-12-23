@@ -1,3 +1,4 @@
+import "./account-recents.test.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {LIVE_RECENTS_LIMIT,mergeLiveRecent,projectLiveRecents} from "../app/lib/live-recents.mjs";
@@ -120,14 +121,15 @@ test("a replaced request is cancelled; late callbacks cannot finish a newer requ
  assert.equal(rows()[0].id,next.id);assert.equal(next.finish("failed"),true);
  assert.deepEqual(rows().map(r=>r.status),["failed","cancelled"]);
 });
-test("member history is retained only when consent is verified and scoped to its owner/session",()=>{
+test("member session-only status is independent of durable consent and scoped to its owner/session",()=>{
  const owner=activityUuid(2),other=activityUuid(3);
  const disabled=activityFixture(owner,false);
  const lease=disabled.controller.begin(true);
  assert.equal(disabled.rows()[0].status,"running");
  assert.deepEqual(visibleHomeRequestActivity(disabled.controller.getSnapshot(),other,disabled.sessionId),[]);
  assert.deepEqual(visibleHomeRequestActivity(disabled.controller.getSnapshot(),owner,activityUuid(9)),[]);
- assert.equal(lease.finish("completed"),true);assert.deepEqual(disabled.rows(),[]);
+ assert.equal(lease.finish("completed"),true);assert.equal(disabled.rows()[0].status,"completed");
+ disabled.controller.close();assert.deepEqual(disabled.rows(),[]);assert.equal(lease.finish("failed"),false);
  const enabled=activityFixture(owner,true);
  enabled.controller.begin(true).finish("completed");assert.equal(enabled.rows()[0].status,"completed");
 });
@@ -142,8 +144,10 @@ test("closing a scope clears its snapshot and revokes every old callback",()=>{
 });
 test("bounded session history and non-monotonic device clock cannot corrupt terminal timestamps",()=>{
  const {controller,rows,clock}=activityFixture();
- for(let i=0;i<16;i++){clock(100+i);const l=controller.begin(true);clock(50);assert.equal(l.finish("completed"),true)}
- assert.equal(rows().length,12);assert.equal(rows()[0].sequence,16);assert.equal(rows()[0].startedAt,115);assert.equal(rows()[0].updatedAt,115);
+ for(let i=0;i<52;i++){clock(100+i);const l=controller.begin(true);clock(50);assert.equal(l.finish("completed"),true)}
+ assert.equal(rows().length,50);assert.equal(rows()[0].sequence,52);assert.equal(rows()[0].startedAt,151);assert.equal(rows()[0].updatedAt,151);
+ const running=controller.begin(true);assert.equal(rows().length,51);assert.equal(rows()[0].status,"running");
+ assert.equal(running.finish("completed"),true);assert.equal(rows().length,50);assert.equal(rows().at(-1).sequence,4);
 });
 test("invalid ID, invalid clock, unknown status and duplicate start fail closed",()=>{
  const scope={sessionId:activityUuid(1),ownerId:null};
@@ -180,11 +184,38 @@ test("both actual Home headers pass the scoped live request state to the existin
  assert.match(adapter,/if\(event.persisted\)start\(\)/);
  assert.doesNotMatch(adapter,/localStorage|sessionStorage|dispatchEvent|fetch\(/);
 });
+test("Home places Live ReCents before the logo and the actual voice toggle beside Day/Night",async()=>{
+ const {readFile}=await import("node:fs/promises");
+ const read=p=>readFile(new URL("../"+p,import.meta.url),"utf8");
+ const [guestLanding,memberHome]=await Promise.all([read("app/search/SearchGuestLanding.tsx"),read("app/search/SearchMemberHome.tsx")]);
+ for(const [source,handler] of [[memberHome,"toggleVoice"],[guestLanding,"onToggleVoice"]]){
+  const header=source.match(/<header className="smhHeader">[\s\S]*?<\/header>/)?.[0];
+  assert.ok(header,"real Home header exists");
+  const left=header.slice(header.indexOf('<div className="smhHeaderLeft">'),header.indexOf('<nav aria-label="Account shortcuts"'));
+  const right=header.slice(header.indexOf('<nav aria-label="Account shortcuts"'));
+  assert.equal((header.match(/<HomeDrawerHeaderEntry /g)||[]).length,1);
+  assert.equal((header.match(/className="smhHeaderSpeaker"/g)||[]).length,1);
+  assert.ok(left.indexOf("<HomeDrawerHeaderEntry ")>=0&&left.indexOf("<HomeDrawerHeaderEntry ")<left.indexOf('<Link className="smhLogo"'),"Live ReCents is the first left control");
+  assert.doesNotMatch(left,/className="smhHeaderSpeaker"/);
+  assert.doesNotMatch(right,/<HomeDrawerHeaderEntry /);
+  assert.match(right,/<HudHudHomeTheme night=\{night\}\/>\s*<button type="button"(?: ref=\{headerSpeaker\})? className="smhHeaderSpeaker"/);
+  const speaker=right.match(/<button type="button"(?: ref=\{headerSpeaker\})? className="smhHeaderSpeaker"[\s\S]*?<\/button>/)?.[0];
+  assert.ok(speaker);
+  assert.ok(speaker.includes("onClick={"+handler+"}"),"uses original voice control");
+  assert.match(speaker,/aria-pressed=\{voiceOn\}/);
+  assert.match(speaker,/aria-label=\{voiceOn\?"Mute HudHud voice":"Enable HudHud voice"\}/);
+  assert.match(speaker,/\{voiceOn\?<\>/);
+ }
+ assert.match(memberHome,/ref=\{headerSpeaker\} className="smhHeaderSpeaker"/);
+ assert.match(memberHome,/headerSpeaker\.current\?\.getBoundingClientRect\(\)/);
+ assert.match(memberHome,/<HomeDrawerHeaderEntry night=\{night\} account=\{\{id:member\.id,name:displayName,avatarUrl:avatar\(member\)\}\}[\s\S]*?onSelectHistory=\{openHistory\} blocked=\{profileSlideOpen\|\|nameEditor\|\|Boolean\(imageStudioPrompt\)\}/);
+ assert.match(guestLanding,/<HomeDrawerHeaderEntry night=\{night\} account=\{null\} onSignIn=\{onSignIn\} audio=\{\{speaker:\{enabled:voiceOn,onToggle:onToggleVoice\}/);
+});
 test("real guest and member transport retain original leases across outcome and abort paths",async()=>{
  const {readFile}=await import("node:fs/promises");
  const read=p=>readFile(new URL("../"+p,import.meta.url),"utf8");
  const [guest,stage]=await Promise.all([read("app/search/SearchGuestHudHudHome.tsx"),read("app/profile/ProfileImmersiveStage.tsx")]);
- assert.match(guest,/const controller=new AbortController\(\);activeAsk.current=controller;[\s\S]*?const activity=onRequestBegin\?\.\(!isPersonalChat\)\?\?null/);
+ assert.match(guest,/const controller=new AbortController\(\);activeAsk.current=controller;[\s\S]*?const activity=onRequestBegin\?\.\(!isPersonalChat,turn\.recentAnchor\)\?\?null/);
  assert.match(guest,/controller.signal.addEventListener\("abort",\(\)=>activity.finish\("cancelled"\),\{once:true\}\)/);
  assert.match(guest,/isHudHudFreeLimitError\(data,response.status\)[\s\S]*?activity\?\.finish\("failed"\)/);
  assert.match(guest,/conversation.complete\(turn,local.content\);activity\?\.finish\("completed"\)/);
@@ -199,4 +230,19 @@ test("real guest and member transport retain original leases across outcome and 
  assert.match(stage,/if\(ai\)\{\s*activity\?\.finish\(ai.maintenance===true\?"failed":"completed"\)/);
  assert.match(stage,/if\(!webResult\)\{\s*activity\?\.finish\("failed"\)/);
  assert.match(stage,/activity\?\.finish\("failed"\);\s*const assistant:HudHudLine=\{role:"assistant",content:hudHudExplanationPrompt/);
+});
+
+
+test("local Recents attaches only a decoded safe turn anchor and rejects another account or session",async()=>{
+ const {deriveHomeConversationLabel,decodeHomeConversationAnchor,resolveHomeConversationMessage}=await import("../app/lib/hudhud-conversation-metadata.mjs");
+ const owner=activityUuid(2),other=activityUuid(3),scope=activityUuid(1);
+ const anchor={conversationId:activityUuid(7),turnId:2,messageId:4,...deriveHomeConversationLabel("what came first nike or adidas")};
+ assert.equal(anchor.title,"Sportswear Brand History");assert.equal(anchor.category,"Business");
+ assert.deepEqual(deriveHomeConversationLabel("my password and Nike"),{title:"Private conversation",category:"Private"});
+ assert.deepEqual(deriveHomeConversationLabel("name@example.com",false),{title:"Private conversation",category:"Private"});
+ assert.equal(decodeHomeConversationAnchor({...anchor,title:"raw private text"}),null);assert.equal(decodeHomeConversationAnchor({...anchor,messageId:5}),null);
+ const {controller,rows,sessionId}=activityFixture(owner,false);const lease=controller.begin(true,anchor);assert.deepEqual(rows()[0].anchor,anchor);lease.finish("completed");assert.deepEqual(rows()[0].anchor,anchor);
+ assert.deepEqual(visibleHomeRequestActivity(controller.getSnapshot(),other,sessionId),[]);assert.deepEqual(visibleHomeRequestActivity(controller.getSnapshot(),owner,activityUuid(99)),[]);
+ const entries=[{id:4,speaker:"user",conversationId:anchor.conversationId,turnId:2,text:"Repeated"},{id:6,speaker:"user",conversationId:anchor.conversationId,turnId:3,text:"Repeated"}];
+ assert.equal(resolveHomeConversationMessage(entries,anchor),entries[0]);assert.equal(resolveHomeConversationMessage(entries,{...anchor,conversationId:scope}),null);assert.equal(resolveHomeConversationMessage([],anchor),null);
 });

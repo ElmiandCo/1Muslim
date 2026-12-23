@@ -16,6 +16,10 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe,onE
  const [mode,setMode]=useState<HudHudShelfMode>("hidden");
  const [dragHeight,setDragHeight]=useState<number|null>(null);
  const [expanded,setExpanded]=useState(false);
+ // Dismissing the overlay exposes the same reading surface, not a different
+ // composer or pane detent. Keep the actual scroll/keyboard geometry intact.
+ const [inlineReading,setInlineReading]=useState(false);
+ const openedOnce=useRef(false);
  const explanationGrip=Boolean(onExplanationExpand&&mode==="hidden");
  const previousMode=useRef<HudHudShelfMode>("hidden");
  const sheet=useRef<HTMLElement>(null);
@@ -24,7 +28,7 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe,onE
   const moveTo=(e:Event)=>{
    const value=(e as CustomEvent).detail;
    if(value==="full"||value==="half"||value==="hidden"){
-    grip.current=null;touch.current=null;setDragHeight(null);setMode(value);
+    grip.current=null;touch.current=null;setDragHeight(null);setInlineReading(false);setMode(value);
    }
   };
   const sync=()=>setExpanded(host instanceof HTMLElement&&(host.dataset.expandedPane==="bottom"||host.dataset.focusPane==="bottom"||host.dataset.chatFull==="true"));
@@ -34,18 +38,13 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe,onE
  },[]);
  const grip=useRef<Grip|null>(null);
  const touch=useRef<Touch|null>(null);
- // The existing history DOM node remains the ONLY scroll owner.
- // Reset it to the newest complete message when the sheet changes detents,
- // preventing a partially scrolled bubble from reopening underneath the grip.
- useEffect(()=>{
-  const scroller=historyRef.current;
-  if(!scroller)return;
-  scroller.scrollTop=scroller.scrollHeight;
-  const frame=window.requestAnimationFrame(()=>{
-   scroller.scrollTo({top:scroller.scrollHeight,behavior:"instant"});
-  });
-  return()=>window.cancelAnimationFrame(frame);
- },[mode,historyRef]);
+ // Initial opening may start at the newest message. Subsequent detent
+ // changes, overlay dismissal and exact-turn review never force the end.
+ useLayoutEffect(()=>{
+  if(mode==="hidden"||openedOnce.current)return;
+  const scroller=historyRef.current;if(!scroller)return;
+  openedOnce.current=true;scroller.scrollTop=scroller.scrollHeight;
+ },[mode,historyRef,children]);
  useLayoutEffect(()=>{
   const host=sheet.current?.closest<HTMLElement>(".hhPanes");
   const leavingOpen=previousMode.current!==mode&&(mode==="hidden"||previousMode.current==="full"&&mode==="half");
@@ -57,18 +56,21 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe,onE
    if(child instanceof HTMLElement&&!child.classList.contains("shcSpeechShelfGrip")){child.inert=mode==="hidden";child.hidden=mode==="hidden";}
   }
  },[mode,children]);
- const restoreSplit=(next:HudHudShelfMode)=>{
-  const host=sheet.current?.closest(".hhPanes");
-  if(!host)return;
-  host.dispatchEvent(new CustomEvent("hudhud:restore-chat-split",{detail:next}));
+ const dismissOverlay=()=>{
+  // No detent, split, scroll, input, speech or transcript changes here.
+  setInlineReading(true);
+ };
+ const preserveInputFocus=(event:ReactPointerEvent<HTMLButtonElement>)=>{
+  const active=document.activeElement;
+  if(active instanceof HTMLElement&&active.matches("input,textarea,[contenteditable=true]")&&sheet.current?.closest(".hhPanes")?.contains(active))event.preventDefault();
  };
  const toggleConversation=()=>{
   const host=sheet.current?.closest(".hhPanes");if(!host)return;
-  host.dispatchEvent(new Event("hudhud:toggle-conversation-pane"));
+  setInlineReading(false);host.dispatchEvent(new Event("hudhud:toggle-conversation-pane"));
  };
  // Full chat geometry is not a separate conversation. Leaving it must not
  // unmount the visible composer (and its unsent text or selected local photo).
- const move=(deltaY:number)=>setMode(current=>hudHudSpeechShelfNext(current,deltaY));
+ const move=(deltaY:number)=>{setInlineReading(false);setMode(current=>hudHudSpeechShelfNext(current,deltaY))};
  const pointerDown=(event:ReactPointerEvent<HTMLDivElement>)=>{
   if(event.pointerType==="mouse"&&event.button!==0)return;
   event.preventDefault();event.stopPropagation();
@@ -94,8 +96,8 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe,onE
   const delta=event.clientY-current.startY;
   // A short tap on the tiny visible tab also reveals the drawer.
   if(explanationGrip){if(Math.abs(delta)<7)onExplanationExpand?.();else if(Math.abs(delta)>=32)onExplanationExpand?.(delta<0)}
-  else if(Math.abs(delta)<7)setMode(current.from==="hidden"?"half":current.from==="half"?"full":"half");
-  else setMode(hudHudSpeechShelfNext(current.from,delta));
+  else {setInlineReading(false);if(Math.abs(delta)<7)setMode(current.from==="hidden"?"half":current.from==="half"?"full":"half");
+   else setMode(hudHudSpeechShelfNext(current.from,delta));}
   try{event.currentTarget.releasePointerCapture(event.pointerId)}catch{}
   event.stopPropagation();
  };
@@ -118,8 +120,9 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe,onE
    if(!onExplanationExpand)onReviewSwipe?.(deltaX<0?1:-1);return;
   }
   if(Math.abs(deltaY)<52||Math.abs(deltaY)<Math.abs(deltaX)*1.3)return;
-  // If reviewing older messages, a downward swipe scrolls history first.
-  // Only a swipe starting at its top is allowed to collapse the shelf.
+  // A vertical gesture inside the transcript belongs to its scroll viewport,
+  // including a long first/last message. Only the separate grip changes detents.
+  if(target instanceof Element&&target.closest(".shcSpeechHistory"))return;
   if(first.from==="full"&&deltaY>0&&first.scrollTop>4)return;
   move(deltaY);
  };
@@ -137,9 +140,9 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe,onE
  return <>
   <div className="shcChatViewControls" data-explanation-grip={explanationGrip} role="group" aria-label="Conversation view controls" onClick={event=>event.stopPropagation()}>
    <button type="button" className="shcChatSplitArrow" aria-label={expanded&&mode==="full"?"Restore equal visual and conversation panes":"Expand conversation pane"} aria-expanded={expanded&&mode==="full"} title={expanded&&mode==="full"?"Restore equal panes":"Expand conversation"} onClick={toggleConversation}>{expanded&&mode==="full"?"↓":"↑"}</button>
-   {mode!=="hidden"&&<button type="button" aria-label="Close conversation and return to presentation" title="Return to presentation" onClick={()=>restoreSplit("hidden")}>×</button>}
+   {mode!=="hidden"&&!inlineReading&&<button type="button" aria-label="Close conversation overlay" title="Keep conversation in pane" onPointerDown={preserveInputFocus} onClick={dismissOverlay}>×</button>}
   </div>
-  <section className="shcSpeechShelf" data-mode={mode} data-explanation-grip={explanationGrip} ref={sheet}
+  <section className="shcSpeechShelf" data-mode={mode} data-inline-reading={inlineReading} data-explanation-grip={explanationGrip} ref={sheet}
    data-dragging={dragHeight!==null?"true":"false"}
    style={dragHeight!==null?({"--shc-shelf-drag-height":dragHeight+"px"} as CSSProperties):undefined}
    role="region" aria-label="Earlier speech history. Swipe up to expand or down to hide."

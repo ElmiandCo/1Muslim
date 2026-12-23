@@ -122,11 +122,62 @@ test("1Shop category searches reuse verified public results and expose retry",()
  const hook=read("app/search/useHudHudShopResults.ts");
  const home=read("app/search/HudHudShopHome.tsx");
  assert.ok(route.includes("publicCategories.has(subject)"));
- assert.ok(route.includes("claimSearchQuota(req,\"shop\")"));
+ assert.ok(route.includes("claimSearchQuota(quotaRequest,\"shop\")"));
+ assert.ok(route.indexOf("const quotaRequest=")<route.indexOf("const fresh="));
+ assert.ok(!route.includes("claimSearchQuota(req,\"shop\")"));
  assert.ok(route.includes("revalidate:1800"));
  assert.ok(route.includes("GUEST_MAINTENANCE||process.env.HUDHUD_SHOP"));
  assert.ok(route.includes("approvedShopProductVideo(p.videoUrl,p.productUrl,reviewed)"));
  assert.ok(hook.includes("res.status===429"));
  assert.ok(hook.includes("300_000"));
  assert.ok(home.includes("onClick={retry}"));
+});
+
+test("1Shop snapshots only quota headers before the public cache callback",()=>{
+ const route=read("app/api/hudhud/shop/route.ts");
+ const start=route.indexOf(" const quotaHeaders=new Headers();");
+ const end=route.indexOf(" const fresh=async()=>");
+ assert.ok(start>=0&&end>start&&end<route.indexOf("await unstable_cache"));
+ let inCache=false;
+ const incoming={nextUrl:{origin:"https://1muslim.live"},get headers(){
+  if(inCache)throw new Error("Next request headers forbidden in cache");
+  return new Headers({"x-vercel-forwarded-for":"203.0.113.10, 203.0.113.11","x-real-ip":"203.0.113.12","x-forwarded-for":"203.0.113.13","cookie":"private","authorization":"private"});
+ }};
+ const capture=new Function("req","NextRequest",route.slice(start,end)+"return quotaRequest;");
+ const request=capture(incoming,Request);
+ inCache=true;
+ assert.throws(()=>incoming.headers,/forbidden in cache/);
+ assert.equal(request.headers.get("x-vercel-forwarded-for"),"203.0.113.10, 203.0.113.11");
+ assert.equal(request.headers.get("x-real-ip"),"203.0.113.12");
+ assert.equal(request.headers.get("x-forwarded-for"),"203.0.113.13");
+ assert.equal(request.headers.get("cookie"),null);
+ assert.equal(request.headers.get("authorization"),null);
+ assert.equal(request.url,"https://1muslim.live/api/hudhud/shop");
+ assert.ok(route.includes("claimSearchQuota(quotaRequest,\"shop\")"));
+ assert.ok(route.indexOf("if(quota!==\"allowed\")")<route.indexOf("return merchantProducts(subject)"));
+});
+
+
+test("1Shop standalone top is a native product slideshow, reusing the first real shelf",()=>{
+ const ui=read("app/search/HudHudShopHome.tsx"),css=read("app/shop/shop.css");
+ assert.ok(ui.includes('category={storefrontLanes[0]} onChoose={select} standalone layout="hero" eager'));
+ assert.ok(ui.includes("storefrontLanes.slice(1).map"));
+ assert.ok(ui.indexOf('layout="hero" eager')<ui.indexOf('className="oneShopSearch"'));
+ assert.ok(!ui.includes('className="oneShopHero"'));
+ const slide=ui.slice(ui.indexOf("function ProductSlideshow("),ui.indexOf("function FeaturedLane("));
+ assert.ok(slide.includes("listings.map((product,index)"));
+ assert.ok(slide.includes("key={product.productUrl}"));
+ assert.ok(slide.includes("onChoose(category,product)"));
+ assert.ok(slide.includes("ShopListingMedia product={product}"));
+ assert.ok(slide.includes("price(product.price)"));
+ assert.ok(slide.includes("product.merchant"));
+ assert.ok(slide.includes("onScroll="));
+ assert.ok(slide.includes("ArrowLeft")&&slide.includes("ArrowRight")&&slide.includes('event.key==="Home"')&&slide.includes('event.key==="End"'));
+ assert.ok(slide.includes("aria-current={current===index"));
+ assert.ok(slide.includes('prefers-reduced-motion: reduce'));
+ assert.ok(!/setInterval|setTimeout|fetch\(|useHudHudShopResults\(/.test(slide));
+ assert.equal((ui.match(/useHudHudShopResults\("shop for "/g)||[]).length,1);
+ assert.ok(css.includes("grid-auto-columns:100%")&&css.includes("scroll-snap-type:x mandatory"));
+ assert.ok(css.includes("touch-action:pan-x pan-y")&&css.includes("scroll-snap-align:start"));
+ assert.ok(ui.includes("Browse categories")&&ui.includes("onClick={retry}"));
 });

@@ -1,0 +1,7 @@
+import {readFileSync} from "node:fs";
+import test from "node:test";
+import assert from "node:assert/strict";
+const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+test("real reader and analytics use preserved journey state; restart does not delete",()=>{const library=read("app/quran-library/page.tsx"),profile=read("app/components/ProfileAnalytics.tsx"),hud=read("app/components/HudHudQuranAnalyticsSlideshow.tsx"),route=read("app/api/quran/analytics-insight/route.ts");assert.match(library,/useQuranJourneyActivity\(\{writer:true\}\)/);assert.match(library,/QuranJourneyControls snapshot=\{journeySnapshot\}/);assert.doesNotMatch(library,/from\("quran_reading_events"\)\.delete|localStorage\.removeItem\("1muslim:quran-reading-events"/);assert.match(profile,/useQuranJourneyActivity/);assert.match(hud,/useQuranJourneyActivity/);assert.match(route,/loadQuranSnapshot\(db,user.id\)/);});
+test("prior journey graph uses tested elapsed-day alignment",()=>{assert.match(read("app/components/AnalyticsTimeline.tsx"),/compareJourneyBuckets\(data,reference/);assert.match(read("app/components/QuranAnalyticsChart.tsx"),/journeySnapshot.previousReadings/);});
+test("database rollout defaults closed and UI honors it",()=>{assert.match(read("supabase/schema-review/quran-journeys.sql"),/enrollment_enabled boolean not null default false/);assert.match(read("app/lib/quran-journey-runtime.ts"),/!state.current&&!state.enrollmentEnabled/);});

@@ -22,3 +22,14 @@
 .postCopy strong{font-size:14px;font-weight:700;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;min-height:2.6em}
 .postCopy>span{font-size:11px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;opacity:.75}
 .postCard:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+
+/* Home categories only: retain the original artwork in the actual PuLsE feed. */
+.topicChoice{display:grid;align-content:start;flex:0 0 clamp(60px,16.5vw,84px);min-width:0;scroll-snap-align:start}
+.topicChoice .card{width:100%;border:0;background:transparent;padding:0;cursor:pointer;font:inherit;font-size:12px;line-height:1.2}
+.topicFeed{display:grid;place-items:center;min-height:32px;color:inherit;text-decoration:none;font-size:13px}
+.art,.all{background:transparent;color:#7553c5}
+.art svg{filter:grayscale(1) sepia(1) saturate(3) hue-rotate(215deg)}
+:global(.smhNight) .art svg,:global([data-night="true"]) .art svg{filter:grayscale(1) sepia(1) saturate(3) hue-rotate(215deg) brightness(1.28)}
+:global(.smhNight) .all,:global([data-night="true"]) .all{color:#cbb8ff}
+.topicFeed:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+@media(forced-colors:active){.art svg{filter:none!important}.topicFeed{border:1px solid ButtonText}}
