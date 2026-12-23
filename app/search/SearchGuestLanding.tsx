@@ -1,6 +1,8 @@
 "use client";
 import HudHudHomeTheme from "./HudHudHomeTheme";
 import {HomeDrawerHeaderEntry} from "./HomeAccountDrawer";
+import {useHomeRequestActivity} from "./useHomeRequestActivity";
+import {jumpToHomeConversationEntry} from "./home-conversation-jump";
 import "./home-account-drawer.css";
 import {tryHudHudInPlaceAnswer} from "../lib/hudhud-in-place-answer";
 import {interfaceAction} from "../lib/hudhud-interface";
@@ -54,6 +56,12 @@ export default function SearchGuestLanding({
  value,onValueChange,onSubmit,question,requestId,voiceOn,onToggleVoice,
  voiceNotice="",onSignIn,onJoin,onOpenResults,onOpenHudHud,onPhotoQuery
 }:Props){
+ const activity=useHomeRequestActivity(null);
+ const guestHomeRoot=useRef<HTMLElement>(null);
+ const selectActivity=async(id:string)=>{
+  const anchor=activity.completedAnchor(id);if(!anchor)return false;
+  return jumpToHomeConversationEntry(guestHomeRoot.current,anchor,()=>{const current=activity.completedAnchor(id);return current?.conversationId===anchor.conversationId&&current?.messageId===anchor.messageId});
+ };
  const localCommands:FusionPort=useRef(null);
  const [publicTopic,setPublicTopic]=useState("");
  const submittedScene=useRef<ReturnType<typeof captureHomeReference>>(null);
@@ -119,18 +127,19 @@ export default function SearchGuestLanding({
   if(hudHudLiveColorCue(value)&&localCommands.current?.(value)){onValueChange("");return}
   if(value.trim()){onSubmit();onValueChange("");setComposerOpen(false)}
  };
- return <main className={"smhPage dsPage dsHomeMode smhEditorialFit smhGuestMemberParity "+(night?"smhCinematicNight smhNight":"smhCinematicDay")}
+ return <main ref={guestHomeRoot} className={"smhPage dsPage dsHomeMode smhEditorialFit smhGuestMemberParity "+(night?"smhCinematicNight smhNight":"smhCinematicDay")}
   aria-label="1Muslim Search Home — guest">
   <SearchCinematicRipples/>
   <header className="smhHeader">
    <div className="smhHeaderLeft">
-    <HomeDrawerHeaderEntry night={night} account={null} onSignIn={onSignIn} audio={{speaker:{enabled:voiceOn,onToggle:onToggleVoice},microphone:{enabled:micPower.armed,statusLabel:!micPower.armed?(micPower.available?"Off":"Unavailable"):micPower.active?"Listening":"Starting / reconnecting",disabled:!micPower.available&&!micPower.armed,onToggle:()=>micPowerToggle.current?.()}}}/>
+    <HomeDrawerHeaderEntry night={night} account={null} onSignIn={onSignIn} audio={{speaker:{enabled:voiceOn,onToggle:onToggleVoice},microphone:{enabled:micPower.armed,statusLabel:!micPower.armed?(micPower.available?"Off":"Unavailable"):micPower.active?"Listening":"Starting / reconnecting",disabled:!micPower.available&&!micPower.armed,onToggle:()=>micPowerToggle.current?.()}}} requestActivity={activity.requestActivity} requestSessionId={activity.requestSessionId} onSelectActivity={selectActivity}/>
     <Link className="smhLogo" href="/search" aria-label="One Muslim.Live home">
      <AnimatedMuslimBrand/><span className="smhLogoLive">.Live</span>
     </Link>
    </div>
    <nav aria-label="Account shortcuts" className="smhUtilities">
     <HudHudHomeTheme night={night}/>
+    <button type="button" className="smhHeaderSpeaker" aria-label={voiceOn?"Mute HudHud voice":"Enable HudHud voice"} title={voiceOn?"HudHud voice on":"HudHud voice off"} aria-pressed={voiceOn} onClick={onToggleVoice}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4"/>{voiceOn?<><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/></>:<path d="m17 9 5 6m0-6-5 6"/>}</svg></button>
     <button className="smhOrb" type="button" aria-label="Sign in" title="Sign in" onClick={onSignIn}>
      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
       <circle cx="12" cy="8" r="3.5"/><path d="M5.4 20c.4-4 2.7-6 6.6-6s6.2 2 6.6 6"/>
@@ -186,7 +195,7 @@ export default function SearchGuestLanding({
   </section>
   <div className="smhResponseSpace smhGuestResponseSpace">
    <FridayOwnershipCelebration/>
-   <SearchGuestHudHudHome question={question} night={night} requestId={requestId} voiceOn={voiceOn} onSpeakerToggle={onToggleVoice} localCommands={localCommands} submittedScene={submittedScene}
+   <SearchGuestHudHudHome question={question} night={night} requestId={requestId} onRequestBegin={activity.begin} voiceOn={voiceOn} onSpeakerToggle={onToggleVoice} localCommands={localCommands} submittedScene={submittedScene}
     composer={{active:composerOpen,draft:value,onChange:onValueChange,
       onClose:()=>setComposerOpen(false),onSend:()=>guestInput.current?.form?.requestSubmit(),
       onVoiceResult:text=>onValueChange([value.trim(),text.trim()].filter(Boolean).join(" ").slice(0,900)),

@@ -9,6 +9,9 @@ import type {HudHudShopVoice} from "../lib/hudhud-shop-presentation";
 import {acousticTurn,continuousVoiceEnabled,voiceTimings,shortLocalVoiceTurn,HUDHUD_LOCAL_VOICE_FALLBACK_MS} from "../lib/hudhud-acoustic-turn";
 import HudHudHomeTheme from "./HudHudHomeTheme";
 import {HomeDrawerHeaderEntry} from "./HomeAccountDrawer";
+import {useHomeAccountHistory} from "./useHomeAccountHistory";
+import {useHomeRequestActivity} from "./useHomeRequestActivity";
+import {jumpToHomeConversationEntry} from "./home-conversation-jump";
 import "./home-account-drawer.css";
 import {interfaceAction} from "../lib/hudhud-interface";
 
@@ -144,6 +147,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const entryReady=useHomeEntryReady();
  const router=useRouter();
  const [member,setMember]=useState<Member|null>(null);
+ const [activityOwner,setActivityOwner]=useState<string|undefined>(undefined);
+ // Session-only generic status, separate from durable history consent.
+ const activity=useHomeRequestActivity(member?.id===activityOwner?activityOwner:undefined,false);
  const [hudhudAuthority,setHudhudAuthority]=useState<{mode:string|null;isOwner:boolean}>({mode:null,isOwner:false});
  useEffect(()=>{
   if(!member?.id){setHudhudAuthority({mode:null,isOwner:false});return}
@@ -159,7 +165,14 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const [night,setNight]=useState(false);
  const fusionPort:FusionPort=useRef(null);
  const [search,setSearch]=useState("");
- const [manualDraft,setManualDraft]=useState("");
+ const [manualDraft,setManualDraftState]=useState("");
+ const manualDraftRef=useRef("");
+ const setManualDraft=(value:string)=>{manualDraftRef.current=value;setManualDraftState(value)};
+ const [historyDraftMode,setHistoryDraftMode]=useState(false);
+ const historySuggestion=useRef(false);
+ const [restoredChat,setRestoredChat]=useState<{id:string;title:string;epoch:number}|null>(null);
+ const homeRoot=useRef<HTMLElement>(null);
+ const clearHistorySuggestion=()=>{if(!historySuggestion.current)return;historySuggestion.current=false;setManualDraft("");setSearch("")};
  // Each signed-in member teaches HudHud whether they prefer quick automatic
  // searches or a confirmation first. Store only small habit counters, not text.
  const pendingSearchReview=useRef("");
@@ -181,9 +194,17 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  };
  const {liveTranscript,setLiveTranscript,heardTurns,rememberHeard,clearHeard}=useHudHudHeardReview();
  const [conversation]=useState(createHomeConversation);
+ const selectActivity=async(id:string)=>{
+  const anchor=activity.completedAnchor(id);if(!anchor||!conversation.resolveAnchor(anchor))return false;
+  return jumpToHomeConversationEntry(homeRoot.current,anchor,()=>{const current=activity.completedAnchor(id);return current?.conversationId===anchor.conversationId&&current?.messageId===anchor.messageId&&Boolean(conversation.resolveAnchor(anchor))});
+ };
+ const accountHistory=useHomeAccountHistory(member?.id,conversation);
+ useEffect(()=>{if(liveTranscript.trim())clearHistorySuggestion()},[liveTranscript]);
+ useEffect(()=>{if(!restoredChat)return;const frame=requestAnimationFrame(()=>homeRoot.current?.querySelector(".hhPanes")?.dispatchEvent(new CustomEvent("hudhud:shelf",{detail:"half"})));return()=>cancelAnimationFrame(frame)},[restoredChat]);
  const [focused,setFocused]=useState(false);
- const [composerOpen,setComposerOpen]=useState(false);
- const composerOpenRef=useRef(composerOpen);composerOpenRef.current=composerOpen;
+ const [composerOpen,setComposerOpenState]=useState(false);
+ const composerOpenRef=useRef(false);
+ const setComposerOpen=(value:boolean)=>{composerOpenRef.current=value;setComposerOpenState(value)};
  const [profileSlideOpen,setProfileSlideOpen]=useState(false);
  const [request,updateRequest]=useState<ProfileSearchRequest|null>(null);
  const prepareVoice=useRef<((next:ProfileSearchRequest|null)=>void)|null>(null);
@@ -390,10 +411,23 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  },[member?.id]);
 
  useEffect(()=>{
-  let live=true;
-  void createClient().auth.getUser().then(async ({data:{user}})=>{
+  let live=true,activityRevoked=false;
+  let observedActivityOwner:string|undefined;
+  const db=createClient();
+  // Revoke this status scope on account changes, even before keyed Home remount.
+  // Session events never grant owner identity.
+  const {data:{subscription:activityAuth}}=db.auth.onAuthStateChange((event,session)=>{
+   if(!live)return;
+   const next=session?.user;
+   if(event==="SIGNED_OUT"||!next||next.is_anonymous===true||
+      (observedActivityOwner!==undefined&&observedActivityOwner!==next.id)){
+    activityRevoked=true;setActivityOwner(undefined);
+   }
+   if(next)observedActivityOwner=next.id;
+  });
+  void db.auth.getUser().then(async ({data:{user}})=>{
    if(!user||!live)return;
-   const {data}=await createClient().from("profiles")
+   const {data}=await db.from("profiles")
     .select(MEMBER_HOME_PROFILE_FIELDS)
     .eq("id",user.id).maybeSingle();
    if(!live)return;
@@ -403,6 +437,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     lastVisitAt.current=Number.isFinite(previous)&&previous>0?previous:null;
     localStorage.setItem(key,String(Date.now()));
    }catch{lastVisitAt.current=null}
+   setActivityOwner(!activityRevoked&&user.is_anonymous!==true&&(observedActivityOwner===undefined||observedActivityOwner===user.id)?user.id:undefined);
    setMember((data||{id:user.id,display_name:String(user.user_metadata?.display_name||user.user_metadata?.full_name||"Member")}) as Member);
    let fresh=true;
    try{
@@ -420,7 +455,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    // whenever the signed-in Home is entered again.
    setArriving(!wantsHomeProfile()&&!reduced());
   }).catch(()=>{});
-  return()=>{live=false};
+  return()=>{live=false;activityAuth.unsubscribe()};
  },[]);
 
  // Refresh the same authenticated member after the existing embedded editor saves.
@@ -861,7 +896,33 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   }catch(error){if(!controller.signal.aborted)setStoriesNotice(error instanceof Error?error.message:"Could not load the character.")}
   finally{if(storiesLookup.current===controller)storiesLookup.current=null}
  };
+ const openHistory=async(id:string)=>{
+  const session=await accountHistory.select(id);if(!session)return false;
+  stopAudio();requestSequence.current++;conversation.cancel();
+  conversation.restore(session.lines,session.title);
+  setRequest(null);setThinking(false);setRevisionPending(false);setAnswerFailure("");setVisualConfirmation("");setVisualConfirmationChar(-1);
+  pendingVisualConfirmation.current=null;pendingAssistantOffer.current=null;pendingSearchReview.current="";
+  setShopSubject("");setCreatedImage(null);setClosingIllustration(null);setHomeWebResults(null);setQuranAnalytics(false);setQuranAnalyticsExpanded(false);
+  setProfileSlideOpen(false);setWelcomeActive(false);clearHeard();setLiveTranscript("");
+  const lastUser=session.lines.map(line=>line.role).lastIndexOf("user");
+  const answer=session.lines.slice(lastUser+1).filter(line=>line.role==="assistant");
+  const line:HudHudLine|null=answer.length?{...answer[0],content:answer.map(item=>item.content).join("")}:null;
+  setCardReply(line);setPresentationQuestion(session.title);setCompletedPresentation(null);setGalleryReplyImages(line?.images||[]);
+  homeImageReply.current=line?{line,index:0}:null;
+  setHomeStoryboard(line&&buildHudHudStoryboard(line).length?{sessionId:"history-"+session.id,index:0,sceneIndex:0,activeChar:-1,playing:false}:null);
+  const topic=session.title==="Private conversation"?"":session.title;
+  // A history selection may finish after the user starts typing. Never replace
+  // their unsent draft or change the already-open composer. Only prefill an
+  // empty field or an untouched previous history suggestion.
+  if(!composerOpenRef.current&&(!manualDraftRef.current.trim()||historySuggestion.current)){
+   historySuggestion.current=Boolean(topic);setHistoryDraftMode(true);setManualDraft(topic);setSearch(topic);
+  }
+  setRestoredChat(old=>({id:session.id,title:session.title,epoch:(old?.epoch||0)+1}));
+  return true;
+ };
  const runQuestion=(text:string,mode:"search"|"hudhud"|"chat",displayTopic="")=>{
+  if(historyDraftMode&&mode!=="search"&&/^(?:hud\s*hud[, ]+)?(?:erase|clear|delete)(?: it| (?:the |this )?(?:query|suggestion|draft))[.!?]*$/i.test(text.trim())){historySuggestion.current=false;setManualDraft("");setSearch("");setLiveTranscript("");return}
+  historySuggestion.current=false;setHistoryDraftMode(false);setRestoredChat(null);
   const storiesCommand=canOpenStories?parseStoriesHomeCharacter(text):null;
   if(storiesCommand?.kind==="return"&&(storiesSelection||storiesLookup.current||storiesNotice)){
    clearStoriesSelection();setSearch("");setManualDraft("");setLiveTranscript("");return;
@@ -1985,18 +2046,18 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const coverSetting=member?.avatar_config?.profileCoverUrl;
  const profileCover=typeof coverSetting==="string"&&/^(https:\/\/|\/assets\/)/.test(coverSetting)?coverSetting:
   member?.profile_background_image_url||"/assets/profile-backgrounds/obsidian.PNG";
- return <main className={"smhPage dsPage dsHomeMode smhEditorialFit "+(night?"smhCinematicNight smhNight":"smhCinematicDay")+(arriving?" smhArriving":"")+(arrival.stage===4&&audioIntroPhase!=="hidden"?" smhVoiceIntroActive":"")} aria-label="Your One Muslim Search Home">
+ return <main ref={homeRoot} className={"smhPage dsPage dsHomeMode smhEditorialFit "+(night?"smhCinematicNight smhNight":"smhCinematicDay")+(arriving?" smhArriving":"")+(arrival.stage===4&&audioIntroPhase!=="hidden"?" smhVoiceIntroActive":"")} aria-label="Your One Muslim Search Home">
   <SearchCinematicRipples/>
   <header className="smhHeader">
-   <div className="smhHeaderLeft"><button type="button" ref={headerSpeaker} className="smhHeaderSpeaker" aria-label={voiceOn?"Mute HudHud voice":"Enable HudHud voice"} title={voiceOn?"HudHud voice on":"HudHud voice off"} aria-pressed={voiceOn} onClick={toggleVoice}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4"/>{voiceOn?<><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/></>:<path d="m17 9 5 6m0-6-5 6"/>}</svg></button><Link className="smhLogo" href="/search" aria-label="One Muslim.Live home"><AnimatedMuslimBrand/><span className="smhLogoLive">.Live</span></Link>
+   <div className="smhHeaderLeft">{member?.id&&<HomeDrawerHeaderEntry night={night} account={{id:member.id,name:displayName,avatarUrl:avatar(member)}} requestActivity={activity.requestActivity} requestSessionId={activity.requestSessionId} onSelectActivity={selectActivity}
+     onOpenProfile={()=>{if(!profileSlideOpen)runQuestion("show my profile","hudhud")}} onSelectHistory={openHistory} blocked={nameEditor||Boolean(imageStudioPrompt)}/> }<Link className="smhLogo" href="/search" aria-label="One Muslim.Live home"><AnimatedMuslimBrand/><span className="smhLogoLive">.Live</span></Link>
     {member?.id&&<HudHudVisualMode key={member.id} userId={member.id} night={night} listening={listening}
      speaker={voiceOn} onSound={toggleVoice} channel={visualSpeech} silence={stopAudio} pause={disarmMic}
      listen={ensureMicListening} say={text=>say(text)} error={voiceError}/>}
    </div>
    <nav aria-label="Account shortcuts" className="smhUtilities">
     <HudHudHomeTheme night={night}/>
-    {member?.id&&<HomeDrawerHeaderEntry night={night} account={{id:member.id,name:displayName,avatarUrl:avatar(member)}}
-     onOpenProfile={()=>runQuestion("show my profile","hudhud")} blocked={profileSlideOpen||nameEditor||Boolean(imageStudioPrompt)}/> }
+    <button type="button" ref={headerSpeaker} className="smhHeaderSpeaker" aria-label={voiceOn?"Mute HudHud voice":"Enable HudHud voice"} title={voiceOn?"HudHud voice on":"HudHud voice off"} aria-pressed={voiceOn} onClick={toggleVoice}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4"/>{voiceOn?<><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/></>:<path d="m17 9 5 6m0-6-5 6"/>}</svg></button>
     {(hudhudAuthority.mode==="director"||hudhudAuthority.isOwner)&&
      <Link className="smhOrb" href="/admin/hudhud-director" aria-label="HudHud Director and account relationships" title="HudHud Director">D</Link>}
     {canOpenStories&&<button className="smhOrb" type="button" aria-label="Open Stories by HudHud" title="Stories by HudHud" onClick={()=>openStories()}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3Z"/></svg></button>}
@@ -2042,18 +2103,20 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
       <button type="button" className="smhAvatar" aria-label="Show my profile presentation" onClick={()=>runQuestion("show my profile","hudhud")}><img src={avatar(member)} alt=""/></button>
       <div className="smhInputWrap">
        <textarea ref={userInput} aria-label="Search 1Muslim with HudHud" value={composerOpen?"":manualDraft} placeholder={composerOpen?"Writing in HudHud…":!focused&&!liveTranscript?title:""} rows={1}
-        onChange={e=>{landingVoiceInterrupted.current=true;setManualDraft(e.target.value);setSearch(e.target.value)}}
+        onChange={e=>{landingVoiceInterrupted.current=true;historySuggestion.current=false;setManualDraft(e.target.value);setSearch(e.target.value)}}
         onKeyDown={e=>{
+         if(historyDraftMode&&e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();if(manualDraft.trim()&&!thinking)e.currentTarget.form?.requestSubmit();return}
          if(homeSearchEnterSubmits(e.key,e.shiftKey,e.nativeEvent.isComposing,
           window.matchMedia("(pointer:fine)").matches)){
           e.preventDefault();if(manualDraft.trim()&&!thinking)e.currentTarget.form?.requestSubmit();
          }
         }}
-        onFocus={()=>{setProfileSlideOpen(false);setFocused(true);clearHomeProfileMarker();setComposerOpen(true)}} readOnly
+        onFocus={event=>{setProfileSlideOpen(false);setFocused(true);clearHomeProfileMarker();if(historyDraftMode){if(historySuggestion.current)event.currentTarget.select();return}setComposerOpen(true)}} readOnly={!historyDraftMode}
         onBlur={()=>setFocused(false)} autoComplete="off" spellCheck maxLength={900}/>
        <span className="smhSearchSizeMirror" ref={userInputMeasure} aria-hidden="true">{composerOpen?" ":manualDraft||" "}</span>
        {!composerOpen&&!title&&!manualDraft&&!liveTranscript&&!thinking&&!focused&&<span aria-hidden="true" className="smhTypewriter"><span>{cursor.text.slice(0,cursor.caret)}</span><i className={cursor.visible?"":"smhCaretOff"}/><span>{cursor.text.slice(cursor.caret)}</span></span>}
       </div>
+      {historyDraftMode&&manualDraft&&<button type="button" className="smhHistoryClear" aria-label="Clear suggested topic" onClick={()=>{historySuggestion.current=false;setManualDraft("");setSearch("");userInput.current?.focus()}}>×</button>}
       <button className="smhSubmit" type="submit" disabled={!(manualDraft.trim()||pendingSearchReview.current)||thinking}
        aria-label={awaitingConfirmation?"Confirm your spoken answer and send to HudHud":"Ask HudHud"}
        title={awaitingConfirmation?"Tap to confirm, or say HudHud confirm it":"Send to HudHud"}>↗</button>
@@ -2076,10 +2139,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    {revisionPending&&thinking&&<span className="smhSilentBargeHint" role="status">Updating with your new factor…</span>}
    <div className="smhResponseSpace" data-has-request={request||createdImage||storiesSelection?"true":"false"}
    >
+      {accountHistory.notice&&<p role="status" className="smhHistoryNotice">{accountHistory.notice}</p>}
       {storiesNotice&&<p role="status" style={{padding:12,textAlign:"center"}}>{storiesNotice}</p>}
       {storiesSelection&&<StoriesHomeCharacterCard key={storiesSelection.character.id+":"+storiesSelection.mode} selection={storiesSelection} night={night} onClose={clearStoriesSelection} hasAnswer={Boolean(cardReply?.content&&request?.mode!=="chat")} onRead={()=>{if(cardReply?.content&&request?.mode!=="chat"){const prior=homeImageReply.current;if(prior)playHomeImageStory(prior.line,prior.index,homeStoryboard?.sceneIndex??0);else say(cardReply.content)}}}/>}
       {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>{studioMicPausedBefore.current=paused;setPaused(true);stopRecognition();stopAudio();setImageStudioPrompt(createdImage.prompt);}}/>}
-   {!createdImage&&<SearchHudHudCardStack line={cardReply} privateConversation={request?.mode==="chat"} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} quranAnalytics={quranAnalytics} quranAnalyticsUserId={member?.id??null} quranAnalyticsExpanded={quranAnalyticsExpanded} onQuranAnalyticsExpandedChange={setQuranAnalyticsExpanded} errorMessage={answerFailure} freeLimitReached={freeLimitReached} accessTier={accessQuota?.accessTier} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration} storyboard={homeStoryboard} completedPresentation={completedPresentation} speaking={speaking} listening={listening||bargeInActive}
+   {!createdImage&&<SearchHudHudCardStack line={cardReply} privateConversation={request?.mode==="chat"||Boolean(restoredChat)} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} quranAnalytics={quranAnalytics} quranAnalyticsUserId={member?.id??null} quranAnalyticsExpanded={quranAnalyticsExpanded} onQuranAnalyticsExpandedChange={setQuranAnalyticsExpanded} errorMessage={answerFailure} freeLimitReached={freeLimitReached} accessTier={accessQuota?.accessTier} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration} storyboard={homeStoryboard} completedPresentation={completedPresentation} speaking={speaking} listening={listening||bargeInActive}
      onColorSelected={()=>{
       conversation.reset();setShopSubject("");stopAudio();homeImageReply.current=null;pendingAssistantOffer.current=null;
       setRequest(null);setThinking(false);setCardReply(null);setHomeStoryboard(null);
@@ -2101,7 +2165,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      settledVoice={request?.mode==="hudhud"?request.voiceContext:""}
      actionQuery={request?.mode==="chat"?"":request?.query} rawSpeech={liveTranscript?rawTranscript.current:""}
      question={request?.mode==="chat"?"":thinking&&cardReply?presentationQuestion:request?.query||""}
-     conversationVisualSubject={request?.mode==="chat"&&member?.id&&conversationVisual.current?.line===cardReply&&conversationVisual.current.session==="member-"+member.id+"-"+(request.token??0)?conversationVisual.current.subject:""} speechHistory={conversation.review} shopSubject={shopSubject} onShopNarrate={narrateShop} onShopInteraction={inPlace.cancel} readerSession={"member-"+(request?.token??0)} readerVoice={()=>readerPlayer.current??=createHudHudAiVoicePlayer()}
+     conversationVisualSubject={request?.mode==="chat"&&member?.id&&conversationVisual.current?.line===cardReply&&conversationVisual.current.session==="member-"+member.id+"-"+(request.token??0)?conversationVisual.current.subject:""} speechHistory={conversation.review} historyNavigation={{older:accountHistory.older?()=>{void openHistory(accountHistory.older!)}:undefined,newer:accountHistory.newer?()=>{void openHistory(accountHistory.newer!)}:undefined}} shopSubject={shopSubject} onShopNarrate={narrateShop} onShopInteraction={inPlace.cancel} readerSession={"member-"+(request?.token??0)} readerVoice={()=>readerPlayer.current??=createHudHudAiVoicePlayer()}
      visualConfirmation={visualConfirmation} visualConfirmationChar={visualConfirmationChar} onOrbMovementReply={answer=>inPlace.reply({answer})} onOrbListen={()=>{
        if(bargeInActive||listening||recognition.current||micPermission==="denied")return;
        micEnabledByTap.current=true;setPaused(false);setVoiceError("");startRecognition(true);
@@ -2124,7 +2188,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
        playHomeImageStory(homeImageReply.current.line,homeImageReply.current.index,sceneIndex);
      }}
       inlineComposer={{active:composerOpen,draft:manualDraft,speechText:liveTranscript,listening:listening||bargeInActive,
-     disabled:thinking,onChange:next=>{setManualDraft(next);setSearch(next)},
+     disabled:thinking,onChange:next=>{historySuggestion.current=false;setManualDraft(next);setSearch(next)},
      onSend:()=>{const message=manualDraft.trim();if(message){setComposerOpen(false);triggerSubmitPulse();runQuestion(message,"search")}},
      onClose:()=>setComposerOpen(false),onMicrophone:ensureMicListening}} introText="Hello! As-salamu alaykum. I'm HudHud. Welcome back. What can I help you explore today?"/>}
    {/* The overlapping two-card presenter is the default answer experience.
@@ -2133,7 +2197,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
        of showing the retired giant passage panel under every new scene. */}
    {!createdImage&&<details className="smhSourceDisclosure">
     <summary>Read full answer &amp; verified sources <span aria-hidden="true">↗</span></summary>
-    <ProfileImmersiveStage request={request} onReply={onReply} prepareVoice={prepareVoice} onError={onAnswerError} onSettled={onSettled} persist={Boolean(homeStoryboard)} showEmpty={false} speaking={speaking} spokenChars={spokenChars}
+    <ProfileImmersiveStage request={request} onRequestBegin={activity.begin} onReply={onReply} prepareVoice={prepareVoice} onError={onAnswerError} onSettled={onSettled} persist={Boolean(homeStoryboard)} showEmpty={false} speaking={speaking} spokenChars={spokenChars}
      storyboard={homeStoryboard} onStoryboardInterrupt={stopAudio}
      onStoryboardReplay={()=>{if(homeImageReply.current)playHomeImageStory(homeImageReply.current.line,homeImageReply.current.index)}}/>
    </details>}
@@ -2148,7 +2212,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     }}>All search results ↗</Link>}
    {composerOpen&&createdImage&&<div className="smhCompanionComposer">
     <HudHudCardComposer active={composerOpen} draft={manualDraft} speechText={liveTranscript} listening={listening||bargeInActive} disabled={thinking}
-     onChange={next=>{setManualDraft(next);setSearch(next)}} onSend={()=>{const message=manualDraft.trim();if(message&&!thinking){setComposerOpen(false);triggerSubmitPulse();runQuestion(message,"search")}}}
+     onChange={next=>{historySuggestion.current=false;setManualDraft(next);setSearch(next)}} onSend={()=>{const message=manualDraft.trim();if(message&&!thinking){setComposerOpen(false);triggerSubmitPulse();runQuestion(message,"search")}}}
      onClose={()=>setComposerOpen(false)} onMicrophone={ensureMicListening}/>
    </div>}
   </div>

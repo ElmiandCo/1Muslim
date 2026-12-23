@@ -100,6 +100,7 @@ import HudHudProphetCalligraphy from "../components/HudHudProphetCalligraphy";
 import {hudHudProphetVisual} from "../lib/hudhud-prophet-visual";
 import {useHudHudAudioBands} from "../components/HudHudSpectralWaves";
 import HudHudVoiceRibbon from "../components/HudHudVoiceRibbon";
+import {VISUALIZER_CHANGE} from "../components/hudhud-visualizer-preference";
 
 import {hudHudCitedVerseKey,hudHudRequestedVerseKey} from "../lib/hudhud-quran-request";
 import {adjacentHomeQuranVerseKey} from "../lib/quran-verse-navigation";
@@ -197,7 +198,8 @@ type Props={
   liveSecondWait?:boolean;
   /** Latest completed voice request (in memory for this visit only). */
   heardText?:string;
-  speechHistory?:readonly HudHudSpeechEntry[];
+  speechHistory?:readonly (HudHudSpeechEntry&{conversationId?:string;turnId?:number})[];
+  historyNavigation?:{older?:()=>void;newer?:()=>void};
   actionQuery?:string;
   rawSpeech?:string;
   playbackPaused?:boolean;
@@ -282,7 +284,7 @@ function sceneIllustration(text:string){
  * The idle Home must never force a default verse or start speech/recording.
  */
 export default function SearchHudHudCardStack({
- line=null,shopSubject="",onShopNarrate,onShopInteraction,errorMessage="",freeLimitReached=false,accessTier,voicePending=false,dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",visualConfirmation="",visualConfirmationChar=-1,liveSecondWait=false,heardText="",speechHistory=[],actionQuery="",rawSpeech="",playbackPaused=false,
+ line=null,shopSubject="",onShopNarrate,onShopInteraction,errorMessage="",freeLimitReached=false,accessTier,voicePending=false,dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",visualConfirmation="",visualConfirmationChar=-1,liveSecondWait=false,heardText="",speechHistory=[],historyNavigation,actionQuery="",rawSpeech="",playbackPaused=false,
  introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",privateConversation=false,conversationVisualSubject="",editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,stopWelcome,startWelcome,deferWelcome,settledVoice="",onOrbListen,onMicOff,readerVoice,readerSession="",onPause,acceptContinuation,onPlayFrom,onSelectSlide,onReset,onStopForReset,onColorSelected,onDescribeMedia,onOrbMovementReply,onIdlePhotoQuery,fusionPort,onCommandCenterTap,onMessengerSend,onMessengerMicrophone,onSpeakerToggle,speakerOn=true,quranAnalytics=false,quranAnalyticsUserId=null,quranAnalyticsExpanded=false,onQuranAnalyticsExpandedChange,inlineComposer
 }:Props){
  const limitOffer=hudHudLimitOffer(accessTier??null);
@@ -1858,7 +1860,7 @@ export default function SearchHudHudCardStack({
          <p className="shcSpeechHistoryHint">Earlier messages</p>
          {speechHistory.map(entry=>
           <article key={entry.id} className="shcSpeechHistoryEntry"
-           data-messenger-speaker={entry.speaker} data-speech-history-entry="true" tabIndex={0}
+           data-messenger-speaker={entry.speaker} data-speech-history-entry="true" data-history-message-id={entry.id} data-history-conversation-id={entry.conversationId} data-history-turn-id={entry.turnId} tabIndex={0}
            aria-label={(entry.speaker==="user"?"You":"HudHud")+" at "+new Date(entry.at).toLocaleTimeString()}>
            {entry.pauseBeforeMs>0&&<span className="shcSpeechPause">{hudHudSpeechPauseLabel(entry.pauseBeforeMs)}</span>}
            <small>{entry.speaker==="user"?"You":"HudHud"} · <time dateTime={new Date(entry.at).toISOString()}>{new Date(entry.at).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})}</time></small>
@@ -1894,6 +1896,8 @@ export default function SearchHudHudCardStack({
   !hasReply&&!completed&&idleDeck&&!welcomeActive&&!liveTranscript.trim()&&!preparing&&
   !freeLimitReached&&!pinned&&!videoOwnsAudio&&!nasa.open&&!directionMode&&
   !privateConversation&&!inlineComposer?.active&&!showingOffer&&!showingMembership&&!speaking;
+ const [historyArrowsReady,setHistoryArrowsReady]=useState(false);
+ useEffect(()=>{if(completed)setHistoryArrowsReady(true)},[completed]);
  const compactConversation=Boolean(dockedCommand&&editorial&&!freeLimitReached&&!showingOffer&&!showingMembership&&!privateConversation&&
   !requestedVerseKey&&!quranAnalytics&&!directionMode&&!nasa.open&&!cinema.open&&!videoOwnsAudio&&!inlineComposer?.active&&gamePhase==="off"&&
   !independentNarration&&!reviewingSlide&&!shopping&&!salahRequest&&!salahGuide&&!entryPreview&&!prophetVisual&&!pinned);
@@ -1901,6 +1905,21 @@ export default function SearchHudHudCardStack({
   welcomeActive?welcomeText.slice(0,welcomeChars):
   liveCaption?(silentHudHudText?displayNarration:renderedCaptionPhrase):
   listening&&!speaking?"":visibleCommandText;
+ const [visualizerSaved,setVisualizerSaved]=useState(false);
+ useEffect(()=>{
+  let timer:number|undefined;
+  const saved=()=>{window.clearTimeout(timer);setVisualizerSaved(true);timer=window.setTimeout(()=>setVisualizerSaved(false),1100)};
+  window.addEventListener(VISUALIZER_CHANGE,saved);
+  return()=>{window.removeEventListener(VISUALIZER_CHANGE,saved);window.clearTimeout(timer)};
+ },[]);
+ const navigateRibbon=(direction:1|-1)=>{
+  if(hasReply&&presentationVisible&&scenes.length>1&&onSelectSlide){
+   const next=Math.max(0,Math.min(scenes.length-1,Math.max(0,sceneIndex)+direction));
+   if(next!==sceneIndex)onSelectSlide(next);
+   return;
+  }
+  stepPhoto(direction);
+ };
  const talkFromRibbon=()=>{
   if(!compactConversation)return;
   if(listening&&storyboard?.playing&&!playbackPaused&&onPause)onPause();
@@ -2071,7 +2090,7 @@ export default function SearchHudHudCardStack({
        </div>
        {!(dockedCommand&&editorial)&&speechHistoryContent}
       </div>
-      {dockedCommand&&editorial&&<><button type="button" className="hhChatExpand" onClick={expandConversation} aria-label="Expand or close full chat">⛶</button><HudHudLightKeyboard idle={canCanvasMic&&!listening&&!micTapNotice&&!visualConfirmation.trim()&&gamePhase==="off"&&!inlineComposer?.active} available={!freeLimitReached&&!showingOffer&&!showingMembership&&!privateConversation&&!requestedVerseKey&&!quranAnalytics&&!directionMode&&!nasa.open&&!cinema.open&&!videoOwnsAudio&&!inlineComposer?.active&&gamePhase==="off"} searchKey={question} listening={listening} compact={compactConversation} response={compactResponse} transcript={liveSpeechFresh?liveTranscript:""} preparing={preparing||voicePending} speaking={speaking||welcomeActive} permissionReady={introPermissionReady} micNotice={micTapNotice&&!showInlineVoice&&!liveTranscript.trim()&&micTapNotice!=="Mic on"&&micTapNotice!=="Mic off"?micTapNotice:""} onTalk={talkFromRibbon} onExpand={expandConversation} onSend={text=>(onMessengerSend??onIdlePhotoQuery)?.(text)} onHistory={()=>panes.root.current?.dispatchEvent(new CustomEvent("hudhud:shelf",{detail:"half"}))}/></>}
+      {dockedCommand&&editorial&&<><button type="button" className="hhChatExpand" onClick={expandConversation} aria-label="Expand or close full chat">⛶</button><HudHudLightKeyboard idle={canCanvasMic&&!listening&&!micTapNotice&&!visualConfirmation.trim()&&gamePhase==="off"&&!inlineComposer?.active} available={!freeLimitReached&&!showingOffer&&!showingMembership&&!privateConversation&&!requestedVerseKey&&!quranAnalytics&&!directionMode&&!nasa.open&&!cinema.open&&!videoOwnsAudio&&!inlineComposer?.active&&gamePhase==="off"} searchKey={question} listening={listening} compact={compactConversation} response={compactResponse} transcript={liveSpeechFresh?liveTranscript:""} preparing={preparing||voicePending} speaking={speaking||welcomeActive} permissionReady={introPermissionReady} micNotice={micTapNotice&&!showInlineVoice&&!liveTranscript.trim()&&micTapNotice!=="Mic on"&&micTapNotice!=="Mic off"?micTapNotice:""} onTalk={talkFromRibbon} onExpand={expandConversation} onNavigate={navigateRibbon} presentationActive={Boolean(hasReply&&presentationVisible)} onSend={text=>(onMessengerSend??onIdlePhotoQuery)?.(text)} onHistory={()=>panes.root.current?.dispatchEvent(new CustomEvent("hudhud:shelf",{detail:"half"}))}/></>}
       {dockedCommand&&editorial&&<HudHudSpeechShelf historyRef={speechHistoryScroll} onReviewSwipe={scrollSpeechReview} onExplanationExpand={independentNarration?toggleExplanation:undefined} explanationExpanded={panes.bottomExpanded}>
        {speechHistoryContent}
        <HudHudMessengerComposer
@@ -2353,6 +2372,8 @@ export default function SearchHudHudCardStack({
     onTouchCancel={()=>{touchStart.current=null}}>
     {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}
     <div className="shcPhotoFloat" data-prophet-active={prophetVisual?"true":"false"} data-nano-transparent={techOrbOnly?"true":"false"} data-idle-motion={idleMotionActive?"true":"false"} data-quran-analytics={quranAnalytics?"true":"false"}>
+     {historyArrowsReady&&historyNavigation&&(historyNavigation.older||historyNavigation.newer)&&<nav className="hhHistoryPresentationNav" aria-label="Saved presentation history">{historyNavigation.older&&<button type="button" aria-label="Previous saved presentation" onClick={event=>{event.stopPropagation();historyNavigation.older?.()}}>‹</button>}{historyNavigation.newer&&<button type="button" aria-label="Next saved presentation" onClick={event=>{event.stopPropagation();historyNavigation.newer?.()}}>›</button>}</nav>}
+     {visualizerSaved&&<div className="hhVisualizerSaved" role="status" aria-live="polite"><strong>Okay, got it.</strong><span aria-hidden="true">👍</span></div>}
      {!quranAnalytics&&prophetVisual&&<HudHudProphetCalligraphy prophet={prophetVisual} speaking={speaking} voiceLevel={audioBands.peak}/>}
      {quranAnalytics?<HudHudQuranAnalyticsSlideshow key={quranAnalyticsUserId||"guest"} stepRef={chartStep} userId={quranAnalyticsUserId} expanded={quranAnalyticsExpanded} onExpandedChange={onQuranAnalyticsExpandedChange}/>:<>
       {speakerTapNotice&&<span key={speakerTapEpoch} className="shcTapConfirmation shcTapConfirmation--speaker" role="status" aria-label={speakerTapNotice}>

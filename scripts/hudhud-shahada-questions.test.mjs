@@ -194,14 +194,14 @@ test("background and cached Shahada pages clear private words and discard pendin
  for(const phase of ["permission","capture","accepted","idle","saving"]){
   const changes={};let stops=0,guidance=0;
   const env={document:{hidden:false},attempts:{current:{capturing:()=>phase==="permission"||phase==="capture"}},session:{current:phase==="capture"||phase==="accepted"?{}:null},stop:accept=>{assert.equal(accept,false);stops++},stopGuidance:()=>guidance++};
-  for(const name of ["Transcript","TypedDeclaration","HelpQuestion","HelpAnswer","Manual","Terms","RetryMic","State","Message"])env["set"+name]=value=>{changes[name]=value};
+  for(const name of ["Transcript","TypedDeclaration","HelpQuestion","HelpAnswer","Manual","Terms","HistoryEnabled","RetryMic","State","Message"])env["set"+name]=value=>{changes[name]=value};
   const callbacks=make(env);
   callbacks.visibility();callbacks.pageshow({persisted:false});
   assert.equal(guidance,0);assert.deepEqual(changes,{});
   callbacks.pagehide();
   assert.equal(guidance,1);
   for(const name of ["Transcript","TypedDeclaration","HelpQuestion","HelpAnswer"])assert.equal(changes[name],"");
-  assert.equal(changes.Manual,false);assert.equal(changes.Terms,false);
+  assert.equal(changes.Manual,false);assert.equal(changes.Terms,false);assert.equal(changes.HistoryEnabled,false);
   const pending=["permission","capture","accepted"].includes(phase);
   assert.equal(stops,pending?1:0);
   assert.equal(changes.State,pending?"ready":undefined);
@@ -247,4 +247,25 @@ test("Shahada entry fails closed on unknown profile status or anonymous identity
  }
  assert.match(source,/session\?\.user\?\.is_anonymous===true\)\{blockAccount/);
  assert.match(source,/userError\|\|!user\|\|user\.id!==owner\|\|user\.is_anonymous===true/);
+});
+
+
+test("Shahada recovery preserves the existing optional history choice and account terms",()=>{
+ const source=readFileSync(new URL("../app/components/HudHudShahadaV2.tsx",import.meta.url),"utf8");
+ assert.match(source,/const \[historyEnabled,setHistoryEnabled\]=useState\(false\)/);
+ assert.match(source,/const begin=useCallback\(async\(\)=>\{\s*if\(!terms\|\|active\.current/);
+ assert.match(source,/aria-describedby=\{privacyNoteId\} disabled=\{!terms\}/);
+ assert.match(source,/if\(!manual\|\|!terms\|\|\(state==="typing"/);
+ const finalize=source.slice(source.indexOf("const finalize=useCallback"),source.indexOf("const finalizeRef="));
+ assert.match(finalize,/if\(!terms\)throw Error\(/);
+ assert.match(finalize,/await recordOnboardingHistory\(user.id,historyEnabled\);\s*if\(!current\(\)\)return;/);
+ assert.ok(finalize.indexOf("user.is_anonymous===true")<finalize.indexOf("await recordOnboardingHistory"));
+ assert.ok(finalize.indexOf("await recordOnboardingHistory")<finalize.indexOf('db.storage.from("shahada-safe-vault")'));
+ assert.match(source,/setManual\(false\);setTerms\(false\);setHistoryEnabled\(false\);setHeardError/);
+ assert.equal((source.match(/\{accountTerms\}/g)||[]).length,2);
+ assert.match(source,/\(state==="ready"\|\|state==="unavailable"\)&&accountTerms/);
+ assert.match(source,/checked=\{historyEnabled\}/);
+ assert.match(source,/Save my HudHud history to my account \(optional\)/);
+ assert.match(source,/href="\/privacy"/);
+ for(const transition of ["openTyping","openHelp","back"]){const start=source.indexOf("const "+transition+"=");const end=source.indexOf("\n const ",start+1);assert.doesNotMatch(source.slice(start,end),/setTerms\(false\)|setHistoryEnabled\(false\)/);}
 });

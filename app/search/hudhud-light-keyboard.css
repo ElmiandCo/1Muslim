@@ -257,3 +257,71 @@
   .hhPanes>.shcRestoredCommandDock .hhLightKeyboard[data-compact=true] .hhLightKeyRow>button{border:1px solid ButtonText!important;background:ButtonFace!important;color:ButtonText!important}
  }
 }
+
+/* Dec 22 — owner-approved calm lower canvas. Two synchronized typography wipes,
+   no extra identity badge, no moving draft glyphs or keyboard letters. */
+.hhPanes .hhConversationRibbon{gap:0;isolation:isolate}
+.hhConversationRibbon .hhConversationText{position:relative;padding:4px 32px;box-sizing:border-box}
+.hhConversationRibbon[data-idle=true] .hhConversationText{padding:0}
+.hhConversationRibbon[data-draft=true] .hhConversationText p.hhConversationDraft{font:650 clamp(20px,5.4vw,32px)/1.25 system-ui,-apple-system,sans-serif!important;letter-spacing:-.025em}
+.hhConversationRibbon[data-erasing=true] .hhConversationText p{visibility:hidden}
+.hhIdleTypography{position:absolute;inset:0 32px;display:grid;place-items:center;pointer-events:none;text-align:center;z-index:2;color:inherit;font:550 clamp(14px,3.7vw,18px)/1.35 system-ui,-apple-system,sans-serif;letter-spacing:-.02em}
+.hhIdleTypography>span>span{display:inline-block;clip-path:inset(0 0 0 0);white-space:nowrap}
+.hhIdleTypography[data-erasing=true]>span>span{animation:hhEraseIdleHalf 280ms steps(14,end) both}
+@keyframes hhEraseIdleHalf{to{clip-path:inset(0 100% 0 0)}}
+.hhConversationNav{position:absolute;inset:0 0 auto;display:flex;justify-content:space-between;pointer-events:none;z-index:4}
+.hhConversationNav button{pointer-events:auto;border:0;background:transparent;color:inherit;font:500 27px/1 system-ui;width:32px;height:36px;cursor:pointer;opacity:.64}
+.hhConversationNav button:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+.hhPanes .hhLightChatBar[data-compact=true]{min-height:32px!important;padding:1px 6px!important;border-radius:13px!important;background:transparent!important;border:1px solid #91a2b34d!important;transition:min-height .22s ease,background .22s ease,border-color .22s ease!important}
+.hhPanes .hhLightChatBar[data-compact=true]:is(:focus-within,[data-drafting=true]){min-height:42px!important;background:var(--hh-chat-control,#fff)!important}
+.hhPanes[data-night=true] .hhLightChatBar[data-compact=true]:is(:focus-within,[data-drafting=true]){background:#101010!important}
+.hhPanes .hhLightChatBar[data-compact=true]>textarea:focus{outline:none}
+.hhPanes .hhLightChatBar[data-compact=true]>.hhLightPhotoAdd{background:#fff;color:#111;border-radius:50%}
+.hhPanes[data-night=true] .hhLightChatBar[data-compact=true]>.hhLightPhotoAdd{background:#000;color:#fff}
+.hhPanes[data-night=true] .hhLightKeyboard[data-compact=true] .hhLightKeyboardDeck{background:#000!important;box-shadow:none!important}
+.hhPanes .hhLightKeyboard[data-compact=true] .hhLightKeyRow>button:active{transform:none}
+.hhPanes .hhLightKeyboard[data-compact=true] .hhKeyPop{animation:none!important}
+@supports(container-type:size){
+ @layer homePanes{
+  .hhPanes>.shcRestoredCommandDock .shcSpeechWindow:has(>.hhLightKeyboard[data-compact=true][data-visible=true])>.hhLightChatBar[data-compact=true]{bottom:calc(var(--hh-keyboard-space) + var(--hh-keyboard-bottom,44px) + 10px)!important}
+ }
+ @container hh-voice-pane (max-height:244px){
+  @layer homePanes{.hhPanes>.shcRestoredCommandDock .shcSpeechWindow:has(>.hhLightKeyboard[data-compact=true][data-visible=true])>.hhLightChatBar[data-compact=true]{bottom:44px!important}}
+ }
+}
+@media(prefers-reduced-motion:reduce){.hhIdleTypography[data-erasing=true]{display:none}.hhPanes .hhLightChatBar[data-compact=true]{transition:none!important}}
+
+.hhVisualizerPreview{position:absolute;inset:0 32px;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;border:0;background:transparent;color:inherit;cursor:pointer;padding:0;touch-action:pan-y;animation:hhVisualizerFromRight 300ms cubic-bezier(.2,.8,.3,1) both}
+.hhVisualizerPreview[data-direction="-1"]{animation-name:hhVisualizerFromLeft}
+.hhVisualizerPreview svg{display:block;width:100%;min-height:0;height:76%;max-height:76px;overflow:visible;animation:hhVisualizerShowcase 2s ease-in-out infinite alternate}
+.hhVisualizerPreview span{font:550 11px/1.1 system-ui;opacity:.85}
+@keyframes hhVisualizerFromRight{from{opacity:0;transform:translateX(28px) scale(.94)}to{opacity:1;transform:none}}
+@keyframes hhVisualizerFromLeft{from{opacity:0;transform:translateX(-28px) scale(.94)}to{opacity:1;transform:none}}
+@keyframes hhVisualizerShowcase{from{transform:perspective(320px) rotateX(-9deg)}to{transform:perspective(320px) rotateX(9deg)}}
+.hhVisualizerSaved{position:absolute;inset:0;z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#fff;color:#111;text-align:center;pointer-events:none;border-radius:inherit;animation:hhVisualizerSavedPlane 1100ms ease both}
+.hhVisualizerSaved strong{font:650 clamp(24px,6vw,44px)/1.12 system-ui;letter-spacing:-.035em;animation:hhVisualizerSavedCopy .3s ease-out both}
+.hhVisualizerSaved span{font-size:clamp(28px,8vw,52px);animation:hhVisualizerSavedCopy .28s .18s ease-out both}
+@keyframes hhVisualizerSavedPlane{0%,100%{opacity:0}15%,72%{opacity:1}}
+@keyframes hhVisualizerSavedCopy{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.hhConversationRibbon .hhConversationText{touch-action:pan-y}
+.hhPanes .hhLightKeyboard[data-compact=true] .hhKeyPop{display:none}
+@supports(container-type:size){
+ @layer homePanes{
+  .hhPanes>.shcRestoredCommandDock .shcSpeechWindow:has(>.hhLightKeyboard[data-compact=true][data-visible=true])>.hhLightChatBar[data-compact=true]{min-height:32px!important}
+  .hhPanes>.shcRestoredCommandDock .shcSpeechWindow:has(>.hhLightKeyboard[data-compact=true][data-visible=true])>.hhLightChatBar[data-compact=true]:is(:focus-within,[data-drafting=true]){min-height:42px!important}
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ .hhVisualizerPreview,.hhVisualizerPreview svg,.hhVisualizerSaved,.hhVisualizerSaved strong,.hhVisualizerSaved span{animation:none!important}
+}
+
+/* History transport lives on the top edge of the visual, not over the chat or input. */
+.hhHistoryPresentationNav{position:absolute;inset:6px 10px auto;z-index:35;display:flex;justify-content:space-between;pointer-events:none;animation:hhHistoryNavIn .25s ease both}
+.hhHistoryPresentationNav button{pointer-events:auto;width:38px;height:38px;border:1px solid #ffffff42;border-radius:50%;background:#111b;color:#fff;display:grid;place-items:center;font:500 27px/1 system-ui;cursor:pointer;box-shadow:0 2px 10px #0003}
+.hhHistoryPresentationNav button[aria-label="Next saved presentation"]{margin-left:auto}
+.hhHistoryPresentationNav button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.hhConversationRibbon .hhConversationText{padding-inline:6px}
+.smhHistoryClear{flex:none;border:0;background:transparent;color:inherit;font:500 24px/1 system-ui;padding:5px 9px;cursor:pointer}
+.smhHistoryNotice{padding:8px;text-align:center;font:500 12px system-ui}
+@keyframes hhHistoryNavIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.hhHistoryPresentationNav{animation:none!important}}

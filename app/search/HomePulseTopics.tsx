@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useRef,useState,type ReactNode} from "react";
 import {PULSE_TOPICS,pulseGradient,pulsePostTitle,pulsePostTags,homePulseDiscovery,pulsePublicImage,type PulsePost} from "../lib/pulse";
 import PulseBrand from "../pulse/PulseBrand";
 import PulseTopicArtwork from "../pulse/PulseTopicArtwork";
@@ -52,20 +52,27 @@ export function HomePulseTrending(){
  </section>}</div>
 }
 /** Canonical cards for the existing shared Topics nav; no nested rail or feed fetch. */
-export function HomePulseTopicCards(){
+export function HomePulseTopicCards({onAsk}:{onAsk?:(question:string)=>void}={}){
  return <>
   <Link className={styles.card} data-pulse-topic="all" href="/pulse?topic=all" prefetch={false}><span className={styles.all}><PulseIcon name="grid"/></span><span>All</span></Link>
-  {PULSE_TOPICS.map(([label,id])=><Link key={id} className={styles.card} data-pulse-topic={id} href={"/pulse?topic="+id} prefetch={false}><span className={styles.art} style={{background:pulseGradient(id)}}><PulseTopicArtwork topic={id}/></span><span>{label}</span></Link>)}
+  {PULSE_TOPICS.map(([label,id])=>{
+   const content=<><span className={styles.art}><PulseTopicArtwork topic={id} homeTone/></span><span>{label}</span></>;
+   const href="/pulse?topic="+id;
+   return onAsk?<div key={id} className={styles.topicChoice} data-pulse-topic={id}>
+    <button type="button" className={styles.card} onClick={()=>onAsk("Tell me about "+label)} aria-label={"Ask HudHud about "+label}>{content}</button>
+    <Link className={styles.topicFeed} href={href} prefetch={false} aria-label={"Open "+label+" posts"}>↗</Link>
+   </div>:<Link key={id} className={styles.card} data-pulse-topic={id} href={href} prefetch={false}>{content}</Link>;
+  })}
  </>
 }
 export function HomePulseBrandLink(){
  return <Link href="/pulse" aria-label="Open 1PuLsE" prefetch={false}><PulseBrand compact/></Link>
 }
 /** Standalone composition retained for the existing narrow release until the shared owner mounts the exports above. */
-export default function HomePulseTopics(){
- return <section className={styles.section} aria-label="Explore PuLsE">
-  <div className={styles.heading}><h2>Explore PuLsE</h2><HomePulseBrandLink/></div>
-  <nav className={styles.rail} aria-label="Explore PuLsE topics"><HomePulseTopicCards/></nav>
+export default function HomePulseTopics({onAsk,photoLead,photoTail,combined=false}:{onAsk?:(question:string)=>void;photoLead?:ReactNode;photoTail?:ReactNode;combined?:boolean}={}){
+ return <section className={styles.section} aria-label={combined?"Topics":"Explore PuLsE"}>
+  <div className={styles.heading}><h2>{combined?"Topics":"Explore PuLsE"}</h2><HomePulseBrandLink/></div>
+  <nav className={styles.rail} aria-label={combined?"Topics and photographs":"Explore PuLsE topics"} tabIndex={combined?0:undefined}>{photoLead}<HomePulseTopicCards onAsk={onAsk}/>{photoTail}</nav>
   <HomePulseTrending/>
  </section>
 }

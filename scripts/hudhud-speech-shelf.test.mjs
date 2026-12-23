@@ -41,8 +41,12 @@ test("history is a shelf only inside docked HudHud, not a duplicate history or n
  assert.match(shelf,/useEffect\(\(\)=>\{/);
  assert.match(shelf,/historyRef\.current/);
  assert.match(shelf,/scroller\.scrollTop=scroller\.scrollHeight/);
- assert.match(shelf,/requestAnimationFrame/);
- assert.match(shelf,/scroller\.scrollTo\(\{top:scroller\.scrollHeight,behavior:"instant"\}\)/);
+ assert.match(shelf,/if\(mode==="hidden"\|\|openedOnce\.current\)return/);
+ assert.match(shelf,/openedOnce\.current=true;scroller\.scrollTop=scroller\.scrollHeight/);
+ assert.doesNotMatch(shelf,/scroller\.scrollTo\(\{top:scroller\.scrollHeight/);
+ const dismiss=shelf.match(/const dismissOverlay=\(\)=>\{([\s\S]*?)\n \};/)?.[1];
+ assert.ok(dismiss);assert.match(dismiss,/setInlineReading\(true\)/);
+ assert.doesNotMatch(dismiss,/setMode|setDragHeight|dispatchEvent|scrollTo|\.scrollTop|reset\(/);
  assert.match(css,/\.shcSpeechWindow/);
  assert.match(css,/\.shcSpeechShelf\[data-mode="full"\]/);
  assert.match(css,/\.shcSpeechShelf\[data-mode="hidden"\]/);
@@ -180,7 +184,7 @@ test("compact response uses existing voice state, local draft and explicit submi
  assert.match(card,/togglePanelMicrophone\(true\)/);
  assert.match(keyboard,/voice\(\);onTalk\?\.\(\)/);
  assert.match(keyboard,/if\(voiceMode&&listening\)\{keys\(\);return\}/);
- assert.match(keyboard,/placeholder="Ask HudHud"/);
+ assert.match(keyboard,/placeholder=""/);
  for(const label of ["Add a photo","Emoji keyboard","Return","Delete last character","Shift"])assert.ok(keyboard.includes(label));
  assert.match(keyboard,/URL\.revokeObjectURL\(url\)/);
  assert.match(keyboard,/if\(photo\)\{setNotice\(/);
@@ -310,20 +314,17 @@ test("keyboard and composer follow actual pane size instead of a fixed width or 
 });
 
 
-test("typed letters enter the large draft mirror in their real position, not only the input",async()=>{
+test("typed letters appear in the stationary lower-canvas draft, not only the input",async()=>{
  const {spawnSync}=await import("node:child_process");
  const url=new URL("../app/lib/hudhud-writing-draft.ts",import.meta.url).href;
  const program=`import assert from "node:assert/strict"; import {findTypedDraftInsertion} from "${url}"; for(const [before,after,expected] of [["","h",{"start":0,"glyph":"h"}],["ho","how",{"start":2,"glyph":"w"}],["h","hh",{"start":1,"glyph":"h"}],["cat","cart",{"start":2,"glyph":"r"}],["a","a😊",{"start":1,"glyph":"😊"}],["😊","😊j",{"start":2,"glyph":"j"}],["how","ho",null],["h","j",null],["","paste",null],["e","é",null],["how","how ",{"start":3,"glyph":" "}],["how","how",null]])assert.deepEqual(findTypedDraftInsertion(before,after),expected,[before,after].join(" → "));`;
  const result=spawnSync(process.execPath,["--experimental-strip-types","--input-type=module","-e",program],{encoding:"utf8"});
  assert.equal(result.status,0,result.stderr);
- const keyboard=read("app/search/HudHudLightKeyboard.tsx"),css=read("app/search/hudhud-writing-keyboard.css");
- assert.ok(keyboard.includes("<HudHudDraftGlyphPreview draft={draft}/>"));
- assert.ok(keyboard.includes('className="hhDraftGlyphPreview" ref={line} dir="auto" aria-hidden="true"'));
- assert.ok(keyboard.includes("draft.slice(current.start+current.glyph.length)"));
- assert.ok(keyboard.includes("key={current.sequence}"));
- assert.ok(css.includes("bottom:calc(100% + 4px)"));
- assert.ok(css.includes("translateX(18px) scale(1.12)"));
- assert.ok(css.includes("to{opacity:1;transform:none}"));
+ const keyboard=read("app/search/HudHudLightKeyboard.tsx"),ribbon=read("app/search/HudHudConversationRibbon.tsx"),css=read("app/search/hudhud-light-keyboard.css");
+ assert.ok(keyboard.includes("draft={draft} draftActive={drafting||native}"));
+ assert.ok(ribbon.includes('className="hhConversationDraft" dir="auto">{draft}</p>'));
+ assert.doesNotMatch(keyboard,/HudHudDraftGlyphPreview/);
+ assert.ok(css.includes(".hhConversationRibbon[data-draft=true]"));
  assert.ok(css.includes("prefers-reduced-motion:reduce"));
 });
 
@@ -388,4 +389,24 @@ test("explicit Stop fences delayed first results even without speechstart or int
  assert.ok(inline.includes("endWritingDictation(dictationIntent.current);dictationIntent.current=null"));
  assert.ok(keys.includes('removeEventListener(WRITING_SPEECH_EVENT,receive);endWritingDictation(draftingRef.current)'));
  assert.ok(inline.includes('removeEventListener(WRITING_SPEECH_EVENT,capture);endWritingDictation(dictationIntent.current)'));
+});
+
+test("owner-approved clean keyboard ribbon has no idle coaching or lower arrows, retains actual speech states and gestures",()=>{
+ const ribbon=read("app/search/HudHudConversationRibbon.tsx");
+ assert.doesNotMatch(ribbon,/Tap to talk|or Type below|hhIdleTypography|hhConversationNav|hhConversationIdentity/);
+ assert.ok(ribbon.includes('!draftActive&&!draft&&!talkIntent&&!speaking&&!micNotice'));
+ assert.ok(ribbon.includes('role==="thinking"?"Thinking…"'));
+ assert.ok(ribbon.includes('role==="listening"?"I’m listening."'));
+ assert.ok(ribbon.includes('hhConversationMicNotice'));
+ assert.ok(ribbon.includes('onNavigate?.(direction)'));
+ assert.ok(ribbon.includes('onExpand()'));
+});
+test("idle preview selects a local visual preference and never starts audio recognition",()=>{
+ const ribbon=read("app/search/HudHudConversationRibbon.tsx"),voice=read("app/components/HudHudVoiceRibbon.tsx"),stack=read("app/search/SearchHudHudCardStack.tsx");
+ assert.ok(ribbon.includes('if(idleAllowed)stepPreview(direction);else onNavigate?.(direction)'));
+ assert.ok(ribbon.includes('saveVisualizer(preview);setPreview(null)'));
+ assert.ok(voice.includes('visualizerTransform(style,i)'));
+ assert.ok(stack.includes('onSelectSlide(next)'));
+ assert.ok(stack.includes('className="hhVisualizerSaved"'));
+ assert.doesNotMatch(ribbon,/getUserMedia|SpeechRecognition|speechSynthesis/);
 });

@@ -81,9 +81,10 @@ test("Home drawer overlays the mounted screen without a media lifecycle callback
  }
  assert.match(guest,/<HomeDrawerHeaderEntry night=\{night\} account=\{null\} onSignIn=\{onSignIn\} audio=\{\{speaker:/);
  assert.match(guest,/className="smhGuestJoin"/);
- assert.match(member,/<HudHudHomeTheme night=\{night\}\/>\s*\{member\?\.id&&<HomeDrawerHeaderEntry night=\{night\} account=\{\{id:member\.id,name:displayName,avatarUrl:avatar\(member\)\}\}/);
- assert.match(member,/onOpenProfile=\{\(\)=>runQuestion\("show my profile","hudhud"\)\}/);
- assert.match(member,/blocked=\{profileSlideOpen\|\|nameEditor\|\|Boolean\(imageStudioPrompt\)\}/);
+ assert.match(member,/<div className="smhHeaderLeft">\{member\?\.id&&<HomeDrawerHeaderEntry night=\{night\} account=\{\{id:member\.id,name:displayName,avatarUrl:avatar\(member\)\}\}/);
+ assert.match(member,/onOpenProfile=\{\(\)=>\{if\(!profileSlideOpen\)runQuestion\("show my profile","hudhud"\)\}\}/);
+ assert.match(member,/blocked=\{nameEditor\|\|Boolean\(imageStudioPrompt\)\}/);
+ assert.doesNotMatch(member,/blocked=\{[^}]*profileSlideOpen/);
  assert.match(member,/aria-label="Sign out"/);
  assert.match(drawer,/account:null;onSignIn:\(\)=>void;onOpenProfile\?:never/);
  assert.match(drawer,/<SocialConnectionsWidget\/>/);
@@ -162,15 +163,15 @@ test("saved chat titles fail closed across accounts, opt-out and malformed respo
  for(const value of [a,{...a,ownerId:undefined},{...a,signedIn:false},{...a,enabled:"true"},{...a,sessions:null}])assert.equal(decodeSavedChatTitles(value,"b").status,"unavailable");
  assert.deepEqual(decodeSavedChatTitles({...a,enabled:false},"a"),{status:"off",rows:[]});
  for(const value of [{...a,ownerId:undefined},{...a,signedIn:false},{...a,enabled:"true"},{...a,sessions:null}])assert.equal(decodeSavedChatTitles(value,"a").status,"unavailable");
- assert.equal(decodeSavedChatTitles({...a,sessions:Array.from({length:25},(_,i)=>({id:"chat-"+i,title:"Title "+i}))},"a").rows.length,20);
+ assert.equal(decodeSavedChatTitles({...a,sessions:Array.from({length:25},(_,i)=>({id:"chat-"+i,title:"Title "+i}))},"a").rows.length,25);
 });
 test("saved chats use consent-gated server title projection and abort on identity/visibility changes",()=>{
  const api=read("app/api/hudhud/memory/route.ts"),ui=read("app/search/HomeSavedChats.tsx"),drawer=read("app/search/HomeAccountDrawer.tsx");
  const start=api.indexOf("if(titlesOnly){"),end=api.indexOf("// Even when future memory is paused");
  assert.ok(start>0&&end>start);
  const titleView=api.slice(start,end);
- assert.match(api,/if\(titlesOnly&&user\.is_anonymous\)return reply\(\{signedIn:false,enabled:false,sessions:\[\]\},403\)/);
- assert.match(api,/if\(titlesOnly&&req\.headers\.get\("x-hudhud-owner"\)!==user\.id\)/);
+ assert.ok(api.includes("if(error||!user||user.is_anonymous)"));
+ assert.ok(api.includes('req.headers.get("x-hudhud-owner")!==user.id'));
  assert.match(titleView,/preference\?\.enabled!==true/);
  assert.match(titleView,/\.select\("id,title"\)\.eq\("user_id",user\.id\)/);
  assert.doesNotMatch(titleView,/\blines\b/);
@@ -186,8 +187,8 @@ test("saved chats use consent-gated server title projection and abort on identit
  assert.match(ui,/pending\?\.abort\(\)/);
  assert.match(ui,/visibilitychange/);
  assert.match(ui,/subscription\.unsubscribe\(\)/);
- assert.match(ui,/href="\/hudhud"/);
- assert.doesNotMatch(ui,/localStorage|sessionStorage|\?session=|\.lines\b/);
+ assert.ok(ui.includes('href="/settings#hudhud-ai"'));
+ assert.doesNotMatch(ui,/localStorage|sessionStorage|\.lines\b/);
  assert.match(drawer,/privateScope&&<HomeSavedChats key=\{privateScope\} ownerId=\{privateScope\}/);
 });
 
@@ -245,14 +246,18 @@ test("actual Home request activity is scoped, deduplicated, bounded and not a pr
  const active=applyHomeRequestActivity(member,event(1,"running",{ownerId:owner}));
  assert.equal(visibleHomeRequestActivity(active,owner,s).length,1);
  assert.deepEqual(visibleHomeRequestActivity(active,other,s),[]);
- assert.deepEqual(applyHomeRequestActivity(active,event(1,"completed",{ownerId:owner,at:3000})).rows,[]);
+ assert.equal(applyHomeRequestActivity(active,event(1,"completed",{ownerId:owner,at:3000})).rows[0].status,"completed");
  const opted=createHomeRequestActivity({sessionId:s,ownerId:owner,historyConsent:true});
  const optedActive=applyHomeRequestActivity(opted,event(1,"running",{ownerId:owner}));
  assert.equal(applyHomeRequestActivity(optedActive,event(1,"failed",{ownerId:owner,at:3000})).rows[0].status,"failed");
  const revoked=createHomeRequestActivity({sessionId:s2,ownerId:owner});
  assert.equal(applyHomeRequestActivity(revoked,event(1,"completed",{ownerId:owner,at:3000})),revoked);
- let bounded=empty;for(let n=1;n<=25;n++){bounded=applyHomeRequestActivity(bounded,event(n));bounded=applyHomeRequestActivity(bounded,event(n,"completed",{at:n*1000+1}));}
- assert.equal(bounded.rows.length,12);assert.equal(bounded.rows[0].sequence,25);
+ let bounded=empty;for(let n=1;n<=51;n++){bounded=applyHomeRequestActivity(bounded,event(n));bounded=applyHomeRequestActivity(bounded,event(n,"completed",{at:n*1000+1}));}
+ assert.equal(bounded.rows.length,50);assert.equal(bounded.rows[0].sequence,51);
+ const withRunning=applyHomeRequestActivity(bounded,event(52));
+ assert.equal(withRunning.rows.length,51);assert.equal(visibleHomeRequestActivity(withRunning,null,s).length,51);
+ const settled=applyHomeRequestActivity(withRunning,event(52,"completed",{at:52001}));
+ assert.equal(settled.rows.length,50);assert.equal(settled.rows.at(-1).sequence,3);
  assert.equal(createHomeRequestActivity({sessionId:"raw query",ownerId:null}),null);
  assert.equal(applyHomeRequestActivity(empty,event(1,"running",{id:"raw prompt"})),empty);
  assert.equal(applyHomeRequestActivity(empty,event(1,"running",{at:NaN})),empty);
@@ -276,4 +281,25 @@ test("drawer extends flush to the bottom, keeps safe-area padding and hides unco
  assert.ok(drawer.includes('{typeof audio.level==="number"&&Number.isFinite(audio.level)&&<div className="smhDrawerMeter"'));
  assert.ok(drawer.includes('ref={lastControl} className="smhDrawerReturn"'));
  assert.ok(drawer.includes('drawerShouldClose(dx,dy,event.timeStamp-from.time,from.width)'));
+});
+
+test("onboarding history choice is owner-scoped, preserves prior opt-out and has no 20-chat save cap",()=>{
+ const api=read("app/api/hudhud/memory/route.ts"),legacy=read("app/components/ShahadaOnboardingExperience.tsx"),voice=read("app/components/HudHudShahadaV2.tsx");
+ assert.ok(api.includes('body.action==="onboarding-history"'));
+ assert.ok(api.includes("ignoreDuplicates:true"));
+ assert.ok(api.includes("body.termsAccepted!==true"));
+ assert.doesNotMatch(api,/Memory is full|\.limit\(20\)/);
+ assert.ok(legacy.includes("recordOnboardingHistory(user.id,historyEnabled)"));
+ assert.ok(voice.includes("recordOnboardingHistory(user.id,historyEnabled)"));
+});
+test("saved topic restoration uses an owner-scoped read and non-submitting draft",()=>{
+ const home=read("app/search/SearchMemberHome.tsx"),hook=read("app/search/useHomeAccountHistory.ts"),api=read("app/api/hudhud/memory/route.ts");
+ assert.ok(home.includes("conversation.restore(session.lines,session.title)"));
+ assert.ok(home.includes('privateConversation={request?.mode==="chat"||Boolean(restoredChat)}'));
+ assert.doesNotMatch(home,/question=\{[^\n]*restoredChat\?\.title/);
+ assert.ok(home.includes("setManualDraft(topic);setSearch(topic)"));
+ assert.ok(home.includes('aria-label="Clear suggested topic"'));
+ assert.ok(home.includes('if(liveTranscript.trim())clearHistorySuggestion()'));
+ assert.ok(hook.includes('"x-hudhud-owner":scope'));
+ assert.ok(api.includes('.eq("user_id",user.id).eq("id",selectedId)'));
 });

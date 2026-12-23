@@ -1,6 +1,7 @@
 "use client";
 import {useCallback,useEffect,useId,useRef,useState} from "react";
 import {useRouter} from "next/navigation";
+import {HUDHUD_HISTORY_NOTICE,recordOnboardingHistory} from "../lib/hudhud-account-history";
 import {createClient} from "../../utils/supabase/client";
 import HudHudShahadaGuide from "./HudHudShahadaGuide";
 import {HUDHUD_SHAHADA_QUESTION_LIMIT,hudHudShahadaQuickAnswer} from "../lib/hudhud-shahada-quick-guidance";
@@ -37,6 +38,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
  const [seconds,setSeconds]=useState(60);
  const [manual,setManual]=useState(false);
  const [terms,setTerms]=useState(false);
+ const [historyEnabled,setHistoryEnabled]=useState(false);
  const [heardError,setHeardError]=useState(false);
  const [speaking,setSpeaking]=useState(false);
  const attempts=useRef(createShahadaCaptureAttempts());
@@ -111,6 +113,9 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
    const {data:{user},error:userError}=await db.auth.getUser();
    if(!current())return;
    if(userError||!user||user.id!==owner||user.is_anonymous===true)throw Error("Your session needs to be refreshed. Sign in and try again.");
+   if(!terms)throw Error("Review and accept the account terms before continuing.");
+   await recordOnboardingHistory(user.id,historyEnabled);
+   if(!current())return;
    let path:string|null=null;
    if(method==="speech-recognition-semantic-match"){
     if(!clip?.size)throw Error("We couldn't capture your audio. Please try again.");
@@ -154,7 +159,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
    saved.current=false;setMessage(e instanceof Error?e.message:"Couldn't save your Shahada. Please retry.");
    setState("unavailable");
   }
- },[language,onComplete,returnTo,router]);
+ },[language,onComplete,returnTo,router,terms,historyEnabled]);
  const finalizeRef=useRef(finalize);finalizeRef.current=finalize;
  useEffect(()=>{
   mounted.current=true;userId.current="";setAuthBlocked(false);const epoch=++identityEpoch.current;let activeComponent=true;
@@ -163,7 +168,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
   const blockAccount=(reason="Your account session changed. Reopen Shahada after signing in to continue.")=>{
    if(!current())return;
    identityEpoch.current++;userId.current="";stop(false);saved.current=false;
-   setAuthBlocked(true);setTranscript("");setTypedDeclaration("");setHelpQuestion("");setHelpAnswer("");setManual(false);setTerms(false);setHeardError(false);setRetryMic(false);
+   setAuthBlocked(true);setTranscript("");setTypedDeclaration("");setHelpQuestion("");setHelpAnswer("");setManual(false);setTerms(false);setHistoryEnabled(false);setHeardError(false);setRetryMic(false);
    setState("unavailable");setMessage(reason);
   };
   const db=createClient();
@@ -196,7 +201,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
    // A backgrounded or cached page must not resume an old recording or expose its private words.
    stopGuidance();
    setTranscript("");setTypedDeclaration("");setHelpQuestion("");setHelpAnswer("");
-   setManual(false);setTerms(false);
+   setManual(false);setTerms(false);setHistoryEnabled(false);
    // An accepted clip may still be waiting for MediaRecorder.onstop. Cancel it as well
    // as permission/capture attempts. Already-started authorized saves are not undone.
    if(!attempts.current.capturing()&&!session.current)return;
@@ -219,7 +224,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
  const begin=useCallback(async()=>{
-  if(active.current||saved.current||!userId.current||!mounted.current||document.hidden)return;
+  if(!terms||active.current||saved.current||!userId.current||!mounted.current||document.hidden)return;
   const token=attempts.current.begin();if(token===null)return;
   stopGuidance();setHeardError(false);setHeardSpeech(false);setTranscript("");setTypedDeclaration("");setRetryMic(false);setSeconds(60);setState("permission");setMessage("");
   const navigatorMedia=navigator.mediaDevices;
@@ -333,16 +338,16 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
    const permission=e instanceof DOMException&&["NotAllowedError","PermissionDeniedError"].includes(e.name);
    setMessage(permission?"Allow microphone access in your browser, then restart the microphone or type your declaration.":"The microphone isn’t ready. Restart it or type your declaration.");
   }
- },[language,stop,stopGuidance]);
+ },[language,stop,stopGuidance,terms]);
  const openTyping=()=>{
-  stop(false);stopGuidance();setTranscript("");setTypedDeclaration("");setManual(false);setTerms(false);setMessage("");setState("typing");
+  stop(false);stopGuidance();setTranscript("");setTypedDeclaration("");setManual(false);setMessage("");setState("typing");
  };
  const openHelp=()=>{
   // Explicitly stop capture before accepting a procedural question.
-  stop(false);stopGuidance();setState("help");setManual(false);setTerms(false);setMessage("");
+  stop(false);stopGuidance();setState("help");setManual(false);setMessage("");
   setHelpQuestion("");setHelpAnswer("");setTranscript("");setTypedDeclaration("");
  };
- const back=()=>{stopGuidance();setState("ready");setMessage("");setManual(false);setTerms(false);setTranscript("");setTypedDeclaration("")};
+ const back=()=>{stopGuidance();setState("ready");setMessage("");setManual(false);setTranscript("");setTypedDeclaration("")};
  const reciteExample=()=>{
   // Only recite the full declaration inside Help after microphone capture
   // has stopped. This prevents HudHud's own speech from verifying itself.
@@ -370,6 +375,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
   try{next=sessionStorage.getItem("1muslim:auth-return")||returnTo}catch{}
   router.replace(safeDestination(next));
  };
+ const accountTerms=<div className="hudV2HistoryTerms"><p className="hudV2PrivacyNote">{HUDHUD_HISTORY_NOTICE}</p><label className="hudV2Check"><input type="checkbox" checked={historyEnabled} onChange={e=>setHistoryEnabled(e.target.checked)}/> Save my HudHud history to my account (optional).</label><label className="hudV2Check"><input type="checkbox" checked={terms} onChange={e=>setTerms(e.target.checked)}/> I agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">community terms</a> and <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</label></div>;
  return <section className={"hudV2Shahada "+(embedded?"isEmbedded":"")} aria-label="HudHud Shahada">
   {!embedded&&<header className="hudV2Brand"><button type="button" onClick={exit} aria-label="Back to 1Muslim Search Home">1Muslim<span>.live</span></button></header>}
   <div className="hudV2ShahadaBody">
@@ -399,7 +405,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
      <p className="hudV2Arabic" lang="ar" dir="rtl">{SHAHADA_ARABIC}</p><p>{SHAHADA_ENGLISH}</p>
      <button type="button" className="hudV2HelpListen" onClick={reciteExample}>▶ Hear the Shahada</button>
      <label className="hudV2Check"><input type="checkbox" checked={manual} onChange={e=>setManual(e.target.checked)}/> I sincerely affirm this Shahada myself.</label>
-     <label className="hudV2Check"><input type="checkbox" checked={terms} onChange={e=>setTerms(e.target.checked)}/> I agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">community terms</a>.</label>
+     {accountTerms}
      <div className="hudV2HelpActions"><button onClick={back} type="button">← Back</button><button className="isPrimary" disabled={!manual||!terms||saved.current} onClick={completeManual} type="button">Continue →</button></div>
     </div>:<>
     <HudHudShahadaGuide
@@ -414,12 +420,13 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
      <small>{hasShahada(typedDeclaration)?"Both declaration clauses detected. Personally affirm below to continue.":"Type both clauses of the declaration."}</small>
      <details><summary>Read the declaration</summary><p dir="auto" lang={language}>{language==="ar"?SHAHADA_ARABIC:SHAHADA_ENGLISH}</p></details>
      <label className="hudV2Check"><input type="checkbox" checked={manual} onChange={e=>setManual(e.target.checked)}/> I sincerely affirm this Shahada myself.</label>
-     <label className="hudV2Check"><input type="checkbox" checked={terms} onChange={e=>setTerms(e.target.checked)}/> I agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">community terms</a>.</label>
+     {accountTerms}
      <div className="hudV2HelpActions"><button type="button" onClick={back}>← Back</button><button type="button" className="isPrimary" disabled={!manual||!terms||!hasShahada(typedDeclaration)||saved.current} onClick={completeManual}>Continue →</button></div>
     </div>}
     {(state==="ready"||state==="unavailable")&&<p id={privacyNoteId} className="hudV2PrivacyNote">Your browser may use its speech-recognition service to process your voice. If the Shahada is recognized, we save the recording in the private Shahada vault. You can choose a written affirmation in Help without recording.</p>}
+    {(state==="ready"||state==="unavailable")&&accountTerms}
     <div className="hudV2ShahadaActions">
-     {(state==="ready"||state==="unavailable")&&<button type="button" className="hudV2Primary" aria-describedby={privacyNoteId} onClick={()=>void begin()}>{retryMic?"Restart microphone":"Start recording"}</button>}
+     {(state==="ready"||state==="unavailable")&&<button type="button" className="hudV2Primary" aria-describedby={privacyNoteId} disabled={!terms} onClick={()=>void begin()}>{retryMic?"Restart microphone":"Start recording"}</button>}
      {state==="permission"&&<button type="button" className="hudV2QuietButton" onClick={()=>{stop(false);setState("ready");setMessage("Microphone request cancelled. Tap Start when you're ready.");}}>Cancel microphone request</button>}
      {state==="listening"&&<><button type="button" className="hudV2QuietButton" onClick={()=>{stop(false);stopGuidance();setState("ready");setMessage("Recording paused. Tap Start when you're ready.");}}>Pause</button><button type="button" className="hudV2QuietButton" onClick={()=>{stop(false);stopGuidance();void begin()}}>Restart microphone</button></>}
      {(state==="ready"||state==="unavailable"||state==="listening"||state==="permission")&&<button type="button" className="hudV2QuietButton" onClick={openTyping}>Type declaration</button>}
@@ -429,8 +436,8 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
     </div>
     </>}
    {state!=="checking"&&state!=="help"&&state!=="recognized"&&state!=="complete"&&state!=="saving"&&<div className="hudV2Language" aria-label="Language preference">
-     <button type="button" aria-pressed={language==="ar"} onClick={()=>{stop(false);stopGuidance();setLanguage("ar");setState("ready");setMessage("");setTranscript("");setTypedDeclaration("");setManual(false);setTerms(false)}}>العربية</button>
-     <button type="button" aria-pressed={language==="en"} onClick={()=>{stop(false);stopGuidance();setLanguage("en");setState("ready");setMessage("");setTranscript("");setTypedDeclaration("");setManual(false);setTerms(false)}}>English</button>
+     <button type="button" aria-pressed={language==="ar"} onClick={()=>{stop(false);stopGuidance();setLanguage("ar");setState("ready");setMessage("");setTranscript("");setTypedDeclaration("");setManual(false)}}>العربية</button>
+     <button type="button" aria-pressed={language==="en"} onClick={()=>{stop(false);stopGuidance();setLanguage("en");setState("ready");setMessage("");setTranscript("");setTypedDeclaration("");setManual(false)}}>English</button>
     </div>}
    </>}
   </div>

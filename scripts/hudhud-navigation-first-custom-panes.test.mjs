@@ -63,17 +63,20 @@ test("owner screenshot: explicit 1News and Quran app commands use the real close
  assert.match(read("app/qibla/newsroom/page.tsx"),/1News/);
  for(const path of ["app/search/SearchGuestHudHudHome.tsx","app/search/SearchMemberHome.tsx"]){assert.match(read(path),/parseHudHudLocalAction\(/)}
 });
-test("expanded conversation keeps its upper visual and has two real layout-only exits",()=>{
+test("expanded conversation keeps its upper visual and dismisses only overlay chrome",()=>{
  const shelf=read("app/search/HudHudSpeechShelf.tsx"),cam=read("app/search/hudhud-pane-camera.ts"),css=read("app/search/search-hudhud-speech-shelf.css");
  assert.ok(shelf.includes('onClick={toggleConversation}'));
- assert.ok(shelf.includes('onClick={()=>restoreSplit("hidden")}'));
+ assert.ok(shelf.includes("onClick={dismissOverlay}"));
+ assert.ok(shelf.includes("data-inline-reading={inlineReading}"));
+ const dismiss=shelf.match(/const dismissOverlay=\(\)=>\{([\s\S]*?)\n \};/)?.[1];assert.ok(dismiss);assert.match(dismiss,/setInlineReading\(true\)/);assert.doesNotMatch(dismiss,/setMode|setDragHeight|dispatchEvent|scrollTo|\.scrollTop|reset\(/);
+ assert.ok(shelf.includes('target.closest(".shcSpeechHistory")'));
  assert.ok(cam.includes('setUserSplit(nextPaneSplit(false,"bottom"),"expanded")'));
  assert.ok(cam.includes('root.addEventListener("hudhud:toggle-conversation-pane",toggleConversationPane)'));
  assert.ok(cam.includes('root.removeEventListener("hudhud:toggle-conversation-pane",toggleConversationPane)'));
  assert.ok(shelf.includes('child.inert=mode==="hidden"'));
  assert.ok(css.includes('inset:0 0 auto auto!important'));
  assert.ok(css.includes('background:#4c5960!important'));
- assert.ok(shelf.includes('new CustomEvent("hudhud:restore-chat-split",{detail:next})'));
+ assert.ok(shelf.includes('new CustomEvent("hudhud:restore-chat-split",{detail:mode})'));
  assert.ok(cam.includes('root.addEventListener("hudhud:restore-chat-split",restoreChatEvent)'));
  assert.ok(cam.includes('root.removeEventListener("hudhud:restore-chat-split",restoreChatEvent)'));
  assert.ok(cam.includes('delete root.dataset.focusPane;clearUserSplit();'));

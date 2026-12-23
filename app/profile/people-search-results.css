@@ -114,3 +114,6 @@
 .profileSocial-muslimeen .profileSocialDiscovery .muslimeenMemberGrid .memberAccentCard .profileDiscoveryIdentity span,
 .profileSocial-muslimeen .profileSocialDiscovery .muslimeenMemberGrid .memberAccentCard .profileDiscoveryIdentity small,
 .profileSocial-muslimeen .profileSocialDiscovery .muslimeenMemberGrid .memberAccentCard .profileDiscoveryBioText{color:var(--people-muted)!important}
+
+@media(max-width:700px){html:has(.profileSocialHub.profileSocial-muslimeen) .oneGlobalNav{display:none!important}html:has(.profileSocialHub.profileSocial-muslimeen) body{padding-bottom:env(safe-area-inset-bottom,0px)!important}}
+.peopleConnectionSubject{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:12px 2px;font-size:13px;color:inherit}.peopleConnectionSubject button{margin-left:auto;min-height:40px;padding:7px 13px;border-radius:999px;border:1px solid currentColor;background:transparent;color:inherit;font:inherit;cursor:pointer}
