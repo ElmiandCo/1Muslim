@@ -29,3 +29,11 @@ export function pulseScrollReveal(state,position){
  if(state.anchor-y>=10)return {anchor:y,revealed:true};
  return state;
 }
+
+// Merge only the server-confirmed text/classification fields for the matching post.
+export function pulseApplySavedEdit(post,patch){
+ if(post.id!==patch.id)return post;
+ const next={...post};
+ for(const key of ["body","pulse_title","pulse_text","pulse_tags","pulse_entities","pulse_tag_method"])if(Object.prototype.hasOwnProperty.call(patch,key))next[key]=patch[key];
+ return next;
+}

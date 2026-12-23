@@ -63,6 +63,7 @@ export default function PulseExperience({embedded=false,onClose}:{embedded?:bool
  const [busy,setBusy]=useState(false),[assistBusy,setAssistBusy]=useState(false),[notice,setNotice]=useState(""),[assist,setAssist]=useState<{title:string;body:string;method:string}|null>(null),[incoming,setIncoming]=useState<Draft|null>(null),[publishedId,setPublishedId]=useState("");
  const [editing,setEditing]=useState<{id:string;title:string;body:string}|null>(null),[editSaving,setEditSaving]=useState(false),[editError,setEditError]=useState("");
  const editInFlight=useRef(false);
+ const [savedEdit,setSavedEdit]=useState<{viewer:string|null;post:Partial<PulsePost>&{id:string}}|null>(null);
  const [hydrated,setHydrated]=useState(false);
  const shellRef=useRef<HTMLElement>(null),topBarRef=useRef<HTMLDivElement>(null);
  const [searchRevealed,setSearchRevealed]=useState(true);
@@ -169,7 +170,7 @@ export default function PulseExperience({embedded=false,onClose}:{embedded?:bool
    const response=await fetch("/api/community-posts",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:draft.id,pulse:{title:heading,body}})}),data=await response.json();
    if(!response.ok||!data.post||data.post.id!==draft.id)throw Error(data.error||"Could not save changes.");
    const updated=(p:PulsePost)=>p.id===draft.id?{...p,...data.post}:p;
-   setPosts(old=>old.map(updated));setSelected(old=>old?updated(old):old);setEditing(null);setNotice("Your PuLsE post was updated.");
+   setPosts(old=>old.map(updated));setSelected(old=>old?updated(old):old);setSavedEdit({viewer,post:data.post});setEditing(null);setNotice("Your PuLsE post was updated.");
    window.dispatchEvent(new Event("1muslim:community-post-published"));
   }catch(e){setEditError(e instanceof Error?e.message:"Could not save changes. Your edit is safe.")}finally{editInFlight.current=false;setEditSaving(false)}
  }
@@ -220,7 +221,7 @@ export default function PulseExperience({embedded=false,onClose}:{embedded?:bool
  return <main ref={shellRef} className={styles.shell} data-pulse-page={embedded?undefined:"true"} data-night={night?"true":"false"} onTouchStart={swipeStart} onTouchEnd={swipeEnd}>
  <div ref={topBarRef} className={styles.topBar}><header className={embedded?styles.header:styles.header+" "+styles.discoveryHeader}>{embedded?<><button className={styles.back} aria-label="Close Pulse composer" onClick={back}><PulseIcon name="close"/></button><strong className={styles.logo}><PulseBrand compact/></strong></>:<><button type="button" className={styles.pulseHomeBrand} aria-label="Go back to 1Muslim" onClick={back}><AnimatedMuslimBrand/></button><Link className={styles.logo} href="/pulse" aria-label="Open 1PuLsE"><PulseBrand compact/></Link><button className={styles.create} onClick={()=>go("compose")} aria-label="Create a Pulse post"><PulseIcon name="plus"/> <span>Create</span></button></>}</header></div>
  {!embedded&&view!=="compose"&&view!=="detail"&&<form className={styles.search+" "+styles.liveSearchBar} data-revealed={searchRevealed} onSubmit={search}><PulseIcon name="search"/><input type="search" aria-label="Search Pulse" placeholder="Search topics, posts, people" value={query} maxLength={100} onChange={e=>updateQuery(e.target.value)}/><button>Search</button></form>}
- {!embedded&&view!=="compose"&&view!=="detail"&&(liveSearching?<PulseLiveDiscovery key={viewer||"guest"} query={query} viewer={viewer} posts={posts} onClear={()=>updateQuery("")} renderPost={(p,expanded)=>card(p,expanded)}/>:categoryRail())}
+ {!embedded&&view!=="compose"&&view!=="detail"&&(liveSearching?<PulseLiveDiscovery key={viewer||"guest"} query={query} viewer={viewer} posts={posts} savedEdit={savedEdit} onClear={()=>updateQuery("")} renderPost={(p,expanded)=>card(p,expanded)}/>:categoryRail())}
  {!embedded&&!liveSearching&&view!=="compose"&&view!=="detail"&&<section id="pulse-all-topics" hidden={!allTopicsOpen} className={styles.allTopics}><div className={styles.grid}>{orderedTopics.map(t=><button type="button" className={styles.tile} key={t[1]} onClick={()=>openTopic(t[1])} style={{background:pulseGradient(t[1])}}><PulseTopicArtwork topic={t[1]}/><span className={styles.tileLabel}>{t[0]}</span><span className={styles.arrow} aria-hidden="true"><PulseIcon name="arrow-up-right"/></span></button>)}</div></section>}
  {notice&&<p className={styles.notice} role="status">{notice}</p>}
  {publishedId&&embedded?<section className={styles.compose}><p className={styles.kicker}>PUBLISHED</p><h1>Your voice is now part of PuLsE.</h1><div className={styles.pulseActionRow}><button className={styles.publish} onClick={()=>{onClose?.();router.push("/pulse?post="+encodeURIComponent(publishedId))}}>View post <PulseIcon name="arrow-up-right"/></button><button className={styles.assist} onClick={()=>onClose?.()}>Back to HudHud</button></div></section>:<>

@@ -233,7 +233,7 @@ test("PuLsE edit controls are author-only and PATCH preserves the post ID while 
  assert.doesNotMatch(patch,/\.insert\(|\.delete\(|claim_community_post_xp/);
 });
 
-import {pulseSearchScore,pulseDiscoveryStep,pulseScrollReveal} from "../app/pulse/pulse-live-discovery.mjs";
+import {pulseSearchScore,pulseDiscoveryStep,pulseScrollReveal,pulseApplySavedEdit} from "../app/pulse/pulse-live-discovery.mjs";
 test("Live PuLsE search recognizes interior words and normalizes apostrophes, accent marks and case",()=>{
  assert.ok(pulseSearchScore("vers",["The Universe Is Bigger Than We Can Imagine","Space"])>0);
  assert.ok(pulseSearchScore("quran",["Qur’an"])>0);
@@ -266,3 +266,16 @@ test("Standalone PuLsE integrates live rail outside pinned header, uses existing
  assert.ok(live.includes("/api/community-posts?")&&live.includes("/api/pulse/people?q=")&&live.includes("renderPost(chosen.post,true)"));
  assert.ok(css.includes("prefers-reduced-motion:reduce")&&css.includes("discoveryExit"));
 });
+
+ test("Discovery-only saved edits refresh selection and related/remote caches without changing media or authorship",()=>{
+ const old={id:"older",body:"old",pulse_title:"Old",pulse_text:"old",pulse_tags:["space"],media_url:"photo",author_id:"owner"};
+ const other={...old,id:"other"};
+ const patch={id:"older",body:"new",pulse_title:"New",pulse_text:"new",pulse_tags:["technology"],media_url:"unexpected",author_id:"unexpected"};
+ const result=pulseApplySavedEdit(old,patch);
+ assert.equal(result.body,"new");assert.equal(result.pulse_title,"New");assert.equal(result.pulse_text,"new");assert.deepEqual(result.pulse_tags,["technology"]);assert.equal(result.media_url,"photo");assert.equal(result.author_id,"owner");assert.equal(pulseApplySavedEdit(other,patch),other);assert.equal(old.body,"old");
+ const live=readFileSync(new URL("../app/pulse/PulseLiveDiscovery.tsx",import.meta.url),"utf8"),view=readFileSync(new URL("../app/pulse/PulseExperience.tsx",import.meta.url),"utf8");
+ assert.ok(view.includes("setSavedEdit({viewer,post:data.post})")&&view.includes("savedEdit={savedEdit}"));
+ assert.ok(live.includes("old.item.post.id!==patch.id")&&live.includes("setRemote(old=>old&&old.viewer===viewer")&&live.includes("setRelated(old=>old?"));
+ assert.ok(live.includes("[clean,viewer,chosenKey,ownEdit]")&&live.includes("[chosen,clean,viewer,ownEdit]"));
+ assert.ok(live.includes('const tag:PulseTopic=')&&live.includes('kind:"topic";topic:PulseTopic'));
+ });
