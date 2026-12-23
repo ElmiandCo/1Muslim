@@ -51,11 +51,11 @@ test("dragging coalesces frames and commits only at settle, with no destination 
 });
 test("Qibla settlement asks first; only Yes starts location and motion, and unlocking releases them",()=>{
  const gate=read("app/search/HomeIntroBoundary.tsx"),sky=read("app/search/HomeEntryCelestial.tsx");
- assert.ok(gate.includes('if(topic==="kaaba"){offerQibla();return}'));
+ assert.ok(gate.includes('onClick={navigationFocused?activateDirection:offerQibla}'));
  assert.ok(gate.includes('Would you like to know which way the Kaaba is?'));
  assert.ok(gate.includes('onClick={activateDirection}>Yes · Find Qibla'));
  assert.ok(gate.includes('onClick={()=>setQiblaPrompt(false)}>Not now'));
- assert.ok(gate.includes('if(exiting||navigationFocused)return;chooseManually();setSelectedTopic("kaaba");setQiblaPrompt(true)'));
+ assert.ok(gate.includes('if(exiting||navigationFocused)return;chooseManually();setSelectedTopic("kaaba");setOrbLoaded(true);setQiblaPrompt(true)'));
  assert.equal((gate.match(/direction\.enable\(\)/g)||[]).length,1);
  assert.ok(gate.includes("direction.stop();setNavigationStarted(false)"));
  assert.ok(!sky.includes("navigator.permissions.query"));
@@ -69,6 +69,6 @@ test("the gate holds its panel geometry until the spin finishes, even when the a
  assert.ok(gate.includes("setOrbitHold((adActive||adLeaving)&&adPortrait);chooseManually()"));
  assert.ok(gate.includes("data-portrait-ad={orbitHold??((adActive||adLeaving)&&adPortrait)}"));
  assert.ok(gate.includes("onSpinEnd={spinEnded}"));
- assert.ok(gate.includes("if(orbitHold!==null)return"));
+ assert.ok(gate.includes("if(orbitHold!==null||performance.now()<suppressCoreClick.current"));
  assert.ok(menu.includes("endRef.current?.()"));
 });
