@@ -292,6 +292,62 @@ begin
 end $$;
 reset role;
 
+
+-- Disposable second-owner setup ONLY; no live budget reassignment.
+do $$
+declare
+ old_owner constant uuid := '00000000-0000-4000-8000-000000000001';
+ o constant uuid := '00000000-0000-4000-8000-000000000081';
+ j constant uuid := '00000000-0000-4000-8000-000000000082';
+ d constant uuid := '00000000-0000-4000-8000-000000000083';
+begin
+ if public.stories_pilot_erasure_claim_unsubmitted_drain(old_owner,d) is distinct from false
+ then raise exception 'historical provider job obtained unsubmitted drain'; end if;
+ if has_function_privilege('anon','public.stories_pilot_erasure_claim_unsubmitted_drain(uuid,uuid)','EXECUTE')
+ or has_function_privilege('authenticated','public.stories_pilot_erasure_authorize_unsubmitted_drain(uuid,uuid)','EXECUTE')
+ or has_function_privilege('service_role','public.stories_pilot_erasure_unsubmitted_eligible(uuid)','EXECUTE')
+ then raise exception 'unexpected drain privileges'; end if;
+ insert into auth.users values(o);
+ update public.stories_pilot_budget set owner_id=o,enabled=true,expires_at=clock_timestamp()+interval '1 hour';
+ if public.stories_pilot_reserve(j,o,jsonb_build_object('characterId','fixture','version','00000000-0000-4000-8000-000000000084','sha256',repeat('a',64)),7,8) is null
+ then raise exception 'never-submitted reserve fixture failed'; end if;
+ if public.stories_pilot_erasure_claim_unsubmitted_drain(o,d) is distinct from false
+ then raise exception 'live owner got a drain'; end if;
+ delete from auth.users where id=o;
+end $$;
+set local role service_role;
+do $$
+declare
+ o constant uuid := '00000000-0000-4000-8000-000000000081';
+ d constant uuid := '00000000-0000-4000-8000-000000000083';
+ other_d constant uuid := '00000000-0000-4000-8000-000000000085';
+begin
+ if public.stories_pilot_erasure_authorize_unsubmitted_drain(o,d) is distinct from false
+ or public.stories_pilot_erasure_claim_unsubmitted_drain(o,d) is distinct from true
+ or public.stories_pilot_erasure_claim_unsubmitted_drain(o,d) is distinct from true
+ or public.stories_pilot_erasure_claim_unsubmitted_drain(o,other_d) is distinct from false
+ or public.stories_pilot_erasure_authorize_unsubmitted_drain(o,other_d) is distinct from false
+ or public.stories_pilot_erasure_authorize_unsubmitted_drain(o,d) is distinct from true
+ or public.stories_pilot_erasure_authorize_unsubmitted_drain(null,d) is distinct from false
+ then raise exception 'never-submitted drain lease mismatch'; end if;
+end $$;
+reset role;
+update public.stories_pilot_jobs set committed_cents=70 where id='00000000-0000-4000-8000-000000000082';
+do $$
+begin
+ if public.stories_pilot_erasure_authorize_unsubmitted_drain('00000000-0000-4000-8000-000000000081','00000000-0000-4000-8000-000000000083') is distinct from false
+ then raise exception 'committed exposure did not invalidate drain'; end if;
+end $$;
+update public.stories_pilot_jobs set committed_cents=0 where id='00000000-0000-4000-8000-000000000082';
+insert into public.stories_pilot_journal(job_id,owner_id,shot,attempt_id)
+values('00000000-0000-4000-8000-000000000082','00000000-0000-4000-8000-000000000081',0,'late-fixture');
+do $$
+begin
+ if public.stories_pilot_erasure_authorize_unsubmitted_drain('00000000-0000-4000-8000-000000000081','00000000-0000-4000-8000-000000000083') is distinct from false
+ or not exists(select 1 from public.stories_pilot_budget where reserved_cents=460 and not enabled)
+ then raise exception 'late journal or preserved accounting guard failed'; end if;
+end $$;
+
 rollback;
 \echo 'Stories PostgreSQL export revision fixture passed (rollback only)'
 

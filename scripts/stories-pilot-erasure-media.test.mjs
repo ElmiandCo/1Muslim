@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cleanQuarantinedStoriesMedia} from '../lib/server/stories-pilot-erasure-media.mjs';
+import {cleanQuarantinedStoriesMedia,cleanNeverSubmittedStoriesMedia} from '../lib/server/stories-pilot-erasure-media.mjs';
 function fixture(){
  const ownerId='11111111-1111-1111-1111-111111111111',drainId='22222222-2222-2222-2222-222222222222',job='33333333-3333-3333-3333-333333333333',other='44444444-4444-4444-4444-444444444444';
  const shot='a'.repeat(64)+'.mp4',exp='b'.repeat(64)+'.mp4';
@@ -35,3 +35,29 @@ test("revocation during inventory prevents deletion",()=>(async a=>{const f=fixt
 test("late upload detected in verification sweep",()=>(async a=>{const f=fixture();f.afterRemove=()=>f.objects.add(f.ownerId+'/'+f.job+'/'+f.shot);a.equal((await f.run()).kind,'unresolved');a.equal(f.objects.has(f.ownerId+'/'+f.job+'/'+f.shot),true);})(assert));
 test("revocation during deletion never returns empty receipt",()=>(async a=>{const f=fixture();f.afterRemove=()=>{f.enabled=false};a.equal((await f.run()).kind,'unresolved');})(assert));
 test("storage transport failures remain unresolved",()=>(async a=>{const f=fixture();const original=f.storage.from;f.storage.from=b=>({...original(b),remove:async()=>({data:null,error:{message:'failure'}})});a.equal((await f.run()).kind,'unresolved');a.equal(f.objects.size,3);})(assert));
+
+
+test("never-submitted cleanup uses durable exact RPC lease before storage and every recheck",async()=>{
+ const f=fixture(),calls=[];
+ const db={storage:f.storage,rpc:async(name,args)=>{
+  calls.push({name,args});
+  return {data:args.p_owner===f.ownerId&&args.p_drain===f.drainId&&f.enabled,error:null};
+ }};
+ const run=()=>cleanNeverSubmittedStoriesMedia({db,makeListSignal:()=>undefined},{ownerId:f.ownerId,drainId:f.drainId});
+ assert.equal((await run()).kind,'visible-private-media-empty');
+ assert.equal(calls[0].name,'stories_pilot_erasure_claim_unsubmitted_drain');
+ assert.ok(calls.length>5);
+ assert.ok(calls.slice(1).every(c=>c.name==='stories_pilot_erasure_authorize_unsubmitted_drain'));
+ assert.ok(calls.every(c=>c.args.p_owner===f.ownerId&&c.args.p_drain===f.drainId));
+ assert.equal(f.objects.size,1);
+});
+test("never-submitted lease denial, ambiguous RPC and late revocation do not claim success",async()=>{
+ const f=fixture(),req={ownerId:f.ownerId,drainId:f.drainId};
+ const run=rpc=>cleanNeverSubmittedStoriesMedia({db:{storage:f.storage,rpc},makeListSignal:()=>undefined},req);
+ assert.equal((await run(async()=>({data:false,error:null}))).kind,'unresolved');
+ assert.equal((await run(async()=>({data:true,error:{message:'ambiguous'}}))).kind,'unresolved');
+ assert.equal(f.listed.length,0);
+ f.afterList=()=>{f.enabled=false};
+ assert.equal((await run(async()=>({data:f.enabled,error:null}))).kind,'unresolved');
+ assert.equal(f.removed.length,0);
+});

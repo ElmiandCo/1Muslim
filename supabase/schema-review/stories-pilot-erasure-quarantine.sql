@@ -147,3 +147,57 @@ $$;
 revoke all on function public.stories_pilot_erasure_provider_inventory(uuid)
  from public,anon,authenticated,service_role;
 grant execute on function public.stories_pilot_erasure_provider_inventory(uuid) to service_role;
+
+
+-- Review only: durable drain for the narrow never-submitted case. Empty
+-- journal alone is not proof (a claim can precede journal insertion).
+-- No lease expiry or budget reassignment; preserve all reserved exposure.
+alter table public.stories_pilot_erasure_queue add column drain_id uuid unique;
+create function public.stories_pilot_erasure_unsubmitted_eligible(p_owner uuid)
+returns boolean language sql stable security definer set search_path='' as $$
+ select public.stories_pilot_erasure_registered_writers_idle(p_owner) is true
+ and exists(select 1 from public.stories_pilot_budget where singleton and owner_id=p_owner and not enabled)
+ and public.stories_pilot_erasure_provider_inventory(p_owner) = '[]'::jsonb
+ and not exists(select 1 from public.stories_pilot_jobs j where j.owner_id=p_owner and (
+   j.committed_cents<>0 or j.state->'committedCents' is distinct from '0'::jsonb
+   or j.state->'replacementUsed' is distinct from 'false'::jsonb
+   or j.state->'shots'->0->'attempt' is distinct from 'null'::jsonb
+   or j.state->'shots'->1->'attempt' is distinct from 'null'::jsonb
+   or j.state->'shots'->0->'assetId' is distinct from 'null'::jsonb
+   or j.state->'shots'->1->'assetId' is distinct from 'null'::jsonb
+   or j.state->'shots'->0->'assetSha256' is distinct from 'null'::jsonb
+   or j.state->'shots'->1->'assetSha256' is distinct from 'null'::jsonb))
+ and not exists(select 1 from public.stories_pilot_submission_grants g
+    join public.stories_pilot_jobs j on j.id=g.job_id
+    where (g.owner_id=p_owner or j.owner_id=p_owner) and g.owner_id is distinct from j.owner_id)
+ and not exists(select 1 from public.stories_pilot_media_writes where owner_id=p_owner)
+ and not exists(select 1 from public.stories_pilot_exports e
+    join public.stories_pilot_jobs j on j.id=e.job_id
+    where j.owner_id=p_owner or e.owner_id=p_owner);
+$$;
+create function public.stories_pilot_erasure_claim_unsubmitted_drain(p_owner uuid,p_drain uuid)
+returns boolean language plpgsql security definer set search_path='' as $$
+begin
+ if p_owner is null or p_drain is null then return false; end if;
+ -- Budget-first lock order, matching account quarantine and write admission.
+ perform 1 from public.stories_pilot_budget where singleton and owner_id=p_owner for update;
+ if not found then return false; end if;
+ if public.stories_pilot_erasure_unsubmitted_eligible(p_owner) is distinct from true then return false; end if;
+ update public.stories_pilot_erasure_queue set drain_id=p_drain
+ where owner_id=p_owner and (drain_id is null or drain_id=p_drain);
+ return found;
+exception when unique_violation then return false;
+end; $$;
+create function public.stories_pilot_erasure_authorize_unsubmitted_drain(p_owner uuid,p_drain uuid)
+returns boolean language sql stable security definer set search_path='' as $$
+ select p_owner is not null and p_drain is not null
+ and exists(select 1 from public.stories_pilot_erasure_queue where owner_id=p_owner and drain_id=p_drain)
+ and public.stories_pilot_erasure_unsubmitted_eligible(p_owner) is true;
+$$;
+revoke all on function public.stories_pilot_erasure_unsubmitted_eligible(uuid),
+ public.stories_pilot_erasure_claim_unsubmitted_drain(uuid,uuid),
+ public.stories_pilot_erasure_authorize_unsubmitted_drain(uuid,uuid) from public,anon,authenticated,service_role;
+grant execute on function public.stories_pilot_erasure_claim_unsubmitted_drain(uuid,uuid),
+ public.stories_pilot_erasure_authorize_unsubmitted_drain(uuid,uuid) to service_role;
+-- Authorizes bounded private namespace inspection/removal only; not physical
+-- deletion, dependent-row purge, or a historical/uncertain provider attempt.

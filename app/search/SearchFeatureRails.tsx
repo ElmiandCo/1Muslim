@@ -3,6 +3,8 @@ import Link from "next/link";
 import HomePulseTopics from "./HomePulseTopics";
 import HomeShopExplore from "./HomeShopExplore";
 import "./home-app-launchpad.css";
+import {introTopicFor,INTRO_TOPIC_EVENT} from "./hudhud-intro-topics";
+import "./hudhud-intro-showcase.css";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {createClient} from "../../utils/supabase/client";
 import {HOME_GALLERY_PHOTOS,buildHomeGalleryPhotos,galleryPhotosFromSource,photoQuickHudHudQuery,safeGalleryUrl,type GalleryPhoto} from "./search-home-gallery-data";
@@ -219,13 +221,24 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,onProfi
   const editorial=layout==="editorial";
   const exploreTitle=editorial?"Topics":"Explore 1Muslim";
   const sectionRef=useRef<HTMLElement>(null);
+  useEffect(()=>{
+   const sync=(event:Event)=>{
+    const id=(event as CustomEvent<string|null>).detail;
+    for(const node of sectionRef.current?.querySelectorAll<HTMLElement>("[data-pulse-topic],[data-intro-feature]")||[]){
+     if(id&&(node.dataset.pulseTopic===id||node.dataset.introFeature===id))node.dataset.introHighlight="true";
+     else delete node.dataset.introHighlight;
+    }
+   };
+   window.addEventListener(INTRO_TOPIC_EVENT,sync);
+   return()=>window.removeEventListener(INTRO_TOPIC_EVENT,sync);
+  },[]);
   const ask=(question:string)=>{
     const stage=sectionRef.current?.closest(".smhPage")?.querySelector<HTMLElement>(".smhResponseSpace");
     stage?.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
     onPhotoQuery(question);
   };
   const picture=(photo:GalleryPhoto,index:number)=><div
-    key={photo.topic+"|"+index} className="dsGalleryCard dsGalleryQuickCard">
+    key={photo.topic+"|"+index} className="dsGalleryCard dsGalleryQuickCard" data-intro-feature={introTopicFor(photo).id}>
     <button className="dsGalleryAsk" type="button"
       aria-label={"Ask HudHud about "+(editorial||photo.topic==="Search result"?photo.title:photo.topic)}
       onClick={event=>{
@@ -264,9 +277,11 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,onProfi
     <HomeShopExplore/>
     <div className="dsSectionHead"><h2>Explore 1Muslim</h2></div>
     <nav className="hhLaunchApps" aria-label="1Muslim apps and widgets" tabIndex={0}>
+     <button type="button" className="hhLaunchApp" data-tone="blue" data-intro-feature="games" onClick={()=>window.dispatchEvent(new Event("1muslim:hudhud-game-open"))}><span className="hhLaunchGlyph"><LaunchGlyph icon="watch"/></span><span className="hhLaunchCopy"><strong>1Muslim Games</strong><small>Explore Future City</small></span></button>
+     <button type="button" className="hhLaunchApp" data-tone="violet" data-intro-feature="space" onClick={()=>ask("Open space")}><span className="hhLaunchGlyph"><LaunchGlyph icon="compass"/></span><span className="hhLaunchCopy"><strong>Open Space</strong><small>NASA Eyes</small></span></button>
      {launchApps.map(app=>{
       const contents=<><span className="hhLaunchGlyph">{("logo" in app)?<img src={app.logo} alt="" loading="lazy"/>:<LaunchGlyph icon={app.icon}/>}</span><span className="hhLaunchCopy"><strong>{app.label}</strong><small>{app.detail}</small></span><span className="hhLaunchArrow" aria-hidden="true">↗</span></>;
-      return app.icon==="profile"&&onProfile?<button type="button" key={app.href} className="hhLaunchApp" data-tone={app.tone} onClick={onProfile}>{contents}</button>:<Link key={app.href} className="hhLaunchApp" data-tone={app.tone} href={app.href}>{contents}</Link>;
+      return app.icon==="profile"&&onProfile?<button type="button" key={app.href} className="hhLaunchApp" data-tone={app.tone} onClick={onProfile}>{contents}</button>:<Link key={app.href} className="hhLaunchApp" data-tone={app.tone} data-intro-feature={app.icon==="book"?"quran":app.icon} href={app.href}>{contents}</Link>;
      })}
     </nav>
    </section>;
