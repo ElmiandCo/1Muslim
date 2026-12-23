@@ -2192,7 +2192,7 @@ export default function SearchHudHudCardStack({
        disabled={!mediaInfoMode||sceneIndex>=scenes.length-1} tabIndex={mediaInfoMode?0:-1}
        aria-label="Next presentation subject" onClick={()=>onSelectSlide?.(Math.min(scenes.length-1,sceneIndex+1))}>›</button>}
     </div>
-    {MEMBERSHIPS.map((tier,index)=><button type="button" key={tier.id} data-plan={tier.id}
+    {MEMBERSHIPS.map((tier,index)=>tier.id==="pro"&&!freeLimitReached?null:<button type="button" key={tier.id} data-plan={tier.id}
      className={"shcTierButton"+(index===selectedPlan?" shcTierActive":"")}
      disabled={mediaInfoMode||Boolean(requestedVerseKey)} tabIndex={mediaInfoMode||requestedVerseKey?-1:0}
      aria-hidden={mediaInfoMode||Boolean(requestedVerseKey)}

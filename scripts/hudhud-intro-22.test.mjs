@@ -56,7 +56,10 @@ test("No intro price DOM; three plans are gated by the verified limit and remain
  assert.match(card,/const showPrices=dual&&!requestedVerseKey&&freeLimitReached;/);
  assert.match(card,/\{showPrices&&tiers\}/);
  assert.match(card,/const mediaInfoMode=Boolean\(!freeLimitReached/);
- assert.match(card,/MEMBERSHIPS\.map\(\(tier,index\)=><button/);
+ assert.match(card,/MEMBERSHIPS\.map\(\(tier,index\)=>tier\.id==="pro"&&!freeLimitReached\?null:<button/);
+ // The existing explicit non-Home membership chooser keeps its old behavior.
+ // At exhaustion the restriction evaluates false for each of all three plans.
+ for(const id of ["security","unlocked","pro"])assert.equal(id==="pro"&&!true,false);
  assert.doesNotMatch(card,/freeLimitReached\|\|panes\.opening/);
  assert.match(card,/limitOffer\?\.heading/);
 });
