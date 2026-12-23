@@ -77,3 +77,22 @@ test("HudHud speech fades at scene boundaries, no Safari output reload click",()
  assert.match(player,/source\.connect\(output\)/);
  assert.doesNotMatch(player,/audio\.load\(\)/);
 });
+
+
+test("authorized decoded artwork is not deferred to the final slide and image swipes never seek narration",()=>{
+ const layer=read("app/components/HudHudLayeredPresentation.tsx");
+ const home=read("app/search/SearchMemberHome.tsx");
+ const swipe=layer.slice(layer.indexOf("const swipePhoto="),layer.indexOf("const go="));
+ assert.ok(!layer.includes("visualIndex===scenes.length-1&&"));
+ assert.ok(!layer.includes("AI-generated illustration · HudHud"));
+ assert.ok(layer.includes("closingIllustration&&!privateConversation&&!explicitTextOnly"));
+ assert.ok(layer.includes("!pinnedPhoto&&!browsing&&!mediaExpanded"));
+ assert.ok(!swipe.includes("go(direction)"));
+ assert.ok(!swipe.includes("onPause"));
+ assert.ok(!swipe.includes("onSelectSlide"));
+ assert.ok(layer.includes('["photo","generated","topic","none"].includes(mediaKind)'));
+ assert.ok(home.includes("await artwork.decode();"));
+ assert.ok(home.includes("if(controller.signal.aborted)return;\n    setClosingIllustration"));
+ assert.ok(home.includes('fetch("/api/hudhud/image-consent"'));
+ assert.ok(home.includes("if(!consent.accepted||controller.signal.aborted)return;"));
+});
