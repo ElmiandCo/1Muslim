@@ -11,8 +11,8 @@ import {useHudHudShopResults} from "./useHudHudShopResults";
 import "./home-shop-explore.css";
 
 type Listing=HudHudShopProduct&{href:string;image:string|null};
-const newestCategories=[0,1,2].map(i=>SHOP_HOME_CATEGORIES[i]);
-const hottestCategories=[9,7,14].map(i=>SHOP_HOME_CATEGORIES[i]);
+const newestCategories=[0,1,2,3,4,5].map(i=>SHOP_HOME_CATEGORIES[i]);
+const hottestCategories=[9,7,14,6,8,10].map(i=>SHOP_HOME_CATEGORIES[i]);
 const lifestyle=HOME_GALLERY_PHOTOS.filter(p=>p.source==="Pexels"&&["Muslim women and community","Muslim women praying together outdoors","Muslim women working together"].includes(p.title)).map(p=>({src:p.imageUrl,alt:p.title}));
 type Slide={src:string;alt:string};
 
