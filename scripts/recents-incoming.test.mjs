@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {incomingMessageScopes,incomingMessageFilter,projectIncomingMessages,projectIncomingNotifications,notificationDestination,decodeIncomingView,incomingAvatar} from "../app/lib/recents-incoming.mjs";
+import {incomingMessageScopes,incomingMessageFilter,projectIncomingMessages,projectIncomingNotifications,eligibleIncomingNotifications,notificationDestination,decodeIncomingView,incomingAvatar} from "../app/lib/recents-incoming.mjs";
 const owner="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",peer="bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",blocked="cccccccc-cccc-cccc-cccc-cccccccccccc",cid="dddddddd-dddd-dddd-dddd-dddddddddddd",foreign="eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee",id="ffffffff-ffff-ffff-ffff-ffffffffffff",at="2026-12-22T18:00:00.000Z",origin="https://example.supabase.co";
 const memberships=[{conversation_id:cid,user_id:owner,last_read_at:"2026-12-22T17:00:00Z"},{conversation_id:foreign,user_id:foreign,last_read_at:null}],peers=[{conversation_id:cid,user_id:peer},{conversation_id:cid,user_id:blocked},{conversation_id:foreign,user_id:peer}],profiles=[{id:peer,display_name:"Sender",avatar_url:"/assets/avatars/Default.png"}];
 const scopes=incomingMessageScopes(owner,memberships,[cid,foreign],peers,profiles);
@@ -49,4 +49,35 @@ test("mounted read-only owner-scoped API and private lifecycle",()=>{
  assert.match(ui,/15000/);
  assert.doesNotMatch(ui,/localStorage|sessionStorage/);
  assert.match(drawer,/\{privateScope&&<AccountIncomingRecents key=\{privateScope\}/);
+});
+
+test("DM notifications require live references, visible sender and accepted owner membership",()=>{
+ const n={id,recipient_id:owner,actor_id:null,type:"dm_message",title:"New private message",body:"Stale private copy",entity_type:"dm_message",entity_id:id,read_at:null,created_at:at};
+ const evidence={messages:[message],accepted:[cid],memberships:[{conversation_id:cid,user_id:owner}],senders:[{conversation_id:cid,user_id:peer}]};
+ const eligible=(rows,visible=profiles,e=evidence)=>eligibleIncomingNotifications(rows,visible,owner,e);
+ assert.equal(eligible([n]).length,1);
+ const row=projectIncomingNotifications([n],profiles,owner,origin,evidence)[0];
+ assert.equal(row.body,"Real message");assert.equal(row.avatar,profiles[0].avatar_url);
+ assert.equal(row.href,"/messages?message="+id);
+ assert.equal(eligible([n],[]).length,0);
+ assert.equal(eligible([n],profiles,{...evidence,messages:[]}).length,0);
+ assert.equal(eligible([n],profiles,{...evidence,messages:[{...message,deleted_at:at}]}).length,0);
+ assert.equal(eligible([n],profiles,{...evidence,memberships:[]}).length,0);
+ assert.equal(eligible([n],profiles,{...evidence,senders:[]}).length,0);
+ assert.equal(eligible([n],profiles,{...evidence,accepted:[]}).length,0);
+ assert.equal(eligible([{...n,actor_id:blocked}]).length,0);
+ assert.equal(eligible([{...n,recipient_id:foreign}]).length,0);
+ assert.equal(eligible([{...n,type:"dm_reply",entity_type:null}]).length,1);
+ assert.equal(eligible([n,n]).length,1);
+ assert.equal(projectIncomingNotifications([n],profiles,owner,origin).length,0);
+ const newMessage={...message,id:peer,created_at:"2026-12-22T19:00:00Z"};
+ const newNotice={...n,id:cid,entity_id:peer,created_at:newMessage.created_at};
+ assert.equal(eligible([n,newNotice],profiles,{...evidence,messages:[{...message,deleted_at:at},newMessage]}).length,1);
+});
+test("notification preview and bounded exact unread count share validated eligibility",()=>{
+ const route=readFileSync(new URL("../app/api/recents/incoming/route.ts",import.meta.url),"utf8");
+ assert.match(route,/eligibleIncomingNotifications\(unreadRows,visible,owner,evidence\)/);
+ assert.match(route,/projectIncomingNotifications\(raw,visible,owner,origin,evidence\)/);
+ assert.match(route,/unread\.count===unreadRows\.length/);
+ assert.match(route,/\.from\("dm_blocks"\)\.select\("blocked_id"\)\.eq\("blocker_id",owner\)/);
 });

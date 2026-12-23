@@ -62,16 +62,34 @@ export function projectIncomingMessages(rows,scopes,profiles,origin){
  }
  return out;
 }
-export function projectIncomingNotifications(rows,profiles,owner,origin){
- const map=new Map((profiles??[]).map(p=>[p.id,p])),seen=new Set();
+export const isIncomingDmNotification=row=>["dm_message","message"].includes(row?.entity_type)||["dm_message","dm_reply"].includes(row?.type);
+/** Validate actual live references; DM trigger copies may have no actor. */
+export function eligibleIncomingNotifications(rows,profiles,owner,evidence={}){
+ if(!validIncomingId(owner))return [];
+ const visible=new Set((profiles??[]).filter(p=>validIncomingId(p?.id)).map(p=>p.id)),seen=new Set();
+ const messages=new Map((evidence.messages??[]).filter(m=>validIncomingId(m?.id)).map(m=>[m.id,m]));
+ const accepted=new Set((evidence.accepted??[]).filter(validIncomingId));
+ const memberships=new Set((evidence.memberships??[]).filter(m=>m?.user_id===owner&&validIncomingId(m.conversation_id)).map(m=>m.conversation_id));
+ const senders=new Set((evidence.senders??[]).filter(m=>validIncomingId(m?.user_id)&&validIncomingId(m?.conversation_id)&&m.user_id!==owner).map(m=>m.conversation_id+":"+m.user_id));
  return (rows??[]).flatMap(row=>{
-  const at=iso(row?.created_at);
-  if(!validIncomingId(row?.id)||row.recipient_id!==owner||!at||seen.has(row.id))return [];
-  const actor=row.actor_id?map.get(row.actor_id):null;
-  if(row.actor_id&&!actor)return [];
-  seen.add(row.id);
-  return [{id:row.id,title:incomingText(row.title,90)||"Notification",body:incomingText(row.body,140),avatar:incomingAvatar(actor?.avatar_url,origin),at,unread:row.read_at===null,href:notificationDestination(row)}];
- }).slice(0,8);
+  if(!validIncomingId(row?.id)||row.recipient_id!==owner||!iso(row.created_at)||seen.has(row.id))return [];
+  let resolved=row;
+  if(isIncomingDmNotification(row)){
+   const m=validIncomingId(row.entity_id)?messages.get(row.entity_id):null;
+   if(!m||m.deleted_at!==null||!iso(m.created_at)||!validIncomingId(m.conversation_id)||!validIncomingId(m.sender_id)||m.sender_id===owner||
+      !accepted.has(m.conversation_id)||!memberships.has(m.conversation_id)||!senders.has(m.conversation_id+":"+m.sender_id)||!visible.has(m.sender_id)||
+      (row.actor_id&&row.actor_id!==m.sender_id))return [];
+   resolved={...row,actor_id:m.sender_id,entity_type:"dm_message",body:m.attachment_type?"Attachment":incomingText(m.body,140)||"Message"};
+  }else if(row.actor_id&&!visible.has(row.actor_id))return [];
+  seen.add(row.id);return [resolved];
+ });
+}
+export function projectIncomingNotifications(rows,profiles,owner,origin,evidence={}){
+ const map=new Map((profiles??[]).map(p=>[p.id,p]));
+ return eligibleIncomingNotifications(rows,profiles,owner,evidence).slice(0,8).map(row=>({
+  id:row.id,title:incomingText(row.title,90)||"Notification",body:incomingText(row.body,140),avatar:incomingAvatar(map.get(row.actor_id)?.avatar_url,origin),
+  at:iso(row.created_at),unread:row.read_at===null,href:notificationDestination(row)
+ }));
 }
 const safeHref=v=>typeof v==="string"&&new RegExp("^/(?:notifications|messages(?:\\?(?:conversation|message)="+UUID+"(?:&message="+UUID+")?)?|profile\\?member="+UUID+"|posts/story/"+UUID+"|deepwatch\\?video="+UUID+"|streaming/live/"+UUID+"|streaming/scheduled|widget-tools/prayer/story|qibla/studio)$","i").test(v);
 export function decodeIncomingView(value,owner,origin){
