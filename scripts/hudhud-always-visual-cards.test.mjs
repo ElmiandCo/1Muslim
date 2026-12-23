@@ -112,3 +112,16 @@ test("optional illustration dispatch and decoded display are bound to the live a
  assert.ok(home.includes("await artwork.decode();\n    if(!current())return;"));
  assert.ok(home.includes("closingIllustration.origin.owner===member?.id&&closingIllustration.origin.request===request&&closingIllustration.origin.line===cardReply"));
 });
+
+test("still-image grid, inline photo previews and swipes do not operate the narration transport",()=>{
+ const layer=read("app/components/HudHudLayeredPresentation.tsx");
+ const choose=layer.slice(layer.indexOf(" const chooseGridEntry="),layer.indexOf(" const quoteKey="));
+ assert.match(choose,/entry.kind!=="image"\|\|!entry.src\|\|blockedPhotos.has\(entry.src\)/);
+ assert.match(choose,/setPinnedPhoto\(full\?\{\.\.\.full,src:entry.src\}/);
+ assert.doesNotMatch(choose,/onPause|onSelectSlide|onPlayFrom|setViewIndex|setVisualIndex|setBrowsing|setVideoPlaying/);
+ assert.doesNotMatch(layer,/className="hldMovieGrid(?:Caption|Symbol)"/);
+ const swipe=layer.slice(layer.indexOf(" const swipePhoto="),layer.indexOf(" const go="));
+ assert.doesNotMatch(swipe,/setBrowsing\(/);
+ const inline=layer.slice(layer.indexOf('data-next-slide-preview="true"'),layer.indexOf('className="hldInlineAuto"'));
+ assert.doesNotMatch(inline,/onPause|onSelectSlide|onPlayFrom|setViewIndex|setVisualIndex|<small>/);
+});

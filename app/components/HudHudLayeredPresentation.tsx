@@ -814,25 +814,13 @@ export default function HudHudLayeredPresentation({
  },[scenes,sceneVisualTopics,perScenePhotos,mediaPhotos,visualQuestion,question,compound,rejectedByOwner,
      rejectedPhotoUrls,failedPhotoUrls,hasVideo,embeddedId,videoBeat,videoPoster,videoCandidate?.title,video?.title]);
  const chooseGridEntry=(entry:(typeof gridEntries)[number])=>{
-  setGridOpen(false);setViewIndex(entry.sceneIndex);setVisualIndex(entry.sceneIndex);
-  setBrowsing(false);setPhotoPage(0);setMediaExpanded(false);
-  setPinnedPhoto(entry.kind==="image"&&entry.src?{
-   src:entry.src,title:entry.title,source:entry.source}:null);
-  if(entry.kind==="image"&&entry.src)trackUnsplashPhotoSelection(mediaPhotos.find(item=>
-   item.imageUrl===entry.src||item.thumbnailUrl===entry.src));
-  setShowVideo(entry.kind==="video");
-  setVideoPlaying(false);
-  if(entry.kind==="video")setVideoMenuOpen(true);
-  // The FIRST tap selects this distinct source image on the large stage.
-  // It does not start a new search or restart a narrated answer.
+  // The still-image grid is a visual picker, not a narration transport.
+  if(entry.kind!=="image"||!entry.src||blockedPhotos.has(entry.src))return;
+  const full=mediaPhotos.find(item=>item.imageUrl===entry.src||item.thumbnailUrl===entry.src);
+  setGridOpen(false);setPhotoPage(0);setMediaExpanded(false);
+  setPinnedPhoto(full?{...full,src:entry.src}:{src:entry.src,title:entry.title,source:entry.source});
+  trackUnsplashPhotoSelection(full);
   revealTransport();
-  if(entry.kind==="image"&&entry.src){
-   if(storyboard?.playing&&!playbackPaused)onPause?.();
-   onSelectSlide?.(entry.sceneIndex);
-  }else if(entry.kind!=="video"){
-   if(onPlayFrom)onPlayFrom(entry.sceneIndex);
-   else onSelectSlide?.(entry.sceneIndex);
-  }
  };
  const quoteKey=scene?.kind==="verse"?scene.verse.key:citedVerseKey(scene?.narration||"");
  const [verifiedQuote,setVerifiedQuote]=useState<VerifiedVerse|null>(null);
@@ -1073,7 +1061,7 @@ export default function HudHudLayeredPresentation({
   if(pool.length===1&&index===0)return;
   const next=index<0?(direction>0?0:pool.length-1):(index+direction+pool.length)%pool.length;
   
-  setPinnedPhoto(pool[next]);setBrowsing(true);setInteractionKey(key=>key+1);
+  setPinnedPhoto(pool[next]);setInteractionKey(key=>key+1);
   setMediaExpanded(false);setPhotoPage(0);
  };
  const go=(direction:number)=>{
@@ -1308,18 +1296,17 @@ export default function HudHudLayeredPresentation({
     active={expressionActive&&!expressionNoVisuals}
     paused={playbackPaused||!speaking} userInteracting={expressionInteracting}/>
    {scenes.length>0&&<div id="hudhud-media-grid" className="hldMovieGrid" data-open={gridOpen?"true":"false"}
-    aria-hidden={!gridOpen} role="region" aria-label="Presentation images and videos by narrated slide">
+    aria-hidden={!gridOpen} role="region" aria-label="Presentation photographs">
     <div className="hldMovieGridScroller">
-     {gridEntries.map((entry,index)=><button key={entry.sceneIndex+"|"+entry.kind+"|"+entry.src+"|"+index}
+     {gridEntries.filter(entry=>entry.kind==="image"&&entry.src&&!blockedPhotos.has(entry.src)).map((entry,index)=><button key={entry.sceneIndex+"|"+entry.kind+"|"+entry.src+"|"+index}
        type="button" tabIndex={gridOpen?0:-1}
-       className="hldMovieGridItem" data-current={chosen===entry.sceneIndex?"true":"false"}
-       aria-label={"Jump to slide "+(entry.sceneIndex+1)+": "+entry.title}
-       title={entry.title} onClick={event=>{event.stopPropagation();chooseGridEntry(entry)}}>
+       className="hldMovieGridItem" data-current={(pinnedPhoto?.src||shownPhotoSrc)===entry.src?"true":"false"}
+       aria-label={"Show "+entry.title+" as presentation image"}
+       aria-pressed={(pinnedPhoto?.src||shownPhotoSrc)===entry.src}
+       onClick={event=>{event.stopPropagation();chooseGridEntry(entry)}}>
        {entry.src&&<img src={entry.src} alt="" loading="lazy" referrerPolicy="no-referrer"
-        onError={()=>{if(entry.kind==="image")imageLoadFailed(entry.src||"")}}/>}
-       {(entry.kind==="video"||entry.kind==="verse")&&
-        <span className="hldMovieGridSymbol"><HudHudMovieIcon name={entry.kind==="video"?"film":"verse"}/></span>}
-       <span className="hldMovieGridCaption">{entry.sceneIndex+1} · {entry.title}</span>
+        onError={()=>imageLoadFailed(entry.src||"")}/>}
+
       </button>)}
     </div>
    </div>}
@@ -1471,19 +1458,14 @@ export default function HudHudLayeredPresentation({
         <button type="button" key={sceneIndex+"|"+next.src}
          className="hldInlinePhoto hldNextSlidePreview" data-next-slide-preview="true"
          aria-label={"Preview slide "+(sceneIndex+1)+(option>1?" alternative "+option:"")+": "+(next.title||"Sourced photograph")}
-         title={"Slide "+(sceneIndex+1)+" · "+(next.title||"Sourced photograph")}
          onClick={event=>{
           event.stopPropagation();
-          // Selecting a thumbnail never starts another AI turn.
-          if(storyboard?.playing&&!playbackPaused)onPause?.();
-          setViewIndex(sceneIndex);setVisualIndex(sceneIndex);
-          setPinnedPhoto({src:next.src,title:next.title,source:next.source});
-          setBrowsing(true);setInteractionKey(key=>key+1);
-          onSelectSlide?.(sceneIndex);
+          // Browsing a photo must not seek, pause or replace narration.
+           setPinnedPhoto({src:next.src,title:next.title,source:next.source});
+           setInteractionKey(key=>key+1);
          }}>
          <img src={next.src} alt={next.title||"Sourced photograph"} loading="lazy" referrerPolicy="no-referrer"
           onError={()=>imageLoadFailed(next.src)}/>
-         <small>{"Slide "+(sceneIndex+1)+(option>1?" · view "+option:"")+" · "+(next.title||"Photo").slice(0,28)}</small>
         </button>
        ):inlinePhotos.map((item,index)=>{
        const src=safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl)||"";
@@ -1492,13 +1474,11 @@ export default function HudHudLayeredPresentation({
         className={"hldInlinePhoto"+(pinnedPhoto?.src===original?" hldInlinePhotoChosen":"")}
         aria-label={"Show "+item.title+" as the large photo behind this card"}
         aria-pressed={pinnedPhoto?.src===original}
-        title={item.title}
-        onClick={event=>{event.stopPropagation();trackUnsplashPhotoSelection(item);setPinnedPhoto({
+                onClick={event=>{event.stopPropagation();trackUnsplashPhotoSelection(item);setPinnedPhoto({
          src:original,title:item.title||"Sourced photograph",source:item.source});
          setMediaExpanded(false);setPhotoPage(0);setFront("text")}}>
         <img src={src} alt={item.title} loading="lazy" referrerPolicy="no-referrer"
          onError={()=>imageLoadFailed(src)}/>
-        <small>{(item.title||"Photo").slice(0,40)}</small>
        </button>;
       })}</div>
       {!staticHomeMedia&&inlinePhotos.some(item=>item.photographerUrl)&&<div className="hldInlineUnsplashCredits"
