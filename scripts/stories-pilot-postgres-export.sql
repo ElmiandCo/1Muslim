@@ -344,6 +344,35 @@ begin
  then raise exception 'null-owner drain authorized'; end if;
 end $$;
 reset role;
+-- Corrupted persisted state must not be treated as proof that there was
+-- no provider submission. These are rollback-only fixture mutations.
+do $$
+declare
+ o constant uuid := '00000000-0000-4000-8000-000000000081';
+ j constant uuid := '00000000-0000-4000-8000-000000000082';
+ d constant uuid := '00000000-0000-4000-8000-000000000083';
+ original jsonb;
+ bad jsonb;
+begin
+ select state into strict original from public.stories_pilot_jobs where id=j;
+ foreach bad in array array[
+  jsonb_set(original,'{ownerId}',to_jsonb('00000000-0000-4000-8000-000000000099'::uuid)),
+  jsonb_set(original,'{id}',to_jsonb('00000000-0000-4000-8000-000000000099'::uuid)),
+  jsonb_set(original,'{revision}','999'::jsonb),
+  jsonb_set(original,'{reservedCents}','0'::jsonb),
+  original || '{"unexpected":true}'::jsonb,
+  jsonb_set(original,'{shots}',(original->'shots') || '[{"attempt":{"id":"hidden"}}]'::jsonb),
+  jsonb_set(original,'{shots}','{}'::jsonb),
+  jsonb_set(original,'{shots,0}',(original->'shots'->0)||'{"unexpected":true}'::jsonb)
+ ] loop
+  update public.stories_pilot_jobs set state=bad where id=j;
+  if public.stories_pilot_erasure_authorize_unsubmitted_drain(o,d) is distinct from false
+  then raise exception 'malformed snapshot authorized a drain'; end if;
+ end loop;
+ update public.stories_pilot_jobs set state=original where id=j;
+ if public.stories_pilot_erasure_authorize_unsubmitted_drain(o,d) is distinct from true
+ then raise exception 'valid restored snapshot denied'; end if;
+end $$;
 update public.stories_pilot_jobs set committed_cents=70 where id='00000000-0000-4000-8000-000000000082';
 do $$
 begin

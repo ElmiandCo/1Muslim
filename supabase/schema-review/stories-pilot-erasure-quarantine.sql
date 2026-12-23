@@ -159,7 +159,21 @@ returns boolean language sql stable security definer set search_path='' as $$
  and exists(select 1 from public.stories_pilot_budget where singleton and owner_id=p_owner and not enabled)
  and public.stories_pilot_erasure_provider_inventory(p_owner) = '[]'::jsonb
  and not exists(select 1 from public.stories_pilot_jobs j where j.owner_id=p_owner and (
-   j.committed_cents<>0 or j.state->'committedCents' is distinct from '0'::jsonb
+   -- Fail closed on corrupted/restored job snapshots, not just the first
+   -- two attempt fields. A hidden third shot or mismatched row identity is
+   -- not affirmative evidence of a never-submitted job.
+   j.state->'id' is distinct from to_jsonb(j.id)
+   or j.state->'ownerId' is distinct from to_jsonb(j.owner_id)
+   or j.state->'revision' is distinct from to_jsonb(j.revision)
+   or j.state->'reservedCents' is distinct from to_jsonb(j.reserved_cents)
+   or (j.state - array['id','ownerId','reference','revision','reservedCents','committedCents','cancelled','replacementUsed','shots']) <> '{}'::jsonb
+   or case when jsonb_typeof(j.state->'shots')='array'
+       then jsonb_array_length(j.state->'shots')<>2 else true end
+   or case when jsonb_typeof(j.state->'shots'->0)='object'
+       then (j.state->'shots'->0 - array['seconds','assetId','assetSha256','attempt']) <> '{}'::jsonb else true end
+   or case when jsonb_typeof(j.state->'shots'->1)='object'
+       then (j.state->'shots'->1 - array['seconds','assetId','assetSha256','attempt']) <> '{}'::jsonb else true end
+   or j.committed_cents<>0 or j.state->'committedCents' is distinct from '0'::jsonb
    or j.state->'replacementUsed' is distinct from 'false'::jsonb
    or j.state->'shots'->0->'attempt' is distinct from 'null'::jsonb
    or j.state->'shots'->1->'attempt' is distinct from 'null'::jsonb
