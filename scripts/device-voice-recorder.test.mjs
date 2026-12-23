@@ -1,0 +1,52 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createDeviceVoiceRecorder,voiceFileExtension,VOICE_MAX_MS,VOICE_MAX_BYTES} from "../app/drive/device-voice-recorder.mjs";
+function fixture({deferred=false,failPermission=false,mime="audio/mp4"}={}){
+ let time=0,nextTimer=0,timers=new Map(),resolve;
+ const tracks=[{stops:0,stop(){this.stops++}},{stops:0,stop(){this.stops++}}];
+ const stream={getTracks:()=>tracks};
+ const pending=new Promise(r=>{resolve=r});
+ const states=[],takes=[];
+ const recorder={state:"inactive",mimeType:mime,start(){this.state="recording"},pause(){this.state="paused"},resume(){this.state="recording"},stop(){this.state="inactive"},emit(data){this.ondataavailable?.({data})},ended(){this.onstop?.()}};
+ const c=createDeviceVoiceRecorder({
+  requestStream:()=>failPermission?Promise.reject(Error("denied")):deferred?pending:Promise.resolve(stream),
+  makeRecorder:()=>recorder,onState:s=>states.push(s),onTake:t=>takes.push(t),now:()=>time,
+  schedule:(fn,ms)=>{const id=++nextTimer;timers.set(id,{fn,ms});return id},unschedule:id=>timers.delete(id)
+ });
+ return {c,tracks,stream,recorder,states,takes,timers,resolve,advance(t){time=t;const scheduled=[...timers];for(const [id,{fn}] of scheduled){if(timers.delete(id))fn()}},phase:()=>states.at(-1)?.phase};
+}
+test("normal recording, pause/resume, real final bytes and immediate mic release",async()=>{
+ const f=fixture();assert.equal(await f.c.start(),true);assert.equal(f.phase(),"recording");
+ assert.equal(await f.c.start(),false);
+ f.recorder.emit(new Blob(["first"],{type:"audio/mp4"}));f.c.pause();assert.equal(f.phase(),"paused");assert.equal(f.recorder.state,"paused");
+ f.c.resume();assert.equal(f.phase(),"recording");assert.equal(f.recorder.state,"recording");
+ f.c.stop();assert.equal(f.phase(),"finishing");assert.ok(f.tracks.every(t=>t.stops>0));
+ f.recorder.emit(new Blob(["last"],{type:"audio/mp4"}));f.recorder.ended();
+ assert.equal(f.phase(),"ready");assert.equal(f.takes.length,1);assert.equal(await f.takes[0].blob.text(),"firstlast");assert.equal(f.takes[0].extension,"m4a");assert.equal(f.timers.size,0);
+});
+test("cancel during permission closes every late track and never publishes a take",async()=>{
+ const f=fixture({deferred:true});const start=f.c.start();assert.equal(f.phase(),"requesting");f.c.cancel();f.resolve(f.stream);
+ assert.equal(await start,false);assert.equal(f.phase(),"idle");assert.ok(f.tracks.every(t=>t.stops===1));assert.equal(f.takes.length,0);
+});
+test("dispose during permission invalidates late callbacks without state writes",async()=>{
+ const f=fixture({deferred:true});const start=f.c.start();const count=f.states.length;f.c.dispose();f.resolve(f.stream);assert.equal(await start,false);assert.equal(f.states.length,count);assert.ok(f.tracks.every(t=>t.stops===1));
+});
+test("permission rejection is retryable, no fake audio",async()=>{
+ const f=fixture({failPermission:true});assert.equal(await f.c.start(),false);assert.equal(f.phase(),"error");assert.equal(f.takes.length,0);f.c.cancel();assert.equal(f.phase(),"idle");
+});
+test("time cap stops a paused take and releases the microphone",async()=>{
+ const f=fixture();await f.c.start();f.c.pause();f.advance(VOICE_MAX_MS);assert.equal(f.phase(),"finishing");assert.ok(f.tracks.every(t=>t.stops>0));f.recorder.ended();assert.equal(f.phase(),"error");assert.equal(f.takes.length,0);
+});
+test("oversized input cancels and discards rather than producing a corrupt file",async()=>{
+ const f=fixture();await f.c.start();f.recorder.emit({size:VOICE_MAX_BYTES+1,type:"audio/mp4"});assert.equal(f.phase(),"error");assert.ok(f.tracks.every(t=>t.stops>0));f.recorder.ended();assert.equal(f.takes.length,0);
+});
+test("a missing final stop callback cannot leave a stuck recorder",async()=>{
+ const f=fixture();await f.c.start();f.c.stop();f.advance(5000);assert.equal(f.phase(),"error");assert.equal(f.timers.size,0);assert.equal(f.takes.length,0);
+});
+test("cancel invalidates captured late events from the old attempt",async()=>{
+ const f=fixture();await f.c.start();const old=f.recorder.onstop;f.c.cancel();old();assert.equal(f.phase(),"idle");assert.equal(f.takes.length,0);assert.ok(f.tracks.every(t=>t.stops>0));
+});
+test("unsupported and empty payloads never claim success; extensions follow actual MIME",async()=>{
+ const f=fixture({mime:"video/mp4"});await f.c.start();f.recorder.emit(new Blob(["x"],{type:"video/mp4"}));f.c.stop();f.recorder.ended();assert.equal(f.phase(),"error");assert.equal(f.takes.length,0);
+ assert.equal(voiceFileExtension("audio/webm;codecs=opus"),"webm");assert.equal(voiceFileExtension("audio/mp4"),"m4a");assert.equal(voiceFileExtension("audio/ogg; codecs=opus"),"ogg");assert.equal(voiceFileExtension("application/pdf"),null);
+});

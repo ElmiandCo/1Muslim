@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState,type ChangeEvent,type PointerEvent as ReactPointerEvent} from "react";
 import Link from "next/link";
 import styles from "./FilesWorkspace.module.css";
+import DeviceVoiceRecorder from "./DeviceVoiceRecorder";
 type Kind="Photos"|"Videos"|"Audio"|"Documents";
 type Entry={id:string;file:File;url:string;kind:Kind};
 const CATEGORIES=["All","Photos","Videos","Audio","Documents"] as const;
@@ -13,13 +14,13 @@ function fileSize(bytes:number){return bytes<1024?bytes+" B":bytes<1048576?Math.
  * collection browser until its hosted RPC and permission gates are verified. */
 export default function FilesWorkspace(){
  const [files,setFiles]=useState<Entry[]>([]),[category,setCategory]=useState<Category>("All"),[search,setSearch]=useState(""),[selected,setSelected]=useState<string|null>(null),[note,setNote]=useState(""),[notice,setNotice]=useState("");
- const [tool,setTool]=useState<"files"|"notes"|"drawing">("files");
+ const [tool,setTool]=useState<"files"|"notes"|"drawing"|"voice">("files");
  const entries=useRef<Entry[]>([]),input=useRef<HTMLInputElement>(null);
  useEffect(()=>()=>{for(const entry of entries.current)URL.revokeObjectURL(entry.url);entries.current=[]},[]);
  function addFiles(incoming:File[]){
-  const next=[...entries.current];let skipped=0;
+  const next=[...entries.current],before=next.length;let skipped=0;
   for(const file of incoming){if(next.length>=30||file.size>50*1024*1024){skipped++;continue}next.unshift({id:crypto.randomUUID(),file,url:URL.createObjectURL(file),kind:kindFor(file)})}
-  entries.current=next;setFiles(next);setCategory("All");setSearch("");setNotice(skipped?"Some files exceed the 30-file or 50 MB limit.":"Added to this session. Nothing was uploaded.");
+  entries.current=next;setFiles(next);setCategory("All");setSearch("");setNotice(skipped?"Some files exceed the 30-file or 50 MB limit.":"Added to this session. Nothing was uploaded.");return next.length-before;
  }
  function choose(event:ChangeEvent<HTMLInputElement>){addFiles(Array.from(event.target.files??[]));event.target.value=""}
  function remove(id:string){const entry=entries.current.find(item=>item.id===id);if(entry)URL.revokeObjectURL(entry.url);const next=entries.current.filter(item=>item.id!==id);entries.current=next;setFiles(next);if(selected===id)setSelected(null)}
@@ -34,6 +35,7 @@ export default function FilesWorkspace(){
    <button aria-pressed={tool==="files"} type="button" onClick={()=>setTool("files")}><span aria-hidden="true">▱</span>Gallery</button>
    <button aria-pressed={tool==="notes"} type="button" onClick={()=>setTool("notes")}><span aria-hidden="true">▤</span>Notepad</button>
    <button aria-pressed={tool==="drawing"} type="button" onClick={()=>setTool("drawing")}><span aria-hidden="true">✎</span>Drawing pad</button>
+   <button aria-pressed={tool==="voice"} type="button" onClick={()=>setTool("voice")}><span aria-hidden="true">♫</span>Voice recorder</button>
    <Link href="/hudhud"><span aria-hidden="true">✦</span>HudHud</Link>
    <Link href="/stories"><span aria-hidden="true">▷</span>Stories</Link>
   </nav>
@@ -50,7 +52,8 @@ export default function FilesWorkspace(){
   </section>}
   {tool==="notes"&&<section aria-label="Notepad" className={styles.editor}><div className={styles.sectionTitle}><h2>Notepad</h2><span>{note.length.toLocaleString()} characters</span></div><textarea value={note} onChange={e=>setNote(e.target.value)} placeholder="Write an idea, plan or note…" aria-label="Your note" maxLength={200000}/><div className={styles.actions}><button type="button" disabled={!note.trim()} onClick={makeNote}>Add TXT to session</button><button type="button" onClick={()=>{if(!note||window.confirm("Clear this note?"))setNote("")}}>Clear</button></div><p className={styles.scope}>Your note is not sent to HudHud or saved to the cloud.</p></section>}
   <section hidden={tool!=="drawing"} aria-label="Drawing pad"><DrawingPad onExport={file=>{addFiles([file]);setTool("files")}}/></section>
-  <footer className={styles.scope}>Private cloud folders, recording and selected-file HudHud processing require their connected services. No automatic uploads or AI requests run from this workspace.</footer>
+  {tool==="voice"&&<DeviceVoiceRecorder onAdd={file=>{if(!addFiles([file]))return false;setTool("files");return true}}/>}
+  <footer className={styles.scope}>Private cloud folders and selected-file HudHud processing require their connected services. No automatic uploads or AI requests run from this workspace.</footer>
  </main>;
 }
 function DrawingPad({onExport}:{onExport:(file:File)=>void}){
