@@ -1,0 +1,19 @@
+// Original editorial content for existing 1Shop Amazon category-search collections.
+// No Amazon product data/URLs, new route, API calls, event emission or publishing.
+const CAMPAIGNS=Object.freeze([
+ Object.freeze({campaignId:"ramadan-prayer-space",collectionId:"prayer-mats",title:"Prepare a peaceful prayer space",body:"Choose a prayer mat that fits your room and is comfortable for daily use. Compare dimensions, backing and care instructions before buying.",cta:"Explore prayer mats",priority:1}),
+ Object.freeze({campaignId:"ramadan-quran-reading",collectionId:"quran",title:"Make time for Qur'an reading",body:"Choose an edition suited to your reading language and ability. Check the translator, publisher and print size, and make the most of any copy you already own.",cta:"Explore Qur'an editions",priority:2}),
+ Object.freeze({campaignId:"ramadan-modest-essentials",collectionId:"hijabs",title:"Refresh your modest essentials",body:"Start with what you need. Compare fabric, coverage, fit and care instructions; choose versatile pieces rather than buying duplicates.",cta:"Explore everyday hijabs",priority:3})
+]);
+export function buildStorefrontCampaigns(collectionIds){
+ if(!Array.isArray(collectionIds)||collectionIds.length>100||collectionIds.some(id=>typeof id!=="string"||id.length>80))throw new Error("Expected bounded collection identifiers");
+ const known=new Set(collectionIds);
+ return CAMPAIGNS.filter(c=>known.has(c.collectionId)).map(c=>({...c,kind:"category-search",reviewRequired:true,published:false,affiliateDisclosureRequired:true,linkDisclosure:"Paid link"}));
+}
+// Validate a future aggregate-only click attribution label. This does not log,
+// send, replay or generate clicks. The mounted Shop owner must separately
+// verify a deliberate real customer interaction and opt-in where required.
+export function campaignAttribution(campaignId,surface){
+ if(!CAMPAIGNS.some(c=>c.campaignId===campaignId)||!["shop","home-shop"].includes(surface))return null;
+ return {campaignId,surface,event:"affiliate-outbound-intent"};
+}
