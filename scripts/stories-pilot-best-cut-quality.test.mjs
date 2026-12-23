@@ -47,6 +47,9 @@ test('decoded evidence actually changes the selected continuity edit, preserving
  assert.equal(result.decision.frames,48);
  assert.equal(result.decision.ownerId,binding.ownerId);
  assert.deepEqual(result.decision.segments.map(s=>[s.takeId,s.start,s.end,s.outputStart,s.outputEnd]),[['a',0,24,0,24],['b',12,36,24,48]]);
+ assert.equal(result.comparison.singleTake,null);
+ assert.equal(result.comparison.straightConcat,null);
+ assert.equal(result.comparison.selected.switches,1);
  assert.equal(result.report[1].rejected,true);
  assert.equal(result.report[2].rejected,false);
  assert.ok(Object.isFrozen(result.report));

@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {digest,selectBestCut,validateBestCut} from '../lib/server/stories-pilot-best-cut.mjs';
+import {digest,evaluateBestCut,selectBestCut,validateBestCut} from '../lib/server/stories-pilot-best-cut.mjs';
 import {composeStoriesBestCut} from '../lib/server/stories-pilot-compose.mjs';
 const config={ffmpeg:process.env.STORIES_TEST_FFMPEG||'/usr/bin/ffmpeg',ffprobe:process.env.STORIES_TEST_FFPROBE||'/usr/bin/ffprobe'};
 const binding={ownerId:'owner',jobId:'job',revision:7};
@@ -79,4 +79,23 @@ test('optional first-party branding adds exactly 12 fade frames on each side and
  }
  assert.equal(edl.frames,48);
  await assert.rejects(composeStoriesBestCut(takes,binding,edl,{...config,branded:'true'}),/invalid-best-cut-branding/);
+});
+
+test('compares best trimmed cut against eligible single-take and complete straight-concat baselines without changing the EDL',()=>{
+ const takes=[a,b],plan={beats:['intro','end'],minFrames:144,maxFrames:288,candidates:[
+  range(a,'intro',0,72,95,'start','middle'),range(a,'intro',0,144,80,'start','middle'),
+  range(a,'end',72,144,60,'middle','done'),range(b,'end',0,144,90,'middle','done'),
+  range(b,'end',72,144,95,'middle','done')
+ ]};
+ const result=evaluateBestCut(takes,binding,plan);
+ assert.deepEqual(result.comparison.selected,{score:190,frames:144,switches:1,takeIds:['A','B']});
+ assert.deepEqual(result.comparison.singleTake,{score:155,frames:144,switches:0,takeIds:['A']});
+ assert.deepEqual(result.comparison.straightConcat,{score:170,frames:288,switches:1,takeIds:['A','B']});
+ assert.deepEqual(result.decision,selectBestCut(takes,binding,plan));
+ assert.deepEqual(validateBestCut(takes,binding,result.decision),result.decision);
+ assert.ok(Object.isFrozen(result.comparison.straightConcat.takeIds));
+ const short=evaluateBestCut(takes,binding,{...plan,maxFrames:144});
+ assert.equal(short.comparison.straightConcat,null);
+ const noSingle=evaluateBestCut(takes,binding,{...plan,candidates:plan.candidates.filter(x=>x.beat!=='end'||x.takeId!=='A')});
+ assert.equal(noSingle.comparison.singleTake,null);
 });
