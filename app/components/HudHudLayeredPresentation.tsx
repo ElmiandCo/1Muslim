@@ -914,14 +914,15 @@ export default function HudHudLayeredPresentation({
   void clip.play().then(()=>{if(verseAudio.current===clip)setVerseReciting(true)})
    .catch(()=>{if(verseAudio.current===clip){verseAudio.current=null;setVerseReciting(false);setVerseAudioError(true)}});
  };
- // A real named subject deserves source-backed media. Do not swap
- // its final slide for unverified AI art or HudHud's own bird logo.
- const showGenerated=Boolean(!portraitMode&&closingIllustration&&visualIndex===scenes.length-1&&
-  !line.profileAvatar&&!verseData&&!qibla&&!map&&!videoMode);
+ // An authorized, decoded current-question illustration may arrive during narration.
+ // Manual visual selection and specialized source-backed modes take precedence.
+ const explicitTextOnly=/\b(?:no images?|no photos?|without (?:images?|photos?|pictures?)|text[- ]only|just text|don't show (?:images?|photos?))\b/i.test(question);
+ const showGenerated=Boolean(!portraitMode&&closingIllustration&&!privateConversation&&!explicitTextOnly&&
+  !pinnedPhoto&&!browsing&&!mediaExpanded&&!line.profileAvatar&&!verseData&&!qibla&&!map&&!videoMode);
  // Do not waste the user's entire iPhone viewport on the static "Finding
  // Photos" canvas. Show the real answer immediately, and reveal a photo
  // only after its remote pixels are loaded/decoded.
- const explicitTextOnly=/\b(?:no images?|no photos?|without (?:images?|photos?|pictures?)|text[- ]only|just text|don't show (?:images?|photos?))\b/i.test(question);
+
  // The director can briefly return no candidate during a same-scene refresh.
  // Keep the already-decoded, same-scene public photo, not a new candidate or
  // a previous turn. The render-time key, relevance and rejection checks apply
@@ -1057,9 +1058,10 @@ export default function HudHudLayeredPresentation({
     hudHudPhotoIsRelevant(item.title,visualQuestion,scene?.narration||""))
     .map(item=>({src:safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl)||"",title:item.title,source:item.source}))
     .filter(item=>Boolean(item.src)&&!blockedPhotos.has(item.src));
-  if(pool.length<2){go(direction);return}
-  const index=pool.findIndex(item=>item.src===(pinnedPhoto?.src||photo?.src));
-  const next=(Math.max(0,index)+direction+pool.length)%pool.length;
+  if(!pool.length)return; // Image swipes never seek or pause the spoken presentation.
+  const index=pool.findIndex(item=>item.src===(showGenerated?closingIllustration?.src:pinnedPhoto?.src||photo?.src));
+  if(pool.length===1&&index===0)return;
+  const next=index<0?(direction>0?0:pool.length-1):(index+direction+pool.length)%pool.length;
   
   setPinnedPhoto(pool[next]);setBrowsing(true);setInteractionKey(key=>key+1);
   setMediaExpanded(false);setPhotoPage(0);
@@ -1102,8 +1104,8 @@ export default function HudHudLayeredPresentation({
    if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.3){
     ignoreSwipeTap.current=true;
     window.setTimeout(()=>{ignoreSwipeTap.current=false},450);
-    if(staticHomeMedia){go(dx<0?1:-1);return}
-    if((event.target as HTMLElement).closest(".hldMedia")&&mediaPhotos.length>1&&!videoMode){
+    if((staticHomeMedia||(event.target as HTMLElement).closest(".hldMedia"))&&
+      ["photo","generated","topic","none"].includes(mediaKind)&&!videoMode){
      if(mediaExpanded)nextPhotoPage(dx<0?1:-1);
      else swipePhoto(dx<0?1:-1);
      return;
@@ -1251,7 +1253,7 @@ export default function HudHudLayeredPresentation({
     mediaKind==="generated"&&closingIllustration?
     <div className="hldGeneratedArtwork">
       <img src={closingIllustration.src} alt={closingIllustration.title||"HudHud's generated closing illustration"} loading="eager"/>
-      <span>AI-generated illustration · HudHud by One Muslim · not a documentary photograph</span>
+      
     </div>:
     renderPhoto&&hasLoadedPicture?<><div className="hldPhotoCrossfade" data-transition={hudHudCinematicTransitionFor(renderPhoto.src,visualIndex)} data-rapid-transition={rapidCueTransition||undefined}>
        {rapidOutgoingPhoto&&!previousPicture&&<img className="hldPhotoPrevious hldRapidOutgoing" src={rapidOutgoingPhoto.src} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
