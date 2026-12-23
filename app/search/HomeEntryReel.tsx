@@ -18,6 +18,7 @@ const frames:Frame[]=[
  {id:"space",title:"Explore space",detail:"Discover the solar system in 3D",query:"Show me space",ms:2500,image:homeHeroPhotoUrl(space.imageUrl)||space.imageUrl,credit:"Unsplash",source:space.pageUrl},
  {id:"game",title:"1Muslim Games",detail:"Explore. Build. Play.",query:"Open a game",ms:2500},
  {id:"shop",title:"Discover the marketplace",detail:"Explore hijabs · compare live prices",query:"Shop for hijabs",ms:2500},
+ {id:"stories",title:"Stories by HudHud",detail:"Create your own AI character",query:"Tell me about Stories by HudHud and how I can create my own AI character",ms:4500,image:"/images/hudhud-stories-intro.webp"},
  ...prophets.map(p=>({id:"prophet-"+p.name,title:p.name,detail:"Peace be upon him",query:"Tell me about Prophet "+p.name,ms:1000,arabic:p.arabic})),
  {id:"commercial",title:"Meet 1Muslim.Live",detail:"Watch our commercial",query:"",ms:30000,video:true}
 ];
@@ -75,12 +76,12 @@ export default function HomeEntryReel({exiting,onOpen}:{exiting:boolean;onOpen:(
    aria-label="1Muslim.Live commercial" onLoadedData={()=>setVideoReady(true)} onEnded={()=>go(0)}
    onError={()=>{setVideoFailed(true);go(0)}}/>;
   return <>
-   {frame.image&&<img src={frame.image} alt="" referrerPolicy="no-referrer" onLoad={outgoing?undefined:()=>setReady(true)}
+   {frame.image&&<img src={frame.image} alt={frame.id==="stories"?"Three original Muslim superheroes. Stories by HudHud — create your own AI character.":""} referrerPolicy="no-referrer" onLoad={outgoing?undefined:()=>setReady(true)}
     onError={outgoing?undefined:()=>go((index+1)%frames.length)}/>}
    {frame.id==="game"&&<div className="hhEntryReelGame" aria-hidden="true"><span>◇</span><span>▰</span><span>◇</span><span>▰</span><span>◇</span></div>}
    {frame.id==="shop"&&<div className="hhEntryReelShop" aria-hidden="true"><span>◇</span><span>✦</span><span>↗</span></div>}
-   <div className="hhEntryReelText">{frame.arabic&&<span lang="ar" dir="rtl" className="hhEntryReelArabic">{frame.arabic}</span>}
-    <strong>{frame.title}</strong><small>{frame.detail}</small></div>
+   {frame.id!=="stories"&&<div className="hhEntryReelText">{frame.arabic&&<span lang="ar" dir="rtl" className="hhEntryReelArabic">{frame.arabic}</span>}
+    <strong>{frame.title}</strong><small>{frame.detail}</small></div>}
   </>;
  };
  return <figure className="hhEntryPhoto hhEntryReel" data-ready={ready} data-kind={current.id} onPointerEnter={e=>{if(e.pointerType==="mouse")setPaused(true)}} onPointerLeave={()=>setPaused(false)}
@@ -89,7 +90,7 @@ export default function HomeEntryReel({exiting,onOpen}:{exiting:boolean;onOpen:(
   {previous!==null&&<div className="hhEntryReelFrame hhEntryReelOutgoing" data-kind={frames[previous].id} aria-hidden="true">{render(frames[previous],true)}</div>}
   {current.video?<div className="hhEntryReelFrame hhEntryReelVideo">{render(current)}</div>:
    <button key={current.id} className="hhEntryReelFrame hhEntryReelAction" data-kind={current.id} type="button" onClick={()=>onOpen(current.query)}
-    aria-label={current.title+" — open in HudHud"}>{render(current)}<span className="hhEntryReelOpen">Explore ↗</span></button>}
+    aria-label={current.title+" — open in HudHud"}>{render(current)}{current.id!=="stories"&&<span className="hhEntryReelOpen">Explore ↗</span>}</button>}
   {current.source&&<figcaption><a href={current.source} target="_blank" rel="noopener noreferrer">{current.credit}</a></figcaption>}
   {manual&&!current.video&&<button type="button" className="hhEntryReelNext" onClick={()=>go((index+1)%frames.length)} aria-label="Next preview">›</button>}
  </figure>;

@@ -159,3 +159,15 @@ test("2026 iris gate preserves its single enter action and reduced-motion path",
  assert.match(entry,/reduced\?0:HOME_ENTRY_EXIT_MS/);
  assert.equal(HOME_ENTRY_EXIT_MS,1250);
 });
+
+
+test("Stories intro uses the owner-approved local artwork, with readable full-frame placement and existing HudHud action",()=>{
+ const reel=read("app/search/HomeEntryReel.tsx"),css=read("app/search/hudhud-entry.css");
+ assert.match(reel,/id:"stories",title:"Stories by HudHud",detail:"Create your own AI character",query:"Tell me about Stories by HudHud and how I can create my own AI character",ms:4500,image:"\/images\/hudhud-stories-intro\.webp"/);
+ assert.match(reel,/frame\.id!=="stories"&&<div className="hhEntryReelText">/);
+ assert.match(reel,/current\.id!=="stories"&&<span className="hhEntryReelOpen">/);
+ assert.match(reel,/onClick=\{\(\)=>onOpen\(current.query\)\}/);
+ assert.match(css,/\[data-kind=stories\] img\{object-fit:contain;object-position:center\}/);
+ const photo=readFileSync(new URL("../public/images/hudhud-stories-intro.webp",import.meta.url));
+ assert.equal(photo.length,234012);assert.equal(photo.toString("ascii",0,4),"RIFF");assert.equal(photo.toString("ascii",8,12),"WEBP");
+});

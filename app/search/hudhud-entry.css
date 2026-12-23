@@ -99,3 +99,8 @@
 .hhEntryOverlay[data-night=true] .hhEntryEnter{color:#f1eeff;border-color:#b8aaff55;background:#b8aaff18}
 .hhEntryOverlay[data-night=true] .hhEntryEnter span{color:#c4b7ff}
 @media (prefers-reduced-motion:reduce){.hhEntryGo::before,.hhEntryOrb::after{animation:none!important;transition:none!important}}
+
+/* Owner-approved static Stories artwork includes its own title and CTA. Keep all pixels visible. */
+.hhEntryReel .hhEntryReelFrame[data-kind=stories]{background:#fff;color:#171625}
+.hhEntryReel .hhEntryReelFrame[data-kind=stories] img{object-fit:contain;object-position:center}
+.hhEntryReel .hhEntryReelAction[data-kind=stories]:focus-visible{outline-color:#5b34db}
