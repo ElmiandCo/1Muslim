@@ -105,3 +105,34 @@ revoke all on function public.stories_pilot_media_write_begin(uuid,uuid,integer,
 grant execute on function public.stories_pilot_media_write_begin(uuid,uuid,integer,jsonb,uuid),
  public.stories_pilot_media_write_settle(uuid,uuid,integer,uuid),
  public.stories_pilot_erasure_registered_writers_idle(uuid) to service_role;
+
+-- Service-role reconciliation inventory, not a deletion or provider-idle receipt.
+-- Preserve all historical attempts, including replaced shots and ambiguous starts.
+-- No URL, portrait, prompt or user-accessible endpoint. An empty inventory cannot
+-- by itself prove remote deletion; a caller must independently reconcile in-flight
+-- uploads and all upstream retention. Re-read after any late journal receipt.
+create function public.stories_pilot_erasure_provider_inventory(p_owner uuid)
+returns jsonb language sql stable security definer set search_path='' as $$
+ select case when p_owner is null
+   or not exists(select 1 from public.stories_pilot_erasure_queue where owner_id=p_owner)
+   or exists(select 1 from auth.users where id=p_owner)
+   or exists(select 1 from public.stories_pilot_budget where owner_id=p_owner and enabled)
+   or exists(select 1 from public.stories_pilot_jobs where owner_id=p_owner and state->'cancelled' is distinct from 'true'::jsonb)
+   or exists(select 1 from public.stories_pilot_journal k
+             join public.stories_pilot_jobs j on j.id=k.job_id
+             where (k.owner_id=p_owner or j.owner_id=p_owner) and k.owner_id is distinct from j.owner_id)
+   then null
+   else (
+    select case when count(*)>64 then null
+      else coalesce(jsonb_agg(jsonb_build_object('jobId',x.job_id,'shot',x.shot,
+       'attemptId',x.attempt_id,'phase',x.phase,'operation',x.operation)
+       order by x.job_id,x.shot,x.attempt_id),'[]'::jsonb) end
+    from (select k.job_id,k.shot,k.attempt_id,k.phase,k.operation
+      from public.stories_pilot_journal k where k.owner_id=p_owner
+      order by k.job_id,k.shot,k.attempt_id limit 65) x
+   )
+ end;
+$$;
+revoke all on function public.stories_pilot_erasure_provider_inventory(uuid)
+ from public,anon,authenticated,service_role;
+grant execute on function public.stories_pilot_erasure_provider_inventory(uuid) to service_role;

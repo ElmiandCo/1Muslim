@@ -144,6 +144,29 @@ begin
  then raise exception 'stale writer ticket or idle guard failed'; end if;
 end $$;
 reset role;
+
+-- Historical/ambiguous receipts must survive quarantine and remain discoverable,
+-- even when the current job JSON no longer contains that attempt.
+insert into public.stories_pilot_journal(job_id,owner_id,shot,attempt_id,phase,operation,recorded_at)
+values
+ ('00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000001',0,'historic','accepted','op-historic',clock_timestamp()),
+ ('00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000001',0,'late','begun',null,null),
+ ('00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000001',1,'unknown','uncertain',null,clock_timestamp());
+do $
+begin
+ if has_function_privilege('anon','public.stories_pilot_erasure_provider_inventory(uuid)','EXECUTE')
+ or has_function_privilege('authenticated','public.stories_pilot_erasure_provider_inventory(uuid)','EXECUTE')
+ or has_table_privilege('service_role','public.stories_pilot_journal','SELECT')
+ then raise exception 'unexpected inventory privilege'; end if;
+end $;
+set local role service_role;
+do $
+begin
+ if public.stories_pilot_erasure_provider_inventory('00000000-0000-4000-8000-000000000001') is not null
+ then raise exception 'live account exposed erasure inventory'; end if;
+end $;
+reset role;
+
 delete from auth.users where id='00000000-0000-4000-8000-000000000001';
 do $$
 declare
@@ -199,6 +222,42 @@ begin
  then raise exception 'post-settlement idle predicate failed'; end if;
 end $$;
 reset role;
+
+-- Read only: the cleanup owner gets every historical attempt, not merely the
+-- latest shot. A late accepted operation must appear on a fresh snapshot.
+set local role service_role;
+do $
+declare
+ o constant uuid := '00000000-0000-4000-8000-000000000001';
+ j constant uuid := '00000000-0000-4000-8000-000000000002';
+ got jsonb;
+begin
+ got:=public.stories_pilot_erasure_provider_inventory(o);
+ if jsonb_array_length(got) is distinct from 3
+ or got->0->>'operation' is distinct from 'op-historic'
+ or got->1->>'phase' is distinct from 'begun'
+ or got->2->>'phase' is distinct from 'uncertain'
+ or public.stories_pilot_erasure_provider_inventory('00000000-0000-4000-8000-000000000099') is not null
+ then raise exception 'historical/ambiguous inventory mismatch'; end if;
+ if public.stories_pilot_journal_record(j,o,0,'late','op-late') is distinct from true
+ then raise exception 'late receipt not recorded'; end if;
+ got:=public.stories_pilot_erasure_provider_inventory(o);
+ if got->1->>'phase' is distinct from 'accepted' or got->1->>'operation' is distinct from 'op-late'
+ then raise exception 'late receipt missing from inventory'; end if;
+end $;
+reset role;
+-- Overflow must not return a truncated success list. Test-only rows, rolled back.
+insert into public.stories_pilot_journal(job_id,owner_id,shot,attempt_id)
+select '00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000001',1,'overflow-'||n
+from generate_series(1,62) n;
+set local role service_role;
+do $
+begin
+ if public.stories_pilot_erasure_provider_inventory('00000000-0000-4000-8000-000000000001') is not null
+ then raise exception 'partial overflow inventory returned'; end if;
+end $;
+reset role;
+
 rollback;
 \echo 'Stories PostgreSQL export revision fixture passed (rollback only)'
 
