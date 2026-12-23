@@ -29,6 +29,8 @@ import "./hudhud-living.css";
 import HudHudWelcomeCue from "./HudHudWelcomeCue";
 import HudHudCanvasMicCue from "./HudHudCanvasMicCue";
 import HudHudArrival from "./HudHudArrival";
+import HudHudIntroShowcase,{useHudHudIntroShowcase} from "./HudHudIntroShowcase";
+import {introFeatureSeeds,introTopicFor,introRelatedIndex,type IntroGalleryPhoto} from "./hudhud-intro-topics";
 import HudHudActPhoto from "./HudHudActPhoto";
 import HudHudUsageRewards from "./HudHudUsageRewards";
 import {actTopic} from "../lib/hudhud-act-first";
@@ -1012,7 +1014,8 @@ export default function SearchHudHudCardStack({
  const illustration=HOME_GALLERY_PHOTOS.find(photo=>photo.topic===plan.photo)??HOME_GALLERY_PHOTOS[0];
  const ambient=chooseHudHudAmbientVisual(hasReply?(line?.content||narration):plan.atmosphere);
  // Only the idle deck alternates automatically. Narrated subjects own their own clock.
- const gallerySlides=useMemo(()=>{
+ const [introDiscovered,setIntroDiscovered]=useState<IntroGalleryPhoto[]>([]);
+ const baseGallerySlides=useMemo(()=>{
   // Public Muslim community images have individually verified licensed pages.
   // Do not infer religion from appearance or pull anyone's private pictures.
   const community=HOME_GALLERY_PHOTOS.filter(photo=>photo.topic==="Community"&&
@@ -1030,11 +1033,12 @@ export default function SearchHudHudCardStack({
    const reviewed=[...HOME_GALLERY_PHOTOS,...scenic];
    const highlights=["Architecture and Qibla stories","Mist over evergreen mountains","Space and astronomy","Muslim women praying together outdoors","Still mountain lake","Stars and galaxies","Muslim men praying together at a mosque","Northern lights","Flowers and gardens","Cities and discovery"];
    const opening=highlights.flatMap(title=>reviewed.filter(photo=>photo.title===title));
-   return [...opening,...community,...explore,...scenic,...original,...artwork].filter((p,i,list)=>list.findIndex(other=>other.imageUrl.split("?")[0]===p.imageUrl.split("?")[0])===i).map(photo=>({
+   return [...introFeatureSeeds(reviewed),...opening,...community,...explore,...scenic,...original,...artwork].filter((p,i,list)=>list.findIndex(other=>other.imageUrl.split("?")[0]===p.imageUrl.split("?")[0])===i).map(photo=>({
    ...photo,origin:"original" as const,query:photoQuickHudHudQuery(photo),
    idleType:"still" as const,assetId:"still:"+photo.imageUrl.split("?")[0]
   }));
  },[]);
+ const gallerySlides=useMemo(()=>[...baseGallerySlides,...introDiscovered.filter(photo=>!baseGallerySlides.some(item=>item.imageUrl.split("?")[0]===photo.imageUrl.split("?")[0])).map(photo=>({...photo,origin:"original" as const,query:photoQuickHudHudQuery(photo),idleType:"still" as const,assetId:"still:"+photo.imageUrl.split("?")[0]}))],[baseGallerySlides,introDiscovered]);
 
  // Open the visit ledger here. Only actually revealed images count as seen.
  useEffect(()=>{
@@ -1051,12 +1055,12 @@ export default function SearchHudHudCardStack({
   let records:ReturnType<typeof readHudHudIdleHistory>=[];
   try{records=readHudHudIdleHistory(localStorage.getItem(HUDHUD_IDLE_HISTORY_KEY))}catch{}
   records=beginHudHudIdleSession(records,session);
-  const first=chooseHudHudIdleArtwork(gallerySlides,records,session,{current:-1,preferMotion:false});
+  const first=chooseHudHudIdleArtwork(baseGallerySlides,records,session,{current:-1,preferMotion:false});
   if(first>=0)setGalleryCycle({current:first,previous:null});
   idleHistoryRef.current=records;
   try{localStorage.setItem(HUDHUD_IDLE_HISTORY_KEY,JSON.stringify(records))}catch{}
   setIdleHistoryReady(true);
- },[gallerySlides]);
+ },[baseGallerySlides]);
 
  const galleryPhoto=gallerySlides[reel.current]||gallerySlides[galleryCycle.current%gallerySlides.length]||{
   ...illustration,query:"Tell me about "+illustration.topic.toLowerCase(),origin:"original" as const,
@@ -1169,6 +1173,8 @@ export default function SearchHudHudCardStack({
   ()=>reel.decoded&&!holdingIdle&&!reel.manual&&Date.now()-lastIdleInteraction.current>=2800,commitIdle);
  const showingIdle=visibleArtwork(reel,ambientPhase);
  const idlePhoto=gallerySlides[reel.current];
+ const introTour=useHudHudIntroShowcase(panes.root,dual&&!freeLimitReached&&!hasReply&&!preparing&&!question.trim()&&!liveTranscript.trim()&&!privateConversation&&!nasa.open&&!shopping&&!cinema.open&&gamePhase==="off",ambientImage&&showingIdle,idlePhoto,setIntroDiscovered);
+ const introTopic=introTour&&ambientImage&&showingIdle&&idlePhoto?introTopicFor(idlePhoto):null;
  useLayoutEffect(()=>{
   if(!ambientImage){
    idleDeckExhausted.current=false;
@@ -1185,14 +1191,16 @@ export default function SearchHudHudCardStack({
   if(reel.current>=0&&(!showingIdle||(!reel.manual&&
    (matchMedia("(prefers-reduced-motion: reduce)").matches||
    (navigator as Navigator&{connection?:{saveData?:boolean}}).connection?.saveData))))return;
-  if(reel.pending>=0&&reel.manual>=0){
+  const session=idleSessionId.current;
+  // Only replace an uncommitted next frame, never a fading frame or a manual selection.
+  const related=introTour&&ambientPhase==="show"&&!reel.manual?introRelatedIndex(gallerySlides,reel.current,reel.failed,idleHistoryRef.current.flatMap(s=>s.seen)):-1;
+  if(reel.pending>=0&&reel.manual>=0&&(related<0||related===reel.pending)){
    if(reel.manual&&reel.decoded)commitIdle();
    return;
   }
-  const session=idleSessionId.current;
   // Timeouts and failures apply only to this reel. Do not mark them as seen.
   const candidates=gallerySlides.map((item,i)=>reel.failed.includes(i)?{...item,assetId:""}:item);
-  const next=chooseHudHudIdleArtwork(candidates,idleHistoryRef.current,session,
+  const next=related>=0?related:chooseHudHudIdleArtwork(candidates,idleHistoryRef.current,session,
    {current:reel.current,direction:reel.manual||1,preferMotion:false});
   if(next<0){
    idleDeckExhausted.current=true;
@@ -1209,7 +1217,7 @@ export default function SearchHudHudCardStack({
    return;
   }
   setReel(state=>({...state,pending:next,decoded:false}));
- },[ambientImage,reel,showingIdle,gallerySlides]);
+ },[ambientImage,reel,showingIdle,gallerySlides,introTour,ambientPhase]);
  useEffect(()=>{
   if(!ambientImage||reel.pending<0||reel.decoded)return;
   const timer=window.setTimeout(()=>setReel(state=>settleCandidate(state,reel.pending,false)),5000);
@@ -2321,6 +2329,7 @@ export default function SearchHudHudCardStack({
  return <div data-nasa={nasa.open?"true":undefined} data-nasa-expanded={nasa.expanded?"true":undefined} data-entry-kaaba={entryPreview?"true":undefined} data-pinned={pair?"true":undefined} data-idle-deck={idleDeck?"true":undefined} data-cinema={cinema.open?(cinema.closing?"closing":"open"):undefined} data-orb-mode={techOrbVisible&&!entryPreview&&!shopping&&!cinema.open&&!nasa.open?orb.mode:"free"} ref={panes.root} className={dual?"hhPanes":"hhPassThrough"}
    data-quick-reaction={quickReaction?"true":undefined} data-flight-session={readerSession} data-mic-live={listening?"true":"false"} data-idle-mic-canvas={canCanvasMic&&!listening?"true":undefined}
    data-ambient-phase={ambientPhase}
+   data-intro-tour={introTour?"true":undefined}
    data-act-first={voiceLabel&&!privateConversation&&!requestedVerseKey&&!prophetVisual?"true":undefined}
    data-floating-speech={floatSpeech?"true":"false"}
    data-prices={showPrices?"return":"hidden"}
@@ -2608,6 +2617,12 @@ export default function SearchHudHudCardStack({
       </div></div></>}
  {movementNotice&&<div className="hhOrbMovementNotice" role="status" key={movementNotice.at}>{movementNotice.text}</div>}
  {idleDeck&&ambientPhase!=="handoff"&&<div className="hhAmbientVeil" aria-hidden="true"><span>1Muslim<span>.Live</span></span></div>}
+ {introTour&&!night&&<div className="hhIntroSunRay" aria-hidden="true"/>}
+ {introTopic&&idlePhoto&&<HudHudIntroShowcase topic={introTopic} photo={idlePhoto} onOpen={id=>{
+  if(id==="space")entryLaunch.open("space");
+  else if(id==="games")window.dispatchEvent(new Event(HUDHUD_GAME_OPEN_EVENT));
+  else onIdlePhotoQuery?.("Tell me about "+introTopic.label);
+ }}/> }
  {dual&&<HudHudCanvasMicCue available={canCanvasMic&&!suspended} listening={canCanvasMic&&listening}/>}
  {welcomeActive&&/mountain lion/i.test(welcomeText)&&<HudHudActPhoto topic="mountain lion" settled ready={false} bridge={false}/>}
  {actAllowed&&<HudHudActPhoto topic={actSubject} settled={!earlyVoice&&!!voiceLabel}
@@ -2616,7 +2631,7 @@ export default function SearchHudHudCardStack({
  {dual&&!shopping&&!cinema.open&&!requestedVerseKey&&!quranAnalytics&&!directionMode&&!prophetVisual&&!pinned&&!freeLimitReached&&
   <HudHudArrival text={welcomeText} offset={welcomeChars}
    active={welcomeActive&&!/mountain lion|theme button/i.test(welcomeText)&&!liveTranscript.trim()&&!hasReply&&!preparing&&!suspended}
-   start={ambientPhase==="invite"&&techOrbVisible&&!hasReply&&!heldColorCue&&!preparing&&!liveTranscript.trim()&&!suspended&&
+   start={!introTour&&ambientPhase==="invite"&&techOrbVisible&&!hasReply&&!heldColorCue&&!preparing&&!liveTranscript.trim()&&!suspended&&
     !showingOffer&&!errorMessage&&!visualConfirmation.trim()&&!question.trim()?startWelcome:undefined}
    later={deferWelcome} stop={stopWelcome}/>}
  {dual&&techOrbVisible&&!hasReply&&!heldColorCue&&!preparing&&!liveTranscript.trim()&&!suspended&&stopWelcome&&

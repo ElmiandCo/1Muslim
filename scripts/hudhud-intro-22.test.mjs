@@ -78,3 +78,16 @@ test("Real stills vary, standby is decoded, and crossfade never advances through
  assert.match(css,/prefers-reduced-motion:reduce/);
  assert.match(read("app/search/HudHudDualMedia.tsx"),/exchange.current\?\.preview\(\)/);
 });
+
+test("Intro shares real Explore topics and routes without billing or speech side effects",()=>{
+ const card=read("app/search/SearchHudHudCardStack.tsx"),topics=read("app/search/hudhud-intro-topics.ts"),showcase=read("app/search/HudHudIntroShowcase.tsx"),rail=read("app/search/SearchFeatureRails.tsx"),css=read("app/search/hudhud-intro-showcase.css");
+ for(const name of ["1Shop","1Muslim Games","Open Space","Qur’an Verses","Stories by HudHud"])assert.ok(topics.includes(name),name);
+ assert.match(topics,/PULSE_TOPICS/);assert.match(topics,/INTRO_LOOKUP_CAP=3/);
+ assert.match(card,/introFeatureSeeds\(reviewed\)/);assert.match(card,/introRelatedIndex\(gallerySlides/);assert.match(card,/entryLaunch.open\("space"\)/);
+ assert.match(showcase,/HomeEntryGameLens/);assert.match(showcase,/NASA_SOLAR_SYSTEM_URL/);
+ assert.match(showcase,/parseHomeQuranChapter/);assert.match(showcase,/HUDHUD_CHAPTER_ATTRIBUTION.credit/);
+ assert.match(showcase,/galleryPhotosFromSource\(data\?\.results,query\)/);
+ assert.match(showcase,/introPublicQuery\(id\)/);assert.doesNotMatch(showcase,/getUserMedia|SpeechRecognition|\/api\/discover\/ask/);
+ assert.match(rail,/node.dataset.introHighlight="true"/);
+ assert.match(css,/data-night=false/);assert.match(css,/data-intro-tour=true/);assert.match(css,/prefers-reduced-motion/);
+});
