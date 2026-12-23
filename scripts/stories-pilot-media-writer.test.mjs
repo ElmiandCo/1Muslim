@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {storiesPilotMediaWriter} from '../lib/server/stories-pilot-media-writer.mjs';
 const ownerId='11111111-1111-1111-1111-111111111111',jobId='22222222-2222-2222-2222-222222222222';
-const key=ownerId+'/'+jobId+'/asset.mp4';
+const key=ownerId+'/'+jobId+'/'+'b'.repeat(64)+'.mp4';
 function fixture(mode){
  const calls=[],tickets=new Map();
  const db={async rpc(name,args){calls.push(name);assert.equal(args.p_owner,ownerId);assert.equal(args.p_job,jobId);assert.equal(args.p_revision,3);
@@ -22,4 +22,15 @@ test('denial, foreign owner, stale consent, and failed settlement',async()=>{
 });
 test('ambiguous uploads remain registered and open, even if later read-back is possible',async()=>{
  for(const mode of ['timeout','conflict','wrong-path']){const f=fixture(mode);assert.equal(await f.run(f.context),true);assert.deepEqual(f.calls,['stories_pilot_media_write_begin','upload']);assert.deepEqual([...f.tickets.values()],[false]);}
+});
+
+test('only erasure-inventory-compatible paths can register a transport',async()=>{
+ const f=fixture();
+ const prefix=ownerId+'/'+jobId+'/';
+ for(const bad of ['asset.mp4','../'+jobId+'/'+'b'.repeat(64)+'.mp4','nested/'+'b'.repeat(64)+'.mp4','exports/2/'+'b'.repeat(64)+'.mp4','exports/03/'+'b'.repeat(64)+'.mp4','exports/3/'+'B'.repeat(64)+'.mp4','exports/3/'+'b'.repeat(64)+'.mp4/','b'.repeat(64)+'\n.mp4','b'.repeat(64)+'.mp4\n'])assert.equal(await f.run({...f.context,key:prefix+bad}),false);
+ assert.deepEqual(f.calls,[]);
+ const exportKey=prefix+'exports/3/'+'c'.repeat(64)+'.mp4';
+ assert.equal(await f.run({...f.context,key:exportKey,upload:async()=>({data:{path:exportKey}})}),true);
+ assert.deepEqual(f.calls,['stories_pilot_media_write_begin','stories_pilot_media_write_settle']);
+ assert.deepEqual([...f.tickets.values()],[true]);
 });
