@@ -5,6 +5,17 @@ export const exchangeReturnDuration=exchangeDuration+1000;
 export const exchangeReturnDelay=5000;
 export const liftScale=.92;
 export type HeldPane={surface:HTMLElement;rect:DOMRect};
+export const introPreviewDuration=1480;
+// The teaser is a reversible excursion, not a committed grid exchange.
+export function introPreviewFrames(from:DOMRect,other:DOMRect,front:boolean){
+ const dx=(other.left+other.width/2-from.left-from.width/2)*.46;
+ const dy=(other.top+other.height/2-from.top-from.height/2)*.46;
+ const depth=front?.94:.88;
+ const pose=(offset:number,x:number,y:number,scale:number,shadow:string)=>({offset,translate:x+"px "+y+"px",scale:scale+" "+scale,boxShadow:shadow,easing:"cubic-bezier(.35,0,.25,1)"});
+ const shadow=front?"0 18px 36px rgba(10,23,56,.27)":"0 0 0 rgba(10,23,56,0)";
+ const clear="0 0 0 rgba(10,23,56,0)";
+ return [pose(0,0,0,1,clear),pose(.16,dx*.1,dy*.1,depth,shadow),pose(.48,dx,dy,depth,shadow),pose(.60,dx,dy,depth,shadow),pose(1,0,0,1,clear)];
+}
 
 const ease="cubic-bezier(.4,0,.2,1)";
 const frontShadow="0 18px 36px rgba(10,23,56,.27)";
@@ -71,8 +82,31 @@ export function mountPaneExchange(host:HTMLElement,primary:HTMLElement,secondary
   }
   for(const layer of layers.splice(0))delete layer.dataset.paneDepth;
   delete host.dataset.exchanging;
+  delete host.dataset.introPreview;
+ }
+ function cancelPreview(){if(host.dataset.introPreview)finish()}
+ function preview(){
+  if(host.dataset.mediaPane==="bottom"||host.dataset.exchanging||host.dataset.introPreview||host.dataset.focusPane||host.dataset.userSplit||host.dataset.desktopCustomized||host.dataset.micLive==="true"||motion.matches||document.hidden||!primary.animate||host.querySelector("[data-media-dragging=true]"))return false;
+  const groups=[primary,secondary].map(surface=>({surface,items:paneLayers(host,surface),rect:surface.getBoundingClientRect()}));
+  if(groups.some(({rect})=>!rect.width||!rect.height))return false;
+  host.dataset.introPreview="true";
+  try{
+   groups.forEach(({surface,items,rect},i)=>{
+    const front=i===0;
+    const frames=introPreviewFrames(rect,groups[1-i].rect,front);
+    const overlay=frames.map(({offset,translate,scale,easing})=>({offset,translate,scale,easing}));
+    for(const item of items){
+     item.dataset.paneDepth=(front?"front":"back")+(item===surface?"":"-overlay");
+     layers.push(item);
+     animations.push(item.animate(item===surface?frames:overlay,{duration:introPreviewDuration,fill:"both"}));
+    }
+   });
+   animations[0].onfinish=animations[0].oncancel=finish;
+  }catch{finish();return false}
+  return true;
  }
  function move(next:Pane,held?:HeldPane,duration=exchangeDuration){
+  cancelPreview();
   if(host.dataset.mediaPane===next||host.dataset.exchanging||host.querySelector("[data-media-dragging=true]"))return false;
   const front=held?.surface??primary;
   const groups=[primary,secondary].map(surface=>({
@@ -109,7 +143,13 @@ export function mountPaneExchange(host:HTMLElement,primary:HTMLElement,secondary
  wide.addEventListener("change",finish);
  motion.addEventListener("change",finish);
  document.addEventListener("visibilitychange",finish);
- return {move,dispose(){
+ host.addEventListener("pointerdown",cancelPreview,true);
+ window.addEventListener("keydown",cancelPreview,true);
+ window.addEventListener("1muslim:hudhud:user-sound-start",cancelPreview);
+ return {move,preview,cancelPreview,dispose(){
+  host.removeEventListener("pointerdown",cancelPreview,true);
+  window.removeEventListener("keydown",cancelPreview,true);
+  window.removeEventListener("1muslim:hudhud:user-sound-start",cancelPreview);
   wide.removeEventListener("change",finish);
   motion.removeEventListener("change",finish);
   document.removeEventListener("visibilitychange",finish);

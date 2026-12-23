@@ -1025,7 +1025,12 @@ export default function SearchHudHudCardStack({
   const scenic=HUDHUD_AESTHETIC_STILLS.filter(photo=>/mountain|dunes|northern lights|waves|night sky|sunrise|waterfall|star|forest|sky|valley|garden/i.test(photo.title));
   const explore=HOME_GALLERY_PHOTOS.filter(photo=>/Qibla|Nature|Travel|Mosque|Architecture|Qur.an|Islam/i.test(photo.topic+" "+photo.title)&&
    hudHudFamilyPhotoMetadataAllowed(photo)&&hudHudPhotoIsSuitableDisplayFormat(photo,photo.topic));
-  return [...community.flatMap((photo,i)=>[photo,artwork[i]]).filter(Boolean),...artwork.slice(community.length),...original,...explore,...scenic].filter((p,i,list)=>list.findIndex(other=>other.imageUrl.split("?")[0]===p.imageUrl.split("?")[0])===i).map(photo=>({
+  // Feature the real, already-reviewed photo library instead of alternating
+   // decorative artwork with community images. Keep artwork as a fallback.
+   const reviewed=[...HOME_GALLERY_PHOTOS,...scenic];
+   const highlights=["Architecture and Qibla stories","Mist over evergreen mountains","Space and astronomy","Muslim women praying together outdoors","Still mountain lake","Stars and galaxies","Muslim men praying together at a mosque","Northern lights","Flowers and gardens","Cities and discovery"];
+   const opening=highlights.flatMap(title=>reviewed.filter(photo=>photo.title===title));
+   return [...opening,...community,...explore,...scenic,...original,...artwork].filter((p,i,list)=>list.findIndex(other=>other.imageUrl.split("?")[0]===p.imageUrl.split("?")[0])===i).map(photo=>({
    ...photo,origin:"original" as const,query:photoQuickHudHudQuery(photo),
    idleType:"still" as const,assetId:"still:"+photo.imageUrl.split("?")[0]
   }));
@@ -1334,7 +1339,7 @@ export default function SearchHudHudCardStack({
   creditedHeroPhoto?.title||activeDirectedPhoto?.title||"").trim().slice(0,150);
  const mediaInfoSource=(displayedPreview?.source||
   creditedHeroPhoto?.source||activeDirectedPhoto?.source||"Image source").trim().slice(0,75);
- const mediaInfoMode=Boolean(!requestedVerseKey&&!directionMode&&hasReply&&presentationVisible&&!preparing&&!resetFading&&
+ const mediaInfoMode=Boolean(!freeLimitReached&&!requestedVerseKey&&!directionMode&&hasReply&&presentationVisible&&!preparing&&!resetFading&&
   imageUrl&&mediaInfoTitle&&!showingMembership&&!editorial);
  const heldScene=scenes[slideIndex];
  const homeBeat=spokenBeat||(heldScene?hudHudSpokenListCue(heldScene.narration,heldScene.kind):null);
@@ -2187,7 +2192,7 @@ export default function SearchHudHudCardStack({
        disabled={!mediaInfoMode||sceneIndex>=scenes.length-1} tabIndex={mediaInfoMode?0:-1}
        aria-label="Next presentation subject" onClick={()=>onSelectSlide?.(Math.min(scenes.length-1,sceneIndex+1))}>›</button>}
     </div>
-    {MEMBERSHIPS.map((tier,index)=>tier.id==="pro"&&!freeLimitReached?null:<button type="button" key={tier.id} data-plan={tier.id}
+    {MEMBERSHIPS.map((tier,index)=><button type="button" key={tier.id} data-plan={tier.id}
      className={"shcTierButton"+(index===selectedPlan?" shcTierActive":"")}
      disabled={mediaInfoMode||Boolean(requestedVerseKey)} tabIndex={mediaInfoMode||requestedVerseKey?-1:0}
      aria-hidden={mediaInfoMode||Boolean(requestedVerseKey)}
@@ -2195,7 +2200,8 @@ export default function SearchHudHudCardStack({
      <span>{tier.name}</span><strong>{tier.rate}<small> / {tier.period}</small></strong>
     </button>)}
    </nav>);
- const showPrices=dual&&!requestedVerseKey&&(freeLimitReached||panes.opening);
+ // Intro 2.2: only the server-verified exhausted allowance can reveal plans.
+ const showPrices=dual&&!requestedVerseKey&&freeLimitReached;
  const priorVerse=verseLookupKey?adjacentHomeQuranVerseKey(verseLookupKey,-1):null;
  const orb=useHomeOrbTransport(line,playing,playbackPaused,onPause,onOrbListen,onMicOff,readerIdentity,reader);
  // The reader also has its own Play button. Never leave a listening turn
@@ -2317,7 +2323,7 @@ export default function SearchHudHudCardStack({
    data-ambient-phase={ambientPhase}
    data-act-first={voiceLabel&&!privateConversation&&!requestedVerseKey&&!prophetVisual?"true":undefined}
    data-floating-speech={floatSpeech?"true":"false"}
-   data-prices={showPrices?(freeLimitReached?"return":"opening"):"hidden"}
+   data-prices={showPrices?"return":"hidden"}
    data-night={night} data-chart-full={quranAnalytics&&quranAnalyticsExpanded}
    style={{"--hh-extra":Math.max(0,commandHeight-COMMAND_HEIGHT_DEFAULT)+"px"} as CSSProperties}>
  {entryShop?<HudHudShopHome onClose={entryLaunch.clear} speakerOn={speakerOn} onNarrate={onShopNarrate} onInteraction={onShopInteraction} userInputActive={Boolean(liveTranscript.trim())}/>:shopping&&<HudHudShopHero key={shopSubject} subject={shopSubject} onClose={()=>onReset?.()}
@@ -2409,7 +2415,7 @@ export default function SearchHudHudCardStack({
        if(!photo)return null;
        const front=index===reel.current;
        return <img key={photo.assetId} data-home-photo={front&&showingIdle?"":undefined}
-        data-idle-buffer={front?undefined:"true"} aria-hidden={!front||!showingIdle}
+        data-idle-buffer={front?undefined:"true"} data-idle-incoming={!front&&reel.decoded?"true":undefined} aria-hidden={!front||!showingIdle}
         src={photo.imageUrl} alt={front?photo.title:""} loading="eager" decoding="async"
         fetchPriority={reel.current<0?"high":"auto"} referrerPolicy="no-referrer"
         onLoad={async event=>{
