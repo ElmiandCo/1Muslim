@@ -15,13 +15,14 @@ fi
 if [[ -e .env.local || -e .env.production.local || -e .env.production || -e .env ]]; then
   echo "Refusing local secret-bearing environment files" >&2; exit 1
 fi
-export NEXT_PUBLIC_SUPABASE_URL=https://example.supabase.co
+export NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:3211
+export NEXT_PUBLIC_HUDHUD_GUEST_MAINTENANCE=off
 export NEXT_PUBLIC_SUPABASE_ANON_KEY=ci-placeholder-anon-key
 export NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=ci-placeholder-publishable-key
 export NEXT_TELEMETRY_DISABLED=1
 export PORT=3210 HUDHUD_RELEASE_FIXTURE=1 HUDHUD_SMOKE_URL=http://127.0.0.1:3210
 unset HUDHUD_SMOKE_CASE HUDHUD_SMOKE_ENGINE HUDHUD_SHOP_FIXTURE HUDHUD_SMOKE_OUTPUT HUDHUD_CHROME HUDHUD_PLAYWRIGHT
-node --test scripts/release-browser-fixture.test.mjs
+node --test scripts/release-browser-fixture.test.mjs scripts/release-shop-auth-fixture.test.mjs
 scratch="$(mktemp -d)"
 pid=""
 cleanup(){ if [[ -n "$pid" ]]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi; rm -rf "$scratch"; }
@@ -38,4 +39,7 @@ if [[ "$ready" != true ]]; then echo "Isolated Next server did not become ready"
 timeout 240s node scripts/hudhud-home-conversation.browser.mjs webkit
 timeout 240s node scripts/hudhud-home-conversation.browser.mjs chromium
 timeout 600s node scripts/hudhud-shop-showcase.smoke.mjs
+if [[ "${HUDHUD_RELEASE_CAMPAIGNS:-0}" == 1 ]]; then
+  timeout 240s node scripts/release-shop-campaign.browser.mjs
+fi
 printf '%s\n' "PASS: isolated Home and Shop browser fixture suites"

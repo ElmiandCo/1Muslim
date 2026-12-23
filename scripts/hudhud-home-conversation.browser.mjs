@@ -4,8 +4,11 @@
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {loopbackOrigin,allowedLocalRead} from "./release-browser-fixture.mjs";
+import {startShopAuthFixture} from "./release-shop-auth-fixture.mjs";
 const {webkit,chromium}=createRequire(import.meta.url)("playwright");
 const url=loopbackOrigin("http://127.0.0.1:"+(process.env.PORT||"3203"));
+const isolated=process.env.HUDHUD_RELEASE_FIXTURE==="1";
+const auth=isolated?await startShopAuthFixture({appOrigin:url}):null;
 const ark="Which prophet built the Ark? A) Musa B) Prophet Nuh (Noah) C) Yusuf D) Ibrahim";
 const next="Correct. Prophet Nuh built the Ark. Which city is the Kaaba in? A) Makkah B) Cairo";
 const account={id:"11111111-1111-4111-8111-111111111111",last_sign_in_at:"2026-12-01T00:00:00Z",user_metadata:{display_name:"Home Test"},app_metadata:{provider:"email"},aud:"authenticated",role:"authenticated"};
@@ -14,27 +17,33 @@ const cookie="base64-"+Buffer.from(JSON.stringify(session)).toString("base64url"
 async function exercise(browser,member,mobile){
  const ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:900},
   isMobile:mobile,hasTouch:mobile,reducedMotion:mobile?"no-preference":"reduce",serviceWorkers:"block"});
+ if(member&&auth)await ctx.addCookies([auth.cookie]);
  await ctx.routeWebSocket("**/*",ws=>ws.close());
  const page=await ctx.newPage(),calls=[],outside=[],errors=[];
  page.setDefaultTimeout(12000);
  page.on("pageerror",e=>errors.push(e.message));
- await page.addInitScript(({member,cookie})=>{
+ await page.addInitScript(({member,cookie,isolated})=>{
   if(!location.hostname)return;
   localStorage.setItem("1muslim:hudhud:voice-read-aloud","off");
   localStorage.setItem("1muslim:hudhud:auto-listen","off");
-  if(member)document.cookie="sb-example-auth-token="+cookie+"; path=/";
+  if(member&&!isolated)document.cookie="sb-example-auth-token="+cookie+"; path=/";
   window.SpeechRecognition=window.webkitSpeechRecognition=class {
    start(){window.mockMic=this;queueMicrotask(()=>this.onstart?.())}
    stop(){this.abort()}
    abort(){if(window.mockMic===this)window.mockMic=null;this.onend?.()}
    result(text,isFinal){this.onresult?.({results:[{0:{transcript:text,confidence:1},isFinal}]})}
   };
- },{member,cookie});
+ },{member,cookie,isolated});
  await ctx.route("**/*",async route=>{
   const req=route.request(),target=new URL(req.url()),path=target.pathname;
   const json=data=>route.fulfill({json:data,headers:{"access-control-allow-origin":url,"access-control-allow-credentials":"true",
    "access-control-allow-headers":req.headers()["access-control-request-headers"]||"*","access-control-allow-methods":"GET, POST, OPTIONS"}});
-  if(target.host==="example.supabase.co"){
+  if(auth&&target.origin===auth.url){
+   if(["GET","OPTIONS"].includes(req.method())&&["/auth/v1/user","/rest/v1/profiles"].includes(path))return route.continue();
+   if(req.method()==="GET")return json([]);
+   return route.abort();
+  }
+  if(!isolated&&target.host==="example.supabase.co"){
    if(req.method()==="OPTIONS")return json({});
    if(path==="/auth/v1/user")return json(account);
    if(path.includes("/profiles"))return json([{id:account.id,display_name:"Home Test",first_name:"Home"}]);
@@ -146,5 +155,5 @@ async function exercise(browser,member,mobile){
  }finally{await ctx.close()}
 }
 const mobile=process.argv[2]!=="chromium";
-const browser=mobile?await webkit.launch():await chromium.launch({executablePath:process.env.HUDHUD_CHROME,args:["--disable-gpu"]});
-try{for(const member of [false,true])await exercise(browser,member,mobile)}finally{await browser.close()}
+let browser;
+try{browser=mobile?await webkit.launch():await chromium.launch({executablePath:process.env.HUDHUD_CHROME,args:["--disable-gpu"]});for(const member of [false,true])await exercise(browser,member,mobile)}finally{try{await browser?.close()}finally{await auth?.close()}}

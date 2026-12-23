@@ -9,6 +9,7 @@ import {readFileSync,mkdirSync,writeFileSync} from "node:fs";
 import {createRequire} from "node:module";
 import {join} from "node:path";
 import {loopbackOrigin,releaseShopFixture,fixturePngBase64,allowedLocalRead} from "./release-browser-fixture.mjs";
+import {startShopAuthFixture} from "./release-shop-auth-fixture.mjs";
 
 const require=createRequire(import.meta.url);
 const playwright=require(process.env.HUDHUD_PLAYWRIGHT||"playwright");
@@ -44,22 +45,25 @@ const cases=[
 ];
 const selected=process.env.HUDHUD_SMOKE_CASE;
 const report=[];
+const auth=isolated?await startShopAuthFixture({appOrigin:origin}):null;
+try{
 for(const config of cases.filter(test=>!selected||test.name===selected)){
  const engine=process.env.HUDHUD_SMOKE_ENGINE||config.engine;
  const browser=await playwright[engine].launch(engine==="chromium"?{
   ...(process.env.HUDHUD_CHROME?{executablePath:process.env.HUDHUD_CHROME}:{}),args:["--disable-gpu"]}:{});
  const context=await browser.newContext({viewport:{width:config.width,height:config.height},
   isMobile:config.mobile,hasTouch:config.mobile,reducedMotion:config.reduce?"reduce":"no-preference",serviceWorkers:"block"});
+ if(config.member&&auth)await context.addCookies([auth.cookie]);
  if(isolated)await context.routeWebSocket("**/*",ws=>ws.close());
  const page=await context.newPage(),errors=[],shopRequests=[],unexpected=[];
  page.setDefaultTimeout(20000);
  page.on("pageerror",error=>errors.push(error.message));
- await page.addInitScript(({member,cookie})=>{
+ await page.addInitScript(({member,cookie,isolated})=>{
   if(!location.hostname)return;
   localStorage.setItem("1muslim:hudhud:voice-read-aloud","off");
   localStorage.setItem("1muslim:hudhud:auto-listen","off");
-  if(member)document.cookie="sb-example-auth-token="+cookie+"; path=/";
- },{member:config.member,cookie});
+  if(member&&!isolated)document.cookie="sb-example-auth-token="+cookie+"; path=/";
+ },{member:config.member,cookie,isolated});
  await context.route("**/*",async route=>{
   const req=route.request(),target=new URL(req.url()),path=target.pathname;
   const json=data=>route.fulfill({json:data,headers:{"access-control-allow-origin":origin,
@@ -67,7 +71,12 @@ for(const config of cases.filter(test=>!selected||test.name===selected)){
    "access-control-allow-methods":"GET, POST, OPTIONS"}});
   if(config.broken&&req.url()===fixture.products[0].imageUrl)return route.abort();
   if(images.has(req.url()))return route.fulfill(images.get(req.url()));
-  if(target.host==="example.supabase.co"){
+  if(auth&&target.origin===auth.url){
+   if(["GET","OPTIONS"].includes(req.method())&&["/auth/v1/user","/rest/v1/profiles"].includes(path))return route.continue();
+   if(req.method()==="GET")return json([]);
+   return route.abort();
+  }
+  if(!isolated&&target.host==="example.supabase.co"){
    if(req.method()==="OPTIONS")return json({});
    if(path==="/auth/v1/user")return json(account);
    if(path.includes("/profiles"))return json([{id:account.id,display_name:"Shop Smoke",first_name:"Shop"}]);
@@ -197,3 +206,5 @@ for(const config of cases.filter(test=>!selected||test.name===selected)){
  }finally{await context.close();await browser.close()}
 }
 if(output)writeFileSync(join(output,"report.json"),JSON.stringify(report,null,2));
+
+}finally{await auth?.close()}
