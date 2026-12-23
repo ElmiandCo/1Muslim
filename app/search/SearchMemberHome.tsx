@@ -253,8 +253,12 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     const payload=await result.json() as {ok?:boolean;image?:string};
     if(controller.signal.aborted||!payload.ok||
      !payload.image?.startsWith("data:image/png;base64,"))return;
+    // Do not replace a visible photo until this optional artwork has decoded.
+    const artwork=new Image();artwork.src=payload.image;
+    await artwork.decode();
+    if(controller.signal.aborted)return;
     setClosingIllustration({src:payload.image,
-     title:"HudHud generated a creative closing illustration for "+presentationQuestion.slice(0,100)});
+     title:"HudHud generated a creative illustration for "+presentationQuestion.slice(0,100)});
    }catch{/* Image generation is always optional; never block spoken presentation. */}
   })();
   return()=>controller.abort();
