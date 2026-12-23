@@ -111,12 +111,37 @@ async function exercise(browser,member,mobile){
   }
   await page.locator(".hhEntryHost[data-ready=true]").waitFor({state:"attached"});
   await page.locator(member?".hhrOpen":".smhGuestListenControl").first().waitFor({state:"attached"});
+  // Resolve the real optional guest microphone choice before typing. Never grant it by fixture setup.
+  if(!member){
+   const later=page.getByRole("button",{name:"Not now, continue without microphone",exact:true});
+   if(await later.isVisible()){
+    if(mobile)await later.tap();else await later.click();
+    await later.waitFor({state:"detached"});
+   }
+  }
   // Use the actual dock's editable native field and visible Send button.
   const input=page.getByRole("textbox",{name:"Ask HudHud using your device keyboard",exact:true});
   await input.waitFor();
   const send=async s=>{
    await input.fill(s);
-   await page.getByRole("button",{name:"Send message to HudHud",exact:true}).click();
+   const button=page.getByRole("button",{name:"Send message to HudHud",exact:true});
+   try{
+    if(mobile)await button.tap();else await button.click();
+   }catch(error){
+    // Record layout only (no user values, tokens or HTML). Preserve the failure.
+    const geometry=await button.evaluate(async el=>{
+     const sample=()=>{const out=[];for(let node=el;node&&out.length<8;node=node.parentElement){
+      const rect=node.getBoundingClientRect(),css=getComputedStyle(node);
+      out.push({tag:node.tagName,classes:typeof node.className==="string"?node.className.slice(0,180):"",
+       x:rect.x,y:rect.y,width:rect.width,height:rect.height,animation:css.animationName,
+       transform:css.transform,translate:css.translate,position:css.position});
+     }return {viewport:{width:innerWidth,height:innerHeight,scrollX,scrollY},ancestors:out};};
+     const samples=[sample()];
+     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+     samples.push(sample());return samples;
+    }).catch(()=>null);
+    console.error(tag,"Send actionability geometry",geometry);throw error;
+   }
   };
   const history=page.locator(".shcSpeechHistoryEntry p");
   const drawer=async key=>page.locator(".shcSpeechShelfGrip").first().press(key);
