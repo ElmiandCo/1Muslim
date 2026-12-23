@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {atlasUploadedUrl,atlasPromptAllowed,atlasPolicy,atlasReferenceDimensionsAllowed,atlasSubmitBody,atlasQuoteAllowed,atlasAccepted,atlasStatus,atlasBalanceVerified,probeAtlas,startAtlasPilot,pollAtlasPilot} from '../lib/server/stories-pilot-atlas.mjs';
+import {atlasUploadedUrl,atlasPromptAllowed,atlasPolicy,atlasReferenceDimensionsAllowed,atlasSubmitBody,atlasQuoteAllowed,atlasAccepted,atlasStatus,atlasBalanceVerified,probeAtlas,startAtlasPilot,pollAtlasPilot,inspectAtlasErasureAttempt} from '../lib/server/stories-pilot-atlas.mjs';
 const MODEL="alibaba/wan-2.7/reference-to-video";
 const policy={"provider":"atlascloud","providerApproved":true,"enabled":true,"syntheticOnly":true,"referenceConsent":true,"temporaryProviderMediaConsent":true,"pilotSpendApproved":true,"tariffCentsPerSecond":10,"maxAuthorizedCents":500};
 const options={"model":"alibaba/wan-v2.7-r2v","prompt":"character1 walking","duration":7};
@@ -269,4 +269,38 @@ test('pre-claim balance probe rejects insufficient funds, contradictory errors a
  for(const value of ['0.6999999','NaN','1e3'])assert.deepEqual(await probe(balance(value)),{kind:'unavailable'});
  for(const extra of [{error_code:1039},{error:'denied'},{code:403}])assert.deepEqual(await probe({...balance('10'),...extra}),{kind:'unavailable'});
  for(const minimum of [0,-1,501,1.5])assert.deepEqual(await probe(balance('10'),minimum),{kind:'unavailable'});
+});
+
+const erasureOwner='11111111-1111-1111-1111-111111111111';
+const erasureAttempt={jobId:'22222222-2222-2222-2222-222222222222',shot:1,attemptId:'historical-attempt',phase:'accepted',operation:'historical-prediction'};
+function erasureFixture(){
+ const f={rows:[{...erasureAttempt}],dbCalls:0,fetchCalls:0,afterFetch:null,status:200,body:{code:0,data:{id:erasureAttempt.operation,model:MODEL,status:'completed',outputs:['https://media.example.com/private.mp4']}}};
+ f.db={rpc:async(name,args)=>{assert.equal(name,'stories_pilot_erasure_provider_inventory');assert.deepEqual(args,{p_owner:erasureOwner});f.dbCalls++;return {data:f.rows,error:null};}};
+ f.fetchImpl=async(url,init)=>{f.fetchCalls++;assert.equal(url,'https://api.atlascloud.ai/api/v1/model/prediction/'+erasureAttempt.operation);assert.equal(init.method,'GET');assert.equal(init.redirect,'error');if(f.afterFetch)f.afterFetch();return {ok:f.status===200,status:f.status,json:async()=>f.body};};
+ f.run=(patch={})=>inspectAtlasErasureAttempt({db:f.db,verifiedOwnerId:erasureOwner,attempt:{...erasureAttempt},key:'apikey-fixture',fetchImpl:f.fetchImpl,...patch});
+ return f;
+}
+test('quarantined historical accepted operation reports terminal state only, not media or deletion',async()=>{
+ const f=erasureFixture();assert.deepEqual(await f.run(),{kind:'provider-terminal-success'});assert.equal(f.dbCalls,2);assert.equal(f.fetchCalls,1);
+ f.body.data.status='failed';f.body.data.outputs=[];f.body.data.error_code=12;assert.deepEqual(await f.run(),{kind:'provider-terminal-failure'});
+ delete f.body.data.error_code;f.body.data.status='processing';assert.deepEqual(await f.run(),{kind:'provider-pending'});
+});
+test('erasure inspection never polls missing, ambiguous, duplicate or foreign inventory entries',async()=>{
+ for(const rows of [null,[],[{...erasureAttempt,jobId:'33333333-3333-3333-3333-333333333333'}],[{...erasureAttempt,operation:'other'}],[erasureAttempt,erasureAttempt],Array(65).fill(erasureAttempt)]){
+  const f=erasureFixture();f.rows=rows;assert.deepEqual(await f.run(),{kind:'unresolved'});assert.equal(f.fetchCalls,0);
+ }
+ const f=erasureFixture();for(const attempt of [{...erasureAttempt,phase:'uncertain',operation:null},{...erasureAttempt,operation:'../bad'}])assert.deepEqual(await f.run({attempt}),{kind:'unresolved'});
+ assert.equal(f.dbCalls,0);assert.equal(f.fetchCalls,0);
+});
+test('expired or malformed prediction and inconsistent terminal output are never erasure evidence',async()=>{
+ const f=erasureFixture();f.status=404;assert.deepEqual(await f.run(),{kind:'unresolved'});f.status=200;
+ const good={...f.body.data};
+ for(const data of [{...good,id:'wrong'},{...good,model:'wrong'},{...good,status:'failed'},{...good,outputs:[]},{...good,outputs:['http://wrong']},{...good,status:'processing'}]){
+  f.body={code:0,data};assert.deepEqual(await f.run(),{kind:'unresolved'});
+ }
+ f.body={code:400,data:good};assert.deepEqual(await f.run(),{kind:'unresolved'});
+});
+test('late inventory change or unavailable authorization invalidates an otherwise valid terminal response',async()=>{
+ const f=erasureFixture();f.afterFetch=()=>{f.rows=null;};assert.deepEqual(await f.run(),{kind:'unresolved'});assert.equal(f.dbCalls,2);
+ const g=erasureFixture();g.db.rpc=async()=>{throw Error('unavailable');};assert.deepEqual(await g.run(),{kind:'unresolved'});assert.equal(g.fetchCalls,0);
 });
