@@ -529,3 +529,10 @@
  @media(prefers-reduced-motion:reduce),(update:slow){.hhPanes .shcSpeechShelf .shcSpeechShelfGripLine{animation:none!important;transition:none!important}}
 }
 @keyframes hhGripBreathe{0%,76%,100%{transform:translateY(9px) scaleX(1)}82%{transform:translateY(5px) scale(1.12,1.15)}90%{transform:translateY(9px) scale(.95,.9)}}
+
+/* Overlay dismissal is visual only: the same scroll viewport and composer
+ * remain mounted at the same detent, with no new padding or height. */
+@layer homePanes{
+ .hhPanes>.shcRestoredCommandDock .shcSpeechShelf[data-inline-reading=true]:not([data-mode=hidden]){border-color:transparent!important;border-radius:0!important;box-shadow:none!important;background:var(--chat-paper,#fff)!important}
+ .hhPanes>.shcRestoredCommandDock .shcSpeechShelf[data-inline-reading=true] .shcSpeechShelfGripLine{opacity:0!important;animation:none!important;box-shadow:none!important}
+}

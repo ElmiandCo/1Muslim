@@ -25,20 +25,10 @@ export default function HudHudConversationRibbon({response,transcript,listening,
  const [preview,setPreview]=useState<number|null>(null),[previewDirection,setPreviewDirection]=useState<1|-1>(1);
  const idleAllowed=role==="idle"&&!draftActive&&!draft&&!talkIntent&&!speaking&&!micNotice&&!presentationActive;
  useEffect(()=>{if(!idleAllowed)setPreview(null)},[idleAllowed]);
- const showIdle=role==="idle"&&!draftActive&&!draft&&!talkIntent&&!speaking&&!micNotice&&preview===null;
  const stepPreview=(direction:1|-1)=>{setPreviewDirection(direction);setPreview(old=>((old??readVisualizer())+direction+VISUALIZERS.length)%VISUALIZERS.length)};
- const [idleMounted,setIdleMounted]=useState(showIdle);
- useLayoutEffect(()=>{
-  if(showIdle){setIdleMounted(true);return}
-  if(!idleMounted)return;
-  if(matchMedia("(prefers-reduced-motion: reduce)").matches){setIdleMounted(false);return}
-  const timer=window.setTimeout(()=>setIdleMounted(false),300);
-  return()=>window.clearTimeout(timer);
- },[showIdle,idleMounted]);
- const erasing=idleMounted&&!showIdle;
  const visibleDraft=draftActive||Boolean(draft);
  const lines=role==="user"?hudHudConversationLines(text):[];
- useLayoutEffect(()=>{if(follow.current&&scroll.current)scroll.current.scrollTop=role==="user"&&!micNotice?scroll.current.scrollHeight:0},[text,voiceMode,role,micNotice,draft]);
+ useLayoutEffect(()=>{if((visibleDraft||follow.current)&&scroll.current)scroll.current.scrollTop=(visibleDraft||role==="user")&&!micNotice?scroll.current.scrollHeight:0},[text,voiceMode,role,micNotice,draft]);
  useLayoutEffect(()=>{if(micNotice&&scroll.current)scroll.current.scrollTop=0},[micNotice]);
  useEffect(()=>{if(!userText)follow.current=true},[userText]);
  const start=(event:TouchEvent<HTMLElement>)=>{
@@ -58,9 +48,9 @@ export default function HudHudConversationRibbon({response,transcript,listening,
   }
  };
  return <section className="hhConversationRibbon" data-compact="true" data-voice-mode={voiceMode?"true":"false"}
-  data-role={role} data-speaking={speaking?"true":"false"} data-fading={fading?"true":"false"} data-idle={showIdle?"true":"false"} data-erasing={erasing?"true":"false"} data-draft={visibleDraft?"true":"false"}
+  data-role={role} data-speaking={speaking?"true":"false"} data-fading={fading?"true":"false"} data-idle="false" data-erasing="false" data-draft={visibleDraft?"true":"false"}
   aria-label="HudHud conversation above the keyboard" onTouchStart={start} onTouchEnd={end} onTouchCancel={()=>{gesture.current=null}}>
-  {onNavigate&&<div className="hhConversationNav"><button type="button" aria-label="Previous screen" onClick={event=>{event.stopPropagation();onNavigate(-1)}}>‹</button><button type="button" aria-label="Next screen" onClick={event=>{event.stopPropagation();onNavigate(1)}}>›</button></div>}
+
   <div className="hhConversationText" ref={scroll} role="region" aria-label={role==="user"?"Your live transcript":"HudHud current response"}
    tabIndex={0} onScroll={event=>{const el=event.currentTarget;follow.current=el.scrollHeight-el.scrollTop-el.clientHeight<12}}
    onClick={event=>{event.stopPropagation();if(!visibleDraft&&preview===null&&Date.now()>=ignoreClickUntil.current)onTalk()}}>
@@ -72,6 +62,5 @@ export default function HudHudConversationRibbon({response,transcript,listening,
    <svg viewBox="0 0 600 120" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id={previewId}>{VISUALIZERS[preview].colors.map((color,index)=><stop key={index} offset={[0,.44,.72,1][index]} stopColor={color}/>)}</linearGradient></defs>{Array.from({length:RIBBON_STRANDS},(_,i)=><path key={i} d={strandPath(i,1,.18,.6,new Float32Array(1),false)} transform={visualizerTransform(preview,i)} fill="none" stroke={"url(#"+previewId+")"} strokeWidth={i%2?1:2} strokeLinecap="round"/>)}</svg>
    <span>{VISUALIZERS[preview].name} · Preview</span>
   </button>}
-  {idleMounted&&<div className="hhIdleTypography" aria-hidden={!showIdle} data-erasing={erasing?"true":"false"}><span aria-label={permissionReady?"Tap to talk, or Type below.":"Tap to talk, or Type below. Microphone permission may be required."}><span>Tap to talk,</span>{" "}<span>or Type below.</span></span></div>}
  </section>;
 }

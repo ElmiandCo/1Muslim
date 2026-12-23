@@ -8,7 +8,7 @@ export function decodeSavedChatTitles(value,ownerId){
  for(const row of value.sessions){
   if(!row||typeof row!=="object"||typeof row.id!=="string"||!/^[a-zA-Z0-9-]{1,64}$/.test(row.id)||typeof row.title!=="string"||!row.title.trim()||row.title.length>100||seen.has(row.id))continue;
   seen.add(row.id);rows.push({id:row.id,title:row.title});
-  if(rows.length===20)break;
+  if(rows.length===50)break;
  }
  return {status:"ready",rows};
 }
