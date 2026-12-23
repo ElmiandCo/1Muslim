@@ -7,6 +7,7 @@ import RisingEnergyOrbs from "./RisingEnergyOrbs";
 import AdmissionJourney from "./AdmissionJourney";
 import { useRouter } from "next/navigation";
 import { createClient } from "../../utils/supabase/client";
+import {HUDHUD_HISTORY_NOTICE,recordOnboardingHistory} from "../lib/hudhud-account-history";
 
 type Language = "ar" | "en";
 type SpeechRecognitionLike = {
@@ -76,6 +77,7 @@ export default function ShahadaOnboardingExperience({embedded=false,onComplete}:
   const router = useRouter();
   const [step, setStep] = useState<"shahada" | "gender">("shahada");
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [historyEnabled,setHistoryEnabled]=useState(false);
   const [writtenDeclaration, setWrittenDeclaration] = useState(false);
   const [alternativeHint,setAlternativeHint]=useState(true);
   const [verificationMode, setVerificationMode] = useState<"audio" | "declaration">("audio");
@@ -463,6 +465,7 @@ export default function ShahadaOnboardingExperience({embedded=false,onComplete}:
   };
 
   const finish = async () => {
+    if(!acceptedTerms){setStep("shahada");setMessage("Please review and accept the account terms.");return}
     if (!gender) { setMessage("Please select a gender to continue."); return; }
     const declarationVerified = verificationMode === "declaration" && writtenDeclaration;
     if (!declarationVerified && (!verified || !audioBlob)) { setMessage("Complete voice verification or affirm the Shahada declaration first."); setStep("shahada"); return; }
@@ -471,6 +474,7 @@ export default function ShahadaOnboardingExperience({embedded=false,onComplete}:
     const s = createClient();
     const { data: { user } } = await s.auth.getUser();
     if (!user) { router.replace("/auth"); return; }
+    try{await recordOnboardingHistory(user.id,historyEnabled)}catch(e){setMessage(e instanceof Error?e.message:"Could not save history choice.");setSaving(false);return}
 
     let path: string | null = null;
     if (!declarationVerified && audioBlob) {
@@ -636,7 +640,7 @@ export default function ShahadaOnboardingExperience({embedded=false,onComplete}:
       {!verified && <div className="declarationFallback" id="shahada-self-attest"><strong>Prefer a checkbox?</strong><p>This is an optional alternative to voice recognition. If your Shahada was recognized, no declaration checkbox is needed.</p><label><input type="checkbox" checked={writtenDeclaration} onChange={e => { resetShahada(); setWrittenDeclaration(e.target.checked); setVerificationMode(e.target.checked ? "declaration" : "audio"); setMessage(""); }} /><span>I sincerely affirm the Shahada displayed above and wish to join the 1Muslim community.</span></label>{writtenDeclaration && <small>✓ Written declaration selected. No microphone recording will be required.</small>}</div>}
       {message && <div className={verified || writtenDeclaration ? "success" : "error"}>{message}</div>}
       <div className="badgePreview"><div className="badgeSeal" aria-hidden="true"></div><div><span className="badgeKicker">YOUR FIRST 1MUSLIM BADGE</span><strong>Shahada Verified</strong><p>Earn this badge after completing your Shahada verification and profile setup. It will appear on your public profile.</p></div><span className="badgeStatus">{verified || writtenDeclaration ? "✓ Declared" : "🔒 Unlock"}</span></div>
-      <div className="legalScroll" role="region" aria-label="Terms and conditions" tabIndex={0}><strong>1Muslim · Terms &amp; Conditions</strong><p>1Muslim is a faith-centered platform supporting Muslim communities, Islamic education, and connections consistent with Islamic principles.</p><p>Our commitment to Islam does not constitute hostility toward any other religion, belief system, or individual. We respect the dignity of people of all religious backgrounds, including those with no religion.</p><strong>Protection of Islamic Values</strong><p>1Muslim may establish and enforce standards for content, conduct, programming, and participation consistent with applicable law. We may prioritize Islamic education, worship, and community development, and are not required to endorse every religious or philosophical viewpoint.</p><strong>Religious Discussions and Differences</strong><p>Respectful theological discussions, comparative religion, scholarly disagreements, and criticism of religious ideas may be permitted. Harassment, threats, targeted abuse, incitement to violence, and dehumanizing treatment are prohibited. Disagreement with a religious belief is not, by itself, harassment or discrimination.</p><strong>Content Moderation</strong><p>1Muslim may review, restrict, remove, or decline to feature content conflicting with published community standards, subject to applicable law. Decisions should follow documented standards rather than hostility toward a person's religious identity.</p><strong>Our Guiding Principle</strong><p>1Muslim exists to preserve, celebrate, and strengthen Muslim identity—not to attack or diminish the dignity of others.</p></div><label className="termsConsent"><input type="checkbox" checked={acceptedTerms} onChange={(event) => setAcceptedTerms(event.target.checked)} required /><span>I have read and agree to the Terms &amp; Conditions above.</span></label>
+      <div className="legalScroll" role="region" aria-label="Terms and conditions" tabIndex={0}><strong>1Muslim · Terms &amp; Conditions</strong><p>1Muslim is a faith-centered platform supporting Muslim communities, Islamic education, and connections consistent with Islamic principles.</p><p>Our commitment to Islam does not constitute hostility toward any other religion, belief system, or individual. We respect the dignity of people of all religious backgrounds, including those with no religion.</p><strong>Protection of Islamic Values</strong><p>1Muslim may establish and enforce standards for content, conduct, programming, and participation consistent with applicable law. We may prioritize Islamic education, worship, and community development, and are not required to endorse every religious or philosophical viewpoint.</p><strong>Religious Discussions and Differences</strong><p>Respectful theological discussions, comparative religion, scholarly disagreements, and criticism of religious ideas may be permitted. Harassment, threats, targeted abuse, incitement to violence, and dehumanizing treatment are prohibited. Disagreement with a religious belief is not, by itself, harassment or discrimination.</p><strong>Content Moderation</strong><p>1Muslim may review, restrict, remove, or decline to feature content conflicting with published community standards, subject to applicable law. Decisions should follow documented standards rather than hostility toward a person's religious identity.</p><strong>Our Guiding Principle</strong><p>1Muslim exists to preserve, celebrate, and strengthen Muslim identity—not to attack or diminish the dignity of others.</p></div><label className="termsConsent"><input type="checkbox" checked={acceptedTerms} onChange={(event) => setAcceptedTerms(event.target.checked)} required /><span>I have read and agree to the Terms &amp; Conditions above and the <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</span></label><p>{HUDHUD_HISTORY_NOTICE}</p><label className="termsConsent"><input type="checkbox" checked={historyEnabled} onChange={event=>setHistoryEnabled(event.target.checked)}/><span>Save my HudHud history to my account (optional).</span></label>
       <button className="continue secondary" disabled={!(writtenDeclaration || (verified && !!audioBlob && !processingAudio)) || !acceptedTerms} onClick={() => setStep("gender")}>Continue to profile →</button>
       <small className="fine">Either method qualifies for the Shahada badge. Your complete, untrimmed recording stays private and is uploaded to the secure vault only if you continue. Listen to it first. Checkbox verification is self-attested.</small>
     </> : <>

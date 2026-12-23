@@ -1,14 +1,17 @@
 "use client";
-import {useId,useLayoutEffect,useRef} from "react";
+import {useId,useLayoutEffect,useRef,useState} from "react";
 import type {HudHudAudioBands} from "./HudHudSpectralWaves";
 import {RIBBON_STRANDS,followEnergy,HUDHUD_OUTPUT_ENERGY,measuredOutput,progressAfter,soundEnergy,strandPath} from "../lib/hudhud-ribbon";
 import "./hudhud-voice-ribbon.css";
+import {VISUALIZERS,VISUALIZER_CHANGE,readVisualizer,visualizerIndex,visualizerTransform} from "./hudhud-visualizer-preference";
 
 type Props={bands:HudHudAudioBands;speaking:boolean;listening:boolean;paused:boolean};
 /** Web Speech owns the listening permission and turn. This transient meter
  * never records or sends samples and has no connection to a speaker. */
 export default function HudHudVoiceRibbon({speaking,listening,paused}:Props){
  const id=useId().replace(/:/g,"");
+ const [style,setStyle]=useState(0);
+ useLayoutEffect(()=>{setStyle(readVisualizer());const change=(event:Event)=>setStyle(visualizerIndex((event as CustomEvent<number>).detail));window.addEventListener(VISUALIZER_CHANGE,change);return()=>window.removeEventListener(VISUALIZER_CHANGE,change)},[]);
  const root=useRef<HTMLDivElement>(null);
  const state=useRef({progress:0,level:0,phase:0});
  const output=useRef({value:0,at:0});
@@ -106,10 +109,9 @@ export default function HudHudVoiceRibbon({speaking,listening,paused}:Props){
  return <div ref={root} className="hvrRoot" data-listening={listening} aria-hidden="true">
   <svg viewBox="0 0 600 120" preserveAspectRatio="none">
    <defs><linearGradient id={id} gradientUnits="userSpaceOnUse" x1="0" x2="600">
-    <stop offset="0" stopColor="#28c9eb"/><stop offset=".44" stopColor="#5068ed"/>
-    <stop offset=".72" stopColor="#834ce5"/><stop offset="1" stopColor="#c771e7"/>
+    {VISUALIZERS[style].colors.map((color,index)=><stop key={index} offset={[0,.44,.72,1][index]} stopColor={color}/>)}
    </linearGradient></defs>
-   {Array.from({length:RIBBON_STRANDS},(_,i)=><path key={i} fill="none" stroke={`url(#${id})`}
+   {Array.from({length:RIBBON_STRANDS},(_,i)=><path key={i} transform={visualizerTransform(style,i)} fill="none" stroke={`url(#${id})`}
     strokeLinecap="round" vectorEffect="non-scaling-stroke" strokeWidth={i%2 ? .8 : 1.35} opacity={i<4 ? .85 : .55}/>)}
   </svg>
  </div>;

@@ -33,7 +33,46 @@ function AmazonCollections({filter,onInteraction}:{filter:string;onInteraction?:
   {filter==="All"&&collections.length>6&&<button className="oneShopAmazonMore" type="button" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?"Show fewer collections":"View all "+collections.length+" collections"}</button>}
  </section>;
 }
-function FeaturedLane({category,onChoose,standalone=false,layout="rail",eager=false}:{category:ShopHomeCategory;onChoose:(category:ShopHomeCategory,product?:HudHudShopProduct)=>void;standalone?:boolean;layout?:"showcase"|"grid"|"rail";eager?:boolean}){
+/** One existing featured category, with native scrolling and no timer or new feed.
+ * Product facts and the selected retailer identity stay on the same card. */
+function ProductSlideshow({category,listings,onChoose}:{category:ShopHomeCategory;listings:HudHudShopProduct[];onChoose:(category:ShopHomeCategory,product?:HudHudShopProduct)=>void}){
+ const track=useRef<HTMLDivElement|null>(null);
+ const [active,setActive]=useState(0);
+ const current=Math.min(active,listings.length-1);
+ const go=(index:number)=>{
+  const node=track.current;if(!node)return;
+  const card=node.children[Math.max(0,Math.min(index,listings.length-1))] as HTMLElement|undefined;
+  if(!card)return;
+  const left=node.scrollLeft+card.getBoundingClientRect().left-node.getBoundingClientRect().left;
+  node.scrollTo({left,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
+ };
+ return <>
+  <div ref={track} className="oneShopHeroTrack" tabIndex={0} role="group" aria-label={category.label+" product slides"}
+   onScroll={event=>{
+    const node=event.currentTarget,start=node.getBoundingClientRect().left;
+    let closest=0,distance=Infinity;
+    Array.from(node.children).forEach((card,index)=>{const next=Math.abs(card.getBoundingClientRect().left-start);if(next<distance){distance=next;closest=index}});
+    setActive(closest);
+   }} onKeyDown={event=>{
+    if(event.target!==event.currentTarget)return;
+    const index=event.key==="ArrowLeft"?current-1:event.key==="ArrowRight"?current+1:event.key==="Home"?0:event.key==="End"?listings.length-1:null;
+    if(index===null)return;
+    event.preventDefault();go(index);
+   }}>
+   {listings.map((product,index)=><article className="oneShopProductCard oneShopHeroSlide" key={product.productUrl} role="group" aria-roledescription="slide" aria-label={(index+1)+" of "+listings.length}>
+    <ShopListingMedia product={product} onChoose={()=>onChoose(category,product)}/>
+    <button type="button" className="oneShopProductDetails oneShopHeroDetails" onClick={()=>onChoose(category,product)} aria-label={"View "+product.title+" from "+product.merchant}>
+     <small>{product.merchant}</small><strong>{product.title}</strong><b>{price(product.price)}</b><span className="oneShopHeroView">View product <span aria-hidden="true">↗</span></span>
+    </button>
+   </article>)}
+  </div>
+  {listings.length>1&&<div className="oneShopHeroPagination">
+   <span aria-live="polite">{current+1} / {listings.length}</span>
+   <div className="oneShopHeroDots" role="group" aria-label="Choose product slide">{listings.map((product,index)=><button type="button" key={product.productUrl} aria-label={"Show product "+(index+1)+": "+product.title} aria-current={current===index?"true":undefined} onClick={()=>go(index)}><i aria-hidden="true"/></button>)}</div>
+  </div>}
+ </>;
+}
+function FeaturedLane({category,onChoose,standalone=false,layout="rail",eager=false}:{category:ShopHomeCategory;onChoose:(category:ShopHomeCategory,product?:HudHudShopProduct)=>void;standalone?:boolean;layout?:"showcase"|"grid"|"rail"|"hero";eager?:boolean}){
  const shelf=useRef<HTMLElement|null>(null);
  const [near,setNear]=useState(!standalone||eager);
  useEffect(()=>{
@@ -43,11 +82,15 @@ function FeaturedLane({category,onChoose,standalone=false,layout="rail",eager=fa
   const observer=new IntersectionObserver(([entry])=>{if(entry.isIntersecting){setNear(true);observer.disconnect()}},{rootMargin:"140px 0px"});
   observer.observe(node);return()=>observer.disconnect();
  },[near,standalone]);
- const {products,status}=useHudHudShopResults("shop for "+category.query,near);
+ const {products,status,error,retry}=useHudHudShopResults("shop for "+category.query,near);
  const listings=products.slice(0,standalone?9:3);
+ if(standalone&&layout==="hero")return <section ref={shelf} className="oneShopProductHero" aria-label="Featured 1Shop products" aria-roledescription="carousel">
+  <header className="oneShopProductHeroHeading"><div><small>1SHOP · FEATURED FINDS</small><h1>{category.label}</h1></div><span>{listings.length>1?"Swipe to explore":"Retailer listings"}</span></header>
+  {!near||status==="idle"||status==="loading"?<div className="oneShopHeroState" role="status">Checking retailer listings…</div>:!listings.length?<div className="oneShopHeroState"><p role="status">{status==="error"?error||"Store search is temporarily unavailable.":"No verified listings right now."}</p><button type="button" onClick={retry}>Retry</button><a href="#one-shop-categories">Browse categories</a></div>:<ProductSlideshow category={category} listings={listings} onChoose={onChoose}/>}
+ </section>;
  return <section ref={shelf} className={"hhShopFeaturedLane"+(standalone?" oneShopShelf":"")} data-layout={standalone?layout:undefined} aria-label={category.label}>
   <header><div>{standalone&&<small className="oneShopShelfEyebrow">{category.group} · Retailer listings</small>}<strong>{category.label}</strong></div><button type="button" onClick={()=>onChoose(category)}>View all ↗</button></header>
-  {!near||status==="idle"||status==="loading"?<div className="hhShopFeaturedCards hhShopFeaturedSkeleton" role="status" aria-label="Loading retailer listings">{[0,1,2,3].slice(0,standalone?4:3).map(index=><div key={index} className="hhShopFeaturedPlaceholder" aria-hidden="true"><i/><i/><i/></div>)}</div>:!listings.length?<p>{status==="error"?"Store search temporarily unavailable. Choose a category to try again later.":"No verified listings right now"}</p>:
+  {!near||status==="idle"||status==="loading"?<div className="hhShopFeaturedCards hhShopFeaturedSkeleton" role="status" aria-label="Loading retailer listings">{[0,1,2,3].slice(0,standalone?4:3).map(index=><div key={index} className="hhShopFeaturedPlaceholder" aria-hidden="true"><i/><i/><i/></div>)}</div>:!listings.length?<div className="oneShopShelfEmpty"><p role="status">{status==="error"?error||"Store search is temporarily unavailable.":"No verified listings right now."}</p><button type="button" onClick={retry}>Retry</button></div>:
    <div className="hhShopFeaturedCards">{listings.map(product=>standalone?<article key={product.productUrl} className="oneShopProductCard">
     <ShopListingMedia product={product} onChoose={()=>onChoose(category,product)}/>
     <button type="button" className="oneShopProductDetails" onClick={()=>onChoose(category,product)} aria-label={"View "+product.title+" from "+product.merchant}>
@@ -83,11 +126,11 @@ export default function HudHudShopHome({onClose,speakerOn,onNarrate,onInteractio
   onKeyDown={event=>{if(event.key==="Escape"){event.stopPropagation();onClose()}}}>
   <button type="button" className="shcShopClose" onClick={onClose} aria-label="Close shop homepage">×</button>
   <div className="shcShopScroll">
-   {standalone?<><header className="oneShopHero"><small>1MUSLIM · MARKETPLACE</small><h1>Islamic essentials<br/>&amp; more.</h1><p>Books · Clothing · Prayer · Lifestyle</p><a href="#one-shop-categories">Shop now <span aria-hidden="true">›</span></a></header>
+   {standalone?<>{storefrontLanes[0]&&<FeaturedLane key={storefrontLanes[0].query} category={storefrontLanes[0]} onChoose={select} standalone layout="hero" eager/>}
    <form className="oneShopSearch" onSubmit={submitSearch} role="search"><input aria-label="Search 1Shop products" placeholder="Find prayer mats, books, hijabs…" maxLength={140} value={search} onChange={e=>{setSearch(e.target.value);setSearchError("")}}/><button type="submit">Search</button></form>{searchError&&<p role="status" className="oneShopSearchError">{searchError}</p>}</>:<header className="hhShopHomeHeader"><OneShopLogo size={96}/><small>1MUSLIM · MARKETPLACE</small><h2>Discover your next favorite.</h2><p>Worship essentials, modest style, books and thoughtful gifts.</p></header>}
    <nav id={standalone?"one-shop-categories":undefined} className="hhShopHomeFilters" aria-label="Product departments">{["All","Worship","Style","Learning","Home"].map(group=><button type="button" key={group} aria-pressed={filter===group} onClick={()=>setFilter(group)}>{group}</button>)}</nav>
    <div className="hhShopCategoryGrid" data-filter={filter} aria-label="Browse all supported product categories">{categories.map(category=><button key={category.query} type="button" onClick={()=>select(category)}><span>{category.label}</span><span aria-hidden="true">↗</span></button>)}</div>
-   {standalone?<><h2 className="oneShopSectionTitle">{filter==="All"?"Discover real products":filter+" essentials"}</h2><div className="oneShopShelves" key={filter}>{storefrontLanes.map((category,index)=><FeaturedLane key={category.query} category={category} onChoose={select} standalone layout={SHOP_STOREFRONT_LAYOUTS[index%SHOP_STOREFRONT_LAYOUTS.length]} eager={index===0}/>)}</div></>:filter==="All"&&<><h3 className="hhShopHomeHeading">Featured finds</h3>{SHOP_HOME_FEATURED.map(category=><FeaturedLane key={category.query} category={category} onChoose={select}/>)}</>}
+   {standalone?<><h2 className="oneShopSectionTitle">{filter==="All"?"Discover real products":filter+" essentials"}</h2><div className="oneShopShelves" key={filter}>{storefrontLanes.slice(1).map((category,index)=><FeaturedLane key={category.query} category={category} onChoose={select} standalone layout={SHOP_STOREFRONT_LAYOUTS[(index+1)%SHOP_STOREFRONT_LAYOUTS.length]}/>)}</div></>:filter==="All"&&<><h3 className="hhShopHomeHeading">Featured finds</h3>{SHOP_HOME_FEATURED.map(category=><FeaturedLane key={category.query} category={category} onChoose={select}/>)}</>}
    <AmazonCollections filter={filter} onInteraction={onInteraction}/>
    <p className="hhShopHomeFootnote">Verified store listings when available. Colors, sizes, prices and availability vary by retailer.</p>
   </div>

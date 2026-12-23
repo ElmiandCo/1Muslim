@@ -21,13 +21,25 @@ test("guest and member Home both get floating cards immediately under existing s
  assert.match(guest,/import "\.\/search-hudhud-cards\.css";/);
  assert.match(member,/import SearchHudHudCardStack from "\.\/SearchHudHudCardStack";/);
  assert.match(member,/<div className="smhResponseSpace" data-has-request=/);
- assert.match(member,/<SearchHudHudCardStack line=\{cardReply\} privateConversation=\{request\?\.mode==="chat"\} dragStorageKey=\{member\?\.id\?/);
+ assert.match(member,/<SearchHudHudCardStack line=\{cardReply\} privateConversation=\{request\?\.mode==="chat"\|\|Boolean\(restoredChat\)\} dragStorageKey=\{member\?\.id\?/);
  assert.match(member,/welcomeText=\{welcomeText\} welcomeChars=\{welcomeChars\} welcomeActive=\{welcomeActive\}/);
  assert.match(member,/closingIllustration=\{closingIllustration\} storyboard=\{homeStoryboard\} completedPresentation=\{completedPresentation\} speaking=\{speaking\}/);
  assert.ok(member.indexOf("<SearchHudHudCardStack line=")<member.indexOf("<ProfileImmersiveStage request="));
  assert.match(member,/setCardReply\(line\)/);
  assert.match(member,/setCardReply\(null\)/);
  assert.match(member,/<ProfileImmersiveStage request=\{request\}/);
+});
+test("restored saved content never becomes a public image topic",()=>{
+ const expression=member.match(/<SearchHudHudCardStack line=\{cardReply\} privateConversation=\{([^}]+)\}/)?.[1];
+ assert.ok(expression);
+ const isPrivate=new Function("request","restoredChat","return "+expression);
+ for(const mode of [null,"search","hudhud","chat"]){
+  for(const restored of [null,{id:"owner-session"}]){
+   assert.equal(isPrivate(mode?{mode}:null,restored),mode==="chat"||Boolean(restored));
+  }
+ }
+ assert.match(card,/useHudHudTopicImages\(privateConversation\|\|requestedVerseKey\|\|directDirectionRequest\|\|noWebPhotos\?"private":question/);
+ assert.match(card,/privateConversation\|\|requestedVerseKey\|\|directDirectionRequest\|\|noWebPhotos\?"":line\?\.content\|\|""/);
 });
 test("the cards quote actual HudHud reply and scene text, never create a fake narration",()=>{
  assert.match(card,/line\?\.content\?\.trim\(\)/);

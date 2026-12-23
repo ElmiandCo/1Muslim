@@ -5,6 +5,7 @@ import {watchHomeViewport} from "./hudhud-home-viewport";
 import {mountPaneCamera,type Pane} from "./hudhud-pane-camera";
 import {useHudHudControlDock} from "./useHudHudControlDock";
 import "./hudhud-control-dock.css";
+import DesktopWorkspaceControls from "./DesktopWorkspaceControls";
 
 export function useHomePanes(enabled:boolean,exhausted:boolean,scene:string){
  const entryReady=useHomeEntryReady();
@@ -58,7 +59,7 @@ export default function HudHudPaneControls({compact,host,visible,reveal,listenin
   if(el.dataset.full)delete el.dataset.full;
   else el.dataset.full="true";
  }
- return <><div ref={micDock.bar} className="hhTransport hhMicTools" role="group" aria-label="Microphone controls"
+ return <><DesktopWorkspaceControls host={host}/><div ref={micDock.bar} className="hhTransport hhMicTools" role="group" aria-label="Microphone controls"
   data-dock={micDock.edge} data-dock-dragging={micDock.dragging} style={micDock.style}
   data-visible={visible==="bottom"||Boolean(onFollowToggle)||micDock.holding} data-explanation-tools={Boolean(onFollowToggle)} onPointerDown={()=>reveal("bottom")}>
   {onPanelToggle?<button type="button" className="hhExplanationToggle" aria-label={panelExpanded?"Collapse explanation pane":"Expand explanation pane"} aria-expanded={panelExpanded} onClick={onPanelToggle}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M5 5h14M5 19h14"/><path d={panelExpanded?"m8 10 4 4 4-4":"m8 14 4-4 4 4"}/></svg></button>:<button type="button" className="hhDockGrip" aria-label="Move microphone controls; use arrow keys to choose an edge" {...micDock.handle}>⠿</button>}

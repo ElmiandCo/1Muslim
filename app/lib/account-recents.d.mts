@@ -1,0 +1,13 @@
+export type RecentTarget={kind:"page";page:string}|{kind:"member"|"post"|"legacyPost"|"thread"|"messageSent"|"messageDeleted"|"pulsePublished"|"conversation";targetId:string}|{kind:"search"|"searchCompleted"|"searchFailed"|"searchCancelled"|"pulsePublishedPage"|"profileSaved"|"storySaved"};
+export type AccountRecent={id:string;at:number;target:RecentTarget};
+export type RecentView={group:string;label:string;href:string;key:string};
+export const ACCOUNT_RECENTS_MAX:number;export const ACCOUNT_RECENTS_MAX_AGE:number;
+export const ACCOUNT_RECENTS_CHANGED:string;export const ACCOUNT_RECENTS_ACTION:string;
+export function validRecentId(v:unknown):v is string;
+export function decodeRecentTarget(v:unknown):RecentTarget|null;
+export function recentTargetForLocation(path:string,search?:string):RecentTarget|null;
+export function recentTargetView(v:unknown):RecentView|null;
+export function recentStorageKey(owner:unknown):string|null;
+export function readAccountRecents(raw:string|null,now?:number):AccountRecent[];
+export function appendAccountRecent(rows:AccountRecent[],target:RecentTarget,id:string,at:number):AccountRecent[];
+export function groupAccountRecents(rows:AccountRecent[]):{group:string;items:(AccountRecent&RecentView)[]}[];

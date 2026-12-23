@@ -111,11 +111,11 @@ test("guest maintenance mounts the existing shell reveal without private global 
   assert.match(read("app/lib/guest-maintenance.ts"),/HudHud is going through significant upgrades and will resume full services shortly\./);
   assert.match(maintenance,/<HudHudMotionShell>\{children\}<\/HudHudMotionShell>/);
   assert.match(maintenance,/<MaintenanceAccountNotice\s*\/>/);
-  assert.doesNotMatch(maintenance,/<(?:SitePresenceHeartbeat|PersistentMessengerCall|GlobalNavigation|PersistentMuslimSync)\b/);
+  assert.doesNotMatch(maintenance,/<(?:SitePresenceHeartbeat|PersistentMessengerCall|GlobalNavigation|PersistentMuslimSync|AccountRecentCapture)\b/);
   assert.match(css,/html:not\(\[data-one-shell-ready="true"\]\) body::after\{opacity:1\}/);
   assert.match(shell,/root\.dataset\.oneShellReady="true"/);
   assert.match(shell,/frame=requestAnimationFrame\(\(\)=>\{frame=requestAnimationFrame\(reveal\)\}\)/);
-  assert.match(layout,/return <html lang="en"><body><AppShellLifecycle\s*\/>\s*<PulseHomeOverlay/);
+  assert.match(layout,/return <html lang="en"><body><AppShellLifecycle\s*\/>\s*<Suspense fallback=\{null\}><AccountRecentCapture\/><\/Suspense><PulseHomeOverlay/);
 });
 
 test("personalized Search Profile keeps immersive search but relegates own posts to full profile",()=>{

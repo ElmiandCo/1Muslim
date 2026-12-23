@@ -12,13 +12,16 @@ import {hudHudResponseLanguage} from "../lib/hudhud-language-preference";
 import {hudHudExplanationPrompt} from "../lib/hudhud-explanation-voice-policy";
 import {isHudHudFreeLimitError,HUDHUD_UNLOCKED_MESSAGE} from "../lib/hudhud-limit-upgrade.mjs";
 import {publishHudHudUsage} from "../lib/hudhud-usage-rewards.mjs";
+import type {HomeRequestLease} from "../search/home-request-controller.mjs";
+import type {HomeConversationAnchor} from "../lib/hudhud-conversation-metadata.mjs";
 
 export type ProfileSearchRequest={token:number;query:string;mode:"search"|"hudhud"|"chat"|"profile-avatar";voiceContext?:string;turn?:HomeTurn};
-type HudHudPayload=HudHudAnswerMoment&{imageQuota?:unknown;reply?:string;presentation?:HudHudLine["presentation"];verses?:HudHudLine["verses"];images?:HudHudLine["images"];matches?:HudHudLine["matches"];error?:string;code?:string;remaining?:number|null;limitReached?:boolean;unlocked?:boolean};
+type HudHudPayload=HudHudAnswerMoment&{maintenance?:boolean;imageQuota?:unknown;reply?:string;presentation?:HudHudLine["presentation"];verses?:HudHudLine["verses"];images?:HudHudLine["images"];matches?:HudHudLine["matches"];error?:string;code?:string;remaining?:number|null;limitReached?:boolean;unlocked?:boolean};
 type HudHudAccessState={freeLimitReached:boolean};
 
 /** The profile Home and full HudHud screen render the SAME response stage. */
-export default function ProfileImmersiveStage({request,prepareVoice,onReply,onError,onSettled,persist=true,showEmpty=true,speaking=false,spokenChars=0,storyboard=null,onStoryboardInterrupt,onStoryboardReplay}:{request:ProfileSearchRequest|null;prepareVoice?:Ref<(next:ProfileSearchRequest|null)=>void>;onReply?:(answer:string,line:HudHudLine,index:number,access?:HudHudAccessState)=>void;onError?:(error:string,question:string,access?:HudHudAccessState)=>void;onSettled?:()=>void;persist?:boolean;showEmpty?:boolean;speaking?:boolean;spokenChars?:number;storyboard?:HudHudStoryboardPlayback|null;onStoryboardInterrupt?:()=>void;onStoryboardReplay?:()=>void}){
+export default function ProfileImmersiveStage({request,prepareVoice,onRequestBegin,onReply,onError,onSettled,persist=true,showEmpty=true,speaking=false,spokenChars=0,storyboard=null,onStoryboardInterrupt,onStoryboardReplay}:{request:ProfileSearchRequest|null;prepareVoice?:Ref<(next:ProfileSearchRequest|null)=>void>;onRequestBegin?:(eligible:boolean,anchor?:HomeConversationAnchor|null)=>HomeRequestLease|null;onReply?:(answer:string,line:HudHudLine,index:number,access?:HudHudAccessState)=>void;onError?:(error:string,question:string,access?:HudHudAccessState)=>void;onSettled?:()=>void;persist?:boolean;showEmpty?:boolean;speaking?:boolean;spokenChars?:number;storyboard?:HudHudStoryboardPlayback|null;onStoryboardInterrupt?:()=>void;onStoryboardReplay?:()=>void}){
+ const onRequestBeginRef=useRef(onRequestBegin);onRequestBeginRef.current=onRequestBegin;
  const onReplyRef=useRef(onReply);onReplyRef.current=onReply;
  const onErrorRef=useRef(onError);onErrorRef.current=onError;
  const onSettledRef=useRef(onSettled);onSettledRef.current=onSettled;
@@ -38,16 +41,24 @@ export default function ProfileImmersiveStage({request,prepareVoice,onReply,onEr
     {query:q.slice(0,90),message:voiceMessage,history:previous,responseLanguage:hudHudResponseLanguage()}),
    signal:controller.signal,cache:"no-store"});
  }
+ // Bind status to the actual request and abort signal. The early committed
+ // voice request and its effect share one lease, never two rows.
+ const beginActivity=(request:ProfileSearchRequest,controller:AbortController)=>{
+  if(request.mode!=="search"&&request.mode!=="hudhud")return null;
+  const lease=onRequestBeginRef.current?.(true,request.turn?.recentAnchor)??null;
+  if(lease)controller.signal.addEventListener("abort",()=>lease.finish("cancelled"),{once:true});
+  return lease;
+ };
  const inFlight=useRef<AbortController|null>(null);
- const pending=useRef<{request:ProfileSearchRequest;controller:AbortController;response:Promise<Response>}|null>(null);
+ const pending=useRef<{request:ProfileSearchRequest;controller:AbortController;response:Promise<Response>;activity:HomeRequestLease|null}|null>(null);
  useImperativeHandle(prepareVoice,()=>next=>{
   if(pending.current?.request===next)return;
   inFlight.current?.abort();
   pending.current?.controller.abort();pending.current=null;
   if(next?.mode!=="hudhud"||!next.voiceContext?.trim()||!next.query.trim())return;
-  const controller=new AbortController(),response=ask(next,controller);
+  const controller=new AbortController(),activity=beginActivity(next,controller),response=ask(next,controller);
   void response.catch(()=>{}); // The existing effect handles the original rejection.
-  pending.current={request:next,controller,response};
+  pending.current={request:next,controller,response,activity};
  },[]);
  useLayoutEffect(()=>()=>{pending.current?.controller.abort();pending.current=null},[]);
  useEffect(()=>{
@@ -57,6 +68,7 @@ export default function ProfileImmersiveStage({request,prepareVoice,onReply,onEr
   const early=pending.current?.request===request?pending.current:null;
   if(early)pending.current=null;
   const controller=early?.controller??new AbortController();
+  const activity=early?early.activity:beginActivity(request,controller);
   inFlight.current=controller;
   // Home owns the conversation. This disclosure only needs the current response.
   if(request.turn){historyRef.current=[];setLines([])}
@@ -101,6 +113,7 @@ export default function ProfileImmersiveStage({request,prepareVoice,onReply,onEr
     // Provider failures (including the screenshot's "No turn was used" 503)
     // must remain retry errors, never falsely accuse someone of running out.
     if(isHudHudFreeLimitError(payload,response.status)){
+     activity?.finish("failed");
      if(request.turn)publishHudHudUsage(payload,false);
      const message=typeof payload.error==="string"?payload.error:HUDHUD_UNLOCKED_MESSAGE;
      setError(message);
@@ -113,6 +126,7 @@ export default function ProfileImmersiveStage({request,prepareVoice,onReply,onEr
    }catch(caught){aiError=caught instanceof Error?caught.message:"HudHud is temporarily unavailable."}
    if(controller.signal.aborted)return;
    if(ai){
+    activity?.finish(ai.maintenance===true?"failed":"completed");
     announceHudHudAnswerMoment(ai,q);
     if(request.turn)publishHudHudUsage(ai,!isPersonalChat);
     const assistant:HudHudLine={
@@ -139,10 +153,13 @@ export default function ProfileImmersiveStage({request,prepareVoice,onReply,onEr
    const webResult=await webPromise;
    if(controller.signal.aborted)return;
    if(!webResult){
+    activity?.finish("failed");
     const message=aiError||"HudHud could not retrieve an explanation. Please try again.";
     setError(message);onErrorRef.current?.(message,q);
     setBusy(false);onSettledRef.current?.();return;
    }
+   // A related website is a truthful fallback, not a completed HudHud answer.
+   activity?.finish("failed");
    const assistant:HudHudLine={role:"assistant",content:hudHudExplanationPrompt(q)
     ?"I couldn't retrieve the explanation right now. Here is a related website result you can open."
     :"Here is the top independent website result for your search.",webResult};
