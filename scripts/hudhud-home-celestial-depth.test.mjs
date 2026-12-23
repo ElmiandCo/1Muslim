@@ -59,3 +59,13 @@ test("Decorative background cannot request GPS, motion access, persistence or ne
  assert.ok(source.includes('Illustrative sky · Fridley, MN reference'));
  assert.ok(css.includes(".smhCinematicNight>.smhCinematicBackdrop>.smhCinematicSkyReference{display:block;}"));
 });
+
+
+test("Static sky observes consent-cache expiry without animated redraws or GPS requests",()=>{
+ const source=read("app/search/SearchCinematicRipples.tsx");
+ assert.match(source,/if\(!night\|\|active\|\|document\.hidden\|\|permission\?\.state!=="granted"\)return/);
+ assert.ok(source.includes("referenceKey(currentReference())!==drawnReference"));
+ assert.ok(source.includes("drawnReference=referenceKey(reference)"));
+ assert.ok(source.includes("window.setInterval(refreshStaticReference,1000)"));
+ assert.ok(source.includes("if(visible)skyTimer=active?"));
+});

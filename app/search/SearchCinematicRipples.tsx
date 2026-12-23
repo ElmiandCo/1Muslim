@@ -18,16 +18,19 @@ export default function SearchCinematicRipples(){
   const connection=(navigator as Navigator&{connection?:{saveData?:boolean}}).connection;
   let scrollFrame=0,bendFrame=0,pulseFrame=0,pulseTimer=0,skyTimer=0;
   let w=0,h=0,dpr=1,night=false,active=false,visible=false,initialized=false;
-  let permission:PermissionStatus|null=null,permissionGeneration=0,skyEpoch=Date.now();
+  let permission:PermissionStatus|null=null,permissionGeneration=0,skyEpoch=Date.now(),drawnReference="";
   const paths=Array.from(helix.querySelectorAll<SVGPathElement>("[data-fluid-strand]")).map(node=>({node,original:node.getAttribute("d")||""}));
   const ctx=canvas.getContext("2d");
   const enabled=()=>!motion.matches&&!connection?.saveData&&!document.hidden;
   const pose=()=>homeSkyPose(window.scrollY,h||window.innerHeight);
+  const currentReference=()=>homeSkyObserver(permission?.state==="granted"?"granted":"unknown",permission?.state==="granted"?recentQiblaLocation():null);
+  const referenceKey=(reference:ReturnType<typeof homeSkyObserver>)=>`${reference.kind}:${reference.latitude}:${reference.longitude}`;
   const drawSky=()=>{
    if(!ctx||!night||document.hidden||!w||!h)return;
    // Reading permission state cannot trigger a browser location prompt.
    const granted=permission?.state==="granted";
    const reference=homeSkyObserver(granted?"granted":"unknown",granted?recentQiblaLocation():null);
+   drawnReference=referenceKey(reference);
    const label=reference.kind==="device"?"Illustrative sky · Nearby reference":"Illustrative sky · Fridley, MN reference";
    if(skyLabelRef.current&&skyLabelRef.current.textContent!==label)skyLabelRef.current.textContent=label;
    if(canvas.dataset.skyReference!==reference.kind)canvas.dataset.skyReference=reference.kind;
@@ -48,6 +51,12 @@ export default function SearchCinematicRipples(){
     ctx.beginPath();ctx.arc(p.x,p.y,i%11===0?1.15:.55+(i%3)*.12,0,Math.PI*2);ctx.fill();
    }
    ctx.globalAlpha=1;
+  };
+  // Static/reduced-motion skies must still discard an expired or forgotten
+  // consented reference. Do not animate or redraw unchanged geometry.
+  const refreshStaticReference=()=>{
+   if(!night||active||document.hidden||permission?.state!=="granted")return;
+   if(referenceKey(currentReference())!==drawnReference)drawSky();
   };
   const clearSkyPermission=()=>{
    ++permissionGeneration;
@@ -95,7 +104,7 @@ export default function SearchCinematicRipples(){
     if(pulseTimer)window.clearTimeout(pulseTimer);pulseTimer=0;
     delete layer.dataset.heartbeat;stopBend();ripples.replaceChildren();
    }
-   if(night){measure();if(active)skyTimer=window.setInterval(drawSky,125)}
+   if(night){measure();if(visible)skyTimer=active?window.setInterval(drawSky,125):window.setInterval(refreshStaticReference,1000)}
    else{canvas.width=1;canvas.height=1;depth()}
   };
   const onScroll=()=>{
