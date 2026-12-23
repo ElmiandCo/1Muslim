@@ -44,8 +44,14 @@ export default function LocationOnboarding() {
 
   useEffect(() => {
     let active = true;
+    let promptTimer: number | undefined;
+    const clearPromptTimer = () => {
+      if (promptTimer !== undefined) window.clearTimeout(promptTimer);
+      promptTimer = undefined;
+    };
     const db = createClient();
     const check = async () => {
+      clearPromptTimer();
       const current = ++checking.current;
       const { data: { user }, error: authError } = await db.auth.getUser();
       if (!active || current !== checking.current || authError) return;
@@ -64,14 +70,22 @@ export default function LocationOnboarding() {
       const { data, error: readError } = await db.from("profile_location_prompts").select("decision").eq("user_id", id).maybeSingle();
       if (active && current === checking.current && account.current === id && phaseRef.current === "idle" && !decided.current.has(id) && !readError) {
         if(shouldPromptForLocation(data)){
-          window.setTimeout(()=>{if(active&&phaseRef.current==="idle"&&!new URLSearchParams(window.location.search).has("auth"))setVisible(true)},9000);
+          promptTimer = window.setTimeout(() => {
+            promptTimer = undefined;
+            // The eligibility read belongs to this account and check, not a later session.
+            if (active && current === checking.current && account.current === id && !decided.current.has(id) && phaseRef.current === "idle" && window.location.pathname !== "/onboarding" && !new URLSearchParams(window.location.search).has("auth")) setVisible(true);
+          }, 9000);
         }else setVisible(false);
       }
     };
     void check();
     // Supabase auth callbacks should not await another Supabase call synchronously.
-    const { data: { subscription } } = db.auth.onAuthStateChange(() => { window.setTimeout(() => { if (active) void check(); }, 0); });
-    return () => { active = false; generation.current++; checking.current++; subscription.unsubscribe(); };
+    const { data: { subscription } } = db.auth.onAuthStateChange(() => {
+      clearPromptTimer();
+      ++checking.current;
+      window.setTimeout(() => { if (active) void check(); }, 0);
+    });
+    return () => { active = false; generation.current++; checking.current++; clearPromptTimer(); subscription.unsubscribe(); };
   }, []);
 
   useEffect(() => {

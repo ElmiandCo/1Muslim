@@ -67,3 +67,30 @@ test("official location invitation stays optional and adapts to night",()=>{
  const s=readFileSync(new URL("../app/components/LocationOnboarding.tsx",import.meta.url),"utf8");
  assert.ok(s.includes("locationConsentBrand"));assert.ok(s.includes("locationConsentOptional"));assert.ok(s.includes('data-one-chrome="night"'));assert.ok(s.includes("Precise coordinates are not saved to your profile."));assert.ok(s.includes("Not now"));assert.ok(s.includes("min-height:44px"));
 });
+
+test("delayed location invitation rechecks account, eligibility and route at reveal", () => {
+  const source = readFileSync(new URL("../app/components/LocationOnboarding.tsx", import.meta.url), "utf8");
+  // Execute the actual deferred callback using only synthetic state; no permission or network call.
+  const match = source.match(/promptTimer = window\.setTimeout\(\(\) => \{([\s\S]*?)\}, 9000\);/);
+  assert.ok(match, "expected actual invitation callback");
+  const reveal = new Function("active", "current", "checking", "account", "id", "decided", "phaseRef", "window", "setVisible", "URLSearchParams", "promptTimer", match[1]);
+  const cases = [
+    ["current eligible", true, 7, "A", false, "idle", "/search", "", true],
+    ["sign-out", true, 8, null, false, "idle", "/search", "", false],
+    ["account switch", true, 8, "B", false, "idle", "/search", "", false],
+    ["newer check", true, 8, "A", false, "idle", "/search", "", false],
+    ["already decided", true, 7, "A", true, "idle", "/search", "", false],
+    ["locating", true, 7, "A", false, "locating", "/search", "", false],
+    ["onboarding", true, 7, "A", false, "idle", "/onboarding", "", false],
+    ["auth", true, 7, "A", false, "idle", "/search", "?auth=login", false],
+    ["unmounted", false, 7, "A", false, "idle", "/search", "", false],
+  ];
+  for (const [label, active, check, accountId, decision, phase, pathname, search, expected] of cases) {
+    let visible = false;
+    reveal(active, 7, {current: check}, {current: accountId}, "A", {current: new Set(decision ? ["A"] : [])}, {current: phase}, {location: {pathname, search}}, value => { visible = value; }, URLSearchParams, 1);
+    assert.equal(visible, expected, label);
+  }
+  assert.match(source, /const check = async \(\) => \{\s*clearPromptTimer\(\);/);
+  assert.match(source, /onAuthStateChange\(\(\) => \{\s*clearPromptTimer\(\);\s*\+\+checking\.current;/);
+  assert.match(source, /checking\.current\+\+; clearPromptTimer\(\); subscription\.unsubscribe\(\)/);
+});
