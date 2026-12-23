@@ -88,12 +88,18 @@ export default function HomeEntryTopicWallpaper({topic,active,showCredit,lens=fa
   <div className="hhEntryPhotoFallback" aria-hidden="true"><span>{label}</span></div>
   {state.previous?.topic===topic&&<img className="hhEntryWallPrevious" key={"old:"+state.previous.photo.imageUrl} src={state.previous.photo.imageUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
   {displayed&&<img className="hhEntryWallCurrent" key={displayed.photo.imageUrl} src={displayed.photo.imageUrl} alt={displayed.photo.title} referrerPolicy="no-referrer"/>}
-  {showCredit&&displayed&&<div className="hhEntryWallCredit">
+  {showCredit&&displayed&&(lens?<details className="hhEntryLensCredits" key={displayed.photo.imageUrl} onClick={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()}>
+   <summary aria-label="Image credits" title="Image credits">i</summary>
+   <div className="hhEntryLensCreditPanel"><strong>Image credits</strong><span>{displayed.photo.title}</span>
+    <a href={displayed.photo.pageUrl} target="_blank" rel="noopener noreferrer">{displayed.photo.attribution?displayed.photo.attribution+" · ":""}{displayed.photo.source}</a>
+    {displayed.photo.licenseUrl&&<a href={displayed.photo.licenseUrl} target="_blank" rel="noopener noreferrer">{displayed.photo.license}</a>}
+   </div>
+  </details>:<div className="hhEntryWallCredit">
    <strong>{displayed.photo.title}</strong><span>
     <a href={displayed.photo.pageUrl} target="_blank" rel="noopener noreferrer">{displayed.photo.attribution?displayed.photo.attribution+" · ":""}{displayed.photo.source}</a>
     {displayed.photo.licenseUrl&&<> · <a href={displayed.photo.licenseUrl} target="_blank" rel="noopener noreferrer">{displayed.photo.license}</a></>}
    </span>
-  </div>}
+  </div>)}
   {showCredit&&(state.requested!==topic||state.status==="loading")&&<span className="hhEntryWallStatus" role="status">Loading {label}…</span>}
   {showCredit&&state.status==="unavailable"&&state.requested===topic&&<span className="hhEntryWallStatus" role="status">{label} photo unavailable</span>}
  </div>;

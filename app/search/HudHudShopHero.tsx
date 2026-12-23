@@ -2,6 +2,7 @@
 import {useEffect,useId,useLayoutEffect,useRef,useState} from "react";
 import {showHudHudProduct} from "../lib/hudhud-in-place-answer";
 import {DecodedPublicPhoto} from "../components/DecodedPublicPhoto";
+import {ShopSaveButtons} from "../shop/ShopSavedLists";
 import {shopMerchantHome,shopProductDetails,shopProductOpinion,type HudHudShopVoice} from "../lib/hudhud-shop-presentation";
 import type {HudHudShopProduct} from "../lib/hudhud-shopping-intent";
 import {amazonProductAffiliateUrl,AMAZON_AFFILIATE_DISCLOSURE} from "../lib/one-shop-amazon";
@@ -196,6 +197,7 @@ export default function HudHudShopHero({subject,onClose,speakerOn=true,onNarrate
       <button type="button" onClick={()=>{onInteraction?.();setShowSimilar(value=>!value)}} aria-expanded={showSimilar} aria-controls={similarId}
        disabled={products.length<2}><Icon kind="similar"/>Similar<span className="shcShopCount">{Math.max(0,products.length-1)}</span></button>
      </div>
+     <ShopSaveButtons product={product}/>
      {amazonHref&&product.availability!=="Out of stock"&&<p className="shcShopAffiliateDisclosure">{AMAZON_AFFILIATE_DISCLOSURE}</p>}
      {showSimilar&&products.length>1&&<div className="shcShopSimilar" id={similarId}>
       <div className="shcShopSimilarHeading"><span>Explore similar</span><small>{products.length>3?"Swipe for more":"Tap a photo"}</small></div>
