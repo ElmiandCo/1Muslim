@@ -152,19 +152,19 @@ values
  ('00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000001',0,'historic','accepted','op-historic',clock_timestamp()),
  ('00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000001',0,'late','begun',null,null),
  ('00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000001',1,'unknown','uncertain',null,clock_timestamp());
-do $
+do $$
 begin
  if has_function_privilege('anon','public.stories_pilot_erasure_provider_inventory(uuid)','EXECUTE')
  or has_function_privilege('authenticated','public.stories_pilot_erasure_provider_inventory(uuid)','EXECUTE')
  or has_table_privilege('service_role','public.stories_pilot_journal','SELECT')
  then raise exception 'unexpected inventory privilege'; end if;
-end $;
+end $$;
 set local role service_role;
-do $
+do $$
 begin
  if public.stories_pilot_erasure_provider_inventory('00000000-0000-4000-8000-000000000001') is not null
  then raise exception 'live account exposed erasure inventory'; end if;
-end $;
+end $$;
 reset role;
 
 delete from auth.users where id='00000000-0000-4000-8000-000000000001';
@@ -226,7 +226,7 @@ reset role;
 -- Read only: the cleanup owner gets every historical attempt, not merely the
 -- latest shot. A late accepted operation must appear on a fresh snapshot.
 set local role service_role;
-do $
+do $$
 declare
  o constant uuid := '00000000-0000-4000-8000-000000000001';
  j constant uuid := '00000000-0000-4000-8000-000000000002';
@@ -244,18 +244,18 @@ begin
  got:=public.stories_pilot_erasure_provider_inventory(o);
  if got->1->>'phase' is distinct from 'accepted' or got->1->>'operation' is distinct from 'op-late'
  then raise exception 'late receipt missing from inventory'; end if;
-end $;
+end $$;
 reset role;
 -- Overflow must not return a truncated success list. Test-only rows, rolled back.
 insert into public.stories_pilot_journal(job_id,owner_id,shot,attempt_id)
 select '00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000001',1,'overflow-'||n
 from generate_series(1,62) n;
 set local role service_role;
-do $
+do $$
 begin
  if public.stories_pilot_erasure_provider_inventory('00000000-0000-4000-8000-000000000001') is not null
  then raise exception 'partial overflow inventory returned'; end if;
-end $;
+end $$;
 reset role;
 
 rollback;
