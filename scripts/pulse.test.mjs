@@ -165,7 +165,7 @@ test("Home topic taps scroll to the existing stage and preserve real category li
  assert.ok(art.includes('homeTone=false'));assert.ok(art.includes('{!homeTone&&<>'));
  assert.ok(home.includes('<PulseTopicArtwork topic={topic}/>'));
 });
-test("1Shop before Explore has two real discovery carousels and an honest session-only interests card",()=>{
+test("1Shop before Explore has real rotating discovery collections and a working cart link",()=>{
  const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
  const rail=read("app/search/SearchFeatureRails.tsx"),shop=read("app/search/HomeShopExplore.tsx"),css=read("app/search/home-shop-explore.css");
  assert.ok(rail.indexOf("<HomeShopExplore/>")<rail.indexOf('<div className="dsSectionHead"><h2>Explore 1Muslim</h2></div>'));
@@ -173,9 +173,9 @@ test("1Shop before Explore has two real discovery carousels and an honest sessio
  assert.ok(shop.includes('useState<ShopHomeCategory|null>(null)'));
  assert.ok(shop.includes('useHudHudShopResults(category?"shop for "+category.query:"",category!==null)'));
  assert.ok(shop.includes('<Carousel title="Newest"'));assert.ok(shop.includes('<Carousel title="Hottest"'));
- assert.ok(shop.indexOf('<Carousel title="Newest"')<shop.indexOf('className="homeShopFullStore"'));
- assert.ok(shop.indexOf('className="homeShopFullStore"')<shop.indexOf('<Carousel title="Hottest"'));
- assert.doesNotMatch(shop,/By Price|homeShopLaneActions|Pause automatic|Previous .* items|Next .* items/);assert.ok(shop.includes('homeShopDiscoveryLanes(listings,"newest")'));
+ assert.ok(shop.indexOf('<Carousel title="Newest"')<shop.indexOf('<FullStore paused={paused}/>'));
+ assert.ok(shop.indexOf('<FullStore paused={paused}/>')<shop.indexOf('<Carousel title="Hottest"'));
+ assert.doesNotMatch(shop,/By Price|homeShopLaneActions|Pause automatic|Previous .* items|Next .* items/);assert.ok(shop.includes('distinctProductSlides(products)'));
  assert.ok(shop.includes("homeShopProductHref(category.query,product.productUrl)"));
  assert.ok(shop.includes('<DecodedPublicPhoto key={product.image}'));
  assert.ok(shop.includes('prefetch={false} aria-label={"View "+product.title'));
@@ -185,10 +185,10 @@ test("1Shop before Explore has two real discovery carousels and an honest sessio
  assert.ok(detail.includes('selected?products.find(p=>p.productUrl===selected):products[0]'));
  assert.ok(detail.includes('amazonProductAffiliateUrl(product.productUrl,product.merchant)'));
  assert.ok(shop.includes('No verified listings available'));assert.ok(shop.includes('AMAZON_AFFILIATE_DISCLOSURE'));
- assert.ok(shop.includes("Featured retailer picks · not a sales ranking"));
- assert.ok(shop.includes("Interests stay in this visit; no emails or alerts yet"));
+ assert.ok(shop.includes("Curated collections · not a sales ranking"));
+ assert.ok(shop.includes('href="/shop/to-buy"')&&shop.includes("Save what you love")&&shop.includes("Open cart"));
  assert.doesNotMatch(shop,/localStorage|sessionStorage|gtag\(|fetch\(/);
- assert.ok(shop.includes('prefers-reduced-motion: reduce'));assert.doesNotMatch(shop,/setInterval|IntersectionObserver/);
+ assert.ok(shop.includes('prefers-reduced-motion: reduce'));assert.doesNotMatch(shop,/setInterval/);assert.ok(shop.includes("new IntersectionObserver")&&shop.includes("document.hidden"));
  assert.ok(shop.includes('tabIndex={0}'));assert.ok(shop.includes('event.target!==event.currentTarget'));assert.ok(shop.includes('"ArrowLeft","ArrowRight","Home","End"'));assert.ok(shop.includes('node.scrollBy'));assert.ok(css.includes('scroll-snap-type:x proximity'));
  assert.ok(css.includes('homeShopClub'));assert.ok(css.includes('.smhNight .homeShopExplore'));
 });

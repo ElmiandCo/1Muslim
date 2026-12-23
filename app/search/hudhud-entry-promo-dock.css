@@ -113,3 +113,12 @@
 @keyframes hhEntryLensDock{from{opacity:.4;transform:translate3d(-50%,0,0) scale(.74)}to{opacity:1;transform:translate3d(-50%,0,0) scale(1.12)}}
 @keyframes hhEntryLensIconIn{from{opacity:.45;transform:translateX(-50%) scaleX(.62) scaleY(1.4)}to{opacity:1;transform:translateX(-50%) scale(1)}}
 @media(prefers-reduced-motion:reduce){.hhEntryOrbLens,.hhEntryLensIcon,.hhEntryPromoMedia,.hhEntryGameLens canvas{animation:none!important;transition:none!important}}
+
+/* A discoverable credit disclosure, not a source label over the launcher. */
+.hhEntryOrbLens .hhEntryLensCredits{position:absolute;right:-5%;bottom:8%;z-index:6;pointer-events:auto}
+.hhEntryLensCredits summary{display:grid;place-items:center;width:27px;height:27px;border:1px solid #ffffff87;border-radius:50%;background:#151629c9;color:#fff;font:700 13px/1 system-ui;cursor:pointer;list-style:none}
+.hhEntryLensCredits summary::-webkit-details-marker{display:none}
+.hhEntryLensCredits summary:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.hhEntryLensCreditPanel{position:absolute;top:32px;right:-4px;width:min(230px,60vw);display:grid;gap:5px;padding:10px;border-radius:12px;background:#161727;color:#fff;box-shadow:0 6px 22px #0008;font:11px/1.35 system-ui;text-align:left}
+.hhEntryLensCreditPanel a{color:inherit;text-decoration:underline;overflow-wrap:anywhere}
+@media(forced-colors:active){.hhEntryLensCredits summary,.hhEntryLensCreditPanel{background:Canvas;color:CanvasText;border:1px solid CanvasText}}
