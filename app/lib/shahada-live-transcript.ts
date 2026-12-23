@@ -26,3 +26,14 @@ export function shahadaTranscriptWindow(transcript:string){
  const words=clean(transcript).split(" ").filter(Boolean);
  return {older:words.slice(Math.max(0,words.length-24),Math.max(0,words.length-13)).join(" "),newest:words.slice(-13).join(" "),hidden:words.length>24};
 }
+
+
+/** A presentation hint only, not verification. A complete interim hypothesis
+ * continues pulsing until the existing finalized recognition gate succeeds.
+ */
+export function likelyShahadaSpeech(transcript:string):boolean{
+ const text=transcript.normalize("NFKD").toLowerCase().replace(/[\u0300-\u036f\u064b-\u065f\u0670\u06d6-\u06ed]/g,"").replace(/[إأآٱ]/g,"ا").replace(/ـ/g,"").replace(/[^a-z\u0621-\u063a\u0641-\u064a\s]/g," ").replace(/\s+/g," ").trim();
+ return /^(?:و?اشهد ان لا اله)(?: |$)/.test(text)
+  || /^(?:i (?:bear witness|testify|witness) (?:that )?(?:there is )?(?:no (?:god|deity)|(?:no one|none) worthy of worship))(?: |$)/.test(text)
+  || /^(?:ashhadu|ash hadu|ashadu) an la ilaha(?: |$)/.test(text);
+}

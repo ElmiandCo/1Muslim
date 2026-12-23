@@ -165,7 +165,7 @@ test("Home topic taps scroll to the existing stage and preserve real category li
  assert.ok(art.includes('homeTone=false'));assert.ok(art.includes('{!homeTone&&<>'));
  assert.ok(home.includes('<PulseTopicArtwork topic={topic}/>'));
 });
-test("1Shop before Explore has two real discovery carousels and an honest session-only interests card",()=>{
+test("1Shop before Explore has real rotating discovery collections and a working cart link",()=>{
  const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
  const rail=read("app/search/SearchFeatureRails.tsx"),shop=read("app/search/HomeShopExplore.tsx"),css=read("app/search/home-shop-explore.css");
  assert.ok(rail.indexOf("<HomeShopExplore/>")<rail.indexOf('<div className="dsSectionHead"><h2>Explore 1Muslim</h2></div>'));
@@ -173,9 +173,9 @@ test("1Shop before Explore has two real discovery carousels and an honest sessio
  assert.ok(shop.includes('useState<ShopHomeCategory|null>(null)'));
  assert.ok(shop.includes('useHudHudShopResults(category?"shop for "+category.query:"",category!==null)'));
  assert.ok(shop.includes('<Carousel title="Newest"'));assert.ok(shop.includes('<Carousel title="Hottest"'));
- assert.ok(shop.indexOf('<Carousel title="Newest"')<shop.indexOf('className="homeShopFullStore"'));
- assert.ok(shop.indexOf('className="homeShopFullStore"')<shop.indexOf('<Carousel title="Hottest"'));
- assert.doesNotMatch(shop,/By Price|homeShopLaneActions|Pause automatic|Previous .* items|Next .* items/);assert.ok(shop.includes('homeShopDiscoveryLanes(listings,"newest")'));
+ assert.ok(shop.indexOf('<Carousel title="Newest"')<shop.indexOf('<FullStore paused={paused}/>'));
+ assert.ok(shop.indexOf('<FullStore paused={paused}/>')<shop.indexOf('<Carousel title="Hottest"'));
+ assert.doesNotMatch(shop,/By Price|homeShopLaneActions|Pause automatic|Previous .* items|Next .* items/);assert.ok(shop.includes('distinctProductSlides(products)'));
  assert.ok(shop.includes("homeShopProductHref(category.query,product.productUrl)"));
  assert.ok(shop.includes('<DecodedPublicPhoto key={product.image}'));
  assert.ok(shop.includes('prefetch={false} aria-label={"View "+product.title'));
@@ -185,10 +185,10 @@ test("1Shop before Explore has two real discovery carousels and an honest sessio
  assert.ok(detail.includes('selected?products.find(p=>p.productUrl===selected):products[0]'));
  assert.ok(detail.includes('amazonProductAffiliateUrl(product.productUrl,product.merchant)'));
  assert.ok(shop.includes('No verified listings available'));assert.ok(shop.includes('AMAZON_AFFILIATE_DISCLOSURE'));
- assert.ok(shop.includes("Featured retailer picks · not a sales ranking"));
- assert.ok(shop.includes("Interests stay in this visit; no emails or alerts yet"));
+ assert.ok(shop.includes("Curated collections · not a sales ranking"));
+ assert.ok(shop.includes('href="/shop/to-buy"')&&shop.includes("Save what you love")&&shop.includes("Open cart"));
  assert.doesNotMatch(shop,/localStorage|sessionStorage|gtag\(|fetch\(/);
- assert.ok(shop.includes('prefers-reduced-motion: reduce'));assert.doesNotMatch(shop,/setInterval|IntersectionObserver/);
+ assert.ok(shop.includes('prefers-reduced-motion: reduce'));assert.doesNotMatch(shop,/setInterval/);assert.ok(shop.includes("new IntersectionObserver")&&shop.includes("document.hidden"));
  assert.ok(shop.includes('tabIndex={0}'));assert.ok(shop.includes('event.target!==event.currentTarget'));assert.ok(shop.includes('"ArrowLeft","ArrowRight","Home","End"'));assert.ok(shop.includes('node.scrollBy'));assert.ok(css.includes('scroll-snap-type:x proximity'));
  assert.ok(css.includes('homeShopClub'));assert.ok(css.includes('.smhNight .homeShopExplore'));
 });
@@ -210,3 +210,72 @@ test("Mounted editorial Topics combines unique category cards and distinct idle/
  assert.ok(editorial.indexOf("<HomeShopExplore/>")<editorial.indexOf('className="hhLaunchApps"'));
  assert.equal((editorial.match(/<HomeShopExplore\/>/g)||[]).length,1);
 });
+
+
+test("PuLsE composer uses one compact attachment preview without a duplicate empty photo tile",()=>{
+ const view=readFileSync(new URL("../app/pulse/PulseExperience.tsx",import.meta.url),"utf8"),css=readFileSync(new URL("../app/pulse/pulse.module.css",import.meta.url),"utf8");
+ assert.ok(view.includes("preview&&!generated&&"));
+ assert.ok(view.includes("preview||generated?styles.changePhoto:styles.attach"));
+ assert.ok(view.includes("setGenerated(null);setFile(null);setGeneratedFile(false)"));
+ assert.match(css,/\.compose \.imageCard\{[^}]*max-height:184px/);
+ assert.match(css,/\.compose \.imageCard>img\{[^}]*object-fit:contain/);
+});
+test("PuLsE edit controls are author-only and PATCH preserves the post ID while refreshing topics",()=>{
+ const view=readFileSync(new URL("../app/pulse/PulseExperience.tsx",import.meta.url),"utf8"),api=readFileSync(new URL("../app/api/community-posts/route.ts",import.meta.url),"utf8");
+ assert.ok(view.includes('viewer===p.author_id&&p.post_type==="pulse"'));
+ assert.ok(view.includes('method:"PATCH"'));
+ assert.ok(view.includes("setPosts(old=>old.map(updated))"));
+ const patch=api.slice(api.indexOf("export async function PATCH("),api.indexOf("export async function DELETE("));
+ assert.ok(patch.includes('.eq("id",id).eq("author_id",user.id).eq("post_type","pulse")'));
+ assert.ok(patch.indexOf('if(!owned||owned.post_type!=="pulse")')<patch.indexOf("await classifyPulse(request,text)"));
+ assert.ok(patch.includes("pulse_tags:classification.tags"));
+ assert.ok(patch.includes("pulse_text:pulseText"));
+ assert.doesNotMatch(patch,/\.insert\(|\.delete\(|claim_community_post_xp/);
+});
+
+import {pulseSearchScore,pulseDiscoveryStep,pulseScrollReveal,pulseApplySavedEdit} from "../app/pulse/pulse-live-discovery.mjs";
+test("Live PuLsE search recognizes interior words and normalizes apostrophes, accent marks and case",()=>{
+ assert.ok(pulseSearchScore("vers",["The Universe Is Bigger Than We Can Imagine","Space"])>0);
+ assert.ok(pulseSearchScore("quran",["Qur’an"])>0);
+ assert.ok(pulseSearchScore("tawheed elm",["Trinity vs. Tawheed","elmi"])>0);
+ assert.equal(pulseSearchScore("universe cat",["Universe","Space"]),0);
+ assert.ok(pulseSearchScore("space",["Space","astronomy"])>pulseSearchScore("space",["A bigger universe","Space"]));
+});
+test("Live PuLsE discovery reconciles one card at a time and retains strong matches",()=>{
+ let current=["a","b","c","d"];const target=["b","d"];
+ let step=pulseDiscoveryStep(current,target);assert.deepEqual(step,{kind:"remove",id:"c"});current=current.filter(x=>x!==step.id);
+ step=pulseDiscoveryStep(current,target);assert.deepEqual(step,{kind:"remove",id:"a"});current=current.filter(x=>x!==step.id);
+ assert.deepEqual(current,["b","d"]);assert.deepEqual(pulseDiscoveryStep(current,target),{kind:"stable"});
+ assert.deepEqual(pulseDiscoveryStep(current,["b","e","d"]),{kind:"add",id:"e",index:1});
+ assert.deepEqual(pulseDiscoveryStep(current,["d","b"]),{kind:"stable"});
+});
+test("PuLsE scroll reveal accumulates direction threshold and handles overscroll",()=>{
+ let s={anchor:0,revealed:true};s=pulseScrollReveal(s,5);assert.equal(s.revealed,true);
+ s=pulseScrollReveal(s,40);assert.equal(s.revealed,false);
+ s=pulseScrollReveal(s,36);assert.equal(s.revealed,false);
+ s=pulseScrollReveal(s,29);assert.equal(s.revealed,true);
+ s=pulseScrollReveal(s,-20);assert.deepEqual(s,{anchor:0,revealed:true});
+});
+test("Standalone PuLsE integrates live rail outside pinned header, uses existing authorized search and avoids simultaneous exits",()=>{
+ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const view=read("app/pulse/PulseExperience.tsx"),live=read("app/pulse/PulseLiveDiscovery.tsx"),css=read("app/pulse/pulse.module.css");
+ assert.ok(view.includes("<AnimatedMuslimBrand/>")&&view.includes("<PulseBrand compact/>"));
+ assert.ok(view.indexOf("</header></div>")<view.indexOf("data-revealed={searchRevealed}"));
+ assert.ok(view.includes("liveSearching?<PulseLiveDiscovery")&&view.includes("!liveSearching"));
+ assert.ok(live.includes("pulseDiscoveryStep")&&live.includes("data-leaving={leavingNow}")&&live.includes("controller.abort()"));
+ assert.ok(live.includes("/api/community-posts?")&&live.includes("/api/pulse/people?q=")&&live.includes("renderPost(chosen.post,true)"));
+ assert.ok(css.includes("prefers-reduced-motion:reduce")&&css.includes("discoveryExit"));
+});
+
+ test("Discovery-only saved edits refresh selection and related/remote caches without changing media or authorship",()=>{
+ const old={id:"older",body:"old",pulse_title:"Old",pulse_text:"old",pulse_tags:["space"],media_url:"photo",author_id:"owner"};
+ const other={...old,id:"other"};
+ const patch={id:"older",body:"new",pulse_title:"New",pulse_text:"new",pulse_tags:["technology"],media_url:"unexpected",author_id:"unexpected"};
+ const result=pulseApplySavedEdit(old,patch);
+ assert.equal(result.body,"new");assert.equal(result.pulse_title,"New");assert.equal(result.pulse_text,"new");assert.deepEqual(result.pulse_tags,["technology"]);assert.equal(result.media_url,"photo");assert.equal(result.author_id,"owner");assert.equal(pulseApplySavedEdit(other,patch),other);assert.equal(old.body,"old");
+ const live=readFileSync(new URL("../app/pulse/PulseLiveDiscovery.tsx",import.meta.url),"utf8"),view=readFileSync(new URL("../app/pulse/PulseExperience.tsx",import.meta.url),"utf8");
+ assert.ok(view.includes("setSavedEdit({viewer,post:data.post})")&&view.includes("savedEdit={savedEdit}"));
+ assert.ok(live.includes("old.item.post.id!==patch.id")&&live.includes("setRemote(old=>old&&old.viewer===viewer")&&live.includes("setRelated(old=>old?"));
+ assert.ok(live.includes("[clean,viewer,chosenKey,ownEdit]")&&live.includes("[chosen,clean,viewer,ownEdit]"));
+ assert.ok(live.includes('const tag:PulseTopic=')&&live.includes('kind:"topic";topic:PulseTopic'));
+ });

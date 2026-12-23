@@ -21,16 +21,16 @@ test("spin is continuous in both directions, wraps around and prefers the real K
  assert.ok(css.includes("touch-action:none!important"));
  assert.ok(css.includes("background:none!important;border:0!important;box-shadow:none!important"));
 });
-test("every selected feature owns its wallpaper and credits; photo decodes before a 200ms handoff",()=>{
+test("every selected feature owns its orb lens photo and credits; photo decodes before a 200ms handoff",()=>{
  const gate=read("app/search/HomeIntroBoundary.tsx"),wall=read("app/search/HomeEntryTopicWallpaper.tsx"),css=read("app/search/hudhud-entry.css");
  assert.ok(gate.includes("chooseManually();setSelectedTopic(topic)"));
- assert.ok(gate.includes("topic={selectedTopic}"));
+ assert.ok(gate.includes("topic={selectedTopic} active={open&&!exiting} showCredit lens"));
  assert.ok(!gate.includes("setPhoto(index)"));
  for(const {id} of ENTRY_TOPICS)assert.ok(wall.includes(id+":["),id);
  assert.ok(wall.includes("img.decode"));
  assert.ok(wall.includes("previous:old.current"));
  assert.ok(wall.includes("displayed.photo.pageUrl"));
- assert.ok(wall.includes("if(!alive)return"));
+ assert.ok(wall.includes("if(!alive)return"));assert.ok(wall.includes("state.current?.topic===topic"));assert.ok(wall.includes("peekHudHudShopPreview"));
  assert.ok(css.includes("hhEntryWallpaperIn .2s"));
  assert.ok(ENTRY_KAABA_WALLPAPER.pageUrl.includes("Kaaba_at_night_in_2024.jpg"));
 });
@@ -155,4 +155,77 @@ test("1Shop snapshots only quota headers before the public cache callback",()=>{
  assert.equal(request.url,"https://1muslim.live/api/hudhud/shop");
  assert.ok(route.includes("claimSearchQuota(quotaRequest,\"shop\")"));
  assert.ok(route.indexOf("if(quota!==\"allowed\")")<route.indexOf("return merchantProducts(subject)"));
+});
+
+
+test("1Shop standalone top is a native product slideshow, reusing the first real shelf",()=>{
+ const ui=read("app/search/HudHudShopHome.tsx"),css=read("app/shop/shop.css");
+ assert.ok(ui.includes('category={storefrontLanes[0]} onChoose={select} standalone layout="hero" eager'));
+ assert.ok(ui.includes("storefrontLanes.slice(1).map"));
+ assert.ok(ui.indexOf("<ShopSearchPill")<ui.indexOf('layout="hero" eager'));
+ assert.ok(!ui.includes('className="oneShopHero"'));
+ const slide=ui.slice(ui.indexOf("function ProductSlideshow("),ui.indexOf("function FeaturedLane("));
+ assert.ok(slide.includes("listings.map((product,index)"));
+ assert.ok(slide.includes("key={product.productUrl}"));
+ assert.ok(slide.includes("onChoose(category,product)"));
+ assert.ok(slide.includes("ShopListingMedia product={product}"));
+ assert.ok(slide.includes("price(product.price)"));
+ assert.ok(slide.includes("product.merchant"));
+ assert.ok(slide.includes("onScroll="));
+ assert.ok(slide.includes("ArrowLeft")&&slide.includes("ArrowRight")&&slide.includes('event.key==="Home"')&&slide.includes('event.key==="End"'));
+ assert.ok(slide.includes("aria-current={current===index"));
+ assert.ok(slide.includes('prefers-reduced-motion: reduce'));
+ assert.ok(!/setInterval|setTimeout|fetch\(|useHudHudShopResults\(/.test(slide));
+ assert.equal((ui.match(/useHudHudShopResults\("shop for "/g)||[]).length,1);
+ assert.ok(css.includes("grid-auto-columns:100%")&&css.includes("scroll-snap-type:x mandatory"));
+ assert.ok(css.includes("touch-action:pan-x pan-y")&&css.includes("scroll-snap-align:start"));
+ assert.ok(ui.includes("Browse categories")&&ui.includes("onClick={retry}"));
+});
+
+
+test("1Shop To-Buy and Liked are distinct, validated local saved references",async()=>{
+ const {changeSavedList,parseSavedList,matchingSaved,savedImage,MAX_SAVED}=await import("../app/shop/saved-list.mjs");
+ const now=Date.now(),product={title:"Prayer mat fixture",merchant:"My Salah Mat",productUrl:"https://www.mysalahmat.com/products/mat",imageUrl:"https://cdn.shopify.com/s/files/1/mat.png",checkedAt:new Date(now).toISOString(),price:"USD 12.00"};
+ let rows=changeSavedList([],product,"liked",true);
+ assert.equal(rows.length,1);assert.equal(rows[0].liked,true);assert.equal(rows[0].toBuy,false);assert.equal("price" in rows[0],false);
+ rows=changeSavedList(rows,product,"toBuy",true);
+ assert.equal(rows.length,1);assert.equal(rows[0].toBuy,true);assert.equal(rows[0].liked,true);
+ assert.deepEqual(parseSavedList(JSON.stringify(rows)),rows);
+ assert.equal(matchingSaved(rows,"toBuy","salah").length,1);
+ assert.equal(matchingSaved(rows,"liked","unrelated").length,0);
+ assert.equal(savedImage(rows[0],now),product.imageUrl);assert.equal(savedImage(rows[0],now+86400001),null);
+ rows=changeSavedList(rows,product,"toBuy",false);
+ assert.equal(rows[0].liked,true);assert.equal(rows[0].toBuy,false);
+ assert.deepEqual(changeSavedList(rows,product,"liked",false),[]);
+ for(const url of ["javascript:alert(1)","https://evil.example/products/mat","https://www.mysalahmat.com.evil.test/products/mat","https://www.mysalahmat.com/products/mat?tracking=1","https://user@www.mysalahmat.com/products/mat","https://www.mysalahmat.com/checkout"]){
+  assert.equal(changeSavedList([],{...product,productUrl:url},"liked",true),null);
+ }
+ assert.equal(changeSavedList([],{...product,imageUrl:"https://evil.example/a.png"},"liked",true)[0].imageUrl,null);
+ assert.equal(changeSavedList([],{...product,merchant:"Fake"},"toBuy",true),null);
+ assert.deepEqual(parseSavedList("{"),[]);
+ assert.equal(parseSavedList(JSON.stringify([...rows,...rows])).length,1);
+ assert.equal(changeSavedList(Array.from({length:MAX_SAVED},(_,i)=>({...rows[0],productUrl:"https://www.mysalahmat.com/products/mat-"+i})),product,"liked",true),null);
+ const provider=read("app/shop/ShopSavedLists.tsx"),list=read("app/shop/to-buy/page.tsx"),header=read("app/shop/ShopHeader.tsx");
+ assert.ok(provider.includes("client.auth.getUser()")&&provider.includes("user.id!==id"));
+ assert.ok(provider.includes("window.sessionStorage")&&provider.includes("window.localStorage"));
+ assert.ok(provider.includes("publish(null);setAvatar(null)")&&provider.includes("run!==version"));
+ assert.ok(provider.indexOf("storage.setItem(")<provider.indexOf("setSnapshot(updated)"));
+ assert.ok(list.includes("Put Back")&&list.includes("I Bought It")&&list.includes("Leave"));
+ assert.ok(list.includes('matchingSaved(snapshot.rows,"toBuy",query)')&&list.includes('matchingSaved(snapshot.rows,"liked",query)'));
+ assert.ok(header.includes('href="/shop/to-buy"')&&header.includes("homeSearchComposerHeight"));
+ assert.ok(read("app/search/HudHudShopHero.tsx").includes("<ShopSaveButtons product={product}/>"));
+});
+
+test("Home 1Shop uses real category photo slides and the existing To-Buy route",()=>{
+ const ui=read("app/search/HomeShopExplore.tsx"),css=read("app/search/home-shop-explore.css");
+ assert.ok(ui.includes('useHudHudShopResults("shop for "+item.query,seen)'));
+ assert.ok(ui.includes("new IntersectionObserver")&&ui.includes("distinctProductSlides"));
+ assert.ok(ui.includes("merchants.has(p.merchant)")&&ui.includes("images.has(src)"));
+ assert.ok(ui.includes("img.decode")&&ui.includes("prefers-reduced-motion: reduce"));
+ assert.ok(ui.includes('href="/shop/to-buy"')&&ui.includes("Open cart")&&ui.includes("Save what you love"));
+ assert.ok(!ui.includes("Choose interests")&&!ui.includes("Browse collection")&&!ui.includes("CategoryArt"));
+ assert.ok(css.includes("homeShopCategoryCaption")&&css.includes("linear-gradient(transparent"));
+ const wall=read("app/search/HomeEntryTopicWallpaper.tsx");
+ assert.ok(wall.includes('className="hhEntryLensCredits"')&&wall.includes('aria-label="Image credits"'));
+ assert.ok(wall.includes("displayed.photo.licenseUrl")&&wall.includes("displayed.photo.attribution"));
 });

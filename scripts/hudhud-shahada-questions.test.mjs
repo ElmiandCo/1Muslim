@@ -126,7 +126,7 @@ test("embedded Home and standalone admission use the same guarded return",()=>{
  assert.match(recorder,/router\.replace\(safeDestination\(next\)\)/);
 });
 
-import {SHAHADA_NO_WORDS_MS,mergeShahadaSpeech,readShahadaRecognition,shahadaMicHealth,shahadaTranscriptWindow} from "../app/lib/shahada-live-transcript.ts";
+import {SHAHADA_NO_WORDS_MS,mergeShahadaSpeech,readShahadaRecognition,shahadaMicHealth,shahadaTranscriptWindow,likelyShahadaSpeech} from "../app/lib/shahada-live-transcript.ts";
 import {hasShahada,SHAHADA_ARABIC,SHAHADA_ENGLISH} from "../app/lib/shahada-recognition.ts";
 test("live words preserve actual browser interim text while only finalized phrases can pass the existing Shahada gate",()=>{
  const result=readShahadaRecognition([{0:{transcript:"I bear witness"},isFinal:true},{0:{transcript:"that there is no god except Allah"},isFinal:false}]);
@@ -268,4 +268,13 @@ test("Shahada recovery preserves the existing optional history choice and accoun
  assert.match(source,/Save my HudHud history to my account \(optional\)/);
  assert.match(source,/href="\/privacy"/);
  for(const transition of ["openTyping","openHelp","back"]){const start=source.indexOf("const "+transition+"=");const end=source.indexOf("\n const ",start+1);assert.doesNotMatch(source.slice(start,end),/setTerms\(false\)|setHistoryEnabled\(false\)/);}
+});
+
+test("Shahada partial blinker is presentation-only and ordinary speech has no declaration signal",()=>{
+ for(const value of ["I bear witness that there is no god","I testify that there is no deity","I witness there is none worthy of worship","I testify that no one worthy of worship","أَشْهَدُ أَنْ لَا إِلَهَ","أشهد أن لا إله إلا الله","ashhadu an la ilaha"])assert.equal(likelyShahadaSpeech(value),true,value);
+ for(const value of ["","hello how are you","I bear witness in court","I testify that this is true","I testify that no one was there","I believe there is no god","what does I bear witness that there is no god mean","أشهد أن هذا صحيح","هل أشهد أن لا إله","ashhadu today","لا إله"])assert.equal(likelyShahadaSpeech(value),false,value);
+ const guide=readFileSync(new URL("../app/components/HudHudShahadaGuide.tsx",import.meta.url),"utf8");
+ const css=readFileSync(new URL("../app/components/hudhud-shahada-v2.css",import.meta.url),"utf8");
+ for(const marker of ["confirmed?\"confirmed\":!typedSource&&state===\"listening\"&&likelyShahadaSpeech(transcript)?\"partial\":\"none\"","data-shahada-signal={signal}"])assert.ok(guide.includes(marker),marker);
+ for(const marker of ["[data-shahada-signal=partial] .hudV2DeclarationSignal i","@media(prefers-reduced-motion:reduce){.hudV2DeclarationSignal i{animation:none!important}}"])assert.ok(css.includes(marker),marker);
 });

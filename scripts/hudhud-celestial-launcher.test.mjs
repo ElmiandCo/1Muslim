@@ -6,7 +6,7 @@ import {registerNasaQuestionContext,nasaQuestionFollowup} from "../app/lib/hudhu
 import {hudHudDirectionScene,hudHudCompassFeatureReply} from "../app/lib/hudhud-direction-intent.mjs";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 test("six visible destinations cycle locally and legacy routes remain available",()=>{
- assert.deepEqual(ENTRY_TOPICS.map(x=>x.id),["kaaba","quran","prayer","deepwatch","search","messenger","shop","space","nature","commercial","news"]);
+ assert.deepEqual(ENTRY_TOPICS.map(x=>x.id),["kaaba","quran","prayer","deepwatch","search","messenger","shop","space","nature","commercial","news","games"]);
  assert.deepEqual(ENTRY_ORBIT_TOPICS.map(x=>x.id),["kaaba","quran","deepwatch","search","messenger","shop"]);
  assert.equal(entryTopicStep(0,-1),5);assert.equal(entryTopicStep(5,1),0);
  assert.equal(entryRoute("quran"),"/quran-library");assert.equal(entryRoute("prayer"),"/widget-tools/prayer");assert.equal(entryRoute("messenger"),"/messages");assert.equal(entryRoute("space"),null);assert.equal(entryRoute("news"),"/qibla/newsroom");
@@ -43,7 +43,7 @@ test("NASA context has a single owner and scoped questions do not change the map
 
 test("3D sphere has independent depth, rotation and a reachable rear newsroom",async()=>{
  const {SPHERE_DESTINATIONS,SPHERE_RINGS,destinationPoint,focusSphere,projectSphere,rotateSphere,orbitalPaths}=await import("../app/lib/hudhud-entry-sphere.ts");
- assert.equal(SPHERE_DESTINATIONS.length,7);assert.equal(SPHERE_DESTINATIONS.at(-1),"news");
+ assert.equal(SPHERE_DESTINATIONS.length,9);assert.equal(SPHERE_DESTINATIONS[6],"news");assert.deepEqual(SPHERE_DESTINATIONS.slice(-2),["space","games"]);
  const identity={yaw:0,pitch:0,roll:0};
  const news=destinationPoint(6),initial=projectSphere(news);
  assert.ok(news.z<0);assert.equal(initial.occluded,true);
@@ -86,3 +86,32 @@ test("virtual trackball has real 3-axis rotation and frame-independent inertial 
  const sphere=read("app/search/HomeEntrySphere.tsx");
  assert.ok(sphere.includes("getCoalescedEvents")&&sphere.includes("sphereDragDelta")&&sphere.includes("coastSphere"));
 });
+
+test("app moons revolve independently and only circular drops capture the lens",async()=>{
+ const {SPHERE_DESTINATIONS,destinationPoint,destinationMoonPoint,entryOrbContains}=await import("../app/lib/hudhud-entry-sphere.ts");
+ for(let i=0;i<SPHERE_DESTINATIONS.length;i++){
+  const at=destinationMoonPoint(i,0),later=destinationMoonPoint(i,6);
+  assert.deepEqual(at,destinationPoint(i));
+  assert.ok(Math.abs(Math.hypot(later.x,later.y,later.z)-1)<1e-9);
+  assert.ok(Math.hypot(later.x-at.x,later.y-at.y,later.z-at.z)>.1);
+ }
+ assert.equal(entryOrbContains(.5,.5),true);assert.equal(entryOrbContains(.7,.5),true);
+ assert.equal(entryOrbContains(.7,.7),false);assert.equal(entryOrbContains(.735,.5,true),true);
+ assert.equal(entryOrbContains(.735,.5,false),false);assert.equal(entryOrbContains(1.2,.5,true),false);
+ const gate=read("app/search/HomeIntroBoundary.tsx"),sphere=read("app/search/HomeEntrySphere.tsx"),promo=read("app/search/HomeEntryPromoDock.tsx");
+ assert.ok(sphere.includes("if(commit&&entryOrbContains")&&sphere.includes('b.dataset.held="true"'));
+ assert.ok(sphere.includes("callbacks.current.onSelect(items[d.item].id)"));
+ assert.ok(gate.includes('if(!orbLoaded){launchTopic("search");return}'));
+ assert.ok(gate.includes('topic==="games"){requestAnimationFrame(()=>window.dispatchEvent(new Event(HUDHUD_GAME_OPEN_EVENT)))'));
+ assert.ok(gate.includes("onPointerCancel={e=>coreUp(e,false)}")&&gate.includes("suppressCoreClick"));
+ assert.ok(gate.includes('className="hhEntryOrbLens"')&&gate.includes("<HomeEntryGameLens/>"));
+ assert.ok(promo.includes("manuallyPaused.current")&&!promo.includes("e.currentTarget.currentTime=0"));
+ assert.ok(!gate.includes("setAdActive(true)"));
+});
+
+ test("game lens releases WebGL immediately on backgrounding",()=>{
+  const lens=read("app/search/HomeEntryGameLens.tsx");
+  assert.ok(lens.includes('document.addEventListener("visibilitychange",visibility)'));
+  assert.ok(lens.includes('document.removeEventListener("visibilitychange",visibility)'));
+  assert.ok(lens.includes("if(document.hidden){cancelled=true;cancelAnimationFrame(frame);release()}"));
+ });

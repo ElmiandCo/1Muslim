@@ -109,3 +109,10 @@
 @media(prefers-reduced-motion:reduce){.hudV2LiveWords,.hudV2OlderWords{transition:none!important}}
 
 .hudV2LiveText{max-height:clamp(125px,27dvh,220px);overflow:auto;overscroll-behavior:contain;padding:2px 5px 8px;scrollbar-width:thin}.hudV2LiveText:focus-visible{outline:2px solid #518364;outline-offset:3px;border-radius:8px}
+
+/* Declaration-shaped speech hint is distinct from the actual recording indicator. */
+.hudV2DeclarationSignal{display:inline-flex;align-items:center;gap:6px}
+.hudV2DeclarationSignal i{display:block;width:8px;height:8px;flex:none;border-radius:50%;background:#16834e}
+.hudV2LiveWords[data-shahada-signal=partial] .hudV2DeclarationSignal i{animation:hudV2DeclarationPulse 1s ease-in-out infinite}
+@keyframes hudV2DeclarationPulse{0%,100%{opacity:.55;box-shadow:0 0 0 0 #16834e55}50%{opacity:1;box-shadow:0 0 0 4px #16834e00}}
+@media(prefers-reduced-motion:reduce){.hudV2DeclarationSignal i{animation:none!important}}

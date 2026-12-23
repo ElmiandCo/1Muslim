@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
-import {shahadaTranscriptWindow} from "../lib/shahada-live-transcript";
+import {likelyShahadaSpeech,shahadaTranscriptWindow} from "../lib/shahada-live-transcript";
 
 type Props={
  message:string;
@@ -52,14 +52,15 @@ export default function HudHudShahadaGuide({message,state,seconds,heardSpeech,tr
  const live=shahadaTranscriptWindow(transcript);
  const arabic=/[\u0600-\u06ff]/.test(transcript)||(language==="ar"&&!transcript);
  const confirmed=Boolean(transcript)&&(typedSource?typedMatch:state==="recognized"||state==="saving"||state==="complete");
+ const signal=confirmed?"confirmed":!typedSource&&state==="listening"&&likelyShahadaSpeech(transcript)?"partial":"none";
  const words=text.split(/\s+/).filter(Boolean).length;
  const scale=words<=4?"isShort":words<=12?"isMedium":"isLong";
  return <div className="hudV2GuideCard" aria-label="HudHud Shahada guidance">
   <div className="hudV2GuideTop"><span className="hudV2GuideBrand">HudHud</span>
    <span className="hudV2GuideMode" aria-label="This is guidance, not an interactive search">GUIDANCE</span>
   </div>
-  <div className="hudV2LiveWords" data-confirmed={confirmed?"true":"false"} data-language={arabic?"ar":"en"}>
-   <div className="hudV2LiveLabel">{typedSource?"YOUR TYPED WORDS":"YOUR SPOKEN WORDS"}{confirmed&&<span>{typedSource?"✓ Both clauses detected":"✓ Full declaration detected"}</span>}</div>
+  <div className="hudV2LiveWords" data-confirmed={confirmed?"true":"false"} data-shahada-signal={signal} data-language={arabic?"ar":"en"}>
+   <div className="hudV2LiveLabel">{typedSource?"YOUR TYPED WORDS":"YOUR SPOKEN WORDS"}{signal!=="none"&&<span className="hudV2DeclarationSignal"><i aria-hidden="true"/>{confirmed?(typedSource?"✓ Both clauses detected":"✓ Full declaration detected"):"Declaration words detected"}</span>}</div>
    {transcript?<div ref={wordsRef} className="hudV2LiveText" role="region" tabIndex={0} dir="auto" lang={arabic?"ar":"en"} aria-label={transcript}>
      {live.older&&<span className="hudV2OlderWords">{live.older} </span>}<span className="hudV2NewestWords">{live.newest}</span>
    </div>:<p className="hudV2LiveEmpty">{typedSource?"Your typing will appear here.":"Your actual words will appear here as you speak."}</p>}
