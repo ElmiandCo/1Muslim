@@ -6,7 +6,7 @@ test("offline pilot generates four review-only campaigns and no paid calls",()=>
  assert.equal(report.scout.length,4);
  assert.equal(report.apiCalls,0);
  assert.equal(report.paidModeEnabled,false);
- assert.equal(report.pilotBudgetCents,500);
+ assert.equal(report.pilotBudgetCents,1000);
  assert.equal(report.analyst.metrics,null);
  for(const draft of report.content){
   assert.equal(draft.status,"requires-owner-review");

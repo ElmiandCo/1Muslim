@@ -1,4 +1,5 @@
 // Independent offline pilot. No network, provider credentials, public publishing or marketplace mutations.
+import {PILOT_BUDGET_CENTS} from './budget-policy.mjs';
 const TOPICS = [
   {
     "id": "quran-books",
@@ -51,9 +52,9 @@ export function analyzePeriod(metrics){
  for(const key of keys){
   if(!Number.isSafeInteger(metrics[key])||(key!=="netCommissionCents"&&metrics[key]<0)||Math.abs(metrics[key])>1000000000)throw new Error("Invalid aggregate: "+key);
  }
- return {clicks:metrics.clicks,qualifyingOrders:metrics.qualifyingOrders,netCommissionCents:metrics.netCommissionCents,apiSpendCents:metrics.apiSpendCents,netAfterApiCents:metrics.netCommissionCents-metrics.apiSpendCents,commissionPerClickCents:metrics.clicks===0?null:metrics.netCommissionCents/metrics.clicks,pilotBudgetCents:500,paidModeEnabled:false,attribution:"Imported aggregate report; not independently verified"};
+ return {clicks:metrics.clicks,qualifyingOrders:metrics.qualifyingOrders,netCommissionCents:metrics.netCommissionCents,apiSpendCents:metrics.apiSpendCents,netAfterApiCents:metrics.netCommissionCents-metrics.apiSpendCents,commissionPerClickCents:metrics.clicks===0?null:metrics.netCommissionCents/metrics.clicks,pilotBudgetCents:PILOT_BUDGET_CENTS,paidModeEnabled:false,attribution:"Imported aggregate report; not independently verified"};
 }
 
 export function runPilot(metrics=null){
- return {mode:"offline-draft",paidModeEnabled:false,apiCalls:0,pilotBudgetCents:500,scout:TOPICS.map(t=>({id:t.id,category:t.title,status:"research-required",checks:[...t.checks]})),content:TOPICS.map(t=>buildDraft(t.id)),analyst:metrics===null?{status:"awaiting-authorized-aggregate-report",metrics:null}:analyzePeriod(metrics)};
+ return {mode:"offline-draft",paidModeEnabled:false,apiCalls:0,pilotBudgetCents:PILOT_BUDGET_CENTS,scout:TOPICS.map(t=>({id:t.id,category:t.title,status:"research-required",checks:[...t.checks]})),content:TOPICS.map(t=>buildDraft(t.id)),analyst:metrics===null?{status:"awaiting-authorized-aggregate-report",metrics:null}:analyzePeriod(metrics)};
 }
