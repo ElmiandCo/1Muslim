@@ -1,12 +1,15 @@
 "use client";
-import {createContext,useCallback,useContext,useEffect,useLayoutEffect,useRef,useState,type ReactNode} from "react";
+import {createContext,useCallback,useContext,useEffect,useLayoutEffect,useRef,useState,type ReactNode,type PointerEvent as ReactPointerEvent} from "react";
 import {createPortal} from "react-dom";
 import HomeEntryTopicWallpaper from "./HomeEntryTopicWallpaper";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
 import {HOME_ENTRY_EXIT_MS,HOME_ENTRY_REVEALED,HOME_ENTRY_PROGRESS,HOME_ENTRY_PRIME,HOME_ENTRY_CANCEL,homeEntryAllowed,offerHomeEntryNarration,requestHomeEntryNarration} from "./hudhud-entry";
 import HomeEntryPromoDock from "./HomeEntryPromoDock";
 import HudHudNanoOrb from "../components/HudHudNanoOrb";
-import HomeEntryOrbitMenu from "./HomeEntryOrbitMenu";
+import HomeEntryOrbitMenu,{EntryDestinationIcon} from "./HomeEntryOrbitMenu";
+import {entryOrbContains} from "../lib/hudhud-entry-sphere";
+import {HUDHUD_GAME_OPEN_EVENT} from "../lib/hudhud-game-intent";
+import HomeEntryGameLens from "./HomeEntryGameLens";
 import {ENTRY_TOPICS,entryRoute,type EntryTopic,type EntryRoute} from "../lib/hudhud-entry-launch";
 import {EntryCelestialDial,useEntryDirection} from "./HomeEntryCelestial";
 import "./hudhud-entry.css";
@@ -90,6 +93,9 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
  const [orbitHold,setOrbitHold]=useState<boolean|null>(null);
  const [handoff,setHandoff]=useState(false);
  const [selectedTopic,setSelectedTopic]=useState<EntryTopic>("kaaba");
+ const [orbLoaded,setOrbLoaded]=useState(false);
+ const lens=useRef<HTMLDivElement>(null);
+ const coreDrag=useRef<{pointer:number;x:number;y:number;moved:boolean}|null>(null),suppressCoreClick=useRef(0);
  const [launch,setLaunch]=useState<EntryTopic|null>(null);
  const clearLaunch=useCallback(()=>setLaunch(null),[]);
  const queuedTopic=useRef<EntryTopic|null>(null);
@@ -165,6 +171,7 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
   setLaunch(topic);setRevealed(true);setOpen(false);closeRef.current?.();
   window.dispatchEvent(new Event(HOME_ENTRY_REVEALED));
   const route=topic&&entryRoute(topic);if(route){onOpenFeature?.(route);return}
+  if(topic==="games"){requestAnimationFrame(()=>window.dispatchEvent(new Event(HUDHUD_GAME_OPEN_EVENT)));return}
   if(transferRef.current)return;
   requestAnimationFrame(()=>{
    const focus=content.current?.querySelector<HTMLElement>('textarea:not([disabled]),button');
@@ -174,7 +181,8 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
  const beginExit=(manual:boolean)=>{
   if(exit.current)return;exit.current=true;
   clearTimeout(introTimer.current);
-  const transfer=adActive&&!promoFailed&&!intro.current&&(!queuedTopic.current||queuedTopic.current==="search");
+  // The commercial plays once in the top pane. Navigation is its only early exit.
+  const transfer=false;
   transferRef.current=transfer;setPromoHandoff(transfer);
   if(!transfer)setAdActive(false);
   const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -213,52 +221,60 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
   window.addEventListener(HOME_ENTRY_PROGRESS,progress);window.addEventListener("1muslim:hudhud:audio-bands",energy);
   return()=>{window.removeEventListener(HOME_ENTRY_PROGRESS,progress);window.removeEventListener("1muslim:hudhud:audio-bands",energy)};
  },[open]);
- const chooseManually=()=>{interacted.current=true;cancelIntro();setAdActive(false)};
- const offerQibla=()=>{if(exiting||navigationFocused)return;chooseManually();setSelectedTopic("kaaba");setQiblaPrompt(true)};
+ const chooseManually=()=>{interacted.current=true;cancelIntro()};
+ const offerQibla=()=>{if(exiting||navigationFocused)return;chooseManually();setSelectedTopic("kaaba");setOrbLoaded(true);setQiblaPrompt(true)};
  const releaseDirection=()=>{direction.stop();setNavigationStarted(false);setNavigationFocused(false);setQiblaPrompt(false)};
- const activateDirection=()=>{if(exiting)return;chooseManually();setAdActive(false);setSelectedTopic("kaaba");setQiblaPrompt(false);setNavigationStarted(true);setNavigationFocused(true);direction.enable()};
+ const activateDirection=()=>{if(exiting)return;chooseManually();setSelectedTopic("kaaba");setOrbLoaded(true);setQiblaPrompt(false);setNavigationStarted(true);setNavigationFocused(true);direction.enable()};
  const launchTopic=(topic:EntryTopic)=>{chooseManually();queuedTopic.current=topic;setHandoff(true);enter()};
  const activateOrb=()=>{
-  if(orbitHold!==null)return;
+  if(orbitHold!==null||performance.now()<suppressCoreClick.current||exiting)return;
   if(intro.current){beginExit(false);return}
+  if(!orbLoaded){launchTopic("search");return}
   if(selectedTopic==="kaaba"){
    if(navigationFocused){
     if(captured){launchTopic("kaaba");return}
     releaseDirection();return;
    }
    if(captured){launchTopic("kaaba");return}
-   offerQibla();return;
+   launchTopic("kaaba");return;
   }
   launchTopic(selectedTopic);
  };
  const selectTopic=(topic:EntryTopic)=>{
   if(exiting||navigationFocused)return;
-  if(topic===selectedTopic&&topic!=="kaaba"&&!adActive)return;
-  if(topic==="kaaba"){offerQibla();return}
-  chooseManually();setSelectedTopic(topic);setQiblaPrompt(false);
-  setAdActive(false);
+  chooseManually();setSelectedTopic(topic);setOrbLoaded(true);setQiblaPrompt(false);
+  requestAnimationFrame(()=>{if(gate.current?.contains(document.activeElement))gate.current.querySelector<HTMLButtonElement>(".hhEntryGo")?.focus({preventScroll:true})});
+ };
+ const clearOrb=()=>{setOrbLoaded(false);setQiblaPrompt(false);if(navigationStarted)releaseDirection();};
+ const coreDown=(e:ReactPointerEvent<HTMLButtonElement>)=>{
+  if(!orbLoaded||navigationFocused||exiting||!e.isPrimary||e.button!==0)return;
+  const core=e.currentTarget.querySelector(".hhEntryOrb")?.getBoundingClientRect();
+  if(!core||Math.hypot(e.clientX-core.left-core.width/2,e.clientY-core.top-core.height/2)>core.width*.55)return;
+  coreDrag.current={pointer:e.pointerId,x:e.clientX,y:e.clientY,moved:false};
+  try{e.currentTarget.setPointerCapture(e.pointerId)}catch{}
+ };
+ const coreMove=(e:ReactPointerEvent<HTMLButtonElement>)=>{
+  const d=coreDrag.current;if(!d||d.pointer!==e.pointerId)return;
+  const dx=e.clientX-d.x,dy=e.clientY-d.y;if(!d.moved&&Math.hypot(dx,dy)<6)return;
+  d.moved=true;const node=lens.current;if(node){node.dataset.dragging="true";node.style.setProperty("--lens-dx",dx+"px");node.style.setProperty("--lens-dy",dy+"px")}
+  if(e.cancelable)e.preventDefault();
+ };
+ const coreUp=(e:ReactPointerEvent<HTMLButtonElement>,commit:boolean)=>{
+  const d=coreDrag.current;if(!d||d.pointer!==e.pointerId)return;coreDrag.current=null;
+  if(!d.moved)return;
+  suppressCoreClick.current=performance.now()+400;const node=lens.current;if(node){node.dataset.dragging="false";node.style.removeProperty("--lens-dx");node.style.removeProperty("--lens-dy")}
+  const rect=e.currentTarget.getBoundingClientRect();
+  if(commit&&rect.width&&rect.height&&!entryOrbContains((e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height,true)){clearOrb();if(!matchMedia("(prefers-reduced-motion: reduce)").matches){try{navigator.vibrate?.(18)}catch{}}}
  };
  const spinStarted=()=>{if(exiting||navigationFocused)return;setOrbitHold((adActive||adLeaving)&&adPortrait);chooseManually();setQiblaPrompt(false)};
  const spinEnded=()=>setOrbitHold(null);
  const dismissTransferredPromo=()=>{transferRef.current=false;setPromoHandoff(false);setAdActive(false)};
  const commercialEnded=()=>{
   if(transferRef.current){dismissTransferredPromo();return false}
-  if(interacted.current)return true;
-  beginIntro(false);return false;
+  setAdActive(false);setAdLeaving(false);return false;
  };
  const commercialFailed=()=>{setPromoFailed(true);dismissTransferredPromo();if(!exit.current&&!interacted.current)beginIntro(false)};
- // Four uninterrupted seconds in the feature preview. Preserve active Qibla
- // alignment and an ongoing wheel gesture; neither is an idle preview.
- useEffect(()=>{
-  if(!open||!portalTarget||exiting||introActive||adActive||promoFailed||navigationFocused||orbitHold!==null)return;
-  let timer=0;
-  const reset=()=>{clearTimeout(timer);if(document.hidden)return;
-   timer=window.setTimeout(()=>{setQiblaPrompt(false);setAdActive(true)},4000)};
-  const motion=(e:PointerEvent)=>{if(e.buttons||e.pointerType==="touch")reset()};
-  const node=gate.current;node?.addEventListener("pointerdown",reset);node?.addEventListener("pointermove",motion);node?.addEventListener("keydown",reset);
-  document.addEventListener("visibilitychange",reset);reset();
-  return()=>{clearTimeout(timer);node?.removeEventListener("pointerdown",reset);node?.removeEventListener("pointermove",motion);node?.removeEventListener("keydown",reset);document.removeEventListener("visibilitychange",reset)};
- },[open,portalTarget,exiting,introActive,adActive,promoFailed,navigationFocused,orbitHold]);
+ // No idle replay: the app moons and lens are independent of the commercial.
  useEffect(()=>{
   if(open||!promoHandoff)return;
   const dismiss=()=>dismissTransferredPromo();
@@ -303,19 +319,16 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
     <div className="hhEntryBody" data-portrait-ad={orbitHold??((adActive||adLeaving)&&adPortrait)} data-intro={introActive} data-single-orb={introActive&&!adLeaving}>
      {utilities("top")}
      {(!introActive||adLeaving)&&<figure ref={promoAnchor} className="hhEntryPhoto" data-wallpaper-topic={selectedTopic} data-commercial={adActive||adLeaving} data-intro={introActive}>
-      <HomeEntryTopicWallpaper topic={selectedTopic} active={open&&!exiting} showCredit={!adActive&&!introActive}/>
-      {qiblaPrompt&&!navigationFocused&&!exiting&&selectedTopic==="kaaba"&&<section className="hhEntryQiblaOffer" aria-label="Qibla navigation option">
-       <p role="status">Would you like to know which way the Kaaba is?</p>
-       <div><button type="button" className="hhEntryQiblaYes" onClick={activateDirection}>Yes · Find Qibla</button><button type="button" onClick={()=>setQiblaPrompt(false)}>Not now</button></div>
-      </section>}
+      <div className="hhEntryCommercialRest" aria-hidden="true"><strong>1Muslim.Live</strong></div>
+
      </figure>}
      <div className="hhEntryLockZone" data-navigation={navigationStarted?"active":"idle"} data-navigation-focused={navigationFocused} data-qibla-offer={qiblaPrompt} data-handoff={handoff} data-visual-night={night} data-captured={captured} data-topic={selectedTopic} data-intro-speaking={introSpeaking}>
       <svg className="hhEntryConstellations" viewBox="0 0 400 320" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
        <g fill="none" stroke="currentColor" strokeWidth=".65" opacity=".5"><path d="M16 58l34-24 30 18 23-35M306 30l28 29 43-11 11 40M12 245l37-28 29 15 24 42M292 268l27-32 37 16 32-31"/></g>
        {Array.from({length:44},(_,i)=><circle key={i} cx={(i*79+16)%397} cy={(i*53+23)%317} r={i%7===0?1.5:.65} fill="currentColor" opacity={.25+(i%5)*.12}/>)}
       </svg>
-      <div className="hhEntryDialStage">
-      <button className="hhEntryGo" type="button" onClick={activateOrb} aria-label={introActive?"Enter HudHud":selectedTopic==="commercial"?"Play One Muslim commercial":selectedTopic!=="kaaba"?"Open "+chosen.label:captured?"Open Kaaba presentation":navigationFocused?"Unlock destinations":"Ask for Qibla direction"} aria-disabled={exiting}>
+      <div className="hhEntryDialStage" data-orb-loaded={orbLoaded&&!navigationFocused}>
+      <button className="hhEntryGo" type="button" onClick={activateOrb} onPointerDown={coreDown} onPointerMove={coreMove} onPointerUp={e=>coreUp(e,true)} onPointerCancel={e=>coreUp(e,false)} onLostPointerCapture={e=>coreUp(e,false)} aria-label={introActive?"Enter HudHud":!orbLoaded?"Enter Search Home":navigationFocused?(captured?"Open Kaaba presentation":"Unlock destinations"):"Open "+chosen.label} aria-disabled={exiting}>
        <svg className="hhEntryWaveField" viewBox="0 0 280 280" fill="none" aria-hidden="true">
         <defs><linearGradient id="hhEntryWaveSpectrum" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#72d5f6"/><stop offset=".48" stopColor="#7664eb"/><stop offset="1" stopColor="#c19bf8"/></linearGradient></defs>
         {waves.map(({path,line})=><path key={line} d={path} stroke="url(#hhEntryWaveSpectrum)" strokeWidth={line===3?1.65:.8} opacity={.45+line*.065} style={{animationDelay:line*-.43+"s"}}/>)}
@@ -329,13 +342,22 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
         <HudHudNanoOrb listening={handoff&&!!mic?.active} speaking={introSpeaking} soundLevel={introEnergy} processing={navigationStarted&&direction.status==="locating"}/>
        </span>
        <span className="hhEntryType" aria-hidden="true" key={exiting?"unlock":selectedTopic}>
-        <strong>{introActive?"HudHud":chosen.label}</strong>
-        <small>{exiting?"Opening…":introActive?"Welcome · tap for Search":selectedTopic==="commercial"?"Commercial · tap to play":selectedTopic!=="kaaba"?"Tap to open ↗":captured?"Aligned · open ↗":navigationFocused?(direction.status==="locating"?"Finding direction…":"Tap to unlock menu"):qiblaPrompt?"Choose Yes to navigate":navigationStarted?"Tap to find Qibla":"Tap to align"}</small>
+        <strong>{introActive||!orbLoaded?"HudHud":chosen.label}</strong>
+        <small>{exiting?"Opening…":!orbLoaded?"Tap for Search · drag an app in":introActive?"Welcome · tap for Search":selectedTopic==="commercial"?"Commercial · tap to play":!navigationFocused?"Tap to open ↗":captured?"Aligned · open ↗":navigationFocused?(direction.status==="locating"?"Finding direction…":"Tap to unlock menu"):qiblaPrompt?"Choose Yes to navigate":navigationStarted?"Tap to find Qibla":"Tap to align"}</small>
        </span>
       </button>
-      <HomeEntryOrbitMenu selected={selectedTopic} onSelect={selectTopic} onSpinStart={spinStarted} onSpinEnd={spinEnded} captured={captured} focused={navigationFocused}/>
+      {orbLoaded&&!navigationFocused&&<div ref={lens} className="hhEntryOrbLens" aria-label={chosen.label+" preview"} data-topic={selectedTopic}>
+       {selectedTopic==="games"?<HomeEntryGameLens/>:<HomeEntryTopicWallpaper topic={selectedTopic} active={open&&!exiting} showCredit lens/>}
+       <span className="hhEntryLensIcon" aria-hidden="true"><EntryDestinationIcon id={selectedTopic}/></span>
+      </div>}
+      <HomeEntryOrbitMenu selected={selectedTopic} loaded={orbLoaded&&!navigationFocused} onSelect={selectTopic} onSpinStart={spinStarted} onSpinEnd={spinEnded} captured={captured} focused={navigationFocused}/>
       </div>
+      {qiblaPrompt&&!navigationFocused&&!exiting&&selectedTopic==="kaaba"&&<section className="hhEntryQiblaOffer" aria-label="Qibla navigation option">
+       <p role="status">Would you like to know which way the Kaaba is?</p>
+       <div><button type="button" className="hhEntryQiblaYes" onClick={activateDirection}>Yes · Find Qibla</button><button type="button" onClick={()=>setQiblaPrompt(false)}>Not now</button></div>
+      </section>}
       <div className="hhEntryStatusRow">
+      {orbLoaded&&!navigationFocused&&<button type="button" className="hhEntryClearLens" onClick={clearOrb} aria-label="Remove app from orb">Release {chosen.label} ↗</button>}
       {selectedTopic==="kaaba"&&navigationStarted&&!captured&&<button type="button" className="hhEntryKaabaManual" onClick={()=>launchTopic("kaaba")}>Explore Kaaba ↗</button>}
       <button type="button" className="hhEntryDirectionAction" data-live={direction.live} onClick={navigationFocused?activateDirection:offerQibla} disabled={orbitHold!==null||direction.status==="locating"}
        aria-label={direction.bearing===null?"Enable location and motion to find the direction of the Kaaba":direction.live?"Recalibrate direction to the Kaaba": "Enable live direction; bearing "+Math.round(direction.bearing)+" degrees from true north"}>
