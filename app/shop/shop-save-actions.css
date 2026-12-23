@@ -1,0 +1,15 @@
+/* Shared icon-only actions for actual product cards, not category links. */
+.oneShopSaveActions{display:flex;align-items:center;justify-content:flex-end;gap:4px;padding:4px;flex-wrap:wrap;margin-top:auto}
+.oneShopSaveActions>button.oneShopSaveIcon{box-sizing:border-box;display:inline-grid;place-items:center;flex:0 0 44px;width:44px;min-width:44px;height:44px;min-height:44px;padding:0;border:1px solid var(--shop-line,#dedede);border-radius:50%;background:var(--shop-bg,var(--shop-paper,#fff));color:var(--shop-ink,#17202d);cursor:pointer;transition:background .16s,color .16s,border-color .16s,transform .16s}
+.oneShopSaveActions>button.oneShopSaveIcon svg{display:block;width:22px;height:22px;pointer-events:none}
+.oneShopSaveActions>button.oneShopSaveIcon[aria-pressed=true],.oneShopSaveActions>button.oneShopSaveIcon[aria-pressed=true]:hover{background:#edf7f0;color:#126340;border-color:#a5cdb4}
+.oneShopSaveActions>button.oneShopSaveIcon:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
+.oneShopSaveActions>button.oneShopSaveIcon:disabled{opacity:.5;cursor:default}
+.oneShopSaveActions>button.oneShopSaveIcon:not(:disabled):active{transform:scale(.93)}
+.oneShopSaveNotice{font-size:12px;line-height:1.4;color:var(--shop-ink,#17202d);margin:4px;padding:6px;border:1px solid var(--shop-line,#ddd);border-radius:8px}
+.homeShopProductLink{display:flex;flex-direction:column;flex:1;min-width:0;text-decoration:none;color:inherit}
+.hhShopFeaturedProductCard,.shcShopOtherCard{display:flex;flex-direction:column;min-width:0;scroll-snap-align:start;border:1px solid var(--shop-line);border-radius:12px;background:var(--shop-card);overflow:hidden}
+.hhShopFeaturedCards .hhShopFeaturedProductCard>.hhShopFeaturedProduct,.shcShopHero .shcShopOtherCard>.shcShopOther{width:100%;flex:1}
+.shcShopHero .shcShopOthers{grid-auto-columns:minmax(104px,calc((100% - 16px)/3))}
+@media(prefers-reduced-motion:reduce){.oneShopSaveActions>button.oneShopSaveIcon{transition:none;transform:none!important}}
+@media(forced-colors:active){.oneShopSaveActions>button.oneShopSaveIcon[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-3px}}

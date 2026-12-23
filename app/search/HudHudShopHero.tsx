@@ -2,7 +2,7 @@
 import {useEffect,useId,useLayoutEffect,useRef,useState} from "react";
 import {showHudHudProduct} from "../lib/hudhud-in-place-answer";
 import {DecodedPublicPhoto} from "../components/DecodedPublicPhoto";
-import {ShopSaveButtons} from "../shop/ShopSavedLists";
+import {ShopSaveButtons,ShopSavedBoundary,ShopSaveNotice} from "../shop/ShopSavedLists";
 import {shopMerchantHome,shopProductDetails,shopProductOpinion,type HudHudShopVoice} from "../lib/hudhud-shop-presentation";
 import type {HudHudShopProduct} from "../lib/hudhud-shopping-intent";
 import {amazonProductAffiliateUrl,AMAZON_AFFILIATE_DISCLOSURE} from "../lib/one-shop-amazon";
@@ -66,9 +66,13 @@ const reducedMotion=()=>window.matchMedia("(prefers-reduced-motion: reduce)").ma
 const compactPrice=(price:string|null)=>price?.replace(/^USD\s+/,"$")||"See store price";
 type PriorPhoto={src:string;title:string};
 
-export default function HudHudShopHero({subject,onClose,speakerOn=true,onNarrate,onInteraction,userInputActive=false,initialProductUrl,backToShop=false}:{
+type ShopHeroProps={
  subject:string;onClose:()=>void;speakerOn?:boolean;onNarrate?:HudHudShopVoice;onInteraction?:()=>void;userInputActive?:boolean;initialProductUrl?:string;backToShop?:boolean;
-}){
+};
+export default function HudHudShopHero(props:ShopHeroProps){
+ return <ShopSavedBoundary><HudHudShopHeroContent {...props}/></ShopSavedBoundary>;
+}
+function HudHudShopHeroContent({subject,onClose,speakerOn=true,onNarrate,onInteraction,userInputActive=false,initialProductUrl,backToShop=false}:ShopHeroProps){
  const {products,status,error,retry}=useHudHudShopResults("shop for "+subject,true);
  const [selected,setSelected]=useState(initialProductUrl||"");
  const [showSimilar,setShowSimilar]=useState(true);
@@ -197,19 +201,19 @@ export default function HudHudShopHero({subject,onClose,speakerOn=true,onNarrate
       <button type="button" onClick={()=>{onInteraction?.();setShowSimilar(value=>!value)}} aria-expanded={showSimilar} aria-controls={similarId}
        disabled={products.length<2}><Icon kind="similar"/>Similar<span className="shcShopCount">{Math.max(0,products.length-1)}</span></button>
      </div>
-     <ShopSaveButtons product={product}/>
+     <ShopSaveButtons product={product}/><ShopSaveNotice/>
      {amazonHref&&product.availability!=="Out of stock"&&<p className="shcShopAffiliateDisclosure">{AMAZON_AFFILIATE_DISCLOSURE}</p>}
      {showSimilar&&products.length>1&&<div className="shcShopSimilar" id={similarId}>
       <div className="shcShopSimilarHeading"><span>Explore similar</span><small>{products.length>3?"Swipe for more":"Tap a photo"}</small></div>
       <div className="shcShopOthers" role="group" aria-label="Similar products">
-       {products.map(item=><button className="shcShopOther" key={item.productUrl} type="button"
+       {products.map(item=><article className="shcShopOtherCard" key={item.productUrl}><button className="shcShopOther" type="button"
         aria-label={"Select "+item.title+" from "+item.merchant+(item.price?", "+item.price:"")} aria-pressed={item.productUrl===product.productUrl}
         aria-busy={pending===item.productUrl} title={item.title+(item.price?" · "+item.price:"")}
         onClick={()=>void selectProduct(item)}>
         <ProductPhoto src={item.imageUrl&&!failedPhotos.has(item.imageUrl)?item.imageUrl:null} title={item.title}/>
         <span className="shcShopOtherCopy"><b>{item.title}</b><strong>{item.price||"See store price"}</strong>
          <small>{item.merchant}</small>{item.availability&&<small>{item.availability}</small>}</span>
-       </button>)}
+       </button><ShopSaveButtons product={item}/></article>)}
       </div>
      </div>}
      <div className="shcShopFooter">
