@@ -11,7 +11,7 @@ type Prompt={question:string;choices:Choice[];quiz:boolean};
 export type HomeConversationReviewEntry=HudHudSpeechEntry&{conversationId?:string;turnId?:number};
 export type HomeTurn={
  id:number;message:string;at:number;history:Message[];chat:boolean;subject:string;
- recentAnchor?:HomeConversationAnchor|null;
+ recentAnchor?:HomeConversationAnchor|null;privateAttachment?:boolean;
  photoReference?:boolean;photoResolution?:ContextPhotoResolution|null;photoAnchor?:ContextPhotoAnchor|null;
 };
 const tidy=(text:string)=>text.toLowerCase().normalize("NFKD").replace(/\p{M}/gu,"")
@@ -158,12 +158,19 @@ export function createHomeConversation(){
   if(last&&(chat||!plan.photoReference||!plan.photoResolution))last={...last,photoAnchor:null};
   return active;
  }
+ // Private file analysis is local to the mounted transcript. Never reuse its
+ // content for public search, photo anchors, model history or saved chats.
+ function beginPrivateAttachment(text:string,now=Date.now()):HomeTurn{
+  last=null;context=[];group=null;offer.current=null;
+  active={id:++sequence,message:text.trim().slice(0,1800),at:now,history:[],chat:true,subject:"Private file",recentAnchor:null,privateAttachment:true,photoReference:false,photoResolution:null,photoAnchor:null};
+  return active;
+ }
  function complete(turn:HomeTurn,answer:string,now=Date.now(),photoEvidence?:ContextPhotoEvidence){
   if(turn!==active||!answer.trim())return false;
   active=null;
   const user:Message={role:"user",content:turn.message};
   const assistant:Message={role:"assistant",content:answer.trim().slice(0,12000)};
-  context=homeContext([...turn.history,user,assistant]);
+  context=turn.privateAttachment?[]:homeContext([...turn.history,user,assistant]);
   // A clarification does not extend the original public anchor lifetime.
   // An explicit character selection disambiguates that same anchor without
   // inventing a cast member or claiming that any photo has been rendered.
@@ -172,7 +179,7 @@ export function createHomeConversation(){
   const photoAnchor=turn.chat?null:turn.photoResolution?
    retained&&turn.photoResolution.kind==="resolved"?{...retained,candidate:turn.photoResolution.candidate,mixedScreen:false}:retained:
    homeContextPhotoAnchor(turn.message,now,photoEvidence);
-  last={prompt:homePrompt(assistant.content,turn.subject),at:now,subject:turn.subject,chat:turn.chat,photoAnchor};
+  last=turn.privateAttachment?null:{prompt:homePrompt(assistant.content,turn.subject),at:now,subject:turn.subject,chat:turn.chat,photoAnchor};
   const gap=turn.at-(review.at(-1)?.updatedAt??turn.at);
   // Keep the complete in-memory transcript for this mounted Home session.
   // Only homeContext (the model request window) is bounded; reset/unmount
@@ -181,7 +188,7 @@ export function createHomeConversation(){
   review=[...review,
    {...identity,id:turn.id*2,speaker:"user",text:turn.message,at:turn.at,updatedAt:turn.at,pauseBeforeMs:gap>=1800?gap:0},
    {...identity,id:turn.id*2+1,speaker:"hudhud",text:assistant.content,at:now,updatedAt:now,pauseBeforeMs:0}];
-  historyListener?.(turn,assistant.content,photoEvidence);
+  if(!turn.privateAttachment)historyListener?.(turn,assistant.content,photoEvidence);
   return true;
  }
  function restore(lines:Message[],subject:string,now=Date.now()){
@@ -204,7 +211,7 @@ export function createHomeConversation(){
   if(!key||voice?.key===key&&now-voice.at<1600)return false;
   voice={key,at:now};return true;
  }
- return {classify,begin,complete,reset,restore,acceptVoice,offer,get review(){return review},
+ return {classify,begin,beginPrivateAttachment,complete,reset,restore,acceptVoice,offer,get review(){return review},
   resolveAnchor(anchor:unknown){return resolveHomeConversationMessage(review,anchor)},
   listenHistory(listener:typeof historyListener){historyListener=listener;return ()=>{if(historyListener===listener)historyListener=null}},
   cancel(){active=null},current(turn:HomeTurn){return active===turn}};
