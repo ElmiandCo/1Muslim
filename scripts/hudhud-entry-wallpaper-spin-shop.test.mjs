@@ -21,16 +21,16 @@ test("spin is continuous in both directions, wraps around and prefers the real K
  assert.ok(css.includes("touch-action:none!important"));
  assert.ok(css.includes("background:none!important;border:0!important;box-shadow:none!important"));
 });
-test("every selected feature owns its wallpaper and credits; photo decodes before a 200ms handoff",()=>{
+test("every selected feature owns its orb lens photo and credits; photo decodes before a 200ms handoff",()=>{
  const gate=read("app/search/HomeIntroBoundary.tsx"),wall=read("app/search/HomeEntryTopicWallpaper.tsx"),css=read("app/search/hudhud-entry.css");
  assert.ok(gate.includes("chooseManually();setSelectedTopic(topic)"));
- assert.ok(gate.includes("topic={selectedTopic}"));
+ assert.ok(gate.includes("topic={selectedTopic} active={open&&!exiting} showCredit lens"));
  assert.ok(!gate.includes("setPhoto(index)"));
  for(const {id} of ENTRY_TOPICS)assert.ok(wall.includes(id+":["),id);
  assert.ok(wall.includes("img.decode"));
  assert.ok(wall.includes("previous:old.current"));
  assert.ok(wall.includes("displayed.photo.pageUrl"));
- assert.ok(wall.includes("if(!alive)return"));
+ assert.ok(wall.includes("if(!alive)return"));assert.ok(wall.includes("state.current?.topic===topic"));assert.ok(wall.includes("peekHudHudShopPreview"));
  assert.ok(css.includes("hhEntryWallpaperIn .2s"));
  assert.ok(ENTRY_KAABA_WALLPAPER.pageUrl.includes("Kaaba_at_night_in_2024.jpg"));
 });

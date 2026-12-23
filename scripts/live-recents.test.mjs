@@ -208,7 +208,7 @@ test("Home places Live ReCents before the logo and the actual voice toggle besid
  }
  assert.match(memberHome,/ref=\{headerSpeaker\} className="smhHeaderSpeaker"/);
  assert.match(memberHome,/headerSpeaker\.current\?\.getBoundingClientRect\(\)/);
- assert.match(memberHome,/<HomeDrawerHeaderEntry night=\{night\} account=\{\{id:member\.id,name:displayName,avatarUrl:avatar\(member\)\}\}[\s\S]*?onSelectHistory=\{openHistory\} blocked=\{profileSlideOpen\|\|nameEditor\|\|Boolean\(imageStudioPrompt\)\}/);
+ assert.match(memberHome,/<HomeDrawerHeaderEntry night=\{night\} account=\{\{id:member\.id,name:displayName,avatarUrl:avatar\(member\)\}\}[\s\S]*?onSelectHistory=\{openHistory\} blocked=\{nameEditor\|\|Boolean\(imageStudioPrompt\)\}/);
  assert.match(guestLanding,/<HomeDrawerHeaderEntry night=\{night\} account=\{null\} onSignIn=\{onSignIn\} audio=\{\{speaker:\{enabled:voiceOn,onToggle:onToggleVoice\}/);
 });
 test("real guest and member transport retain original leases across outcome and abort paths",async()=>{

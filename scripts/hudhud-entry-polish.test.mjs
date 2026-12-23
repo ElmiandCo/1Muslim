@@ -56,8 +56,8 @@ test("Qibla focus collapses and unlocks the other destinations, with independent
  assert.ok(css.includes('button[data-collapsed=true]'));
  assert.ok(css.includes("hhEntryOrbitFloat"));
  assert.ok(orbit.includes("--float-time"));
- assert.ok(gate.includes("setTimeout(()=>{setQiblaPrompt(false);setAdActive(true)},4000)"));
- assert.ok(gate.includes("if(interacted.current)return true"));
+ assert.ok(!gate.includes("setAdActive(true)"));
+ assert.ok(gate.includes("setAdActive(false);setAdLeaving(false);return false"));
  assert.ok(gate.includes("<HomeEntryPromoDock"));
  assert.ok(player.includes('/videos/1muslim-commercial.mp4'));
 });
