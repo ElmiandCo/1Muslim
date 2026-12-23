@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {createStoriesVisualDirector} from '../lib/server/stories-pilot-director.mjs';
 const ownerId='11111111-1111-1111-1111-111111111111',sessionKey='home-session';
 const event=(overrides={})=>({ownerId,sessionKey,turn:1,sequence:1,phase:'interim',exposure:'public',visualAllowed:true,kind:'still',semanticKey:'cat',sceneKey:'scene1',role:'base',previewKey:'cat',...overrides});
@@ -36,7 +37,7 @@ test('shop, reader, map and existing video are routes, not Atlas jobs',()=>{
  assert.equal(d.advance(event({sequence:2,phase:'settled',kind:'atlas-image'})).action,'await-authorization');
 });
 function fixture(){
- const d=director(),jobId='22222222-2222-2222-2222-222222222222',assetId='a'.repeat(64),sha256='b'.repeat(64);
+ const d=director(),jobId='22222222-2222-2222-2222-222222222222',assetId='a'.repeat(64),sha256=createHash('sha256').update(new Uint8Array(32)).digest('hex');
  const lease=d.advance(event({phase:'settled',kind:'atlas-video',semanticKey:'cat-jumping-into-jungle'})).lease;
  const request={...lease,jobId,revision:4,shot:0,assetId,sha256};
  const job={id:jobId,ownerId,revision:4,cancelled:false,reference:{characterId:'synthetic',version:'33333333-3333-3333-3333-333333333333',sha256:'c'.repeat(64)},shots:[{assetId,assetSha256:sha256,seconds:5,attempt:{phase:'completed'}}]};
