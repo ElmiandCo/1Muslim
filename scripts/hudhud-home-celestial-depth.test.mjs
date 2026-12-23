@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {HOME_SKY_LINES,HOME_SKY_VECTORS,homeSkyPose,projectHomeSky,homeWaveEnergy,deformHomeStrand} from "../app/search/home-cinematic-sky.mjs";
+import {HOME_SKY_LINES,HOME_SKY_VECTORS,homeSkyPose,homeSkyObserver,homeSkyReferencePose,HOME_SKY_DEFAULT_OBSERVER,projectHomeSky,homeWaveEnergy,deformHomeStrand} from "../app/search/home-cinematic-sky.mjs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 test("Night Home rotates real catalog geometry without distorting source positions",()=>{
  assert.ok(HOME_SKY_VECTORS.length>500&&HOME_SKY_VECTORS.length<2000);
@@ -26,4 +26,36 @@ test("Fluid strands bend locally and settle exactly; transient taps cannot delet
  assert.ok(source.includes("stopBend()")&&source.includes("document.hidden")&&source.includes("window.clearInterval(skyTimer)"));
  assert.ok(source.includes('data-sky-geometry="J2000"')&&source.includes('ref={helixRef}'));
  assert.ok(css.includes("hhAmbientFilament")&&css.includes("data-ambient-paused=true")&&css.includes("prefers-reduced-motion:reduce"));
+});
+
+test("Reference sky is available immediately without asking for a location",()=>{
+ const raw={latitude:44.978,longitude:-93.267};
+ for(const state of ["prompt","denied","unknown"]){
+  assert.equal(homeSkyObserver(state,raw),HOME_SKY_DEFAULT_OBSERVER);
+ }
+ assert.equal(homeSkyObserver("granted",null),HOME_SKY_DEFAULT_OBSERVER);
+ assert.equal(homeSkyObserver("granted",{latitude:91,longitude:0}),HOME_SKY_DEFAULT_OBSERVER);
+ assert.equal(homeSkyObserver("granted",{latitude:0,longitude:Infinity}),HOME_SKY_DEFAULT_OBSERVER);
+ assert.deepEqual(homeSkyObserver("granted",raw),{latitude:45,longitude:-93.25,kind:"device"});
+ const epoch=946728000000,ref=HOME_SKY_DEFAULT_OBSERVER;
+ const a=homeSkyReferencePose(0,800,ref,epoch),b=homeSkyReferencePose(800,800,ref,epoch);
+ assert.ok(Math.abs(a.yaw-((280.46061837+ref.longitude+360)%360))<1e-9);
+ assert.equal(a.tilt,ref.latitude);
+ assert.ok(Math.abs(((b.yaw-a.yaw+360)%360)-38)<1e-9);
+ assert.ok(b.near<b.middle&&b.middle<b.far);
+ const local=homeSkyReferencePose(0,800,homeSkyObserver("granted",{latitude:-30,longitude:120}),epoch);
+ assert.equal(local.tilt,-30);assert.notEqual(local.yaw,a.yaw);
+ assert.ok(projectHomeSky(HOME_SKY_VECTORS,a.yaw,a.tilt,390,844).some(p=>p.visible));
+});
+test("Decorative background cannot request GPS, motion access, persistence or network",()=>{
+ const source=read("app/search/SearchCinematicRipples.tsx"),css=read("app/search/search-cinematic-black.css");
+ assert.doesNotMatch(source,/getCurrentPosition|watchPosition|requestPermission|getUserMedia|localStorage|sessionStorage|fetch\(/);
+ assert.match(source,/permission\?\.state==="granted"/);
+ assert.match(source,/granted\?recentQiblaLocation\(\):null/);
+ assert.match(source,/navigator\.permissions\.query\(\{name:"geolocation"\}\)/);
+ assert.match(source,/lease!==permissionGeneration\|\|!night\|\|!visible\|\|document\.hidden/);
+ assert.match(source,/permission\?\.removeEventListener\("change",drawSky\)/);
+ assert.match(source,/homeSkyReferencePose\(active\?window\.scrollY:0/);
+ assert.ok(source.includes('Illustrative sky · Fridley, MN reference'));
+ assert.ok(css.includes(".smhCinematicNight>.smhCinematicBackdrop>.smhCinematicSkyReference{display:block;}"));
 });

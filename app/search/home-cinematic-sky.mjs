@@ -1,4 +1,4 @@
-// Decorative J2000 celestial sphere; not a live local sky or horizon chart.
+// Decorative J2000 celestial sphere with an approximate reference orientation; not a live horizon chart.
 // Line geometry from Olaf Frohn, d3-celestial, pinned 7e720a3de062059d4c5400a379146a601d9010e0.
 // https://github.com/ofrohn/d3-celestial/blob/7e720a3de062059d4c5400a379146a601d9010e0/data/constellations.lines.json
 // BSD-3-Clause notice: /licenses/home-constellations.txt. Conventional lines,
@@ -16,6 +16,26 @@ export function homeSkyPose(scrollY,viewportHeight){
  const y=Math.max(0,finite(scrollY)),h=Math.max(320,finite(viewportHeight)),turns=y/h;
  return {yaw:(84+38*turns)%360,tilt:24+9*Math.sin(turns*.8),
   near:-Math.min(112,y*.11),middle:-Math.min(62,y*.065),far:-Math.min(24,y*.024)};
+}
+// Public, deliberately approximate city reference, never a user's address.
+// Do not obtain, persist or send a position for decoration.
+export const HOME_SKY_DEFAULT_OBSERVER=Object.freeze({latitude:45.08,longitude:-93.26,kind:"reference"});
+export function homeSkyObserver(permission,previouslyConsented){
+ const latitude=previouslyConsented?.latitude,longitude=previouslyConsented?.longitude;
+ if(permission!=="granted"||!Number.isFinite(latitude)||!Number.isFinite(longitude)||
+    Math.abs(latitude)>90||Math.abs(longitude)>180)return HOME_SKY_DEFAULT_OBSERVER;
+ // A decorative background needs only coarse orientation, not exact GPS.
+ return {latitude:Math.round(latitude*4)/4,longitude:Math.round(longitude*4)/4,kind:"device"};
+}
+export function homeSkyReferencePose(scrollY,viewportHeight,observer,epochMs){
+ const base=homeSkyPose(scrollY,viewportHeight);
+ const reference=observer||HOME_SKY_DEFAULT_OBSERVER;
+ // Approximate Greenwich mean sidereal angle from the J2000 epoch;
+ // the starting view is oriented toward the reference zenith.
+ const days=(Number.isFinite(epochMs)?epochMs-946728000000:0)/86400000;
+ const local=280.46061837+360.98564736629*days+reference.longitude;
+ return {...base,yaw:((local+base.yaw-84)%360+360)%360,
+  tilt:clamp(reference.latitude+base.tilt-24,-89.5,89.5)};
 }
 export function projectHomeSky(vectors,yaw,tilt,width,height){
  if(![yaw,tilt,width,height].every(Number.isFinite)||width<=0||height<=0)return [];

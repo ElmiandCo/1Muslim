@@ -604,3 +604,8 @@
  .smhCinematicBackdrop>.smhCinematicDepthOrb{transform:none!important;}
 }
 @media(forced-colors:active){.smhCinematicBackdrop>.smhCinematicSky{display:none!important;}}
+
+/* A factual label for the decorative reference, never a claimed live sky. */
+.smhCinematicBackdrop>.smhCinematicSkyReference{display:none;position:absolute;bottom:calc(5px + env(safe-area-inset-bottom));left:10px;z-index:4;pointer-events:none;font:500 9px/1.2 system-ui,sans-serif;letter-spacing:.01em;color:#a9bed4;opacity:.72;}
+.smhCinematicNight>.smhCinematicBackdrop>.smhCinematicSkyReference{display:block;}
+@media(forced-colors:active){.smhCinematicBackdrop>.smhCinematicSkyReference{display:none!important;}}

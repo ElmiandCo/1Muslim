@@ -1,27 +1,38 @@
 "use client";
 
 import {useEffect,useRef} from "react";
-import {HOME_SKY_LINES,HOME_SKY_VECTORS,homeSkyPose,projectHomeSky,homeWaveEnergy,deformHomeStrand} from "./home-cinematic-sky.mjs";
+import {HOME_SKY_LINES,HOME_SKY_VECTORS,homeSkyPose,homeSkyObserver,homeSkyReferencePose,projectHomeSky,homeWaveEnergy,deformHomeStrand} from "./home-cinematic-sky.mjs";
+import {recentQiblaLocation} from "../lib/qibla-session-location";
 import "./hudhud-conversation-heartbeat.css";
 
 /** Existing Home backdrop, no mic, input, scroll ownership or network changes.
- * Real J2000 geometry decorates night mode; not a local sky prediction. */
+ * The sky works without location; only a recent explicitly consented, still
+ * granted in-memory compass position may change its approximate orientation.
+ * No new location or motion permission request and no location data upload. */
 export default function SearchCinematicRipples(){
- const layerRef=useRef<HTMLDivElement>(null),skyRef=useRef<HTMLCanvasElement>(null),helixRef=useRef<SVGSVGElement>(null),rippleRef=useRef<HTMLDivElement>(null);
+ const layerRef=useRef<HTMLDivElement>(null),skyRef=useRef<HTMLCanvasElement>(null),helixRef=useRef<SVGSVGElement>(null),rippleRef=useRef<HTMLDivElement>(null),skyLabelRef=useRef<HTMLSpanElement>(null);
  useEffect(()=>{
   const layer=layerRef.current,host=layer?.parentElement,canvas=skyRef.current,helix=helixRef.current,ripples=rippleRef.current;
   if(!layer||!host||!canvas||!helix||!ripples)return;
   const motion=window.matchMedia("(prefers-reduced-motion: reduce), (update: slow)");
   const connection=(navigator as Navigator&{connection?:{saveData?:boolean}}).connection;
   let scrollFrame=0,bendFrame=0,pulseFrame=0,pulseTimer=0,skyTimer=0;
-  let w=0,h=0,dpr=1,night=false,active=false,initialized=false;
+  let w=0,h=0,dpr=1,night=false,active=false,visible=false,initialized=false;
+  let permission:PermissionStatus|null=null,permissionGeneration=0,skyEpoch=Date.now();
   const paths=Array.from(helix.querySelectorAll<SVGPathElement>("[data-fluid-strand]")).map(node=>({node,original:node.getAttribute("d")||""}));
   const ctx=canvas.getContext("2d");
   const enabled=()=>!motion.matches&&!connection?.saveData&&!document.hidden;
   const pose=()=>homeSkyPose(window.scrollY,h||window.innerHeight);
   const drawSky=()=>{
    if(!ctx||!night||document.hidden||!w||!h)return;
-   const {yaw,tilt}=pose(),points=projectHomeSky(HOME_SKY_VECTORS,yaw,tilt,w,h);
+   // Reading permission state cannot trigger a browser location prompt.
+   const granted=permission?.state==="granted";
+   const reference=homeSkyObserver(granted?"granted":"unknown",granted?recentQiblaLocation():null);
+   const label=reference.kind==="device"?"Illustrative sky · Nearby reference":"Illustrative sky · Fridley, MN reference";
+   if(skyLabelRef.current&&skyLabelRef.current.textContent!==label)skyLabelRef.current.textContent=label;
+   if(canvas.dataset.skyReference!==reference.kind)canvas.dataset.skyReference=reference.kind;
+   const {yaw,tilt}=homeSkyReferencePose(active?window.scrollY:0,h||window.innerHeight,reference,skyEpoch);
+   const points=projectHomeSky(HOME_SKY_VECTORS,yaw,tilt,w,h);
    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
    ctx.strokeStyle="#a5bad6";ctx.globalAlpha=.105;ctx.lineWidth=.55;ctx.beginPath();
    // Never connect across the hidden hemisphere.
@@ -37,6 +48,21 @@ export default function SearchCinematicRipples(){
     ctx.beginPath();ctx.arc(p.x,p.y,i%11===0?1.15:.55+(i%3)*.12,0,Math.PI*2);ctx.fill();
    }
    ctx.globalAlpha=1;
+  };
+  const clearSkyPermission=()=>{
+   ++permissionGeneration;
+   permission?.removeEventListener("change",drawSky);
+   permission=null;
+  };
+  const readSkyPermission=()=>{
+   clearSkyPermission();
+   const lease=permissionGeneration;
+   if(!night||!visible||!navigator.permissions?.query)return;
+   // Only check an existing grant. The backdrop NEVER calls geolocation.
+   void navigator.permissions.query({name:"geolocation"}).then(status=>{
+    if(lease!==permissionGeneration||!night||!visible||document.hidden)return;
+    permission=status;status.addEventListener("change",drawSky);drawSky();
+   }).catch(()=>{});
   };
   const depth=()=>{
    const p=active?pose():{near:0,middle:0,far:0};
@@ -56,9 +82,11 @@ export default function SearchCinematicRipples(){
    depth();drawSky();
   };
   const sync=()=>{
-   const nextNight=host.classList.contains("smhCinematicNight"),nextActive=enabled();
-   if(initialized&&night===nextNight&&active===nextActive)return;
-   initialized=true;night=nextNight;active=nextActive;
+   const nextNight=host.classList.contains("smhCinematicNight"),nextActive=enabled(),nextVisible=!document.hidden;
+   if(initialized&&night===nextNight&&active===nextActive&&visible===nextVisible)return;
+   if(!initialized||night!==nextNight)skyEpoch=Date.now();
+   initialized=true;night=nextNight;active=nextActive;visible=nextVisible;
+   if(night&&visible)readSkyPermission();else clearSkyPermission();
    layer.dataset.ambientPaused=active?"false":"true";
    if(skyTimer)window.clearInterval(skyTimer);skyTimer=0;
    if(!active){
@@ -116,13 +144,14 @@ export default function SearchCinematicRipples(){
    motion.removeEventListener("change",sync);document.removeEventListener("visibilitychange",sync);
    if(scrollFrame)cancelAnimationFrame(scrollFrame);if(pulseFrame)cancelAnimationFrame(pulseFrame);
    if(pulseTimer)window.clearTimeout(pulseTimer);if(skyTimer)window.clearInterval(skyTimer);
-   stopBend();delete layer.dataset.heartbeat;ripples.replaceChildren();
+   clearSkyPermission();stopBend();delete layer.dataset.heartbeat;ripples.replaceChildren();
   };
  },[]);
  const strandA="M210 0 C590 90 590 210 210 300 S210 510 590 600 S590 810 210 900 S210 1110 590 1200";
  const strandB="M590 0 C210 90 210 210 590 300 S590 510 210 600 S210 810 590 900 S590 1110 210 1200";
  return <div ref={layerRef} className="smhCinematicBackdrop" aria-hidden="true">
-  <canvas ref={skyRef} className="smhCinematicSky" width={1} height={1} data-sky-geometry="J2000"/>
+  <canvas ref={skyRef} className="smhCinematicSky" width={1} height={1} data-sky-geometry="J2000" data-sky-reference="reference"/>
+  <span ref={skyLabelRef} className="smhCinematicSkyReference">Illustrative sky · Fridley, MN reference</span>
   <svg ref={helixRef} className="smhCinematicForm smhFormHelix" viewBox="0 0 800 1200" preserveAspectRatio="xMidYMid slice" focusable="false">
    <path data-fluid-strand="" d={strandA}/>
    <path data-fluid-strand="" d={strandB}/>
