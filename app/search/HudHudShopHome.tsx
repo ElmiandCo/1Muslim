@@ -3,6 +3,8 @@ import {useEffect,useRef,useState} from "react";
 import OneShopLogo from "../components/OneShopLogo";
 import {SHOP_HOME_CATEGORIES,SHOP_HOME_FEATURED,SHOP_STOREFRONT_FEATURED,SHOP_STOREFRONT_LAYOUTS,type ShopHomeCategory} from "../lib/hudhud-shop-home";
 import ShopListingMedia from "./ShopListingMedia";
+import {ShopSaveButtons} from "../shop/ShopSavedLists";
+import {ShopSearchPill} from "../shop/ShopHeader";
 import {AMAZON_COLLECTIONS,AMAZON_AFFILIATE_DISCLOSURE,amazonCollectionUrl} from "../lib/one-shop-amazon";
 import {hudHudShoppingIntent,type HudHudShopProduct} from "../lib/hudhud-shopping-intent";
 import type {HudHudShopVoice} from "../lib/hudhud-shop-presentation";
@@ -64,6 +66,7 @@ function ProductSlideshow({category,listings,onChoose}:{category:ShopHomeCategor
     <button type="button" className="oneShopProductDetails oneShopHeroDetails" onClick={()=>onChoose(category,product)} aria-label={"View "+product.title+" from "+product.merchant}>
      <small>{product.merchant}</small><strong>{product.title}</strong><b>{price(product.price)}</b><span className="oneShopHeroView">View product <span aria-hidden="true">↗</span></span>
     </button>
+    <ShopSaveButtons product={product}/>
    </article>)}
   </div>
   {listings.length>1&&<div className="oneShopHeroPagination">
@@ -96,6 +99,7 @@ function FeaturedLane({category,onChoose,standalone=false,layout="rail",eager=fa
     <button type="button" className="oneShopProductDetails" onClick={()=>onChoose(category,product)} aria-label={"View "+product.title+" from "+product.merchant}>
      <strong>{product.title}</strong><b>{price(product.price)}</b><small>{product.merchant}</small>
     </button>
+    <ShopSaveButtons product={product}/>
    </article>:<button key={product.productUrl} type="button" className="hhShopFeaturedProduct" onClick={()=>onChoose(category,product)}>
     <span className="hhShopFeaturedImage">{product.imageUrl?<DecodedPublicPhoto src={product.imageUrl} alt={product.title} loading="lazy"/>:<small>Photo unavailable</small>}</span>
     <strong>{product.title}</strong><b>{price(product.price)}</b><small>{product.merchant}</small>
@@ -107,8 +111,7 @@ export default function HudHudShopHome({onClose,speakerOn,onNarrate,onInteractio
  const [filter,setFilter]=useState("All");
  const [search,setSearch]=useState("");
  const [searchError,setSearchError]=useState("");
- const submitSearch=(event:React.FormEvent)=>{
-  event.preventDefault();
+ const submitSearch=()=>{
   const subject=hudHudShoppingIntent("shop for "+search.trim());
   if(!subject){setSearchError("Choose a supported item, such as a prayer mat, Qur’an, hijab or Islamic book.");return;}
   setSearchError("");onInteraction?.();setSelection({subject});
@@ -126,8 +129,8 @@ export default function HudHudShopHome({onClose,speakerOn,onNarrate,onInteractio
   onKeyDown={event=>{if(event.key==="Escape"){event.stopPropagation();onClose()}}}>
   <button type="button" className="shcShopClose" onClick={onClose} aria-label="Close shop homepage">×</button>
   <div className="shcShopScroll">
-   {standalone?<>{storefrontLanes[0]&&<FeaturedLane key={storefrontLanes[0].query} category={storefrontLanes[0]} onChoose={select} standalone layout="hero" eager/>}
-   <form className="oneShopSearch" onSubmit={submitSearch} role="search"><input aria-label="Search 1Shop products" placeholder="Find prayer mats, books, hijabs…" maxLength={140} value={search} onChange={e=>{setSearch(e.target.value);setSearchError("")}}/><button type="submit">Search</button></form>{searchError&&<p role="status" className="oneShopSearchError">{searchError}</p>}</>:<header className="hhShopHomeHeader"><OneShopLogo size={96}/><small>1MUSLIM · MARKETPLACE</small><h2>Discover your next favorite.</h2><p>Worship essentials, modest style, books and thoughtful gifts.</p></header>}
+   {standalone?<><ShopSearchPill value={search} onChange={value=>{setSearch(value);setSearchError("")}} onSubmit={submitSearch} placeholder="Find prayer mats, books, hijabs…" label="Search 1Shop products"/>{searchError&&<p role="status" className="oneShopSearchError">{searchError}</p>}
+   {storefrontLanes[0]&&<FeaturedLane key={storefrontLanes[0].query} category={storefrontLanes[0]} onChoose={select} standalone layout="hero" eager/>}</>:<header className="hhShopHomeHeader"><OneShopLogo size={96}/><small>1MUSLIM · MARKETPLACE</small><h2>Discover your next favorite.</h2><p>Worship essentials, modest style, books and thoughtful gifts.</p></header>}
    <nav id={standalone?"one-shop-categories":undefined} className="hhShopHomeFilters" aria-label="Product departments">{["All","Worship","Style","Learning","Home"].map(group=><button type="button" key={group} aria-pressed={filter===group} onClick={()=>setFilter(group)}>{group}</button>)}</nav>
    <div className="hhShopCategoryGrid" data-filter={filter} aria-label="Browse all supported product categories">{categories.map(category=><button key={category.query} type="button" onClick={()=>select(category)}><span>{category.label}</span><span aria-hidden="true">↗</span></button>)}</div>
    {standalone?<><h2 className="oneShopSectionTitle">{filter==="All"?"Discover real products":filter+" essentials"}</h2><div className="oneShopShelves" key={filter}>{storefrontLanes.slice(1).map((category,index)=><FeaturedLane key={category.query} category={category} onChoose={select} standalone layout={SHOP_STOREFRONT_LAYOUTS[(index+1)%SHOP_STOREFRONT_LAYOUTS.length]}/>)}</div></>:filter==="All"&&<><h3 className="hhShopHomeHeading">Featured finds</h3>{SHOP_HOME_FEATURED.map(category=><FeaturedLane key={category.query} category={category} onChoose={select}/>)}</>}
