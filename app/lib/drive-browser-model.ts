@@ -78,14 +78,14 @@ export function drivePreviewExtension(mediaType:string):string|null{
 }
 /** Validate the exact private signer response before putting a bearer URL into
  * a media element. Never accept another origin, bucket, item, or TTL. */
-export function parseDrivePreviewLink(value:unknown,item:DriveItem,storageUrl:string|undefined,ownerId?:string):string|null{
+export function parseDrivePreviewLink(value:unknown,item:DriveItem,storageUrl:string|undefined,ownerId:string):string|null{
  const extension=drivePreviewExtension(item.mediaType);
- if(!extension||!id(item.id)||!storageUrl||!record(value)||value.expiresIn!==60||typeof value.signedUrl!=="string")return null;
+ if(!extension||!id(item.id)||!id(ownerId)||!storageUrl||!record(value)||value.expiresIn!==60||typeof value.signedUrl!=="string")return null;
  try{
   const base=new URL(storageUrl),url=new URL(value.signedUrl);
   if(base.protocol!=="https:"||url.protocol!=="https:"||url.origin!==base.origin||url.username||url.password||url.hash)return null;
   const segments=url.pathname.split("/");
-  if(segments.length!==8||segments.slice(0,6).join("/")!=="/storage/v1/object/sign/hudhud-private-collections"||!id(segments[6])||(ownerId!==undefined&&segments[6]!==ownerId)||segments[7]!==item.id+extension)return null;
+  if(segments.length!==8||segments.slice(0,6).join("/")!=="/storage/v1/object/sign/hudhud-private-collections"||!id(segments[6])||segments[6]!==ownerId||segments[7]!==item.id+extension)return null;
   if(url.searchParams.getAll("token").length!==1||!url.searchParams.get("token")||Array.from(url.searchParams.keys()).some(k=>k!=="token"))return null;
   return url.href;
  }catch{return null;}

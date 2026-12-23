@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState,type ChangeEvent,type PointerEvent as ReactPointerEvent} from "react";
 import Link from "next/link";
 import styles from "./FilesWorkspace.module.css";
+import PrivateFileUse from "../components/PrivateFileUse";
 type Kind="Photos"|"Videos"|"Audio"|"Documents";
 type Entry={id:string;file:File;url:string;kind:Kind};
 const CATEGORIES=["All","Photos","Videos","Audio","Documents"] as const;
@@ -45,12 +46,13 @@ export default function FilesWorkspace(){
    {!files.length?<button type="button" className={styles.empty} onClick={()=>input.current?.click()}><span className={styles.emptyPlus}>+</span><strong>Add device files</strong><small>Photos, video, audio or documents</small></button>:shown.length===0?<p className={styles.scope}>No files match this filter.</p>:<div className={styles.grid}>{shown.map(item=><article key={item.id} className={styles.card}><button type="button" className={styles.previewButton} onClick={()=>setSelected(item.id)}>{item.kind==="Photos"?<img src={item.url} alt=""/>:<span className={styles.fileGlyph} aria-hidden="true">{item.kind==="Videos"?"▶":item.kind==="Audio"?"♫":"▤"}</span>}<strong>{item.file.name}</strong><small>{item.kind} · {fileSize(item.file.size)}</small></button></article>)}</div>}
    {active&&<section className={styles.detail} aria-label="Selected device file"><div className={styles.sectionTitle}><h2>{active.file.name}</h2><button type="button" onClick={()=>setSelected(null)} aria-label="Close file preview">×</button></div>
     {active.kind==="Photos"?<img src={active.url} alt={active.file.name}/>:active.kind==="Videos"?<video src={active.url} controls playsInline preload="metadata"/>:active.kind==="Audio"?<audio src={active.url} controls preload="metadata"/>:<p>{active.file.type||"Document"} · {fileSize(active.file.size)}</p>}
+    <PrivateFileUse source={{kind:"device",file:active.file}}/>
     <div className={styles.actions}><a href={active.url} download={active.file.name}>Download</a><button type="button" onClick={()=>remove(active.id)}>Remove from session</button></div>
    </section>}
   </section>}
   {tool==="notes"&&<section aria-label="Notepad" className={styles.editor}><div className={styles.sectionTitle}><h2>Notepad</h2><span>{note.length.toLocaleString()} characters</span></div><textarea value={note} onChange={e=>setNote(e.target.value)} placeholder="Write an idea, plan or note…" aria-label="Your note" maxLength={200000}/><div className={styles.actions}><button type="button" disabled={!note.trim()} onClick={makeNote}>Add TXT to session</button><button type="button" onClick={()=>{if(!note||window.confirm("Clear this note?"))setNote("")}}>Clear</button></div><p className={styles.scope}>Your note is not sent to HudHud or saved to the cloud.</p></section>}
   <section hidden={tool!=="drawing"} aria-label="Drawing pad"><DrawingPad onExport={file=>{addFiles([file]);setTool("files")}}/></section>
-  <footer className={styles.scope}>Private cloud folders, recording and selected-file HudHud processing require their connected services. No automatic uploads or AI requests run from this workspace.</footer>
+  <footer className={styles.scope}>Cloud Files and visual attachments use explicit confirmation. No automatic uploads or AI requests run from this workspace.</footer>
  </main>;
 }
 function DrawingPad({onExport}:{onExport:(file:File)=>void}){

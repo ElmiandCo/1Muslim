@@ -32,7 +32,7 @@ export default function PrivateFileIntake({ownerId,destination,disabled,onSubmit
  useEffect(()=>{
   live.current=true;const db=createClient();let disposed=false;
   const hide=()=>{privateFileHandoff.clear();clear()};const visibility=()=>{if(document.hidden)hide()};
-  const {data:{subscription}}=db.auth.onAuthStateChange((event,session)=>{if(disposed)return;if(event==="SIGNED_OUT"||session?.user?.id!==ownerId||session?.user?.is_anonymous)hide()});
+  const {data:{subscription}}=db.auth.onAuthStateChange((event,session)=>{if(disposed)return;if(event==="SIGNED_OUT"||(session&&(session.user.id!==ownerId||session.user.is_anonymous)))hide()});
   window.addEventListener("pagehide",hide);document.addEventListener("visibilitychange",visibility);
   const url=new URL(window.location.href),nonce=url.searchParams.get("driveFile");
   if(nonce){

@@ -5,6 +5,12 @@ type State={subject:string;products:HudHudShopProduct[];status:"idle"|"loading"|
 const empty:State={subject:"",products:[],status:"idle"};
 const cache=new Map<string,{expires:number;products:HudHudShopProduct[]}>();
 const inflight=new Map<string,Promise<HudHudShopProduct[]>>();
+/** Entry may reuse a recently moderated public listing without issuing a search. */
+export function peekHudHudShopPreview(){
+ for(const key of ["prayer mats","hijabs","quran"]){const hit=cache.get(key);if(!hit||hit.expires<=Date.now())continue;
+  for(const product of hit.products){if(!product.imageUrl||!product.title||!product.merchant)continue;try{const image=new URL(product.imageUrl),page=new URL(product.productUrl);if(image.protocol==="https:"&&page.protocol==="https:"&&!image.username&&!image.password&&!page.username&&!page.password)return product}catch{}}
+ }return null;
+}
 async function productsFor(subject:string):Promise<HudHudShopProduct[]>{
  const key=subject.toLowerCase();
  const hit=cache.get(key);if(hit&&hit.expires>Date.now())return hit.products;

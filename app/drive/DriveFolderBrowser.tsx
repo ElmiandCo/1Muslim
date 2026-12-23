@@ -1,4 +1,5 @@
 "use client";
+import PrivateFileUse from "../components/PrivateFileUse";
 import {useEffect,useRef,useState} from "react";
 import type {PointerEvent as ReactPointerEvent,DragEvent as ReactDragEvent} from "react";
 import type {DriveCommand} from "../lib/drive-metadata-command";
@@ -200,7 +201,7 @@ function PrivateDrivePreview({item,ownerId,onClose}:{item:DriveItem;ownerId:stri
    setLink(url);setStatus("");timer=setTimeout(expire,remaining);
   }catch{if(!controller.signal.aborted){setLink(null);setStatus("Private preview is unavailable. Close and reopen to try again.");}}})();
   return ()=>{controller.abort();clearDownload();if(timer!==undefined)clearTimeout(timer);document.removeEventListener("visibilitychange",visibility);};
- },[item]);
+ },[item,ownerId]);
  const failed=()=>{clearDownload();setDownload(null);setDownloading(false);setLink(null);setStatus("Private preview could not load. Close and reopen to try again.");};
  async function prepareDownload(){
   if(!link||request.current||item.bytes<1||item.bytes>67108863)return;
@@ -223,6 +224,7 @@ function PrivateDrivePreview({item,ownerId,onClose}:{item:DriveItem;ownerId:stri
   {status&&<p role="status">{status}</p>}
   {link&&(item.mediaType==="video/mp4"?<video src={link} controls playsInline preload="metadata" disablePictureInPicture disableRemotePlayback onError={failed}/>:item.mediaType.startsWith("audio/")?<audio src={link} controls preload="metadata" onError={failed}/>:item.mediaType.startsWith("image/")?<img src={link} alt="Selected private file" referrerPolicy="no-referrer" onError={failed}/>:<p>{item.displayName||"Private document"} · Download to open on your device.</p>)}
   {link&&<div className={styles.downloadActions}>{download?<a href={download} download={item.displayName||"1Muslim-"+item.id+(drivePreviewExtension(item.mediaType)??"")} className={styles.saveFile}>Save to device</a>:<button type="button" onClick={()=>void prepareDownload()} disabled={downloading}>{downloading?"Preparing…":"Download"}</button>}{downloadStatus&&<p role="status">{downloadStatus}</p>}</div>}
+  {link&&<PrivateFileUse source={{kind:"cloud",item}} ownerId={ownerId}/>}
   <p className={styles.note}>Access expires shortly. Close and reopen for a new link. Your browser controls where downloaded files are saved.</p>
  </div></dialog>;
 }
