@@ -917,8 +917,18 @@ export default function HudHudLayeredPresentation({
  // An authorized, decoded current-question illustration may arrive during narration.
  // Manual visual selection and specialized source-backed modes take precedence.
  const explicitTextOnly=/\b(?:no images?|no photos?|without (?:images?|photos?|pictures?)|text[- ]only|just text|don't show (?:images?|photos?))\b/i.test(question);
+ // Latch the arrival scene, not the last scene or all remaining scenes.
+ // A later narrated beat must be free to show its own source-backed visual.
+ const generatedSrc=closingIllustration?.src||"";
+ const [generatedArrival,setGeneratedArrival]=useState<{session:string;src:string;scene:number}|null>(null);
+ useLayoutEffect(()=>{
+  setGeneratedArrival(old=>!generatedSrc?null:
+   old?.session===presentationKey&&old.src===generatedSrc?old:
+   {session:presentationKey,src:generatedSrc,scene:visualIndex});
+ },[generatedSrc,presentationKey,visualIndex]);
  const showGenerated=Boolean(!portraitMode&&closingIllustration&&!privateConversation&&!explicitTextOnly&&
-  !pinnedPhoto&&!browsing&&!mediaExpanded&&!line.profileAvatar&&!verseData&&!qibla&&!map&&!videoMode);
+  !pinnedPhoto&&!browsing&&!mediaExpanded&&!line.profileAvatar&&!verseData&&!qibla&&!map&&!videoMode&&
+  generatedArrival?.session===presentationKey&&generatedArrival.src===generatedSrc&&generatedArrival.scene===visualIndex);
  // Do not waste the user's entire iPhone viewport on the static "Finding
  // Photos" canvas. Show the real answer immediately, and reveal a photo
  // only after its remote pixels are loaded/decoded.
