@@ -125,7 +125,7 @@ button.rowArt:active .thumbnail{transform:scale(.97);}
 
 /* Standalone direction-aware search. Only the permanent brand row is pinned;
    topics and feed are ordinary document content. The embedded composer is unchanged. */
-.shell[data-pulse-page=true] .discoveryHeader{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:4px;align-items:center;border-bottom:0;min-height:54px;padding-block:10px;}
+.shell[data-pulse-page=true] .discoveryHeader{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:4px;align-items:center;border-bottom:0;min-height:54px;padding-top:max(10px,env(safe-area-inset-top));padding-bottom:10px;}
 .shell[data-pulse-page=true] .discoveryHeader .logo{justify-self:center;display:flex;min-width:0;}
 .shell[data-pulse-page=true] .discoveryHeader .create{justify-self:end;margin-left:0;min-height:40px;padding:8px clamp(7px,2vw,16px);font-size:clamp(12px,3.2vw,16px)!important;white-space:nowrap;}
 .pulseHomeBrand{justify-self:start;min-width:0;max-width:100%;border:0;background:none;padding:6px 0;min-height:44px;font-size:clamp(12px,3.5vw,22px)!important;font-weight:850!important;letter-spacing:-.065em;white-space:nowrap;text-align:left;}

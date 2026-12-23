@@ -22,7 +22,7 @@ export default function PulseLiveDiscovery({query,viewer,posts,onClear,renderPos
  const [remote,setRemote]=useState<Results|null>(null),[selection,setSelection]=useState<{query:string;item:Item}|null>(null);
  const [related,setRelated]=useState<{key:string;query:string;posts:PulsePost[];failed:boolean}|null>(null);
  const [shown,setShown]=useState<Item[]>([]),[leaving,setLeaving]=useState(""),[reduce,setReduce]=useState(false);
- const chosen=selection?.query===clean?selection.item:null;
+ const chosen=useMemo(()=>{if(selection?.query!==clean)return null;const item=selection.item;if(item.kind!=="post")return item;const updated=posts.find(p=>p.id===item.post.id);return updated?{...item,label:pulsePostTitle(updated),post:updated}:item},[selection,clean,posts]);
  const chosenKey=chosen?.key||"";
  const fresh=remote?.query===clean&&remote.viewer===viewer?remote:null;
  useEffect(()=>{const m=window.matchMedia("(prefers-reduced-motion: reduce)"),sync=()=>setReduce(m.matches);sync();m.addEventListener("change",sync);return()=>m.removeEventListener("change",sync)},[]);
@@ -49,7 +49,7 @@ export default function PulseLiveDiscovery({query,viewer,posts,onClear,renderPos
   if(step.kind==="remove"){
    setLeaving(step.id);const timer=window.setTimeout(()=>{setShown(old=>old.filter(item=>item.key!==step.id));setLeaving("")},180);return()=>clearTimeout(timer)
   }
-  setLeaving("");const timer=window.setTimeout(()=>{const item=targetMap.get(step.id);if(item)setShown(old=>{if(old.some(x=>x.key===item.key))return old;const next=[...old];next.splice(step.index,0,item);return next})},90);return()=>clearTimeout(timer)
+  setLeaving("");const timer=window.setTimeout(()=>{const item=targetMap.get(step.id);if(item)setShown(old=>{if(old.some(x=>x.key===item.key))return old;const next=[...old];next.splice(step.index,0,item);return next})},180);return()=>clearTimeout(timer)
  },[shown,target,targetMap,reduce]);
  useEffect(()=>{
   if(!chosen||chosen.kind==="post")return;
