@@ -102,12 +102,22 @@ async function exercise(browser,member,mobile){
  const tag=(mobile?"WebKit phone":"Chromium desktop")+" "+(member?"member":"guest");
  try{
   await page.goto(url+"/search",{waitUntil:"domcontentloaded"});
-  const input=page.locator(".smhSearchForm textarea:not([disabled])").first();
-  await input.waitFor();
-  const enter=page.getByRole("button",{name:"Enter Home",exact:true});
-  if(await enter.count()){await enter.click();await page.locator(".hhEntryOverlay").waitFor({state:"detached",timeout:7000})}
+  // The entrance owns focus and keeps Home inert until the real Enter action.
+  // Wait for the boundary, not the legacy hidden, readonly search textarea.
+  const host=page.locator(".hhEntryHost");
+  await host.waitFor({state:"attached"});
+  if(await host.getAttribute("data-ready")!=="true"){
+   await page.locator(".hhEntryOverlay button.hhEntryContinue:visible").first().click();
+  }
+  await page.locator(".hhEntryHost[data-ready=true]").waitFor({state:"attached"});
   await page.locator(member?".hhrOpen":".smhGuestListenControl").first().waitFor({state:"attached"});
-  const send=async s=>{await input.fill(s);await input.evaluate(el=>el.form.requestSubmit())};
+  // Use the actual dock's editable native field and visible Send button.
+  const input=page.getByRole("textbox",{name:"Ask HudHud using your device keyboard",exact:true});
+  await input.waitFor();
+  const send=async s=>{
+   await input.fill(s);
+   await page.getByRole("button",{name:"Send message to HudHud",exact:true}).click();
+  };
   const history=page.locator(".shcSpeechHistoryEntry p");
   const drawer=async key=>page.locator(".shcSpeechShelfGrip").first().press(key);
   const style=(selector,property)=>page.locator(selector).first().evaluate((el,key)=>getComputedStyle(el)[key],property);
