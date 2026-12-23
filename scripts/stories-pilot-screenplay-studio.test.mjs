@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {prepareStudioScreenplay,parseStudioScreenplay,applyStudioScreenplay,undoStudioScreenplay,readStudioSupport} from '../app/search/stories-screenplay-draft.mjs';
+import {prepareStudioScreenplay,parseStudioScreenplay,applyStudioScreenplay,undoStudioScreenplay,canUndoStudioScreenplay,readStudioSupport} from '../app/search/stories-screenplay-draft.mjs';
 const fixture=()=>({mode:"video",fictional:true,branded:true,story:"Return a book",script:"Locked dialogue",location:"Library",duration:"15",wardrobe:"Blue coat",props:"Book",style:"Auto",pacing:"Standard",aspect:"16:9",scenes:[{id:"a",description:"Arrive",frames:96},{id:"b",description:"Return book",frames:96}]});
 const context={ownerId:"owner",projectId:"film",revision:4,cast:[{id:"hero",canon:"Blue coat"}]};
 const addition={after:"a",supports:"b",purpose:"bridge",action:"Find the librarian",dialogue:"Here is the book.",camera:"Medium",frames:24,castIds:["hero"],locationId:"location",rationale:"Connect arrival and return"};
@@ -22,7 +22,7 @@ test("refuse missing timing, documentary, overflow, stale edits, malformed propo
  assert.throws(()=>prepareStudioScreenplay({...base,style:"Documentary"},context),/fictional/);
  assert.throws(()=>prepareStudioScreenplay({...base,scenes:[{id:"a",description:"Untimed"}]},context),/duration/);
  assert.throws(()=>applyStudioScreenplay({...base,script:"Edited"},snapshot,review,true),/stale/);
- assert.throws(()=>undoStudioScreenplay({...applied.project},applied,true),/stale/);
+ assert.throws(()=>undoStudioScreenplay({...applied.project,script:"Independently edited"},applied,true),/stale/);
  assert.throws(()=>parseStudioScreenplay(snapshot,"bad JSON"),/json/);
  assert.throws(()=>parseStudioScreenplay(snapshot,JSON.stringify({notes:"",additions:[{...addition,action:"x".repeat(601)}]})),/editable scene/);
  assert.equal(readStudioSupport({purpose:"unknown"}),undefined);
@@ -33,4 +33,21 @@ test("no additions is an actual no-op; brand reserves exact second",()=>{
  assert.equal(applyStudioScreenplay(base,snapshot,review,true).project,base);
  assert.equal(review.usedFrames,216);assert.equal(review.remainingFrames,144);
  assert.throws(()=>parseStudioScreenplay(snapshot,JSON.stringify({notes:"",additions:[{...addition,frames:145}]})),/duration-exceeded/);
+});
+
+test("undo after supporting action, dialogue, camera and timing edits, but never independent changes",()=>{
+ const base=fixture(),snapshot=prepareStudioScreenplay(base,context),review=parseStudioScreenplay(snapshot,proposal),applied=applyStudioScreenplay(base,snapshot,review,true);
+ const [first,support,last]=applied.project.scenes;
+ const edited={...applied.project,scenes:[first,{...support,description:"Find the desk",frames:36,support:{...support.support,dialogue:"Thank you.",camera:"Wide"}},last]};
+ assert.equal(canUndoStudioScreenplay(edited,applied),true);
+ assert.throws(()=>undoStudioScreenplay(edited,applied,false),/not-approved/);
+ assert.deepEqual(undoStudioScreenplay(edited,applied,true),base);
+ for(const changed of [
+  {...edited,script:"Edited original script"},
+  {...edited,scenes:[{...first,description:"Edited original scene"},edited.scenes[1],last]},
+  {...edited,scenes:[first,last,edited.scenes[1]]},
+  {...edited,scenes:[first,last]},
+  {...edited,scenes:[...edited.scenes,{id:"new",description:"New scene",frames:12}]},
+  JSON.parse(JSON.stringify(edited))
+ ]){assert.equal(canUndoStudioScreenplay(changed,applied),false);assert.throws(()=>undoStudioScreenplay(changed,applied,true),/stale/)}
 });

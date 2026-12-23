@@ -46,8 +46,21 @@ export function applyStudioScreenplay(project,snapshot,review,approved){
  });
  return {project:review.additions.length?{...project,scenes}:project,snapshot,review};
 }
+// Permit undo of edits to inserted scenes only; never discard an independent edit.
+export function canUndoStudioScreenplay(project,applied){
+ if(!project||!applied?.review?.additions?.length||!applied.project)return false;
+ const expected=applied.project;
+ const inserted=new Set(applied.review.additions.map(a=>a.scene.id));
+ const keys=Object.keys(expected);
+ if(Object.keys(project).length!==keys.length||keys.some(k=>k!=="scenes"&&(!Object.hasOwn(project,k)||!Object.is(project[k],expected[k]))))return false;
+ if(!Array.isArray(project.scenes)||project.scenes.length!==expected.scenes.length)return false;
+ return expected.scenes.every((scene,i)=>{
+  const current=project.scenes[i];
+  return current?.id===scene.id&&(inserted.has(scene.id)?!!readStudioSupport(current.support):current===scene);
+ });
+}
 export function undoStudioScreenplay(project,applied,approved){
- if(project!==applied.project)fail("stale-studio-screenplay-undo");
+ if(!canUndoStudioScreenplay(project,applied))fail("stale-studio-screenplay-undo");
  undoScreenplayReview(applied.review.next,applied.review,approved);
  return {...project,scenes:applied.snapshot.source.scenes};
 }

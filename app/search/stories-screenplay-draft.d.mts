@@ -8,4 +8,5 @@ export function readStudioSupport(value:unknown):StudioSupport|undefined;
 export function prepareStudioScreenplay<P extends Draft>(project:P,context:{ownerId:string;projectId:string;revision:number;cast:{id:string;canon:string}[]}):StudioSnapshot<P>;
 export function parseStudioScreenplay<P extends Draft>(snapshot:StudioSnapshot<P>,response:string):StudioReview;
 export function applyStudioScreenplay<P extends Draft>(project:P,snapshot:StudioSnapshot<P>,review:StudioReview,approved:boolean):StudioApplied<P>;
+export function canUndoStudioScreenplay<P extends Draft>(project:P,applied:StudioApplied<P>):boolean;
 export function undoStudioScreenplay<P extends Draft>(project:P,applied:StudioApplied<P>,approved:boolean):P;

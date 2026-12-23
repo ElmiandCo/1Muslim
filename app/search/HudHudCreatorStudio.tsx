@@ -14,7 +14,7 @@ import {StoriesDirectorInput,StoriesModeTitle,modeCopy} from "./StoriesDirectorI
 import {equipStoriesAvatar} from "./stories-avatar";
 import {readStoryDraftIndex,putStoryDraft,type SavedStoryDraft} from "./stories-studio-library";
 import {useStoriesPortraits} from "./useStoriesPortraits";
-import {prepareStudioScreenplay,parseStudioScreenplay,applyStudioScreenplay,undoStudioScreenplay,readStudioSupport,type StudioScene as Scene,type StudioSnapshot,type StudioReview,type StudioApplied} from "./stories-screenplay-draft.mjs";
+import {prepareStudioScreenplay,parseStudioScreenplay,applyStudioScreenplay,undoStudioScreenplay,canUndoStudioScreenplay,readStudioSupport,type StudioScene as Scene,type StudioSnapshot,type StudioReview,type StudioApplied} from "./stories-screenplay-draft.mjs";
 type Project={mode:Mode;fictional:boolean;branded:boolean;story:string;script:string;characters:Character[];cast:string[];scenes:Scene[];location:string;wardrobe:string;props:string;duration:string;style:string;pacing:string;quality:string;aspect:string};
 const emptyProject=(story="",mode:Mode="video"):Project=>({mode,fictional:false,branded:false,story,script:"",characters:[],cast:["self"],scenes:[],location:"",wardrobe:"",props:"",duration:"45",style:"Auto",pacing:"Standard",quality:"Normal",aspect:"16:9"});
 const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
@@ -184,7 +184,7 @@ export default function HudHudCreatorStudio({memberId,name,avatar,night,initialS
  const screenplayCast=activeCast.map(id=>({id,canon:id==="self"?"Fictional avatar role":characterDirection(characters.find(c=>c.id===id)!)}));
  const screenplaySignature=JSON.stringify({phase:library.phase,cast:screenplayCast});
  const validScreenplayReview=screenplayReview&&screenplayReview.snapshot.source===project&&screenplayReview.owner===memberId&&screenplayReview.signature===screenplaySignature?screenplayReview:null;
- const validScreenplayUndo=screenplayUndo&&screenplayUndo.applied.project===project&&screenplayUndo.owner===memberId&&screenplayUndo.signature===screenplaySignature?screenplayUndo:null;
+ const validScreenplayUndo=screenplayUndo&&screenplayUndo.owner===memberId&&screenplayUndo.signature===screenplaySignature&&canUndoStudioScreenplay(project,screenplayUndo.applied)?screenplayUndo:null;
  useEffect(()=>{
   const flight=screenplayFlight.current;
   if(flight&&(flight.project!==project||flight.owner!==memberId||flight.signature!==screenplaySignature)){
@@ -229,6 +229,7 @@ export default function HudHudCreatorStudio({memberId,name,avatar,night,initialS
  };
  const undoScreenplay=()=>{
   if(busy||!validScreenplayUndo)return;
+  if(project!==validScreenplayUndo.applied.project&&!window.confirm("Undo these added supporting scenes, including your edits to them? Original scenes and script will stay unchanged."))return;
   try{
    const previous=undoStudioScreenplay(project,validScreenplayUndo.applied,true);
    setProject(current=>current===project?previous:current);setScreenplayUndo(null);setScreenplayReview(null);setStatus("Supporting scenes undone.");
