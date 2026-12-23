@@ -108,3 +108,10 @@ test("app moons revolve independently and only circular drops capture the lens",
  assert.ok(promo.includes("manuallyPaused.current")&&!promo.includes("e.currentTarget.currentTime=0"));
  assert.ok(!gate.includes("setAdActive(true)"));
 });
+
+ test("game lens releases WebGL immediately on backgrounding",()=>{
+  const lens=read("app/search/HomeEntryGameLens.tsx");
+  assert.ok(lens.includes('document.addEventListener("visibilitychange",visibility)'));
+  assert.ok(lens.includes('document.removeEventListener("visibilitychange",visibility)'));
+  assert.ok(lens.includes("if(document.hidden){cancelled=true;cancelAnimationFrame(frame);release()}"));
+ });
