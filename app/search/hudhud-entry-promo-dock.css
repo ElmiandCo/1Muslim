@@ -77,3 +77,39 @@
 .hhEntrySphere .hhEntrySphereItems button[data-topic]:focus-visible{z-index:50!important}
 .hhEntrySphere .hhEntrySphereItems button[data-topic]::after{content:"";position:absolute;inset:-5px;border-radius:50%}
 @media(prefers-reduced-motion:reduce){.hhEntrySphereHalo{display:none}}
+
+/* Convex glass app lens: credit links remain outside the core button. */
+.hhEntryDialStage[data-orb-loaded=true] .hhEntryGo .hhEntryOrb{transform:scale(1.12);opacity:.42}
+.hhEntryDialStage[data-orb-hover=true] .hhEntryGo .hhEntryOrb{transform:scale(1.18);filter:drop-shadow(0 0 25px #9e86ffb0)}
+.hhEntryDialStage[data-orb-loaded=true] .hhEntryGo .hhEntryType{top:77%;max-width:62%;width:62%}
+.hhEntryDialStage .hhEntryGo{touch-action:none}
+.hhEntryOrbLens{--lens-dx:0px;--lens-dy:0px;position:absolute;top:27%;left:50%;width:44%;aspect-ratio:1;border-radius:50%;z-index:4;pointer-events:none;isolation:isolate;transform:translate3d(calc(-50% + var(--lens-dx)),var(--lens-dy),0) scale(1.12);transition:transform .36s cubic-bezier(.18,.8,.22,1);animation:hhEntryLensDock .42s cubic-bezier(.2,.8,.2,1) both;box-shadow:0 0 24px #9383ff77,0 10px 28px #32265c44,inset 0 0 12px #fff8;background:radial-gradient(circle at 35% 22%,#e7e4ff,#54447e)}
+.hhEntryOrbLens[data-dragging=true]{transition:none;animation:none;z-index:7;opacity:.94}
+.hhEntryOrbLens::after{content:"";position:absolute;inset:0;border-radius:50%;z-index:3;pointer-events:none;background:radial-gradient(ellipse at 30% 17%,#fff9 0,transparent 32%),radial-gradient(circle at 49% 48%,transparent 43%,#b9abff38 68%,#151b5460 91%);box-shadow:inset 0 2px 7px #fffc,inset -5px -8px 13px #31275e7a}
+.hhEntryOrbLens .hhEntryWallpapers{overflow:visible;border-radius:50%;isolation:isolate}
+.hhEntryOrbLens .hhEntryPhotoFallback,.hhEntryOrbLens img,.hhEntryGameLens{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;clip-path:circle(50%);object-fit:cover}
+.hhEntryOrbLens img{transform:scale(1.04);filter:saturate(1.12);object-position:center;animation:hhEntryWallpaperIn .2s ease both}
+.hhEntryOrbLens .hhEntryPhotoFallback{font-size:clamp(11px,5cqw,17px)}
+.hhEntryOrbLens .hhEntryWallCredit{inset:100% auto auto 50%;transform:translateX(-50%);width:136%;padding:3px 2px;background:none;color:var(--gate-ink);display:block;text-align:center;font-size:8px;line-height:1.2;pointer-events:none}
+.hhEntryOrbLens .hhEntryWallCredit strong{display:none}
+.hhEntryOrbLens .hhEntryWallCredit a{pointer-events:auto;text-decoration:underline}
+.hhEntryOrbLens .hhEntryWallStatus{inset:auto 6px 13px;font-size:9px;text-align:center;padding:3px 4px}
+.hhEntryLensIcon{position:absolute;bottom:9%;left:50%;transform:translateX(-50%);display:grid;place-items:center;width:30%;aspect-ratio:1;border:1px solid #fff7;background:#fff5;backdrop-filter:blur(6px);border-radius:50%;color:#fff;z-index:4;box-shadow:0 1px 9px #31275e60;animation:hhEntryLensIconIn .4s cubic-bezier(.2,.8,.2,1) both}
+.hhEntryLensIcon svg{width:66%;height:66%}
+.hhEntryGameLens{display:grid;place-items:center;background:radial-gradient(circle at 50% 25%,#7a9ccf,#343652 70%);color:white;font-weight:650;text-align:center;font-size:12px}
+.hhEntryGameLens canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .3s ease}.hhEntryGameLens canvas[data-painted=true]{opacity:1}
+.hhEntrySphere .hhEntrySphereItems button[data-topic][data-stored=true]{opacity:0!important;pointer-events:none}
+.hhEntrySphere .hhEntrySphereItems button[data-topic][data-held=true]{opacity:1!important;pointer-events:auto;filter:drop-shadow(0 0 9px #a292ff);cursor:grabbing}
+.hhEntrySphere .hhEntrySphereItems button[data-held=true] .hhEntryOrbitIcon{background:#f4f0ff55;border-radius:50%;filter:brightness(1.15) drop-shadow(0 0 7px #a292ff)}
+.hhEntrySphereFront{stroke-width:1.5;filter:drop-shadow(0 0 2px #9a84eb55)}
+.hhEntryClearLens{border:0;background:transparent;color:var(--gate-ink);font:600 11px system-ui;cursor:pointer;padding:7px}
+.hhEntryCommercialRest{display:grid;place-items:center;position:absolute;inset:0;color:var(--gate-ink);font:650 clamp(17px,5vw,26px) system-ui;background:var(--gate-bg)}
+.hhEntryPhoto:not([data-commercial=true]){background:var(--gate-bg)}
+.hhEntryLockZone>.hhEntryQiblaOffer{position:absolute;top:0;left:50%;transform:translateX(-50%);width:min(95%,370px);z-index:10}
+.hhEntryPromoPlay{position:absolute;bottom:8px;right:8px;z-index:2;display:grid;place-items:center;width:42px;height:42px;border:0;border-radius:50%;color:#111;background:#ffffffe0;cursor:pointer;font:650 15px system-ui}
+.hhEntryPromoPlay:focus-visible,.hhEntryClearLens:focus-visible{outline:2px solid #7861d2;outline-offset:2px}
+.hhEntryPromoDock[data-active=true][data-playing=true][data-home=false][data-moving=false] .hhEntryPromoMedia{animation:hhEntryCommercialFloat 5s ease-in-out infinite}
+@keyframes hhEntryCommercialFloat{0%,100%{transform:translate3d(0,0,0) scale(.985)}50%{transform:translate3d(0,-3px,0) scale(.973)}}
+@keyframes hhEntryLensDock{from{opacity:.4;transform:translate3d(-50%,0,0) scale(.74)}to{opacity:1;transform:translate3d(-50%,0,0) scale(1.12)}}
+@keyframes hhEntryLensIconIn{from{opacity:.45;transform:translateX(-50%) scaleX(.62) scaleY(1.4)}to{opacity:1;transform:translateX(-50%) scale(1)}}
+@media(prefers-reduced-motion:reduce){.hhEntryOrbLens,.hhEntryLensIcon,.hhEntryPromoMedia,.hhEntryGameLens canvas{animation:none!important;transition:none!important}}

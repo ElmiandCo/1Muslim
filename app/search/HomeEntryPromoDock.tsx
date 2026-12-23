@@ -6,7 +6,8 @@ const SRC="/videos/1muslim-commercial.mp4";
 /** A single persistent media element; only its viewport rectangle changes. */
 export default function HomeEntryPromoDock({active,home,moving,anchor,content,onPortraitChange,onAudioGesture,onEnded,onFailed}:Props){
  const dock=useRef<HTMLDivElement>(null),video=useRef<HTMLVideoElement>(null);
- const [muted,setMuted]=useState(true),[ready,setReady]=useState(false);
+ const [muted,setMuted]=useState(true),[ready,setReady]=useState(false),[playing,setPlaying]=useState(false);
+ const manuallyPaused=useRef(false);
  const alive=useRef(active);alive.current=active;
  const failure=useRef(onFailed);failure.current=onFailed;
  const attempt=useRef(0);
@@ -42,9 +43,9 @@ export default function HomeEntryPromoDock({active,home,moving,anchor,content,on
  useEffect(()=>{
   const node=video.current;if(!node)return;
   if(!active){attempt.current++;node.pause();return}
-  if(node.ended)try{node.currentTime=0}catch{}
+  if(node.ended||manuallyPaused.current)return;
   if(!document.hidden&&!matchMedia("(prefers-reduced-motion: reduce)").matches)play(node);
-  const visibility=()=>{if(document.hidden){attempt.current++;node.pause()}else if(alive.current&&!matchMedia("(prefers-reduced-motion: reduce)").matches)play(node)};
+  const visibility=()=>{if(document.hidden){attempt.current++;node.pause()}else if(alive.current&&!manuallyPaused.current&&!node.ended&&!matchMedia("(prefers-reduced-motion: reduce)").matches)play(node)};
   document.addEventListener("visibilitychange",visibility);
   return()=>{attempt.current++;document.removeEventListener("visibilitychange",visibility);node.pause()};
  },[active]);
@@ -52,15 +53,17 @@ export default function HomeEntryPromoDock({active,home,moving,anchor,content,on
   const node=video.current;if(!node||!active)return;
   node.muted=!node.muted;sound(node);
   if(!node.muted)onAudioGesture();
-  if(node.paused||!node.muted)play(node);
+  if(!manuallyPaused.current&&!node.ended&&(node.paused||!node.muted))play(node);
  };
- return <div ref={dock} className="hhEntryPromoDock" data-active={active} data-ready={ready} data-home={home} data-moving={moving} aria-hidden={!active||undefined}>
+ const togglePlay=()=>{const node=video.current;if(!node||!active||node.ended)return;if(node.paused){manuallyPaused.current=false;play(node)}else{manuallyPaused.current=true;attempt.current++;node.pause()}};
+ return <div ref={dock} className="hhEntryPromoDock" data-active={active} data-ready={ready} data-playing={playing} data-home={home} data-moving={moving} aria-hidden={!active||undefined}>
   <div className="hhEntryPromoBrand" aria-hidden={home}>1Muslim.Live</div>
   <div className="hhEntryPromoMedia" onClick={toggleSound}>
    <video ref={video} src={SRC} muted={muted} playsInline preload="auto" disablePictureInPicture aria-label="1Muslim.Live introduction"
     onLoadedMetadata={e=>{const node=e.currentTarget;onPortraitChange(node.videoHeight>node.videoWidth&&node.videoWidth>0)}}
     onLoadedData={()=>setReady(true)} onVolumeChange={e=>sound(e.currentTarget)}
-    onEnded={e=>{if(onEnded()){e.currentTarget.currentTime=0;play(e.currentTarget)}}} onError={onFailed}/>
+    onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)} onEnded={()=>{setPlaying(false);onEnded()}} onError={onFailed}/>
+   <button type="button" className="hhEntryPromoPlay" tabIndex={active?0:-1} aria-label={playing?"Pause commercial":"Play commercial"} onClick={e=>{e.stopPropagation();togglePlay()}}>{playing?"Ⅱ":"▶"}</button>
    <button type="button" className="hhEntryPromoSound" tabIndex={active?0:-1} aria-pressed={!muted} aria-label={muted?"Unmute commercial":"Mute commercial"}
     onClick={e=>{e.stopPropagation();toggleSound()}}>
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4"/>{muted?<path d="m17 9 5 6m0-6-5 6"/>:<><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/></>}</svg>
