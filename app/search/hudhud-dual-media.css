@@ -138,3 +138,13 @@
   .hhPanes:not([data-media-pane=bottom])>.hhCaptionSky{grid-area:1/3/2/4!important}
  }
 }
+
+@layer homePanes {
+ /* The intro preview uses temporary depth only; the actual layout and pointer
+    targets are never switched. User input cancels the excursion immediately. */
+ .hhPanes[data-intro-preview]>.hhMediaControls{visibility:hidden!important}
+ .hhPanes[data-intro-preview]>[data-pane-depth=back]{z-index:8!important}
+ .hhPanes[data-intro-preview]>[data-pane-depth=back-overlay]{z-index:9!important}
+ .hhPanes[data-intro-preview]>[data-pane-depth=front]{z-index:11!important}
+ .hhPanes[data-intro-preview]>[data-pane-depth=front-overlay]{z-index:12!important}
+}

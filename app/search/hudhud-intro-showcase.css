@@ -1,0 +1,79 @@
+/* The existing pane and decoded photo reel remain mounted throughout the tour. */
+.hhPanes>.hhIntroShowcase{position:absolute;grid-area:1/1/2/2;inset:0;z-index:5;overflow:hidden;border-radius:18px;pointer-events:none;isolation:isolate}
+.hhPanes[data-media-pane=bottom]>.hhIntroShowcase{grid-area:3/1/4/2}
+@media(orientation:landscape){.hhPanes[data-media-pane=bottom]>.hhIntroShowcase{grid-area:1/3/2/4}}
+.hhIntroShowcase:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#080e1c70,transparent 35%);pointer-events:none;z-index:1}
+.hhIntroTopicTitle{position:absolute;z-index:2;left:clamp(10px,4vw,28px);top:clamp(8px,3vh,22px);max-width:90%;display:grid;gap:2px;text-align:left;text-decoration:none;border:0;background:#07122265;border-radius:12px;padding:10px 14px;color:white!important;pointer-events:auto;cursor:pointer;font:inherit;animation:hhIntroType .65s cubic-bezier(.2,.66,.24,1) both}
+.hhIntroTopicTitle strong{font:750 clamp(19px,5.4vw,38px)/1.06 system-ui;letter-spacing:-.05em}
+.hhIntroTopicTitle small{font:500 clamp(10px,2.8vw,14px)/1.3 system-ui;color:#f1f4ff}
+.hhIntroTopicTitle:focus-visible{outline:3px solid #b8ddff}
+@keyframes hhIntroType{from{opacity:0;transform:translateX(10px)}to{opacity:1;transform:translateX(0)}}
+.hhIntroShowcase>iframe,.hhIntroGame{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+.hhIntroShowcase>iframe{opacity:0;transition:opacity .9s ease}
+.hhIntroShowcase>iframe[data-loaded=true]{opacity:1}
+.hhIntroGame{display:grid;place-items:center;overflow:hidden}
+.hhIntroGame>.hhEntryGameLens{position:relative;width:100%;height:100%;display:grid;place-items:center}
+.hhIntroGame canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.hhIntroGame canvas[data-painted=false]{visibility:hidden}
+.hhIntroGame strong{display:none}
+.hhIntroVerses{position:absolute;inset:70px 10px 20px;z-index:2;display:grid;align-content:center;gap:7px;padding:8px 12px;border-radius:14px;background:#102219e8;color:#fff;overflow:hidden;text-align:center;animation:hhIntroType .65s ease both}
+.hhIntroVerses>div{display:grid;gap:3px}
+.hhIntroVerses [lang=ar]{font:500 clamp(17px,4.8vw,27px)/1.48 "Noto Naskh Arabic",serif}
+.hhIntroVerses p{margin:0;font:500 clamp(10px,2.5vw,14px)/1.3 system-ui}
+.hhIntroVerses small{font:500 9px/1.3 system-ui;color:#d5e7da}
+.hhIntroShopProduct{position:absolute;bottom:22px;right:12px;width:min(34%,135px);display:grid;background:#fff;border-radius:12px;overflow:hidden;padding:6px;color:#14221a;z-index:2}
+.hhIntroShopProduct img{width:100%;height:clamp(50px,14vh,105px);object-fit:contain}
+.hhIntroShopProduct small{font:550 10px/1.2 system-ui;overflow:hidden;max-height:2.4em}
+.hhPanes>.hhIntroSunRay{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden;opacity:0;background:linear-gradient(118deg,transparent 20%,#ffd18e08 37%,#ffda9652 48%,#ffe2a926 53%,transparent 66%);background-size:220% 100%;mix-blend-mode:screen}
+@media(prefers-reduced-motion:no-preference){.hhPanes[data-intro-tour=true][data-night=false]>.hhIntroSunRay{animation:hhDayRay 3.1s ease-in-out both}}
+@keyframes hhDayRay{0%{opacity:0;background-position:100% 0}27%{opacity:.5}72%{opacity:.34}100%{opacity:0;background-position:0 0}}
+/* Hide only automatic presentation chrome. Keep microphone and editor access. */
+.hhPanes[data-intro-tour=true]>.hhMediaControls .hhMediaBar,
+.hhPanes[data-intro-tour=true]>.hhMediaControls .hhDividerTools,
+.hhPanes[data-intro-tour=true]>.hhMediaControls .hhUnifiedCorner,
+.hhPanes[data-intro-tour=true]>.hhMediaControls .hhScrubTrack,
+.hhPanes[data-intro-tour=true]>.hhMediaControls .hhDockGrip,
+.hhPanes[data-intro-tour=true]>.hhPresentationTools{visibility:hidden!important;pointer-events:none!important}
+[data-intro-highlight=true]{outline:2px solid #6d8dea;outline-offset:-2px;border-radius:12px;box-shadow:0 0 16px #7499ff43;transition:box-shadow .5s ease,outline-color .5s ease}
+@media(prefers-reduced-motion:reduce){.hhIntroTopicTitle,.hhIntroVerses{animation:none}.hhIntroShowcase>iframe,[data-intro-highlight=true]{transition:none}}
+
+/* The feature preview dissolves out over the same outgoing photo; the next
+   decoded frame never waits behind a feature-specific opaque overlay. */
+.hhIntroShowcase{transition:opacity .9s ease}
+.hhPanes[data-ambient-phase=fade]>.hhIntroShowcase{opacity:0;pointer-events:none}
+.hhPanes[data-ambient-phase=fade]>.hhIntroShowcase .hhIntroTopicTitle{pointer-events:none}
+@media(prefers-reduced-motion:reduce){.hhIntroShowcase{transition:none}}
+
+/* Keep the upper canvas as pure wallpaper; only the lower pane carries
+   brief feature previews, without taking away the normal input controls. */
+.hhPanes>.hhIntroShowcase{
+ position:absolute;grid-area:3/1/4/2;inset:12px 12px auto;height:min(67%,190px);
+ max-height:calc(100% - 58px);box-sizing:border-box;display:grid;
+ grid-template-columns:minmax(0,1fr);align-items:center;gap:12px;
+ padding:12px 16px;color:#18283d;background:linear-gradient(130deg,#f5f8fbe8,#eaf1f5df);
+ box-shadow:0 6px 26px #0a1c3213;
+}
+.hhPanes[data-night=true]>.hhIntroShowcase{color:#f4f6ff;background:linear-gradient(135deg,#141f36e8,#24304ad9)}
+.hhPanes[data-media-pane=bottom]>.hhIntroShowcase{grid-area:1/1/2/2}
+@media(orientation:landscape){
+ .hhPanes:not([data-media-pane=bottom])>.hhIntroShowcase{grid-area:1/3/2/4}
+ .hhPanes[data-media-pane=bottom]>.hhIntroShowcase{grid-area:1/1/2/2}
+}
+.hhIntroShowcase:after{display:none}
+.hhIntroShowcase[data-has-taste=true]{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}
+.hhIntroShowcase[data-topic=quran]{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:5px;padding-block:8px}
+.hhIntroTopicTitle{position:relative;inset:auto;max-width:100%;min-width:0;padding:5px 0;background:transparent;border:0;color:inherit!important}
+.hhIntroTopicTitle strong{font-size:clamp(19px,5vw,34px);overflow-wrap:anywhere}
+.hhIntroTopicTitle small{color:inherit;opacity:.78}
+.hhIntroShowcase[data-topic=quran] .hhIntroTopicTitle strong{font-size:clamp(15px,4vw,22px)}
+.hhIntroShowcase[data-topic=quran] .hhIntroTopicTitle small{display:none}
+.hhIntroTaste{position:relative;width:100%;height:100%;min-height:0;overflow:hidden;border-radius:12px;opacity:1;transition:opacity .55s ease}
+.hhIntroShowcase[data-taste-visible=false] .hhIntroTaste{opacity:0}
+.hhIntroTaste>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;opacity:0;transition:opacity .9s ease}
+.hhIntroTaste>iframe[data-loaded=true]{opacity:1}
+.hhIntroVerses{position:relative;inset:auto;height:100%;box-sizing:border-box;gap:4px;padding:2px 4px;background:transparent;color:inherit;overflow:auto}
+.hhIntroVerses [lang=ar]{font-size:clamp(15px,4vw,21px);line-height:1.35}
+.hhIntroVerses small{color:inherit;opacity:.75}
+.hhIntroShopProduct{position:absolute;inset:0;width:auto;grid-template-rows:minmax(0,1fr) auto}
+.hhIntroShopProduct img{width:100%;height:100%;object-fit:contain}
+@media(prefers-reduced-motion:reduce){.hhIntroTaste,.hhIntroTaste>iframe{transition:none}}
