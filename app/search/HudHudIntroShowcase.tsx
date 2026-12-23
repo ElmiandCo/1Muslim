@@ -73,7 +73,7 @@ export function useHudHudIntroShowcase(host:RefObject<HTMLDivElement|null>,eligi
  },[active,visible,photo?.assetId,append]);
  return active;
 }
-function QuietVerse({seed}:{seed:string}){
+export function QuietVerse({seed}:{seed:string}){
  const [rows,setRows]=useState<HudHudChapterRow[]>([]);
  useEffect(()=>{
   const controller=new AbortController();

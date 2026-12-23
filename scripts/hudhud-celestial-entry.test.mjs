@@ -56,10 +56,10 @@ test("adaptive entry commercial has real audio, replay, and a single-element Hom
  assert.match(css,/left \.82s/);
 });
 
-test("automatic intro opens at real halfway progress and respects feature interaction",()=>{
+test("automatic intro enters Home at early narration progress and respects feature interaction",()=>{
  const gate=read("app/search/HomeIntroBoundary.tsx"),guest=read("app/search/SearchGuestHudHudHome.tsx"),member=read("app/search/SearchMemberHome.tsx");
  assert.ok(gate.includes("onEnded={commercialEnded}"));
- assert.ok(gate.includes("detail.fraction>=.5||detail.finished"));
+ assert.ok(gate.includes("detail.fraction>=.07||detail.finished"));
  assert.ok(gate.includes("interacted.current=true;cancelIntro()"));
  assert.ok(gate.includes("speaking={introSpeaking} soundLevel={introEnergy}"));
  assert.ok(guest.includes("publishHomeEntryProgress(duration&&duration>0?elapsed/duration"));
