@@ -6,6 +6,7 @@ import {readHomeShopProductSelection,type HomeShopProductSelection} from "../lib
 import {hudHudShoppingIntent} from "../lib/hudhud-shopping-intent";
 import HudHudShopHome from "../search/HudHudShopHome";
 import {ShopHeader} from "./ShopHeader";
+import OneShopLogo from "../components/OneShopLogo";
 import {useShopSaved} from "./ShopSavedLists";
 
 export default function ShopPage(){
@@ -15,7 +16,7 @@ export default function ShopPage(){
  const selectedSubject=selection?hudHudShoppingIntent("shop for "+selection.category):null;
  const goBack=()=>router.push(new URLSearchParams(window.location.search).get("from")==="home-profile"?"/search?profile=1":"/search");
  return <main className="oneShopPage">
-  <ShopHeader onBack={goBack}/>
+  <ShopHeader onBack={goBack} brand={<OneShopLogo size={160}/>}/>
   {saved?.notice&&<p role="status" className="oneShopListNotice">{saved.notice}</p>}
   {selection===undefined?<p role="status">Opening 1Shop…</p>:selection&&selectedSubject?<HudHudShopHero key={selectedSubject+":"+selection.productUrl} subject={selectedSubject} initialProductUrl={selection.productUrl} onClose={()=>setSelection(null)} backToShop speakerOn={false} userInputActive={false}/>:<HudHudShopHome standalone onClose={goBack} speakerOn={false} userInputActive={false}/>}
   <footer className="oneShopFooter">1Shop connects you with verified retailer listings. Purchases and fulfillment are handled by the retailer.</footer>

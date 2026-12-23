@@ -1,14 +1,14 @@
 "use client";
 import Link from "next/link";
-import {useLayoutEffect,useRef,type FormEvent} from "react";
+import {useLayoutEffect,useRef,type FormEvent,type ReactNode} from "react";
 import OneShopLogo from "../components/OneShopLogo";
 import {homeSearchComposerHeight,homeSearchEnterSubmits} from "../search/home-search-composer";
 import {useShopSaved} from "./ShopSavedLists";
-export function ShopHeader({onBack,listPage=false}:{onBack:()=>void;listPage?:boolean}){
+export function ShopHeader({onBack,listPage=false,brand}:{onBack:()=>void;listPage?:boolean;brand?:ReactNode}){
  const saved=useShopSaved();const count=saved?.snapshot?.rows.filter(row=>row.toBuy).length??0;
  return <header className="oneShopTop">
   <button type="button" onClick={onBack} aria-label={listPage?"Back to 1Shop":"Back to 1Muslim"}>‹</button>
-  <Link href="/shop" className="oneShopBrand" aria-label="1Shop home"><OneShopLogo size={160}/></Link>
+  <Link href="/shop" className="oneShopBrand" aria-label="1Shop home">{brand??<OneShopLogo size={160}/> }</Link>
   <Link href="/shop/to-buy" className="oneShopCart" aria-current={listPage?"page":undefined} aria-label={"To-Buy List, "+count+" items"}>
    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 4h2l2.5 11h11l2.5-8H6"/><circle cx="9" cy="20" r="1.3"/><circle cx="18" cy="20" r="1.3"/></svg>
    {!!count&&<span className="oneShopCartCount">{count}</span>}<small>To-Buy List</small>
