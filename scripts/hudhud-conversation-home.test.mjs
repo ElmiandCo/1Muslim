@@ -58,7 +58,10 @@ test("both Home owners keep mic permission separate, hold unfinished speech loca
  assert.doesNotMatch(cueSource,/hhTapCluster|>Tap<|setReady/);
  assert.doesNotMatch(read("search/hudhud-welcome-cue.css")+read("components/hudhud-flight-binding.ts"),/hhTapCluster|hhTapPop/);
  assert.match(member,/smhHeaderSpeaker/);
- assert.match(read("search/SearchGuestLanding.tsx"),/smhHeaderSpeaker/);
+ const guestHome=read("search/SearchGuestLanding.tsx"),drawer=read("search/HomeAccountDrawer.tsx");
+ assert.match(guestHome,/<HomeDrawerHeaderEntry[^\n]*audio=\{\{speaker:\{enabled:voiceOn,onToggle:onToggleVoice\}/);
+ assert.match(drawer,/smhHeaderSpeaker smhHomeDrawerToggle/);
+ assert.match(drawer,/aria-pressed=\{audio\.speaker\.enabled\} onClick=\{audio\.speaker\.onToggle\}/);
  assert.match(cueSource,/hhTourStop/);
  assert.doesNotMatch(cueSource,/getUserMedia|startRecognition|ensureListening/);
 });

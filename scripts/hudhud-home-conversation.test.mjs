@@ -57,7 +57,7 @@ test("ordinary open questions, short answers, pronouns and offers survive a chan
  assert.equal(c.classify("Search for websites").reply,false);
  assert.equal(c.classify("yes").settle,false);
 });
-test("duplicate finals, races, canceled requests, bounded history and independent sessions",()=>{
+test("duplicate finals, races, canceled requests, bounded model context and independent full reviews",()=>{
  const a=quiz(),b=createHomeConversation();
  assert.ok(a.acceptVoice("B .. Noah",200));assert.ok(!a.acceptVoice("b Noah!",275));
  assert.ok(b.acceptVoice("B .. Noah",275));assert.equal(b.classify("Noah",275).reply,false);
@@ -68,7 +68,8 @@ test("duplicate finals, races, canceled requests, bounded history and independen
   const turn=a.begin("Tell me more",true,700+i);
   assert.ok(turn.history.length<=6);a.complete(turn,"Number "+i,700+i);
  }
- assert.equal(a.review.length,40);assert.equal(a.review.at(-1).text,"Number 24");
+ assert.equal(a.review.length,54);assert.equal(a.review[0].text,"Quiz me");assert.equal(a.review.at(-1).text,"Number 24");
+ assert.equal(new Set(a.review.map(row=>row.id)).size,a.review.length);
  const current=a.begin("One more",true,800);a.reset();
  assert.equal(a.complete(current,"late"),false);assert.equal(a.review.length,0);
  assert.equal(b.review.length,0);
@@ -177,4 +178,36 @@ test("pending subject changes and private requests never dispatch the previous p
  c.complete(c.begin("Tell me about Albert Einstein",false,500),"A physicist.",600);
  c.begin("Tell me about cats",false,700);
  assert.equal(c.classify("show me an image of him",800).photoResolution?.kind,"clarify");
+});
+
+test("full mounted conversation keeps the earliest turns beyond 50 recent references and resets independently",()=>{
+ const c=createHomeConversation(),other=createHomeConversation();
+ for(let i=0;i<80;i++){
+  const turn=c.begin(i===0?"Tell me about Nike and Adidas":"Tell me more",true,1000+i*20);
+  assert.ok(turn.history.length<=6);
+  assert.ok(c.complete(turn,"Answer "+i,1010+i*20));
+ }
+ assert.equal(c.review.length,160);
+ assert.equal(c.review[0].text,"Tell me about Nike and Adidas");
+ assert.equal(c.review[1].text,"Answer 0");
+ assert.equal(c.review.at(-1).text,"Answer 79");
+ assert.equal(new Set(c.review.map(row=>row.id)).size,160);
+ assert.deepEqual(other.review,[]);
+ const pending=c.begin("Tell me more",true,3000);
+ c.reset();assert.deepEqual(c.review,[]);assert.equal(c.complete(pending,"Late answer",3010),false);
+});
+
+
+test("actual Home conversations name safe topics, keep follow-up identity and resolve exact repeated-text turns",()=>{
+ const c=createHomeConversation(),other=createHomeConversation();
+ const first=c.begin("What came first Nike or Adidas",false,100);assert.ok(first.recentAnchor);assert.equal(first.recentAnchor.title,"Sportswear Brand History");assert.equal(first.recentAnchor.category,"Business");
+ assert.ok(c.complete(first,"Adidas came first.",200));
+ const second=c.begin("Tell me more",true,300);assert.equal(second.recentAnchor.conversationId,first.recentAnchor.conversationId);assert.ok(c.complete(second,"More details.",400));
+ const third=c.begin("Tell me more",true,500);assert.ok(c.complete(third,"More details.",600));
+ assert.equal(c.resolveAnchor(second.recentAnchor).id,second.id*2);assert.equal(c.resolveAnchor(third.recentAnchor).id,third.id*2);assert.notEqual(second.recentAnchor.messageId,third.recentAnchor.messageId);
+ const changed=c.begin("New topic space and NASA",false,700);assert.notEqual(changed.recentAnchor.conversationId,first.recentAnchor.conversationId);assert.equal(changed.recentAnchor.category,"Science");assert.ok(c.complete(changed,"Space discussion.",800));
+ assert.ok(c.resolveAnchor(first.recentAnchor));assert.equal(other.resolveAnchor(first.recentAnchor),null);
+ const stale=c.begin("Show me cats",false,900);const newer=c.begin("Show me dogs",false,1000);assert.equal(c.complete(stale,"Late response.",1100),false);assert.equal(c.resolveAnchor(stale.recentAnchor),null);assert.ok(c.complete(newer,"Dogs.",1100));
+ c.reset();assert.equal(c.resolveAnchor(first.recentAnchor),null);assert.equal(c.resolveAnchor(newer.recentAnchor),null);
+ const restored=Array.from({length:160},(_,i)=>({role:i%2?"assistant":"user",content:"Restored "+i}));c.restore(restored,"Saved conversation",1200);assert.equal(c.review.length,160);assert.equal(c.review[0].text,"Restored 0");assert.equal(c.review.at(-1).text,"Restored 159");assert.equal(new Set(c.review.map(row=>row.id)).size,160);assert.ok(c.begin("Continue",true,1300).history.length<=6);
 });

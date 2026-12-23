@@ -68,7 +68,7 @@ type PriorPhoto={src:string;title:string};
 export default function HudHudShopHero({subject,onClose,speakerOn=true,onNarrate,onInteraction,userInputActive=false,initialProductUrl,backToShop=false}:{
  subject:string;onClose:()=>void;speakerOn?:boolean;onNarrate?:HudHudShopVoice;onInteraction?:()=>void;userInputActive?:boolean;initialProductUrl?:string;backToShop?:boolean;
 }){
- const {products,status}=useHudHudShopResults("shop for "+subject,true);
+ const {products,status,error,retry}=useHudHudShopResults("shop for "+subject,true);
  const [selected,setSelected]=useState(initialProductUrl||"");
  const [showSimilar,setShowSimilar]=useState(true);
  const [opened,setOpened]=useState(false);
@@ -85,7 +85,8 @@ export default function HudHudShopHero({subject,onClose,speakerOn=true,onNarrate
  const fadeTimer=useRef<number|null>(null);
  const lastDecodedPhoto=useRef<PriorPhoto|null>(null);
  const closeCallback=useRef(onClose);closeCallback.current=onClose;
- const product=products.find(p=>p.productUrl===selected)||products[0];
+ // An explicit listing must never silently select a different product.
+ const product=selected?products.find(p=>p.productUrl===selected):products[0];
  const amazonHref=product?amazonProductAffiliateUrl(product.productUrl,product.merchant):null;
  const current=useRef(product);current.current=product;
  const voice=useHudHudShopNarration(product,speakerOn,onNarrate,userInputActive||closing);
@@ -160,8 +161,7 @@ export default function HudHudShopHero({subject,onClose,speakerOn=true,onNarrate
     <div className="shcShopSkeletonHero" aria-hidden="true"><i/><div><i/><i/><i/></div></div>
     <div className="shcShopSkeletonActions" aria-hidden="true"><i/><i/><i/></div>
     <p>Finding your next favorite…</p><small>Checking store listings</small>
-   </div>:<div className="shcShopMessage" role="status"><Icon kind="bag"/><p>{status==="error"?
-    "Store search is unavailable. Please try again later.":"No verified listings found. Try another item or color."}</p></div>:
+   </div>:<div className="shcShopMessage"><Icon kind="bag"/><p role="status">{status==="error"?error||"Store search is temporarily unavailable.":selected?"This selected listing is no longer available. Return to 1Shop or retry.":"No verified listings found. Try another item or color."}</p><button type="button" onClick={retry}>Retry</button></div>:
     <>
      <div className="shcShopBody">
       <div className="shcShopImageArea" aria-busy={Boolean(pending)}>

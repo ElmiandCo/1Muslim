@@ -12,27 +12,59 @@ async function current(){
  const {data:{user},error}=await db.auth.getUser();
  return {db,user,error};
 }
-export async function GET(){
+export async function GET(req:NextRequest){
  try{
   const {db,user,error}=await current();
-  if(error||!user)return reply({signedIn:false,enabled:false,sessions:[]});
+  if(error||!user||user.is_anonymous)return reply({signedIn:false,enabled:false,sessions:[]});
+  const titlesOnly=req.nextUrl.searchParams.get("view")==="titles";
+  const selectedId=req.nextUrl.searchParams.get("session");
+  const offsetText=req.nextUrl.searchParams.get("offset")||"0";
+  if(!/^\d{1,7}$/.test(offsetText))return reply({error:"Invalid history page"},400);
+  const offset=Number(offsetText),pageSize=50;
+  // The expected identity is a comparison only; all data queries use verified server auth.
+  if(titlesOnly&&user.is_anonymous)return reply({signedIn:false,enabled:false,sessions:[]},403);
+  if((titlesOnly||selectedId||req.headers.has("x-hudhud-owner"))&&req.headers.get("x-hudhud-owner")!==user.id)
+   return reply({signedIn:false,enabled:false,sessions:[]},403);
   const {data:preference,error:prefError}=await db.from("hudhud_memory_preferences")
    .select("enabled").eq("user_id",user.id).maybeSingle();
   if(prefError)throw prefError;
+  if(selectedId){
+   if(!sessionId(selectedId))return reply({error:"Invalid conversation ID"},400);
+   const {data:session,error:sessionError}=await db.from("hudhud_ai_chat_sessions").select("id,title,lines").eq("user_id",user.id).eq("id",selectedId).maybeSingle();
+   if(sessionError)throw sessionError;
+   return session?reply({signedIn:true,ownerId:user.id,enabled:preference?.enabled===true,session}):reply({error:"Conversation not found"},404);
+  }
+  if(titlesOnly){
+   if(preference?.enabled!==true)return reply({signedIn:true,ownerId:user.id,enabled:false,sessions:[],nextOffset:null});
+   const {data:titles,error:titleError}=await db.from("hudhud_ai_chat_sessions")
+    .select("id,title").eq("user_id",user.id).order("updated_at",{ascending:false}).order("id",{ascending:true}).range(offset,offset+pageSize);
+   if(titleError)throw titleError;
+   const sessions=(titles||[]).slice(0,pageSize).filter(row=>sessionId(row.id)&&typeof row.title==="string"&&row.title.trim()&&row.title.length<=100&&!containsRestrictedHudHudSecret(row.title))
+    .map(row=>({id:row.id,title:row.title}));
+   return reply({signedIn:true,ownerId:user.id,enabled:true,sessions,nextOffset:(titles||[]).length>pageSize?offset+pageSize:null});
+  }
   // Even when future memory is paused, users must be able to review and delete previously saved chats.
   const {data:rows,error:sessionError}=await db.from("hudhud_ai_chat_sessions")
    .select("id,title,lines").eq("user_id",user.id)
-   .order("updated_at",{ascending:false}).limit(20);
+   .order("updated_at",{ascending:false}).order("id",{ascending:true}).range(offset,offset+pageSize);
   if(sessionError)throw sessionError;
-  return reply({signedIn:true,enabled:preference?.enabled===true,sessions:rows||[]});
+  return reply({signedIn:true,ownerId:user.id,enabled:preference?.enabled===true,preferenceSet:!!preference,sessions:(rows||[]).slice(0,pageSize),nextOffset:(rows||[]).length>pageSize?offset+pageSize:null});
  }catch{return reply({error:"HudHud memory is temporarily unavailable"},503)}
 }
 export async function POST(req:NextRequest){
  try{
   const {db,user,error}=await current();
-  if(error||!user)return reply({error:"Sign in to use account memory"},401);
+  if(error||!user||user.is_anonymous)return reply({error:"Sign in to use account memory"},401);
+  if(req.headers.has("x-hudhud-owner")&&req.headers.get("x-hudhud-owner")!==user.id)return reply({error:"Account changed"},403);
   const body=await req.json().catch(()=>null);
   if(!body||typeof body!=="object")return reply({error:"Invalid request"},400);
+  if(body.action==="onboarding-history"){
+   if(body.noticeVersion!=="2026-12-22"||typeof body.enabled!=="boolean"||body.termsAccepted!==true||req.headers.get("x-hudhud-owner")!==user.id)return reply({error:"Expected the disclosed onboarding history choice"},400);
+   // Initial choice only: repeated onboarding must never reverse an existing pause or deletion.
+   const {error:saveError}=await db.from("hudhud_memory_preferences").upsert({user_id:user.id,enabled:body.enabled,updated_at:new Date().toISOString()},{onConflict:"user_id",ignoreDuplicates:true});
+   if(saveError)throw saveError;
+   return reply({recorded:true});
+  }
   if(body.action==="preference"){
    if(typeof body.enabled!=="boolean")return reply({error:"Expected a memory preference"},400);
    const {error:saveError}=await db.from("hudhud_memory_preferences")
@@ -101,14 +133,7 @@ export async function POST(req:NextRequest){
    return safe;
   });
   if(lines.some(x=>x===null))return reply({error:"Invalid conversation history"},400);
-  const {count,error:countError}=await db.from("hudhud_ai_chat_sessions")
-   .select("id",{head:true,count:"exact"}).eq("user_id",user.id);
-  if(countError)throw countError;
-  const {data:existing,error:existingError}=await db.from("hudhud_ai_chat_sessions")
-   .select("id").eq("user_id",user.id).eq("id",body.id).maybeSingle();
-  if(existingError)throw existingError;
-  if(!existing&&(count||0)>=20)return reply({error:"Memory is full. Clear an older chat before saving a new one."},409);
-  const title=body.title.trim()||"New chat";
+  const title=containsRestrictedHudHudSecret(body.title)?"Private conversation":body.title.trim()||"New chat";
   const payload=JSON.stringify(lines);
   if(payload.length>45000)return reply({error:"Conversation too long to remember"},400);
   const {error:writeError}=await db.from("hudhud_ai_chat_sessions")

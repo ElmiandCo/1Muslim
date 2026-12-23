@@ -47,3 +47,23 @@
 /* Only the temporary co-brand cue needs this ordering. Do not raise the orb globally. */
 .hhPanes:has(>.hhArrival .hhArrivalCoBrand)>.hhFlight{z-index:9!important;pointer-events:none!important}
 .hhPanes:has(>.hhArrival .hhArrivalCoBrand)>.hhOrbHandle{pointer-events:none!important}
+
+/* Foreground progress owns the thinking label below the wrapped query.
+   The actual parallel-research control remains visible and clickable up top. */
+@layer homePanes {
+ .hhLivingQueryContent{display:grid;justify-items:center;align-content:center;gap:10px;width:100%;min-width:0}
+ .hhLivingQueryThinking{font:550 clamp(13px,3.4vw,16px)/1.35 system-ui;letter-spacing:0;display:inline-flex;align-items:center;gap:7px;opacity:.8}
+ .hhLivingQueryThinking::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;animation:hhQueryThinkingPulse 1.6s ease-in-out infinite}
+ @keyframes hhQueryThinkingPulse{0%,100%{opacity:.35}50%{opacity:1}}
+ @media(prefers-reduced-motion:reduce){.hhLivingQueryThinking::before{animation:none}}
+}
+/* Only suppress the duplicate compact-ribbon status when the centered
+   foreground query is actually eligible; preserve fallback/private text. */
+.hhPanes:not([data-focus-pane=top],[data-chat-full=true]):has(>.hhLivingQuery) .hhConversationRibbon[data-role=thinking] .hhConversationThinkingCopy{display:none}
+.hhPanes:not([data-focus-pane=top],[data-chat-full=true]):has(>.hhLivingQuery) .shcSpeechWindow:has(>.hhConversationRibbon[data-role=thinking]) .hhParallelResearch{margin-top:25px}
+
+/* The fallback (no foreground query) retains the existing reduced-motion-aware
+   thinking pulse, with a CSS dot rather than a pictograph. */
+.hhConversationThinkingCopy .hhConversationThinking{width:6px;height:6px;margin-inline-end:7px;vertical-align:middle;border-radius:50%;background:currentColor}
+.hhPanes:not([data-focus-pane=top],[data-chat-full=true]):has(>.hhLivingQuery) .hhConversationRibbon[data-role=thinking]:has(.hhConversationMicNotice:empty){height:auto;pointer-events:none;top:4px}
+.hhPanes:not([data-focus-pane=top],[data-chat-full=true]):has(>.hhLivingQuery) .hhConversationRibbon[data-role=thinking]:has(.hhConversationMicNotice:empty) .hhConversationText{display:none}

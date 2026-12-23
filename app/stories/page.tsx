@@ -14,10 +14,12 @@ export default async function StoriesPage({searchParams}:{searchParams:Promise<{
   const db=await createClient();
   const {data:{user},error}=await db.auth.getUser();
   if(error||!user||user.is_anonymous)return <Notice message="Sign in to create and manage your private characters and stories." signIn/>;
-  const {data:profile}=await db.from("profiles").select("display_name,first_name,last_name,avatar_url,avatar_gender,gender").eq("id",user.id).maybeSingle();
+  const {data:profile}=await db.from("profiles").select("display_name,first_name,last_name,avatar_url,avatar_gender,gender,avatar_config").eq("id",user.id).maybeSingle();
   const displayName=profile?.display_name?.trim()||[profile?.first_name,profile?.last_name].filter(Boolean).join(" ")||"Member";
   const fallback=profile?.avatar_gender==="female"||profile?.gender==="female"?"/assets/avatars/Default-women.png":"/assets/avatars/default-male.jpg";
-  const photo=typeof profile?.avatar_url==="string"&&/^(https:\/\/|\/assets\/avatars\/)/.test(profile.avatar_url)?profile.avatar_url:fallback;
+  const config=profile?.avatar_config&&typeof profile.avatar_config==="object"&&!Array.isArray(profile.avatar_config)?profile.avatar_config as Record<string,unknown>:{};
+  const candidate=typeof config.selectedAvatarUrl==="string"?config.selectedAvatarUrl:profile?.avatar_url;
+  const photo=typeof candidate==="string"&&/^(https:\/\/|\/assets\/avatars\/)/.test(candidate)?candidate:fallback;
   const params=await searchParams;
   return <StoriesWorkspace key={user.id} memberId={user.id} name={displayName} avatar={photo} requestedMode={storiesLaunchMode(params.mode)} nonce={typeof params.draft==="string"?params.draft.slice(0,80):""}/>;
  }catch{return <Notice message="Stories cannot verify your account right now. Please try again later."/>}

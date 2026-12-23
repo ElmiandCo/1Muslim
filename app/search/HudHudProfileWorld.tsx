@@ -5,6 +5,7 @@ import {useEffect,useRef,useState} from "react";
 import {homeProfileDestination,rememberHomeProfile,readHomeProfileSnapshot,wantsHomeProfile} from "../lib/home-profile-navigation";
 import {createClient} from "../../utils/supabase/client";
 import {cleanPulseTags,pulseGradient,pulseTags} from "../lib/pulse";
+import {profileVerificationChecklist} from "../lib/profile-verification-checklist";
 
 type WorldTile={id:string;title:string;subtitle:string;art?:string;glyph?:string;href?:string;analytics?:boolean;action?:"game"};
 // Compact first-party launcher; static labels never imply fabricated activity.
@@ -49,7 +50,7 @@ function WorldCard({tile,onOpenAnalytics,onOpenGame,memberId}:{tile:WorldTile;on
 }
 type PostRow={id:string;body:string|null;created_at:string;post_type?:"pulse"|"community"|null;pulse_title?:string|null;pulse_tags?:string[]|null};
 type PreviewPost=PostRow&{thumbnail?:string;community?:boolean;origin?:"legacy"|"feed"};
-type PreviewState={owner:string;status:"loading"|"ready"|"error";posts:PreviewPost[];suggestBio?:boolean};
+type PreviewState={owner:string;status:"loading"|"ready"|"error";posts:PreviewPost[];suggestVerification?:boolean};
 type MediaRow={post_id:string;storage_path:string|null};
 type PulseSuggestion={id:string;title:string;detail:string;label:string;href:string;glyph:string};
 const LEARNING:PulseSuggestion[]=[
@@ -68,8 +69,10 @@ const SUGGESTIONS:PulseSuggestion[]=[
 function ExpandButton({open,onClick,title}:{open:boolean;onClick:()=>void;title:string}){
  return <button type="button" className="hhPulseChevron" aria-label={(open?"Collapse ":"Expand ")+title} aria-expanded={open} onClick={onClick}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>;
 }
-function SuggestionCard({item,open,onToggle}:{item:PulseSuggestion;open:boolean;onToggle:()=>void}){
- return <article className="hhPulseRow"><Link href={item.href} className="hhMyPost hhPulseCompact"><div className="hhMyPostArt hhPulseIcon"><WorldGlyph name={item.glyph}/></div><div className="hhMyPostCaption"><strong>{item.title}</strong><div className="hhMyPostMeta"><span>{item.label}</span></div></div></Link><ExpandButton open={open} onClick={onToggle} title={item.title}/>{open&&<div className="hhPulseDetail">{item.detail} <Link href={item.href}>Open</Link></div>}</article>;
+function SuggestionCard({item,open,onToggle,onOpenVerification}:{item:PulseSuggestion;open:boolean;onToggle:()=>void;onOpenVerification:()=>void}){
+ const verification=item.id==="profile";
+ const contents=<><div className="hhMyPostArt hhPulseIcon"><WorldGlyph name={item.glyph}/></div><div className="hhMyPostCaption"><strong>{item.title}</strong><div className="hhMyPostMeta"><span>{item.label}</span></div></div></>;
+ return <article className="hhPulseRow">{verification?<button type="button" className="hhMyPost hhPulseCompact" style={{background:"none",border:0,color:"inherit",font:"inherit",textAlign:"left",width:"100%",cursor:"pointer"}} onClick={onOpenVerification}>{contents}</button>:<Link href={item.href} className="hhMyPost hhPulseCompact">{contents}</Link>}<ExpandButton open={open} onClick={onToggle} title={item.title}/>{open&&<div className="hhPulseDetail">{item.detail} {verification?<button type="button" className="hhPulseNext" onClick={onOpenVerification}>Open checklist</button>:<Link href={item.href}>Open</Link>}</div>}</article>;
 }
 function PostCard({post,open,onToggle,onAsk,removing,busy}:{post:PreviewPost;open:boolean;onToggle:()=>void;onAsk:()=>void;removing:boolean;busy:boolean}){
  const [broken,setBroken]=useState(false);
@@ -92,7 +95,7 @@ function PostCard({post,open,onToggle,onAsk,removing,busy}:{post:PreviewPost;ope
   <div className="hhMyPostCaption"><strong>{title}</strong><div className="hhMyPostMeta"><span>{post.community?"Community":"Your post"} · {isPulse?"PuLsE":"Post"}</span>{!Number.isNaN(date.getTime())&&<time dateTime={post.created_at}>{date.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})}</time>}</div></div>
  </Link><div className="hhPulseRowActions"><ExpandButton open={open} onClick={onToggle} title={title}/>{!post.community&&<button type="button" className="hhMyPostRemove" onClick={onAsk} disabled={busy||removing} aria-label={"Delete "+title.slice(0,70)}>×</button>}</div>{open&&<div className="hhPulseDetail">{body&&<p>{body}</p>}{engagement&&<div>{engagement.likes!==null&&<span>{engagement.likes} likes · </span>}{engagement.comments!==null&&<span>{engagement.comments} comments</span>}</div>}<Link href={href}>Open post</Link></div>}</article>;
 }
-export default function HudHudProfileWorld({memberId,onOpenAnalytics,onOpenGame}:{memberId:string;onOpenAnalytics:()=>void;onOpenGame:()=>void}){
+export default function HudHudProfileWorld({memberId,onOpenAnalytics,onOpenGame,onOpenVerification}:{memberId:string;onOpenAnalytics:()=>void;onOpenGame:()=>void;onOpenVerification:()=>void}){
  const [expanded,setExpanded]=useState(false);
  const [ask,setAsk]=useState<PreviewPost|null>(null),[removing,setRemoving]=useState(""),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
  const pending=useRef(false),mounted=useRef(true),timer=useRef<number|undefined>(undefined);
@@ -130,7 +133,7 @@ export default function HudHudProfileWorld({memberId,onOpenAnalytics,onOpenGame}
     const own:PreviewPost[]=[...posts.map(post=>({...post,origin:"legacy" as const})),...pulseRows.filter(post=>!posts.some(legacy=>legacy.id===post.id)).map(post=>({...post,origin:"feed" as const}))].sort((a,b)=>b.created_at.localeCompare(a.created_at)).slice(0,12);
     const [follows,profile]=await Promise.all([
      db.from("profile_follows").select("following_id").eq("follower_id",memberId).limit(100),
-     db.from("profiles").select("bio").eq("id",memberId).maybeSingle()
+     db.from("profiles").select("display_name,username,bio,shahada_verified_at").eq("id",memberId).maybeSingle()
     ]);
     if(!active)return;
     const ids=(follows.data||[]).map(row=>row.following_id).filter(id=>id!==memberId);
@@ -140,10 +143,10 @@ export default function HudHudProfileWorld({memberId,onOpenAnalytics,onOpenGame}
      if(!active)return;
      if(!feed.error)community=((feed.data||[]) as PostRow[]).map(post=>({...post,community:true}));
     }
-    const suggestBio=!profile.error&&!!profile.data&&!profile.data.bio?.trim();
+    const suggestVerification=!profile.error&&!!profile.data&&profileVerificationChecklist(profile.data,user).some(item=>!item.complete);
     const mixed:PreviewPost[]=[];
     for(let i=0;i<Math.max(own.length,community.length);i++){if(own[i])mixed.push(own[i]);if(community[i])mixed.push(community[i]);}
-    setState({owner:memberId,status:"ready",posts:mixed,suggestBio});
+    setState({owner:memberId,status:"ready",posts:mixed,suggestVerification});
     if(!own.length)return;
     const legacyIds=own.filter(post=>post.origin==="legacy").map(post=>post.id),pulseIds=own.filter(post=>post.origin==="feed").map(post=>post.id);
     const [attachments,pulseAttachments]=await Promise.all([legacyIds.length?db.from("post_media").select("post_id,storage_path").eq("user_id",memberId).in("post_id",legacyIds).like("mime_type","image/%").order("created_at",{ascending:true}).limit(48):Promise.resolve({data:[],error:null}),pulseIds.length?db.from("post_media").select("community_post_id,storage_path").eq("user_id",memberId).in("community_post_id",pulseIds).like("mime_type","image/%").order("created_at",{ascending:true}).limit(48):Promise.resolve({data:[],error:null})]);
@@ -182,7 +185,7 @@ export default function HudHudProfileWorld({memberId,onOpenAnalytics,onOpenGame}
   }catch(e){if(mounted.current){setNotice(e instanceof Error?e.message:"Could not delete this post.");setAsk(null);setBusy(false)}pending.current=false}
  };
  const current=state.owner===memberId?state:null;
- const suggestions:PulseSuggestion[]=current?.status==="ready"?[...(current.suggestBio?[{id:"profile",title:"Complete your profile",detail:"Add a bio to tell the community about yourself.",label:"Profile",href:"/profile",glyph:"chart"}]:[]),...SUGGESTIONS]:[];
+ const suggestions:PulseSuggestion[]=current?.status==="ready"?[...(current.suggestVerification?[{id:"profile",title:"Complete your profile",detail:"See your account and profile checklist in Verification.",label:"Verification",href:"/profile?edit=shahada",glyph:"chart"}]:[]),...SUGGESTIONS]:[];
  const cards:Array<{key:string;post?:PreviewPost;item?:PulseSuggestion}>=[];
  const posts=current?.posts||[];
  for(let i=0;i<Math.max(posts.length,suggestions.length);i++){if(posts[i])cards.push({key:"post:"+posts[i].id,post:posts[i]});if(suggestions[i])cards.push({key:"suggestion:"+suggestions[i].id,item:suggestions[i]});}
@@ -195,7 +198,7 @@ export default function HudHudProfileWorld({memberId,onOpenAnalytics,onOpenGame}
    <div className="hhWorldHead"><h2>Your Pulse</h2><button type="button" onClick={()=>setPaused(p=>!p)} aria-pressed={paused}>{paused?"Resume":"Pause"}</button><Link href="/profile?section=posts">View all <span aria-hidden="true">›</span></Link></div>
    {notice&&<p className="hhPostNotice" role="status">{notice}</p>}
    {ask&&<div className="hhPostConfirm" role="alertdialog" aria-label="Confirm post deletion"><span>Delete this post?</span><button type="button" disabled={busy} onClick={()=>setAsk(null)}>No</button><button type="button" disabled={busy} onClick={()=>void remove()}>{busy?"Deleting…":"Yes"}</button></div>}
-   {visible.length>0?<div className="hhMyPostRail" role="region" aria-label="Personal and community activity">{visible.map(card=>card.post?<PostCard key={card.key} post={card.post} open={pulseOpen===card.key} onToggle={()=>toggle(card.key)} onAsk={()=>{if(card.post&&!card.post.community){setAsk(card.post);setNotice("")}}} removing={removing===card.post.id} busy={busy||!!ask}/>:card.item?<SuggestionCard key={card.key} item={card.item} open={pulseOpen===card.key} onToggle={()=>toggle(card.key)}/>:null)}</div>:
+   {visible.length>0?<div className="hhMyPostRail" role="region" aria-label="Personal and community activity">{visible.map(card=>card.post?<PostCard key={card.key} post={card.post} open={pulseOpen===card.key} onToggle={()=>toggle(card.key)} onAsk={()=>{if(card.post&&!card.post.community){setAsk(card.post);setNotice("")}}} removing={removing===card.post.id} busy={busy||!!ask}/>:card.item?<SuggestionCard key={card.key} item={card.item} open={pulseOpen===card.key} onToggle={()=>toggle(card.key)} onOpenVerification={onOpenVerification}/>:null)}</div>:
     !current||current.status==="loading"?<p role="status" className="hhMyPostEmpty">Loading your posts and activity…</p>:
     <p role="status" className="hhMyPostEmpty">Posts are unavailable right now. <Link href="/profile?section=posts">Open your posts</Link></p>}
    {current?.status==="ready"&&!posts.some(post=>!post.community)&&<Link href="/create" className="hhPulseCreate">Create your first post</Link>}

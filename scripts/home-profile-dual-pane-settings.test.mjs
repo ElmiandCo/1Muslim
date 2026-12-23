@@ -8,7 +8,7 @@ test("Home avatar, Settings and voice share the local profile path",()=>{
  assert.match(home,/aria-label="Settings"[\s\S]{0,180}if\(member\)runQuestion\("show my profile","hudhud"\)/);
  assert.match(home,/hudHudProfileSlideIntent\(text\)[\s\S]{0,200}setProfileSlideOpen\(true\)/);
  assert.match(home,/onClose=\{\(\)=>\{setProfileSlideOpen\(false\);clearHomeProfileMarker\(\)\}\}/);
- assert.match(home,/onFocus=\{\(\)=>\{setProfileSlideOpen\(false\);setFocused\(true\)/);
+ assert.match(home,/onFocus=\{event=>\{setProfileSlideOpen\(false\);setFocused\(true\);clearHomeProfileMarker\(\);if\(historyDraftMode\)/);
  assert.match(home,/1muslim:profile-saved/);
 });
 test("Profile overview and posts are stacked above the normal Home search with real data",()=>{
@@ -135,4 +135,44 @@ test("news, community topics, posting promotion, shop and HudHud learning mount 
  for(const route of ["/qibla/newsroom","/pulse?compose=1","/shop","/features/hudhud-ai"])assert.ok(discovery.includes(route),route);
  const labels=["news","pulse","shop","hudhud"];let pos=-1;for(const label of labels){const next=discovery.indexOf('data-discovery="'+label+'"');assert.ok(next>pos,label);pos=next}
  assert.doesNotMatch(discovery,/\.insert\(|\.update\(|\.delete\(|localStorage|NEXT_PUBLIC_/);
+});
+
+import {profileVerificationChecklist} from "../app/lib/profile-verification-checklist.ts";
+test("Complete your profile opens the existing private Verification editor from both actions",()=>{
+ const world=read("app/search/HudHudProfileWorld.tsx"),slide=read("app/search/HudHudProfileSlide.tsx"),profile=read("app/profile/page.tsx"),checklist=read("app/components/ProfileVerificationChecklist.tsx");
+ assert.ok(world.includes('label:"Verification",href:"/profile?edit=shahada"'));
+ assert.equal(world.split("onClick={onOpenVerification}").length-1,2);
+ assert.ok(slide.includes('onOpenVerification={()=>openSettings("shahada")}'));
+ assert.ok(profile.includes('<ProfileVerificationChecklist key={profile.id} ownerId={profile.id}'));
+ assert.ok(checklist.includes('user?.id!==ownerId'));
+ assert.ok(checklist.includes('.eq("id",ownerId)'));
+ assert.ok(checklist.includes('session?.user.id!==ownerId'));
+ assert.ok(checklist.includes('subscription.unsubscribe()'));
+ assert.ok(checklist.includes('does not grant a new public badge'));
+ assert.doesNotMatch(checklist,/\.insert\(|\.update\(|\.delete\(|localStorage|sessionStorage/);
+});
+test("verification checklist measures saved profile fields and actual confirmed account contact without granting identity",()=>{
+ const missing=profileVerificationChecklist({display_name:" ",username:null,bio:"",shahada_verified_at:null},{email:"person@example.com"});
+ assert.equal(missing.length,5);assert.equal(missing.filter(item=>item.complete).length,0);
+ const full=profileVerificationChecklist({display_name:"Member",username:"member",bio:"Hello",shahada_verified_at:"2026-12-20"},{email:"person@example.com",email_confirmed_at:"2026-12-20"});
+ assert.equal(full.filter(item=>item.complete).length,5);
+ const phone=profileVerificationChecklist({}, {phone:"+15555550100",phone_confirmed_at:"2026-12-20"});
+ assert.deepEqual(phone.filter(item=>item.complete).map(item=>item.id),["contact"]);
+ assert.equal(profileVerificationChecklist({}, {email_confirmed_at:"2026-12-20"}).find(item=>item.id==="contact").complete,false);
+});
+
+test("Live ReCents stays available on the inline Home profile without reopening or resetting it",()=>{
+ const home=read("app/search/SearchMemberHome.tsx"),drawer=read("app/search/HomeAccountDrawer.tsx"),slide=read("app/search/HudHudProfileSlide.tsx");
+ const start=home.indexOf("<HomeDrawerHeaderEntry"),end=home.indexOf("/>",start),entry=home.slice(start,end+2);
+ assert.ok(start>=0&&end>start,"the existing shared drawer trigger must remain mounted");
+ assert.ok(entry.includes('blocked={nameEditor||Boolean(imageStudioPrompt)}'),"only the actual editor/image dialog blocks this header");
+ assert.doesNotMatch(entry,/blocked=\{[^}]*profileSlideOpen/);
+ assert.ok(entry.includes('onOpenProfile={()=>{if(!profileSlideOpen)runQuestion("show my profile","hudhud")}}'),"selecting the already-visible profile must not reset the Home session");
+ assert.ok(entry.includes("onSelectActivity={selectActivity}")&&entry.includes("onSelectHistory={openHistory}"),"retain both real activity and saved-history resolvers");
+ assert.ok(end<home.indexOf("{profileSlideOpen&&member&&<HudHudProfileSlide"),"profile renders below the same persistent header");
+ assert.match(drawer,/const toggle=\(\)=>\{if\(open\)\{setOpen\(false\);return\}if\(!blocked&&!homeDrawerIsBlocked\(\)\)setOpen\(true\)\}/);
+ assert.match(drawer,/onClose=\{\(\)=>setOpen\(false\)\}/);
+ assert.match(drawer,/\.gscSheet\[aria-modal="true"\]/);
+ assert.match(drawer,/dialog\[open\]/);
+ assert.doesNotMatch(slide,/aria-modal="true"/,"the inline profile is not a blocking modal");
 });

@@ -10,7 +10,10 @@ test("both guests and members share one fixed Command Center and its private ses
  assert.match(home,/<SearchHudHudCardStack/);
  assert.match(guest,/<SearchHudHudCardStack/);
  for(const screen of [home,guest])assert.match(screen,/speechHistory=\{conversation\.review\}/);
- assert.match(card,/speechHistory\?:readonly HudHudSpeechEntry\[\]/);
+ assert.match(card,/speechHistory\?:readonly \(HudHudSpeechEntry&\{conversationId\?:string;turnId\?:number\}\)\[\]/);
+ assert.match(card,/data-history-message-id=\{entry\.id\}/);
+ assert.match(card,/data-history-conversation-id=\{entry\.conversationId\}/);
+ assert.match(card,/data-history-turn-id=\{entry\.turnId\}/);
  assert.doesNotMatch(card,/setSpeechHistory|text:interimWords|text:renderedCaptionPhrase/);
  assert.match(card,/hudHudSpeechPauseLabel\(entry\.pauseBeforeMs\)/);
  assert.match(card,/speechHistory\.map\(entry=>/);
