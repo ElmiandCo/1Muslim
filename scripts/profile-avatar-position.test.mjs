@@ -48,3 +48,24 @@ test("Home Messenger keeps saved profile photos and accessible compact filters",
  assert.ok(css.includes("flex-shrink:0;overflow-x:auto;overscroll-behavior-inline:contain"));
  assert.ok(css.includes(".tabs button{flex:1 0 auto;min-width:40px;min-height:40px;padding:8px 6px;"));
 });
+
+import {createHomeThreadScope,isCurrentHomeThreadScope,homeVisibleMessages} from "../app/lib/home-messenger-thread-scope.ts";
+test("Home Messenger drops stale thread responses, including A-B-A, and filters rows to the selected thread",()=>{
+ const a=createHomeThreadScope("a"),b=createHomeThreadScope("b"),reopened=createHomeThreadScope("a"),closed=createHomeThreadScope(null);
+ assert.equal(isCurrentHomeThreadScope(a,a),true);
+ assert.equal(isCurrentHomeThreadScope(b,a),false);
+ assert.equal(isCurrentHomeThreadScope(reopened,a),false);
+ assert.equal(isCurrentHomeThreadScope(closed,closed),false);
+ assert.equal(isCurrentHomeThreadScope(closed,b),false);
+ const rows=[{conversation_id:"a",id:"1"},{conversation_id:"b",id:"2"}];
+ assert.deepEqual(homeVisibleMessages(rows,"b"),[rows[1]]);
+ assert.deepEqual(homeVisibleMessages(rows,null),[]);
+ const source=readFileSync(new URL("../app/components/HomeMessagesChooser.tsx",import.meta.url),"utf8");
+ assert.ok(source.includes('HomeMessagesForViewer key={uid??"guest"}'));
+ assert.ok(source.includes("db.auth.onAuthStateChange"));
+ assert.ok(source.includes('scope.current=createHomeThreadScope(id);setMessages([]);setDraft("");setPhotoUrls({})'));
+ assert.ok(source.includes("if(!valid())return;"));
+ assert.ok(source.includes("uid&&selected?visibleMessages.map"));
+ assert.ok(!source.includes("selected?messages.map"));
+ assert.ok(source.includes("isCurrentHomeThreadScope(scope.current,request)"));
+});
