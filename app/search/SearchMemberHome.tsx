@@ -4,7 +4,7 @@ import {hudHudConversationVisualSubject} from "../lib/hudhud-conversation-visual
 import {parseParallelResearch} from "../lib/hudhud-parallel-research.mjs";
 import {createHomeConversation,homePhotoRequest} from "../lib/hudhud-home-conversation";
 import PrivateFileIntake from "../components/PrivateFileIntake";
-import {createPrivateVisualRequest} from "../lib/private-file-handoff.mjs";
+import {createPrivateVisualRequest,createPrivateVisualSubmission} from "../lib/private-file-handoff.mjs";
 import type {HudHudVisualAttachment} from "../lib/hudhud-visual-media";
 import {useHudHudQuotaRefresh} from "../lib/use-hudhud-quota-refresh";
 import {hudHudShoppingIntent} from "../lib/hudhud-shopping-intent";
@@ -924,9 +924,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   return true;
  };
  // Explicit file Send uses the same Home conversation model and stage.
- const runPrivateAttachment=(text:string,media:HudHudVisualAttachment,owner:string)=>{
+ const runPrivateAttachment=(text:string,media:HudHudVisualAttachment,owner:string,signal:AbortSignal)=>{
   const message=text.trim().slice(0,900);
-  if(GUEST_MAINTENANCE||!member?.id||member.id!==owner||!message||thinking)return false;
+  if(signal.aborted||GUEST_MAINTENANCE||!member?.id||member.id!==owner||!message||thinking)return false;
   inPlace.cancel();stopAudio();disarmMic();request?.privateVisual?.cancel();
   pendingAssistantOffer.current=null;pendingVisualConfirmation.current=null;
   setVisualConfirmation("");setVisualConfirmationChar(-1);setRestoredChat(null);setHistoryDraftMode(false);
@@ -934,8 +934,16 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   setCardReply(null);setCompletedPresentation(null);setShopSubject("");setQuranAnalytics(false);setQuranAnalyticsExpanded(false);setProfileSlideOpen(false);setWelcomeActive(false);
   setAnswerFailure("");setFreeLimitReached(false);setRevisionPending(false);setThinking(true);setPresentationQuestion("Private file");
   const turn=conversation.beginPrivateAttachment(message);
-  setRequest({query:"Private file",voiceContext:message,mode:"chat",turn,privateVisual:createPrivateVisualRequest(owner,media),token:++requestSequence.current});
-  return true;
+  const token=++requestSequence.current,privateVisual=createPrivateVisualRequest(owner,media);
+  const submission=createPrivateVisualSubmission(signal,()=>{
+   privateVisual.cancel();
+   if(requestSequence.current!==token||!conversation.current(turn))return;
+   conversation.cancel();
+   setRequest(current=>current?.token===token?null:current);
+   setThinking(false);setRevisionPending(false);setPresentationQuestion("");setAnswerFailure("");
+  });
+  setRequest({query:"Private file",voiceContext:message,mode:"chat",turn,privateVisual,privateVisualSubmission:submission,token});
+  return submission.result;
  };
  const runQuestion=(text:string,mode:"search"|"hudhud"|"chat",displayTopic="")=>{
   if(historyDraftMode&&mode!=="search"&&/^(?:hud\s*hud[, ]+)?(?:erase|clear|delete)(?: it| (?:the |this )?(?:query|suggestion|draft))[.!?]*$/i.test(text.trim())){historySuggestion.current=false;setManualDraft("");setSearch("");setLiveTranscript("");return}
@@ -2157,7 +2165,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    {revisionPending&&thinking&&<span className="smhSilentBargeHint" role="status">Updating with your new factor…</span>}
    <div className="smhResponseSpace" data-has-request={request||createdImage||storiesSelection?"true":"false"}
    >
-      {member?.id&&<PrivateFileIntake key={member.id} ownerId={member.id} destination="hudhud" disabled={thinking} onSubmit={(text,media,owner)=>runPrivateAttachment(text,media,owner)}/>}
+      {member?.id&&<PrivateFileIntake key={member.id} ownerId={member.id} destination="hudhud" disabled={thinking} onSubmit={(text,media,owner,signal)=>runPrivateAttachment(text,media,owner,signal)}/>}
       {accountHistory.notice&&<p role="status" className="smhHistoryNotice">{accountHistory.notice}</p>}
       {storiesNotice&&<p role="status" style={{padding:12,textAlign:"center"}}>{storiesNotice}</p>}
       {storiesSelection&&<StoriesHomeCharacterCard key={storiesSelection.character.id+":"+storiesSelection.mode} selection={storiesSelection} night={night} onClose={clearStoriesSelection} hasAnswer={Boolean(cardReply?.content&&request?.mode!=="chat")} onRead={()=>{if(cardReply?.content&&request?.mode!=="chat"){const prior=homeImageReply.current;if(prior)playHomeImageStory(prior.line,prior.index,homeStoryboard?.sceneIndex??0);else say(cardReply.content)}}}/>}

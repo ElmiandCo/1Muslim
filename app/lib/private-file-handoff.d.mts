@@ -11,3 +11,6 @@ export const privateFileHandoff:ReturnType<typeof createPrivateFileHandoff>;
 export type PrivateVisualRequest={take:()=>{owner:string;media:HudHudVisualAttachment}|null;cancel:()=>void};
 export function createPrivateVisualRequest(owner:string,media:HudHudVisualAttachment,options?:LeaseOptions):PrivateVisualRequest;
 export function privateVisualPayload(owner:string,message:string,media:HudHudVisualAttachment,responseLanguage?:string):{message:string;query:string;history:never[];chat:boolean;media:HudHudVisualAttachment;mediaOwner:string;mediaConsent:boolean;responseLanguage:string};
+
+export type PrivateVisualSubmission={signal:AbortSignal;result:Promise<boolean>;settle:(ok:boolean)=>void};
+export function createPrivateVisualSubmission(signal:AbortSignal,onAbort:()=>void):PrivateVisualSubmission;

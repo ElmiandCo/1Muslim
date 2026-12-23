@@ -43,3 +43,20 @@ export function createPrivateVisualRequest(owner,media,{now=Date.now,schedule=(f
 export function privateVisualPayload(owner,message,media,responseLanguage="en"){
  return {message,query:"",history:[],chat:true,media,mediaOwner:owner,mediaConsent:true,responseLanguage};
 }
+
+/** Keep the intake's cancellation lease alive until the actual Home turn settles. */
+export function createPrivateVisualSubmission(signal,onAbort){
+ let resolveResult,finished=false;
+ const result=new Promise(resolve=>{resolveResult=resolve});
+ function settle(ok){
+  if(finished)return;finished=true;
+  signal.removeEventListener("abort",abort);
+  resolveResult(ok===true&&!signal.aborted);
+ }
+ function abort(){
+  if(finished)return;
+  try{onAbort()}finally{settle(false)}
+ }
+ if(signal.aborted)abort();else signal.addEventListener("abort",abort,{once:true});
+ return {signal,result,settle};
+}
