@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import {buildStorefrontCampaigns,campaignAttribution,storefrontCampaignRows} from "./storefront-campaigns.mjs";
 test("three present collections are ranked deterministically; no URLs or inventory claims",()=>{
  const r=buildStorefrontCampaigns(["hijabs","oud","quran","prayer-mats","hijabs"]);
@@ -48,4 +49,12 @@ test("empty or unavailable collections do not manufacture links or products",()=
  assert.deepEqual(storefrontCampaignRows([]),[]);
  assert.deepEqual(storefrontCampaignRows([{id:"oud",group:"Home"}],"Worship"),[]);
  assert.equal(storefrontCampaignRows([{id:"oud",group:"Home"}])[0].campaign,null);
+});
+
+test("affiliate collection focus uses a contrasting ink outline rather than its accent fill",()=>{
+ const css=readFileSync(new URL("../../app/search/hudhud-shopping-home.css",import.meta.url),"utf8");
+ const rule=".shcShopHero .oneShopAmazonCard a:focus-visible{outline:3px solid var(--shop-ink);outline-offset:2px}";
+ assert.ok(css.includes(rule));
+ assert.ok(css.indexOf(rule)>css.indexOf(".oneShopAmazonCard a:hover"));
+ assert.ok(css.includes("background:var(--shop-accent);color:var(--shop-bg)"));
 });
