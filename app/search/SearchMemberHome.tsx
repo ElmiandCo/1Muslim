@@ -2050,7 +2050,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   <SearchCinematicRipples/>
   <header className="smhHeader">
    <div className="smhHeaderLeft">{member?.id&&<HomeDrawerHeaderEntry night={night} account={{id:member.id,name:displayName,avatarUrl:avatar(member)}} requestActivity={activity.requestActivity} requestSessionId={activity.requestSessionId} onSelectActivity={selectActivity}
-     onOpenProfile={()=>runQuestion("show my profile","hudhud")} onSelectHistory={openHistory} blocked={profileSlideOpen||nameEditor||Boolean(imageStudioPrompt)}/> }<Link className="smhLogo" href="/search" aria-label="One Muslim.Live home"><AnimatedMuslimBrand/><span className="smhLogoLive">.Live</span></Link>
+     onOpenProfile={()=>{if(!profileSlideOpen)runQuestion("show my profile","hudhud")}} onSelectHistory={openHistory} blocked={nameEditor||Boolean(imageStudioPrompt)}/> }<Link className="smhLogo" href="/search" aria-label="One Muslim.Live home"><AnimatedMuslimBrand/><span className="smhLogoLive">.Live</span></Link>
     {member?.id&&<HudHudVisualMode key={member.id} userId={member.id} night={night} listening={listening}
      speaker={voiceOn} onSound={toggleVoice} channel={visualSpeech} silence={stopAudio} pause={disarmMic}
      listen={ensureMicListening} say={text=>say(text)} error={voiceError}/>}

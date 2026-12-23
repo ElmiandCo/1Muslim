@@ -160,3 +160,19 @@ test("verification checklist measures saved profile fields and actual confirmed 
  assert.deepEqual(phone.filter(item=>item.complete).map(item=>item.id),["contact"]);
  assert.equal(profileVerificationChecklist({}, {email_confirmed_at:"2026-12-20"}).find(item=>item.id==="contact").complete,false);
 });
+
+test("Live ReCents stays available on the inline Home profile without reopening or resetting it",()=>{
+ const home=read("app/search/SearchMemberHome.tsx"),drawer=read("app/search/HomeAccountDrawer.tsx"),slide=read("app/search/HudHudProfileSlide.tsx");
+ const start=home.indexOf("<HomeDrawerHeaderEntry"),end=home.indexOf("/>",start),entry=home.slice(start,end+2);
+ assert.ok(start>=0&&end>start,"the existing shared drawer trigger must remain mounted");
+ assert.ok(entry.includes('blocked={nameEditor||Boolean(imageStudioPrompt)}'),"only the actual editor/image dialog blocks this header");
+ assert.doesNotMatch(entry,/blocked=\{[^}]*profileSlideOpen/);
+ assert.ok(entry.includes('onOpenProfile={()=>{if(!profileSlideOpen)runQuestion("show my profile","hudhud")}}'),"selecting the already-visible profile must not reset the Home session");
+ assert.ok(entry.includes("onSelectActivity={selectActivity}")&&entry.includes("onSelectHistory={openHistory}"),"retain both real activity and saved-history resolvers");
+ assert.ok(end<home.indexOf("{profileSlideOpen&&member&&<HudHudProfileSlide"),"profile renders below the same persistent header");
+ assert.match(drawer,/const toggle=\(\)=>\{if\(open\)\{setOpen\(false\);return\}if\(!blocked&&!homeDrawerIsBlocked\(\)\)setOpen\(true\)\}/);
+ assert.match(drawer,/onClose=\{\(\)=>setOpen\(false\)\}/);
+ assert.match(drawer,/\.gscSheet\[aria-modal="true"\]/);
+ assert.match(drawer,/dialog\[open\]/);
+ assert.doesNotMatch(slide,/aria-modal="true"/,"the inline profile is not a blocking modal");
+});
