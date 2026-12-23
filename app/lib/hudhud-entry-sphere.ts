@@ -2,7 +2,7 @@
  * Screen coordinates use an orthographic-like perspective camera facing +Z. */
 export type SpherePoint={x:number;y:number;z:number};
 export type SpherePose={yaw:number;pitch:number;roll:number};
-export const SPHERE_DESTINATIONS=["kaaba","quran","deepwatch","search","messenger","shop","news"] as const;
+export const SPHERE_DESTINATIONS=["kaaba","quran","deepwatch","search","messenger","shop","news","space","games"] as const;
 export const SPHERE_RINGS=[
  {radius:.99,tilt:.40,axis:.18,precession:.035,period:19},
  {radius:.91,tilt:1.06,axis:1.04,precession:-.045,period:24},
@@ -15,8 +15,19 @@ export const rotateZ=(p:SpherePoint,a:number):SpherePoint=>({x:p.x*Math.cos(a)-p
 export function rotateSphere(p:SpherePoint,pose:SpherePose){return rotateZ(rotateX(rotateY(p,pose.yaw),pose.pitch),pose.roll)}
 export function destinationPoint(index:number):SpherePoint{
  if(index===6)return {x:.24,y:-.32,z:-Math.sqrt(1-.24**2-.32**2)};
- const a=(index-1)*Math.PI/3-Math.PI/2,z=.27,r=Math.sqrt(1-z*z);
+ const slot=index>6?index-1:index;
+ const a=(slot-1)*Math.PI/4-Math.PI/2,z=.27,r=Math.sqrt(1-z*z);
  return {x:r*Math.cos(a),y:r*Math.sin(a),z};
+}
+/** Independent inclined app-moon tracks; keyboard focus freezes time. */
+export function destinationMoonPoint(index:number,time:number):SpherePoint{
+ const point=destinationPoint(index),phase=Math.max(0,time);
+ if(phase===0)return point;
+ return rotateZ(rotateY(point,phase*(.11+(index%4)*.025)),Math.sin(phase*.19+index)*.12-Math.sin(index)*.12);
+}
+/** Circular hit test in normalized stage coordinates. */
+export function entryOrbContains(x:number,y:number,loaded:boolean=false){
+ return Math.hypot(x-.5,y-.5)<=(loaded ? .245 : .215);
 }
 export function focusSphere(p:SpherePoint):SpherePose{
  const yaw=Math.atan2(-p.x,p.z);
