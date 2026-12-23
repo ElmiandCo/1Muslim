@@ -14,6 +14,7 @@ import {startShopAuthFixture} from "./release-shop-auth-fixture.mjs";
 const require=createRequire(import.meta.url);
 const playwright=require(process.env.HUDHUD_PLAYWRIGHT||"playwright");
 const isolated=process.env.HUDHUD_RELEASE_FIXTURE==="1";
+const iconSaves=isolated&&process.env.HUDHUD_RELEASE_ICON_SAVES==="1";
 const origin=isolated?loopbackOrigin(process.env.HUDHUD_SMOKE_URL||"http://127.0.0.1:3210"):(process.env.HUDHUD_SMOKE_URL||"http://127.0.0.1:3210");
 const fixturePath=process.env.HUDHUD_SHOP_FIXTURE;
 assert.ok(isolated||fixturePath,"Set HUDHUD_SHOP_FIXTURE to a real public shop response snapshot.");
@@ -133,6 +134,46 @@ for(const config of cases.filter(test=>!selected||test.name===selected)){
   }
   if(output)await page.screenshot({path:join(output,config.name+".png"),fullPage:false});
   const choices=hero.locator(".shcShopOther");
+  if(iconSaves){
+   const cards=hero.locator(".shcShopOtherCard");
+   assert.equal(await cards.count(),fixture.products.length);
+   const controls=(scope,title)=>({
+    like:scope.getByRole("button",{name:"Like "+title,exact:true}),
+    list:scope.getByRole("button",{name:"Add to To-Buy List: "+title,exact:true})
+   });
+   const title=fixture.products[0].title,other=fixture.products[1].title;
+   const first=controls(cards.nth(0),title),second=controls(cards.nth(1),other);
+   const main=controls(hero.locator(".oneShopSaveActions:not(.shcShopOtherCard .oneShopSaveActions)"),title);
+   for(const b of [first.like,first.list,second.like,second.list,main.like,main.list]){
+    await b.waitFor();
+    assert.equal(await b.innerText(),"");
+    assert.equal(await b.locator("svg[aria-hidden=true]").count(),1);
+    const size=await b.boundingBox();
+    assert.ok(size&&size.width>=44&&size.height>=44,"Icon touch target >=44px");
+   }
+   const currentUrl=page.url();
+   await second.like.click();
+   assert.equal(await second.like.getAttribute("aria-pressed"),"true");
+   assert.equal(await second.list.getAttribute("aria-pressed"),"false");
+   assert.equal(await first.like.getAttribute("aria-pressed"),"false");
+   assert.equal(await hero.locator("h2").innerText(),title,"Saving another card does not select it");
+   assert.equal(page.url(),currentUrl,"Saving does not navigate");
+   await first.list.click();
+   assert.equal(await first.list.getAttribute("aria-pressed"),"true");
+   assert.equal(await main.list.getAttribute("aria-pressed"),"true","Same product action syncs");
+   assert.equal(await first.like.getAttribute("aria-pressed"),"false");
+   await first.list.click();await second.like.click();
+   assert.equal(await first.list.getAttribute("aria-pressed"),"false");
+   assert.equal(await second.like.getAttribute("aria-pressed"),"false");
+   assert.equal(shopRequests.length,1,"Save actions use local state");
+   const persisted=await page.evaluate(()=>{
+    const matching=storage=>Object.keys(storage).filter(k=>k.startsWith("1muslim:shop:saved:"));
+    return {member:matching(localStorage),guest:matching(sessionStorage)};
+   });
+   assert.equal(persisted.member.length,config.member?1:0);
+   assert.equal(persisted.guest.length,config.member?0:1);
+   console.log("PASS",config.name,"icon-only independent saves, selection preservation and scope");
+  }
   await choices.nth(1).click();
   await page.waitForFunction(title=>document.querySelector(".shcShopHero h2")?.textContent===title,fixture.products[1].title);
   assert.equal(await hero.locator(".shcShopPrice").getAttribute("aria-label"),fixture.products[1].price||"See store price");

@@ -8,6 +8,7 @@ import {startShopAuthFixture} from "./release-shop-auth-fixture.mjs";
 const {webkit,chromium}=createRequire(import.meta.url)("playwright");
 const url=loopbackOrigin("http://127.0.0.1:"+(process.env.PORT||"3203"));
 const isolated=process.env.HUDHUD_RELEASE_FIXTURE==="1";
+const nightSky=isolated&&process.env.HUDHUD_RELEASE_NIGHT_SKY==="1";
 const auth=isolated?await startShopAuthFixture({appOrigin:url}):null;
 const ark="Which prophet built the Ark? A) Musa B) Prophet Nuh (Noah) C) Yusuf D) Ibrahim";
 const next="Correct. Prophet Nuh built the Ark. Which city is the Kaaba in? A) Makkah B) Cairo";
@@ -22,18 +23,39 @@ async function exercise(browser,member,mobile){
  const page=await ctx.newPage(),calls=[],outside=[],errors=[];
  page.setDefaultTimeout(12000);
  page.on("pageerror",e=>errors.push(e.message));
- await page.addInitScript(({member,cookie,isolated})=>{
+ await page.addInitScript(({member,cookie,isolated,nightSky})=>{
   if(!location.hostname)return;
   localStorage.setItem("1muslim:hudhud:voice-read-aloud","off");
   localStorage.setItem("1muslim:hudhud:auto-listen","off");
   if(member&&!isolated)document.cookie="sb-example-auth-token="+cookie+"; path=/";
+  if(nightSky){
+   const status=new EventTarget();status.state="prompt";
+   const originalQuery=navigator.permissions?.query?.bind(navigator.permissions);
+   Object.defineProperty(navigator,"permissions",{configurable:true,value:{query:async descriptor=>{
+    if(descriptor.name==="geolocation")return status;
+    if(originalQuery)return originalQuery(descriptor);
+    return {state:"prompt",addEventListener(){},removeEventListener(){}};
+   }}});
+   const probe={positionCalls:0,skyClears:0,permission:state=>{status.state=state;status.dispatchEvent(new Event("change"))}};
+   Object.defineProperty(navigator,"geolocation",{configurable:true,value:{
+    getCurrentPosition(_success,fail){probe.positionCalls++;fail?.({code:1,message:"Fixture location denied"})},
+    watchPosition(_success,fail){probe.positionCalls++;fail?.({code:1,message:"Fixture location denied"});return 0},
+    clearWatch(){}
+   }});
+   const clear=CanvasRenderingContext2D.prototype.clearRect;
+   CanvasRenderingContext2D.prototype.clearRect=function(...args){
+    if(this.canvas.classList.contains("smhCinematicSky"))probe.skyClears++;
+    return clear.apply(this,args);
+   };
+   window.releaseSkyProbe=probe;
+  }
   window.SpeechRecognition=window.webkitSpeechRecognition=class {
    start(){window.mockMic=this;queueMicrotask(()=>this.onstart?.())}
    stop(){this.abort()}
    abort(){if(window.mockMic===this)window.mockMic=null;this.onend?.()}
    result(text,isFinal){this.onresult?.({results:[{0:{transcript:text,confidence:1},isFinal}]})}
   };
- },{member,cookie,isolated});
+ },{member,cookie,isolated,nightSky});
  await ctx.route("**/*",async route=>{
   const req=route.request(),target=new URL(req.url()),path=target.pathname;
   const json=data=>route.fulfill({json:data,headers:{"access-control-allow-origin":url,"access-control-allow-credentials":"true",
@@ -69,6 +91,8 @@ async function exercise(browser,member,mobile){
   await page.goto(url+"/search",{waitUntil:"domcontentloaded"});
   const input=page.locator(".smhSearchForm textarea:not([disabled])").first();
   await input.waitFor();
+  const enter=page.getByRole("button",{name:"Enter Home",exact:true});
+  if(await enter.count()){await enter.click();await page.locator(".hhEntryOverlay").waitFor({state:"detached",timeout:7000})}
   await page.locator(member?".hhrOpen":".smhGuestListenControl").first().waitFor({state:"attached"});
   const send=async s=>{await input.fill(s);await input.evaluate(el=>el.form.requestSubmit())};
   const history=page.locator(".shcSpeechHistoryEntry p");
@@ -112,6 +136,52 @@ async function exercise(browser,member,mobile){
   await theme.waitFor();
   if(!await page.locator(".hhPanes[data-night=true]").count())await theme.click();
   await page.locator(".hhPanes[data-night=true]").waitFor();
+  if(nightSky){
+   const sky=page.locator(".smhCinematicBackdrop>.smhCinematicSky"),layer=page.locator(".smhCinematicBackdrop");
+   await sky.waitFor({state:"attached"});
+   await page.waitForFunction(()=>{const c=document.querySelector(".smhCinematicSky");return c&&c.width>1&&c.height>1&&c.dataset.skyGeometry==="J2000"&&window.releaseSkyProbe.skyClears>0});
+   assert.equal(await sky.getAttribute("data-sky-reference"),"reference");
+   assert.match(await layer.locator(".smhCinematicSkyReference").textContent(),/Fridley, MN reference/);
+   assert.equal(await layer.locator("[data-fluid-strand]").count(),5);
+   assert.equal(await layer.locator(".smhCinematicDepthOrb").count(),3);
+   assert.ok(await sky.evaluate(c=>{const pixels=c.getContext("2d").getImageData(0,0,c.width,c.height).data;for(let i=3;i<pixels.length;i+=4)if(pixels[i]>0)return true;return false}),tag+" actual canvas pixels");
+   for(const state of ["denied","granted","prompt"]){
+    await page.evaluate(state=>window.releaseSkyProbe.permission(state),state);
+    assert.equal(await sky.getAttribute("data-sky-reference"),"reference",tag+" "+state+" without cached consent");
+   }
+   if(!mobile){
+    assert.equal(await layer.getAttribute("data-ambient-paused"),"true");
+    await page.waitForTimeout(350);
+    const before=await page.evaluate(()=>window.releaseSkyProbe.skyClears);
+    await page.waitForTimeout(2200);
+    assert.equal(await page.evaluate(()=>window.releaseSkyProbe.skyClears),before,tag+" no repeated static redraw");
+   }else{
+    assert.equal(await layer.getAttribute("data-ambient-paused"),"false");
+    const tap=await page.evaluate(()=>{
+     const host=document.querySelector(".smhCinematicBackdrop")?.parentElement;
+     for(let y=50;y<innerHeight-90;y+=32)for(let x=18;x<innerWidth-18;x+=24){
+      const el=document.elementFromPoint(x,y);
+      if(el&&host?.contains(el)&&!el.closest("button,a,input,textarea,select,video,iframe,[role=button],[contenteditable=true]"))return {x,y};
+     }return null;
+    });
+    assert.ok(tap,tag+" noninteractive backdrop region");
+    for(let n=0;n<6;n++)await page.touchscreen.tap(tap.x,tap.y);
+    await page.waitForFunction(()=>document.querySelectorAll(".smhCinematicRipples>.smhCinematicRipple").length>0);
+    assert.ok(await layer.locator(".smhCinematicRipple").count()<=4);
+    assert.equal(await layer.locator("[data-fluid-strand]").count(),5);
+    assert.equal(await sky.count(),1);
+    const max=await page.evaluate(()=>{const max=document.documentElement.scrollHeight-innerHeight;scrollTo(0,Math.min(350,Math.max(0,max)));return max});
+    assert.ok(max>0,tag+" actual Home has scroll range");
+    await page.waitForFunction(()=>scrollY>0&&parseFloat(document.querySelector(".smhCinematicBackdrop").style.getPropertyValue("--hh-scroll-depth"))<0);
+    await page.evaluate(()=>scrollTo(0,0));
+   }
+   assert.equal(await page.evaluate(()=>window.releaseSkyProbe.positionCalls),0,tag+" no geolocation request");
+   await theme.click();await page.locator(".hhPanes[data-night=false]").waitFor();
+   await page.waitForFunction(()=>{const c=document.querySelector(".smhCinematicSky");return c&&c.width===1&&c.height===1});
+   await theme.click();await page.locator(".hhPanes[data-night=true]").waitFor();
+   await page.waitForFunction(()=>document.querySelector(".smhCinematicSky")?.width>1);
+   console.log("PASS",tag,"reference sky, real canvas, theme, motion and location-free rendering");
+  }
   await checkPane("hidden");
   await send("Quiz me on Islamic history");await done(1);
   assert.equal(calls[0].chat,true);assert.deepEqual(calls[0].history,[]);
