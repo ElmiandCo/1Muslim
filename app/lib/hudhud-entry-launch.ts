@@ -9,7 +9,8 @@ export const ENTRY_TOPICS=[
  {id:"space",label:"Space",icon:"✧",description:"Explore the solar system in NASA Eyes."},
  {id:"nature",label:"Nature",icon:"",description:"Explore landscapes, wildlife and the natural world."},
  {id:"commercial",label:"One Muslim",icon:"",description:"Replay the One Muslim commercial."},
- {id:"news",label:"1News",icon:"",description:"Explore the 1News newsroom.",href:"/qibla/newsroom"}
+ {id:"news",label:"1News",icon:"",description:"Explore the 1News newsroom.",href:"/qibla/newsroom"},
+ {id:"games",label:"1Play",icon:"",description:"Open the existing interactive One Muslim game."}
 ] as const;
 export type EntryTopic=typeof ENTRY_TOPICS[number]["id"];
 export const ENTRY_ORBIT_TOPICS=[ENTRY_TOPICS[0],ENTRY_TOPICS[1],ENTRY_TOPICS[3],ENTRY_TOPICS[4],ENTRY_TOPICS[5],ENTRY_TOPICS[6]] as const;

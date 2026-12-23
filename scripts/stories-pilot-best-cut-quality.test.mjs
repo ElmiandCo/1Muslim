@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {inspectBestCutTake,scoreBestCutRange} from '../lib/server/stories-pilot-best-cut-quality.mjs';
+import {inspectBestCutTake,scoreBestCutRange,selectDecodedBestCut} from '../lib/server/stories-pilot-best-cut-quality.mjs';
 const config={ffmpeg:process.env.STORIES_TEST_FFMPEG||'/usr/bin/ffmpeg',ffprobe:process.env.STORIES_TEST_FFPROBE||'/usr/bin/ffprobe'};
 const binding={ownerId:'owner',jobId:'job',revision:7};
 const digest=b=>createHash('sha256').update(b).digest('hex');
@@ -36,4 +36,24 @@ test('foreign, stale, changed, corrupt and falsely counted sources fail closed',
  const bytes=Buffer.alloc(32);
  await assert.rejects(inspectBestCutTake({...t,bytes,sha256:digest(bytes)},binding,config),/quality-decode-failed/);
  await assert.rejects(inspectBestCutTake({...t,frames:47},binding,config),/quality-decode-failed/);
+});
+
+test('decoded evidence actually changes the selected continuity edit, preserving exact source ranges',async()=>{
+ const a=take('a','color=white:s=320x240:r=24'),b=take('b','nullsrc=s=320x240:r=24,geq=lum=128+100*sin(X/12+N/2):cb=128:cr=128');
+ const c=(t,beat,start,end,quality,entry,exit,motion)=>({takeId:t.id,sha256:t.sha256,beat,start,end,quality,entry,exit,visible:true,motion});
+ const plan={beats:['setup','action'],minFrames:48,maxFrames:48,candidates:[c(a,'setup',0,24,95,'start','middle',false),c(a,'action',24,48,100,'middle','end',true),c(b,'action',12,36,80,'middle','end',true)]};
+ const result=await selectDecodedBestCut([a,b],binding,plan,config);
+ assert.equal(result.version,'decoded-best-cut-v1');
+ assert.equal(result.decision.frames,48);
+ assert.equal(result.decision.ownerId,binding.ownerId);
+ assert.deepEqual(result.decision.segments.map(s=>[s.takeId,s.start,s.end,s.outputStart,s.outputEnd]),[['a',0,24,0,24],['b',12,36,24,48]]);
+ assert.equal(result.report[1].rejected,true);
+ assert.equal(result.report[2].rejected,false);
+ assert.ok(Object.isFrozen(result.report));
+ assert.equal(digest(a.bytes),a.sha256);assert.equal(digest(b.bytes),b.sha256);
+ await assert.rejects(selectDecodedBestCut([a,b],binding,{...plan,candidates:plan.candidates.slice(0,2)},config),/insufficient-best-cut-evidence/);
+ await assert.rejects(selectDecodedBestCut([a,b],binding,{...plan,candidates:[...plan.candidates,{...plan.candidates[2],sha256:'bad'}]},config),/invalid-decoded-best-cut-plan/);
+ await assert.rejects(selectDecodedBestCut([a,b],{...binding,revision:8},plan,config),/invalid-best-cut-binding/);
+ const bytes=Buffer.alloc(32);
+ await assert.rejects(selectDecodedBestCut([a,{...b,bytes,sha256:digest(bytes)}],binding,{...plan,candidates:plan.candidates.map(x=>x.takeId==='b'?{...x,sha256:digest(bytes)}:x)},config),/quality-decode-failed/);
 });

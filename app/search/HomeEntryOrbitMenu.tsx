@@ -37,6 +37,8 @@ export function EntryDestinationIcon({id}:{id:EntryTopic}){
    <path d="m10 12 5 2.5-5 2.5z" fill="currentColor" stroke="none"/>
   </>:id==="news"?<>
    <rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h5v5H7zM15 8h3m-3 4h3M7 16h11"/>
+  </>:id==="games"?<>
+   <path d="M7 7h10c2.1 0 3.4 1.5 4 4l1 4c.5 2-1.5 3.4-3.3 2L16 15H8l-2.7 2c-1.8 1.4-3.8 0-3.3-2l1-4c.6-2.5 1.9-4 4-4Z" fill="var(--orbit-icon-fill)"/><path d="M5.5 11.5h5m-2.5-2.5v5"/><circle cx="16.5" cy="10.5" r=".8" fill="currentColor"/><circle cx="19" cy="13" r=".8" fill="currentColor"/>
   </>:id==="space"?<>
    <circle cx="12" cy="12" r="6.7" fill="var(--orbit-icon-fill)"/>
    <ellipse cx="12" cy="12" rx="11" ry="3.5" transform="rotate(-32 12 12)"/>
@@ -230,6 +232,6 @@ function DirectionEntryOrbitMenu({selected,onSelect,onSpinStart,onSpinEnd,captur
 
 /** Preserve the dedicated Qibla sensor view while normal entrance navigation
  * uses independent 3D axes. Globe rotation never fabricates a compass bearing. */
-export default function HomeEntryOrbitMenu(props:Parameters<typeof DirectionEntryOrbitMenu>[0]){
- return props.focused?<DirectionEntryOrbitMenu {...props}/>:<HomeEntrySphere selected={props.selected} onSelect={props.onSelect} onSpinStart={props.onSpinStart} onSpinEnd={props.onSpinEnd} Icon={EntryDestinationIcon}/>;
+export default function HomeEntryOrbitMenu(props:Parameters<typeof DirectionEntryOrbitMenu>[0]&{loaded?:boolean}){
+ return props.focused?<DirectionEntryOrbitMenu {...props}/>:<HomeEntrySphere selected={props.selected} loaded={props.loaded} onSelect={props.onSelect} onSpinStart={props.onSpinStart} onSpinEnd={props.onSpinEnd} Icon={EntryDestinationIcon}/>;
 }
