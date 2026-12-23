@@ -7,13 +7,13 @@ function fixture(){
  const ownerId='owner',jobId='job',shot=0,attemptId='attempt',operation='operation',seconds=7;
  const bytes=Buffer.alloc(32,9),sha256=hash(bytes),assetId=hash(JSON.stringify([ownerId,jobId,shot,attemptId,operation]));
  const input={ownerId,jobId,shot,attemptId,operation,seconds,bytes,sha256,assetId,mediaType:'video/mp4'};
- const state={id:jobId,ownerId,cancelled:false,shots:[{seconds,assetId:null,attempt:{id:attemptId,operation,phase:'running'}}]};
+ const state={id:jobId,ownerId,revision:0,reference:{characterId:'hero'},cancelled:false,shots:[{seconds,assetId:null,attempt:{id:attemptId,operation,phase:'running'}}]};
  const config={id:'stories-pilot-private',public:false,file_size_limit:32*1024*1024,allowed_mime_types:['video/mp4']};
  const objects=new Map(),calls=[];
  const api={async upload(key,bytes,opts){calls.push(['upload',key,opts]);if(objects.has(key))return {error:'conflict'};objects.set(key,Buffer.from(bytes));return {data:{path:key}};},async download(key){calls.push(['download',key]);return {data:objects.has(key)?new Blob([objects.get(key)],{type:'video/mp4'}):null};}};
  const storage={async getBucket(){return {data:config}},from(id){assert.equal(id,config.id);return api}};
  const store={async get(id,owner){return id===jobId&&owner===ownerId?state:null}};
- return {input,state,config,objects,calls,api,media:storiesPilotPrivateMedia({storage,store,verifiedOwnerId:ownerId})};
+ return {input,state,config,objects,calls,api,media:storiesPilotPrivateMedia({storage,store,verifiedOwnerId:ownerId,writeMedia:async ({active,upload})=>{if(!await active())return false;try{await upload()}catch{}return true;}})};
 }
 test('immutable upload is owner-bound and read-back attested; replay is safe',async()=>{
  const f=fixture(),r=await f.media.putPrivate(f.input);

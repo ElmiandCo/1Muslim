@@ -27,7 +27,7 @@ test('private media to real 15-second export, targeted replacement and revocatio
   const objects=new Map();let consent=true,compositions=0;
   const store={get:async(id,owner)=>id===jobId&&owner===ownerId?structuredClone(job):null};
   const storage={getBucket:async()=>({data:{id:'stories-pilot-private',public:false,file_size_limit:32*1024*1024,allowed_mime_types:['video/mp4']}}),from:()=>({upload:async(key,bytes,options)=>{assert.equal(options.upsert,false);if(!objects.has(key))objects.set(key,Buffer.from(bytes));return {};},download:async key=>({data:objects.has(key)?new Blob([objects.get(key)],{type:'video/mp4'}):null})})};
-  const media=storiesPilotPrivateMedia({storage,store,verifiedOwnerId:ownerId});
+  const media=storiesPilotPrivateMedia({storage,store,verifiedOwnerId:ownerId,writeMedia:async ({active,upload})=>{if(!await active())return false;try{await upload()}catch{}return true;}});
   const attach=async(shot,bytes,attemptId)=>{
    const s=job.shots[shot],operation=`op-${attemptId}`,assetId=hash(JSON.stringify([ownerId,jobId,shot,attemptId,operation])),sha256=hash(bytes);
    s.attempt={id:attemptId,operation,phase:'running'};job.revision++;
