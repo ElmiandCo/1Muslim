@@ -1,18 +1,22 @@
 // Manual full-Home browser smoke. Account/session responses are synthetic;
 // HUDHUD_SHOP_FIXTURE must be a captured public /api/hudhud/shop response.
 // Product images are fetched once from that response, then served locally.
+// HUDHUD_RELEASE_FIXTURE=1 uses synthetic listings and PNG, strict loopback
+// routes, no vendor fetch. UI fixture evidence only; not retail proof.
 // No provider, microphone, payment or account writes are made by this test.
 import assert from "node:assert/strict";
 import {readFileSync,mkdirSync,writeFileSync} from "node:fs";
 import {createRequire} from "node:module";
 import {join} from "node:path";
+import {loopbackOrigin,releaseShopFixture,fixturePngBase64,allowedLocalRead} from "./release-browser-fixture.mjs";
 
 const require=createRequire(import.meta.url);
 const playwright=require(process.env.HUDHUD_PLAYWRIGHT||"playwright");
-const origin=process.env.HUDHUD_SMOKE_URL||"http://127.0.0.1:3210";
+const isolated=process.env.HUDHUD_RELEASE_FIXTURE==="1";
+const origin=isolated?loopbackOrigin(process.env.HUDHUD_SMOKE_URL||"http://127.0.0.1:3210"):(process.env.HUDHUD_SMOKE_URL||"http://127.0.0.1:3210");
 const fixturePath=process.env.HUDHUD_SHOP_FIXTURE;
-assert.ok(fixturePath,"Set HUDHUD_SHOP_FIXTURE to a real public shop response snapshot.");
-const fixture=JSON.parse(readFileSync(fixturePath,"utf8"));
+assert.ok(isolated||fixturePath,"Set HUDHUD_SHOP_FIXTURE to a real public shop response snapshot.");
+const fixture=isolated?releaseShopFixture():JSON.parse(readFileSync(fixturePath,"utf8"));
 assert.ok(fixture.products?.length>=3,"At least three retrieved products are needed.");
 const output=process.env.HUDHUD_SMOKE_OUTPUT;
 if(output)mkdirSync(output,{recursive:true});
@@ -24,6 +28,7 @@ const cookie="base64-"+Buffer.from(JSON.stringify(session)).toString("base64url"
 const images=new Map();
 await Promise.all(fixture.products.map(async product=>{
  if(!product.imageUrl||images.has(product.imageUrl))return;
+ if(isolated){images.set(product.imageUrl,{body:Buffer.from(fixturePngBase64,"base64"),contentType:"image/png"});return}
  const response=await fetch(product.imageUrl,{signal:AbortSignal.timeout(20000)});
  assert.ok(response.ok,"Retrieved product image must be accessible: "+product.imageUrl);
  images.set(product.imageUrl,{body:Buffer.from(await response.arrayBuffer()),
@@ -44,7 +49,8 @@ for(const config of cases.filter(test=>!selected||test.name===selected)){
  const browser=await playwright[engine].launch(engine==="chromium"?{
   ...(process.env.HUDHUD_CHROME?{executablePath:process.env.HUDHUD_CHROME}:{}),args:["--disable-gpu"]}:{});
  const context=await browser.newContext({viewport:{width:config.width,height:config.height},
-  isMobile:config.mobile,hasTouch:config.mobile,reducedMotion:config.reduce?"reduce":"no-preference"});
+  isMobile:config.mobile,hasTouch:config.mobile,reducedMotion:config.reduce?"reduce":"no-preference",serviceWorkers:"block"});
+ if(isolated)await context.routeWebSocket("**/*",ws=>ws.close());
  const page=await context.newPage(),errors=[],shopRequests=[],unexpected=[];
  page.setDefaultTimeout(20000);
  page.on("pageerror",error=>errors.push(error.message));
@@ -54,7 +60,7 @@ for(const config of cases.filter(test=>!selected||test.name===selected)){
   localStorage.setItem("1muslim:hudhud:auto-listen","off");
   if(member)document.cookie="sb-example-auth-token="+cookie+"; path=/";
  },{member:config.member,cookie});
- await page.route("**/*",async route=>{
+ await context.route("**/*",async route=>{
   const req=route.request(),target=new URL(req.url()),path=target.pathname;
   const json=data=>route.fulfill({json:data,headers:{"access-control-allow-origin":origin,
    "access-control-allow-credentials":"true","access-control-allow-headers":req.headers()["access-control-request-headers"]||"*",
@@ -74,6 +80,7 @@ for(const config of cases.filter(test=>!selected||test.name===selected)){
    if(path==="/api/stripe/status")return json({unlocked:true});
    return json({results:[],images:[],items:[]});
   }
+  if(isolated&&!allowedLocalRead(origin,req.url(),req.method()))return route.abort();
   return route.continue();
  });
  try{

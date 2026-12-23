@@ -3,8 +3,9 @@
 // are synthetic. Actual Home components and their fetch bodies are exercised.
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
+import {loopbackOrigin,allowedLocalRead} from "./release-browser-fixture.mjs";
 const {webkit,chromium}=createRequire(import.meta.url)("playwright");
-const url="http://127.0.0.1:"+(process.env.PORT||"3203");
+const url=loopbackOrigin("http://127.0.0.1:"+(process.env.PORT||"3203"));
 const ark="Which prophet built the Ark? A) Musa B) Prophet Nuh (Noah) C) Yusuf D) Ibrahim";
 const next="Correct. Prophet Nuh built the Ark. Which city is the Kaaba in? A) Makkah B) Cairo";
 const account={id:"11111111-1111-4111-8111-111111111111",last_sign_in_at:"2026-12-01T00:00:00Z",user_metadata:{display_name:"Home Test"},app_metadata:{provider:"email"},aud:"authenticated",role:"authenticated"};
@@ -12,7 +13,8 @@ const session={access_token:"synthetic.local.test",token_type:"bearer",expires_a
 const cookie="base64-"+Buffer.from(JSON.stringify(session)).toString("base64url");
 async function exercise(browser,member,mobile){
  const ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:900},
-  isMobile:mobile,hasTouch:mobile,reducedMotion:mobile?"no-preference":"reduce"});
+  isMobile:mobile,hasTouch:mobile,reducedMotion:mobile?"no-preference":"reduce",serviceWorkers:"block"});
+ await ctx.routeWebSocket("**/*",ws=>ws.close());
  const page=await ctx.newPage(),calls=[],outside=[],errors=[];
  page.setDefaultTimeout(12000);
  page.on("pageerror",e=>errors.push(e.message));
@@ -28,7 +30,7 @@ async function exercise(browser,member,mobile){
    result(text,isFinal){this.onresult?.({results:[{0:{transcript:text,confidence:1},isFinal}]})}
   };
  },{member,cookie});
- await page.route("**/*",async route=>{
+ await ctx.route("**/*",async route=>{
   const req=route.request(),target=new URL(req.url()),path=target.pathname;
   const json=data=>route.fulfill({json:data,headers:{"access-control-allow-origin":url,"access-control-allow-credentials":"true",
    "access-control-allow-headers":req.headers()["access-control-request-headers"]||"*","access-control-allow-methods":"GET, POST, OPTIONS"}});
@@ -50,7 +52,7 @@ async function exercise(browser,member,mobile){
    if(path==="/api/stripe/status")return json({unlocked:true});
    return json({results:[],images:[],items:[]});
   }
-  if(path.startsWith("/_next/")||path==="/search"||path==="/")return route.continue();
+  if(allowedLocalRead(url,req.url(),req.method()))return route.continue();
   return route.abort();
  });
  const tag=(mobile?"WebKit phone":"Chromium desktop")+" "+(member?"member":"guest");
