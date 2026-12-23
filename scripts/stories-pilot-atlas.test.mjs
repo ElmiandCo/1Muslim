@@ -304,3 +304,22 @@ test('late inventory change or unavailable authorization invalidates an otherwis
  const f=erasureFixture();f.afterFetch=()=>{f.rows=null;};assert.deepEqual(await f.run(),{kind:'unresolved'});assert.equal(f.dbCalls,2);
  const g=erasureFixture();g.db.rpc=async()=>{throw Error('unavailable');};assert.deepEqual(await g.run(),{kind:'unresolved'});assert.equal(g.fetchCalls,0);
 });
+
+test('whole journal snapshot rejects unrelated late receipts and permits stable reordering',async()=>{
+ const other={...erasureAttempt,shot:0,attemptId:'other-attempt',phase:'begun',operation:null};
+ const f=erasureFixture();f.rows.push(other);f.afterFetch=()=>{f.rows[1]={...other,phase:'accepted',operation:'late-prediction'}};
+ assert.deepEqual(await f.run(),{kind:'unresolved'});
+ const g=erasureFixture();g.afterFetch=()=>g.rows.push(other);assert.deepEqual(await g.run(),{kind:'unresolved'});
+ const h=erasureFixture();h.rows.push(other);h.afterFetch=()=>h.rows.reverse();assert.deepEqual(await h.run(),{kind:'provider-terminal-success'});
+});
+test('entire journal rejects malformed rows, duplicate attempt identities and reused operations before polling',async()=>{
+ for(const row of [
+  {...erasureAttempt,shot:0},
+  {...erasureAttempt,attemptId:'other-attempt'},
+  {...erasureAttempt,attemptId:'other-attempt',phase:'uncertain'},
+  {...erasureAttempt,attemptId:'other-attempt',phase:'begun',operation:null,extra:true},
+  {...erasureAttempt,attemptId:'other-attempt',phase:'bad',operation:null}
+ ]){
+  const f=erasureFixture();f.rows.push(row);assert.deepEqual(await f.run(),{kind:'unresolved'});assert.equal(f.fetchCalls,0);
+ }
+});
