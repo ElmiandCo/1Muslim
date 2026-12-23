@@ -94,7 +94,21 @@ test("authorized decoded artwork is not deferred to the final slide and image sw
  assert.ok(!swipe.includes("onSelectSlide"));
  assert.ok(layer.includes('["photo","generated","topic","none"].includes(mediaKind)'));
  assert.ok(home.includes("await artwork.decode();"));
- assert.ok(home.includes("if(controller.signal.aborted)return;\n    setClosingIllustration"));
+ assert.ok(home.includes("if(!current())return;\n    setClosingIllustration"));
  assert.ok(home.includes('fetch("/api/hudhud/image-consent"'));
- assert.ok(home.includes("if(!consent.accepted||controller.signal.aborted)return;"));
+ assert.ok(home.includes("if(!consent.accepted||!current()||dispatchedArtwork.current===dispatchKey)return;"));
+});
+
+
+test("optional illustration dispatch and decoded display are bound to the live answer and account",()=>{
+ const home=read("app/search/SearchMemberHome.tsx");
+ assert.ok(home.includes("currentArtworkRequest.current=next;"));
+ assert.ok(home.includes("artworkOrigin.current===origin&&artworkOwner.current===origin.owner&&currentArtworkRequest.current===origin.request&&requestSequence.current===origin.request.token"));
+ assert.ok(home.includes('(request.mode==="hudhud"||request.mode==="search")'));
+ assert.ok(home.includes("!access?.freeLimitReached&&!request.turn.photoReference"));
+ assert.ok(home.includes("origin.request!==request||origin.line!==cardReply"));
+ assert.ok(home.includes("dispatchedArtwork.current=dispatchKey;"));
+ assert.ok(home.indexOf("dispatchedArtwork.current=dispatchKey;")<home.indexOf('fetch("/api/hudhud/image-generate"'));
+ assert.ok(home.includes("await artwork.decode();\n    if(!current())return;"));
+ assert.ok(home.includes("closingIllustration.origin.owner===member?.id&&closingIllustration.origin.request===request&&closingIllustration.origin.line===cardReply"));
 });

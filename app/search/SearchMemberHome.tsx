@@ -170,8 +170,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const composerOpenRef=useRef(composerOpen);composerOpenRef.current=composerOpen;
  const [profileSlideOpen,setProfileSlideOpen]=useState(false);
  const [request,updateRequest]=useState<ProfileSearchRequest|null>(null);
+ const currentArtworkRequest=useRef<ProfileSearchRequest|null>(null);
  const prepareVoice=useRef<((next:ProfileSearchRequest|null)=>void)|null>(null);
  const setRequest=(next:ProfileSearchRequest|null)=>{
+  currentArtworkRequest.current=next;
   prepareVoice.current?.(next);
   updateRequest(next);
  };
@@ -230,20 +232,29 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const pendingAssistantOffer=conversation.offer;
  const [visualConfirmation,setVisualConfirmation]=useState("");
  const [visualConfirmationChar,setVisualConfirmationChar]=useState(-1);
- const [closingIllustration,setClosingIllustration]=useState<{src:string;title:string}|null>(null);
+ type ArtworkOrigin={owner:string;request:ProfileSearchRequest;line:HudHudLine};
+ const artworkOrigin=useRef<ArtworkOrigin|null>(null);
+ const artworkOwner=useRef(member?.id);artworkOwner.current=member?.id;
+ const dispatchedArtwork=useRef<string|null>(null);
+ const [closingIllustration,setClosingIllustration]=useState<{src:string;title:string;origin:ArtworkOrigin}|null>(null);
  // Reuse the EXISTING user-consented HudHud image studio endpoint, rather
  // than silently requesting costly or historically misleading generated art.
  useEffect(()=>{
   const prompt=hudHudSafeIllustrationPrompt(presentationQuestion);
-  if(!member?.id||!cardReply?.content||!prompt)return;
+  const origin=artworkOrigin.current;
+  if(!origin||!member?.id||origin.owner!==member.id||origin.request!==request||origin.line!==cardReply||!cardReply?.content||!prompt)return;
+  const dispatchKey=origin.owner+":"+origin.request.token;
   const controller=new AbortController();
+  const current=()=>!controller.signal.aborted&&artworkOrigin.current===origin&&artworkOwner.current===origin.owner&&currentArtworkRequest.current===origin.request&&requestSequence.current===origin.request.token;
   void (async()=>{
    try{
     const consentResponse=await fetch("/api/hudhud/image-consent",{
      credentials:"same-origin",cache:"no-store",signal:controller.signal});
     if(!consentResponse.ok)return;
     const consent=await consentResponse.json() as {accepted?:boolean};
-    if(!consent.accepted||controller.signal.aborted)return;
+    if(!consent.accepted||!current()||dispatchedArtwork.current===dispatchKey)return;
+    // A cancelled paid dispatch is not automatically retried for this turn.
+    dispatchedArtwork.current=dispatchKey;
     const result=await fetch("/api/hudhud/image-generate",{
      method:"POST",credentials:"same-origin",cache:"no-store",signal:controller.signal,
      headers:{"Content-Type":"application/json"},
@@ -251,18 +262,18 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     });
     if(!result.ok)return; // Keep authentic retrieved photos on quota/billing errors.
     const payload=await result.json() as {ok?:boolean;image?:string};
-    if(controller.signal.aborted||!payload.ok||
+    if(!current()||!payload.ok||
      !payload.image?.startsWith("data:image/png;base64,"))return;
     // Do not replace a visible photo until this optional artwork has decoded.
     const artwork=new Image();artwork.src=payload.image;
     await artwork.decode();
-    if(controller.signal.aborted)return;
-    setClosingIllustration({src:payload.image,
+    if(!current())return;
+    setClosingIllustration({src:payload.image,origin,
      title:"HudHud generated a creative illustration for "+presentationQuestion.slice(0,100)});
    }catch{/* Image generation is always optional; never block spoken presentation. */}
   })();
   return()=>controller.abort();
- },[member?.id,cardReply,presentationQuestion]);
+ },[member?.id,request,cardReply,presentationQuestion]);
  const homeSceneWait=useRef<(()=>void)|null>(null);
  const [storyPaused,setStoryPaused]=useState(false);
  const storyPausedRef=useRef(false);
@@ -1183,6 +1194,12 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   if(request?.mode!=="chat")pendingAssistantOffer.current=hudHudOfferedFollowup(prior,answer,hudHudImageSubject(prior,answer)||"");
   const chatVisualSubject=request?.mode==="chat"&&member?.id?hudHudConversationVisualSubject(request.query):"";
   conversationVisual.current=chatVisualSubject?{line,session:"member-"+member?.id+"-"+(request?.token??0),subject:chatVisualSubject}:null;
+  // Only a completed, current public-topic answer may dispatch optional art.
+  // Restored/local/private answers, photo retrieval and exhausted turns do not.
+  artworkOrigin.current=member?.id&&request?.turn&&currentArtworkRequest.current===request&&
+   (request.mode==="hudhud"||request.mode==="search")&&typeof request.token==="number"&&
+   requestSequence.current===request.token&&!access?.freeLimitReached&&!request.turn.photoReference&&line.homeVisual!=="photo"
+   ?{owner:member.id,request,line}:null;
   setClosingIllustration(null);setCardReply(line);
   setGalleryReplyImages(hudHudProphetVisual(request?.query||"",answer)?[]:Array.isArray(line.images)?line.images:[]);
   // A single TTS/storyboard controls both the image and spoken words.
@@ -1931,7 +1948,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      avatarUrl={avatar(member)} coverUrl={profileCover} bio={member.bio||null}
      onClose={()=>setProfileSlideOpen(false)} onAsk={query=>runQuestion(query,"hudhud")}/>:<>
    {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>{studioMicPausedBefore.current=paused;setPaused(true);stopRecognition();stopAudio();setImageStudioPrompt(createdImage.prompt);}}/>}
-   {!createdImage&&<SearchHudHudCardStack line={cardReply} privateConversation={request?.mode==="chat"} conversationVisualSubject={request?.mode==="chat"&&member?.id&&conversationVisual.current?.line===cardReply&&conversationVisual.current.session==="member-"+member.id+"-"+(request.token??0)?conversationVisual.current.subject:""} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} quranAnalytics={quranAnalytics} quranAnalyticsUserId={member?.id??null} quranAnalyticsExpanded={quranAnalyticsExpanded} onQuranAnalyticsExpandedChange={setQuranAnalyticsExpanded} errorMessage={answerFailure} freeLimitReached={freeLimitReached} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration} storyboard={homeStoryboard} completedPresentation={completedPresentation} speaking={speaking} listening={listening||bargeInActive}
+   {!createdImage&&<SearchHudHudCardStack line={cardReply} privateConversation={request?.mode==="chat"} conversationVisualSubject={request?.mode==="chat"&&member?.id&&conversationVisual.current?.line===cardReply&&conversationVisual.current.session==="member-"+member.id+"-"+(request.token??0)?conversationVisual.current.subject:""} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} quranAnalytics={quranAnalytics} quranAnalyticsUserId={member?.id??null} quranAnalyticsExpanded={quranAnalyticsExpanded} onQuranAnalyticsExpandedChange={setQuranAnalyticsExpanded} errorMessage={answerFailure} freeLimitReached={freeLimitReached} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration&&closingIllustration.origin.owner===member?.id&&closingIllustration.origin.request===request&&closingIllustration.origin.line===cardReply?closingIllustration:null} storyboard={homeStoryboard} completedPresentation={completedPresentation} speaking={speaking} listening={listening||bargeInActive}
      onColorSelected={()=>{
       conversation.reset();setShopSubject("");stopAudio();homeImageReply.current=null;pendingAssistantOffer.current=null;
       setRequest(null);setThinking(false);setCardReply(null);setHomeStoryboard(null);
