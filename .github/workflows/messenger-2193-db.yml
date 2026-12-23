@@ -1,0 +1,39 @@
+name: Messenger isolated PostgreSQL runtime
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/*messenger*'
+      - 'scripts/messenger-2193-db/**'
+      - '.github/workflows/messenger-2193-db.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable-local-only
+          POSTGRES_DB: messenger_test
+        options: >-
+          --health-cmd "pg_isready -U postgres -d messenger_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Execute candidate SQL against disposable synthetic database
+        env:
+          DB_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          run_sql() { docker exec -i "$DB_CONTAINER" psql -X -U postgres -d messenger_test -v ON_ERROR_STOP=1 < "$1"; }
+          run_sql scripts/messenger-2193-db/fixture.sql
+          run_sql supabase/migrations/20261217233000_messenger_inbox_state.sql
+          run_sql supabase/migrations/20261217234500_messenger_history_cutoff.sql
+          run_sql supabase/migrations/20261218032500_messenger_group_activity.sql
+          run_sql supabase/migrations/20261218043300_messenger_mute_notifications.sql
+          run_sql scripts/messenger-2193-db/assertions.sql

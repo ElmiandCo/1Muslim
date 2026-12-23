@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const sql=readFileSync(new URL('../supabase/migrations/20261217234500_messenger_history_cutoff.sql',import.meta.url),'utf8');
+test('effective cutoff is caller-scoped and evaluated at expiry without a client clock',()=>{
+ assert.match(sql,/s\.user_id=\(select auth\.uid\(\)\)/);
+ assert.match(sql,/s\.recover_until<=statement_timestamp\(\)/);
+ assert.match(sql,/greatest\(s\.history_hidden_before/);
+ assert.match(sql,/revoke all on function public\.messenger_my_history_cutoff\(text,uuid\) from public,anon,authenticated/);
+});
+test('existing membership restrictions remain in place for direct and group reads',()=>{
+ assert.match(sql,/on public\.dm_messages\s+as restrictive for select to authenticated/);
+ assert.match(sql,/on public\.dm_group_messages\s+as restrictive for select to authenticated/);
+ assert.match(sql,/on public\.dm_group_message_reactions\s+as restrictive for select to authenticated/);
+ assert.match(sql,/m\.id=dm_group_message_reactions\.message_id and m\.group_id=dm_group_message_reactions\.group_id/);
+ assert.doesNotMatch(sql,/drop policy|delete from|truncate/i);
+});
+test('attachment access follows message visibility, other buckets unaffected',()=>{
+ assert.match(sql,/on storage\.objects\s+as restrictive for select to authenticated/);
+ assert.match(sql,/m\.attachment_path=objects\.name/);
+ assert.match(sql,/m\.attachment_url=objects\.name/);
+ assert.match(sql,/else true end\);/);
+});
