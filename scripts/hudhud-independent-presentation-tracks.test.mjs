@@ -459,3 +459,18 @@ test("presentation follow is the accessible adjacent control, not a second micro
  assert.ok(css.includes("background:transparent"));
  assert.ok(images.includes('replace(/wedding flowers$/,"wedding bouquet")'));
 });
+
+
+test("visual tray retains chevron and image selection without visible thumbnail labels",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const track=readFileSync(new URL("../app/search/HudHudPresentationTracks.tsx",import.meta.url),"utf8");
+ const rail=track.slice(track.indexOf("{expanded&&<div"),track.indexOf("</aside>"));
+ assert.ok(!track.includes('entries.length+" available"'));
+ assert.ok(!rail.includes("hhVisualTrackTileIndex"));
+ assert.ok(!rail.includes("<small>"));
+ assert.ok(!rail.includes("title={entry.title}"));
+ assert.ok(rail.includes("aria-label={entry.kind"));
+ assert.ok(rail.includes("onClick={()=>onSelect(entry)}"));
+ assert.ok(rail.includes("<img src={entry.src}"));
+ assert.ok(track.includes("setExpanded(value=>!value)"));
+});
