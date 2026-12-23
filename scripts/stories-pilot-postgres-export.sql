@@ -225,7 +225,7 @@ reset role;
 
 -- A settled writer plus a historical queue row is not enough if quarantine
 -- invariants were broken. Every mutation here is a disposable fixture only.
-do $
+do $$
 declare
  o constant uuid := '00000000-0000-4000-8000-000000000001';
  j constant uuid := '00000000-0000-4000-8000-000000000002';
@@ -255,7 +255,7 @@ begin
  if public.stories_pilot_erasure_registered_writers_idle(o) is distinct from true
  or public.stories_pilot_erasure_registered_writers_idle(null) is distinct from false
  then raise exception 'quarantine recovery or null owner guard failed'; end if;
-end $;
+end $$;
 
 -- Read only: the cleanup owner gets every historical attempt, not merely the
 -- latest shot. A late accepted operation must appear on a fresh snapshot.
