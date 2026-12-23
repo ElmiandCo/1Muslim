@@ -1,6 +1,7 @@
 import {readFileSync} from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
+import {createDeviceFilesOwnerGuard} from "../app/drive/device-files-owner.mjs";
 import {createDeviceVoiceRecorder,voiceFileExtension,VOICE_MAX_MS,VOICE_MAX_BYTES} from "../app/drive/device-voice-recorder.mjs";
 function fixture({deferred=false,failPermission=false,mime="audio/mp4"}={}){
  let time=0,nextTimer=0,timers=new Map(),resolve;
@@ -66,4 +67,38 @@ test("Files denies guests and anonymous users, retains member-only local tools",
  assert.match(route,/<FilesWorkspace key=\{user\.id\}\/>/);
  assert.doesNotMatch(route,/DriveFolderBrowser/);
  assert.doesNotMatch(workspace,/\/api\/drive\/|DriveFolderBrowser|localStorage|sessionStorage/);
+});
+
+test("member Files owner guard rejects late verification after logout",()=>{
+ const states=[],events=[];const g=createDeviceFilesOwnerGuard("owner",s=>states.push(s),()=>events.push("stop"));
+ const t=g.begin();g.observe("SIGNED_OUT",null);g.resolve(t,{id:"owner"});
+ assert.deepEqual(states.at(-1),{phase:"revoked",opened:false});assert.equal(events.length,1);assert.equal(g.begin(),null);
+});
+test("same owner verification keeps the session mounted but hidden; stale responses cannot reveal it",()=>{
+ const states=[],events=[];const g=createDeviceFilesOwnerGuard("owner",s=>states.push(s),()=>events.push("stop"));
+ g.resolve(g.begin(),{id:"owner"});assert.deepEqual(states.at(-1),{phase:"ready",opened:true});
+ const old=g.begin(),fresh=g.begin();assert.deepEqual(states.at(-1),{phase:"checking",opened:true});
+ g.resolve(old,{id:"owner"});assert.equal(states.at(-1).phase,"checking");
+ g.resolve(fresh,{id:"owner"});assert.equal(states.at(-1).phase,"ready");assert.equal(events.length,0);
+});
+test("account switch, anonymous session and failed verification revoke once; disposed guards are silent",()=>{
+ for(const user of [{id:"different"},{id:"owner",is_anonymous:true},null]){
+  const states=[],events=[];const g=createDeviceFilesOwnerGuard("owner",s=>states.push(s),()=>events.push("stop"));
+  g.resolve(g.begin(),{id:"owner"});g.observe("SIGNED_IN",user);g.observe("SIGNED_OUT",null);
+  assert.deepEqual(states.at(-1),{phase:"revoked",opened:false});assert.equal(events.length,1);
+ }
+ const states=[],events=[];const g=createDeviceFilesOwnerGuard("owner",s=>states.push(s),()=>events.push("stop"));
+ g.resolve(g.begin(),null);assert.equal(states.at(-1).phase,"revoked");
+ const h=createDeviceFilesOwnerGuard("owner",s=>states.push(s),()=>events.push("stop"));const t=h.begin();h.dispose();const n=states.length;h.resolve(t,{id:"owner"});h.observe("SIGNED_OUT",null);assert.equal(states.length,n);
+});
+
+test("mounted Files boundary verifies owner and stops recorder on revocation",()=>{
+ const route=readFileSync(new URL("../app/drive/page.tsx",import.meta.url),"utf8");
+ const boundary=readFileSync(new URL("../app/drive/DeviceFilesOwnerBoundary.tsx",import.meta.url),"utf8");
+ const recorder=readFileSync(new URL("../app/drive/DeviceVoiceRecorder.tsx",import.meta.url),"utf8");
+ assert.match(route,/<DeviceFilesOwnerBoundary key=\{user.id\} ownerId=\{user.id\}>/);
+ assert.match(boundary,/auth\.onAuthStateChange/);assert.match(boundary,/auth\.getUser\(\)/);
+ assert.match(boundary,/access\.phase==="revoked"\)return/);assert.match(boundary,/hidden=\{access.phase!=="ready"\}/);
+ assert.match(recorder,/addEventListener\(DEVICE_FILES_REVOKED_EVENT,hide\)/);
+ assert.match(recorder,/removeEventListener\(DEVICE_FILES_REVOKED_EVENT,hide\)/);
 });

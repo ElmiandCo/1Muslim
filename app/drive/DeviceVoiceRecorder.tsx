@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState} from "react";
 import {createDeviceVoiceRecorder,VOICE_MAX_MS,type DeviceVoiceController,type VoiceRecorderState} from "./device-voice-recorder.mjs";
 import styles from "./FilesWorkspace.module.css";
+import {DEVICE_FILES_REVOKED_EVENT} from "./device-files-owner.mjs";
 
 function makeRecorder(stream:MediaStream){
  const candidates=["audio/mp4","audio/webm;codecs=opus","audio/webm","audio/ogg;codecs=opus"];
@@ -37,8 +38,9 @@ export default function DeviceVoiceRecorder({onAdd}:{onAdd:(file:File)=>boolean}
   const hide=()=>{c.cancel();releasePreview();setTake(null);setNotice("")};
   const visibility=()=>{if(document.hidden)hide()};
   window.addEventListener("pagehide",hide);
+  window.addEventListener(DEVICE_FILES_REVOKED_EVENT,hide);
   document.addEventListener("visibilitychange",visibility);
-  return()=>{window.removeEventListener("pagehide",hide);document.removeEventListener("visibilitychange",visibility);c.dispose();control.current=null;releasePreview()};
+  return()=>{window.removeEventListener("pagehide",hide);window.removeEventListener(DEVICE_FILES_REVOKED_EVENT,hide);document.removeEventListener("visibilitychange",visibility);c.dispose();control.current=null;releasePreview()};
  },[]);
  const {phase,seconds,error}=state;
  const recording=phase==="recording"||phase==="paused";
