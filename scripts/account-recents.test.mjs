@@ -45,3 +45,20 @@ test("device activity requires a distinct affirmative versioned choice, never a 
  assert.match(groups,/if\(!hasDeviceRecentConsent\(key\)\)return;/);
  assert.doesNotMatch(layout.match(/if\(GUEST_MAINTENANCE\)return ([^\n]+)/)?.[1]||"",/<AccountRecentCapture/);
 });
+
+test("clean 1LiveReCents shell does not turn owner verification into fake activity",()=>{
+ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const groups=read("app/search/AccountRecentGroups.tsx"),drawer=read("app/search/HomeAccountDrawer.tsx"),css=read("app/search/home-account-drawer.css");
+ assert.match(groups,/if\(phase==="loading"\)return <span className="smhRecentScreenReader" role="status">Checking device activity<\/span>/);
+ assert.doesNotMatch(groups,/Opening activity…/);
+ assert.match(groups,/groups.length>0&&/);
+ assert.match(groups,/group\.items\.length<2/);
+ assert.match(groups,/setInterval\(.*1000\)/);
+ assert.match(groups,/reduced\|\|expanded\|\|hovered\|\|focused/);
+ assert.match(groups,/slice\(0,10\)/);
+ assert.match(groups,/key=\{group.group\}/);
+ assert.match(drawer,/smhPinnedHome" onClick=\{onClose\}/);
+ assert.match(drawer,/src="\/images\/1liverecents-wordmark.png"/);
+ assert.match(drawer,/onClick=\{\(\)=>navigate\("\/drive"\)\}/);
+ assert.match(css,/prefers-reduced-motion:reduce/);
+});
