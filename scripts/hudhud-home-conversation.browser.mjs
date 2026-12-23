@@ -5,6 +5,8 @@ import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {loopbackOrigin,allowedLocalRead} from "./release-browser-fixture.mjs";
 import {startShopAuthFixture} from "./release-shop-auth-fixture.mjs";
+import {hudHudQuota,HUDHUD_ACCESS_LIMITS,hudHudLimitOffer} from "../app/lib/hudhud-access-ladder.mjs";
+import {HUDHUD_FREE_LIMIT_CODE} from "../app/lib/hudhud-limit-upgrade.mjs";
 const {webkit,chromium}=createRequire(import.meta.url)("playwright");
 const url=loopbackOrigin("http://127.0.0.1:"+(process.env.PORT||"3203"));
 const isolated=process.env.HUDHUD_RELEASE_FIXTURE==="1";
@@ -21,6 +23,9 @@ async function exercise(browser,member,mobile){
  if(member&&auth)await ctx.addCookies([auth.cookie]);
  await ctx.routeWebSocket("**/*",ws=>ws.close());
  const page=await ctx.newPage(),calls=[],outside=[],errors=[];
+ const tier=member?"member":"guest";
+ let exhausted=false;
+ const quota=()=>({...hudHudQuota(tier,exhausted?HUDHUD_ACCESS_LIMITS[tier]:calls.length),unlocked:false,signedIn:member,securityAccess:false});
  page.setDefaultTimeout(12000);
  page.on("pageerror",e=>errors.push(e.message));
  await page.addInitScript(({member,cookie,isolated,nightSky})=>{
@@ -73,10 +78,18 @@ async function exercise(browser,member,mobile){
   }
   if(target.origin!==url)return route.abort();
   if(path==="/api/discover/ask"){
-   const body=req.postDataJSON();calls.push(body);
-   if(body.message==="Read another story")return route.fulfill({status:429,json:{code:"HUDHUD_FREE_LIMIT_REACHED",limitReached:true}});
+   // Status polling is a read, not a committed conversation turn.
+   if(req.method()==="GET")return json(quota());
+   if(req.method()!=="POST")return route.fulfill({status:405,json:{error:"Unsupported fixture method"}});
+   let body;try{body=req.postDataJSON()}catch{body=null}
+   if(typeof body?.message!=="string"||!body.message.trim())return route.fulfill({status:400,json:{error:"Invalid fixture question"}});
+   calls.push(body);
+   if(body.message==="Read another story"){
+    exhausted=true;const offer=hudHudLimitOffer(tier);
+    return route.fulfill({status:429,json:{code:HUDHUD_FREE_LIMIT_CODE,...quota(),upgradeUrl:offer.href,error:offer.message}});
+   }
    const reply=calls.length===1?ark:calls.length===2?next:calls.length===3?"Right. Would you like another question?":"Here is another question. Would you like a clue?";
-   return json({reply,images:[],matches:[],presentation:{kind:"text"},remaining:80});
+   return json({reply,images:[],matches:[],presentation:{kind:"text"},...quota()});
   }
   if(path.startsWith("/api/")){
    if(/web-search|discover\/search|deepwatch|approved-videos|content-discovery|hudhud\/shop/.test(path))outside.push(decodeURIComponent(target.pathname+target.search));
