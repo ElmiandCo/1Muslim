@@ -82,3 +82,10 @@
  }
 }
 @media(prefers-reduced-motion:reduce){.hhDesktopToolbar,.hhDesktopMenu,.hhDesktopDivider{transition:none!important;animation:none!important}}
+
+.hhDesktopDropPreview{display:none}
+@media(min-width:900px) and (hover:hover) and (pointer:fine){
+ .hhPanes[data-desktop-drop]>.hhDesktopDropPreview{display:block;position:absolute;pointer-events:none;z-index:28;left:var(--hh-drop-left,0%);top:var(--hh-drop-top,0%);width:var(--hh-drop-width,50%);height:var(--hh-drop-height,50%);box-sizing:border-box;border:1px solid #82aee6aa;border-radius:18px;background:#80a9e51c;box-shadow:inset 0 0 32px #91b6f31e;transition:left .22s cubic-bezier(.2,.8,.2,1),top .22s cubic-bezier(.2,.8,.2,1),width .25s cubic-bezier(.2,.85,.2,1),height .25s cubic-bezier(.2,.85,.2,1)}
+ .hhPanes[data-night=true]>.hhDesktopDropPreview{background:#8eb5ff18;border-color:#a1c1fa88}
+}
+@media(prefers-reduced-motion:reduce){.hhPanes[data-desktop-drop]>.hhDesktopDropPreview{transition:none}}

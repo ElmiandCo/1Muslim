@@ -104,8 +104,11 @@ test("Chrome renders both moving grid cells and restores the controls in portrai
  {skip:chrome?false:"Chrome unavailable on this host"},()=>{
  const dir=mkdtempSync(join(tmpdir(),"hudhud-exchange-"));
  try{
-  const js=["hudhud-pane-exchange.ts","hudhud-media-gestures.ts"].map(path=>
-   stripTypeScriptTypes(read(path)).replace(/^import .*$/gm,"").replaceAll("export ","")).join("\n");
+  const inline=path=>stripTypeScriptTypes(read(path)).replace(/^import .*$/gm,"").replaceAll("export ","");
+  // Keep the real docking dependency in the browser fixture, with its own module scope.
+  // Without this, the stripped import leaves paintDesktopDock undefined on touch cleanup.
+  const docking=`const {desktopDockAt,desktopDockEnabled,paintDesktopDock}=(()=>{${inline("hudhud-desktop-docking.ts")}\nreturn {desktopDockAt,desktopDockEnabled,paintDesktopDock};})();`;
+  const js=[inline("hudhud-pane-exchange.ts"),docking,inline("hudhud-media-gestures.ts")].join("\n");
   const css=["hudhud-dual-home","hudhud-dual-media","hudhud-continuity","hudhud-media-controls"].map(name=>read(name+".css")).join("\n");
   const file=join(dir,"swap.html");
   writeFileSync(file,`<!doctype html><meta charset="utf-8"><style>${css}</style>

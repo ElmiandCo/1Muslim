@@ -3,8 +3,9 @@
 import {useEffect,useLayoutEffect,useRef,useState,type RefObject} from "react";
 import type {HudHudClipTransport} from "../components/HudHudClipPlayer";
 import {beginMediaScrub} from "./hudhud-media-scrub";
-import {mountPaneExchange,exchangeDuration,exchangeReturnDuration,exchangeReturnDelay,type HeldPane} from "./hudhud-pane-exchange";
+import {mountPaneExchange,exchangeDuration,type HeldPane} from "./hudhud-pane-exchange";
 import {mountMediaGestures} from "./hudhud-media-gestures";
+import {hudHudPaneChirp} from "./hudhud-pane-chirp";
 import HudHudMediaControls from "./HudHudMediaControls";
 import type {Pane} from "./hudhud-pane-camera";
 import "./hudhud-dual-media.css";
@@ -93,6 +94,7 @@ export default function HudHudDualMedia(props:Props){
   if(!automatic)cancelReturn();
   if(!exchange.current?.move(next,held,duration))return false;
   setPane(next);
+  if(duration>0&&props.speakerOn!==false)hudHudPaneChirp();
   if(!automatic)props.interact();
   return true;
  }
@@ -113,13 +115,13 @@ export default function HudHudDualMedia(props:Props){
   setPane(initial);
   exchange.current=mountPaneExchange(root,surface,second);
   const intro=()=>{
-   if(latest.current.props.idleFrame&&!props.pinned&&!cinema&&latest.current.transfer("bottom",undefined,true)){
+   if(latest.current.props.idleFrame&&!props.pinned&&!cinema&&latest.current.transfer("bottom",undefined,true,720)){
     cancelReturn();
     introReturn.current=window.setTimeout(()=>{
      introReturn.current=0;
      if(document.hidden||root.dataset.mediaPane!=="bottom"||root.querySelector("[data-media-dragging=true]"))return;
-     latest.current.transfer("top",undefined,true,exchangeReturnDuration);
-    },exchangeDuration+exchangeReturnDelay);
+     latest.current.transfer("top",undefined,true,720);
+    },720+1100);
    }
   };
   root.addEventListener("hudhud:intro-exchange",intro);

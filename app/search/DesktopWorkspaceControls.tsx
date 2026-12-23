@@ -1,10 +1,12 @@
 "use client";
 import {useEffect,useRef,useState,type RefObject,type PointerEvent} from "react";
 import "./hudhud-desktop-workspace.css";
+import {desktopDockEnabled,type DesktopDockTarget} from "./hudhud-desktop-docking";
+import {paneLayers} from "./hudhud-pane-exchange";
 
 type Pane="top"|"bottom";
 type Align="left"|"center"|"right";
-type Shape={width:number;align:Align};
+type Shape={width:number;align:Align;start?:number};
 type Layout={mode:"side"|"stack";media:Shape;voice:Shape;split:number;order:Pane|null;customized:boolean};
 const KEY="1muslim:desktop-workspace:v1";
 const QUERY="(min-width: 900px) and (hover: hover) and (pointer: fine)";
@@ -13,7 +15,8 @@ const bound=(n:number,min:number,max:number)=>Math.min(max,Math.max(min,Math.rou
 function readShape(value:unknown):Shape{
  const v=value as Partial<Shape>|null;
  return {width:typeof v?.width==="number"&&Number.isFinite(v.width)?bound(v.width,50,100):100,
-  align:v?.align==="left"||v?.align==="right"?v.align:"center"};
+  align:v?.align==="left"||v?.align==="right"?v.align:"center",
+  start:typeof v?.start==="number"&&Number.isFinite(v.start)?bound(v.start,1,101):undefined};
 }
 function readLayout():Layout{
  try{
@@ -24,7 +27,15 @@ function readLayout():Layout{
    order:v.order==="top"||v.order==="bottom"?v.order:null,customized:v.customized===true};
  }catch{return defaults}
 }
-function columnStart(shape:Shape){return 1+(shape.align==="right"?100-shape.width:shape.align==="center"?Math.floor((100-shape.width)/2):0)}
+function columnStart(shape:Shape){return shape.start===undefined?1+(shape.align==="right"?100-shape.width:shape.align==="center"?Math.floor((100-shape.width)/2):0):bound(shape.start,1,101-shape.width)}
+function paintLayout(root:HTMLElement,layout:Layout){
+ root.dataset.desktopLayout=layout.mode;if(layout.customized)root.dataset.desktopCustomized="true";
+ for(const [pane,shape] of [["media",layout.media],["voice",layout.voice]] as const){
+  root.style.setProperty("--hh-desktop-"+pane+"-width",String(shape.width));
+  root.style.setProperty("--hh-desktop-"+pane+"-start",String(columnStart(shape)));
+ }
+ root.dispatchEvent(new Event("hudhud:desktop-layout"));
+}
 function position(root:HTMLElement,target:Pane,instant=false){
  if((root.dataset.mediaPane||"top")===target)return;
  const unhandled=root.dispatchEvent(new CustomEvent("hudhud:desktop-position",{detail:{pane:target,instant},cancelable:true}));
@@ -39,6 +50,7 @@ export default function DesktopWorkspaceControls({host}:{host:RefObject<HTMLDivE
  const [layout,setLayout]=useState<Layout>(defaults),[ready,setReady]=useState(false),[desktop,setDesktop]=useState(false);
  const [open,setOpen]=useState(false),[order,setOrder]=useState<Pane>("top"),[full,setFull]=useState(false);
  const drag=useRef<number|null>(null);
+ const layoutRef=useRef(layout);layoutRef.current=layout;
  useEffect(()=>{
   const mq=matchMedia(QUERY);const sync=()=>setDesktop(mq.matches);
   setLayout(readLayout());setReady(true);sync();mq.addEventListener("change",sync);
@@ -60,20 +72,49 @@ export default function DesktopWorkspaceControls({host}:{host:RefObject<HTMLDivE
  },[host,ready,desktop]);
  useEffect(()=>{
   const root=host.current;if(!root||!ready||!desktop)return;
-  root.dataset.desktopLayout=layout.mode;
-  if(layout.customized)root.dataset.desktopCustomized="true";
-  for(const [pane,shape] of [["media",layout.media],["voice",layout.voice]] as const){
-   root.style.setProperty("--hh-desktop-"+pane+"-width",String(shape.width));
-   root.style.setProperty("--hh-desktop-"+pane+"-start",String(columnStart(shape)));
-  }
+  paintLayout(root,layout);
   if(layout.customized)try{localStorage.setItem(KEY,JSON.stringify(layout))}catch{}
-  root.dispatchEvent(new Event("hudhud:desktop-layout"));
  },[host,layout,ready,desktop]);
+ useEffect(()=>{
+  const root=host.current;if(!root||!desktop||!ready)return;
+  let frame=0;const active:Animation[]=[];
+  const clear=()=>{cancelAnimationFrame(frame);for(const a of active.splice(0))a.cancel()};
+  const dock=(event:Event)=>{
+   const detail=(event as CustomEvent<{target:DesktopDockTarget;surface:HTMLElement;rect:DOMRect}>).detail;
+   if(!detail||!desktopDockEnabled(root)||root.dataset.exchanging)return;
+   const {target,surface,rect}=detail;
+   const kind=surface.matches(".shcRestoredCommandDock")?"voice":surface.matches(".shcStableRoot")?"media":null;
+   if(!kind||!root.contains(surface))return;
+   event.preventDefault();clear();
+   const other=root.querySelector<HTMLElement>(kind==="media"?".shcRestoredCommandDock":".shcStableRoot");
+   const captured=[{surface,from:rect},...(other?[{surface:other,from:other.getBoundingClientRect()}]:[])];
+   const old=layoutRef.current;
+   const order=kind==="media"?target.slot:target.slot==="top"?"bottom":"top";
+   const next:Layout={...old,mode:target.mode,order,customized:true,
+    [kind]:target.mode==="stack"?{width:target.width,align:target.align,start:target.start}:old[kind]};
+   // The other logical pane keeps its previous shape. The same mounted player and voice nodes move.
+   position(root,order,true);paintLayout(root,next);layoutRef.current=next;setLayout(next);
+   if(matchMedia("(prefers-reduced-motion: reduce)").matches||document.hidden)return;
+   frame=requestAnimationFrame(()=>{
+    for(const {surface,from} of captured){
+     if(!surface.isConnected||!surface.animate)continue;
+     const to=surface.getBoundingClientRect();
+     if(!to.width||!to.height||!from.width||!from.height)continue;
+     const x=from.left+from.width/2-to.left-to.width/2,y=from.top+from.height/2-to.top-to.height/2;
+     const frames=[{translate:x+"px "+y+"px",scale:from.width/to.width+" "+from.height/to.height},
+      {offset:.76,translate:"0px 0px",scale:"1.025 .985"},{translate:"0px 0px",scale:"1 1"}];
+     for(const layer of paneLayers(root,surface))if(layer.animate)active.push(layer.animate(frames,{duration:520,easing:"cubic-bezier(.2,.8,.2,1)",fill:"none"}));
+    }
+   });
+  };
+  root.addEventListener("hudhud:desktop-dock",dock);
+  return()=>{clear();root.removeEventListener("hudhud:desktop-dock",dock);delete root.dataset.desktopDrop};
+ },[host,desktop,ready]);
  const change=(patch:Partial<Layout>)=>setLayout(old=>({...old,...patch,customized:true}));
  const resize=(value:number)=>{
   const root=host.current;if(!root)return;const next=bound(value,30,70);setSplit(root,next);change({split:next});
  };
- const shape=(pane:"media"|"voice",patch:Partial<Shape>)=>setLayout(old=>({...old,[pane]:{...old[pane],...patch},customized:true}));
+ const shape=(pane:"media"|"voice",patch:Partial<Shape>)=>setLayout(old=>({...old,[pane]:{...old[pane],...patch,...(patch.align?{start:undefined}:{})},customized:true}));
  function dragMove(e:PointerEvent<HTMLButtonElement>){
   const root=host.current;if(!root||drag.current!==e.pointerId)return;
   const box=root.getBoundingClientRect(),stack=layout.mode==="stack";
@@ -92,6 +133,7 @@ export default function DesktopWorkspaceControls({host}:{host:RefObject<HTMLDivE
  }
  if(!desktop||!ready)return null;
  return <>
+  <div className="hhDesktopDropPreview" aria-hidden="true"/>
   <div className="hhDesktopToolbar" onPointerDown={e=>e.stopPropagation()}>
    <button type="button" className="hhDesktopIcon" title="Arrange workspace" aria-label="Arrange workspace" aria-expanded={open} onClick={()=>setOpen(v=>!v)}>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 4v16M6 8h3m6 0h3"/></svg><span>Layout</span>
