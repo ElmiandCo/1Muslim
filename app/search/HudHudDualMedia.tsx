@@ -3,7 +3,7 @@
 import {useEffect,useLayoutEffect,useRef,useState,type RefObject} from "react";
 import type {HudHudClipTransport} from "../components/HudHudClipPlayer";
 import {beginMediaScrub} from "./hudhud-media-scrub";
-import {mountPaneExchange,exchangeDuration,exchangeReturnDuration,exchangeReturnDelay,type HeldPane} from "./hudhud-pane-exchange";
+import {mountPaneExchange,exchangeDuration,type HeldPane} from "./hudhud-pane-exchange";
 import {mountMediaGestures} from "./hudhud-media-gestures";
 import HudHudMediaControls from "./HudHudMediaControls";
 import type {Pane} from "./hudhud-pane-camera";
@@ -53,8 +53,7 @@ export default function HudHudDualMedia(props:Props){
  };
  const exchange=useRef<ReturnType<typeof mountPaneExchange>|null>(null);
  const scrub=useRef<ReturnType<typeof beginMediaScrub>|null>(null);
- const introReturn=useRef(0);
- const cancelReturn=()=>{clearTimeout(introReturn.current);introReturn.current=0};
+ const cancelReturn=()=>exchange.current?.cancelPreview();
 
  // Only the small control strip subscribes to the provider clock.
  useLayoutEffect(()=>{
@@ -113,14 +112,7 @@ export default function HudHudDualMedia(props:Props){
   setPane(initial);
   exchange.current=mountPaneExchange(root,surface,second);
   const intro=()=>{
-   if(latest.current.props.idleFrame&&!props.pinned&&!cinema&&latest.current.transfer("bottom",undefined,true)){
-    cancelReturn();
-    introReturn.current=window.setTimeout(()=>{
-     introReturn.current=0;
-     if(document.hidden||root.dataset.mediaPane!=="bottom"||root.querySelector("[data-media-dragging=true]"))return;
-     latest.current.transfer("top",undefined,true,exchangeReturnDuration);
-    },exchangeDuration+exchangeReturnDelay);
-   }
+   if(latest.current.props.idleFrame&&!props.pinned&&!cinema)exchange.current?.preview();
   };
   root.addEventListener("hudhud:intro-exchange",intro);
   const activity=()=>{
