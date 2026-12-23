@@ -162,7 +162,7 @@ test("1Shop standalone top is a native product slideshow, reusing the first real
  const ui=read("app/search/HudHudShopHome.tsx"),css=read("app/shop/shop.css");
  assert.ok(ui.includes('category={storefrontLanes[0]} onChoose={select} standalone layout="hero" eager'));
  assert.ok(ui.includes("storefrontLanes.slice(1).map"));
- assert.ok(ui.indexOf('layout="hero" eager')<ui.indexOf('className="oneShopSearch"'));
+ assert.ok(ui.indexOf("<ShopSearchPill")<ui.indexOf('layout="hero" eager'));
  assert.ok(!ui.includes('className="oneShopHero"'));
  const slide=ui.slice(ui.indexOf("function ProductSlideshow("),ui.indexOf("function FeaturedLane("));
  assert.ok(slide.includes("listings.map((product,index)"));
@@ -180,4 +180,37 @@ test("1Shop standalone top is a native product slideshow, reusing the first real
  assert.ok(css.includes("grid-auto-columns:100%")&&css.includes("scroll-snap-type:x mandatory"));
  assert.ok(css.includes("touch-action:pan-x pan-y")&&css.includes("scroll-snap-align:start"));
  assert.ok(ui.includes("Browse categories")&&ui.includes("onClick={retry}"));
+});
+
+test("1Shop To-Buy and Liked are distinct, validated local saved references",async()=>{
+ const {changeSavedList,parseSavedList,matchingSaved,savedImage,MAX_SAVED}=await import("../app/shop/saved-list.mjs");
+ const now=Date.now(),product={title:"Prayer mat fixture",merchant:"My Salah Mat",productUrl:"https://www.mysalahmat.com/products/mat",imageUrl:"https://cdn.shopify.com/s/files/1/mat.png",checkedAt:new Date(now).toISOString(),price:"USD 12.00"};
+ let rows=changeSavedList([],product,"liked",true);
+ assert.equal(rows.length,1);assert.equal(rows[0].liked,true);assert.equal(rows[0].toBuy,false);assert.equal("price" in rows[0],false);
+ rows=changeSavedList(rows,product,"toBuy",true);
+ assert.equal(rows.length,1);assert.equal(rows[0].toBuy,true);assert.equal(rows[0].liked,true);
+ assert.deepEqual(parseSavedList(JSON.stringify(rows)),rows);
+ assert.equal(matchingSaved(rows,"toBuy","salah").length,1);
+ assert.equal(matchingSaved(rows,"liked","unrelated").length,0);
+ assert.equal(savedImage(rows[0],now),product.imageUrl);assert.equal(savedImage(rows[0],now+86400001),null);
+ rows=changeSavedList(rows,product,"toBuy",false);
+ assert.equal(rows[0].liked,true);assert.equal(rows[0].toBuy,false);
+ assert.deepEqual(changeSavedList(rows,product,"liked",false),[]);
+ for(const url of ["javascript:alert(1)","https://evil.example/products/mat","https://www.mysalahmat.com.evil.test/products/mat","https://www.mysalahmat.com/products/mat?tracking=1","https://user@www.mysalahmat.com/products/mat","https://www.mysalahmat.com/checkout"]){
+  assert.equal(changeSavedList([],{...product,productUrl:url},"liked",true),null);
+ }
+ assert.equal(changeSavedList([],{...product,imageUrl:"https://evil.example/a.png"},"liked",true)[0].imageUrl,null);
+ assert.equal(changeSavedList([],{...product,merchant:"Fake"},"toBuy",true),null);
+ assert.deepEqual(parseSavedList("{"),[]);
+ assert.equal(parseSavedList(JSON.stringify([...rows,...rows])).length,1);
+ assert.equal(changeSavedList(Array.from({length:MAX_SAVED},(_,i)=>({...rows[0],productUrl:"https://www.mysalahmat.com/products/mat-"+i})),product,"liked",true),null);
+ const provider=read("app/shop/ShopSavedLists.tsx"),list=read("app/shop/to-buy/page.tsx"),header=read("app/shop/ShopHeader.tsx");
+ assert.ok(provider.includes("client.auth.getUser()")&&provider.includes("user.id!==id"));
+ assert.ok(provider.includes("window.sessionStorage")&&provider.includes("window.localStorage"));
+ assert.ok(provider.includes("publish(null);setAvatar(null)")&&provider.includes("run!==version"));
+ assert.ok(provider.indexOf("storage.setItem(")<provider.indexOf("setSnapshot(updated)"));
+ assert.ok(list.includes("Put Back")&&list.includes("I Bought It")&&list.includes("Leave"));
+ assert.ok(list.includes('matchingSaved(snapshot.rows,"toBuy",query)')&&list.includes('matchingSaved(snapshot.rows,"liked",query)'));
+ assert.ok(header.includes('href="/shop/to-buy"')&&header.includes("homeSearchComposerHeight"));
+ assert.ok(read("app/search/HudHudShopHero.tsx").includes("<ShopSaveButtons product={product}/>"));
 });
