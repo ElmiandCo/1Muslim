@@ -1,8 +1,28 @@
 "use client";
-import {useEffect,useState,useRef} from "react";
+import {useEffect,useLayoutEffect,useState,useRef,type CSSProperties} from "react";
 import {createClient} from "../../utils/supabase/client";
 import {ACCOUNT_RECENTS_CHANGED,groupAccountRecents,readAccountRecents,recentStorageKey,type AccountRecent} from "../lib/account-recents.mjs";
 import {RECENTS_PAUSE_SUFFIX,RECENTS_CONSENT_SUFFIX,RECENTS_CONSENT_VALUE,hasDeviceRecentConsent} from "../lib/account-recents-client";
+type RecentGroup=ReturnType<typeof groupAccountRecents>[number];
+/** The preview rotates only real, already-authorized device activity metadata.
+ * It is not an unread message or notification feed. */
+function RecentGroupCard({group,expanded,toggle,onNavigate,index}:{group:RecentGroup;expanded:boolean;toggle:()=>void;onNavigate:(href:string)=>void;index:number}){
+ const [preview,setPreview]=useState(0),[hovered,setHovered]=useState(false),[focused,setFocused]=useState(false),[reduced,setReduced]=useState(true);
+ const latest=group.items[0]?.id;
+ useEffect(()=>{const media=window.matchMedia("(prefers-reduced-motion: reduce)");const sync=()=>setReduced(media.matches);sync();media.addEventListener("change",sync);return()=>media.removeEventListener("change",sync)},[]);
+ useEffect(()=>{setPreview(0)},[latest]);
+ useEffect(()=>{if(reduced||expanded||hovered||focused||group.items.length<2)return;const timer=window.setInterval(()=>setPreview(i=>(i+1)%group.items.length),1000);return()=>window.clearInterval(timer)},[reduced,expanded,hovered,focused,group.items.length,latest]);
+ const item=group.items[preview%group.items.length];
+ return <div className="smhRecentGroup smhRecentCard" data-recent-group={group.group} style={{"--smh-recent-delay":Math.min(index,9)*45+"ms"} as CSSProperties}
+  onPointerEnter={e=>{if(e.pointerType==="mouse")setHovered(true)}} onPointerLeave={()=>setHovered(false)}
+  onFocusCapture={()=>setFocused(true)} onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))setFocused(false)}}>
+  <button className="smhRecentGroupToggle" type="button" aria-expanded={expanded} onClick={toggle}>
+   <span className="smhRecentCardSummary"><strong>{group.group}</strong>{!expanded&&item&&<small aria-hidden="true" key={item.id} className="smhRecentPreview">{item.label}</small>}</span>
+   <span className="smhRecentCount" aria-label={group.items.length+" recent activities"}>{group.items.length}</span><i aria-hidden="true">{expanded?"⌄":"›"}</i>
+  </button>
+  {expanded&&<div className="smhRecentGroupRows">{group.items.map(row=><button key={row.id} type="button" onClick={()=>onNavigate(row.href)}><span><strong>{row.label}</strong><small>{new Date(row.at).toLocaleDateString(undefined,{month:"short",day:"numeric"})} · {new Date(row.at).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})}</small></span><i aria-hidden="true">›</i></button>)}</div>}
+ </div>
+}
 export default function AccountRecentGroups({ownerId,onNavigate}:{ownerId:string;onNavigate:(href:string)=>void}){
  const [rows,setRows]=useState<AccountRecent[]>([]),[phase,setPhase]=useState<"loading"|"ready"|"unavailable">("loading"),[paused,setPaused]=useState(true),[consented,setConsented]=useState(false);
  const live=useRef(false),verified=useRef(false),[open,setOpen]=useState<string[]>([]),[notice,setNotice]=useState("");
@@ -45,15 +65,26 @@ export default function AccountRecentGroups({ownerId,onNavigate}:{ownerId:string
   }catch{setNotice("Could not update device history.")}
  };
  const groups=groupAccountRecents(rows);
- return <section className="smhRecentGroups" aria-label="Recent app activity">
-  <div className="smhRecentGroupIntro"><strong>Activity</strong><span>{phase==="ready"?rows.length+" recent":""}</span></div>
-  {phase==="loading"?<p role="status">Opening activity…</p>:phase==="unavailable"?<p role="status">Device history unavailable.</p>:<>
-   {!groups.length&&<p>{!consented?"Device activity is off. Current-session HudHud ReCents remain available.":paused?"Activity history is paused.":"Your recent app activity will appear here."}</p>}
-   {groups.map(({group,items})=><div className="smhRecentGroup" key={group}><button className="smhRecentGroupToggle" type="button" aria-expanded={open.includes(group)} onClick={()=>setOpen(v=>v.includes(group)?v.filter(x=>x!==group):[...v,group])}><strong>{group}</strong><span>{items.length}</span><i aria-hidden="true">{open.includes(group)?"⌄":"›"}</i></button>
-    {open.includes(group)&&<div className="smhRecentGroupRows">{items.map(row=><button key={row.id} type="button" onClick={()=>onNavigate(row.href)}><span><strong>{row.label}</strong><small>{new Date(row.at).toLocaleDateString(undefined,{month:"short",day:"numeric"})} · {new Date(row.at).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})}</small></span><i aria-hidden="true">›</i></button>)}</div>}
-   </div>)}
-   <details className="smhRecentPrivacy" open={!consented||undefined}><summary>Activity privacy</summary><p>If enabled, keeps up to 50 supported app activities for up to 30 days on this device, including supported page visits and links to opened profiles, posts and conversations. Separate from AI memory. No passwords, form values, message content or deleted text.</p>{consented?<button type="button" onClick={()=>void update("pause")}>{paused?"Resume activity":"Pause activity"}</button>:<button type="button" onClick={()=>void update("enable")}>Enable device activity</button>}<button type="button" onClick={()=>void update("clear")}>Stop &amp; clear activity</button></details>
-  </>}
+ const root=useRef<HTMLElement>(null),previous=useRef(new Map<string,number>());
+ const order=groups.map(g=>g.group).join("\u001f");
+ useLayoutEffect(()=>{
+  const node=root.current;if(!node||phase!=="ready"){previous.current.clear();return}
+  const candidates=Array.from(node.querySelectorAll<HTMLElement>("[data-recent-group]")).slice(0,10);
+  const next=new Map(candidates.map(el=>[el.dataset.recentGroup!,el.offsetTop]));
+  const reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const animate=!reduce&&!open.length&&!node.contains(document.activeElement);
+  const animations:Animation[]=[];
+  if(animate)candidates.forEach((el,index)=>{const old=previous.current.get(el.dataset.recentGroup!);const delta=old===undefined?0:old-el.offsetTop;if(delta&&typeof el.animate==="function")animations.push(el.animate([{transform:"translateY("+delta+"px)"},{transform:"translateY(0)"}],{duration:360,delay:Math.min(index,9)*45,easing:"cubic-bezier(.2,.8,.2,1)",fill:"backwards"}))});
+  previous.current=next;return()=>animations.forEach(animation=>animation.cancel());
+ },[order,phase,open.length]);
+ // A pending owner check is not an activity row. Do not create a stack of
+ // placeholder cards or imply that unknown/failed history is empty.
+ if(phase==="loading")return <span className="smhRecentScreenReader" role="status">Checking device activity</span>;
+ if(phase==="unavailable")return <details className="smhRecentPrivacy"><summary>Device activity unavailable</summary><p>Try reopening the menu. Current-session HudHud activity remains separate.</p></details>;
+ return <section ref={root} className="smhRecentGroups" aria-label="Recent app activity">
+  {groups.length>0&&<div className="smhRecentGroupIntro"><strong>Recent app activity</strong><span>{rows.length} recent</span></div>}
+  {groups.map((group,index)=><RecentGroupCard key={group.group} group={group} index={index} expanded={open.includes(group.group)} toggle={()=>setOpen(v=>v.includes(group.group)?v.filter(x=>x!==group.group):[...v,group.group])} onNavigate={onNavigate}/>)}
+  <details className="smhRecentPrivacy"><summary>Activity privacy{!consented?" · off":paused?" · paused":""}</summary><p>If enabled, keeps up to 50 supported app activities for up to 30 days on this device, including supported page visits and links to opened profiles, posts and conversations. Separate from AI memory. No passwords, form values, message content or deleted text.</p>{consented?<button type="button" onClick={()=>void update("pause")}>{paused?"Resume activity":"Pause activity"}</button>:<button type="button" onClick={()=>void update("enable")}>Enable device activity</button>}<button type="button" onClick={()=>void update("clear")}>Stop &amp; clear activity</button></details>
   {notice&&<p role="status">{notice}</p>}
  </section>;
 }
