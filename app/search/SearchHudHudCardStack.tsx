@@ -748,8 +748,14 @@ export default function SearchHudHudCardStack({
  // Never keep showing an unrelated idle photo for "invention of computers".
  // Use the exact source-backed image from the already running topic search
  // as soon as it resolves, without waiting for the AI narration response.
- const pendingPhoto=preparing&&!rapidPhotoSubject&&!requestedVerseKey&&!directionMode&&!hudHudConversationNeedsNoWebPhotos(question)?topicImages.find(photo=>
-  topicalTitle(photo.title,question)&&hudHudFamilyPhotoMetadataAllowed(photo)&&hudHudPhotoIsSuitableDisplayFormat(photo,question)&&(compound?visualEvidence(photo.title,compound):africa||hudHudPhotoIsRelevant(photo.title,question,""))&&safeGalleryUrl(photo.imageUrl))||null:null;
+ const pendingPhoto=preparing&&!privateConversation&&!rapidPhotoSubject&&!requestedVerseKey&&!directionMode&&!noWebPhotos?topicImages.find(photo=>
+  topicalTitle(photo.title,question)&&hudHudFamilyPhotoMetadataAllowed(photo)&&hudHudPhotoIsSuitableDisplayFormat(photo,question)&&hudHudHeelEvidence(photo.title,question)!==false&&historicalImageEvidence(photo.title,question)!==false&&(compound?visualEvidence(photo.title,compound):africa||hudHudPhotoIsRelevant(photo.title,question,""))&&safeGalleryUrl(photo.imageUrl)&&safeGalleryUrl(photo.pageUrl))||null:null;
+ // A decoded early photo may survive the response handoff only within the
+ // exact account, request and question, never a repeated query's old lease.
+ const earlyPhotoScope=useMemo(()=>({}),[dragStorageKey,readerSession,question]);
+ const liveEarlyPhotoScope=useRef(earlyPhotoScope);
+ const [decodedEarlyPhoto,setDecodedEarlyPhoto]=useState<{scope:object;src:string}|null>(null);
+ useLayoutEffect(()=>{liveEarlyPhotoScope.current=earlyPhotoScope;setDecodedEarlyPhoto(null)},[earlyPhotoScope]);
  // One media director at a time: a live explicit photo request temporarily
  // suppresses the old full-story visual overlay, not its audio or Command Center.
  const [heldColorCue,setHeldColorCue]=useState<HudHudColorCue|null>(null);
@@ -922,11 +928,15 @@ export default function SearchHudHudCardStack({
  const lastInAnswer=paintedHomePhoto.current.line===line?paintedHomePhoto.current.src:null;
  const heldSource=portraitActive&&!portrait?sourceImages.find(item=>item.imageUrl===lastInAnswer):null;
  const matchingBeat=exactBeat?[extraPhoto,matchedCuePhoto,...sourceImages].find(p=>p&&matchesContext(p.title,exactBeat)):null;
+ // Revalidate the actual decoded early URL against the answer's current
+ // approved source list and spoken beat; don't retain a rejected source.
+ const heldEarlyPhoto=hasReply&&!preparing&&!privateConversation&&!noWebPhotos&&!requestedVerseKey&&!directionMode&&!pinned&&!manualPhoto&&!galleryPage&&readerSession&&decodedEarlyPhoto?.scope===earlyPhotoScope?
+  sourceImages.find(photo=>safeGalleryUrl(photo.imageUrl)===decodedEarlyPhoto.src&&(!activeCue||hudHudPhotoMatchesSpokenCue(photo.title,activeCue))&&(!exactBeat||matchesContext(photo.title,exactBeat)))||null:null;
  const currentPhoto=hasReply?(
   manualPhoto||(activeCue?((portraitActive&&portrait)||matchedCuePhoto):
    ((portraitActive&&(portrait||heldSource))||
     (exactBeat?matchingBeat:(compound?sourceImages[0]:null)||extraPhoto||plannedPhoto||
-     scenePhotos[sceneIndex]||recentBeatPhoto||(beatSubject||sceneIndex>0?null:sourceImages[0]))))||null
+     scenePhotos[sceneIndex]||recentBeatPhoto||(beatSubject||sceneIndex>0?null:sourceImages[0]))))||heldEarlyPhoto||null
  ):null;
  const photoUrl=safeGalleryUrl(currentPhoto?.imageUrl)||safeGalleryUrl(currentPhoto?.thumbnailUrl);
  // One real motion query per public subject; an exact spoken cue wins over
@@ -2192,8 +2202,10 @@ export default function SearchHudHudCardStack({
         onLoad={async event=>{
          const img=event.currentTarget;
          const ready=await decodeHomePhoto(img,imageUrl);
-         if(!img.isConnected||currentFrame.current!==frameKey)return;
+         if(!img.isConnected||currentFrame.current!==frameKey||liveEarlyPhotoScope.current!==earlyPhotoScope)return;
          if(!ready){failHomePhoto(imageUrl);return}
+         if(!hasReply&&preparing&&readerSession&&pendingPhoto&&displayedPreview===pendingPhoto&&safeGalleryUrl(pendingPhoto.imageUrl)===imageUrl)
+          setDecodedEarlyPhoto({scope:earlyPhotoScope,src:imageUrl});
          if(!presentationVisible)fastPhoto.onPhotoLoaded(imageUrl);
          if(hasReply)homePhotoReady(imageUrl);
         }}
