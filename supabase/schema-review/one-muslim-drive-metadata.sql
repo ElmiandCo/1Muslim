@@ -134,7 +134,7 @@ returns jsonb language sql stable security invoker set search_path='' as $$
    select 1 from public.one_muslim_drive_folders f where f.owner_id=c.owner_id and f.id=p_folder
   )
  ), items as (
-  select i.id,i.media_type,i.byte_count,i.created_at,p.position
+  select i.id,i.media_type,i.byte_count,i.created_at,i.display_name,p.position
   from scope s join public.hudhud_private_collection_items i on i.owner_id=s.owner_id
   left join public.one_muslim_drive_placements p on p.owner_id=i.owner_id and p.item_id=i.id
   where i.deleted_at is null and p.folder_id is not distinct from p_folder
@@ -147,7 +147,7 @@ returns jsonb language sql stable security invoker set search_path='' as $$
   'folderId',p_folder,
   'folders',coalesce((select jsonb_agg(jsonb_build_object('id',f.id,'name',f.name,'position',f.position) order by f.position,f.id)
    from public.one_muslim_drive_folders f where f.owner_id=s.owner_id and f.parent_id is not distinct from p_folder),'[]'::jsonb),
-  'items',coalesce((select jsonb_agg(jsonb_build_object('id',i.id,'mediaType',i.media_type,'bytes',i.byte_count,'createdAt',i.created_at,'position',i.position)
+  'items',coalesce((select jsonb_agg(jsonb_build_object('id',i.id,'mediaType',i.media_type,'bytes',i.byte_count,'createdAt',i.created_at,'position',i.position,'displayName',i.display_name)
    order by i.position asc nulls last,i.created_at desc,i.id) from page i),'[]'::jsonb),
   'totalItems',(select count(*) from items),
   'nextOffset',case when (select count(*) from items)>p_offset+100 then p_offset+100 else null end

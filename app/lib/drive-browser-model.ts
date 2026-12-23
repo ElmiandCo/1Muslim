@@ -1,6 +1,7 @@
+import {privateMediaExtension} from "./private-collection-media.mjs";
 import type { DriveCommand } from "./drive-metadata-command";
 export type DriveFolder = { id:string; name:string; position:number };
-export type DriveItem = { id:string; mediaType:string; bytes:number; createdAt:string; position:number|null };
+export type DriveItem = { id:string; mediaType:string; bytes:number; createdAt:string; position:number|null; displayName?:string };
 export type DriveSnapshot = { revision:string; folderId:string|null; folders:DriveFolder[]; items:DriveItem[]; totalItems:number; nextOffset:number|null };
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==="object"&&!Array.isArray(v);
@@ -12,7 +13,7 @@ export function parseDriveSnapshot(value:unknown,folderId:string|null,offset=0):
  if(value.items.length!==Math.min(100,Math.max(0,value.totalItems-offset))||value.nextOffset!==(value.totalItems>offset+100?offset+100:null))return null;
  const folders:DriveFolder[]=[],items:DriveItem[]=[];
  for(const f of value.folders){if(!record(f)||!id(f.id)||f.id===folderId||typeof f.name!=="string"||!f.name.trim()||!integer(f.position)||folders.some(x=>x.id===f.id))return null;folders.push({id:f.id,name:f.name,position:f.position});}
- for(const f of value.items){if(!record(f)||!id(f.id)||typeof f.mediaType!=="string"||!integer(f.bytes)||typeof f.createdAt!=="string"||!Number.isFinite(Date.parse(f.createdAt))||!(f.position===null||integer(f.position))||items.some(x=>x.id===f.id))return null;items.push({id:f.id,mediaType:f.mediaType,bytes:f.bytes,createdAt:f.createdAt,position:f.position});}
+ for(const f of value.items){if(!record(f)||!id(f.id)||typeof f.mediaType!=="string"||!integer(f.bytes)||typeof f.createdAt!=="string"||!Number.isFinite(Date.parse(f.createdAt))||!(f.position===null||integer(f.position))||items.some(x=>x.id===f.id))return null;items.push({id:f.id,mediaType:f.mediaType,bytes:f.bytes,createdAt:f.createdAt,position:f.position,...(typeof f.displayName==="string"&&Array.from(f.displayName).length<=112?{displayName:f.displayName}:{})});}
  return {revision:value.revision,folderId,folders,items,totalItems:value.totalItems,nextOffset:value.nextOffset as number|null};
 }
 /** Before-sibling commands use authoritative order, never an unplaced or unseen row. */
@@ -73,21 +74,18 @@ export function folderMove(snapshot:DriveSnapshot,sourceId:string,destination:{k
 
 /** Only the shared signer's currently reviewed file types have previews. */
 export function drivePreviewExtension(mediaType:string):string|null{
- if(mediaType==="image/png")return ".png";
- if(mediaType==="image/jpeg")return ".jpg";
- if(mediaType==="video/mp4")return ".mp4";
- return null;
+ return privateMediaExtension(mediaType);
 }
 /** Validate the exact private signer response before putting a bearer URL into
  * a media element. Never accept another origin, bucket, item, or TTL. */
-export function parseDrivePreviewLink(value:unknown,item:DriveItem,storageUrl:string|undefined):string|null{
+export function parseDrivePreviewLink(value:unknown,item:DriveItem,storageUrl:string|undefined,ownerId?:string):string|null{
  const extension=drivePreviewExtension(item.mediaType);
  if(!extension||!id(item.id)||!storageUrl||!record(value)||value.expiresIn!==60||typeof value.signedUrl!=="string")return null;
  try{
   const base=new URL(storageUrl),url=new URL(value.signedUrl);
   if(base.protocol!=="https:"||url.protocol!=="https:"||url.origin!==base.origin||url.username||url.password||url.hash)return null;
   const segments=url.pathname.split("/");
-  if(segments.length!==8||segments.slice(0,6).join("/")!=="/storage/v1/object/sign/hudhud-private-collections"||!id(segments[6])||segments[7]!==item.id+extension)return null;
+  if(segments.length!==8||segments.slice(0,6).join("/")!=="/storage/v1/object/sign/hudhud-private-collections"||!id(segments[6])||(ownerId!==undefined&&segments[6]!==ownerId)||segments[7]!==item.id+extension)return null;
   if(url.searchParams.getAll("token").length!==1||!url.searchParams.get("token")||Array.from(url.searchParams.keys()).some(k=>k!=="token"))return null;
   return url.href;
  }catch{return null;}
