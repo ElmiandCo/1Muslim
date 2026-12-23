@@ -76,7 +76,7 @@ import {HUDHUD_COMPLETED_STORY_HOLD_MS,HUDHUD_CINEMATIC_IMAGE_FADE_MS,HUDHUD_HOM
 import {hudHudCinematicTransitionFor} from "../lib/hudhud-single-photo-director";
 import {hudHudPreviewRailClearance} from "../lib/hudhud-preview-rail-clearance.mjs";
 import {chooseHudHudAmbientVisual} from "../lib/hudhud-presenter-plan";
-import {HOME_GALLERY_PHOTOS,HOME_AMBIENT_PHOTOS,photoQuickHudHudQuery,safeGalleryUrl} from "./search-home-gallery-data";
+import {HOME_GALLERY_PHOTOS,HOME_AMBIENT_PHOTOS,photoQuickHudHudQuery,safeGalleryUrl,homeHeroPhotoUrl} from "./search-home-gallery-data";
 import type {InterestSlide} from "./home-interest-engine";
 import {useHudHudPortraits} from "./useHudHudPortraits";
 import {useHudHudTopicImages} from "./useHudHudTopicImages";
@@ -132,7 +132,7 @@ import {hudHudPillarCard} from "../lib/hudhud-pillar-card";
 import {useHudHudCardPositions} from "../components/useHudHudCardPositions";
 import HudHudUserIntentCanvas from "./HudHudUserIntentCanvas";
 import HudHudImageCredits from "./HudHudImageCredits";
-import {creditBook,slideCursor} from "../lib/hudhud-slide-entry";
+import {creditBook,slideCursor,needsVisibleCredit} from "../lib/hudhud-slide-entry";
 import HudHudNumberedBeat from "./HudHudNumberedBeat";
 import {hudHudSpokenListCue} from "../lib/hudhud-spoken-list-cue.mjs";
 import "./search-magnetic-home.css";
@@ -1033,8 +1033,8 @@ export default function SearchHudHudCardStack({
    const reviewed=[...HOME_GALLERY_PHOTOS,...scenic];
    const highlights=["Architecture and Qibla stories","Mist over evergreen mountains","Space and astronomy","Muslim women praying together outdoors","Still mountain lake","Stars and galaxies","Muslim men praying together at a mosque","Northern lights","Flowers and gardens","Cities and discovery"];
    const opening=highlights.flatMap(title=>reviewed.filter(photo=>photo.title===title));
-   return [...introFeatureSeeds(reviewed),...opening,...community,...explore,...scenic,...original,...artwork].filter((p,i,list)=>list.findIndex(other=>other.imageUrl.split("?")[0]===p.imageUrl.split("?")[0])===i).map(photo=>({
-   ...photo,origin:"original" as const,query:photoQuickHudHudQuery(photo),
+   return [...introFeatureSeeds(reviewed),...opening,...community,...explore,...scenic,...original,...artwork].filter((p,i,list)=>!needsVisibleCredit(p)&&list.findIndex(other=>other.imageUrl.split("?")[0]===p.imageUrl.split("?")[0])===i).map(photo=>({
+   ...photo,imageUrl:homeHeroPhotoUrl(photo.imageUrl)||photo.imageUrl,origin:"original" as const,query:photoQuickHudHudQuery(photo),
    idleType:"still" as const,assetId:"still:"+photo.imageUrl.split("?")[0]
   }));
  },[]);
@@ -2462,9 +2462,9 @@ export default function SearchHudHudCardStack({
       </div>}
      {!requestedVerseKey&&previousGalleryUrl&&!hasReply&&!preparing&&!question.trim()&&imageUrl!==previousGalleryUrl&&
       <HudHudPhotoBrandOverlay key={"out-"+previousGalleryUrl}
-       src={previousGalleryUrl} fit="auto" outgoing/>}
+       src={previousGalleryUrl} fit="auto" enabled={hasReply||Boolean(displayedPreview)} outgoing/>}
      {!salahGuide&&!requestedVerseKey&&imageUrl&&galleryPage===0&&!resetFading&&<HudHudPhotoBrandOverlay
-       key={imageUrl} src={imageUrl} fit="auto"/>}
+       key={imageUrl} src={imageUrl} fit="auto" enabled={hasReply||Boolean(displayedPreview)}/> }
      {!requestedVerseKey&&hasReply&&imageUrl&&galleryPage===0&&selectedGallery.length===0&&
       completedPresentation?.line===line&&!privateConversation&&onIdlePhotoQuery&&
       hudHudProvisionalVisualSubject(question)&&
@@ -2482,7 +2482,7 @@ export default function SearchHudHudCardStack({
        title={onSpeakerToggle||editorial?"Tap photo to toggle HudHud sound":"Explore "+galleryPhoto.topic}
        onClick={event=>{event.stopPropagation();lastIdleInteraction.current=Date.now();
         if(onSpeakerToggle||editorial)togglePhotoSpeaker();else onIdlePhotoQuery(galleryPhoto.query)}}/>}
-      {!salahGuide&&!layeredMedia&&!requestedVerseKey&&!directionMode&&(!dual||hasReply||displayedPreview||ambientImage&&showingIdle)&&<>
+      {!salahGuide&&!layeredMedia&&!requestedVerseKey&&!directionMode&&(hasReply||displayedPreview||needsVisibleCredit(galleryPhoto))&&(!dual||hasReply||displayedPreview||ambientImage&&showingIdle)&&<>
        <HudHudImageCredits host={creditHost} labelClassName="shcImageCredit" book={creditHistory}
         photos={selectedGallery.length?selectedGallery:imageUrl&&creditPhoto?[creditPhoto]:[]}>
         {galleryPage===0&&(displayedPreview||(hasReply?creditedHeroPhoto:galleryPhoto))?.photographerUrl&&
@@ -2618,7 +2618,7 @@ export default function SearchHudHudCardStack({
  {movementNotice&&<div className="hhOrbMovementNotice" role="status" key={movementNotice.at}>{movementNotice.text}</div>}
  {idleDeck&&ambientPhase!=="handoff"&&<div className="hhAmbientVeil" aria-hidden="true"><span>1Muslim<span>.Live</span></span></div>}
  {introTour&&!night&&showingIdle&&<div className="hhIntroSunRay" aria-hidden="true"/>}
- {introTopic&&idlePhoto&&<HudHudIntroShowcase topic={introTopic} photo={idlePhoto} onOpen={id=>{
+ {introTopic&&idlePhoto&&<HudHudIntroShowcase key={idlePhoto.assetId} topic={introTopic} photo={idlePhoto} onOpen={id=>{
   if(id==="space")entryLaunch.open("space");
   else if(id==="games")window.dispatchEvent(new Event(HUDHUD_GAME_OPEN_EVENT));
   else onIdlePhotoQuery?.("Tell me about "+introTopic.label);

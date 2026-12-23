@@ -91,3 +91,19 @@ test("Intro shares real Explore topics and routes without billing or speech side
  assert.match(rail,/node.dataset.introHighlight="true"/);
  assert.match(css,/data-night=false/);assert.match(css,/data-intro-tour=true/);assert.match(css,/prefers-reduced-motion/);
 });
+
+test("Cinematic wallpaper stays above brief feature tastes and ordinary photo credits stay on queries",()=>{
+ const card=read("app/search/SearchHudHudCardStack.tsx"),showcase=read("app/search/HudHudIntroShowcase.tsx"),css=read("app/search/hudhud-intro-showcase.css"),motion=read("app/search/hudhud-pane-exchange.ts"),continuity=read("app/search/hudhud-continuity.css");
+ assert.match(showcase,/const publish=\(id:string\|null\):void=>\{/);
+ assert.match(showcase,/return\(\)=>\{publish\(null\)\}/);
+ assert.match(showcase,/setTaste\(false\),3000/);
+ assert.match(card,/key=\{idlePhoto.assetId\} topic=\{introTopic\}/);
+ assert.match(card,/hasReply\|\|displayedPreview\|\|needsVisibleCredit\(galleryPhoto\)/);
+ assert.match(card,/!needsVisibleCredit\(p\)/);
+ assert.match(showcase,/!needsVisibleCredit\(p\)/);
+ assert.match(card,/homeHeroPhotoUrl\(photo.imageUrl\)/);
+ assert.match(css,/\.hhPanes>\.hhIntroShowcase\{\s*position:absolute;grid-area:3\/1\/4\/2/);
+ assert.match(motion,/hhMicGuide,\.hhIntroShowcase"/);
+ assert.match(continuity,/background-nature-day\.PNG/);
+ assert.match(continuity,/background-nature-night\.PNG/);
+});

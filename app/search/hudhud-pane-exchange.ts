@@ -43,8 +43,8 @@ export function mountPaneIntro(host:HTMLElement){
 export function paneLayers(host:HTMLElement,surface:HTMLElement){
  if(surface.matches(".hhPinPrimary,.hhPinSecondary"))return [surface];
  const extras=surface.matches(".shcRestoredCommandDock")
-  ?".hhCaptionSky,.hvrRoot,.hhLivingQuery,.hhMicGuide"
-  :".hhAmbientVeil,.hhArrival,.hhActPhoto,.hhWelcomeDemo,.hhCinemaOffer,.shcShopHero,.hhIntroShowcase";
+  ?".hhCaptionSky,.hvrRoot,.hhLivingQuery,.hhMicGuide,.hhIntroShowcase"
+  :".hhAmbientVeil,.hhArrival,.hhActPhoto,.hhWelcomeDemo,.hhCinemaOffer,.shcShopHero";
  return [surface,...host.querySelectorAll<HTMLElement>(":scope > :is("+extras+")")];
 }
 

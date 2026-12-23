@@ -105,3 +105,17 @@
 @media(prefers-reduced-motion:reduce){
  .hhPanes[data-idle-deck=true][data-ambient-phase=fade] .shcPhotoFloat>img[data-idle-buffer=true][data-idle-incoming=true]{animation:none!important;opacity:1}
 }
+
+/* First-party wallpaper covers the first photo's decode interval; the veil
+   dissolves over ready pixels instead of presenting a blank white screen. */
+@layer homePanes{
+ .hhPanes[data-idle-deck=true]>.hhAmbientVeil{
+  background:#253b49 url("/assets/decorations/background-nature-day.PNG") center/cover no-repeat;
+  border:0;
+ }
+ .hhPanes[data-idle-deck=true][data-night=true]>.hhAmbientVeil{
+  background:#0c1020 url("/assets/decorations/background-nature-night.PNG") center/cover no-repeat;
+ }
+ .hhPanes[data-idle-deck=true]>.hhAmbientVeil>span,
+ .hhPanes[data-idle-deck=true]>.hhAmbientVeil>span>span{color:#fff;text-shadow:0 1px 8px #0009}
+}

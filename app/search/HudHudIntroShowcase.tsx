@@ -2,6 +2,8 @@
 import Link from "next/link";
 import {useEffect,useRef,useState,type RefObject,type Dispatch,type SetStateAction} from "react";
 import HomeEntryGameLens from "./HomeEntryGameLens";
+import {useHomeEntryReady} from "./HomeIntroBoundary";
+import {needsVisibleCredit} from "../lib/hudhud-slide-entry";
 import {peekHudHudShopPreview} from "./useHudHudShopResults";
 import {galleryPhotosFromSource,type GalleryPhoto} from "./search-home-gallery-data";
 import {HUDHUD_CHAPTER_ATTRIBUTION,type HudHudChapterRow} from "../lib/hudhud-quran-chapter";
@@ -13,7 +15,8 @@ type Photo=IntroGalleryPhoto&{assetId:string};
 const visitedLookups=new Set<string>();
 const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches||
  Boolean((navigator as Navigator&{connection?:{saveData?:boolean}}).connection?.saveData);
-const publish=(id:string|null)=>window.dispatchEvent(new CustomEvent(INTRO_TOPIC_EVENT,{detail:id}));
+// React cleanup returns void, not the boolean returned by dispatchEvent.
+const publish=(id:string|null):void=>{window.dispatchEvent(new CustomEvent(INTRO_TOPIC_EVENT,{detail:id}))};
 
 // The decoded ambient reel owns the clock. This hook only supplies optional
 // related imagery or a real feature preview, without a second slideshow clock.
@@ -21,7 +24,8 @@ export function useHudHudIntroShowcase(host:RefObject<HTMLDivElement|null>,eligi
  photo:Photo|undefined,append:Dispatch<SetStateAction<IntroGalleryPhoto[]>>){
  const [finished,setFinished]=useState(false);
  const shown=useRef(new Set<string>());
- const active=eligible&&!finished;
+ const entryReady=useHomeEntryReady();
+ const active=eligible&&entryReady&&!finished;
  useEffect(()=>{
   if(!active)return;
   const root=host.current;if(!root)return;
@@ -39,16 +43,16 @@ export function useHudHudIntroShowcase(host:RefObject<HTMLDivElement|null>,eligi
  },[eligible]);
  // A stationary reduced-motion reel must not leave the chrome hidden forever.
  useEffect(()=>{
-  if(!active||!visible)return;
+  if(!active)return;
   const stop=window.setTimeout(()=>setFinished(true),reduced()?4500:42000);
   return()=>clearTimeout(stop);
- },[active,visible]);
+ },[active]);
  useEffect(()=>{
   if(!active||!visible||!photo)return;
   shown.current.add(photo.assetId);
   if(shown.current.size>10){setFinished(true);return}
   publish(introTopicFor(photo).id);
-  return()=>publish(null);
+  return()=>{publish(null)};
  },[active,visible,photo?.assetId]);
  useEffect(()=>{
   if(!active||!visible||!photo||photo.introRelatedTo||document.hidden||reduced()||!navigator.onLine)return;
@@ -62,7 +66,7 @@ export function useHudHudIntroShowcase(host:RefObject<HTMLDivElement|null>,eligi
    .then(async response=>{if(!response.ok)return [];const data=await response.json();return galleryPhotosFromSource(data?.results,query)})
    .then(photos=>{
     if(controller.signal.aborted)return;
-    const next=photos.find(p=>/^(?:CC0|CC BY(?:-SA)?(?:\s|$)|public domain)/i.test(p.license||"")&&p.imageUrl.split("?")[0]!==photo.imageUrl.split("?")[0]);
+    const next=photos.find(p=>/^(?:CC0(?:\s|$)|public domain(?:\s|$))/i.test(p.license||"")&&!needsVisibleCredit(p)&&p.imageUrl.split("?")[0]!==photo.imageUrl.split("?")[0]);
     if(next)append(old=>old.some(p=>p.imageUrl===next.imageUrl)?old:[...old,{...next,introTopic:id,introRelatedTo:seed}]);
    }).catch(()=>{}).finally(()=>clearTimeout(timeout));
   return()=>{clearTimeout(timeout);controller.abort()};
@@ -94,13 +98,22 @@ function SpacePreview(){
 }
 export default function HudHudIntroShowcase({topic,photo,onOpen}:{topic:IntroTopic;photo:GalleryPhoto;onOpen:(id:IntroTopic["id"])=>void}){
  const product=topic.id==="shop"?peekHudHudShopPreview():null;
+ const [taste,setTaste]=useState(true);
+ const realPreview=Boolean(topic.id==="games"||topic.id==="quran"||
+  topic.id==="space"&&photo.title==="Space and astronomy"||product?.imageUrl);
+ useEffect(()=>{
+  const timer=window.setTimeout(()=>setTaste(false),3000);
+  return()=>clearTimeout(timer);
+ },[]);
  const text=<><strong>{topic.label}</strong><small>{topic.detail}</small></>;
- return <div className="hhIntroShowcase" data-topic={topic.id}>
-  {topic.id==="games"&&<div className="hhIntroGame"><HomeEntryGameLens/></div>}
-  {topic.id==="space"&&photo.title==="Space and astronomy"&&<SpacePreview/>}
-  {topic.id==="quran"&&<QuietVerse key={photo.imageUrl} seed={photo.imageUrl}/>}
-  {product?.imageUrl&&<div className="hhIntroShopProduct"><img src={product.imageUrl} alt={product.title} referrerPolicy="no-referrer"/><small>{product.title}</small></div>}
-  {topic.href?<Link key={topic.id} data-intro-action className="hhIntroTopicTitle" href={topic.href} prefetch={false}>{text}</Link>:
-   <button key={topic.id} data-intro-action type="button" className="hhIntroTopicTitle" onClick={()=>onOpen(topic.id)}>{text}</button>}
+ return <div className="hhIntroShowcase" data-topic={topic.id} data-has-taste={realPreview} data-taste-visible={realPreview&&taste}>
+  {topic.href?<Link data-intro-action className="hhIntroTopicTitle" href={topic.href} prefetch={false}>{text}</Link>:
+   <button data-intro-action type="button" className="hhIntroTopicTitle" onClick={()=>onOpen(topic.id)}>{text}</button>}
+  {realPreview&&<div className="hhIntroTaste" aria-hidden={!taste}>
+   {topic.id==="games"&&<div className="hhIntroGame"><HomeEntryGameLens/></div>}
+   {topic.id==="space"&&photo.title==="Space and astronomy"&&<SpacePreview/>}
+   {topic.id==="quran"&&<QuietVerse seed={photo.imageUrl}/>}
+   {product?.imageUrl&&<div className="hhIntroShopProduct"><img src={product.imageUrl} alt={product.title} referrerPolicy="no-referrer"/><small>{product.title}</small></div>}
+  </div>}
  </div>;
 }
