@@ -29,7 +29,9 @@ test("Home propagates the actual intake signal and cancels only its pending turn
  const home=read("app/search/SearchMemberHome.tsx"),stage=read("app/profile/ProfileImmersiveStage.tsx"),api=read("app/api/discover/ask/route.ts");
  assert.ok(home.includes("runPrivateAttachment(text,media,owner,signal)"));
  assert.ok(home.includes("return submission.result"));
- assert.ok(home.includes("requestSequence.current!==token||!conversation.current(turn)"));
+ assert.ok(home.includes("requestSequence.current!==token||!conversation.current(turn)||currentRequest.current?.token!==token"));
+ assert.ok(home.includes("currentRequest.current=next;"));
+ assert.ok(home.includes("conversation.cancel();\n   setRequest(null);"));
  assert.ok(stage.includes('submission?.signal.addEventListener("abort",abortPrivate,{once:true})'));
  assert.ok(stage.includes("submission?.settle(true)"));
  assert.ok(stage.includes("submission?.settle(false)"));

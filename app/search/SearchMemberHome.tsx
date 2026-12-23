@@ -210,8 +210,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const setComposerOpen=(value:boolean)=>{composerOpenRef.current=value;setComposerOpenState(value)};
  const [profileSlideOpen,setProfileSlideOpen]=useState(false);
  const [request,updateRequest]=useState<ProfileSearchRequest|null>(null);
+ const currentRequest=useRef<ProfileSearchRequest|null>(null);
  const prepareVoice=useRef<((next:ProfileSearchRequest|null)=>void)|null>(null);
  const setRequest=(next:ProfileSearchRequest|null)=>{
+  currentRequest.current=next;
   prepareVoice.current?.(next);
   updateRequest(next);
  };
@@ -937,9 +939,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   const token=++requestSequence.current,privateVisual=createPrivateVisualRequest(owner,media);
   const submission=createPrivateVisualSubmission(signal,()=>{
    privateVisual.cancel();
-   if(requestSequence.current!==token||!conversation.current(turn))return;
+   if(requestSequence.current!==token||!conversation.current(turn)||currentRequest.current?.token!==token)return;
    conversation.cancel();
-   setRequest(current=>current?.token===token?null:current);
+   setRequest(null);
    setThinking(false);setRevisionPending(false);setPresentationQuestion("");setAnswerFailure("");
   });
   setRequest({query:"Private file",voiceContext:message,mode:"chat",turn,privateVisual,privateVisualSubmission:submission,token});
