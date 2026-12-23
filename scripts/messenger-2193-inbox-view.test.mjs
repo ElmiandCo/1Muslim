@@ -60,3 +60,26 @@ test('direct viewer cache is remounted on account changes and every alternate th
  assert.ok(page.includes(':ordinaryThreadIds.filter(cid=>'));
  assert.ok(page.includes('p.user_id!==uid&&own.has(p.conversation_id)'));
 });
+
+import {directSendFailure} from '../app/lib/messenger-send-attempt.ts';
+test('direct send rejection is generic and only definitive SQL permission denial falls away',()=>{
+ for(const message of ['Member interaction unavailable','new row violates row-level security policy','Permission denied'])assert.equal(directSendFailure({code:'42501',message}),'rejected');
+ for(const error of [null,undefined,new Error('network'),{code:'PGRST301'},{code:'23505'},{code:'',message:'blocked'},'42501'])assert.equal(directSendFailure(error),'unconfirmed');
+});
+test('attempted direct send is local, scope checked, and never retried or shown as a delivery receipt',()=>{
+ const page=readFileSync(new URL('../app/messages/page.tsx',import.meta.url),'utf8');
+ const send=page.slice(page.indexOf(' async function send(e:React.FormEvent)'),page.indexOf(' useEffect(()=>{if(!selected||!uid||!peerId',page.indexOf(' async function send(e:React.FormEvent)')));
+ assert.ok(send.indexOf('beginDirectAttempt(thread,body)')<send.indexOf('client.from("dm_messages").insert'));
+ assert.equal((send.match(/\.insert\(/g)||[]).length,1);
+ assert.match(send,/if\(!currentDirectAttempt\(id,thread\)\)return/);
+ assert.match(send,/if\(error\)\{[\s\S]*?failDirectAttempt\(id,thread,body,phase\)[\s\S]*?return;[\s\S]*?committed=true/);
+ assert.match(send,/if\(phase==="rejected"\)\{setDraft\(v=>v===original\?"":v\)/);
+ assert.match(send,/catch\{if\(!committed\)failDirectAttempt\(id,thread,body,"unconfirmed"\)\}/);
+ assert.match(page,/localSend\?\.thread===selected\?localSend:null/);
+ assert.match(page,/sendEpoch\.current\+\+;clearTimer\(\);setLocalSend\(null\)/);
+ assert.match(page,/visibleLocalSend\.phase==="rejected"\?"Message rejected\."/);
+ assert.match(page,/role="status" aria-live="polite" aria-atomic="true"/);
+ const css=readFileSync(new URL('../app/messages/messenger-send-attempt.css',import.meta.url),'utf8');
+ assert.match(css,/omLocalSendFallAway/);
+ assert.match(css,/prefers-reduced-motion:reduce/);
+});

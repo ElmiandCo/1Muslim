@@ -1,0 +1,7 @@
+/* Local attempted message: never style it as a persisted receipt. */
+.omLocalSendAttempt{display:flex;flex-direction:column;align-items:flex-end;gap:5px;margin:12px 0 18px;text-align:right}
+.omLocalSendBubble{display:inline-block;max-width:85%;overflow-wrap:anywhere;padding:13px 17px;border-radius:22px;opacity:.72;transform-origin:90% 60%}
+.omLocalSendRejected{animation:omLocalSendFallAway .52s cubic-bezier(.25,.65,.5,1) both}
+.omLocalSendStatus{display:block;font-size:12px;line-height:1.35;color:inherit;opacity:.85;max-width:85%}
+@keyframes omLocalSendFallAway{0%{opacity:.72;transform:translateY(0) rotate(0) scale(1)}18%{opacity:.72;transform:translateX(-5px) rotate(-2deg)}36%{opacity:.65;transform:translateX(5px) rotate(2deg)}100%{opacity:0;transform:translateY(42px) rotate(9deg) scale(.78)}}
+@media(prefers-reduced-motion:reduce){.omLocalSendRejected{animation:none;opacity:0;transform:none}}
