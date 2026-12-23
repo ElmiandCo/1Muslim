@@ -3,6 +3,9 @@ import {createWritingSpeechRouter} from "../lib/hudhud-writing-draft";
 import {hudHudConversationVisualSubject} from "../lib/hudhud-conversation-visual.mjs";
 import {parseParallelResearch} from "../lib/hudhud-parallel-research.mjs";
 import {createHomeConversation,homePhotoRequest} from "../lib/hudhud-home-conversation";
+import PrivateFileIntake from "../components/PrivateFileIntake";
+import {createPrivateVisualRequest,createPrivateVisualSubmission} from "../lib/private-file-handoff.mjs";
+import type {HudHudVisualAttachment} from "../lib/hudhud-visual-media";
 import {useHudHudQuotaRefresh} from "../lib/use-hudhud-quota-refresh";
 import {hudHudShoppingIntent} from "../lib/hudhud-shopping-intent";
 import type {HudHudShopVoice} from "../lib/hudhud-shop-presentation";
@@ -207,8 +210,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const setComposerOpen=(value:boolean)=>{composerOpenRef.current=value;setComposerOpenState(value)};
  const [profileSlideOpen,setProfileSlideOpen]=useState(false);
  const [request,updateRequest]=useState<ProfileSearchRequest|null>(null);
+ const currentRequest=useRef<ProfileSearchRequest|null>(null);
  const prepareVoice=useRef<((next:ProfileSearchRequest|null)=>void)|null>(null);
  const setRequest=(next:ProfileSearchRequest|null)=>{
+  currentRequest.current=next;
   prepareVoice.current?.(next);
   updateRequest(next);
  };
@@ -920,6 +925,28 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   setRestoredChat(old=>({id:session.id,title:session.title,epoch:(old?.epoch||0)+1}));
   return true;
  };
+ // Explicit file Send uses the same Home conversation model and stage.
+ const runPrivateAttachment=(text:string,media:HudHudVisualAttachment,owner:string,signal:AbortSignal)=>{
+  const message=text.trim().slice(0,900);
+  if(signal.aborted||GUEST_MAINTENANCE||!member?.id||member.id!==owner||!message||thinking)return false;
+  inPlace.cancel();stopAudio();disarmMic();request?.privateVisual?.cancel();
+  pendingAssistantOffer.current=null;pendingVisualConfirmation.current=null;
+  setVisualConfirmation("");setVisualConfirmationChar(-1);setRestoredChat(null);setHistoryDraftMode(false);
+  setCreatedImage(null);setClosingIllustration(null);setHomeWebResults(null);setGalleryReplyImages([]);setHomeStoryboard(null);homeImageReply.current=null;conversationVisual.current=null;
+  setCardReply(null);setCompletedPresentation(null);setShopSubject("");setQuranAnalytics(false);setQuranAnalyticsExpanded(false);setProfileSlideOpen(false);setWelcomeActive(false);
+  setAnswerFailure("");setFreeLimitReached(false);setRevisionPending(false);setThinking(true);setPresentationQuestion("Private file");
+  const turn=conversation.beginPrivateAttachment(message);
+  const token=++requestSequence.current,privateVisual=createPrivateVisualRequest(owner,media);
+  const submission=createPrivateVisualSubmission(signal,()=>{
+   privateVisual.cancel();
+   if(requestSequence.current!==token||!conversation.current(turn)||currentRequest.current?.token!==token)return;
+   conversation.cancel();
+   setRequest(null);
+   setThinking(false);setRevisionPending(false);setPresentationQuestion("");setAnswerFailure("");
+  });
+  setRequest({query:"Private file",voiceContext:message,mode:"chat",turn,privateVisual,privateVisualSubmission:submission,token});
+  return submission.result;
+ };
  const runQuestion=(text:string,mode:"search"|"hudhud"|"chat",displayTopic="")=>{
   if(historyDraftMode&&mode!=="search"&&/^(?:hud\s*hud[, ]+)?(?:erase|clear|delete)(?: it| (?:the |this )?(?:query|suggestion|draft))[.!?]*$/i.test(text.trim())){historySuggestion.current=false;setManualDraft("");setSearch("");setLiveTranscript("");return}
   historySuggestion.current=false;setHistoryDraftMode(false);setRestoredChat(null);
@@ -1353,10 +1380,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    if(request?.turn?.photoReference&&!homePhotoRequest(request.turn))pendingAssistantOffer.current=null;
    else pendingAssistantOffer.current=hudHudOfferedFollowup(prior,answer,hudHudImageSubject(prior,answer)||"");
   }
-  const chatVisualSubject=request?.mode==="chat"&&member?.id&&!access?.freeLimitReached?hudHudConversationVisualSubject(request.query):"";
+  const chatVisualSubject=request?.mode==="chat"&&!request.privateVisual&&member?.id&&!access?.freeLimitReached?hudHudConversationVisualSubject(request.query):"";
   conversationVisual.current=chatVisualSubject?{line,session:"member-"+member?.id+"-"+(request?.token??0),subject:chatVisualSubject}:null;
   setClosingIllustration(null);setCardReply(line);
-  setGalleryReplyImages(hudHudProphetVisual(request?.query||"",answer)?[]:Array.isArray(line.images)?line.images:[]);
+  setGalleryReplyImages(request?.privateVisual?[]:hudHudProphetVisual(request?.query||"",answer)?[]:Array.isArray(line.images)?line.images:[]);
+  if(request?.privateVisual){homeImageReply.current=null;setHomeStoryboard(null);return} // No automatic private-answer TTS or image discovery.
   // A single TTS/storyboard controls both the image and spoken words.
   if(buildHudHudStoryboard(line).length)playHomeImageStory(line,index);
   else{
@@ -2139,6 +2167,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    {revisionPending&&thinking&&<span className="smhSilentBargeHint" role="status">Updating with your new factor…</span>}
    <div className="smhResponseSpace" data-has-request={request||createdImage||storiesSelection?"true":"false"}
    >
+      {member?.id&&<PrivateFileIntake key={member.id} ownerId={member.id} destination="hudhud" disabled={thinking} onSubmit={(text,media,owner,signal)=>runPrivateAttachment(text,media,owner,signal)}/>}
       {accountHistory.notice&&<p role="status" className="smhHistoryNotice">{accountHistory.notice}</p>}
       {storiesNotice&&<p role="status" style={{padding:12,textAlign:"center"}}>{storiesNotice}</p>}
       {storiesSelection&&<StoriesHomeCharacterCard key={storiesSelection.character.id+":"+storiesSelection.mode} selection={storiesSelection} night={night} onClose={clearStoriesSelection} hasAnswer={Boolean(cardReply?.content&&request?.mode!=="chat")} onRead={()=>{if(cardReply?.content&&request?.mode!=="chat"){const prior=homeImageReply.current;if(prior)playHomeImageStory(prior.line,prior.index,homeStoryboard?.sceneIndex??0);else say(cardReply.content)}}}/>}

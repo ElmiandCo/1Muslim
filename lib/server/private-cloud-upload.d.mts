@@ -1,0 +1,6 @@
+export type UploadInput={owner:string;bytes:Uint8Array;mediaType:unknown;filename:unknown};
+export type UploadBinding={id:string;owner:string;path:string;mediaType:string;displayName:string;bytes:number;sha:string};
+export type UploadItem={id:string;mediaType:string;displayName:string;bytes:number;createdAt:string};
+export type UploadResult={kind:"unauthorized"|"invalid"|"unavailable"|"limit"}|{kind:"saved";item:UploadItem};
+export function inspectPrivateCloudUpload(input:Omit<UploadInput,"owner">,deps:{verifyImage:(bytes:Uint8Array,type:string)=>Promise<boolean>;decodeText:(bytes:Uint8Array)=>string}):Promise<{mediaType:string;displayName:string;bytes:Uint8Array}|null>;
+export function savePrivateCloudUpload(input:UploadInput,deps:{verifyImage:(bytes:Uint8Array,type:string)=>Promise<boolean>;decodeText:(bytes:Uint8Array)=>string;newId:()=>string;digest:(bytes:Uint8Array)=>string;bucketReady:()=>Promise<boolean>;reserve:(b:UploadBinding)=>Promise<boolean>;put:(path:string,bytes:Uint8Array,type:string)=>Promise<boolean>;read:(path:string)=>Promise<Uint8Array>;finish:(b:UploadBinding)=>Promise<boolean>;findPublished:(b:UploadBinding)=>Promise<unknown>;abort:(b:UploadBinding)=>Promise<boolean>;remove:(path:string)=>Promise<void>;forget:(b:UploadBinding)=>Promise<boolean>}):Promise<UploadResult>;

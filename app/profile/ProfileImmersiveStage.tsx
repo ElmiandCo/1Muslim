@@ -2,6 +2,7 @@
 import {publishImageQuotaNotice} from "../lib/hudhud-image-quota-notice";
 
 import {homeAskPayload,type HomeTurn} from "../lib/hudhud-home-conversation";
+import {privateVisualPayload,type PrivateVisualRequest,type PrivateVisualSubmission} from "../lib/private-file-handoff.mjs";
 import {useEffect,useImperativeHandle,useLayoutEffect,useRef,useState,type Ref} from "react";
 import HudHudFocusStage,{type HudHudLine,type HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import {getHudHudTopWebResult} from "../lib/hudhud-top-web";
@@ -15,7 +16,7 @@ import {publishHudHudUsage} from "../lib/hudhud-usage-rewards.mjs";
 import type {HomeRequestLease} from "../search/home-request-controller.mjs";
 import type {HomeConversationAnchor} from "../lib/hudhud-conversation-metadata.mjs";
 
-export type ProfileSearchRequest={token:number;query:string;mode:"search"|"hudhud"|"chat"|"profile-avatar";voiceContext?:string;turn?:HomeTurn};
+export type ProfileSearchRequest={token:number;query:string;mode:"search"|"hudhud"|"chat"|"profile-avatar";voiceContext?:string;turn?:HomeTurn;privateVisual?:PrivateVisualRequest;privateVisualSubmission?:PrivateVisualSubmission};
 type HudHudPayload=HudHudAnswerMoment&{maintenance?:boolean;imageQuota?:unknown;reply?:string;presentation?:HudHudLine["presentation"];verses?:HudHudLine["verses"];images?:HudHudLine["images"];matches?:HudHudLine["matches"];error?:string;code?:string;remaining?:number|null;limitReached?:boolean;unlocked?:boolean};
 type HudHudAccessState={freeLimitReached:boolean};
 
@@ -35,6 +36,12 @@ export default function ProfileImmersiveStage({request,prepareVoice,onRequestBeg
  function ask(request:ProfileSearchRequest,controller:AbortController){
   const q=request.query.trim().slice(0,900);
   const voiceMessage=request.voiceContext?.trim().slice(0,1800)||q;
+  if(request.privateVisual){
+   const attachment=request.privateVisual.take();
+   if(!attachment)return Promise.reject(Error("The private attachment expired. Select it again."));
+   return fetch("/api/discover/ask",{method:"POST",headers:{"Content-Type":"application/json","x-hudhud-private-media":"1"},
+    body:JSON.stringify(privateVisualPayload(attachment.owner,voiceMessage,attachment.media,hudHudResponseLanguage())),signal:controller.signal,cache:"no-store",credentials:"same-origin"});
+  }
   const previous=historyRef.current.slice(-6).map(line=>({role:line.role,content:line.content}));
   return fetch("/api/discover/ask",{method:"POST",headers:{"Content-Type":"application/json"},
    body:JSON.stringify(request.turn?homeAskPayload(request.turn,q,hudHudResponseLanguage()):
@@ -70,6 +77,10 @@ export default function ProfileImmersiveStage({request,prepareVoice,onRequestBeg
   const controller=early?.controller??new AbortController();
   const activity=early?early.activity:beginActivity(request,controller);
   inFlight.current=controller;
+  const submission=request.privateVisualSubmission;
+  const abortPrivate=()=>{controller.abort();if(inFlight.current===controller)setBusy(false)};
+  if(submission?.signal.aborted){abortPrivate();submission.settle(false);return}
+  submission?.signal.addEventListener("abort",abortPrivate,{once:true});
   // Home owns the conversation. This disclosure only needs the current response.
   if(request.turn){historyRef.current=[];setLines([])}
   const q=request.query.trim().slice(0,900);
@@ -118,7 +129,7 @@ export default function ProfileImmersiveStage({request,prepareVoice,onRequestBeg
      const message=typeof payload.error==="string"?payload.error:HUDHUD_UNLOCKED_MESSAGE;
      setError(message);
      onErrorRef.current?.(message,q,{freeLimitReached:true});
-     setBusy(false);onSettledRef.current?.();return;
+     setBusy(false);onSettledRef.current?.();submission?.settle(false);return;
     }
     if(!response.ok)throw Error(payload.error||"HudHud is temporarily unavailable.");
     if(!payload.reply?.trim())throw Error("HudHud did not return an answer.");
@@ -127,7 +138,7 @@ export default function ProfileImmersiveStage({request,prepareVoice,onRequestBeg
    if(controller.signal.aborted)return;
    if(ai){
     activity?.finish(ai.maintenance===true?"failed":"completed");
-    announceHudHudAnswerMoment(ai,q);
+    if(!request.privateVisual)announceHudHudAnswerMoment(ai,q);
     if(request.turn)publishHudHudUsage(ai,!isPersonalChat);
     const assistant:HudHudLine={
      role:"assistant",content:ai.reply!.trim(),
@@ -138,7 +149,7 @@ export default function ProfileImmersiveStage({request,prepareVoice,onRequestBeg
     historyRef.current=next;
     // Notify at the final successful free answer, too; the result is not discarded.
     onReplyRef.current?.(assistant.content,assistant,next.length-1,{freeLimitReached:ai.limitReached===true&&ai.unlocked!==true});
-    setLines(next);setBusy(false);onSettledRef.current?.();
+    setLines(next);setBusy(false);onSettledRef.current?.();submission?.settle(true);
     // Do not make someone wait for external website retrieval to read or hear
     // the answer. Append the independent first hit when it is available.
     if(!isPersonalChat&&ai.presentation?.kind!=="verse"&&ai.presentation?.kind!=="image")
@@ -156,7 +167,7 @@ export default function ProfileImmersiveStage({request,prepareVoice,onRequestBeg
     activity?.finish("failed");
     const message=aiError||"HudHud could not retrieve an explanation. Please try again.";
     setError(message);onErrorRef.current?.(message,q);
-    setBusy(false);onSettledRef.current?.();return;
+    setBusy(false);onSettledRef.current?.();submission?.settle(false);return;
    }
    // A related website is a truthful fallback, not a completed HudHud answer.
    activity?.finish("failed");
@@ -170,7 +181,7 @@ export default function ProfileImmersiveStage({request,prepareVoice,onRequestBeg
    const message="HudHud's answer is unavailable, but a related web result is ready.";
    setError(message);
   })();
-  return()=>controller.abort();
+  return()=>{submission?.signal.removeEventListener("abort",abortPrivate);controller.abort();request.privateVisual?.cancel();submission?.settle(false)};
  },[request]);
  const revising=busy&&Boolean(request?.query&&hudHudRevisionIntent(request.query))&&lines.some(line=>line.role==="assistant");
  return <section className="profileHudFocusRegion" aria-label="HudHud immersive response stage">
