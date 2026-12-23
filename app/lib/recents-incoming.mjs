@@ -19,7 +19,7 @@ export function notificationDestination(row){
  const kind=String(row?.entity_type||"");
  if(kind==="prayer_story")return "/widget-tools/prayer/story";
  if(kind==="qibla_application")return "/qibla/studio";
- if(actor&&/follow|friend/i.test(String(row?.type||"")))return "/profile?member="+actor;
+ if(actor&&/follow|friend/i.test(String(row?.type||"")))return "/profile?section=muslimeen&member="+actor;
  if(id&&["ummah_post","post","ummah_comment","post_comment"].includes(kind))return "/posts/story/"+id;
  if(id&&["video","featured_video","deepwatch_video"].includes(kind))return "/deepwatch?video="+id;
  if(id&&kind==="live_stream")return "/streaming/live/"+id;
@@ -91,7 +91,7 @@ export function projectIncomingNotifications(rows,profiles,owner,origin,evidence
   at:iso(row.created_at),unread:row.read_at===null,href:notificationDestination(row)
  }));
 }
-const safeHref=v=>typeof v==="string"&&new RegExp("^/(?:notifications|messages(?:\\?(?:conversation|message)="+UUID+"(?:&message="+UUID+")?)?|profile\\?member="+UUID+"|posts/story/"+UUID+"|deepwatch\\?video="+UUID+"|streaming/live/"+UUID+"|streaming/scheduled|widget-tools/prayer/story|qibla/studio)$","i").test(v);
+const safeHref=v=>typeof v==="string"&&new RegExp("^/(?:notifications|messages(?:\\?(?:conversation|message)="+UUID+"(?:&message="+UUID+")?)?|profile\\?section=muslimeen&member="+UUID+"|posts/story/"+UUID+"|deepwatch\\?video="+UUID+"|streaming/live/"+UUID+"|streaming/scheduled|widget-tools/prayer/story|qibla/studio)$","i").test(v);
 export function decodeIncomingView(value,owner,origin){
  if(!record(value)||value.owner!==owner||!validIncomingId(owner)||!Array.isArray(value.groups))return null;
  const seen=new Set(),groups=[];

@@ -81,3 +81,16 @@ test("notification preview and bounded exact unread count share validated eligib
  assert.match(route,/unread\.count===unreadRows\.length/);
  assert.match(route,/\.from\("dm_blocks"\)\.select\("blocked_id"\)\.eq\("blocker_id",owner\)/);
 });
+
+test("follow and friend previews open the actual member directory and preserve strict client link validation",()=>{
+ const n={id,recipient_id:owner,actor_id:peer,type:"follow",title:"New follower",body:"Followed you",entity_type:"profile",entity_id:peer,read_at:null,created_at:at};
+ const expected="/profile?section=muslimeen&member="+peer;
+ assert.equal(notificationDestination(n),expected);
+ assert.equal(notificationDestination({...n,type:"friend_request"}),expected);
+ assert.equal(notificationDestination({...n,actor_id:"bad&next=/admin"}),"/notifications");
+ const rows=projectIncomingNotifications([n],profiles,owner,origin);
+ assert.equal(decodeIncomingView({owner,groups:[{kind:"notifications",rows,unread:1}]},owner,origin)[0].rows[0].href,expected);
+ for(const href of ["/profile?member="+peer,expected+"&next=/admin",expected.replace("muslimeen","profile")]){
+  assert.equal(decodeIncomingView({owner,groups:[{kind:"notifications",rows:[{...rows[0],href}],unread:0}]},owner,origin).length,0);
+ }
+});
