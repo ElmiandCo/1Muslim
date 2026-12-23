@@ -45,7 +45,14 @@ export function introFeatureSeeds<T extends GalleryPhoto>(photos:readonly T[]):I
 // Fixed public categories only; never forward visitor speech or private data.
 const publicQueries:Partial<Record<IntroId,string>>={space:"solar system planets",animals:"wildlife animals",
  technology:"modern technology",sports:"outdoor sports","daily-life":"mountain landscapes and nature"};
-export const introPublicQuery=(id:IntroId)=>publicQueries[id]||"";
+// Only known public seed titles may specialize a search. Unknown titles use
+// the fixed category query, never raw conversation or private data.
+const seedQueries:Record<string,string>={"Space and astronomy":"solar system planets",
+ "Stars and galaxies":"spiral galaxies astronomy","Northern lights":"aurora borealis night sky",
+ "The night sky":"Milky Way night sky","Wildlife and animals":"wildlife animals in nature",
+ "Technology and innovation":"modern technology robotics","Sports and movement":"outdoor athletics sports",
+ "Mountain landscapes":"mountain landscape photography","Ocean and coastline":"ocean coastline nature"};
+export const introPublicQuery=(id:IntroId,seedTitle?:string)=>publicQueries[id]&&(seedTitle&&seedQueries[seedTitle]||publicQueries[id])||"";
 export const INTRO_LOOKUP_CAP=3;
 export const introRelatedIndex=(items:readonly {assetId:string;introRelatedTo?:string}[],current:number,failed:readonly number[],seen:readonly string[])=>{
  const seed=items[current];if(!seed||seed.introRelatedTo)return -1;

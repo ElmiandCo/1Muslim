@@ -44,7 +44,7 @@ export function paneLayers(host:HTMLElement,surface:HTMLElement){
  if(surface.matches(".hhPinPrimary,.hhPinSecondary"))return [surface];
  const extras=surface.matches(".shcRestoredCommandDock")
   ?".hhCaptionSky,.hvrRoot,.hhLivingQuery,.hhMicGuide"
-  :".hhAmbientVeil,.hhArrival,.hhActPhoto,.hhWelcomeDemo,.hhCinemaOffer,.shcShopHero";
+  :".hhAmbientVeil,.hhArrival,.hhActPhoto,.hhWelcomeDemo,.hhCinemaOffer,.shcShopHero,.hhIntroShowcase";
  return [surface,...host.querySelectorAll<HTMLElement>(":scope > :is("+extras+")")];
 }
 

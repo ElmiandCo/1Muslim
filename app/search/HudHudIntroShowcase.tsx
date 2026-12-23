@@ -37,6 +37,12 @@ export function useHudHudIntroShowcase(host:RefObject<HTMLDivElement|null>,eligi
  useEffect(()=>{
   if(!eligible&&shown.current.size)setFinished(true);
  },[eligible]);
+ // A stationary reduced-motion reel must not leave the chrome hidden forever.
+ useEffect(()=>{
+  if(!active||!visible)return;
+  const stop=window.setTimeout(()=>setFinished(true),reduced()?4500:42000);
+  return()=>clearTimeout(stop);
+ },[active,visible]);
  useEffect(()=>{
   if(!active||!visible||!photo)return;
   shown.current.add(photo.assetId);
@@ -46,7 +52,7 @@ export function useHudHudIntroShowcase(host:RefObject<HTMLDivElement|null>,eligi
  },[active,visible,photo?.assetId]);
  useEffect(()=>{
   if(!active||!visible||!photo||photo.introRelatedTo||document.hidden||reduced()||!navigator.onLine)return;
-  const id=introTopicFor(photo).id,query=introPublicQuery(id);
+  const id=introTopicFor(photo).id,query=introPublicQuery(id,photo.title);
   if(!query||visitedLookups.has(id)||visitedLookups.size>=INTRO_LOOKUP_CAP)return;
   visitedLookups.add(id);
   const controller=new AbortController();

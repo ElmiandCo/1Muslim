@@ -2617,7 +2617,7 @@ export default function SearchHudHudCardStack({
       </div></div></>}
  {movementNotice&&<div className="hhOrbMovementNotice" role="status" key={movementNotice.at}>{movementNotice.text}</div>}
  {idleDeck&&ambientPhase!=="handoff"&&<div className="hhAmbientVeil" aria-hidden="true"><span>1Muslim<span>.Live</span></span></div>}
- {introTour&&!night&&<div className="hhIntroSunRay" aria-hidden="true"/>}
+ {introTour&&!night&&showingIdle&&<div className="hhIntroSunRay" aria-hidden="true"/>}
  {introTopic&&idlePhoto&&<HudHudIntroShowcase topic={introTopic} photo={idlePhoto} onOpen={id=>{
   if(id==="space")entryLaunch.open("space");
   else if(id==="games")window.dispatchEvent(new Event(HUDHUD_GAME_OPEN_EVENT));

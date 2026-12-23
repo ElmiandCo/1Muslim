@@ -36,3 +36,10 @@
 .hhPanes[data-intro-tour=true]>.hhPresentationTools{visibility:hidden!important;pointer-events:none!important}
 [data-intro-highlight=true]{outline:2px solid #6d8dea;outline-offset:-2px;border-radius:12px;box-shadow:0 0 16px #7499ff43;transition:box-shadow .5s ease,outline-color .5s ease}
 @media(prefers-reduced-motion:reduce){.hhIntroTopicTitle,.hhIntroVerses{animation:none}.hhIntroShowcase>iframe,[data-intro-highlight=true]{transition:none}}
+
+/* The feature preview dissolves out over the same outgoing photo; the next
+   decoded frame never waits behind a feature-specific opaque overlay. */
+.hhIntroShowcase{transition:opacity .9s ease}
+.hhPanes[data-ambient-phase=fade]>.hhIntroShowcase{opacity:0;pointer-events:none}
+.hhPanes[data-ambient-phase=fade]>.hhIntroShowcase .hhIntroTopicTitle{pointer-events:none}
+@media(prefers-reduced-motion:reduce){.hhIntroShowcase{transition:none}}

@@ -87,7 +87,7 @@ test("Intro shares real Explore topics and routes without billing or speech side
  assert.match(showcase,/HomeEntryGameLens/);assert.match(showcase,/NASA_SOLAR_SYSTEM_URL/);
  assert.match(showcase,/parseHomeQuranChapter/);assert.match(showcase,/HUDHUD_CHAPTER_ATTRIBUTION.credit/);
  assert.match(showcase,/galleryPhotosFromSource\(data\?\.results,query\)/);
- assert.match(showcase,/introPublicQuery\(id\)/);assert.doesNotMatch(showcase,/getUserMedia|SpeechRecognition|\/api\/discover\/ask/);
+ assert.match(showcase,/introPublicQuery\(id,photo.title\)/);assert.doesNotMatch(showcase,/getUserMedia|SpeechRecognition|\/api\/discover\/ask/);
  assert.match(rail,/node.dataset.introHighlight="true"/);
  assert.match(css,/data-night=false/);assert.match(css,/data-intro-tour=true/);assert.match(css,/prefers-reduced-motion/);
 });
