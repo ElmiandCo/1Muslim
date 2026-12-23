@@ -1,16 +1,16 @@
 import type {Metadata} from "next";
 import type {ReactNode} from "react";
+import HudHudSwipeNavigator from "../components/HudHudSwipeNavigator";
+import HudHudImageQuotaNotice from "./HudHudImageQuotaNotice";
 
-export const metadata:Metadata={
- title:"Explore 1Muslim | HudHud AI Search, Videos, People & Qur'an",
- description:"Search the Muslim social network for videos, posts, profiles, DeepWatch, Qur'an verses, comments, prayer lessons and Qibla articles. Ask HudHud, your Muslim-Inspired AI Companion.",
- alternates:{canonical:"/search"},
- openGraph:{
-  title:"Discover 1Muslim — Search Everything with HudHud AI",
-  description:"One search across Muslim creators, social videos, posts, Qur'an, lessons and media. Explore with HudHud, your Muslim-Inspired AI Companion, with three free conversational replies.",
-  url:"https://1muslim.live/search",type:"website",siteName:"1Muslim"
- },
- twitter:{card:"summary",title:"Discover 1Muslim with HudHud AI",description:"Search Muslim posts, videos, profiles, Qur'an, lessons and media across the social network."}
+const title = "HudHud AI | Voice Search & Muslim Social Media on 1Muslim.Live";
+const description = "Talk to HudHud, the AI assistant for Muslims on 1Muslim.Live. Search by voice, explore the Qur’an, and open your messages or DeepWatch with a spoken command.";
+const origin = "https://1muslim.live";
+export const metadata: Metadata = {
+  title, description,
+  alternates: { canonical: "/search" },
+  openGraph: { title, description, url: origin + "/search", type: "website", siteName: "1Muslim.Live" },
+  twitter: { card: "summary", title, description }
 };
 
-export default function SearchLayout({children}:{children:ReactNode}){return children;}
+export default function SearchLayout({children}:{children:ReactNode}){return <><HudHudSwipeNavigator mode="search"/>{children}<HudHudImageQuotaNotice/></>;}

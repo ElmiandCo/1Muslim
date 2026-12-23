@@ -1,0 +1,18 @@
+/* Standalone PuLsE owns its own header and back button. Scope strictly to
+   the route marker; the embedded HudHud composer never alters Home chrome.
+   The launcher's profile/entitlement and navigation state remain mounted. */
+body:has(main[data-pulse-page="true"]) :is(.oneGlobalNav,.oneGlobalNavPinnedEmblem,.oneGlobalNavDialogBackdrop,.hh-chat-orb,.hh-orb-living-tail,.hh-restore-tab,.hh-trail-layer,.hh-orb-observation,.hh-magnetic-signal,.hh-dismiss-target,.hh-dismiss-poof,.hh-quick-menu,.hh-orb-tour,.hh-farewell){display:none!important;}
+body:has(main[data-pulse-page="true"]){padding-bottom:0!important;}
+
+/* Standalone PuLsE fills the viewport; the embedded composer has no route marker. */
+main[data-pulse-page="true"]{
+ width:100%;max-width:none;min-width:0;min-height:100dvh;
+ margin-inline:0;box-sizing:border-box;
+ padding-inline:clamp(18px,2.5vw,48px);
+}
+body:has(main[data-pulse-page="true"][data-night="false"]){background:#fcfbf9;}
+body:has(main[data-pulse-page="true"][data-night="true"]){background:#141419;}
+@media(min-width:900px){
+ main[data-pulse-page="true"] nav[aria-label="Filter by topic"]>button{flex-basis:108px;}
+ main[data-pulse-page="true"]>section:has(>form){max-width:860px;margin-inline:auto;}
+}

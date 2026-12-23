@@ -1,0 +1,41 @@
+name: HudHud Calm Photo Stage
+on:
+  push:
+    branches: [feat/hudhud-calm-swipeable-photo-stage-20261202]
+  pull_request:
+    branches: [main]
+    paths:
+      - app/components/HudHudLayeredPresentation.tsx
+      - app/components/hudhud-layered-presentation.css
+      - app/components/useHudHudCardPositions.ts
+      - app/search/SearchHudHudCardStack.tsx
+      - app/search/search-hudhud-cards.css
+      - app/lib/hudhud-scene-visual.ts
+      - app/lib/hudhud-storyboard.ts
+      - app/search/SearchGuestHudHudHome.tsx
+      - scripts/hudhud-calm-photo-stage.test.mjs
+      - scripts/hudhud-command-center-media.test.mjs
+      - scripts/search-hudhud-card-stack.test.mjs
+      - scripts/hudhud-synced-storyboard.test.mjs
+      - .github/workflows/hudhud-calm-photo-stage.yml
+permissions:
+  contents: read
+jobs:
+  visual-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - name: Photo relevance, swipe interaction and calm transitions
+        run: node --experimental-strip-types --test scripts/hudhud-calm-photo-stage.test.mjs scripts/hudhud-command-center-media.test.mjs scripts/search-hudhud-card-stack.test.mjs scripts/hudhud-synced-storyboard.test.mjs
+      - name: TypeScript check
+        run: npx tsc --noEmit
+      - name: Next production build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://example.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'ci-placeholder-anon-key' }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'ci-placeholder-publishable-key' }}

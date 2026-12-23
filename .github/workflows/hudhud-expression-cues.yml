@@ -1,0 +1,32 @@
+name: HudHud Expressive Presentation Cues
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
+    paths:
+      - app/lib/hudhud-expression-cues.ts
+      - app/components/HudHudExpressionOverlay.tsx
+      - app/components/hudhud-expression-overlay.css
+      - scripts/hudhud-expression-cues.test.mjs
+      - .github/workflows/hudhud-expression-cues.yml
+permissions:
+  contents: read
+jobs:
+  expression-safety:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - name: Expression safety and presentation behavior
+        run: node --experimental-strip-types --test scripts/hudhud-expression-cues.test.mjs
+      - name: TypeScript
+        run: npx tsc --noEmit
+      - name: Next production build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://example.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'ci-placeholder-anon-key' }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'ci-placeholder-publishable-key' }}

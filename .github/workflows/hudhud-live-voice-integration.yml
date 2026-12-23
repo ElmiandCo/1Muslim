@@ -1,0 +1,30 @@
+name: HudHud Live Voice and Color Integration
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
+    paths:
+      - app/search/SearchHudHudCardStack.tsx
+      - app/search/SearchMemberHome.tsx
+      - app/search/SearchGuestHudHudHome.tsx
+      - app/search/hudhud-live-voice-command.css
+      - app/search/home-search-composer.ts
+      - app/search/search-home-autogrow.css
+      - scripts/hudhud-search-autogrow-delivery.test.mjs
+      - app/lib/hudhud-storyboard.ts
+      - app/components/HudHudLiveColorStage.tsx
+      - scripts/hudhud-live-color-intent.test.mjs
+      - scripts/hudhud-live-voice-integration.test.mjs
+      - .github/workflows/hudhud-live-voice-integration.yml
+permissions:
+  contents: read
+jobs:
+  integrated-voice:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate actual Search Home voice/color mount and guard rails
+        run: node --experimental-strip-types --test scripts/hudhud-live-voice-integration.test.mjs scripts/hudhud-live-color-intent.test.mjs scripts/hudhud-natural-voice-guidance.test.mjs scripts/hudhud-search-autogrow-delivery.test.mjs

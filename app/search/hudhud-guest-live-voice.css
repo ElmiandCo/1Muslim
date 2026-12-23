@@ -1,0 +1,54 @@
+/* The guest voice transcript now lives INSIDE the original Command Center.
+ * Retain the existing microphone control and permission/error status only. */
+.dsGuestHudHome .dsGuestLiveVoice{
+ position:relative;z-index:30;
+ display:flex;align-items:center;justify-content:flex-end;gap:10px;
+ width:calc(100% - 28px);min-height:36px;margin:1px 14px 5px;
+ pointer-events:none;
+}
+.dsGuestHudHome .dsGuestLiveMic{
+ width:35px;height:35px;min-height:35px;flex:0 0 35px;
+ border:1px solid rgba(44,126,99,.19);border-radius:50%;
+ background:rgba(250,253,251,.96);color:#39896d;
+ box-shadow:0 3px 14px rgba(30,69,58,.08);
+ display:grid;place-items:center;cursor:pointer;
+ font:670 17px/1 system-ui,sans-serif;pointer-events:auto;
+ -webkit-tap-highlight-color:transparent;
+ transition:transform 1.05s cubic-bezier(.22,.75,.25,1),box-shadow 1.05s ease;
+}
+.dsGuestHudHome .dsGuestLiveMic.isListening{
+ color:#168e63;box-shadow:0 0 0 4px rgba(38,177,112,.12),0 5px 16px #163c2814;
+}
+.dsGuestHudHome .dsGuestLiveMic:focus-visible{outline:2px solid #1d9469;outline-offset:2px}
+.dsGuestHudHome .dsGuestLiveVoiceStatus{
+ position:absolute;top:100%;right:0;z-index:31;
+ max-width:270px;padding:3px 7px;border-radius:8px;
+ background:rgba(255,255,255,.98);color:#6b7372;
+ font:520 11px/1.4 system-ui,sans-serif;pointer-events:none;
+}
+@media(prefers-reduced-motion:reduce){
+ .dsGuestHudHome .dsGuestLiveMic{transition:none!important}
+}
+
+/* Extended mic hitbox inside the existing white gap, ending before Explore.
+ * Does not alter the underlying HudHud/photo/pricing/composer layout. */
+.smhPage.smhEditorialFit.smhGuestMemberParity .dsGuestHudHome{position:relative}
+.smhPage.smhEditorialFit.smhGuestMemberParity .dsGuestHudHome .dsGuestExtendedTalkSurface{
+ display:block;position:absolute;left:0;right:0;top:100%;z-index:4;
+ box-sizing:border-box;width:100%;height:clamp(43px,6svh,59px);
+ padding:0;margin:0;border:0;border-radius:0;
+ background:transparent;color:inherit;box-shadow:none;
+ appearance:none;-webkit-appearance:none;
+ cursor:pointer;pointer-events:auto;touch-action:manipulation;
+ -webkit-tap-highlight-color:transparent;
+}
+.smhPage.smhEditorialFit.smhGuestMemberParity .dsGuestHudHome .dsGuestExtendedTalkSurface:focus-visible{
+ outline:2px solid #3086bf;outline-offset:-3px;border-radius:12px;
+}
+.smhPage.smhEditorialFit.smhGuestMemberParity .smhExplore{
+ position:relative;z-index:5;
+}
+
+/* Explicit voice consent: the browser prompts only after Yes. */
+.smhPage.smhGuestMemberParity .smhGuestMicLater{background:transparent;border:0;border-radius:999px;color:#637b7a;padding:5px 9px;min-height:34px;white-space:nowrap;font:600 12px/1.1 system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+.smhPage.smhGuestMemberParity .smhGuestMicLater:focus-visible{outline:2px solid #168e63;outline-offset:2px}

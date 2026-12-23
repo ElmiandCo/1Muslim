@@ -4,9 +4,9 @@ import { createClient } from "../../../utils/supabase/server";
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
-  let next = searchParams.get("next") ?? "/";
+  let next = searchParams.get("next") ?? "/search";
 
-  if (!next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\\\") || next.includes("://")) next = "/profile";
+  if (!next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\\\") || next.includes("://")) next = "/search";
   // Old deep links must never land on the retired public-profile interface.
   const legacyMember = next.match(/^\/profile\/([0-9a-f-]{36})(?:[?#].*)?$/i);
   if (legacyMember) next = `/profile?member=${encodeURIComponent(legacyMember[1])}`;
@@ -28,7 +28,7 @@ export async function GET(request: Request) {
         const given = str(identity.given_name) || str(meta.given_name) || (fullName ? fullName.split(/\s+/)[0] : "");
         const family = str(identity.family_name) || str(meta.family_name) || (fullName.includes(" ") ? fullName.split(/\s+/).slice(1).join(" ") : "");
         const { data: profile } = await Promise.race([
-          supabase.from("profiles").select("gender,display_name,first_name,last_name,username").eq("id", user.id).maybeSingle(),
+          supabase.from("profiles").select("shahada_verified_at,display_name,first_name,last_name,username").eq("id", user.id).maybeSingle(),
           new Promise<{data:null}>(resolve => setTimeout(() => resolve({data:null}), 2500)),
         ]);
         const updates: Record<string,string> = {};
@@ -56,11 +56,26 @@ export async function GET(request: Request) {
           ]);
           if (profileError) console.warn("Google profile autofill skipped:", profileError.message);
         }
-        if (!profile?.gender) return NextResponse.redirect(`${origin}/onboarding`);
+        if (!profile?.shahada_verified_at){
+          const shahada=new URL("/search",origin);
+          shahada.searchParams.set("auth","shahada");
+          if(next!=="/search")shahada.searchParams.set("next",next);
+          return NextResponse.redirect(shahada);
+        }
       }
-      return NextResponse.redirect(`${origin}${next}`);
+      return NextResponse.redirect(`${origin}${next === "/search" ? "/search?arrival=1" : next}`);
     }
   }
 
-  return NextResponse.redirect(`${origin}/auth?error=oauth_callback_failed`);
+  // Keep the selected membership plan/count on a failed same-origin callback.
+  // Never use an external return URL or grant a session on failure.
+  const failure=new URL("/auth",origin);
+  const target=new URL(next,origin);
+  if(target.origin===origin&&["/membership","/membership/sponsor"].includes(target.pathname)){
+    target.searchParams.set("signin","1");target.searchParams.set("authError","1");
+    return NextResponse.redirect(target);
+  }
+  failure.searchParams.set("error","oauth_callback_failed");
+  if(target.origin===origin&&next!=="/search")failure.searchParams.set("next",next);
+  return NextResponse.redirect(failure);
 }

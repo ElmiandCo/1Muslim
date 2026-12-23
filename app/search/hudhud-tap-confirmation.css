@@ -1,0 +1,59 @@
+/* One-second visual confirmation for the EXISTING Home photo speaker
+   and Command Center mic. No layout shift or extra hit target. */
+.shcPhotoFloat>.shcTapConfirmation,
+.shcVoiceFloat>.shcTapConfirmation{
+ position:absolute!important;inset:0!important;
+ z-index:250!important;display:flex!important;align-items:center;justify-content:center;
+ pointer-events:none!important;user-select:none!important;-webkit-user-select:none!important;
+ background:transparent!important;overflow:visible!important;
+}
+/* The icon itself is the entire confirmation: black ink, no badge, no color,
+   no fill or shadow. Keep its invisible layout footprint so it never moves
+   the surrounding photo or Command Center. */
+.shcTapConfirmationBadge{
+ width:54px;height:54px;flex:0 0 54px;border-radius:0;
+ display:flex;align-items:center;justify-content:center;box-sizing:border-box;
+ color:#11191a!important;background:transparent!important;border:0!important;
+ box-shadow:none!important;
+ -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+ transform-origin:center;will-change:transform,opacity;
+}
+.shcTapConfirmation--microphone .shcTapConfirmationBadge{
+ color:#11191a!important;background:transparent!important;border:0!important;
+ box-shadow:none!important;
+}
+.shcTapConfirmationBadge svg{display:block;width:28px;height:28px;overflow:visible}
+.shcTapConfirmation--speaker .shcTapConfirmationBadge{
+ animation:shcSpeakerIconSweep 1000ms cubic-bezier(.22,.7,.26,1) both;
+}
+.shcTapConfirmation--microphone .shcTapConfirmationBadge{
+ animation:shcMicrophoneIconSweep 1000ms cubic-bezier(.22,.7,.26,1) both;
+}
+@keyframes shcSpeakerIconSweep{
+ 0%{opacity:0;transform:translate3d(0,-12px,0) scale(.73)}
+ 24%{opacity:1;transform:translate3d(0,-2px,0) scale(1)}
+ 58%{opacity:1;transform:translate3d(0,3px,0) scale(1.06)}
+ 100%{opacity:0;transform:translate3d(0,12px,0) scale(1.17)}
+}
+@keyframes shcMicrophoneIconSweep{
+ 0%{opacity:0;transform:translate3d(0,12px,0) scale(.73)}
+ 24%{opacity:1;transform:translate3d(0,2px,0) scale(1)}
+ 58%{opacity:1;transform:translate3d(0,-3px,0) scale(1.06)}
+ 100%{opacity:0;transform:translate3d(0,-12px,0) scale(1.17)}
+}
+@media(prefers-reduced-motion:reduce){
+ .shcTapConfirmationBadge{will-change:auto}
+ .shcTapConfirmation--speaker .shcTapConfirmationBadge,
+ .shcTapConfirmation--microphone .shcTapConfirmationBadge{
+  animation:shcTapConfirmAccessible 1000ms linear both!important;
+ }
+ @keyframes shcTapConfirmAccessible{
+  0%{opacity:0;transform:none}15%,70%{opacity:1;transform:none}100%{opacity:0;transform:none}
+ }
+}
+@media(forced-colors:active){
+ .shcTapConfirmationBadge{background:transparent!important;color:CanvasText!important;border:0!important}
+}
+
+/* Keep legacy error/help typewriter, not duplicate visual on/off copy. */
+.shcMicTypewriterNotice[data-state-icon-only="true"]{display:none!important}

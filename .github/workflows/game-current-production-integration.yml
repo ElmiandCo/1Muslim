@@ -1,0 +1,33 @@
+name: Current-production 1Muslim Games no-regression smoke
+on:
+  push:
+    branches:
+      - "integration/game-realistic-hudhud-on-current-main-*"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "app/components/SharedGameLobby.tsx"
+      - "app/components/SharedGameLobby.module.css"
+      - "app/components/HudHudGameControls.tsx"
+      - "app/lib/game-*.ts"
+      - "app/lib/hudhud-game-intent.ts"
+      - "app/search/HudHudInCardGame.tsx"
+      - "app/search/SearchHudHudCardStack.tsx"
+      - "app/search/search-hudhud-game-integration.css"
+      - "app/search/SearchMemberHome.tsx"
+      - "app/search/SearchGuestHudHudHome.tsx"
+      - "scripts/game-*.test.mjs"
+jobs:
+  game-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: 3D avatar + six open mosque entrances
+        run: node --experimental-strip-types --test scripts/game-avatar-nabawi-worlds.test.mjs
+      - name: Guest and member launch + preserve current Home
+        run: node --experimental-strip-types --test scripts/game-production-integration.test.mjs

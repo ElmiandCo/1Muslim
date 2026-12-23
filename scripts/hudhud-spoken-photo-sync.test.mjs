@@ -1,0 +1,129 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
+const {spokenPhotos,visualTrack}=hudHudMediaTestModules();
+const {hudHudPhotoForSpokenChar,hudHudNextSpokenPhoto,
+ hudHudPhotoMatchesSpokenCue,hudHudSpokenCueAtChar}=spokenPhotos;
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+const photo=(title,id)=>({title,imageUrl:"https://example.com/"+id+".jpg",
+ thumbnailUrl:"https://example.com/thumb-"+id+".jpg",
+ pageUrl:"https://commons.wikimedia.org/wiki/File:"+id+".jpg",
+ source:"Licensed source"});
+
+test("Narration cursor switches only at meaningful exact spoken phrases",()=>{
+ const narration="New York, California, and Texas each have distinctive landscapes.";
+ const source=[
+  photo("New York Giants practice stadium","bad-ny"),
+  photo("Statue of Liberty from the ferry","ny"),
+  photo("California rolls on a plate","bad-ca"),
+  photo("Hollywood Sign above Los Angeles","ca"),
+  photo("Texas Instruments microprocessor","bad-tx"),
+  photo("Texas state outline map","tx")
+ ];
+ const cues=visualTrack.hudHudVisualKeywordCues("Explain American states",narration);
+ assert.deepEqual(cues.map(c=>c.spoken),["New York","California","Texas"]);
+ assert.equal(hudHudSpokenCueAtChar(cues,-1),null);
+ assert.equal(hudHudSpokenCueAtChar(cues,0)?.spoken,"New York");
+ assert.equal(hudHudPhotoForSpokenChar("Explain American states",narration,0,source)?.photo.imageUrl,
+  "https://example.com/ny.jpg");
+ assert.equal(hudHudPhotoForSpokenChar("Explain American states",narration,
+  narration.indexOf("California")-1,source)?.photo.imageUrl,"https://example.com/ny.jpg");
+ assert.equal(hudHudPhotoForSpokenChar("Explain American states",narration,
+  narration.indexOf("California"),source)?.photo.imageUrl,"https://example.com/ca.jpg");
+ assert.equal(hudHudPhotoForSpokenChar("Explain American states",narration,
+  narration.indexOf("and"),source)?.photo.imageUrl,"https://example.com/ca.jpg");
+ assert.equal(hudHudPhotoForSpokenChar("Explain American states",narration,
+  narration.indexOf("Texas"),source)?.photo.imageUrl,"https://example.com/tx.jpg");
+});
+
+test("Preload only the next supported sourced image; never fabricate blank words",()=>{
+ const narration="New York, California, and Texas";
+ const images=[photo("Hollywood Sign above LA","ca"),photo("Statue of Liberty","ny"),
+  photo("Texas state map","tx")];
+ const peek=hudHudNextSpokenPhoto("American places",narration,0,images);
+ assert.equal(peek?.cue.spoken,"California");
+ assert.equal(peek?.photo.title,"Hollywood Sign above LA");
+ assert.equal(hudHudNextSpokenPhoto("American places",narration,narration.length,images),null);
+ assert.equal(hudHudPhotoForSpokenChar("American places","and because the",8,images),null);
+});
+
+test("No pixel inference: metadata must describe the EXACT subject",()=>{
+ const animals="Cheetahs outrun hyenas.";
+ const images=[photo("Elephant with cheetah and leopard","wrong"),
+  photo("Cheetah running in savannah","cheetah"),
+  photo("Hyenas in the wild","hyena")];
+ const first=hudHudPhotoForSpokenChar("Tell me about wildlife",animals,0,images);
+ assert.equal(first?.photo.imageUrl,"https://example.com/cheetah.jpg");
+ const second=hudHudPhotoForSpokenChar("Tell me about wildlife",animals,animals.indexOf("hyenas"),images);
+ assert.equal(second?.photo.imageUrl,"https://example.com/hyena.jpg");
+ const onlyBad=[photo("Elephant wildlife safari","elephant"),photo("California rolls","sushi")];
+ assert.equal(hudHudPhotoForSpokenChar("Tell me places","California",0,onlyBad),null);
+ const cues=visualTrack.hudHudVisualKeywordCues("Tell me about wildlife",animals);
+ assert.ok(cues.every(c=>hudHudPhotoMatchesSpokenCue("Elephant wildlife safari",c)===false));
+});
+
+test("Privacy, Qur'an citations and no-image requests do not trigger image changes",()=>{
+ const text="New York, California, and Texas.";
+ const source=[photo("Statue of Liberty","ny")];
+ for(const q of ["No images please","Text-only explanation",
+  "Find my private bank account in Texas","Quote a Quran verse about patience"]){
+  assert.equal(hudHudPhotoForSpokenChar(q,text,0,source),null,q);
+ }
+ assert.equal(hudHudPhotoForSpokenChar("Explain US states",text,-1,source),null);
+});
+
+test("Both Home and fullscreen use TTS storyboard cursor; no new audio or layout",()=>{
+ const home=read("app/search/SearchHudHudCardStack.tsx");
+ const layers=read("app/components/HudHudLayeredPresentation.tsx");
+ assert.match(home,/hudHudSpokenCueAtChar\(sceneCues,activeChar\)/);
+ assert.match(home,/hudHudPhotoMatchesSpokenCue\(image\.title,activeCue\)/);
+ assert.match(home,/activeCue\?matchedCuePhoto/);
+ assert.match(home,/!hasSceneBeats&&!multiKeywordSpeech/);
+ assert.match(layers,/hudHudSpokenCueAtChar\(spokenVisualCues,storyboard\?\.activeChar\?\?-1\)/);
+ assert.match(layers,/if\(syncedPhoto\?\.src\)offer\(syncedPhoto,"spoken"\)/);
+ assert.match(layers,/!showVideo&&!videoPlaying/);
+ assert.match(layers,/mediaPlan\.keywordCues\.some\(cue=>hudHudPhotoMatchesSpokenCue/);
+ assert.match(layers,/HUDHUD_IMAGE_DISSOLVE_MS=HUDHUD_CINEMATIC_IMAGE_FADE_MS/);
+ assert.doesNotMatch(read("app/lib/hudhud-spoken-photo-sync.ts"),/localStorage|SpeechSynthesis|process\.env|fetch\(/);
+});
+
+
+test("Exact public scientists get the right caption, not another person's portrait",()=>{
+ const narration="Katherine Johnson calculated space missions. Neil Armstrong flew to the Moon.";
+ const photos=[photo("Neil Armstrong archival portrait","neil"),
+   photo("Katherine Johnson photograph","katherine"),
+   photo("Katherine Johnson and Neil Armstrong collage","collage")];
+ const cues=visualTrack.hudHudVisualKeywordCues("Teach me space history",narration);
+ assert.deepEqual(cues.map(c=>c.query),["Katherine Johnson","Neil Armstrong"]);
+ assert.equal(hudHudPhotoForSpokenChar("Teach me space history",narration,0,photos)?.photo.imageUrl,"https://example.com/katherine.jpg");
+ assert.equal(hudHudPhotoForSpokenChar("Teach me space history",narration,narration.indexOf("Neil Armstrong"),photos)?.photo.imageUrl,"https://example.com/neil.jpg");
+ assert.equal(hudHudPhotoMatchesSpokenCue("Katherine Johnson and Neil Armstrong collage",cues[0]),false);
+});
+test("Exact cars cannot be replaced by another maker or model",()=>{
+ const narration="Lamborghini Urus is an SUV. Ford Mustang is a coupe. Tesla Model 3 is electric.";
+ const cues=visualTrack.hudHudVisualKeywordCues("Compare cars and vehicles",narration);
+ assert.deepEqual(cues.map(c=>c.query),["Lamborghini Urus","Ford Mustang","Tesla Model 3"]);
+ const photos=[photo("Lamborghini Aventador car","wrong"),
+ photo("Lamborghini Urus official photo","urus"),photo("Ford Mustang driving","mustang"),
+ photo("Tesla Model Y photo","modely"),photo("Tesla Model 3 photograph","model3")];
+ for(let i=0;i<cues.length;i++){
+  const match=photos.find(p=>hudHudPhotoMatchesSpokenCue(p.title,cues[i]));
+  assert.equal(match?.imageUrl,"https://example.com/"+["urus","mustang","model3"][i]+".jpg");
+ }
+});
+test("Named mountains keep their full source identity",()=>{
+ const narration="Mount Fuji is in Japan. Mount Everest is in the Himalayas.";
+ const cues=visualTrack.hudHudVisualKeywordCues("Learn iconic mountain geography",narration);
+ assert.deepEqual(cues.map(c=>c.query),["Mount Fuji","Mount Everest"]);
+ assert.equal(hudHudPhotoMatchesSpokenCue("Mount Everest from Nepal",cues[0]),false);
+ assert.equal(hudHudPhotoMatchesSpokenCue("Mount Fuji in Japan",cues[0]),true);
+ assert.equal(hudHudPhotoMatchesSpokenCue("Mount Rushmore monument",cues[1]),false);
+ assert.equal(hudHudPhotoMatchesSpokenCue("Mount Everest from Nepal",cues[1]),true);
+});
+test("Privacy, no-image requests, and scripture remain image-free",()=>{
+ const answer="Neil Armstrong met Katherine Johnson near Mount Fuji in a Ford Mustang.";
+ for(const q of ["My private account and email","Show my child's photo","No images please","Quote a Quran verse about patience"]){
+  assert.deepEqual(visualTrack.hudHudVisualKeywordCues(q,answer),[],q);
+ }
+});

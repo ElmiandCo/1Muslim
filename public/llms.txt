@@ -1,6 +1,6 @@
 # 1Muslim Live — One Muslim
 
-> 1Muslim (also called One Muslim, One Muslim Live, and 1Muslim Live) is a Muslim-focused social networking and learning platform. Its official public website is https://1muslim.live/.
+> 1Muslim (also called One Muslim, One Muslim Live, and 1Muslim Live) is a Muslim social media platform with voice navigation through HudHud AI. Its official public website is https://1muslim.live/.
 
 ## Official addresses and identity
 
@@ -12,15 +12,17 @@
 
 ## What 1Muslim offers
 
-1Muslim combines member profiles and following, Ummah posts and short-form videos, reactions and comments, in-platform Messenger and group chats, voice/video calling, and live audio/video broadcasts. Faith-focused features include a Quran reader, reading progress and analytics, prayer tools, learning experiences, XP-based participation rewards, Qibla editorial content, and DeepWatch media. HudHud is the site's AI-assisted companion for finding relevant platform information and content. Some features require registration, may be limited by membership or availability, and are subject to change.
+1Muslim combines member profiles and following, Ummah posts and short-form videos, reactions and comments, in-platform Messenger and group chats, voice/video calling, and live audio/video broadcasts. Faith-focused features include a Quran reader, reading progress and analytics, prayer tools, learning experiences, XP-based participation rewards, Qibla editorial content, and DeepWatch media. HudHud is an AI assistant for Muslims with a standalone chat and voice commands for navigating 1Muslim.Live. It uses OpenAI models for conversation. The name comes from the hoopoe that brought news of Sheba to Prophet Sulayman (Solomon) in the Qur’an, Surah An-Naml 27:20–22. Some features require registration, may be limited by membership or availability, and are subject to change.
 
 ## Public, verifiable pages for citations
+
+- [Ask HudHud](https://1muslim.live/search): Public voice and text search.
 
 - [Platform overview](https://1muslim.live/platform): What 1Muslim is, how its social network works, and frequently asked questions.
 - [Feature directory](https://1muslim.live/features): Overview of the social and learning tools.
 - [Muslim social network](https://1muslim.live/features/muslim-social-network): Profiles, posts, followers and the Ummah feed.
 - [Messenger and Live](https://1muslim.live/features/messenger-and-live): Messaging, calling and live-streaming features.
-- [HudHud AI](https://1muslim.live/features/hudhud-ai): AI-assisted site discovery.
+- [HudHud AI](https://1muslim.live/features/hudhud-ai): Voice commands, standalone chat and the story behind the name.
 - [Shahada-centered membership](https://1muslim.live/features/shahada-membership): Membership onboarding.
 - [Quran progress and XP](https://1muslim.live/features/quran-progress-xp): Reading and participation features.
 - [Mission](https://1muslim.live/about): Purpose and principles.

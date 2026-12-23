@@ -6,16 +6,50 @@ import {useEffect,useRef,useState} from "react";
 import {createClient} from "../../utils/supabase/client";
 import ProfileAvatar from "./ProfileAvatar";
 import ElmiLightLab from "./ElmiLightLab";
+import HudHudChatWindow from "./HudHudChatWindow";
+import type {HudHudMessage} from "./HudHudChatWindow";
 import HudHudTranslate from "./HudHudTranslate";
 import HudHudVoiceSpiral from "./HudHudVoiceSpiral";
 import HudHudGuidance from "./HudHudGuidance";
 import {ProfileActivityTracker} from "./ProfileAnalytics";
+import {HUDHUD_UNLOCKED_URL,HUDHUD_UNLOCKED_MESSAGE,HUDHUD_UNLOCKED_CTA,isHudHudFreeLimitError} from "../lib/hudhud-limit-upgrade.mjs";
+import {hudHudLimitOffer,verifiedHudHudQuota,type HudHudAccessTier} from "../lib/hudhud-access-ladder.mjs";
 
 type Profile={display_name:string|null;gender:string|null;avatar_gender:string|null;avatar_package:string|null;avatar_config:Record<string,unknown>|null;profile_accent:string|null};
-type Message={id:number;role:"user"|"hudhud";text:string;image?:string;avatar?:boolean;links?:Array<{title:string;href:string}>};
+type Message=HudHudMessage;
 const welcome:Message={id:0,role:"hudhud",text:"Assalamu alaikum! I'm HudHud. Ask me how to use 1Muslim, change your profile photo, find your Ashab, or share a verse."};
+// The legacy draggable launcher (gold tail) is separate from Search Home's intelligent HudHud.
+const LEGACY_ORB_HIDDEN_ROUTES=["/quran-library","/quran-studio","/elm-tent/quran","/stories","/deepwatch","/deep-watch","/pulse","/messages","/messenger","/posts","/ummah","/community","/profile","/qibla","/newsletter","/newsletters","/1qibla"] as const;
 export default function HudHudChatLauncher(){
- const pathname=usePathname()||"/";
+ const route=usePathname();
+ // The checkout is a dedicated transaction surface. Unmount the complete
+ // floating avatar, its tail, popovers, guidance and motion effects here.
+ if(route==="/membership"||route?.startsWith("/membership/"))return null;
+ if(route==="/shop"||route?.startsWith("/shop/"))return null;
+ return <HudHudChatLauncherActive/>;
+}
+function HudHudChatLauncherActive(){
+ const route=usePathname();
+ const pathname=route==="/" ? "/search" : route;
+ // Keep the source location when opening full-screen HudHud from ANY
+ // in-app entry (including plain Links and navigation shortcuts). SPA
+ // transitions do not update document.referrer, so store a same-origin path.
+ useEffect(()=>{
+  if(pathname==="/hudhud"||pathname.startsWith("/auth"))return;
+  try{
+   const origin=window.location.pathname+window.location.search;
+   if(origin.startsWith("/")&&!origin.startsWith("//")&&!origin.startsWith("/hudhud"))
+    sessionStorage.setItem("1muslim:hudhud:return",origin);
+  }catch{}
+ },[pathname]);
+ if(pathname==="/create"||pathname.startsWith("/create/"))return <ProfileActivityTracker/>;
+ if(/^\/(?:messages|notifications)(?:\/|$)/.test(pathname))return <ProfileActivityTracker/>;
+ if(LEGACY_ORB_HIDDEN_ROUTES.some(root=>pathname===root||pathname.startsWith(root+"/")))return <ProfileActivityTracker/>;
+ return <LegacyHudHudChatLauncher/>;
+}
+function LegacyHudHudChatLauncher(){
+ const route=usePathname();
+ const pathname=route==="/" ? "/search" : route;
  const router=useRouter();
  const isProfileOrb=pathname==="/profile";
  const isQiblaRoute=pathname==="/qibla"||pathname.startsWith("/qibla/");
@@ -42,6 +76,15 @@ export default function HudHudChatLauncher(){
   return()=>window.clearTimeout(timer);
  },[isProfileEntrance,pathname]);
  const [orbInMotion,setOrbInMotion]=useState(false);
+ const [orbSpeaking,setOrbSpeaking]=useState(false);
+ // Animate from existing speech output ONLY. Never request another microphone.
+ useEffect(()=>{
+ if(pathname==="/search"||pathname==="/hudhud")return;
+  const update=()=>setOrbSpeaking(Boolean(window.speechSynthesis?.speaking));
+  update();
+  const clock=window.setInterval(update,300);
+  return()=>window.clearInterval(clock);
+ },[pathname]);
  const [magneticSignal,setMagneticSignal]=useState<{x:number;y:number;id:number}|null>(null);
  const signalSeq=useRef(0);
  const orbButtonRef=useRef<HTMLButtonElement|null>(null);
@@ -66,8 +109,8 @@ export default function HudHudChatLauncher(){
  const [tourStep,setTourStep]=useState(-1);
  const holdTimer=useRef<ReturnType<typeof setTimeout>|null>(null),held=useRef(false),movedOnce=useRef(false);
  const endHold=()=>{if(holdTimer.current)clearTimeout(holdTimer.current);holdTimer.current=null};
- const openLanguage=()=>{setQuickOpen(false);setOpen(true);window.setTimeout(()=>document.querySelector(".hh-settings")?.scrollIntoView({block:"start"}),150)};
- const [voiceOn,setVoiceOn]=useState(false);
+ const openLanguage=()=>{setQuickOpen(false);router.push("/hudhud?settings=1")};
+
  const [sightOn,setSightOn]=useState(true);
  const [dayMode,setDayMode]=useState(false);
  const [widgetMotion,setWidgetMotion]=useState<"cinematic"|"balanced"|"minimal">("balanced");
@@ -78,9 +121,9 @@ export default function HudHudChatLauncher(){
  useEffect(()=>{try{setSightOn(localStorage.getItem("1muslim-hudhud-tactical-vision")!=="off");setDayMode(localStorage.getItem("1muslim-theme")==="light")}catch{}},[]);
  const toggleSight=()=>setSightOn(v=>{const next=!v;try{localStorage.setItem("1muslim-hudhud-tactical-vision",next?"on":"off")}catch{}window.dispatchEvent(new Event("1muslim:hudhud-vision-changed"));return next});
  const toggleDay=()=>setDayMode(v=>{const next=!v;document.documentElement.classList.toggle("light",next);try{localStorage.setItem("1muslim-theme",next?"light":"dark")}catch{}window.dispatchEvent(new Event("1muslim:theme-changed"));return next});
- useEffect(()=>{try{setVoiceOn(localStorage.getItem("1muslim-hudhud-voice")==="on")}catch{}},[]);
- const toggleVoice=()=>setVoiceOn(v=>{const next=!v;try{localStorage.setItem("1muslim-hudhud-voice",next?"on":"off")}catch{}window.dispatchEvent(new CustomEvent("1muslim:hudhud-voice",{detail:{enabled:next}}));if(!next&&typeof window!=="undefined")window.speechSynthesis?.cancel();return next});
- const [quickOpen,setQuickOpen]=useState(false),[open,setOpen]=useState(false),[uid,setUid]=useState<string|null>(null),[profile,setProfile]=useState<Profile|null>(null);
+
+
+ const [quickOpen,setQuickOpen]=useState(false),[open,setOpen]=useState(false),[settingsOpen,setSettingsOpen]=useState(false),[uid,setUid]=useState<string|null>(null),[profile,setProfile]=useState<Profile|null>(null);
  const [orbAvatar,setOrbAvatar]=useState<string|null>(null);
  const [orbAvatarReady,setOrbAvatarReady]=useState(false);
  const [quranCanvasActive,setQuranCanvasActive]=useState(false);
@@ -123,6 +166,9 @@ export default function HudHudChatLauncher(){
  useEffect(()=>{if(pathname!=="/")return;const onSlide=(e:Event)=>{const d=(e as CustomEvent<{page?:string;slide?:string;name?:string}>).detail;if([d?.page,d?.slide,d?.name].some(v=>typeof v==="string"&&/profile/i.test(v))){setDismissed(false);try{sessionStorage.removeItem("1muslim-hudhud-offscreen")}catch{}}};window.addEventListener("1muslim:workspace-slide",onSlide);return()=>window.removeEventListener("1muslim:workspace-slide",onSlide)},[pathname]);
  const [messages,setMessages]=useState<Message[]>([welcome]),[draft,setDraft]=useState(""),[pending,setPending]=useState<{url:string;name:string}|null>(null),[notice,setNotice]=useState("");
  const [hudhudSending,setHudhudSending]=useState(false),[hudhudRemaining,setHudhudRemaining]=useState<number|null>(null),[hudhudUnlocked,setHudhudUnlocked]=useState(false);
+ const [accessTier,setAccessTier]=useState<HudHudAccessTier|null>(null);
+ const offerFor=(tier:HudHudAccessTier|null)=>hudHudLimitOffer(tier)??{message:HUDHUD_UNLOCKED_MESSAGE,cta:HUDHUD_UNLOCKED_CTA,href:HUDHUD_UNLOCKED_URL};
+ const applyQuota=(payload:unknown)=>{const quota=verifiedHudHudQuota(payload);if(quota){setAccessTier(quota.accessTier);setHudhudRemaining(quota.remaining);setHudhudUnlocked(quota.accessTier==="unlimited");}};
  useEffect(()=>{
    const onQuranCompanion=(event:Event)=>{
      const detail=(event as CustomEvent<{verse?:string;chapter?:string;word?:string}>).detail;
@@ -130,10 +176,11 @@ export default function HudHudChatLauncher(){
      if(!/^([1-9]|[1-9][0-9]|1[01][0-4]):[1-9][0-9]{0,2}$/.test(verse))return;
      const chapter=String(detail?.chapter||"the Qur’an").slice(0,65);
      const word=String(detail?.word||"").slice(0,35);
-     setQuickOpen(false);setDismissed(false);setOpen(true);
-     setDraft("Please guide me through Qur’an "+verse+" ("+chapter+"). "+
+     setQuickOpen(false);setDismissed(false);
+     const question="Please guide me through Qur’an "+verse+" ("+chapter+"). "+
        (word?"I am looking at the Arabic word “"+word+"”. ":"")+
-       "Explain its English meaning and historical or textual context using reliable Qur’an and tafsir sources; clearly distinguish translation from explanation and say if a source is unavailable.");
+       "Explain its English meaning and historical or textual context using reliable Qur’an and tafsir sources; clearly distinguish translation from explanation and say if a source is unavailable.";
+     router.push("/hudhud?q="+encodeURIComponent(question));
    };
    window.addEventListener("1muslim:hudhud-open-quran",onQuranCompanion);
    return()=>window.removeEventListener("1muslim:hudhud-open-quran",onQuranCompanion);
@@ -143,11 +190,12 @@ export default function HudHudChatLauncher(){
    if(!open)return;
    let alive=true;
    fetch("/api/discover/ask",{cache:"no-store"}).then(async r=>{if(!r.ok)throw Error("HudHud connection unavailable");return r.json();})
-    .then(data=>{if(alive){setHudhudRemaining(typeof data.remaining==="number"?data.remaining:null);setHudhudUnlocked(data.unlocked===true);}})
+    .then(data=>{if(alive){setHudhudRemaining(typeof data.remaining==="number"?data.remaining:null);setHudhudUnlocked(data.unlocked===true);applyQuota(data);}})
     .catch(()=>{if(alive)setNotice("HudHud's live conversation may be temporarily unavailable.");});
    return()=>{alive=false};
  },[open]);
- const drag=useRef<{x:number;y:number;px:number;py:number}|null>(null),file=useRef<HTMLInputElement>(null),bottom=useRef<HTMLDivElement>(null),nextId=useRef(1);
+ const drag=useRef<{x:number;y:number;px:number;py:number}|null>(null),nextId=useRef(1);
+ const chatGeneration=useRef(0),chatRequest=useRef<AbortController|null>(null);
  // Temporarily dock beside the Qur'an workspace; restore the exact pre-dock
  // screen coordinates rather than the default top/bottom slot.
  const quranDockOrigin=useRef<{x:number;y:number}|null>(null);
@@ -202,8 +250,8 @@ export default function HudHudChatLauncher(){
   return()=>flight.cancel();
  },[orbReady]);
  useEffect(()=>{const s=createClient();let active=true;const load=async()=>{const {data:{user}}=await s.auth.getUser();if(!active)return;setUid(user?.id||null);setAdmin((user?.email||"").toLowerCase()==="hudhudbyelmi@gmail.com");if(!user){setProfile(null);return}const {data}=await s.from("profiles").select("display_name,gender,avatar_gender,avatar_package,avatar_config,profile_accent").eq("id",user.id).maybeSingle();if(active)setProfile(data||null)};void load();const {data:sub}=s.auth.onAuthStateChange(()=>{void load()});return()=>{active=false;sub.subscription.unsubscribe()}},[]);
- useEffect(()=>{if(open)bottom.current?.scrollIntoView({block:"end",behavior:"smooth"})},[open,messages]);
- useEffect(()=>{if(!open)return;const key=(e:KeyboardEvent)=>{if(e.key==="Escape")setOpen(false)};document.addEventListener("keydown",key);return()=>document.removeEventListener("keydown",key)},[open]);
+
+
  const inDismiss=(x:number,y:number)=>Math.hypot(x+24-(window.innerWidth-54),y+24-(window.innerHeight-155))<57;
  const move=(e:React.PointerEvent<HTMLButtonElement>)=>{if(!drag.current)return;const d=drag.current;const dx=e.clientX-d.x,dy=e.clientY-d.y,dist=Math.hypot(dx,dy);if(dist>7){setDragged(true);cancelOrbMotion();setOrbInMotion(false);endHold()}if(dist<=7)return;const magneticRelease=dist<32?Math.pow((dist-7)/25,1.5):1;const x=Math.max(-32,Math.min(window.innerWidth-22,d.px+dx*magneticRelease)),y=Math.max(-32,Math.min(window.innerHeight-22,d.py+dy*magneticRelease));{const now=performance.now();const prev=lastPointer.current;if(prev){const elapsed=Math.max(8,now-prev.t);velocity.current={x:Math.max(-15,Math.min(15,(x-prev.x)*16.667/elapsed)),y:Math.max(-15,Math.min(15,(y-prev.y)*16.667/elapsed))}}lastPointer.current={x,y,t:now};lastRelease.current={x:e.clientX,y:e.clientY};orbCoords.current={x,y};setPosition({x,y});window.dispatchEvent(new CustomEvent("1muslim:deep-watch-hudhud-move",{detail:{x:x+24,y:y+24}}));setOverDismiss(document.querySelector(".elmi-layer-x.active")?false:inDismiss(x,y))}};
  const finishDrag=()=>{endHold();if(document.querySelector(".elmi-layer-x.active")){if(drag.current&&dragged){const p=orbCoords.current??position;animateOrb(magneticPocket(p.x,p.y));}drag.current=null;lastPointer.current=null;lastRelease.current=null;setOverDismiss(false);return;}if(drag.current&&dragged&&inDismiss(position.x,position.y)){setPoof(true);setDismissed(true);setObservation("");window.setTimeout(()=>setPoof(false),550)}if(drag.current&&dragged&&!inDismiss(position.x,position.y)){const projected={x:position.x+velocity.current.x*12,y:position.y+velocity.current.y*12};const thrown=projected.x < -35||projected.x > window.innerWidth-19||projected.y < -35||projected.y > window.innerHeight-19;if(thrown){throwCount.current+=1;try{sessionStorage.setItem("1muslim-hudhud-throw-count",String(throwCount.current))}catch{}if(throwCount.current>=2){setDismissed(true);try{sessionStorage.setItem("1muslim-hudhud-offscreen","1")}catch{}}else animateOrb(magneticPocket(position.x,position.y));}else animateOrb(magneticPocket(projected.x,projected.y),{x:velocity.current.x*.35,y:velocity.current.y*.35})}drag.current=null;lastPointer.current=null;lastRelease.current=null;setOverDismiss(false)};
@@ -220,7 +268,10 @@ export default function HudHudChatLauncher(){
  const send=async(e:React.FormEvent)=>{
   e.preventDefault();if((!draft.trim()&&!pending)||hudhudSending)return;
   const text=draft.trim(),image=pending?.url;
-  if(hudhudRemaining===0&&!hudhudUnlocked){setMessages(prev=>[...prev,{id:nextId.current++,role:"hudhud",text:"You've reached your three free HudHud answers. Unlock HudHud everywhere on 1Muslim to keep going.",links:[{title:"1Muslim Unlocked",href:"/unlocked"}]}]);return;}
+  const generation=chatGeneration.current;
+  // The server re-verifies current access on every submission; a stale local
+  // zero must not block a member who just signed in or paid.
+
   const history=messages.filter(m=>m.id!==0).slice(-6).map(m=>({role:m.role==="hudhud"?"assistant":"user",content:m.text}));
   setMessages(prev=>[...prev,{id:nextId.current++,role:"user",text,image}]);
   setDraft("");setPending(null);setHudhudSending(true);setNotice("");
@@ -230,26 +281,33 @@ export default function HudHudChatLauncher(){
     setHudhudSending(false);return;
   }
   try{
-    const response=await fetch("/api/discover/ask",{method:"POST",headers:{"content-type":"application/json"},
+    const controller=new AbortController();chatRequest.current=controller;
+    const response=await fetch("/api/discover/ask",{method:"POST",headers:{"content-type":"application/json"},signal:controller.signal,
       body:JSON.stringify({query:text,message:text,history})});
     const data=await response.json();
-    if(data.limitReached||data.remaining===0)setHudhudRemaining(0);
+    if(generation!==chatGeneration.current)return;
+    if(response.ok||isHudHudFreeLimitError(data,response.status))applyQuota(data);
+    const offer=offerFor(verifiedHudHudQuota(data)?.accessTier??accessTier);
     if(!response.ok){
-      if(data.limitReached){setMessages(prev=>[...prev,{id:nextId.current++,role:"hudhud",text:data.error||"Your free HudHud preview is complete.",links:[{title:"Make HudHud yours with Unlocked",href:"/unlocked"}]}]);return;}
+      if(isHudHudFreeLimitError(data,response.status)){setMessages(prev=>[...prev,{id:nextId.current++,role:"hudhud",text:offer.message,links:[{title:offer.cta,href:offer.href},{title:"Continue free search",href:"/search"}]}]);return;}
       throw Error(data.error||"HudHud could not respond.");
     }
     if(typeof data.remaining==="number")setHudhudRemaining(data.remaining);
     if(data.unlocked)setHudhudUnlocked(true);
     const links=(Array.isArray(data.matches)?data.matches:[]).filter((m:{href?:string})=>typeof m.href==="string"&&m.href.startsWith("/")&&!m.href.startsWith("//")).slice(0,3)
       .map((m:{title:string;href:string})=>({title:m.title,href:m.href}));
-    setMessages(prev=>[...prev,{id:nextId.current++,role:"hudhud",text:String(data.reply||""),links},
-      ...(data.limitReached&&!data.unlocked?[{id:nextId.current++,role:"hudhud" as const,text:"That was your third free HudHud reply. To keep HudHud with you across all of 1Muslim, activate 1Muslim Unlocked.",links:[{title:"Make HudHud yours · 1Muslim Unlocked",href:"/unlocked"}]}]:[])]);
+    setMessages(prev=>[
+     ...prev,{id:nextId.current++,role:"hudhud",text:String(data.reply||""),links},
+     ...(data.limitReached===true&&data.unlocked!==true&&data.remaining===0?
+      [{id:nextId.current++,role:"hudhud" as const,text:offer.message,
+        links:[{title:offer.cta,href:offer.href}]}]:[])
+    ]);
     window.dispatchEvent(new CustomEvent("1muslim:action-success"));
-  }catch(error){setMessages(prev=>[...prev,{id:nextId.current++,role:"hudhud",text:error instanceof Error?error.message:"HudHud could not answer. Please retry."}]);}
-  finally{setHudhudSending(false);}
+  }catch(error){if(generation===chatGeneration.current)setMessages(prev=>[...prev,{id:nextId.current++,role:"hudhud",text:error instanceof Error?error.message:"HudHud could not answer. Please retry."}]);}
+  finally{if(generation===chatGeneration.current){setHudhudSending(false);chatRequest.current=null;}}
 };
  const attach=(e:React.ChangeEvent<HTMLInputElement>)=>{const item=e.target.files?.[0];if(!item)return;if(!item.type.startsWith("image/")){setNotice("Choose an image file.");return}if(item.size>3_000_000){setNotice("Choose an image smaller than 3 MB.");return}const reader=new FileReader();reader.onload=()=>{if(typeof reader.result==="string"){setPending({url:reader.result,name:item.name});setNotice("Image ready for local preview.")}};reader.readAsDataURL(item);e.target.value=""};
- if(pathname==="/search")return <><ProfileActivityTracker/><HudHudGuidance/></>;
+ if(pathname==="/search"||pathname==="/hudhud")return <><ProfileActivityTracker/><HudHudGuidance/></>;
  return <>
  <ProfileActivityTracker />
  <HudHudGuidance />
@@ -263,7 +321,12 @@ export default function HudHudChatLauncher(){
  {dragged&&!dismissed&&<div className={"hh-dismiss-target "+(overDismiss?"active":"")} aria-hidden="true">✕</div>}
  {poof&&<div className="hh-dismiss-poof" aria-hidden="true">✧ ✦ ✧</div>}
  {isProfileEntrance?null:dismissed?(pathname==="/messages"?null:<button type="button" className="hh-restore-tab" onClick={()=>{setDismissed(false);try{sessionStorage.removeItem("1muslim-hudhud-offscreen")}catch{}setPosition(magneticPocket(20,170));setDragged(false)}} aria-label="Restore HudHud">✦ HudHud</button>):
- <button ref={orbButtonRef} className={"hh-chat-orb hh-chat-orb-small hh-orb-route-nav "+((isProfileEntrance&&!profileSettled)||(!isProfileEntrance&&profileDock)?" hh-orb-profile-hero ":"")+(showHudHud?" hh-orb-quran-mode ":"")+(landingOrb?"hh-orb-landing ":"hh-orb-header ")+(overDismiss?"hh-over-dismiss":"")+(orbInMotion&&!dragged?" hh-orb-docking":"")+(dragged?" hh-orb-dragging":"")} style={{left:isQiblaRoute?(qiblaDock?.x??12):isProfileEntrance&&profileSettled?16:isProfileOrb?"calc(50% - 64px)":position.x,top:isQiblaRoute?(qiblaDock?.y??12):isProfileEntrance&&profileSettled?position.y:isProfileOrb?82:position.y,zIndex:2147483002,visibility:orbReady&&(!isQiblaRoute||qiblaDock?.visible)?"visible":"hidden",opacity:isQiblaRoute&&!qiblaDock?.visible?0:1,transition:isQiblaRoute?"left .7s cubic-bezier(.22,1,.36,1),top .7s cubic-bezier(.22,1,.36,1),opacity .25s ease":undefined}} aria-label={isQiblaRoute?"HudHud: back to previous Qibla page":"HudHud: tap to toggle navigation, hold for settings, drag to move"} aria-pressed={sightOn} onPointerDown={e=>{if(isQiblaRoute)return;held.current=false;endHold();velocity.current={x:0,y:0};lastPointer.current=null;holdTimer.current=setTimeout(()=>{if(!dragged){held.current=true;drag.current=null;openLanguage()}},950);drag.current={x:e.clientX,y:e.clientY,px:position.x,py:position.y};setDragged(false);e.currentTarget.setPointerCapture(e.pointerId)}} onPointerMove={move} onPointerUp={finishDrag} onPointerCancel={finishDrag} onClick={()=>{if(isQiblaRoute){chirp();if(pathname==="/qibla/newsroom"&&document.querySelector('[aria-label="Return to both publications"]')?.getAttribute("aria-pressed")==="false"){window.dispatchEvent(new Event("1muslim:qibla-back"));return}if(window.history.length>1){router.back()}else{router.push("/qibla/newsroom")}return}if(document.querySelector(".elmi-layer-x.active")||document.querySelector(".oneMuslimCinemaDimmer.is-active")){if(!dragged&&!held.current){window.dispatchEvent(new Event("1muslim:deep-watch-hudhud-tap"));return}}chirp();if(held.current){held.current=false;return}if(dragged){setDragged(false);return}if(quranTapScoped.current){window.dispatchEvent(new Event("1muslim:quran-next-verse"));setQuickOpen(false);return}if(landingOrb){const center=slotPosition("bottom");const actual=orbCoords.current??position;const bottomCenter=orbSlot==="bottom"&&Math.abs(actual.x-center.x)<35&&Math.abs(actual.y-center.y)<35;if(bottomCenter){if(quickOpen){setQuickOpen(false);window.dispatchEvent(new Event("1muslim:hudhud-nav-toggle"));}else{setQuickOpen(true)}return}window.dispatchEvent(new Event("1muslim:hudhud-nav-toggle"));setQuickOpen(false);return}switchOrbSlot()}}><img className="hh-orb-logo" src="/assets/hudhud-logo.PNG" alt="" width={53} height={53} decoding="async"/>{orbAvatar&&<img className={"hh-orb-signed-avatar"+(orbAvatarReady?" hh-orb-signed-avatar-ready":"")} src={orbAvatar} alt="" aria-hidden="true" draggable={false}/>}<span className="hh-avatar-swipe" aria-hidden="true"/></button>}
+ <button ref={orbButtonRef} className={"hh-chat-orb hh-chat-orb-small hh-orb-route-nav "+((isProfileEntrance&&!profileSettled)||(!isProfileEntrance&&profileDock)?" hh-orb-profile-hero ":"")+(showHudHud?" hh-orb-quran-mode ":"")+(landingOrb?"hh-orb-landing ":"hh-orb-header ")+(overDismiss?"hh-over-dismiss":"")+(orbInMotion&&!dragged?" hh-orb-docking":"")+(dragged?" hh-orb-dragging":"")} style={{left:isQiblaRoute?(qiblaDock?.x??12):isProfileEntrance&&profileSettled?16:isProfileOrb?"calc(50% - 64px)":position.x,top:isQiblaRoute?(qiblaDock?.y??12):isProfileEntrance&&profileSettled?position.y:isProfileOrb?82:position.y,zIndex:2147483002,visibility:orbReady&&(!isQiblaRoute||qiblaDock?.visible)?"visible":"hidden",opacity:isQiblaRoute&&!qiblaDock?.visible?0:1,transition:isQiblaRoute?"left .7s cubic-bezier(.22,1,.36,1),top .7s cubic-bezier(.22,1,.36,1),opacity .25s ease":undefined}} aria-label={isQiblaRoute?"HudHud: back to previous Qibla page":"HudHud: tap to toggle navigation, hold for settings, drag to move"} aria-pressed={sightOn} onPointerDown={e=>{if(isQiblaRoute)return;held.current=false;endHold();velocity.current={x:0,y:0};lastPointer.current=null;holdTimer.current=setTimeout(()=>{if(!dragged){held.current=true;drag.current=null;openLanguage()}},950);drag.current={x:e.clientX,y:e.clientY,px:position.x,py:position.y};setDragged(false);e.currentTarget.setPointerCapture(e.pointerId)}} onPointerMove={move} onPointerUp={finishDrag} onPointerCancel={finishDrag} onClick={()=>{if(isQiblaRoute){chirp();if(pathname==="/qibla/newsroom"&&document.querySelector('[aria-label="Return to both publications"]')?.getAttribute("aria-pressed")==="false"){window.dispatchEvent(new Event("1muslim:qibla-back"));return}if(window.history.length>1){router.back()}else{router.push("/qibla/newsroom")}return}if(document.querySelector(".elmi-layer-x.active")||document.querySelector(".oneMuslimCinemaDimmer.is-active")){if(!dragged&&!held.current){window.dispatchEvent(new Event("1muslim:deep-watch-exit"));router.push("/hudhud");return}}chirp();if(held.current){held.current=false;return}if(dragged){setDragged(false);return}if(quranTapScoped.current){window.dispatchEvent(new Event("1muslim:quran-next-verse"));setQuickOpen(false);return}setQuickOpen(false);setSettingsOpen(false);router.push("/hudhud")}}><span className={"hh-orb-living-core"+(orbSpeaking?" hh-orb-voice-active":"")} aria-hidden="true"/>
+ <svg className="hh-orb-living-tail" viewBox="0 0 116 116" focusable="false" aria-hidden="true">
+  <path d="M61 65 C75 66 69 80 83 85 S104 96 108 114" fill="none" stroke="#c3a65d" strokeWidth="4" strokeLinecap="round"/>
+  <path d="M61 65 C71 66 70 76 78 82" fill="none" stroke="#ffffff8c" strokeWidth="1.2" strokeLinecap="round"/>
+ </svg>
+ <img className="hh-orb-logo" src="/assets/hudhud-logo.PNG" alt="" width={53} height={53} decoding="async"/>{orbAvatar&&<img className={"hh-orb-signed-avatar"+(orbAvatarReady?" hh-orb-signed-avatar-ready":"")} src={orbAvatar} alt="" aria-hidden="true" draggable={false}/>}<span className="hh-avatar-swipe" aria-hidden="true"/></button>}
 
  <style jsx global>{`
  html.hh-quran-flashlight-active [data-workspace-page="1"] [data-widget="Qur’an"] [class*="quranVerseArticle"]{isolation:isolate;position:relative}
@@ -271,22 +334,49 @@ export default function HudHudChatLauncher(){
  @keyframes hhQuranFlashlight{0%,100%{transform:translateX(-65%) scale(.9);opacity:.55}50%{transform:translateX(-35%) scale(1.15);opacity:.9}}
  @media(prefers-reduced-motion:reduce){html.hh-quran-flashlight-active [data-workspace-page="1"] [data-widget="Qur’an"] [class*="quranVerseArticle"]::before{animation:none}}
  `}</style>
- <style jsx>{` .hh-chat-orb img.hh-orb-logo{transition:opacity 1s ease,transform 1s ease}.hh-chat-orb:has(.hh-orb-signed-avatar-ready):not(.hh-orb-quran-mode) img.hh-orb-logo{opacity:0;transform:scale(.2)}.hh-chat-orb.hh-orb-quran-mode img.hh-orb-logo{opacity:1;transform:scale(1)}.hh-chat-orb.hh-orb-quran-mode img.hh-orb-signed-avatar{opacity:0!important;transform:translate(-50%,-50%) scale(.2)!important}.hh-chat-orb.hh-orb-profile-hero{width:192px!important;height:192px!important;border-radius:50%;transition:width .8s cubic-bezier(.22,1,.36,1),height .8s cubic-bezier(.22,1,.36,1)}.hh-chat-orb.hh-orb-profile-hero img.hh-orb-logo,.hh-chat-orb.hh-orb-profile-hero img.hh-orb-signed-avatar{width:112px!important;height:112px!important;max-width:calc(100% - 10px);max-height:calc(100% - 10px)} .hh-chat-orb img.hh-orb-signed-avatar{position:absolute!important;inset:0!important;left:50%!important;top:50%!important;width:53px!important;height:53px!important;max-width:calc(100% - 6px);max-height:calc(100% - 6px);object-fit:cover!important;border-radius:50%;opacity:0;transform:translate(-50%,-50%) scale(.85);transition:opacity 1s ease,transform 1s cubic-bezier(.2,.8,.2,1);pointer-events:none;z-index:3}.hh-chat-orb img.hh-orb-signed-avatar-ready{opacity:1;transform:translate(-50%,-50%) scale(1)}.hh-orb-signed-avatar-ready{opacity:1;transform:scale(1)}@media(prefers-reduced-motion:reduce){.hh-orb-signed-avatar{transition:none}} `}</style>
+ <style jsx>{`
+ .hh-chat-orb.hh-orb-route-nav{overflow:visible!important;border:1.5px solid rgba(197,158,73,.89)!important;
+  background:transparent!important;box-shadow:0 2px 19px rgba(36,76,61,.12),inset 0 0 5px #c4a05c57!important}
+ .hh-chat-orb.hh-orb-route-nav .hh-orb-living-core{position:absolute;inset:4px;border-radius:50%;
+  z-index:-1;pointer-events:none;background:radial-gradient(circle at 38% 32%,#edfff5a9,#8ad7b650 34%,#19755a4a 65%,#063d3635 85%);
+  box-shadow:inset 0 0 11px #d8fff08c;animation:hhOrbGentleLife 5.2s ease-in-out infinite alternate}
+ .hh-chat-orb.hh-orb-route-nav .hh-orb-living-core.hh-orb-voice-active{
+  animation-duration:.75s;filter:brightness(1.18) saturate(1.12)}
+ .hh-chat-orb.hh-orb-route-nav .hh-orb-living-tail{position:absolute;left:50%;top:50%;width:116px;height:116px;
+  max-width:none;max-height:none;transform:translate(-50%,-50%);z-index:1;overflow:visible;pointer-events:none;
+  filter:drop-shadow(0 1px 2px rgba(157,124,48,.2))}
+ .hh-chat-orb.hh-orb-route-nav .hh-orb-logo{position:relative;z-index:2;animation:hhOrbQuietBounce 5.2s ease-in-out infinite alternate}
+ @keyframes hhOrbGentleLife{from{transform:scale(.98) translateY(1px)}to{transform:scale(1.025) translateY(-2px)}}
+ @keyframes hhOrbQuietBounce{from{translate:0 1px}to{translate:0 -2px}}
+ @media(prefers-reduced-motion:reduce){.hh-chat-orb.hh-orb-route-nav .hh-orb-living-core,
+  .hh-chat-orb.hh-orb-route-nav .hh-orb-logo{animation:none!important;translate:none!important}}
+ .hh-chat-orb img.hh-orb-logo{transition:opacity 1s ease,transform 1s ease}.hh-chat-orb:has(.hh-orb-signed-avatar-ready):not(.hh-orb-quran-mode) img.hh-orb-logo{opacity:0;transform:scale(.2)}.hh-chat-orb.hh-orb-quran-mode img.hh-orb-logo{opacity:1;transform:scale(1)}.hh-chat-orb.hh-orb-quran-mode img.hh-orb-signed-avatar{opacity:0!important;transform:translate(-50%,-50%) scale(.2)!important}.hh-chat-orb.hh-orb-profile-hero{width:192px!important;height:192px!important;border-radius:50%;transition:width .8s cubic-bezier(.22,1,.36,1),height .8s cubic-bezier(.22,1,.36,1)}.hh-chat-orb.hh-orb-profile-hero img.hh-orb-logo,.hh-chat-orb.hh-orb-profile-hero img.hh-orb-signed-avatar{width:112px!important;height:112px!important;max-width:calc(100% - 10px);max-height:calc(100% - 10px)} .hh-chat-orb img.hh-orb-signed-avatar{position:absolute!important;inset:0!important;left:50%!important;top:50%!important;width:53px!important;height:53px!important;max-width:calc(100% - 6px);max-height:calc(100% - 6px);object-fit:cover!important;border-radius:50%;opacity:0;transform:translate(-50%,-50%) scale(.85);transition:opacity 1s ease,transform 1s cubic-bezier(.2,.8,.2,1);pointer-events:none;z-index:3}.hh-chat-orb img.hh-orb-signed-avatar-ready{opacity:1;transform:translate(-50%,-50%) scale(1)}.hh-orb-signed-avatar-ready{opacity:1;transform:scale(1)}@media(prefers-reduced-motion:reduce){.hh-orb-signed-avatar{transition:none}} `}</style>
  <HudHudElasticOrbits position={position} open={quickOpen&&!open&&landingOrb} onClose={()=>setQuickOpen(false)}/>
  {quickOpen&&!open&&!landingOrb&&<div className="hh-quick-menu" style={{left:Math.min(position.x+4,Math.max(8,typeof window!=="undefined"?window.innerWidth-240:200)),top:Math.max(10,Math.min(position.y-190,typeof window!=="undefined"?window.innerHeight-195:300))}} role="group" aria-label="HudHud quick actions">
- <button type="button" onClick={()=>{setQuickOpen(false);setOpen(true)}}><span>✦</span><strong>Chat with HudHud</strong><small>Ask about 1Muslim</small></button>
- <button type="button" aria-pressed={voiceOn} onClick={toggleVoice}><span>{voiceOn?"◉":"◎"}</span><strong>HudHud Voice: {voiceOn?"ON":"OFF"}</strong><small>Toggle spoken guidance</small></button>
+ <button type="button" onClick={()=>{setQuickOpen(false);router.push("/hudhud")}}><span>✦</span><strong>Chat with HudHud</strong><small>Ask about 1Muslim</small></button>
+
  <button type="button" onClick={()=>{setQuickOpen(false);window.dispatchEvent(new Event("1muslim:hudhud-guidance"))}}><span>✧</span><strong>HudHud Guidance</strong><small>Light packets, Qur’an verse & guided destination</small></button>
  </div>}
- {open&&<section className="hh-fullscreen" role="dialog" aria-modal="true" aria-label="Chat with HudHud" data-no-translate="true">
-  <header className="hh-top"><img src="/assets/hudhud-logo.PNG" alt=""/><div><strong>HudHud Control Panel</strong><small>🟢 1Muslim guide · {uid?"Signed in":"Guest"}</small></div><button type="button" onClick={()=>setOpen(false)} aria-label="Close HudHud chat">✕</button></header>
-  <div className="hh-settings"><strong>HudHud settings</strong><div className="hh-visual-settings" role="group" aria-label="HudHud sight and appearance"><button type="button" aria-pressed={sightOn} onClick={toggleSight}><span>◉</span><span><b>Sight · {sightOn?"ON":"OFF"}</b><small>Contextual page observations</small></span></button><button type="button" aria-pressed={dayMode} onClick={toggleDay}><span>{dayMode?"☀":"☾"}</span><span><b>{dayMode?"Day":"Night"} mode</b><small>Tap to change site appearance</small></span></button></div>{homeMotion&&<section className="hh-widget-motion-settings" aria-label="Home widget motion settings"><strong>🌀 Widget motion</strong><small>Personalize how your dashboard moves</small><div role="group" aria-label="Motion intensity">{(["cinematic","balanced","minimal"] as const).map(mode=><button type="button" key={mode} aria-pressed={widgetMotion===mode} onClick={()=>chooseWidgetMotion(mode)}><b>{mode==="cinematic"?"✨ Cinematic":mode==="balanced"?"🌊 Balanced":"🪶 Minimal"}</b><small>{mode==="cinematic"?"Full glow and magnetic motion":mode==="balanced"?"Smooth and subtle · default":"Fast, quiet transitions"}</small></button>)}</div><div className="hh-widget-motion-actions"><button type="button" onClick={()=>{setOpen(false);window.dispatchEvent(new Event("1muslim:widgets-arrange"))}}>✥ Arrange widgets</button><button type="button" onClick={()=>{setOpen(false);window.dispatchEvent(new Event("1muslim:widgets-undo"))}}>↶ Undo move</button><button type="button" onClick={()=>{setOpen(false);window.dispatchEvent(new Event("1muslim:widgets-reset"))}}>↺ Reset layout</button></div></section>}<HudHudTranslate/><HudHudVoiceSpiral/><button type="button" onClick={()=>{setOpen(false);window.dispatchEvent(new Event("1muslim:replay-intro"))}}>↻ Replay welcome experience</button></div><div className="hh-scroll"><div className="hh-thread">{admin&&<button type="button" className="hh-lab-launch" onClick={()=>setLabOpen(true)}>✦ ELMI LIGHT · EXCLUSIVE TEST <small>Admin only · 5-second symphony + touch-controlled particle physics →</small></button>}{messages.map(m=><div key={m.id} className={"hh-row "+m.role}><div className="hh-bubble">{m.role==="hudhud"&&<small>HUDHUD</small>}{m.text&&<p>{m.text}</p>}{m.image&&<img className="hh-attached" src={m.image} alt="Image shared in chat"/>}{m.avatar&&profile&&<div className="hh-avatar-card"><ProfileAvatar name={profile.display_name||"Member"} gender={profile.gender} avatarGender={profile.avatar_gender||"male"} avatarPackage={profile.avatar_package||"default"} avatarConfig={profile.avatar_config||{}} accent={profile.profile_accent||"dark-green"}/><span>Your current avatar<br/><Link href="/profile" onClick={()=>setOpen(false)}>Edit on Profile →</Link></span></div>}{m.avatar&&!profile&&<Link href="/profile" onClick={()=>setOpen(false)}>Open Profile to view or edit your avatar →</Link>}{m.links&&m.links.length>0&&<div style={{display:"grid",gap:5,marginTop:8}}>{m.links.map(link=><Link key={link.href} href={link.href} onClick={()=>setOpen(false)} style={{display:"block",fontSize:12,color:"#d8b979",textDecoration:"underline"}}>{link.title} ↗</Link>)}</div>}</div></div>)}<div ref={bottom}/></div></div>
-  <form className="hh-compose" onSubmit={e=>void send(e)}>
-   <div style={{padding:"2px 12px 7px",fontSize:11,opacity:.85}}>
-     {hudhudUnlocked?"✦ HudHud included with 1Muslim Unlocked":hudhudRemaining===null?"HudHud · live search available":hudhudRemaining+" of 3 free HudHud replies remaining"}
-     {hudhudRemaining===0&&!hudhudUnlocked&&<Link href="/unlocked" onClick={()=>setOpen(false)} style={{marginLeft:8,color:"#e5bb76"}}>Unlock HudHud ↗</Link>}
-   </div><div className="hh-compose-inner">{pending&&<div className="hh-preview"><img src={pending.url} alt="Image preview"/><span>{pending.name}</span><button type="button" onClick={()=>setPending(null)}>Remove ✕</button></div>}<div className="hh-input-row"><input ref={file} type="file" accept="image/*" hidden onChange={attach}/><button type="button" onClick={()=>file.current?.click()} aria-label="Attach an image" title="Attach image">📎</button><input value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Ask HudHud anything about 1Muslim…" aria-label="Message HudHud"/><button className="hh-send" type="submit" disabled={hudhudSending||((!draft.trim()&&!pending)||(hudhudRemaining===0&&!hudhudUnlocked))}>{hudhudSending?"Thinking…":"Send ↗"}</button></div>{notice&&<small role="status">{notice}</small>}<small>HudHud searches accessible 1Muslim content with AI. Images remain a local preview and are not analyzed. Verify important information.</small></div></form>
- </section>}
+ {false&&open&&<HudHudChatWindow
+  messages={messages} draft={draft} onDraftChange={setDraft} onSubmit={e=>void send(e)}
+  pending={pending} onAttach={attach} onRemoveAttachment={()=>setPending(null)}
+  sending={hudhudSending} notice={notice} remaining={hudhudRemaining} unlocked={hudhudUnlocked}
+  signedIn={Boolean(uid)} admin={admin} onOpenLab={()=>{setOpen(false);setLabOpen(true)}}
+  onClose={()=>{setOpen(false);setSettingsOpen(false)}} onNewChat={()=>{chatGeneration.current++;chatRequest.current?.abort();chatRequest.current=null;setHudhudSending(false);setMessages([welcome]);setDraft("");setPending(null);setNotice("");nextId.current=1;}}
+  settingsOpen={settingsOpen} onSettingsChange={setSettingsOpen}
+  settings={<div className="hh-settings">
+    <div className="hh-visual-settings" role="group" aria-label="HudHud sight and appearance">
+     <button type="button" aria-pressed={sightOn} onClick={toggleSight}><span>◉</span><span><b>Sight · {sightOn?"ON":"OFF"}</b><small>Contextual page observations</small></span></button>
+     <button type="button" aria-pressed={dayMode} onClick={toggleDay}><span>{dayMode?"☀":"☾"}</span><span><b>{dayMode?"Day":"Night"} mode</b><small>Site appearance</small></span></button>
+    </div>
+    {homeMotion&&<section className="hh-widget-motion-settings" aria-label="Home widget motion settings">
+     <strong>Widget motion</strong><div role="group" aria-label="Motion intensity">{(["cinematic","balanced","minimal"] as const).map(mode=><button type="button" key={mode} aria-pressed={widgetMotion===mode} onClick={()=>chooseWidgetMotion(mode)}>{mode}</button>)}</div>
+     <div className="hh-widget-motion-actions"><button type="button" onClick={()=>{setOpen(false);window.dispatchEvent(new Event("1muslim:widgets-arrange"))}}>Arrange widgets</button><button type="button" onClick={()=>{setOpen(false);window.dispatchEvent(new Event("1muslim:widgets-reset"))}}>Reset layout</button></div>
+    </section>}
+    <HudHudTranslate/><HudHudVoiceSpiral/>
+    <button type="button" onClick={()=>{setOpen(false);window.dispatchEvent(new Event("1muslim:replay-intro"))}}>↻ Replay welcome experience</button>
+   </div>}
+ />}
  <style jsx>{`
 .hh-farewell{position:fixed;z-index:9991;left:clamp(90px,14vw,200px);top:clamp(100px,25vh,220px);padding:15px 40px 15px 18px;border:1px solid #83e9ff;border-radius:18px;background:linear-gradient(130deg,#07182e,#142d3d);color:#fff;box-shadow:0 0 26px #62dfff77;display:grid;gap:5px;animation:hhOpen .5s ease-out;pointer-events:auto}.hh-farewell span{color:#a4eafc;font-size:11px;font-weight:900}.hh-farewell strong{font-size:15px}.hh-farewell small{color:#b7e9c6}.hh-farewell button{position:absolute;right:9px;top:8px;border:0;background:transparent;color:#fff;cursor:pointer}
  .hh-lab-launch{display:grid;gap:8px;place-items:center;width:100%;border:1px solid #ffe4a9;border-radius:18px;padding:19px;background:linear-gradient(120deg,#0a3e50,#14254c,#493a27);box-shadow:0 0 26px #5de6ff33;color:#fff;font-weight:900;letter-spacing:.07em;cursor:pointer}.hh-lab-launch small{font-size:11px;font-weight:500;letter-spacing:0;color:#e6d7b2}

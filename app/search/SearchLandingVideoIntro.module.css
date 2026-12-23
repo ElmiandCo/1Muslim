@@ -1,0 +1,43 @@
+/* Only HudHud's existing photo slot is covered by the intro. The clip
+ * fills it edge-to-edge; no photo, margin, gold line or framing is visible
+ * behind the playing film. Pricing and the rest of Home stay untouched. */
+.overlay{
+ position:absolute;
+ inset:0;
+ z-index:20;
+ isolation:isolate;
+ overflow:hidden;
+ pointer-events:none;
+ border:0;
+ outline:0;
+ box-shadow:none;
+ border-radius:inherit;
+ background:#fff;
+ opacity:1;
+ transition:opacity 1000ms ease-in-out;
+}
+.overlay.fading{opacity:0}
+.video{
+ position:absolute;
+ inset:0;
+ display:block;
+ width:100%;
+ height:100%;
+ object-fit:cover;
+ object-position:center;
+ /* Zoom the original source slightly past the encoded perimeter.
+  * The viewport itself is still fully filled at every aspect ratio. */
+ transform:scale(1.12);
+ transform-origin:center;
+ border:0;
+ outline:0;
+ box-shadow:none;
+ padding:0;
+ margin:0;
+ background:#fff;
+ pointer-events:none;
+}
+@media(prefers-reduced-motion:reduce){
+ .overlay{transition:none}
+ .video{transform:scale(1.12)}
+}

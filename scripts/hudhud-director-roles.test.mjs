@@ -1,0 +1,60 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {parseHudHudDirectorDirective} from "../app/lib/hudhud-director-commands.ts";
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+test("director commands only stage explicit global directives, never personal requests",()=>{
+ assert.equal(parseHudHudDirectorDirective("HudHud, make your replies more natural for everyone"),
+  "make your replies more natural for everyone");
+ assert.equal(parseHudHudDirectorDirective("HudHud, for everyone, use better image explanations"),
+  "for everyone, use better image explanations");
+ assert.equal(parseHudHudDirectorDirective("What should I say to everyone?"),null);
+ assert.equal(parseHudHudDirectorDirective("HudHud, yield baby bird"),null);
+ assert.equal(parseHudHudDirectorDirective("Change my profile"),null);
+ assert.equal(parseHudHudDirectorDirective("Make your tone more natural"),null);
+});
+test("root owner assigns roles only on verified server; companion cannot publish",()=>{
+ const api=read("app/api/admin/hudhud-director/route.ts");
+ const security=read("app/api/admin/security-recheck/route.ts");
+ const auth=read("lib/server/hudhud-director-auth.ts");
+ const migration=read("supabase/migrations/20261201061500_hudhud_companion_director_guidance.sql");
+ assert.match(api,/getHudHudAccountAuthority/);
+ assert.match(api,/validAdminGate\(req\.cookies\.get/);
+ assert.match(api,/if\(!isOwner\)/);
+ assert.match(api,/if\(mode!=="director"\)/);
+ assert.match(api,/expectedRevision/);
+ assert.match(api,/\.eq\("revision",expected\)/);
+ assert.match(api,/admin\.listUsers/);
+ assert.match(api,/Only the separate HudHud Director account may publish/);
+ assert.match(security,/getHudHudAccountAuthority/);
+ assert.match(security,/path:"\/",maxAge:600/);
+ assert.match(auth,/admin_users/);
+ assert.match(auth,/hudhud_account_modes/);
+ assert.match(migration,/hudhud_unique_account_mode/);
+ assert.match(migration,/enable row level security/g);
+ assert.match(migration,/revoke all on public\.hudhud_account_modes from public,anon,authenticated/);
+ assert.match(migration,/record_hudhud_global_guidance_change/);
+});
+test("every HudHud chat gets only published global style, not another member's memory",()=>{
+ const chat=read("app/api/discover/ask/route.ts");
+ const summary=read("app/api/web-search/summary/route.ts");
+ const premium=read("app/api/hudhud-premium/route.ts");
+ const loader=read("lib/server/hudhud-global-guidance.ts");
+ const home=read("app/search/SearchMemberHome.tsx");
+ const full=read("app/hudhud/page.tsx");
+ const page=read("app/admin/hudhud-director/page.tsx");
+ for(const source of [chat,summary,premium])assert.match(source,/loadHudHudGlobalGuidance/);
+ assert.match(chat,/accountMode==="director"/);
+ assert.match(chat,/hudHudPersonalPrompt\(memberContext\)/);
+ assert.match(loader,/hudhud_global_guidance/);
+ assert.doesNotMatch(loader,/hudhud_personal_context/);
+ assert.match(loader,/privacy/);
+ assert.match(home,/parseHudHudDirectorDirective/);
+ assert.match(full,/parseHudHudDirectorDirective/);
+ assert.match(home,/encodeURIComponent\(globalDirective\)/);
+ assert.match(full,/encodeURIComponent\(globalDirective\)/);
+ assert.match(page,/Preview worldwide guidance/);
+ assert.match(page,/Confirm and publish/);
+ assert.match(page,/security-recheck/);
+ assert.match(page,/Two relationships/);
+});

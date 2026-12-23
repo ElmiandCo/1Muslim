@@ -5,7 +5,7 @@ import {useEffect,useRef,useState} from "react";
 import {createClient} from "../../utils/supabase/client";
 import GlobalNavIcon,{type GlobalNavDestination} from "./GlobalNavIcon";
 const entries:{id:GlobalNavDestination;label:string;href?:string}[]=[
-{id:"search",label:"Search",href:"/search"},{id:"profile",label:"Profile",href:"/profile"},
+{id:"search",label:"Home",href:"/search"},{id:"profile",label:"Profile",href:"/profile"},
 {id:"muslims",label:"Muslims",href:"/profile?section=muslimeen"},
 {id:"posts",label:"Ummah Posts",href:"/posts"},
 {id:"messages",label:"Messages",href:"/messages"},
@@ -16,6 +16,13 @@ const entries:{id:GlobalNavDestination;label:string;href?:string}[]=[
 {id:"signout",label:"Sign Out"}];
 type Entry=typeof entries[number];
 export default function GlobalNavigation(){
+ const pathname=usePathname();
+ // Payment pages own their navigation and must not mount global dock effects.
+ if(pathname==="/membership"||pathname?.startsWith("/membership/"))return null;
+ if(pathname==="/shop"||pathname?.startsWith("/shop/"))return null;
+ return <GlobalNavigationActive/>;
+}
+function GlobalNavigationActive(){
  const pathname=usePathname(),router=useRouter();
  const railRef=useRef<HTMLElement|null>(null);
  const settleTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
@@ -166,7 +173,14 @@ export default function GlobalNavigation(){
   });
  };
  useEffect(()=>()=>{if(railFrame.current)cancelAnimationFrame(railFrame.current)},[]);
- if(pathname==="/"||pathname?.startsWith("/onboarding")||pathname?.startsWith("/streaming/go-live")||pathname?.startsWith("/auth")||pathname?.startsWith("/login")||pathname?.startsWith("/posts/story/")||pathname==="/create")return null;
+ // DeepWatch and every Qur’an experience are immersive screens with their own controls.
+ // Keep the global bottom dock off both destinations (including reader/studio aliases).
+ if(/^\/(?:messages|notifications)(?:\/|$)/.test(pathname||""))return null;
+ if(pathname?.startsWith("/deepwatch")||pathname?.startsWith("/quran")||pathname?.startsWith("/elm-tent/quran"))return null;
+ // Stories owns its studio navigation, including its subroutes.
+ if(pathname==="/stories"||pathname?.startsWith("/stories/"))return null;
+ // Signed-in Search Home has its own small account controls and immersive search surface.
+ if(pathname==="/"||pathname==="/posts"||pathname?.startsWith("/search")||pathname?.startsWith("/hudhud")||pathname?.startsWith("/onboarding")||pathname?.startsWith("/streaming/go-live")||pathname?.startsWith("/auth")||pathname?.startsWith("/login")||pathname?.startsWith("/posts/story/")||pathname==="/create")return null;
  async function perform(item:Entry){
   if(item.id==="signout"){setBusy(true);try{
    const {error}=await createClient().auth.signOut();
@@ -175,21 +189,17 @@ export default function GlobalNavigation(){
    router.refresh();
   }catch(e){window.alert(e instanceof Error?e.message:"Could not sign out.")}finally{setBusy(false)}return}
   if(!item.href)return;
-  const destination=item.id==="muslims"?"/profile?section=muslimeen":item.id==="profile"?"/profile":item.href;
-  // The directory and profile are two panels of the SAME mounted screen.
-  // Switching them must not remount the heavy profile or fetch it again.
-  if(pathname==="/profile"&&(item.id==="profile"||item.id==="muslims")){
-   if(item.id==="muslims")window.dispatchEvent(new CustomEvent("1muslim:discover-muslims",{detail:{}}));
-   else{window.history.pushState(null,"","/profile");window.dispatchEvent(new PopStateEvent("popstate"));window.scrollTo({top:0,behavior:"smooth"})}
+  const destination=item.id==="muslims"?"/profile?section=muslimeen":item.id==="profile"?"/search":item.href;
+  // The Profile shortcut now opens the actual member Search Home. The
+  // existing directory remains on /profile?section=muslimeen.
+  if(pathname==="/profile"&&item.id==="muslims"){
+   window.dispatchEvent(new CustomEvent("1muslim:discover-muslims",{detail:{}}));
    return;
   }
   if(pathname===destination.split("?")[0]&&item.id!=="muslims")return;
   if(pathname){setPrevious(pathname);try{sessionStorage.setItem("1muslim:nav-previous",pathname)}catch{}}
-  document.documentElement.dataset.oneShellReady="false";
   router.prefetch(destination.split("?")[0]);
   router.push(destination);
-  // If a route navigation fails, never strand the entire interface behind white.
-  window.setTimeout(()=>{if(window.location.pathname===pathname)document.documentElement.dataset.oneShellReady="true"},6000);
  }
  function select(item:Entry){
   if(busy)return;
@@ -203,8 +213,8 @@ export default function GlobalNavigation(){
   const selected=pending;setPending(null);void perform(selected);
  }
  return <><header className={"oneGlobalNav"+((pathname.startsWith("/quran")||pathname.startsWith("/elm-tent/quran"))?" oneGlobalNavQuran":"")+(pathname.startsWith("/deepwatch")?" oneGlobalNavDeepWatch":"")+(dockHidden?" oneGlobalNavHidden":"")+(immersive?" oneGlobalNavImmersive":"")} aria-label="1Muslim global navigation">
- <div className="oneGlobalNavBrand"><img src="/assets/new-1M-logo.PNG" alt="1Muslim" onError={e=>{const img=e.currentTarget;if(!img.src.endsWith("/assets/1muslim-mobile-logo.PNG"))img.src="/assets/1muslim-mobile-logo.PNG"}} /></div>
- <button type="button" className="oneGlobalNavFixedBack" aria-label="Go back one page" title="Back" onClick={()=>{if(window.history.length>1){router.back()}else{router.push("/")}}}><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg></button><div className="oneGlobalNavRailShell"><nav ref={railRef} onScroll={onRailScroll} className="oneGlobalNavRail" aria-label="Global destinations">{entries.filter(item=>item.id!=="unlocked"||!isUnlocked||unlockExit).map((item,index)=><span key={item.id} data-nav-id={item.id} style={{"--nav-distance":item.id===centered?0:1} as React.CSSProperties} className={"oneGlobalNavItem"+(item.id===centered?" is-centered":"")+(item.id==="unlocked"&&unlockExit?" oneGlobalNavUnlockedExit":"")}>
+ <div className="oneGlobalNavBrand"><img src="/assets/1muslim-wordmark.svg" alt="1Muslim" /></div>
+ <button type="button" className="oneGlobalNavFixedBack" aria-label="Go back one page" title="Back" onClick={()=>{if(window.history.length>1){router.back()}else{router.push("/search")}}}><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg></button><div className="oneGlobalNavRailShell"><nav ref={railRef} onScroll={onRailScroll} className="oneGlobalNavRail" aria-label="Global destinations">{entries.filter(item=>item.id!=="unlocked"||!isUnlocked||unlockExit).map((item,index)=><span key={item.id} data-nav-id={item.id} style={{"--nav-distance":item.id===centered?0:1} as React.CSSProperties} className={"oneGlobalNavItem"+(item.id===centered?" is-centered":"")+(item.id==="unlocked"&&unlockExit?" oneGlobalNavUnlockedExit":"")}>
  <button type="button" aria-label={item.label} title={item.label} aria-current={item.href&&pathname===item.href?"page":undefined} disabled={busy} onPointerEnter={()=>{if(item.href)router.prefetch(item.href.split("?")[0])}} onTouchStart={()=>{if(item.href)router.prefetch(item.href.split("?")[0])}} onClick={()=>{centerItem(item.id);select(item)}}>
  <span className="oneGlobalNavLabel">{item.label}</span><span className="oneGlobalNavIconWrap"><GlobalNavIcon name={item.id}/>{(item.id==="messages"?unreadMessages:item.id==="notifications"?unreadNotifications:0)>0&&<span className="oneGlobalNavBadge" aria-label={(item.id==="messages"?unreadMessages:unreadNotifications)+" unread"}>{Math.min(99,item.id==="messages"?unreadMessages:unreadNotifications)}{(item.id==="messages"?unreadMessages:unreadNotifications)>99?"+":""}</span>}{item.id==="profile"&&<span className="oneGlobalNavProfileGear" aria-hidden="true"><GlobalNavIcon name="settings" size={13}/></span>}</span></button></span>)}</nav></div>
  

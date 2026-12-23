@@ -1,0 +1,24 @@
+name: HudHud Motion Typography Safety
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'app/hudhud/hudhud-storyboard.css'
+      - 'app/hudhud/HudHudFocusStage.tsx'
+      - 'scripts/hudhud-motion-typography.test.mjs'
+      - '.github/workflows/hudhud-motion-typography.yml'
+permissions:
+  contents: read
+jobs:
+  motion-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run voice-timed typography and accessibility regression
+        run: node --test scripts/hudhud-motion-typography.test.mjs

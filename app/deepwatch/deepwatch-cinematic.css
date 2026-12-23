@@ -1,0 +1,366 @@
+/* 1Muslim.Live DeepWatch — homepage-inspired cinematic layout.
+   Uses actual catalog media and existing playback/review APIs; no synthetic video data. */
+.deepwatch.dwCinematicRebuild{
+ --dw-gold:#c99b4d;
+ --dw-glass:rgba(255,255,255,.84);
+ --dw-glass-edge:rgba(23,45,39,.12);
+ --dw-player-surface:#fafbfb;
+ --dw-navy:#15202a;
+ background:var(--dw-bg);color:var(--dw-fg);
+}
+.deepwatch.dwCinematicRebuild.dwPlatformNight{
+ --dw-glass:rgba(28,33,39,.86);
+ --dw-glass-edge:rgba(255,255,255,.16);
+ --dw-player-surface:#11151a;
+ --dw-navy:#1a222d;
+}
+.dwCinematicRebuild .dwPlatformHeader{
+ display:grid;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) clamp(13px,3.4vw,38px) 12px;
+ background:color-mix(in srgb,var(--dw-bg) 88%,transparent);
+ backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+ border-bottom:1px solid var(--dw-glass-edge);
+}
+.dwCinematicRebuild .dwHeaderCenterBrand{
+ width:fit-content;margin:0 auto;color:var(--dw-fg);font-size:clamp(20px,2.7vw,29px);
+ font-weight:850;letter-spacing:-.075em;line-height:1.15;text-decoration:none;
+}
+.dwCinematicRebuild .dwHeaderCenterBrand span{color:var(--dw-gold);font-size:.62em;letter-spacing:-.045em}
+.dwCinematicRebuild .dwPlatformTop{display:flex;gap:clamp(7px,1.6vw,15px);justify-content:space-between;align-items:center}
+.dwCinematicRebuild .dwPlatformIdentity{flex:1;min-width:0}
+.dwCinematicRebuild .dwPlatformIdentity strong{font-size:clamp(18px,3vw,27px);font-weight:850;letter-spacing:-.055em}
+.dwCinematicRebuild .dwPlatformBrandMark{border-radius:12px;background:linear-gradient(145deg,#dbac57,#86632b);box-shadow:0 4px 16px #ca9b4566}
+.dwCinematicRebuild .dwPlatformBack,
+.dwCinematicRebuild .dwPlatformTool{
+ flex:0 0 auto;display:grid;place-items:center;border-radius:50%;
+ width:clamp(34px,4.3vw,44px);height:clamp(34px,4.3vw,44px);
+ background:var(--dw-glass);border:1px solid var(--dw-glass-edge);
+ box-shadow:0 5px 16px #0000000c;color:var(--dw-fg);cursor:pointer;
+ transition:transform .2s,box-shadow .2s,background .2s;
+}
+.dwCinematicRebuild .dwPlatformBack:hover,
+.dwCinematicRebuild .dwPlatformTool:hover{transform:translateY(-2px);box-shadow:0 7px 18px #00000025}
+.dwCinematicRebuild .dwPlatformBack{font-size:26px}
+.dwCinematicRebuild .dwPlatformSearch{
+ width:min(100%,960px);max-width:960px;margin:0 auto;min-width:0;
+ display:flex;align-items:center;gap:10px;padding:0 16px;
+ background:var(--dw-glass);border:1px solid rgba(201,155,77,.36);
+ box-shadow:0 9px 28px #00000010,0 0 15px #c99b4d12;
+ border-radius:100px;
+}
+.dwCinematicRebuild .dwPlatformSearch input{
+ width:100%;flex:1;min-width:0;min-height:51px;
+ color:var(--dw-fg);font-size:clamp(13px,2vw,16px);
+ outline:0;background:transparent;
+}
+.dwCinematicRebuild .dwPlatformSearch input::placeholder{color:var(--dw-sub)}
+.dwCinematicRebuild .dwSearchFilterButton{
+ flex:0 0 34px;width:34px;height:34px;background:transparent;color:var(--dw-fg);
+ border:0;border-radius:50%;display:grid;place-items:center;cursor:pointer;
+}
+.dwCinematicRebuild .dwSearchFilterButton svg{width:20px;height:20px}
+.dwCinematicRebuild .dwPlatformCategories{width:min(1480px,100%);gap:6px;padding-bottom:3px;margin:0 auto;scrollbar-width:none}
+.dwCinematicRebuild .dwPlatformCategories button{
+ border-radius:999px;padding:7px 13px;font-size:12px;
+ background:var(--dw-glass);border:1px solid var(--dw-glass-edge);font-weight:700;
+}
+.dwCinematicRebuild .dwPlatformCategories button[aria-current=page]{
+ color:#fff;background:#203f3a;border-color:#203f3a;
+}
+.dwCinematicLanding{max-width:1400px;margin:0 auto;padding:clamp(10px,2vw,24px) clamp(13px,3vw,40px) 10px}
+.dwHomeSpotlight{max-width:1150px;margin:0 auto 30px}
+.dwHomeArtwork{
+ position:relative;isolation:isolate;width:100%;aspect-ratio:16/8.2;min-height:205px;max-height:540px;
+ border-radius:clamp(18px,3vw,31px);overflow:hidden;
+ background:#131922;border:1px solid rgba(193,146,73,.58);
+ box-shadow:0 18px 42px #161c2136,0 0 15px #c99b4d33;
+}
+.dwHomeArtwork img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
+.dwHomeArtworkShade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(2,5,9,.72),transparent 37%,transparent 50%,rgba(2,5,9,.79));pointer-events:none}
+.dwHomeArtworkTitle{position:absolute;top:clamp(17px,3vw,32px);left:clamp(17px,3vw,34px);right:18px;display:grid;gap:3px;text-align:left;color:#fff;text-shadow:0 3px 9px #0008}
+.dwHomeArtworkTitle>span{font-size:10px;letter-spacing:.18em;color:#ffe2a9;font-weight:750}
+.dwHomeArtworkTitle strong{font-size:clamp(18px,3.1vw,34px);line-height:1.12;max-width:760px;font-weight:800;letter-spacing:-.03em}
+.dwHomeArtworkTitle small{font-size:clamp(11px,1.8vw,15px);color:#f1f1f2}
+.dwHomeArtworkPlay{
+ position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+ border:1px solid #ffffff80;border-radius:50%;width:clamp(55px,8vw,86px);height:clamp(55px,8vw,86px);
+ background:#060b1099;box-shadow:0 5px 20px #0008;backdrop-filter:blur(10px);
+ color:#fff;display:grid;place-items:center;cursor:pointer;
+ transition:transform .25s,background .25s;
+}
+.dwHomeArtworkPlay svg{width:42%;height:42%}
+.dwHomeArtworkPlay:hover{transform:translate(-50%,-50%) scale(1.07);background:#091b25e8}
+.dwHomeArtworkFooter{position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px clamp(16px,2.7vw,30px);color:#fff;font-size:11px;letter-spacing:.13em;font-weight:700}
+.dwHomeArtworkFooter button{border:1px solid #fff7;background:#070c15a6;color:#fff;border-radius:24px;padding:9px 14px;font:inherit;letter-spacing:0;cursor:pointer}
+.dwHomeTransport{display:flex;align-items:center;justify-content:center;gap:clamp(11px,4vw,31px);padding:18px 4px 10px}
+.dwHomeTransport button{
+ display:grid;place-items:center;width:clamp(43px,6vw,62px);height:clamp(43px,6vw,62px);
+ color:var(--dw-fg);font-size:20px;border:1px solid var(--dw-glass-edge);border-radius:50%;
+ background:var(--dw-glass);box-shadow:0 5px 22px #00000013;cursor:pointer;
+ transition:transform .2s,box-shadow .2s;
+}
+.dwHomeTransport button:hover{transform:translateY(-3px);box-shadow:0 8px 24px #c99b4d24}
+.dwHomeTransport button svg{width:23px;height:23px}
+.dwHomeTransport .dwHomeTransportMain{
+ width:clamp(67px,10vw,87px);height:clamp(67px,10vw,87px);
+ background:radial-gradient(circle at 38% 24%,#fff,#e7edf7 80%);
+ color:#11202b;box-shadow:0 8px 26px #6a748244,0 2px 8px #fff inset;
+}
+.dwHomeQuickActions{margin:10px auto 24px;max-width:940px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:5px;border:1px solid var(--dw-glass-edge);background:var(--dw-glass);border-radius:999px;box-shadow:0 8px 24px #0000000a}
+.dwHomeQuickActions button{border:0;border-radius:999px;padding:11px 4px;background:transparent;color:var(--dw-fg);font:inherit;font-weight:700;font-size:clamp(11px,1.8vw,15px);cursor:pointer;white-space:nowrap}
+.dwHomeQuickActions button:first-child{background:linear-gradient(140deg,#ae8449,#3f352b);color:#fff;box-shadow:0 3px 12px #ab81354d}
+.dwHomeSectionHeading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:0 2px;margin:0 0 14px}
+.dwHomeSectionHeading h2{font-size:clamp(20px,2.8vw,27px);letter-spacing:-.045em;font-weight:820;margin:0;color:var(--dw-fg)}
+.dwHomeSectionHeading button{font:inherit;border:0;background:transparent;color:var(--dw-sub);font-size:13px;cursor:pointer}
+.dwHomeContinue,.dwHomeDiscover{margin:24px 0}
+.dwHomeVideoRail{display:flex;gap:13px;overflow-x:auto;scroll-snap-type:x proximity;overscroll-behavior-x:contain;padding:3px 0 12px;scrollbar-width:thin}
+.dwHomeVideoCard{
+ position:relative;flex:0 0 clamp(190px,23vw,292px);aspect-ratio:1.62;overflow:hidden;
+ border-radius:17px;background:#1c242d;color:#fff;scroll-snap-align:start;
+ border:0;padding:0;text-align:left;cursor:pointer;
+ box-shadow:0 8px 23px #0002;transition:transform .22s,box-shadow .22s;
+}
+.dwHomeVideoCard:hover{transform:translateY(-4px);box-shadow:0 12px 24px #0004}
+.dwHomeVideoCard>img{width:100%;height:100%;object-fit:cover;display:block}
+.dwHomeVideoShade{position:absolute;inset:0;background:linear-gradient(0deg,#020406e9,transparent 65%)}
+.dwHomeVideoPlay{position:absolute;left:50%;top:43%;transform:translate(-50%,-50%);border:1px solid #fff9;border-radius:50%;width:44px;height:44px;display:grid;place-items:center;font-size:13px;background:#050b1190;backdrop-filter:blur(8px)}
+.dwHomeVideoName{position:absolute;left:12px;right:12px;bottom:12px;font-size:13px;line-height:1.3;font-weight:700;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.dwHomeEmpty{color:var(--dw-sub);font-size:13px}
+.dwHomeCategoryRail{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;overscroll-behavior-x:contain;padding:5px 0 15px;scrollbar-width:thin}
+.dwHomeCategoryCard{
+ flex:0 0 clamp(100px,11vw,133px);height:119px;display:flex;align-items:center;justify-content:center;
+ flex-direction:column;gap:8px;padding:12px 8px;border:1px solid #ffffff4a;border-radius:16px;
+ color:#fff;cursor:pointer;scroll-snap-align:start;box-shadow:0 7px 20px #0002;
+ transition:transform .2s,box-shadow .2s;
+}
+.dwHomeCategoryCard:hover{transform:translateY(-3px);box-shadow:0 12px 23px #0003}
+.dwHomeCategoryCard svg{height:26px;width:26px;opacity:.91}
+.dwHomeCategoryCard strong{font-size:13px;letter-spacing:-.025em}
+.dwHomeCategoryCard small{font-size:10px;color:#ffffffb8}
+.dwCategory0{background:linear-gradient(145deg,#b48f57,#1d3036)}
+.dwCategory1{background:linear-gradient(145deg,#a66b46,#292129)}
+.dwCategory2{background:linear-gradient(145deg,#28546b,#101e2b)}
+.dwCategory3{background:linear-gradient(145deg,#59708f,#233151)}
+.dwCategory4{background:linear-gradient(145deg,#b65f87,#3b2245)}
+.dwCategory5{background:linear-gradient(145deg,#61854a,#163c34)}
+.dwCinematicRebuild .dwPlatformFeed{padding-top:15px}
+.dwCinematicRebuild .dwPlatformFeedHeading h1{font-size:clamp(19px,3vw,26px)}
+/* Five-second, nonblocking composition: branding -> search -> poster -> controls -> cards -> categories. */
+@keyframes dwAssembleDown{from{opacity:0;transform:translate3d(0,-24px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes dwAssembleSearch{from{opacity:0;transform:translate3d(0,15px,0) scaleX(.76)}to{opacity:1;transform:translate3d(0,0,0) scaleX(1)}}
+@keyframes dwAssembleCinema{from{opacity:0;transform:translate3d(0,45px,0) scale(.88)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+@keyframes dwAssembleRise{from{opacity:0;transform:translate3d(0,30px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes dwAssembleCard{from{opacity:0;transform:translate3d(32px,30px,0) scale(.92)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+.dwOpening .dwEntranceBrand{animation:dwAssembleDown 800ms cubic-bezier(.2,.8,.2,1) 0ms both}
+.dwOpening .dwEntranceTop{animation:dwAssembleDown 950ms cubic-bezier(.2,.8,.2,1) 250ms both}
+.dwOpening .dwEntranceSearch{animation:dwAssembleSearch 1250ms cubic-bezier(.2,.8,.2,1) 480ms both}
+.dwOpening .dwEntranceArtwork{animation:dwAssembleCinema 1650ms cubic-bezier(.2,.9,.2,1) 950ms both}
+.dwOpening .dwEntranceTransport{animation:dwAssembleRise 1050ms cubic-bezier(.2,.8,.2,1) 1900ms both}
+.dwOpening .dwEntranceActions{animation:dwAssembleRise 1000ms cubic-bezier(.2,.8,.2,1) 2300ms both}
+.dwOpening .dwEntranceContinue{animation:dwAssembleRise 850ms cubic-bezier(.2,.8,.2,1) 2700ms both}
+.dwOpening .dwHomeVideoCard{animation-name:dwAssembleCard;animation-duration:1000ms;animation-timing-function:cubic-bezier(.2,.8,.2,1);animation-fill-mode:both}
+.dwOpening .dwEntranceDiscover{animation:dwAssembleRise 800ms cubic-bezier(.2,.8,.2,1) 3450ms both}
+.dwOpening .dwHomeCategoryCard{animation-name:dwAssembleCard;animation-duration:650ms;animation-timing-function:cubic-bezier(.2,.8,.2,1);animation-fill-mode:both}
+.dwOpening .dwPlatformFeed{animation:dwAssembleRise 950ms cubic-bezier(.2,.8,.2,1) 4050ms both}
+/* Playback overlay is a clean page, not a second, cramped black-glass widget. */
+.deepwatch .dwHomeInspiredPlayer{position:fixed;inset:0;z-index:1000;background:var(--dw-bg);color:var(--dw-fg);overflow-y:auto;overscroll-behavior:contain}
+.deepwatch .dwHomeInspiredPlayer .deepwatchScreenInner{
+ width:min(100%,1120px);max-width:1120px;padding:calc(14px + env(safe-area-inset-top,0px)) clamp(12px,2vw,30px) max(28px,env(safe-area-inset-bottom));
+ margin:0 auto;border:0;border-radius:0;box-shadow:none;background:transparent;
+}
+.dwHomeInspiredPlayer .dwPlayerBrand{margin:0 auto 14px;font-size:clamp(21px,2.8vw,28px);font-weight:850;letter-spacing:-.065em;text-align:center}
+.dwHomeInspiredPlayer .dwPlayerBrand span{color:var(--dw-gold);font-size:.62em}
+.deepwatch .dwHomeInspiredPlayer .deepwatchScreenTop{
+ width:100%;max-width:none;min-height:54px;display:flex;align-items:center;gap:8px;
+ border-radius:999px;border:1px solid var(--dw-glass-edge);margin:0 0 13px;
+ padding:7px 10px;background:var(--dw-glass);box-shadow:0 6px 20px #00000012;
+}
+.deepwatch .dwHomeInspiredPlayer .deepwatchScreenTop button{
+ flex:0 0 auto;width:42px;height:42px;background:var(--dw-glass);color:var(--dw-fg);
+ border:1px solid var(--dw-glass-edge);border-radius:50%;
+ display:grid;place-items:center;font-size:21px;cursor:pointer;
+}
+.dwHomeInspiredPlayer .dwCleanPlayerTitle{flex:1;min-width:0;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:750;color:var(--dw-fg);font-size:clamp(12px,2.4vw,17px)}
+.deepwatch .dwHomeInspiredPlayer .dwPlayerSearch{
+ display:flex;align-items:center;gap:9px;margin:0 0 17px;
+ padding:3px 15px;border-radius:999px;border:1px solid #c99b4d55;
+ background:var(--dw-glass);box-shadow:0 5px 14px #c99b4d0a;
+}
+.deepwatch .dwHomeInspiredPlayer .dwPlayerSearch input{
+ flex:1;min-width:0;min-height:42px;font:inherit;font-size:14px;
+ color:var(--dw-fg);border:0;outline:0;background:transparent
+}
+.deepwatch .dwHomeInspiredPlayer .dwPlayerSearch button{
+ flex:0 0 auto;border:0;background:transparent;color:var(--dw-fg);cursor:pointer;
+ font-size:12px;font-weight:700;
+}
+.deepwatch .dwHomeInspiredPlayer .deepwatchWatchCanvas{width:100%;max-width:none;display:block}
+.deepwatch .dwHomeInspiredPlayer .dwTheater:not(.dwTheaterExpanded){
+ border:1px solid #c99b4d90;border-radius:22px;box-shadow:0 13px 26px #0003,0 0 10px #c99b4d35;overflow:hidden
+}
+.deepwatch .dwHomeInspiredPlayer .deepwatchPlayer{width:100%;aspect-ratio:16/9;border-radius:inherit;overflow:hidden;background:#000}
+.deepwatch .dwHomeInspiredPlayer .deepwatchPlayer iframe{display:block;width:100%;height:100%;border:0}
+.deepwatch .dwHomeInspiredPlayer .dwCompactControls{
+ display:flex;justify-content:center;align-items:center;gap:clamp(7px,2vw,22px);
+ margin:12px auto 7px;max-width:650px;width:100%;
+}
+.deepwatch .dwHomeInspiredPlayer .dwCompactControls button{
+ background:var(--dw-navy);color:#f4f7fc;border:1px solid #ffffff45;
+ border-radius:50%;width:clamp(39px,6.6vw,58px);height:clamp(39px,6.6vw,58px);
+ box-shadow:0 4px 13px #0003;flex:0 0 auto;
+}
+.deepwatch .dwHomeInspiredPlayer .dwCompactControls .deepwatchPlay{
+ background:radial-gradient(circle at 30% 25%,#fff,#dee6f2);color:#111c28;
+ width:clamp(62px,10vw,86px);height:clamp(62px,10vw,86px);
+ border:1px solid #e2eaf4;box-shadow:0 6px 24px #9cabb878;
+}
+.dwHomeInspiredPlayer .dwPlayerInfoRow{display:flex;align-items:center;gap:12px;justify-content:space-between;margin:7px 4px 16px}
+.dwHomeInspiredPlayer .dwPlayerInfoRow h2{font-size:clamp(18px,3.2vw,26px);letter-spacing:-.035em;line-height:1.2;margin:3px 0 2px}
+.dwHomeInspiredPlayer .dwPlayerInfoRow p{font-size:13px;color:var(--dw-sub);margin:0}
+.dwHomeInspiredPlayer .dwPlayerInfoRow button{flex:0 0 auto;padding:11px 17px;border:1px solid var(--dw-glass-edge);border-radius:999px;background:var(--dw-glass);color:var(--dw-fg);font-size:13px;font-weight:700;cursor:pointer}
+.deepwatch .dwHomeInspiredPlayer .dwDiscussionRegion{margin-top:5px}
+.deepwatch .dwHomeInspiredPlayer .dwDiscussionTabs{
+ margin:0 auto 14px;padding:5px;border-radius:999px;background:var(--dw-glass);
+ max-width:660px;border:1px solid var(--dw-glass-edge);box-shadow:0 6px 20px #0001;
+}
+.deepwatch .dwHomeInspiredPlayer .dwDiscussionTabs button{background:transparent;border:0;color:var(--dw-fg);border-radius:999px;padding:11px 14px;font-weight:750}
+.deepwatch .dwHomeInspiredPlayer .dwDiscussionTabs button[aria-selected=true]{background:linear-gradient(135deg,#b28b51,#493c2e);color:#fff;border:0;box-shadow:0 3px 12px #ae84485c}
+.deepwatch .dwHomeInspiredPlayer .dwDiscussionPane{
+ width:100%;max-width:900px;margin:0 auto;min-height:130px;max-height:none;
+ background:var(--dw-glass);border:1px solid var(--dw-glass-edge);border-radius:22px;
+ box-shadow:0 6px 24px #0000000c;color:var(--dw-fg);
+}
+.deepwatch .dwHomeInspiredPlayer .dwTimedHeading{color:var(--dw-fg)}
+.deepwatch .dwHomeInspiredPlayer .dwTimedHeading button{color:var(--dw-fg);background:var(--dw-glass);border:1px solid var(--dw-glass-edge)}
+.deepwatch .dwHomeInspiredPlayer .dwTimedEntry{background:var(--dw-player-surface);color:var(--dw-fg)}
+.deepwatch .dwHomeInspiredPlayer .dwTimedComposer{background:var(--dw-player-surface);border:1px solid var(--dw-glass-edge);box-shadow:none}
+.deepwatch .dwHomeInspiredPlayer .dwTimedComposer input{color:var(--dw-fg)}
+.deepwatch .dwHomeInspiredPlayer .dwTimedComposer button{background:#203d38;color:#fff}
+.deepwatch .dwHomeInspiredPlayer .dwLandscapeWatermark{display:none}
+.deepwatch .dwHomeInspiredPlayer .dwPlayerMore{margin:20px auto 0;max-width:1000px}
+.dwPlayerMore h3{font-size:19px;letter-spacing:-.04em;margin:8px 0 12px}
+.dwPlayerMoreRail{display:flex;gap:12px;overflow-x:auto;padding-bottom:10px;scroll-snap-type:x proximity}
+.dwPlayerMoreRail button{position:relative;flex:0 0 clamp(180px,24vw,245px);border:0;border-radius:15px;overflow:hidden;background:#141b24;color:#fff;padding:0;aspect-ratio:16/10;text-align:left;scroll-snap-align:start;cursor:pointer}
+.dwPlayerMoreRail img{width:100%;height:100%;object-fit:cover}
+.dwPlayerMoreRail span{position:absolute;left:0;bottom:0;right:0;display:block;padding:20px 12px 10px;background:linear-gradient(0deg,#000e,transparent);font-size:13px;font-weight:730;line-height:1.2}
+.deepwatch .dwHomeInspiredPlayer .deepwatchSettings{color:#fff}
+@media(max-width:620px){
+ .dwCinematicRebuild .dwPlatformHeader{gap:7px;padding:calc(6px + env(safe-area-inset-top,0px)) 12px 10px}
+ .dwCinematicRebuild .dwHeaderCenterBrand{font-size:23px}
+ .dwCinematicRebuild .dwPlatformTop{gap:6px}
+ .dwCinematicRebuild .dwPlatformIdentity strong{font-size:18px}
+ .dwCinematicRebuild .dwPlatformSearch input{min-height:45px;font-size:13px}
+ .dwCinematicRebuild .dwPlatformCategories{margin:2px auto 0}
+ .dwCinematicLanding{padding:10px 12px}
+ .dwHomeArtwork{aspect-ratio:16/9;min-height:195px;border-radius:21px}
+ .dwHomeArtworkTitle{top:12px;left:14px}
+ .dwHomeArtworkTitle strong{font-size:clamp(16px,4vw,22px);max-width:80%;line-height:1.15}
+ .dwHomeArtworkTitle>span{font-size:8px}
+ .dwHomeArtworkFooter{padding:9px 12px;font-size:9px}
+ .dwHomeArtworkFooter button{padding:7px 11px}
+ .dwHomeTransport{padding:11px 2px 5px;gap:clamp(11px,4vw,27px)}
+ .dwHomeQuickActions{margin:8px auto 20px}
+ .dwHomeQuickActions button{font-size:11px}
+ .dwHomeContinue,.dwHomeDiscover{margin:19px 0}
+ .dwHomeVideoCard{flex-basis:45%;min-width:156px}
+ .dwHomeCategoryCard{flex-basis:104px;height:106px}
+ .deepwatch .dwHomeInspiredPlayer .deepwatchScreenInner{padding:calc(10px + env(safe-area-inset-top,0px)) 9px max(20px,env(safe-area-inset-bottom))}
+ .deepwatch .dwHomeInspiredPlayer .deepwatchScreenTop button{width:37px;height:37px;font-size:18px}
+ .dwHomeInspiredPlayer .dwPlayerBrand{font-size:22px;margin:0 auto 11px}
+ .deepwatch .dwHomeInspiredPlayer .dwPlayerSearch{margin-bottom:11px}
+ .deepwatch .dwHomeInspiredPlayer .dwTheater:not(.dwTheaterExpanded){border-radius:16px}
+ .deepwatch .dwHomeInspiredPlayer .dwCompactControls{gap:clamp(5px,1.6vw,10px);margin:10px auto 6px}
+ .deepwatch .dwHomeInspiredPlayer .dwCompactControls button{width:39px;height:39px}
+ .deepwatch .dwHomeInspiredPlayer .dwCompactControls .deepwatchPlay{width:62px;height:62px}
+ .dwHomeInspiredPlayer .dwPlayerInfoRow{gap:8px;margin:4px 3px 14px}
+ .dwHomeInspiredPlayer .dwPlayerInfoRow h2{font-size:17px}
+ .dwHomeInspiredPlayer .dwPlayerInfoRow button{padding:9px 11px;font-size:11px}
+ .deepwatch .dwHomeInspiredPlayer .dwDiscussionTabs{gap:4px;margin-top:0;padding:4px}
+ .deepwatch .dwHomeInspiredPlayer .dwDiscussionPane{border-radius:16px;max-height:none}
+ .dwPlayerMoreRail button{flex-basis:45%}
+}
+@media(prefers-reduced-motion:reduce){
+ .dwOpening .dwEntranceBrand,.dwOpening .dwEntranceTop,.dwOpening .dwEntranceSearch,
+ .dwOpening .dwEntranceArtwork,.dwOpening .dwEntranceTransport,.dwOpening .dwEntranceActions,
+ .dwOpening .dwEntranceContinue,.dwOpening .dwEntranceDiscover,.dwOpening .dwHomeVideoCard,
+ .dwOpening .dwHomeCategoryCard,.dwOpening .dwPlatformFeed{animation:none!important}
+ .dwHomeArtworkPlay,.dwHomeVideoCard,.dwHomeCategoryCard,.dwHomeTransport button{transition:none}
+}
+
+.dwCinematicRebuild .dwTopSettings{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;width:min(100%,960px);margin:-2px auto 3px;padding:8px;border-radius:16px;background:var(--dw-glass);border:1px solid var(--dw-glass-edge);box-shadow:0 6px 20px #00000012}
+.dwCinematicRebuild .dwTopSettings button{min-height:38px;padding:8px 13px;border:1px solid var(--dw-glass-edge);border-radius:999px;background:var(--dw-player-surface);color:var(--dw-fg);font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.dwCinematicRebuild button:focus-visible,.dwHomeInspiredPlayer button:focus-visible,.dwHomeInspiredPlayer input:focus-visible{outline:2px solid var(--dw-gold);outline-offset:3px}
+@media(prefers-reduced-transparency:reduce){.dwCinematicRebuild .dwPlatformHeader,.dwCinematicRebuild .dwPlatformSearch,.dwCinematicRebuild .dwTopSettings,.deepwatch .dwHomeInspiredPlayer .deepwatchScreenTop,.deepwatch .dwHomeInspiredPlayer .dwDiscussionPane{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--dw-player-surface)}}
+
+/* Immersive cinema: prevent persistent headers, large exit labels and discussion
+   controls from occupying the view while video plays. A transparent, accessible
+   tap target on the iframe reveals controls without forcing a playback restart. */
+.deepwatch .dwHomeInspiredPlayer .dwTheater{isolation:isolate}
+.deepwatch .dwHomeInspiredPlayer .dwTheaterWake{
+ position:absolute;inset:0;z-index:6;width:100%;height:100%;
+ display:block;cursor:pointer;padding:0;margin:0;border:0;
+ background:transparent;appearance:none;-webkit-appearance:none;
+ -webkit-tap-highlight-color:transparent;
+}
+.deepwatch .dwHomeInspiredPlayer .dwTheaterWake:focus-visible{
+ outline:3px solid #d9ac63;outline-offset:-5px;
+}
+.deepwatch .dwHomeInspiredPlayer .dwTheaterExit,
+.deepwatch .dwHomeInspiredPlayer .dwTheaterExpanded .dwTheaterExit,
+.deepwatch .dwHomeInspiredPlayer .dwTheater:fullscreen .dwTheaterExit{
+ top:calc(env(safe-area-inset-top,0px) + 14px);
+ right:calc(env(safe-area-inset-right,0px) + 14px);
+ z-index:9;width:42px;height:42px;min-width:42px;
+ justify-content:center;align-items:center;padding:0;
+ border-radius:50%;border:1px solid #ffffff6b;
+ background:#05060882;color:#fff;font-size:21px;
+ box-shadow:0 3px 16px #0006;
+ transition:opacity .28s ease,visibility .28s ease;
+}
+.deepwatch .dwHomeInspiredPlayer .dwTheaterExit{display:none}
+.deepwatch .dwHomeInspiredPlayer .dwTheaterExpanded .dwTheaterExit,
+.deepwatch .dwHomeInspiredPlayer .dwTheater:fullscreen .dwTheaterExit{display:flex}
+.deepwatch .dwHomeInspiredPlayer.dwChromeHidden .dwTheaterExit,
+.deepwatch .dwHomeInspiredPlayer.dwChromeHidden .dwTheaterExpanded .dwTheaterExit,
+.deepwatch .dwHomeInspiredPlayer.dwChromeHidden .dwTheater:fullscreen .dwTheaterExit{
+ opacity:0!important;visibility:hidden!important;pointer-events:none!important;
+}
+/* Hide the extra page text/search/reviews and all the transport chrome after 3.8s.
+   The video remains mounted and continues playing, also in fullscreen on iOS. */
+.deepwatch .dwHomeInspiredPlayer .dwPlayerBrand,
+.deepwatch .dwHomeInspiredPlayer .deepwatchScreenTop,
+.deepwatch .dwHomeInspiredPlayer .dwPlayerSearch,
+.deepwatch .dwHomeInspiredPlayer .dwCompactControls,
+.deepwatch .dwHomeInspiredPlayer .dwPlayerInfoRow,
+.deepwatch .dwHomeInspiredPlayer .dwDiscussionRegion,
+.deepwatch .dwHomeInspiredPlayer .deepwatchSettings,
+.deepwatch .dwHomeInspiredPlayer .dwPlayerMore{
+ transition:opacity .3s ease,transform .3s ease,visibility .3s ease,max-height .3s ease;
+}
+.deepwatch .dwHomeInspiredPlayer.dwChromeHidden .dwPlayerBrand,
+.deepwatch .dwHomeInspiredPlayer.dwChromeHidden .deepwatchScreenTop,
+.deepwatch .dwHomeInspiredPlayer.dwChromeHidden .dwPlayerSearch,
+.deepwatch .dwHomeInspiredPlayer.dwChromeHidden .dwCompactControls,
+.deepwatch .dwHomeInspiredPlayer.dwChromeHidden .dwPlayerInfoRow,
+.deepwatch .dwHomeInspiredPlayer.dwChromeHidden .dwDiscussionRegion,
+.deepwatch .dwHomeInspiredPlayer.dwChromeHidden .deepwatchSettings,
+.deepwatch .dwHomeInspiredPlayer.dwChromeHidden .dwPlayerMore{
+ opacity:0!important;visibility:hidden!important;pointer-events:none!important;
+ height:0!important;min-height:0!important;max-height:0!important;
+ margin-top:0!important;margin-bottom:0!important;padding-top:0!important;
+ padding-bottom:0!important;border-top-width:0!important;border-bottom-width:0!important;
+ overflow:hidden!important;transform:translateY(-8px);
+}
+.deepwatch .dwHomeInspiredPlayer.dwChromeHidden .deepwatchScreenInner{
+ padding-top:max(4px,env(safe-area-inset-top,0px));
+}
+@media(prefers-reduced-motion:reduce){
+ .deepwatch .dwHomeInspiredPlayer .dwTheaterExit,
+ .deepwatch .dwHomeInspiredPlayer .dwPlayerBrand,
+ .deepwatch .dwHomeInspiredPlayer .deepwatchScreenTop,
+ .deepwatch .dwHomeInspiredPlayer .dwPlayerSearch,
+ .deepwatch .dwHomeInspiredPlayer .dwCompactControls,
+ .deepwatch .dwHomeInspiredPlayer .dwPlayerInfoRow,
+ .deepwatch .dwHomeInspiredPlayer .dwDiscussionRegion,
+ .deepwatch .dwHomeInspiredPlayer .deepwatchSettings,
+ .deepwatch .dwHomeInspiredPlayer .dwPlayerMore{transition:none!important}
+}

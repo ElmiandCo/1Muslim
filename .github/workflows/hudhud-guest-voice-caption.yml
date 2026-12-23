@@ -1,0 +1,35 @@
+name: HudHud guest ephemeral speech captions
+on:
+  pull_request:
+    branches: [main, fix/search-home-compact-explore-header-20261202]
+    types: [opened, reopened, synchronize, ready_for_review]
+    paths:
+      - app/lib/hudhud-guest-voice-caption.ts
+      - app/lib/use-hudhud-guest-voice-caption.ts
+      - app/search/SearchGuestHudHudHome.tsx
+      - app/search/hudhud-guest-live-voice.css
+      - scripts/hudhud-guest-voice-caption.test.mjs
+      - .github/workflows/hudhud-guest-voice-caption.yml
+  push:
+    branches: [fix/hudhud-guest-voice-current-production-20261202]
+permissions:
+  contents: read
+jobs:
+  test-typecheck-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - name: Ephemeral captions, source safety and existing guest Home regressions
+        run: node --experimental-strip-types --test scripts/hudhud-guest-voice-caption.test.mjs scripts/hudhud-photo-touch-viewport.test.mjs
+      - name: TypeScript check
+        run: npx tsc --noEmit
+      - name: Next production build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://example.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'ci-placeholder-anon-key' }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'ci-placeholder-publishable-key' }}

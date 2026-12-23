@@ -1,0 +1,13 @@
+/* The two duplicate green listening/transcript capsules are retired.
+ * Keep only the independent, subtle ready-to-send arrow affordance.
+ * The green mic pause button and the existing Say anything controls remain. */
+.smhPage .smhSearchForm.smhReadyToSend .smhSubmit:not(:disabled){
+ animation:smhSubtleQueryReady 1.8s ease-in-out infinite;
+}
+@keyframes smhSubtleQueryReady{
+ 0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(47,159,106,.15)}
+ 55%{transform:scale(1.075);box-shadow:0 0 0 5px rgba(47,159,106,.04)}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhPage .smhSearchForm.smhReadyToSend .smhSubmit{animation:none!important}
+}

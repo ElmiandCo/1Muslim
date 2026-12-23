@@ -1,0 +1,62 @@
+/* Shared guest/member HudHud Command Center — one scrollable area, no
+ * second floating speech box, no changes to the fixed image or tier row. */
+.shcStack[data-command-center="true"] .shcCommandCopy{
+ scroll-behavior:smooth;
+ overflow-y:auto!important;
+ overscroll-behavior-y:contain;
+}
+.shcStack[data-command-center="true"] .shcInlineSpeech p{
+ color:#1765d1!important;
+ font-size:clamp(19px,3vw,24px)!important;
+ line-height:1.55!important;
+ font-weight:610!important;
+ overflow-wrap:anywhere;
+}
+.shcStack[data-command-center="true"] .shcInlineSpeechLabel{
+ color:#1958ae!important;
+}
+.shcStack[data-command-center="true"] .shcNarratedFullText,
+.shcStack[data-command-center="true"] .shcLiveNarratedText,
+.shcStack[data-command-center="true"] .shcKeyPassages p{
+ color:#147744!important;
+ font-size:clamp(19px,3vw,24px)!important;
+ line-height:1.55!important;
+ overflow-wrap:anywhere;
+}
+.shcStack[data-command-center="true"] .shcLiveWord.isCurrent,
+.shcStack[data-command-center="true"] .shcNarratedFullText mark{
+ color:#075a33!important;
+}
+.shcStack[data-command-center="true"] .shcInlineSpeech{
+ margin-bottom:10px;
+ border-bottom:1px solid rgba(27,96,179,.15);
+ padding-bottom:8px;
+}
+.shcStableRoot[data-command-resizable="true"]{
+ transition:height 950ms cubic-bezier(.22,.76,.22,1)!important;
+}
+.shcStack[data-night="true"][data-command-center="true"] .shcInlineSpeech p{
+ color:#8cbdff!important;
+}
+.shcStack[data-night="true"][data-command-center="true"] .shcNarratedFullText,
+.shcStack[data-night="true"][data-command-center="true"] .shcLiveNarratedText,
+.shcStack[data-night="true"][data-command-center="true"] .shcKeyPassages p{
+ color:#83e6af!important;
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .shcStableRoot[data-command-resizable="true"],
+ .shcStack[data-command-center="true"] .shcCommandCopy{
+  scroll-behavior:auto!important;transition:none!important;
+ }
+}
+
+/* Invisible but keyboard-accessible tap-through on a VERIFIED single photo.
+ * Shown only after the narrated request completes, never over thumbnails. */
+.shcPhotoFloat .shcRequestedPhotoTap{
+ position:absolute;inset:0 0 32px;z-index:28;display:block;
+ padding:0;border:0;background:transparent!important;cursor:help;
+ pointer-events:auto!important;touch-action:manipulation;
+}
+.shcPhotoFloat .shcRequestedPhotoTap:focus-visible{
+ outline:4px solid #d7ac2c;outline-offset:-6px;
+}

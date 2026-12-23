@@ -1,0 +1,39 @@
+.hdpRoot{background:#f7faf8;color:#173d34;min-height:100dvh;font-family:system-ui,-apple-system,sans-serif;padding:0 18px 45px}
+.hdpRoot *{box-sizing:border-box}
+.hdpTop{max-width:1080px;margin:auto;min-height:80px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.hdpTop a{font-size:13px;text-decoration:none;color:#286e5c}
+.hdpTop b{font-size:21px;letter-spacing:-.04em}
+.hdpIntro{max-width:1080px;margin:32px auto 38px}
+.hdpIntro small,.hdpPanel>small{font-size:11px;letter-spacing:.13em;color:#278269;font-weight:800}
+.hdpIntro h1{font-size:clamp(43px,6vw,65px);line-height:1.05;letter-spacing:-.065em;margin:12px 0}
+.hdpIntro em{font-style:normal;color:#278269}
+.hdpIntro p{max-width:690px;color:#6c8179;line-height:1.55}
+.hdpGrid{display:grid;grid-template-columns:1fr 1.1fr;gap:20px;max-width:1080px;margin:auto;align-items:start}
+.hdpPanel{background:white;border:1px solid #ddeae4;border-radius:27px;padding:27px;box-shadow:0 14px 40px #213e3314}
+.hdpPanel h2{font-size:clamp(22px,2.8vw,29px);letter-spacing:-.04em;margin:11px 0}
+.hdpPanel h2:not(:first-child){margin-top:31px}
+.hdpPanel h3{margin-top:23px;font-size:16px}
+.hdpPanel p{font-size:14px;line-height:1.6;color:#586f67}
+.hdpPanel label{display:block;font-size:13px;font-weight:700;color:#356053;margin:15px 0}
+.hdpPanel input,.hdpPanel textarea,.hdpPanel select{display:block;width:100%;border:1px solid #cbded5;border-radius:13px;background:#fdfefd;padding:13px 14px;margin-top:7px;outline-color:#23947a;color:#254a3e;font:500 14px/1.45 system-ui,sans-serif}
+.hdpPanel textarea{min-height:120px;resize:vertical}
+.hdpPanel button{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:999px;background:#1c7661;color:white;min-height:43px;padding:10px 17px;cursor:pointer;font:700 13px/1.2 system-ui,sans-serif}
+.hdpPanel button.hdpAlt{background:#eaf4ee;color:#216a5c}
+.hdpPanel button:disabled{opacity:.48;cursor:not-allowed}
+.hdpPanel button:focus-visible{outline:3px solid #20a18b;outline-offset:2px}
+.hdpCurrent{border:1px solid #e5f0e8;border-radius:12px;background:#f2faf6;padding:14px;font-size:13px;overflow-wrap:anywhere}
+.hdpAssignment,.hdpEditor{border-top:1px solid #e2ebe6;margin-top:25px;padding-top:15px}
+.hdpRow{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}
+.hdpPanel small{font-size:12px;line-height:1.5;color:#718b7f}
+.hdpVerify{background:#f3f9f5;border-radius:16px;padding:18px;margin:20px 0}
+.hdpVerify span{display:inline-block;color:#1b805e;font-size:12px;font-weight:700;margin-left:11px}
+.hdpPreview{padding:19px;background:#ecf8ef;border:1px solid #abcfb7;border-radius:17px;margin:20px 0}
+.hdpPreview>b{font-size:13px;color:#29725b}
+.hdpEntry{background:#f5f9f6;border-left:3px solid #75b79b;border-radius:0 12px 12px 0;padding:12px 15px;margin:14px 0}
+.hdpEntry b{font-size:12px;text-transform:capitalize}
+.hdpEntry p{margin:10px 0}
+.hdpPanel details{background:#f9fcfa;border-radius:13px;padding:14px;margin-top:20px}
+.hdpPanel details summary{cursor:pointer;font-size:13px;font-weight:750}
+.hdpNotice{max-width:1080px;margin:22px auto;border-radius:13px;background:#e8f5eb;color:#305a47;padding:14px;font-size:13px}
+.hdpRoot footer{max-width:1080px;margin:30px auto;color:#7d9286;font-size:12px;line-height:1.5}
+@media(max-width:760px){.hdpRoot{padding:0 13px 35px}.hdpTop{min-height:64px}.hdpTop b{font-size:17px}.hdpIntro{margin:23px auto 25px}.hdpIntro p{font-size:14px}.hdpGrid{grid-template-columns:1fr;gap:12px}.hdpPanel{padding:21px;border-radius:22px}}

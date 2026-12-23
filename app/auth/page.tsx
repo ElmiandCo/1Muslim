@@ -9,11 +9,11 @@ import RisingEnergyOrbs from "../components/RisingEnergyOrbs";
 import homeStyles from "../home-hub.module.css";
 import CelestialOrb from "../components/CelestialOrb";
 import AdmissionJourney from "../components/AdmissionJourney";
-import SeamlessEntry from "../components/SeamlessEntry";
+
 
 const safeNext = () => {
   const p = new URLSearchParams(window.location.search).get("next");
-  if (!p?.startsWith("/") || p.startsWith("//") || p.startsWith("/\\\\") || p.includes("://")) return "/profile";
+  if (!p?.startsWith("/") || p.startsWith("//") || p.startsWith("/\\\\") || p.includes("://")) return "/search";
   const match = p.match(/^\/profile\/([0-9a-f-]{36})(?:[?#].*)?$/i);
   return match ? `/profile?member=${encodeURIComponent(match[1])}` : p;
 };
@@ -37,20 +37,32 @@ export default function AuthPage() {
   const [emailLogin,setEmailLogin]=useState(false);
   const [visionVisible,setVisionVisible]=useState(true);
   const [entryStage,setEntryStage]=useState<"welcome"|"membership"|"guest"|"auth">("welcome");
-  const [entryReady,setEntryReady]=useState(false);
-  useEffect(()=>{setEntryReady(true)},[]);
+  const [entryReady,setEntryReady]=useState(true);
+  useEffect(()=>{
+    // Returning from Sign in/Join should give the member the same quiet brand
+    // welcome on Search Home, even if they browsed anonymously first.
+    try{sessionStorage.removeItem("1muslim:search-intro:v1")}catch{}
+    setEntryReady(true);
+  },[]);
 
 
   useEffect(() => {
-    // First-time guests see the real homepage before a sign-in screen.
-    // Explicit sign-in, signup, OAuth and protected-route redirects remain available.
+    // Authentication now takes place IN the public Search Home where the
+    // search pill seamlessly becomes a progressive sign-in or join form.
+    // Keep the original guided Shahada route available as a safe fallback.
     const params=new URLSearchParams(window.location.search);
-    const explicit=params.has("next")||params.has("shahada")||params.has("method")||params.has("login")||params.has("error");
-    try {
-      if(!explicit&&sessionStorage.getItem("1muslim:homepage-visited-v1")!=="yes"){
-        window.location.replace("/");
-      }
-    } catch {}
+    const guided=params.has("shahada")||params.has("method");
+    const requestedSignup=params.get("mode")==="signup"||params.get("signup")==="1";
+    const destination=safeNext();
+    const redirectFor=(member:boolean)=>{
+      const search=new URL("/search",window.location.origin);
+      search.searchParams.set("auth",guided?(member?"shahada":"signup"):requestedSignup?"signup":"signin");
+      if(destination!=="/search")search.searchParams.set("next",destination);
+      window.location.replace(search.pathname+search.search);
+    };
+    // Old explicit guided links now use the SAME white HudHud stage too.
+    if(guided){void createClient().auth.getUser().then(({data:{user}})=>redirectFor(Boolean(user))).catch(()=>redirectFor(false));return;}
+    redirectFor(false);
   },[]);
 
   useEffect(() => {
@@ -123,10 +135,8 @@ export default function AuthPage() {
   // Preserve the legacy guided Shahada route when explicitly requested.
   const authParams=typeof window!=="undefined"?new URLSearchParams(window.location.search):null;
   const guidedShahada=authParams?.has("shahada")||authParams?.has("method");
-  if(entryReady&&!guidedShahada){
-    const destination=safeNext();
-    const requestedSignup=authParams?.get("mode")==="signup"||authParams?.get("signup")==="1";
-    return <main style={{minHeight:"100dvh",background:"#f7f9f8"}}><SeamlessEntry initialStage={requestedSignup?"signup":"signin"} returnTo={destination} onClose={()=>window.location.assign("/")}/></main>;
+  if(entryReady||guidedShahada){
+    return <main style={{minHeight:"100dvh",background:"#fff"}} aria-label="Opening 1Muslim secure sign in"/>;
   }
   const embedded=typeof window!=="undefined"&&new URLSearchParams(window.location.search).has("embedded");
   if(entryStage!=="auth")return <main className={"authPreview "+(day?"authPreviewDay":"")+" authEntryShell"+(embedded?" authEntryEmbedded":"")}>

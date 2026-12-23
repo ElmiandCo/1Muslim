@@ -1,5 +1,6 @@
 import {NextResponse} from "next/server";
 import {createClient} from "../../../../utils/supabase/server";
+import {loadQuranSnapshot} from "../../../lib/quran-journey-runtime";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
@@ -22,15 +23,9 @@ export async function POST(request:Request){
   if(authError||!user)return NextResponse.json({error:"Please sign in to create your private AI reading overview."},{status:401,headers:responseHeaders});
   const body=await request.json().catch(()=>({}));
   const favoriteInput=typeof body?.favoriteVerse==="string"&&VALID.test(body.favoriteVerse)?body.favoriteVerse:null;
-  const rows:Reading[]=[];
-  const limit=1000;
-  // RLS and explicit user-id scoping: no access to another member's Quran history.
-  for(let offset=0;offset<30000;offset+=limit){
-   const {data,error}=await db.from("quran_reading_events").select("verse_key,read_on").eq("user_id",user.id).order("read_on",{ascending:false}).range(offset,offset+limit-1);
-   if(error)return NextResponse.json({error:"Reading history could not be loaded."},{status:503,headers:responseHeaders});
-   rows.push(...(data||[]) as Reading[]);
-   if(!data||data.length<limit)break;
-  }
+  const snapshot=await loadQuranSnapshot(db,user.id);
+  if(body?.expectedJourneyId!==undefined&&body.expectedJourneyId!==(snapshot.state.current?.id||null))return NextResponse.json({error:"Your journey changed. Refresh your reading analytics first."},{status:409,headers:responseHeaders});
+  const rows=snapshot.readings;
   const unique=new Set<string>(),chapters=new Set<number>(),days=new Set<string>();
   const now=new Date();
   const today=dateKey(now),seven=dateKey(new Date(now.getTime()-6*86400000)),previousSeven=dateKey(new Date(now.getTime()-13*86400000));

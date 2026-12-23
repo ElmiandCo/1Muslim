@@ -3,9 +3,12 @@ on:
   push:
     branches:
       - main
+      - release/v3.9
   pull_request:
     branches:
       - main
+      - release/v3.9
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 jobs:
   validate:
@@ -20,6 +23,48 @@ jobs:
         run: node --experimental-strip-types --test scripts/live-cinema.test.mjs scripts/live-cinema-integration.test.mjs
       - name: LiveGuests policy and integration contract tests
         run: node --experimental-strip-types --test scripts/live-guests.test.mjs scripts/live-guests-integration.test.mjs
+      - name: Unlocked earned-badge entitlement regression tests
+        run: node --experimental-strip-types --test scripts/unlocked-challenge-badges.test.mjs
+      - name: v3.9 integrated regression suites
+        run: >-
+          node --experimental-strip-types --test
+          scripts/deepwatch-hero-preview.test.mjs
+          scripts/location-onboarding.test.mjs
+          scripts/profile-avatar-position.test.mjs
+          scripts/member-region-privacy.test.mjs
+          scripts/tiktok-import.test.mjs
+          scripts/navigation-shell.test.mjs
+          scripts/remove-crescent-star-regression.test.mjs
+          scripts/search-home-routing.test.mjs
+          scripts/search-home-gallery.test.mjs
+          scripts/member-search-handoff.test.mjs
+          scripts/web-search-experiences.test.mjs
+          scripts/remove-symbol-appwide.test.mjs
+          scripts/hudhud-voice-authorization.test.mjs
+          scripts/hudhud-website-intent.test.mjs
+          scripts/hudhud-tab-navigation.test.mjs
+          scripts/hudhud-verse-display.test.mjs
+          scripts/hudhud-synced-storyboard.test.mjs
+          scripts/hudhud-cinematic-glide.test.mjs
+          scripts/hudhud-search-home-motion.test.mjs
+          scripts/hudhud-image-first-home.test.mjs
+          scripts/search-hudhud-card-stack.test.mjs
+          scripts/hudhud-media-director.test.mjs
+          scripts/hudhud-director-roles.test.mjs
+          scripts/hudhud-universal-entrance.test.mjs
+          scripts/hudhud-photo-dismiss.test.mjs
+          scripts/hudhud-member-voice-actions.test.mjs
+          scripts/ai-app-hudhud-metadata.test.mjs
+          scripts/release-receipt.test.mjs
+      - name: HudHud owner-approved calm photo, game and living orb regressions
+        run: >-
+          node --experimental-strip-types --test
+          scripts/hudhud-game-calm-session.test.mjs
+          scripts/hudhud-living-orb-helix.test.mjs
+          scripts/hudhud-calm-home-20261205.test.mjs
+          scripts/hudhud-curated-muslim-photos.test.mjs
+      - name: HudHud live voice transcription and premium typography regression
+        run: node --experimental-strip-types --test scripts/hudhud-voice-instant-search-20261205.test.mjs
       - name: TypeScript validation
         run: npx tsc --noEmit
       - name: Production build
@@ -28,3 +73,54 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://example.supabase.co' }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'ci-placeholder-anon-key' }}
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'ci-placeholder-publishable-key' }}
+
+  # Review candidate only. Distinct, nondeployable fixture artifact:
+  # never reuse a build compiled with real public service configuration.
+  isolated-browser-acceptance:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.head_ref == 'bot/v39-issue-1593-45171964688' ||
+       github.head_ref == 'feat/revenue-agents-pilot-20261220' ||
+       github.head_ref == 'ui/1shop-icon-only-save-actions-dec23')
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install fixture dependencies and browser engines
+        run: |
+          npm ci --no-audit --no-fund
+          npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps chromium webkit
+      - name: Build and exercise isolated fixture (never deploy)
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          case "$HEAD_REF" in
+            feat/revenue-agents-pilot-20261220) campaigns=1; icons=0 ;;
+            ui/1shop-icon-only-save-actions-dec23) campaigns=0; icons=1 ;;
+            bot/v39-issue-1593-45171964688) campaigns=0; icons=0 ;;
+            *) exit 1 ;;
+          esac
+          sudo unshare --net -- bash -c '
+            set -euo pipefail
+            ip link set lo up
+            exec runuser -u "$1" -- env -i HOME="$2" PATH="$3" \
+              NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:3211 \
+              NEXT_PUBLIC_SUPABASE_ANON_KEY=ci-placeholder-anon-key \
+              NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=ci-placeholder-publishable-key \
+              NEXT_PUBLIC_HUDHUD_GUEST_MAINTENANCE=off NEXT_TELEMETRY_DISABLED=1 \
+              HUDHUD_RELEASE_CAMPAIGNS="$4" HUDHUD_RELEASE_ICON_SAVES="$5" \
+              bash -c "set -euo pipefail; ./node_modules/.bin/next build; bash scripts/run-release-browser-smoke.sh"
+          ' -- "$(id -un)" "$HOME" "$PATH" "$campaigns" "$icons"
