@@ -38,3 +38,11 @@ test("known reserve refusal never becomes a recovered upload",async()=>{
  let reads=0;const f=fixture({reserve:async()=>false,findReservation:async()=>{reads++;return null}});
  assert.equal((await savePrivateCloudUpload(input,f.deps)).kind,"limit");assert.equal(reads,0);assert.deepEqual(f.calls,[]);
 });
+
+test("unconfirmed Storage POST retains an aborted reservation for late-write reconciliation",async()=>{
+ for(const put of [async()=>false,async()=>{throw Error("lost Storage response")}]) {
+  const f=fixture({put});
+  assert.equal((await savePrivateCloudUpload(input,f.deps)).kind,"unavailable");
+  assert.deepEqual(f.calls,["reserve","abort"]);
+ }
+});
