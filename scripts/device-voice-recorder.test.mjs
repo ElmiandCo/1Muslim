@@ -52,15 +52,18 @@ test("unsupported and empty payloads never claim success; extensions follow actu
  assert.equal(voiceFileExtension("audio/webm;codecs=opus"),"webm");assert.equal(voiceFileExtension("audio/mp4"),"m4a");assert.equal(voiceFileExtension("audio/ogg; codecs=opus"),"ogg");assert.equal(voiceFileExtension("application/pdf"),null);
 });
 
-test("only the exact device-only Files workspace is available to guests during maintenance and normal operation",()=>{
+test("Files denies guests and anonymous users, retains member-only local tools",()=>{
  const proxy=readFileSync(new URL("../utils/supabase/proxy.ts",import.meta.url),"utf8");
  const route=readFileSync(new URL("../app/drive/page.tsx",import.meta.url),"utf8");
  const workspace=readFileSync(new URL("../app/drive/FilesWorkspace.tsx",import.meta.url),"utf8");
- assert.match(proxy,/const deviceFilesPage = request\.nextUrl\.pathname === "\/drive";/);
- assert.match(proxy,/const publicPath=deviceFilesPage\|\|/);
- assert.match(proxy,/const guestAllowed = deviceFilesPage \|\|/);
- assert.doesNotMatch(proxy,/startsWith\("\/drive/);
- assert.match(route,/import FilesWorkspace from "\.\/FilesWorkspace"/);
- assert.doesNotMatch(route,/DriveFolderBrowser|createClient|supabase/);
+ const publicPath=proxy.match(/const publicPath=([\s\S]*?);\s*if\(publicPath\)/)?.[1];
+ const guestAllowed=proxy.match(/const guestAllowed = ([\s\S]*?);\s*if \(!guestAllowed\)/)?.[1];
+ assert.ok(publicPath&&guestAllowed);
+ assert.doesNotMatch(publicPath+guestAllowed,/\/drive|deviceFilesPage/);
+ assert.match(proxy,/if \(!guestAllowed\)[\s\S]*?supabase\.auth\.getUser/);
+ assert.match(route,/await db\.auth\.getUser\(\)/);
+ assert.match(route,/if\(error\|\|!user\|\|user\.is_anonymous\)redirect\("\/auth\?next=%2Fdrive"\)/);
+ assert.match(route,/<FilesWorkspace key=\{user\.id\}\/>/);
+ assert.doesNotMatch(route,/DriveFolderBrowser/);
  assert.doesNotMatch(workspace,/\/api\/drive\/|DriveFolderBrowser|localStorage|sessionStorage/);
 });

@@ -1,4 +1,12 @@
-// This exact route is a public device-only workspace; do not mount private
-// collections here without a separately verified authenticated boundary.
+import {redirect} from "next/navigation";
+import {createClient} from "../../utils/supabase/server";
 import FilesWorkspace from "./FilesWorkspace";
-export default function DrivePage(){return <FilesWorkspace/>;}
+
+export const dynamic="force-dynamic";
+// Member-only device workspace; no cloud persistence or provider transfer.
+export default async function DrivePage(){
+ const db=await createClient();
+ const {data:{user},error}=await db.auth.getUser();
+ if(error||!user||user.is_anonymous)redirect("/auth?next=%2Fdrive");
+ return <FilesWorkspace key={user.id}/>;
+}
