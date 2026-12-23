@@ -87,6 +87,8 @@ test("authorized decoded artwork is not deferred to the final slide and image sw
  assert.ok(!layer.includes("AI-generated illustration · HudHud"));
  assert.ok(layer.includes("closingIllustration&&!privateConversation&&!explicitTextOnly"));
  assert.ok(layer.includes("!pinnedPhoto&&!browsing&&!mediaExpanded"));
+ assert.ok(layer.includes("generatedArrival.scene===visualIndex"));
+ assert.ok(layer.includes("old?.session===presentationKey&&old.src===generatedSrc?old:"));
  assert.ok(!swipe.includes("go(direction)"));
  assert.ok(!swipe.includes("onPause"));
  assert.ok(!swipe.includes("onSelectSlide"));
