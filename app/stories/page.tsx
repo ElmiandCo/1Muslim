@@ -17,9 +17,8 @@ export default async function StoriesPage({searchParams}:{searchParams:Promise<{
   const {data:profile}=await db.from("profiles").select("display_name,first_name,last_name,avatar_url,avatar_gender,gender,avatar_config").eq("id",user.id).maybeSingle();
   const displayName=profile?.display_name?.trim()||[profile?.first_name,profile?.last_name].filter(Boolean).join(" ")||"Member";
   const fallback=profile?.avatar_gender==="female"||profile?.gender==="female"?"/assets/avatars/Default-women.png":"/assets/avatars/default-male.jpg";
-  const config=profile?.avatar_config as Record<string,unknown>|null;
-  const equipped=config?.selectedAvatarUrl;
-  const candidate=typeof equipped==="string"?equipped:profile?.avatar_url;
+  const config=profile?.avatar_config&&typeof profile.avatar_config==="object"&&!Array.isArray(profile.avatar_config)?profile.avatar_config as Record<string,unknown>:{};
+  const candidate=typeof config.selectedAvatarUrl==="string"?config.selectedAvatarUrl:profile?.avatar_url;
   const photo=typeof candidate==="string"&&/^(https:\/\/|\/assets\/avatars\/)/.test(candidate)?candidate:fallback;
   const params=await searchParams;
   return <StoriesWorkspace key={user.id} memberId={user.id} name={displayName} avatar={photo} requestedMode={storiesLaunchMode(params.mode)} nonce={typeof params.draft==="string"?params.draft.slice(0,80):""}/>;

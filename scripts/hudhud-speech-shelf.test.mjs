@@ -41,8 +41,12 @@ test("history is a shelf only inside docked HudHud, not a duplicate history or n
  assert.match(shelf,/useEffect\(\(\)=>\{/);
  assert.match(shelf,/historyRef\.current/);
  assert.match(shelf,/scroller\.scrollTop=scroller\.scrollHeight/);
- assert.match(shelf,/requestAnimationFrame/);
- assert.match(shelf,/scroller\.scrollTo\(\{top:scroller\.scrollHeight,behavior:"instant"\}\)/);
+ assert.match(shelf,/if\(mode==="hidden"\|\|openedOnce\.current\)return/);
+ assert.match(shelf,/openedOnce\.current=true;scroller\.scrollTop=scroller\.scrollHeight/);
+ assert.doesNotMatch(shelf,/scroller\.scrollTo\(\{top:scroller\.scrollHeight/);
+ const dismiss=shelf.match(/const dismissOverlay=\(\)=>\{([\s\S]*?)\n \};/)?.[1];
+ assert.ok(dismiss);assert.match(dismiss,/setInlineReading\(true\)/);
+ assert.doesNotMatch(dismiss,/setMode|setDragHeight|dispatchEvent|scrollTo|\.scrollTop|reset\(/);
  assert.match(css,/\.shcSpeechWindow/);
  assert.match(css,/\.shcSpeechShelf\[data-mode="full"\]/);
  assert.match(css,/\.shcSpeechShelf\[data-mode="hidden"\]/);
@@ -387,12 +391,15 @@ test("explicit Stop fences delayed first results even without speechstart or int
  assert.ok(inline.includes('removeEventListener(WRITING_SPEECH_EVENT,capture);endWritingDictation(dictationIntent.current)'));
 });
 
-test("idle typography erases both complete halves together; actual activity hides the prompt",()=>{
- const ribbon=read("app/search/HudHudConversationRibbon.tsx"),css=read("app/search/hudhud-light-keyboard.css");
- assert.ok(ribbon.includes('<span>Tap to talk,</span>{" "}<span>or Type below.</span>'));
+test("owner-approved clean keyboard ribbon has no idle coaching or lower arrows, retains actual speech states and gestures",()=>{
+ const ribbon=read("app/search/HudHudConversationRibbon.tsx");
+ assert.doesNotMatch(ribbon,/Tap to talk|or Type below|hhIdleTypography|hhConversationNav|hhConversationIdentity/);
  assert.ok(ribbon.includes('!draftActive&&!draft&&!talkIntent&&!speaking&&!micNotice'));
- assert.ok(css.includes('hhEraseIdleHalf 280ms steps(14,end) both'));
- assert.doesNotMatch(ribbon,/hhConversationIdentity/);
+ assert.ok(ribbon.includes('role==="thinking"?"Thinking…"'));
+ assert.ok(ribbon.includes('role==="listening"?"I’m listening."'));
+ assert.ok(ribbon.includes('hhConversationMicNotice'));
+ assert.ok(ribbon.includes('onNavigate?.(direction)'));
+ assert.ok(ribbon.includes('onExpand()'));
 });
 test("idle preview selects a local visual preference and never starts audio recognition",()=>{
  const ribbon=read("app/search/HudHudConversationRibbon.tsx"),voice=read("app/components/HudHudVoiceRibbon.tsx"),stack=read("app/search/SearchHudHudCardStack.tsx");

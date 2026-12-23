@@ -18,13 +18,13 @@ export function createHomeRequestController(scope,{onChange=()=>{},newId=()=>glo
   try{onChange(state)}catch{/* A display observer cannot interrupt the actual request. */}
   return true;
  };
- const begin=eligible=>{
+ const begin=(eligible,anchor)=>{
   if(closed||!state||eligible!==true)return null;
   let id;try{id=newId()}catch{return null}
   const at=readTime(),sequence=state.lastSequence+1;
   if(at===null||!Number.isSafeInteger(sequence))return null;
   const original={sessionId:state.sessionId,ownerId:state.ownerId,id,sequence};
-  const next=applyHomeRequestActivity(state,{...original,status:"running",at});
+  const next=applyHomeRequestActivity(state,{...original,status:"running",at,anchor});
   if(next===state)return null;
   lastAt=at;publish(next);
   let settled=false;

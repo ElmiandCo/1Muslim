@@ -39,6 +39,7 @@ export default function HudHudCreatorStudio({memberId,name,avatar,night,initialS
  const portraits=useStoriesPortraits(memberId);
  const [failedPortraits,setFailedPortraits]=useState<Record<string,string>>({});
  const [project,setProject]=useState<Project>(()=>emptyProject(initialStory,initialMode));
+ const liveProject=useRef(project);liveProject.current=project;
  const [panel,setPanel]=useState<"script"|"cast"|"location"|"wardrobe"|"props"|"settings">("script");
  const [characterEditor,setCharacterEditor]=useState(initialCharacter);
  const [editingId,setEditingId]=useState<string|null>(null);
@@ -164,7 +165,7 @@ export default function HudHudCreatorStudio({memberId,name,avatar,night,initialS
    const latest=directorContext.current;
    if(!controller.signal.aborted&&request.current===controller&&latest.characterEditor===editor&&latest.editingId===target){
     if(editor){if(latest.description!==before)return;setDescription(current=>current===before?data.reply!.trim().slice(0,limit):current)}
-    else{if(latest.project!==snapshot)return;setProject(current=>current===snapshot?{...current,story:data.reply!.trim().slice(0,limit)}:current)}
+    else{if(liveProject.current!==snapshot){setStatus("Direction changed. Improve again when ready.");return}setProject(current=>current===snapshot?{...current,story:data.reply!.trim().slice(0,limit)}:current)}
     setStatus("Review the improved direction before creating.");
    }
   }catch(error){if(!controller.signal.aborted)setStatus(error instanceof Error?error.message:"Could not improve the direction.")}
@@ -210,6 +211,7 @@ export default function HudHudCreatorStudio({memberId,name,avatar,night,initialS
    if(!response.ok||!payload.reply?.trim())throw Error(payload.error||"HudHud could not review this script.");
    const review=parseStudioScreenplay(snapshot,payload.reply);
    if(!controller.signal.aborted&&screenplayFlight.current===flight&&request.current===controller){
+    if(liveProject.current!==project){setStatus("Screenplay changed. Request a fresh supporting-scene review.");return}
     setScreenplayReview({snapshot,review,owner:flight.owner,signature:flight.signature});
     setStatus(review.additions.length?"Supporting-scene draft ready. Review before applying.":"No additional scenes proposed. Original unchanged.");
    }
@@ -242,7 +244,7 @@ export default function HudHudCreatorStudio({memberId,name,avatar,night,initialS
    const response=await fetch("/api/discover/ask",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query:"Creative writing",message,chat:true,responseLanguage:"auto"}),signal:controller.signal,cache:"no-store"});
    const payload=await response.json() as {reply?:string;error?:string};
    if(!response.ok||!payload.reply?.trim())throw Error(payload.error||"HudHud could not write this draft.");
-   if(!controller.signal.aborted&&request.current===controller){setProject(p=>p===project?{...p,script:payload.reply!.slice(0,12000)}:p);setPanel("script");setStatus("AI draft ready to review and edit.")}
+   if(!controller.signal.aborted&&request.current===controller){if(liveProject.current!==project){setStatus("Draft changed. Create again when ready.");return}setProject(p=>p===project?{...p,script:payload.reply!.slice(0,12000)}:p);setPanel("script");setStatus("AI draft ready to review and edit.")}
   }catch(error){if(!controller.signal.aborted)setStatus(error instanceof Error?error.message:"Could not write this draft.")}
   finally{if(!controller.signal.aborted)setBusy(false)}
  };

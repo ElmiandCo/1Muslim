@@ -92,10 +92,14 @@ test("Explore publishes source-credited real images and both narrator cards subs
  const hook=read("app/search/useHudHudTopicImages.ts");
  const stack=read("app/search/SearchHudHudCardStack.tsx");
  const layer=read("app/components/HudHudLayeredPresentation.tsx");
- assert.match(rail,/publishHomeSourcedPhotos\(lastQuery,photos\)/);
- assert.match(rail,/const publicTopic=planHudHudMedia\(lastQuery,""\)\.subject\|\|lastQuery/);
+ assert.match(rail,/publishHomeSourcedPhotos\(activeTopic,photos\)/);
+ assert.match(rail,/const publicTopic=planHudHudMedia\(activeTopic,""\)\.subject;/);
+ assert.match(rail,/if\(!publicTopic\)\{setPhotosFor\(""\);return\}/);
+ assert.doesNotMatch(rail,/\.subject\|\|(?:lastQuery|activeTopic)/);
  assert.match(rail,/encodeURIComponent\(publicTopic\)/);
- assert.match(rail,/publishHomeSourcedPhotos\(query\.trim\(\)\|\|lastQuery,sourced\)/);
+ assert.match(rail,/publishHomeSourcedPhotos\(activeTopic,sourced\)/);
+ assert.match(rail,/if\(!controller\.signal\.aborted\)/);
+ assert.match(rail,/return\(\)=>controller\.abort\(\)/);
  assert.match(hook,/useHomeSourcedPhotos\(question\)/);
  assert.match(hook,/hudHudPhotoIsRelevant\(photo\.title,question,answer\)/);
  assert.match(hook,/hudHudApprovedPlaceVisual\(url,question,answer,photo\.pageUrl\)/);
