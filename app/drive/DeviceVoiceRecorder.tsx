@@ -21,7 +21,7 @@ export default function DeviceVoiceRecorder({onAdd}:{onAdd:(file:File)=>boolean}
  const releasePreview=()=>{if(objectUrl.current){URL.revokeObjectURL(objectUrl.current);objectUrl.current=""}};
  const discard=()=>{control.current?.cancel();releasePreview();setTake(null);setNotice("")};
  useEffect(()=>{
-  setSupported(Boolean(navigator.mediaDevices?.getUserMedia&&typeof MediaRecorder!=="undefined"));
+  setSupported(typeof navigator.mediaDevices?.getUserMedia==="function"&&typeof MediaRecorder!=="undefined");
   const c=createDeviceVoiceRecorder({
    requestStream:()=>navigator.mediaDevices.getUserMedia({audio:true}),
    makeRecorder,onState:setState,onTake:result=>{
