@@ -1,3 +1,4 @@
+import {readFileSync} from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createDeviceVoiceRecorder,voiceFileExtension,VOICE_MAX_MS,VOICE_MAX_BYTES} from "../app/drive/device-voice-recorder.mjs";
@@ -49,4 +50,17 @@ test("cancel invalidates captured late events from the old attempt",async()=>{
 test("unsupported and empty payloads never claim success; extensions follow actual MIME",async()=>{
  const f=fixture({mime:"video/mp4"});await f.c.start();f.recorder.emit(new Blob(["x"],{type:"video/mp4"}));f.c.stop();f.recorder.ended();assert.equal(f.phase(),"error");assert.equal(f.takes.length,0);
  assert.equal(voiceFileExtension("audio/webm;codecs=opus"),"webm");assert.equal(voiceFileExtension("audio/mp4"),"m4a");assert.equal(voiceFileExtension("audio/ogg; codecs=opus"),"ogg");assert.equal(voiceFileExtension("application/pdf"),null);
+});
+
+test("only the exact device-only Files workspace is available to guests during maintenance and normal operation",()=>{
+ const proxy=readFileSync(new URL("../utils/supabase/proxy.ts",import.meta.url),"utf8");
+ const route=readFileSync(new URL("../app/drive/page.tsx",import.meta.url),"utf8");
+ const workspace=readFileSync(new URL("../app/drive/FilesWorkspace.tsx",import.meta.url),"utf8");
+ assert.match(proxy,/const deviceFilesPage = request\.nextUrl\.pathname === "\/drive";/);
+ assert.match(proxy,/const publicPath=deviceFilesPage\|\|/);
+ assert.match(proxy,/const guestAllowed = deviceFilesPage \|\|/);
+ assert.doesNotMatch(proxy,/startsWith\("\/drive/);
+ assert.match(route,/import FilesWorkspace from "\.\/FilesWorkspace"/);
+ assert.doesNotMatch(route,/DriveFolderBrowser|createClient|supabase/);
+ assert.doesNotMatch(workspace,/\/api\/drive\/|DriveFolderBrowser|localStorage|sessionStorage/);
 });
