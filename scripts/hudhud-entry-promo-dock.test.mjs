@@ -2,14 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
-test("entry promo preserves a single media node, sound, and four-second idle return",()=>{
+test("entry promo preserves a single media node, independent sound, pause and one playback",()=>{
  const gate=read("app/search/HomeIntroBoundary.tsx"),promo=read("app/search/HomeEntryPromoDock.tsx"),css=read("app/search/hudhud-entry-promo-dock.css");
  assert.equal((gate.match(/<HomeEntryPromoDock\b/g)||[]).length,1);
  assert.equal((promo.match(/<video\b/g)||[]).length,1);
  assert.ok(gate.includes("(open||promoHandoff)&&portalTarget"));
  assert.ok(gate.includes("home={promoHandoff} moving={open&&exiting}"));
- assert.ok(gate.includes("},4000)"));
- assert.ok(gate.includes("navigationFocused||orbitHold!==null"));
+ assert.ok(!gate.includes("setAdActive(true)"));
+ assert.ok(gate.includes("orbitHold!==null"));
  assert.ok(promo.includes(".hhPanes .shcPhotoEntrance"));
  assert.ok(promo.includes("onClick={toggleSound}"));
  assert.ok(promo.includes("node.muted=!node.muted"));

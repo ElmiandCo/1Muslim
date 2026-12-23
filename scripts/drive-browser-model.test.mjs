@@ -55,7 +55,10 @@ test("private preview accepts only exact shared signer origin, bucket, item, typ
  const signedUrl=base+"/storage/v1/object/sign/hudhud-private-collections/"+b+"/"+a+".png?token=fixture";
  assert.equal(drivePreviewExtension("application/pdf"),null);
  assert.equal(drivePreviewExtension("audio/mpeg"),null);
- assert.equal(parseDrivePreviewLink({signedUrl,expiresIn:60},item,base),signedUrl);
+ assert.equal(parseDrivePreviewLink({signedUrl,expiresIn:60},item,base,b),signedUrl);
+ assert.equal(parseDrivePreviewLink({signedUrl,expiresIn:60},item,base,c),null);
+ assert.equal(parseDrivePreviewLink({signedUrl,expiresIn:60},item,base,undefined),null);
+ assert.equal(parseDrivePreviewLink({signedUrl,expiresIn:60},item,base,""),null);
  for(const bad of [
   signedUrl.replace(base,"https://other.example"),
   signedUrl.replace("https:","http:"),
@@ -66,13 +69,14 @@ test("private preview accepts only exact shared signer origin, bucket, item, typ
   signedUrl.replace("?token=fixture",""),
   signedUrl+"&token=second",signedUrl+"&redirect=1",signedUrl+"#frag",
   signedUrl.replace("https://","https://user@example.org@")
- ])assert.equal(parseDrivePreviewLink({signedUrl:bad,expiresIn:60},item,base),null);
- assert.equal(parseDrivePreviewLink({signedUrl,expiresIn:600},item,base),null);
- assert.equal(parseDrivePreviewLink({signedUrl,expiresIn:60},item,undefined),null);
- assert.equal(parseDrivePreviewLink({signedUrl,expiresIn:60},{...item,mediaType:"application/pdf"},base),null);
+  ,signedUrl.replace(b+"/",c+"/")
+ ])assert.equal(parseDrivePreviewLink({signedUrl:bad,expiresIn:60},item,base,b),null);
+ assert.equal(parseDrivePreviewLink({signedUrl,expiresIn:600},item,base,b),null);
+ assert.equal(parseDrivePreviewLink({signedUrl,expiresIn:60},item,undefined,b),null);
+ assert.equal(parseDrivePreviewLink({signedUrl,expiresIn:60},{...item,mediaType:"application/pdf"},base,b),null);
  for(const [mediaType,ext] of [["image/jpeg",".jpg"],["video/mp4",".mp4"]]){
   const url=signedUrl.replace(".png?token",ext+"?token");
-  assert.equal(parseDrivePreviewLink({signedUrl:url,expiresIn:60},{...item,mediaType},base),url);
+  assert.equal(parseDrivePreviewLink({signedUrl:url,expiresIn:60},{...item,mediaType},base,b),url);
  }
 });
 
@@ -97,4 +101,4 @@ test("Drive uses its actual container width, not the mobile viewport, to keep co
 });
 
 test("Private keeps real nested folder commands behind a single plus and an optional organization mode",()=>{const source=readFileSync(new URL("../app/drive/DriveFolderBrowser.tsx",import.meta.url),"utf8");assert.match(source,/<h2>Private<\/h2>/);assert.match(source,/aria-label="New folder" aria-expanded=\{newFolderOpen\}/);assert.match(source,/\(newFolderOpen\|\|rename\)&&<form/);assert.match(source,/parent:folderId,name,before:null,revision:current.revision/);assert.match(source,/organizing&&<div className=\{styles.actions\}/);assert.match(source,/setTrail\(next\)/);});
-test("Centered private preview preserves validated signing and requires deliberate download",()=>{const source=readFileSync(new URL("../app/drive/DriveFolderBrowser.tsx",import.meta.url),"utf8");const css=readFileSync(new URL("../app/drive/DriveFolderBrowser.module.css",import.meta.url),"utf8");assert.match(source,/<dialog ref=\{dialog\}/);assert.match(source,/node\.showModal\(\)/);assert.match(source,/parseDrivePreviewLink\(await response\.json\(\),item,process\.env\.NEXT_PUBLIC_SUPABASE_URL\)/);assert.match(source,/onClick=\{\(\)=>void prepareDownload\(\)\}/);assert.match(source,/size>item\.bytes/);assert.match(source,/size!==item\.bytes/);assert.match(source,/URL\.revokeObjectURL/);assert.match(source,/download=\{"1Muslim-"\+item.id/);assert.match(source,/<video src=\{link\} controls playsInline/);assert.match(css,/prefers-reduced-motion:reduce\)\{\.fileRows/);assert.match(css,/dialog\.preview\{position:fixed;inset:0/);});
+test("Centered private preview preserves validated signing and requires deliberate download",()=>{const source=readFileSync(new URL("../app/drive/DriveFolderBrowser.tsx",import.meta.url),"utf8");const css=readFileSync(new URL("../app/drive/DriveFolderBrowser.module.css",import.meta.url),"utf8");assert.match(source,/<dialog ref=\{dialog\}/);assert.match(source,/node\.showModal\(\)/);assert.match(source,/parseDrivePreviewLink\(await response\.json\(\),item,process\.env\.NEXT_PUBLIC_SUPABASE_URL,ownerId\)/);assert.match(source,/headers:\{"x-drive-owner":ownerId\},referrerPolicy:"no-referrer"/);assert.match(source,/ownerSessionKey\?<OwnerBrowser key=\{ownerSessionKey\} ownerId=\{ownerSessionKey\}/);assert.match(source,/onClick=\{\(\)=>void prepareDownload\(\)\}/);assert.match(source,/size>item\.bytes/);assert.match(source,/size!==item\.bytes/);assert.match(source,/URL\.revokeObjectURL/);assert.match(source,/download=\{item\.displayName\|\|"1Muslim-"\+item\.id/);assert.match(source,/<video src=\{link\} controls playsInline/);assert.match(css,/prefers-reduced-motion:reduce\)\{\.fileRows/);assert.match(css,/dialog\.preview\{position:fixed;inset:0/);});

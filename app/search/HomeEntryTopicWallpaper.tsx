@@ -2,6 +2,7 @@
 import {useEffect,useState} from "react";
 import {ENTRY_KAABA_PHOTO,ENTRY_KAABA_WALLPAPER,ENTRY_TOPICS,type EntryTopic} from "../lib/hudhud-entry-launch";
 import {HOME_GALLERY_PHOTOS,homeHeroPhotoUrl} from "./search-home-gallery-data";
+import {peekHudHudShopPreview} from "./useHudHudShopResults";
 
 type Photo={title:string;imageUrl:string;pageUrl:string;source:string;attribution?:string;license?:string;licenseUrl?:string};
 const find=(title:string):Photo=>{
@@ -20,6 +21,7 @@ const walls:Record<EntryTopic,Photo[]>={
  space:[find("Stars and galaxies")],
  nature:[find("Mountain landscapes"),find("Ocean and coastline")],
  news:[find("Cities and discovery")],
+ games:[],
  commercial:[]
 };
 const warm=new Map<string,HTMLImageElement>();
@@ -33,15 +35,17 @@ function warmWallpaper(photo:Photo){
 }
 type Frame={topic:EntryTopic;photo:Photo};
 type State={current:Frame|null;previous:Frame|null;status:"loading"|"ready"|"unavailable";requested:EntryTopic};
-export default function HomeEntryTopicWallpaper({topic,active,showCredit}:{topic:EntryTopic;active:boolean;showCredit:boolean}){
+export default function HomeEntryTopicWallpaper({topic,active,showCredit,lens=false}:{topic:EntryTopic;active:boolean;showCredit:boolean;lens?:boolean}){
  const [state,setState]=useState<State>({current:null,previous:null,status:"loading",requested:topic});
  useEffect(()=>{
   if(!active)return;
   let alive=true,timer=0,cleanup=()=>{};
   setState(old=>({...old,requested:topic,status:"loading",previous:null}));
+  const cached=topic==="shop"&&lens?peekHudHudShopPreview():null;
+  const photos:Photo[]=cached?[{title:cached.title,imageUrl:cached.imageUrl!,pageUrl:cached.productUrl,source:cached.merchant},...walls[topic]]:walls[topic];
   const attempt=(index:number)=>{
    if(topic==="commercial"){if(alive)setState({current:null,previous:null,status:"ready",requested:topic});return}
-   const photo=walls[topic][index];
+   const photo=photos[index];
    if(!photo){if(alive)setState({current:null,previous:null,status:"unavailable",requested:topic});return}
    const img=new Image();
    let finished=false;
@@ -60,9 +64,9 @@ export default function HomeEntryTopicWallpaper({topic,active,showCredit}:{topic
   };
   attempt(0);
   return()=>{alive=false;cleanup()};
- },[topic,active]);
+ },[topic,active,lens]);
  useEffect(()=>{
-  if(!active||state.status!=="ready"||state.current?.topic!==topic)return;
+  if(lens||!active||state.status!=="ready"||state.current?.topic!==topic)return;
   const index=ENTRY_TOPICS.findIndex(x=>x.id===topic);
   const timer=window.setTimeout(()=>{
    if(document.hidden)return;
@@ -72,17 +76,17 @@ export default function HomeEntryTopicWallpaper({topic,active,showCredit}:{topic
    }
   },350);
   return()=>clearTimeout(timer);
- },[active,topic,state.status,state.current]);
+ },[active,topic,state.status,state.current,lens]);
  useEffect(()=>{
   if(!state.previous)return;
   const timer=window.setTimeout(()=>setState(old=>old.current===state.current?{...old,previous:null}:old),220);
   return()=>clearTimeout(timer);
  },[state.current,state.previous]);
- const displayed=state.current;
+ const displayed=state.current?.topic===topic?state.current:null;
  const label=ENTRY_TOPICS.find(x=>x.id===topic)?.label||"Explore";
  return <div className="hhEntryWallpapers" data-topic={displayed?.topic||topic} aria-busy={state.status==="loading"}>
   <div className="hhEntryPhotoFallback" aria-hidden="true"><span>{label}</span></div>
-  {state.previous&&<img className="hhEntryWallPrevious" key={"old:"+state.previous.photo.imageUrl} src={state.previous.photo.imageUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
+  {state.previous?.topic===topic&&<img className="hhEntryWallPrevious" key={"old:"+state.previous.photo.imageUrl} src={state.previous.photo.imageUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
   {displayed&&<img className="hhEntryWallCurrent" key={displayed.photo.imageUrl} src={displayed.photo.imageUrl} alt={displayed.photo.title} referrerPolicy="no-referrer"/>}
   {showCredit&&displayed&&<div className="hhEntryWallCredit">
    <strong>{displayed.photo.title}</strong><span>

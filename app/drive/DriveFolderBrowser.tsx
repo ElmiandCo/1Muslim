@@ -200,7 +200,7 @@ function PrivateDrivePreview({item,ownerId,onClose}:{item:DriveItem;ownerId:stri
    setLink(url);setStatus("");timer=setTimeout(expire,remaining);
   }catch{if(!controller.signal.aborted){setLink(null);setStatus("Private preview is unavailable. Close and reopen to try again.");}}})();
   return ()=>{controller.abort();clearDownload();if(timer!==undefined)clearTimeout(timer);document.removeEventListener("visibilitychange",visibility);};
- },[item]);
+ },[item,ownerId]);
  const failed=()=>{clearDownload();setDownload(null);setDownloading(false);setLink(null);setStatus("Private preview could not load. Close and reopen to try again.");};
  async function prepareDownload(){
   if(!link||request.current||item.bytes<1||item.bytes>67108863)return;
