@@ -48,6 +48,7 @@ export async function POST(request:Request){
    },
    bucketReady:async()=>{const {data,error}=await db.storage.getBucket(PRIVATE_COLLECTION_BUCKET);return !error&&data?.id===PRIVATE_COLLECTION_BUCKET&&data.public===false},
    reserve:b=>rpc("hudhud_private_upload_reserve",{p_owner:b.owner,p_id:b.id,p_type:b.mediaType,p_bytes:b.bytes,p_sha:b.sha,p_name:b.displayName}),
+   findReservation:async b=>{const {data,error}=await db.from("hudhud_private_collection_uploads").select("id,owner_id,media_type,byte_count,content_sha256,display_name,aborted_at").eq("owner_id",b.owner).eq("id",b.id).maybeSingle();if(error)throw Error("Private reservation confirmation unavailable");return data},
    put:async(path,data,type)=>{const result=await bucket.upload(path,Buffer.from(data),{contentType:type,upsert:false,cacheControl:"0"});return !result.error&&result.data?.path===path},
    read:async path=>{const {data,error}=await bucket.download(path);if(error||!data||data.size>PRIVATE_UPLOAD_MAX_BYTES)throw Error("Readback unavailable");return new Uint8Array(await data.arrayBuffer())},
    finish:b=>rpc("hudhud_private_upload_finish",{p_owner:b.owner,p_id:b.id}),

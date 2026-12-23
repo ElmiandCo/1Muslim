@@ -8,7 +8,7 @@ const input={owner,bytes,mediaType:"text/plain",filename:"note.txt"};
 function fixture(overrides={}){
  let pending=false,aborted=false,stored=null,row=null;const calls=[];
  const deps={newId:()=>id,digest:b=>createHash("sha256").update(b).digest("hex"),verifyImage:async()=>true,decodeText:b=>new TextDecoder("utf-8",{fatal:true}).decode(b),bucketReady:async()=>true,
- reserve:async()=>{calls.push("reserve");pending=true;return true},put:async(_,b)=>{calls.push("put");stored=b;return true},read:async()=>stored,
+ reserve:async()=>{calls.push("reserve");pending=true;return true},findReservation:async()=>null,put:async(_,b)=>{calls.push("put");stored=b;return true},read:async()=>stored,
  finish:async b=>{calls.push("finish");row={id:b.id,owner_id:b.owner,object_path:b.path,media_type:b.mediaType,byte_count:b.bytes,content_sha256:b.sha,display_name:b.displayName,deleted_at:null,created_at:"2026-12-22T21:00:00Z"};pending=false;return true},
  findPublished:async()=>row,abort:async()=>{calls.push("abort");if(!pending||row)return false;aborted=true;return true},
  remove:async()=>{assert.equal(aborted,true);calls.push("remove")},forget:async()=>{calls.push("forget");return true},...overrides};
@@ -20,3 +20,21 @@ test("quota or missing private bucket never uploads",async()=>{let f=fixture({bu
 test("failed readback aborts unpublished reservation before cleanup",async()=>{const f=fixture({read:async()=>new Uint8Array([3])});assert.equal((await savePrivateCloudUpload(input,f.deps)).kind,"unavailable");assert.deepEqual(f.calls,["reserve","put","abort","remove","forget"])});
 test("uncertain or unexpected published row never deleted",async()=>{for(const findPublished of [async()=>{throw Error("network")},async()=>({id:"unexpected"})]){const f=fixture({findPublished});assert.equal((await savePrivateCloudUpload(input,f.deps)).kind,"unavailable");assert.equal(f.calls.includes("remove"),false)}});
 test("canonical paths and safe names",()=>{assert.equal(privateObjectPath(owner,id,"text/plain"),owner+"/"+id+".txt");assert.equal(privateObjectPath("other",id,"image/png"),null);assert.equal(privateMediaName("../private\\file.html","image/png"),"_private_file.png");assert.equal(privateMediaName("take.webm","audio/webm;codecs=opus"),"take.webm")});
+
+function reservationRow(b){return {id:b.id,owner_id:b.owner,media_type:b.mediaType,byte_count:b.bytes,content_sha256:b.sha,display_name:b.displayName,aborted_at:null}}
+test("lost reserve reply recovers only the exact committed binding",async()=>{
+ let binding;
+ const f=fixture({reserve:async b=>{binding=b;throw Error("lost reply")},findReservation:async()=>reservationRow(binding)});
+ assert.equal((await savePrivateCloudUpload(input,f.deps)).kind,"saved");
+ assert.deepEqual(f.calls,["put","finish"]);
+});
+test("uncertain, wrong-owner, altered or aborted reservation never touches storage",async()=>{
+ for(const row of [()=>null,()=>{throw Error("lookup unavailable")},b=>({...reservationRow(b),owner_id:id}),b=>({...reservationRow(b),id:owner}),b=>({...reservationRow(b),media_type:"image/png"}),b=>({...reservationRow(b),byte_count:b.bytes+1}),b=>({...reservationRow(b),content_sha256:"b".repeat(64)}),b=>({...reservationRow(b),display_name:"other.txt"}),b=>({...reservationRow(b),aborted_at:"2026-12-23T00:00:00Z"})]){
+  let binding;const f=fixture({reserve:async b=>{binding=b;throw Error("lost reply")},findReservation:async()=>row(binding)});
+  assert.equal((await savePrivateCloudUpload(input,f.deps)).kind,"unavailable");assert.deepEqual(f.calls,[]);
+ }
+});
+test("known reserve refusal never becomes a recovered upload",async()=>{
+ let reads=0;const f=fixture({reserve:async()=>false,findReservation:async()=>{reads++;return null}});
+ assert.equal((await savePrivateCloudUpload(input,f.deps)).kind,"limit");assert.equal(reads,0);assert.deepEqual(f.calls,[]);
+});

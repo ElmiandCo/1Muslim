@@ -28,6 +28,7 @@ function deps(){
   newId:randomUUID,digest:bytes=>createHash("sha256").update(bytes).digest("hex"),decodeText:bytes=>new TextDecoder("utf-8",{fatal:true}).decode(bytes),verifyImage:async()=>false,
   bucketReady:async()=>true,
   reserve:async x=>pass(await rpc("hudhud_private_upload_reserve",{p_owner:x.owner,p_id:x.id,p_type:x.mediaType,p_bytes:x.bytes,p_sha:x.sha,p_name:x.displayName}),"reserve")===true,
+  findReservation:async x=>pass(await req(ledger+"?id=eq."+x.id+"&owner_id=eq."+x.owner,service),"reservation lookup")[0]??null,
   put:async(path,bytes,type)=>(await req("/storage/v1/object/"+bucket+"/"+path,service,"POST",Buffer.from(bytes),{"Content-Type":type,"x-upsert":"false"})).ok,
   read:async path=>{const res=await fetch(api+"/storage/v1/object/authenticated/"+bucket+"/"+path,{headers:{apikey:service,Authorization:"Bearer "+service}});assert.ok(res.ok);return new Uint8Array(await res.arrayBuffer())},
   finish:async x=>pass(await rpc("hudhud_private_upload_finish",{p_owner:x.owner,p_id:x.id}),"finish")===true,
@@ -64,4 +65,12 @@ const fail=await savePrivateCloudUpload({owner:a.id,bytes:body,mediaType:"text/p
 assert.equal(fail.kind,"unavailable");
 assert.deepEqual(pass(await req(ledger+"?select=id",service),"clean reservation"),[]);
 assert.equal(pass(await req(table+"?select=id",a.token),"published unaffected").length,1);
-console.log("Private cloud disposable Auth, Storage, owner snapshot, guarded cleanup and 60-second signer acceptance passed.");
+// Simulate transport failure AFTER the real disposable reservation committed.
+const recovery=deps(),realReserve=recovery.reserve;
+recovery.reserve=async x=>{assert.equal(await realReserve(x),true);throw Error("simulated lost reserve reply")};
+const recovered=await savePrivateCloudUpload({owner:a.id,bytes:body,mediaType:"text/plain",filename:"recovered.txt"},recovery);
+assert.equal(recovered.kind,"saved");
+assert.deepEqual(pass(await req(ledger+"?select=id",service),"no orphan reservation"),[]);
+assert.equal(pass(await req(table+"?select=id",a.token),"recovered row").length,2);
+assert.deepEqual(pass(await req(table+"?select=id",b.token),"other rows after recovery"),[]);
+console.log("Private cloud disposable Auth, Storage, owner snapshot, guarded cleanup, lost reserve reply and 60-second signer acceptance passed.");
