@@ -1,5 +1,6 @@
 import {HUDHUD_FOLLOWUP_TTL_MS,hudHudChoiceReply,type HudHudPendingOffer} from "./hudhud-offered-followup.mjs";
 import type {HudHudSpeechEntry} from "./hudhud-command-speech-review";
+import {deriveHomeConversationLabel,decodeHomeConversationAnchor,resolveHomeConversationMessage,type HomeConversationLabel,type HomeConversationAnchor} from "./hudhud-conversation-metadata.mjs";
 import {activePresentationRating} from "./hudhud-usage-rewards.mjs";
 import {hudHudUnresolvedPhotoReference} from "./hudhud-live-photo-intent.mjs";
 import {homeContextPhotoAnchor,resolveHomeContextPhoto,type ContextPhotoAnchor,type ContextPhotoResolution,type ContextPhotoEvidence} from "./hudhud-context-photo.ts";
@@ -7,8 +8,10 @@ import {homeContextPhotoAnchor,resolveHomeContextPhoto,type ContextPhotoAnchor,t
 type Message={role:"assistant"|"user";content:string};
 type Choice={label:string;text:string};
 type Prompt={question:string;choices:Choice[];quiz:boolean};
+export type HomeConversationReviewEntry=HudHudSpeechEntry&{conversationId?:string;turnId?:number};
 export type HomeTurn={
  id:number;message:string;at:number;history:Message[];chat:boolean;subject:string;
+ recentAnchor?:HomeConversationAnchor|null;
  photoReference?:boolean;photoResolution?:ContextPhotoResolution|null;photoAnchor?:ContextPhotoAnchor|null;
 };
 const tidy=(text:string)=>text.toLowerCase().normalize("NFKD").replace(/\p{M}/gu,"")
@@ -101,8 +104,14 @@ export function homeAskPayload(turn:HomeTurn,query:string,responseLanguage:strin
 /** One instance per mounted, authenticated Home identity. No storage or audio. */
 export function createHomeConversation(){
  let sequence=0,active:HomeTurn|null=null;
- let review:HudHudSpeechEntry[]=[];
+ let review:HomeConversationReviewEntry[]=[];
+ let group:{id:string|null;label:HomeConversationLabel}|null=null;
+ const startGroup=(subject:string,privateContext:boolean)=>{
+  let id:string|null=null;try{id=globalThis.crypto.randomUUID()}catch{/* No identity means no link, not a failed conversation. */}
+  return {id,label:deriveHomeConversationLabel(subject,privateContext)};
+ };
  let context:Message[]=[];
+ let historyListener:((turn:HomeTurn,answer:string,evidence?:ContextPhotoEvidence)=>void)|null=null;
  let last:{prompt:Prompt;at:number;subject:string;chat:boolean;photoAnchor:ContextPhotoAnchor|null}|null=null;
  let voice:{key:string;at:number}|null=null;
  const offer:{current:HudHudPendingOffer|null}={current:null};
@@ -131,13 +140,18 @@ export function createHomeConversation(){
  function begin(text:string,chat:boolean,now=Date.now()):HomeTurn{
   const message=text.trim().slice(0,1800);
   const plan=classify(message,now);
+  const previousSubject=last?.subject||"";
   if(plan.clear){last=null;context=[]}
   offer.current=null;
   // A referential photo request is a visual turn, not a new subject or a
   // private chat. Keep the prior question only as bounded conversation context.
   // Retrieval still needs an independently resolved public entity.
   const subject=plan.photoReference?(last?.subject||""):plan.reply&&last?last.subject:message.slice(0,160);
-  active={id:++sequence,message,chat,subject,at:now,history:homeContext(context),photoReference:plan.photoReference,photoResolution:chat?null:plan.photoResolution,
+  // A follow-up retains its logical conversation title and identity.
+  if(!group||plan.clear||plan.reset||(!plan.reply&&!plan.photoReference&&previousSubject&&tidy(previousSubject)!==tidy(subject)))group=startGroup(message,chat);
+  const id=++sequence;
+  const recentAnchor=group.id?decodeHomeConversationAnchor({conversationId:group.id,turnId:id,messageId:id*2,...group.label}):null;
+  active={id,message,chat,subject,at:now,history:homeContext(context),recentAnchor,photoReference:plan.photoReference,photoResolution:chat?null:plan.photoResolution,
    photoAnchor:!chat&&plan.photoResolution?last?.photoAnchor??null:null};
   // Retire the previous public anchor immediately when a different or
   // private turn begins, not only when its network response completes.
@@ -160,19 +174,38 @@ export function createHomeConversation(){
    homeContextPhotoAnchor(turn.message,now,photoEvidence);
   last={prompt:homePrompt(assistant.content,turn.subject),at:now,subject:turn.subject,chat:turn.chat,photoAnchor};
   const gap=turn.at-(review.at(-1)?.updatedAt??turn.at);
-  review=[...review.slice(-38),
-   {id:turn.id*2,speaker:"user",text:turn.message,at:turn.at,updatedAt:turn.at,pauseBeforeMs:gap>=1800?gap:0},
-   {id:turn.id*2+1,speaker:"hudhud",text:assistant.content,at:now,updatedAt:now,pauseBeforeMs:0}];
+  // Keep the complete in-memory transcript for this mounted Home session.
+  // Only homeContext (the model request window) is bounded; reset/unmount
+  // still clears the review. This is not an account-history persistence path.
+  const identity=turn.recentAnchor?{conversationId:turn.recentAnchor.conversationId,turnId:turn.id}:{};
+  review=[...review,
+   {...identity,id:turn.id*2,speaker:"user",text:turn.message,at:turn.at,updatedAt:turn.at,pauseBeforeMs:gap>=1800?gap:0},
+   {...identity,id:turn.id*2+1,speaker:"hudhud",text:assistant.content,at:now,updatedAt:now,pauseBeforeMs:0}];
+  historyListener?.(turn,assistant.content,photoEvidence);
   return true;
  }
+ function restore(lines:Message[],subject:string,now=Date.now()){
+  reset();
+  const safe=lines.filter(line=>line&&(line.role==="user"||line.role==="assistant")&&typeof line.content==="string"&&line.content.trim());
+  // Saved lines predate session turn identities; do not invent old anchors.
+  group=startGroup("",true);
+  review=safe.map(line=>({id:++sequence,speaker:line.role==="user"?"user":"hudhud",text:line.content,at:now,updatedAt:now,pauseBeforeMs:0}));
+  // Subsequent new turns use larger IDs than restored rows.
+  sequence+=review.length;
+  context=homeContext(safe);
+  const assistant=[...safe].reverse().find(line=>line.role==="assistant");
+  if(assistant)last={prompt:homePrompt(assistant.content,subject),at:now,subject,chat:true,photoAnchor:null};
+ }
  function reset(){
-  active=null;voice=null;last=null;context=[];review=[];offer.current=null;
+  active=null;voice=null;last=null;context=[];review=[];group=null;offer.current=null;
  }
  function acceptVoice(text:string,now=Date.now()){
   const key=tidy(text);
   if(!key||voice?.key===key&&now-voice.at<1600)return false;
   voice={key,at:now};return true;
  }
- return {classify,begin,complete,reset,acceptVoice,offer,get review(){return review},
+ return {classify,begin,complete,reset,restore,acceptVoice,offer,get review(){return review},
+  resolveAnchor(anchor:unknown){return resolveHomeConversationMessage(review,anchor)},
+  listenHistory(listener:typeof historyListener){historyListener=listener;return ()=>{if(historyListener===listener)historyListener=null}},
   cancel(){active=null},current(turn:HomeTurn){return active===turn}};
 }

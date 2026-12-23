@@ -1,6 +1,7 @@
 export type HudHudShopProduct={
  title:string;merchant:string;productUrl:string;imageUrl:string|null;price:string|null;
  availability:"In stock"|"Out of stock"|"Preorder"|null;checkedAt:string;comparison:string|null;
+ videoUrl?:string|null;
 };
 
 // Keep educational, Qur'an reading and pure image requests in their usual flows.

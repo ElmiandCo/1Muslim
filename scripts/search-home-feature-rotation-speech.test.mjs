@@ -38,7 +38,10 @@ test("Explore cards keep own field, no moose for cats or movies for cars",()=>{
  assert.match(rail,/const group=new Map<string,GalleryPhoto\[\]>\(\)/);
  assert.match(rail,/group\.get\(photo\.topic\)/);
  assert.match(rail,/homeFeatureIndex\(featureSlot,peers\.length,index\)/);
- assert.match(rail,/layout==="editorial"&&lastQuery\)return photos/);
+ assert.match(rail,/layout==="editorial"&&activeTopic\)return photos/);
+ assert.match(rail,/photosFor===activeTopic\?searchedPhotos:\[\]/);
+ assert.match(rail,/\(!editorial\|\|!showShortcuts\)&&/);
+ assert.match(rail,/hudHudSourceMatchesSubject\(photo.title,"wolf"\)/);
  assert.match(rail,/rotatingPhotos\.slice\(0,3\)/);
  assert.match(rail,/rotatingPhotos\.slice\(3\)/);
  const gallery=read("app/search/search-home-gallery-data.ts");

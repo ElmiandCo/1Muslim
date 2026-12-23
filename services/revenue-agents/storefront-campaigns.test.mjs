@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {buildStorefrontCampaigns,campaignAttribution} from "./storefront-campaigns.mjs";
+import {buildStorefrontCampaigns,campaignAttribution,storefrontCampaignRows} from "./storefront-campaigns.mjs";
 test("three present collections are ranked deterministically; no URLs or inventory claims",()=>{
  const r=buildStorefrontCampaigns(["hijabs","oud","quran","prayer-mats","hijabs"]);
  assert.deepEqual(r.map(c=>c.collectionId),["prayer-mats","quran","hijabs"]);
@@ -22,4 +22,30 @@ test("attribution label is fixed and contains no personal fields",()=>{
 });
 test("unknown, free-text and non-string labels never form an event",()=>{
  for(const [id,surface] of [["unknown","shop"],["ramadan-prayer-space","email"],[null,"shop"],["ramadan-prayer-space",{}]])assert.equal(campaignAttribution(id,surface),null);
+});
+const catalog=Object.freeze([
+ ...["prayer-mats","quran","quran-stands","tasbih"].map(id=>Object.freeze({id,group:"Worship"})),
+ ...["hijabs","abayas","thobes","kufis"].map(id=>Object.freeze({id,group:"Style"})),
+ ...["seerah","arabic-learning"].map(id=>Object.freeze({id,group:"Learning"})),
+ ...["decor","gifts","oud"].map(id=>Object.freeze({id,group:"Home"}))
+]);
+test("all 13 collections remain available, with three campaigns first and no mutation",()=>{
+ const rows=storefrontCampaignRows(catalog);
+ assert.deepEqual(rows.map(r=>r.item.id),["prayer-mats","quran","hijabs","quran-stands","tasbih","abayas","thobes","kufis","seerah","arabic-learning","decor","gifts","oud"]);
+ assert.equal(new Set(rows.map(r=>r.item.id)).size,catalog.length);
+ assert.equal(rows.filter(r=>r.campaign).length,3);
+ assert.equal(catalog[2].id,"quran-stands");
+ assert.ok(rows.every(r=>catalog.includes(r.item)));
+});
+test("department filters retain original members and do not inject unrelated campaigns",()=>{
+ assert.deepEqual(storefrontCampaignRows(catalog,"Style").map(r=>r.item.id),["hijabs","abayas","thobes","kufis"]);
+ assert.deepEqual(storefrontCampaignRows(catalog,"Worship").map(r=>r.item.id),["prayer-mats","quran","quran-stands","tasbih"]);
+ assert.deepEqual(storefrontCampaignRows(catalog,"Learning").map(r=>r.item.id),["seerah","arabic-learning"]);
+ assert.ok(storefrontCampaignRows(catalog,"Home").every(r=>r.campaign===null));
+ assert.deepEqual(storefrontCampaignRows(catalog,"unknown"),[]);
+});
+test("empty or unavailable collections do not manufacture links or products",()=>{
+ assert.deepEqual(storefrontCampaignRows([]),[]);
+ assert.deepEqual(storefrontCampaignRows([{id:"oud",group:"Home"}],"Worship"),[]);
+ assert.equal(storefrontCampaignRows([{id:"oud",group:"Home"}])[0].campaign,null);
 });

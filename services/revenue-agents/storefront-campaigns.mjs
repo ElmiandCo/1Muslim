@@ -17,3 +17,11 @@ export function campaignAttribution(campaignId,surface){
  if(!CAMPAIGNS.some(c=>c.campaignId===campaignId)||!["shop","home-shop"].includes(surface))return null;
  return {campaignId,surface,event:"affiliate-outbound-intent"};
 }
+
+// Rank only the catalog entries supplied by the existing storefront.
+// Non-campaign rows retain their original order; filters never add products.
+export function storefrontCampaignRows(collections,filter="All"){
+ const campaigns=new Map(buildStorefrontCampaigns(collections.map(item=>item.id)).map(c=>[c.collectionId,c]));
+ const rows=collections.filter(item=>filter==="All"||item.group===filter).map(item=>({item,campaign:campaigns.get(item.id)??null}));
+ return rows.sort((a,b)=>(a.campaign?.priority??Infinity)-(b.campaign?.priority??Infinity)||0);
+}

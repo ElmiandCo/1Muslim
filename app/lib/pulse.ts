@@ -138,3 +138,30 @@ export function uniquePulsePosts<T extends {id:string}>(posts:readonly T[]):T[]{
  return [...new Map(posts.map(post=>[post.id,post])).values()];
 }
 export function pulseAuthorProfileHref(id:string){return "/profile?section=muslimeen&member="+encodeURIComponent(id);}
+
+// Home discovery uses only real unique-view counts already returned by the
+// permission-scoped feed. Unknown counts are not treated as evidence of popularity.
+export function homePulseDiscovery<T extends Pick<PulsePost,"id"|"created_at"|"view_count">>(rows:readonly T[],now=Date.now()){
+ const age=(p:T)=>now-Date.parse(p.created_at);
+ const recent=uniquePulsePosts(rows).filter(p=>Number.isFinite(age(p))&&age(p)>=0).sort((a,b)=>b.created_at.localeCompare(a.created_at)||a.id.localeCompare(b.id));
+ const viewed=recent.filter(p=>age(p)<=7*86400000&&typeof p.view_count==="number"&&Number.isFinite(p.view_count)&&p.view_count>0);
+ const score=(p:T)=>(p.view_count||0)/(1+age(p)/86400000);
+ return viewed.length?{kind:"trending" as const,posts:viewed.sort((a,b)=>score(b)-score(a)||b.created_at.localeCompare(a.created_at)||a.id.localeCompare(b.id)).slice(0,6)}:{kind:"recent" as const,posts:recent.slice(0,6)};
+}
+
+/** Existing permission-scoped feed attachments only; prefer actual images, never invent covers. */
+export function pulsePublicImage(row:Record<string,unknown>):string|null{
+ const items:unknown[]=Array.isArray(row.media_items)?row.media_items:[];
+ for(const candidate of [{url:row.media_url,type:row.media_type},...items]){
+  if(!candidate||typeof candidate!=="object")continue;
+  const item=candidate as Record<string,unknown>;
+  if(typeof item.type!=="string"||!item.type.startsWith("image/")||typeof item.url!=="string")continue;
+  try{const url=new URL(item.url);if(url.protocol==="https:"&&!url.username&&!url.password)return url.href}catch{}
+ }
+ return null;
+}
+
+/** Exact public category-label equivalence; never interpolate a raw query into a feed URL. */
+export function homePulseCategoryId(label:string):PulseTopic|"all"|null{
+ const clean=label.trim();return clean.toLowerCase()==="all"?"all":pulseTopicFromSearch(clean);
+}

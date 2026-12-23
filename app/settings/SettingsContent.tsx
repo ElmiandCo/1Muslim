@@ -10,6 +10,7 @@ import SocialConnectionsWidget from "../components/SocialConnectionsWidget";
 import { createClient } from "../../utils/supabase/client";
 import SettingsControlDrawer from "./SettingsControlDrawer";
 import SettingsHudHudCenter from "./SettingsHudHudCenter";
+import MemberBlockedSettings from "./MemberBlockedSettings";
 
 /** Existing working preferences, reused inside the same translucent global sheet. */
 export default function SettingsContent({embedded=false}:{embedded?:boolean}={}) {
@@ -180,6 +181,7 @@ export default function SettingsContent({embedded=false}:{embedded?:boolean}={})
         <Link href="/ashab" className="ghost">Open Ashab →</Link>
       </section>
 
+      <section id="blocked-members" className="settingsCard" data-no-tap-shimmer style={{display:"block"}}><MemberBlockedSettings/></section>
       <section id="account-controls" className="settingsCard">
         <div className="settingCopy"><span className="settingIcon">⏸</span><div><span className="eyebrow">ACCOUNT · TEMPORARY</span><h2>Deactivate account</h2><p>Take a break without deleting your profile or posts. Your account is marked inactive and you will be signed out. Reactivation is available when you return.</p></div></div>
         <button type="button" className="deleteButton" onClick={()=>void deactivateAccount()} disabled={deactivating}>{deactivating?"Deactivating…":"Deactivate"}</button>

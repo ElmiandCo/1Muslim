@@ -5,6 +5,7 @@ import {watchHomeViewport} from "./hudhud-home-viewport";
 import {mountPaneCamera,type Pane} from "./hudhud-pane-camera";
 import {useHudHudControlDock} from "./useHudHudControlDock";
 import "./hudhud-control-dock.css";
+import DesktopWorkspaceControls from "./DesktopWorkspaceControls";
 
 export function useHomePanes(enabled:boolean,exhausted:boolean,scene:string){
  const entryReady=useHomeEntryReady();
@@ -12,6 +13,7 @@ export function useHomePanes(enabled:boolean,exhausted:boolean,scene:string){
  const camera=useRef<ReturnType<typeof mountPaneCamera>|null>(null);
  const [opening,setOpening]=useState(!exhausted);
  const [visible,setVisible]=useState<Pane|null>(null);
+ const [bottomExpanded,setBottomExpanded]=useState(false);
  const timer=useRef(0);
  const lowerTap=useRef<(()=>void)|null>(null);
  const reveal=useCallback((pane:Pane)=>{
@@ -23,7 +25,10 @@ export function useHomePanes(enabled:boolean,exhausted:boolean,scene:string){
   const unwatch=watchHomeViewport(root.current);
   const control=mountPaneCamera(root.current,reveal,()=>lowerTap.current?.());
   camera.current=control;
-  return()=>{unwatch();clearTimeout(timer.current);control.dispose();camera.current=null};
+  const el=root.current;
+  const sync=()=>setBottomExpanded(el.dataset.expandedPane==="bottom"||el.dataset.focusPane==="bottom"||el.dataset.chatFull==="true");
+  const observer=new MutationObserver(sync);observer.observe(el,{attributes:true,attributeFilter:["data-expanded-pane","data-focus-pane","data-chat-full"]});sync();
+  return()=>{observer.disconnect();unwatch();clearTimeout(timer.current);control.dispose();camera.current=null};
  },[enabled,reveal]);
  useLayoutEffect(()=>{
   if(!enabled||!opening||!entryReady)return;
@@ -38,73 +43,37 @@ export function useHomePanes(enabled:boolean,exhausted:boolean,scene:string){
   camera.current?.setZoom("top",1);camera.current?.setZoom("bottom",1);
  },[scene]);
  useLayoutEffect(()=>{if(exhausted)camera.current?.reset()},[exhausted]);
- return {root,camera,opening,visible,reveal,lowerTap};
+ return {root,camera,opening,visible,reveal,lowerTap,bottomExpanded};
 }
 
 type Props={
  compact?:boolean;host:RefObject<HTMLDivElement|null>;visible:Pane|null;reveal:(pane:Pane)=>void;
- listening:boolean;mic:()=>void;playing:boolean;play?:()=>void;previous?:()=>void;restart?:()=>void;
+ listening:boolean;mic:()=>void;playing:boolean;play?:()=>void;previous?:()=>void;restart?:()=>void;onExit?:()=>void;
+ onPanelToggle?:()=>void;panelExpanded?:boolean;following?:boolean;onFollowToggle?:()=>void;
 };
-export default function HudHudPaneControls({compact,host,visible,reveal,listening,mic,playing,play,previous,restart}:Props){
- const meter=useRef<HTMLMeterElement>(null);
- const [testing,setTesting]=useState(false),[error,setError]=useState("");
- const cleanup=useRef<()=>void>(()=>{});
+export default function HudHudPaneControls({compact,host,visible,reveal,listening,mic,playing,play,previous,restart,onExit,onPanelToggle,panelExpanded=false,following=false,onFollowToggle}:Props){
  const micDock=useHudHudControlDock("mic","top",()=>reveal("bottom"));
  const presentationDock=useHudHudControlDock("presentation","top",()=>reveal("top"));
- useEffect(()=>{
-  const stop=()=>{if(document.hidden)cleanup.current()};
-  document.addEventListener("visibilitychange",stop);
-  return()=>{document.removeEventListener("visibilitychange",stop);cleanup.current()};
- },[]);
- useEffect(()=>{if(listening)cleanup.current()},[listening]);
- async function test(){
-  if(testing){cleanup.current();return}
-  setError("");setTesting(true);
-  let active=true,frame=0,stream:MediaStream|undefined,context:AudioContext|undefined;
-  const finish=()=>{
-   active=false;clearTimeout(timeout);cancelAnimationFrame(frame);
-   stream?.getTracks().forEach(t=>t.stop());
-   if(context&&context.state!=="closed")void context.close().catch(()=>{});
-   setTesting(false);cleanup.current=()=>{};
-  };
-  const timeout=window.setTimeout(finish,12000);cleanup.current=finish;
-  try{
-   context=new AudioContext();
-   const ready=context.resume().catch(()=>{});
-   const input=await navigator.mediaDevices.getUserMedia({audio:true});
-   if(!active){input.getTracks().forEach(t=>t.stop());return}
-   stream=input;await ready;if(!active)return;
-   const analyser=context.createAnalyser();analyser.fftSize=512;
-   context.createMediaStreamSource(input).connect(analyser);
-   const data=new Float32Array(analyser.fftSize);
-   const read=()=>{
-    analyser.getFloatTimeDomainData(data);
-    const rms=Math.sqrt(data.reduce((sum,v)=>sum+v*v,0)/data.length);
-    if(meter.current)meter.current.value=Math.min(1,6*rms);
-    frame=requestAnimationFrame(read);
-   };
-   read();clearTimeout(timeout);window.setTimeout(()=>{if(active)finish()},5000);
-  }catch{if(active){finish();setError("Microphone unavailable. Check browser permissions.");reveal("bottom")}}
- }
  function fullscreen(){
   const el=host.current;if(!el)return;
   if(el.dataset.full)delete el.dataset.full;
   else el.dataset.full="true";
  }
- return <><div ref={micDock.bar} className="hhTransport hhMicTools" role="group" aria-label="Microphone controls"
+ return <><DesktopWorkspaceControls host={host}/><div ref={micDock.bar} className="hhTransport hhMicTools" role="group" aria-label="Microphone controls"
   data-dock={micDock.edge} data-dock-dragging={micDock.dragging} style={micDock.style}
-  data-visible={visible==="bottom"||testing||micDock.holding} onPointerDown={()=>reveal("bottom")}>
-  <button type="button" className="hhDockGrip" aria-label="Move microphone controls; use arrow keys to choose an edge" {...micDock.handle}>⠿</button>
-  <button type="button" onClick={()=>{cleanup.current();mic()}} aria-pressed={listening} aria-label={listening?"Turn off microphone":"Enable microphone"} data-live={listening}>
+  data-visible={visible==="bottom"||Boolean(onFollowToggle)||micDock.holding} data-explanation-tools={Boolean(onFollowToggle)} onPointerDown={()=>reveal("bottom")}>
+  {onPanelToggle?<button type="button" className="hhExplanationToggle" aria-label={panelExpanded?"Collapse explanation pane":"Expand explanation pane"} aria-expanded={panelExpanded} onClick={onPanelToggle}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M5 5h14M5 19h14"/><path d={panelExpanded?"m8 10 4 4 4-4":"m8 14 4-4 4 4"}/></svg></button>:<button type="button" className="hhDockGrip" aria-label="Move microphone controls; use arrow keys to choose an edge" {...micDock.handle}>⠿</button>}
+  <button type="button" onClick={mic} aria-pressed={listening} aria-label={listening?"Turn off microphone":"Enable microphone"} data-live={listening}>
    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg>
    <small>{listening?"On":"Off"}</small>
   </button>
-  <button type="button" onClick={test} disabled={listening} title={listening?"Turn off listening to test the microphone":undefined} aria-label={testing?"Stop microphone test":"Test microphone"}>{testing?"Stop":"Test"}</button>
-  {testing?<meter aria-label="Live microphone level" ref={meter} min={0} max={1}/>:error?<small role="status">{error}</small>:null}
+  {onFollowToggle&&<button type="button" className="hhFollowHudHud" data-following={following} aria-pressed={following} aria-label={following?"Stop following HudHud":"Follow HudHud"} title={following?"Stop following HudHud":"Follow HudHud"} onClick={onFollowToggle}>
+   <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle className="hhFollowRing" cx="12" cy="12" r="7"/><path className="hhFollowSpokes" d="M12 2v4m0 12v4M2 12h4m12 0h4"/><circle className="hhFollowCore" cx="12" cy="12" r="2" fill="currentColor" stroke="none"/></svg>
+  </button>}
  </div>
  <div ref={presentationDock.bar} className="hhTransport hhPresentationTools" role="group" aria-label="Presentation controls"
   data-dock={presentationDock.edge} data-dock-dragging={presentationDock.dragging} style={presentationDock.style}
-  data-visible={visible==="top"||presentationDock.holding} onPointerDown={()=>reveal("top")}>
+  data-visible={visible==="top"||presentationDock.holding||Boolean(onExit)} onPointerDown={()=>reveal("top")}>
   <button type="button" className="hhDockGrip" aria-label="Move presentation controls; use arrow keys to choose an edge" {...presentationDock.handle}>⠿</button>
   {!compact&&<>
   <button type="button" aria-label="Previous scene" disabled={!previous} onClick={previous}>❮</button>
@@ -116,5 +85,6 @@ export default function HudHudPaneControls({compact,host,visible,reveal,listenin
   <button type="button" aria-label="Restart presentation" disabled={!restart} onClick={restart}>↻</button>
   </>}
   <button type="button" aria-label="Toggle full screen" onClick={fullscreen}>⛶</button>
+  {onExit&&<button type="button" aria-label="Exit presentation" onClick={onExit}>×</button>}
  </div></>;
 }

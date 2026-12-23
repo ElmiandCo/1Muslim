@@ -8,6 +8,7 @@ test("Stories has normal signed-in access without owner preview, retaining maint
 });
 test("Stories uses its own studio chrome, no global dock or legacy orb",()=>{
  assert.match(read("app/components/GlobalNavigation.tsx"),/pathname==="\/stories"\|\|pathname\?\.startsWith\("\/stories\/"\)/);
- assert.match(read("app/components/HudHudChatLauncher.tsx"),/LEGACY_ORB_HIDDEN_ROUTES=\["\/stories"/);
+ const launcher=read("app/components/HudHudChatLauncher.tsx");
+ const hidden=launcher.match(/const LEGACY_ORB_HIDDEN_ROUTES=\[([^\]]+)\]/)?.[1];assert.ok(hidden?.includes('"/stories"'));assert.ok(launcher.includes('LEGACY_ORB_HIDDEN_ROUTES.some(root=>pathname===root||pathname.startsWith(root+"/"))'));
  assert.doesNotMatch(read("app/search/HudHudCreatorStudio.tsx"),/HUDHUD · EARLY PREVIEW/);
 });

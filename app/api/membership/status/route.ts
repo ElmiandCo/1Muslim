@@ -7,7 +7,7 @@ export async function GET(req:Request){
  const user=await authenticatedUser();
  if(!user)return NextResponse.json({status:"signin",error:"Sign in to verify your purchase"},{status:401,headers:{"Cache-Control":"no-store"}});
  const id=new URL(req.url).searchParams.get("session_id")||"";
- if(!/^cs_(?:test|live)_[A-Za-z0-9]{8,}$/.test(id))
+ if(process.env.VERCEL_ENV!=="production"||!/^cs_live_[A-Za-z0-9]{8,}$/.test(id))
   return NextResponse.json({error:"Invalid checkout reference"},{status:400});
  try{
   const session=await stripe().checkout.sessions.retrieve(id);

@@ -47,3 +47,42 @@ test("dock edges snap and rotate in quarter turns",()=>{
  assert.equal(rotatedDock("bottom",270),"right");assert.equal(rotatedDock("bottom",360),"bottom");
  assert.equal(rotatedDock("right",-90),"top");
 });
+
+import {parseHudHudLocalAction} from "../app/lib/hudhud-member-actions.ts";
+test("owner screenshot: explicit 1News and Quran app commands use the real closed route allowlist",()=>{
+ for(const q of ["open 1News","Open One News","HudHud, please open 1News","could you open the newsroom page?"]){
+  assert.deepEqual(parseHudHudLocalAction(q),{kind:"navigate",href:"/qibla/newsroom"},q);
+ }
+ for(const q of ["open the Qur’an","open Quran app","open Quran reader"]){
+  assert.deepEqual(parseHudHudLocalAction(q),{kind:"navigate",href:"/quran-library"},q);
+ }
+ assert.deepEqual(parseHudHudLocalAction("switch to Pulse"),{kind:"navigate",href:"/pulse"});
+ assert.deepEqual(parseHudHudLocalAction("open Messenger"),{kind:"navigate",href:"/messages"});
+ assert.deepEqual(parseHudHudLocalAction("open DeepWatch"),{kind:"navigate",href:"/deepwatch"});
+ for(const q of ["what is 1News","open https://evil.example","open 1News/article","open Quran 2:255","open Messenger thread Alice"]){assert.equal(parseHudHudLocalAction(q),null,q)}
+ assert.match(read("app/qibla/newsroom/page.tsx"),/1News/);
+ for(const path of ["app/search/SearchGuestHudHudHome.tsx","app/search/SearchMemberHome.tsx"]){assert.match(read(path),/parseHudHudLocalAction\(/)}
+});
+test("expanded conversation keeps its upper visual and dismisses only overlay chrome",()=>{
+ const shelf=read("app/search/HudHudSpeechShelf.tsx"),cam=read("app/search/hudhud-pane-camera.ts"),css=read("app/search/search-hudhud-speech-shelf.css");
+ assert.ok(shelf.includes('onClick={toggleConversation}'));
+ assert.ok(shelf.includes("onClick={dismissOverlay}"));
+ assert.ok(shelf.includes("data-inline-reading={inlineReading}"));
+ const dismiss=shelf.match(/const dismissOverlay=\(\)=>\{([\s\S]*?)\n \};/)?.[1];assert.ok(dismiss);assert.match(dismiss,/setInlineReading\(true\)/);assert.doesNotMatch(dismiss,/setMode|setDragHeight|dispatchEvent|scrollTo|\.scrollTop|reset\(/);
+ assert.ok(shelf.includes('target.closest(".shcSpeechHistory")'));
+ assert.ok(cam.includes('setUserSplit(nextPaneSplit(false,"bottom"),"expanded")'));
+ assert.ok(cam.includes('root.addEventListener("hudhud:toggle-conversation-pane",toggleConversationPane)'));
+ assert.ok(cam.includes('root.removeEventListener("hudhud:toggle-conversation-pane",toggleConversationPane)'));
+ assert.ok(shelf.includes('child.inert=mode==="hidden"'));
+ assert.ok(css.includes('inset:0 0 auto auto!important'));
+ assert.ok(css.includes('background:#4c5960!important'));
+ assert.ok(shelf.includes('new CustomEvent("hudhud:restore-chat-split",{detail:mode})'));
+ assert.ok(cam.includes('root.addEventListener("hudhud:restore-chat-split",restoreChatEvent)'));
+ assert.ok(cam.includes('root.removeEventListener("hudhud:restore-chat-split",restoreChatEvent)'));
+ assert.ok(cam.includes('delete root.dataset.focusPane;clearUserSplit();'));
+ assert.ok(css.includes('grid-template-rows:minmax(0,38fr) 6px minmax(0,62fr)!important'));
+ assert.ok(css.includes('grid-area:1/1/2/2!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important'));
+ assert.ok(css.includes('grid-template-columns:minmax(0,38fr) 6px minmax(0,62fr)!important'));
+ assert.ok(css.includes('width:44px;height:44px'));
+ assert.doesNotMatch(shelf,/conversation\.reset|onReset\(|getUserMedia|SpeechRecognition/);
+});

@@ -6,6 +6,13 @@ import {createHmac,randomUUID,timingSafeEqual} from "node:crypto";
 export const runtime="nodejs";
 const uuid=(v:unknown):v is string=>typeof v==="string"&&/^[a-f0-9-]{36}$/i.test(v);
 const getDB=()=>{const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY;return url&&key?createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}}):null};
+// Service-role lookups bypass RLS. Check the participants and any signed-in
+// link holder before issuing metadata or a new LiveKit token.
+async function linkMembersAllowed(db:NonNullable<ReturnType<typeof getDB>>,caller:string,callee:string,viewer?:string){
+ const ids=[...new Set([caller,callee,...(viewer?[viewer]:[])])];
+ const {data,error}=await db.from("dm_blocks").select("blocker_id").in("blocker_id",ids).in("blocked_id",ids).limit(1);
+ return !error&&Array.isArray(data)&&data.length===0;
+}
 const signature=(id:string,expires:number,secret:string)=>createHmac("sha256",secret).update(id+"."+expires).digest("hex");
 const verify=(token:unknown,secret:string)=>{if(typeof token!=="string")return null;const match=token.match(/^([a-f0-9-]{36})\.([0-9]{10,13})\.([a-f0-9]{64})$/i);if(!match)return null;const id=match[1],expires=Number(match[2]);if(!uuid(id)||!Number.isSafeInteger(expires)||Date.now()>expires||expires>Date.now()+86400000)return null;const expected=Buffer.from(signature(id,expires,secret),"hex"),provided=Buffer.from(match[3],"hex");return timingSafeEqual(expected,provided)?id:null};
 export async function POST(request:Request){
@@ -18,14 +25,16 @@ export async function POST(request:Request){
   if(!uuid(body.callId))return NextResponse.json({error:"Invalid call"},{status:400});
   const {data:call}=await db.from("dm_calls").select("id,caller_id,callee_id,status,mode").eq("id",body.callId).maybeSingle();
   if(!call||![call.caller_id,call.callee_id].includes(user.id)||!["ringing","accepted"].includes(call.status))return NextResponse.json({error:"Active call required"},{status:403});
+  if(!await linkMembersAllowed(db,call.caller_id,call.callee_id,user.id))return NextResponse.json({error:"Call unavailable"},{status:403});
   const expires=Date.now()+2*3600000;
   return NextResponse.json({linkToken:call.id+"."+expires+"."+signature(call.id,expires,secret)},{headers:{"Cache-Control":"no-store"}});
  }
  const id=verify(body.linkToken,secret);
  if(!id)return NextResponse.json({error:"This call link has expired or is invalid"},{status:403});
- const {data:call}=await db.from("dm_calls").select("id,status,mode").eq("id",id).maybeSingle();
+ const {data:call}=await db.from("dm_calls").select("id,status,mode,caller_id,callee_id").eq("id",id).maybeSingle();
  if(!call||!["ringing","accepted"].includes(call.status))return NextResponse.json({error:"This call has ended"},{status:410});
  const session=await sessionClient();const {data:{user}}=await session.auth.getUser();
+ if(!await linkMembersAllowed(db,call.caller_id,call.callee_id,user?.id))return NextResponse.json({error:"Call unavailable"},{status:403});
  const identity=user?.id||"link-guest-"+randomUUID();
  const token=new AccessToken(apiKey,secret,{identity,name:String(user?.user_metadata?.full_name||"Guest").slice(0,70),ttl:"2h"});
  token.addGrant({roomJoin:true,room:"1muslim-private-"+id,canPublish:true,canSubscribe:true,canPublishData:true});
@@ -36,7 +45,9 @@ export async function GET(request:Request){
  const secret=process.env.LIVEKIT_API_SECRET,db=getDB();
  if(!secret||!db)return NextResponse.json({error:"Calling unavailable"},{status:503});
  const id=verify(linkToken,secret);if(!id)return NextResponse.json({error:"Invalid or expired call link"},{status:403});
- const {data:call}=await db.from("dm_calls").select("id,mode,status").eq("id",id).maybeSingle();
+ const {data:call}=await db.from("dm_calls").select("id,mode,status,caller_id,callee_id").eq("id",id).maybeSingle();
  if(!call||!["ringing","accepted"].includes(call.status))return NextResponse.json({error:"This call has ended"},{status:410});
+ const session=await sessionClient();const {data:{user}}=await session.auth.getUser();
+ if(!await linkMembersAllowed(db,call.caller_id,call.callee_id,user?.id))return NextResponse.json({error:"Call unavailable"},{status:403});
  return NextResponse.json({call:{id:call.id,title:"1Muslim Call",mode:call.mode}},{headers:{"Cache-Control":"no-store"}});
 }

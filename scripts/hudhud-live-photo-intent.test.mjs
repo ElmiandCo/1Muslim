@@ -67,7 +67,9 @@ test("only foreground/first-topic empty lookups retry, and provider errors do no
  assert.match(photos,/if\(!response\.ok\)throw new Error/);
  assert.match(photos,/fetchVerified\(\)\.then\(async images=>\{/);
  assert.match(photos,/if\(images\.length\|\|!retryMissing\|\|controller\.signal\.aborted\)return images/);
- assert.match(photos,/if\(controller\.signal\.aborted\)return \[\];\s*return fetchVerified\(\)/);
+ assert.match(photos,/if\(controller\.signal\.aborted\)return \[\];/);
+ assert.match(photos,/return fetchVerified\(retry\)/);
+ assert.match(photos,/const retry=floral\.length\?floral\[0\]\.replace\(/);
 });
 
 test("assistant identity, usage, local controls and canceled speech never become public image topics",()=>{

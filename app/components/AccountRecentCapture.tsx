@@ -1,0 +1,39 @@
+"use client";
+import {useEffect,useRef} from "react";
+import {usePathname,useSearchParams} from "next/navigation";
+import {createClient} from "../../utils/supabase/client";
+import {ACCOUNT_RECENTS_ACTION,decodeRecentTarget,recentTargetForLocation,validRecentId,type RecentTarget} from "../lib/account-recents.mjs";
+import {writeDeviceRecent} from "../lib/account-recents-client";
+/** Existing first-party, on-device history. No global keystroke, click, submit,
+ * speech or fetch interception; only known routes and successful action events. */
+export default function AccountRecentCapture(){
+ const pathname=usePathname(),search=useSearchParams();
+ const current=useRef<RecentTarget|null>(null),owner=useRef<string|null>(null),last=useRef<string|null>(null);
+ const route=recentTargetForLocation(pathname||"/",search?.toString()||"");current.current=route;
+ const key=route?JSON.stringify(route):"";
+ useEffect(()=>{
+  let disposed=false,epoch=0;const db=createClient();
+  const record=()=>{const target=current.current,id=owner.current;if(!id||!target||document.visibilityState==="hidden")return;
+   const signature=JSON.stringify(target);if(signature===last.current)return;last.current=signature;writeDeviceRecent(id,target)};
+  const verify=async()=>{const ticket=++epoch;try{const {data:{user},error}=await db.auth.getUser();if(disposed||ticket!==epoch)return;
+    const next=!error&&user&&!user.is_anonymous&&validRecentId(user.id)?user.id:null;if(next!==owner.current){owner.current=next;last.current=null}record();
+   }catch{if(!disposed&&ticket===epoch){owner.current=null;last.current=null}}};
+  const action=(event:Event)=>{const detail=(event as CustomEvent<{ownerId?:unknown;target?:unknown}>).detail;
+   if(disposed||!owner.current||detail?.ownerId!==owner.current||document.visibilityState==="hidden")return;
+   const target=decodeRecentTarget(detail.target);if(target)writeDeviceRecent(owner.current,target)};
+  const onFocus=()=>{void verify()},pagehide=()=>{epoch++;owner.current=null;last.current=null};
+  const {data:{subscription}}=db.auth.onAuthStateChange((event,session)=>{
+   if(disposed)return;
+   if(event==="SIGNED_OUT"||!session||session.user.is_anonymous||session.user.id!==owner.current){epoch++;owner.current=null;last.current=null}
+   if(session&&!session.user.is_anonymous)void Promise.resolve().then(verify);
+  });
+  window.addEventListener(ACCOUNT_RECENTS_ACTION,action);window.addEventListener("focus",onFocus);window.addEventListener("pagehide",pagehide);window.addEventListener("pageshow",onFocus);void verify();
+  return()=>{disposed=true;epoch++;owner.current=null;last.current=null;subscription.unsubscribe();window.removeEventListener(ACCOUNT_RECENTS_ACTION,action);window.removeEventListener("focus",onFocus);window.removeEventListener("pagehide",pagehide);window.removeEventListener("pageshow",onFocus)};
+ },[]);
+ useEffect(()=>{
+  const id=owner.current,target=current.current;if(!target){last.current=null;return}
+  if(!id||document.visibilityState==="hidden"||last.current===key)return;
+  last.current=key;writeDeviceRecent(id,target);
+ },[key]);
+ return null;
+}

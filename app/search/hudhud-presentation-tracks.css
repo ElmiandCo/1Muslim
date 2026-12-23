@@ -32,21 +32,21 @@
 .hhPanes .shcCommandCopy:has(.hhNarrationTrack) .shcSpeechNow{overflow:hidden!important;min-height:0!important;max-height:100%!important;
  display:flex!important;flex-direction:column!important;justify-content:flex-start!important;flex:1 1 0!important;align-items:stretch!important;padding:0!important}
 .hhPanes .hhNarrationTrack{display:flex;flex:1 1 0;min-height:0;max-height:100%;width:100%;box-sizing:border-box;flex-direction:column;
- color:#243039;padding:0 8px 68px;touch-action:pan-y;overflow:hidden}
-.hhPanes .hhNarrationTrack>header{flex:none;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 1px 9px;border-bottom:1px solid #8195aa33}
+ color:#243039;padding:0 8px 84px;touch-action:pan-y;overflow:hidden;}
+.hhPanes .hhNarrationTrack>header{flex:none;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 1px 5px;border-bottom:0}
 .hhNarrationTrack>header>div{display:flex;align-items:center;gap:7px;min-width:0}
 .hhNarrationTrack>header strong{font:700 13px/1.3 system-ui}
 .hhNarrationTrack>header small{font:600 11px system-ui;opacity:.7;white-space:nowrap}
 .hhNarrationTrack button{appearance:none;border:1px solid #8097a64d;background:transparent;color:inherit;cursor:pointer;border-radius:10px;padding:5px 8px;font:600 11px system-ui}
 .hhNarrationTrackScroll{flex:1 1 0;min-height:0;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;scrollbar-width:thin;padding:10px 2px;user-select:text}
 .hhNarrationSection{border-radius:9px;padding:9px 6px;box-sizing:border-box;margin-bottom:8px}
-.hhNarrationSection[data-current=true]{background:#5f9fbc12}
+.hhNarrationSection[data-current=true]{background:transparent}
 .hhNarrationSectionLabel{display:flex;align-items:center;justify-content:space-between;gap:5px;color:inherit;opacity:.76;font:650 11px/1.2 system-ui;margin-bottom:5px}
-.hhNarrationText{font:530 clamp(14px,2.8vw,20px)/1.55 system-ui,-apple-system,sans-serif!important;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;color:inherit!important}
-.hhNarrationText mark{color:inherit;background:#90d3af54;border-radius:3px}
+.hhNarrationText{font:530 clamp(16px,calc(2.8vw + 2px),22px)/1.55 system-ui,-apple-system,sans-serif!important;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;color:inherit!important}
+.hhNarrationText mark{color:inherit;background:transparent;font-weight:inherit}
 .hhNarrationMarker{display:inline;width:0;overflow:hidden}
 .hhPanes[data-night=true] .hhNarrationTrack{color:#f1f5fa}
-.hhPanes[data-night=true] .hhNarrationText mark{background:#70c9b636}
+.hhPanes[data-night=true] .hhNarrationText mark{background:transparent}
 .hhPanes[data-focus-pane=bottom] .hhVisualTrack,.hhPanes[data-chat-full=true] .hhVisualTrack{display:none}
 @media(max-height:680px){.hhPanes .hhVisualTrack{bottom:59px}.hhPanes .hhVisualTrackTile{height:47px;flex-basis:70px}.hhPanes .hhVisualResultCard{bottom:140px}}
 @media(prefers-reduced-motion:reduce){.hhVisualTrackRail,.hhNarrationTrackScroll{scroll-behavior:auto!important}}
@@ -141,3 +141,96 @@
 .hhNarrationByline{font:500 10px/1.35 system-ui,sans-serif;overflow-wrap:anywhere;padding:3px 2px;border-top:1px solid #8195aa33}
 .hhNarrationByline a{color:inherit!important;text-decoration:underline;text-underline-offset:2px}
 .hhVisualExportStatus a{color:inherit!important;text-decoration:underline;font-weight:700;padding:5px}
+
+/* A separate decorative layer; narration stays readable and fully scrollable. */
+.hhPanes .hhNarrationTrack{position:relative;isolation:isolate}
+.hhNarrationBackdrop{position:absolute;inset:0;overflow:hidden;z-index:-1;pointer-events:none}
+.hhNarrationBackdrop img{width:100%;height:100%;object-fit:cover;opacity:0;animation:hhNarrationDissolve 4s linear both}
+.hhNarrationBackdrop img[data-still=true]{opacity:.25;animation:none}
+@keyframes hhNarrationDissolve{0%,100%{opacity:0}25%,75%{opacity:.25}}
+.hhNarrationBackdropCredit{flex:none;font:500 10px/1.35 system-ui,sans-serif;overflow-wrap:anywhere;padding:2px 0}
+.hhNarrationBackdropCredit a{color:inherit!important;text-decoration:underline}
+.hhNarrationTrackScroll{display:flex;flex-direction:column}
+.hhNarrationTrackScroll>.hhNarrationSection{flex:none}
+.hhNarrationTrackScroll>.hhNarrationSection:first-child{margin-top:0}
+.hhNarrationTrackScroll>.hhNarrationSection:last-child{margin-bottom:8px}
+.hhPanes .hhNarrationText{text-align:center}
+.hhPanes .hhUnifiedCorner[data-dock]{inset:8px auto auto 8px;z-index:15;max-width:calc(100% - 16px)}
+.hhPanes .hhUnifiedCorner[data-dock=bottom]{inset:auto auto 8px 8px}
+.hhPanes .hhUnifiedCorner[data-dock=left]{inset:50% auto auto 8px;transform:translateY(-50%);flex-direction:column}
+.hhPanes .hhUnifiedCorner[data-dock=right]{inset:50% 8px auto auto;transform:translateY(-50%);flex-direction:column}
+.hhPanes .hhUnifiedCorner[data-dock-dragging=true]{inset:auto;left:var(--hh-dock-x,8px);top:var(--hh-dock-y,8px);transform:translate(-50%,-50%);flex-direction:row}
+.hhPanes .hhUnifiedCorner[data-persistent=true]{opacity:1!important;pointer-events:auto!important}
+.hhPanes .hhUnifiedCorner[data-persistent=true] button{pointer-events:auto!important}
+.hhPanes .hhUnifiedCorner .hhDockGrip{touch-action:none;cursor:grab}
+.hhPanes .hhUnifiedCorner button{min-width:34px;min-height:34px}
+.hhPanes .hhUnifiedCorner button:focus-visible{outline:2px solid #80b6ed!important;outline-offset:2px}
+/* Keep Exit inside the clipped physical media pane even in a short split
+   or landscape. Left/right docking becomes a horizontal anchored row. */
+@container (max-height:195px){
+ .hhPanes .hhUnifiedCorner:is([data-dock=left],[data-dock=right]):not([data-dock-dragging=true]){
+  flex-direction:row;flex-wrap:wrap;transform:none;top:8px;bottom:auto;
+ }
+}
+.hhPanes .hhUnifiedCorner:not([data-dock-dragging=true]){flex-wrap:wrap}
+/* Difference blending at the overlay boundary disappears on middle gray.
+   A white glyph with a continuous black outline adapts to light/dark
+   pixels without inverting photographs, thumbnails or exported content. */
+.hhPanes .hhMediaControls{mix-blend-mode:normal}
+.hhPanes .hhMediaControls :is(.hhUnifiedCorner,.hhControlDock,.hhVisualTrackHead) button{
+ color:white!important;text-shadow:1px 0 #000,-1px 0 #000,0 1px #000,0 -1px #000;
+}
+.hhPanes .hhMediaControls :is(.hhUnifiedCorner,.hhControlDock,.hhVisualTrackHead) button svg{
+ filter:drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000) drop-shadow(0 1px 0 #000) drop-shadow(0 -1px 0 #000);
+}
+.hhPanes .hhMediaControls :is(.hhUnifiedCorner,.hhVisualTrackHead,.hhMediaBar,.hhDividerTools) button{background:transparent!important}
+@media(prefers-reduced-motion:reduce){.hhNarrationBackdrop img{animation:none;opacity:.25}}
+@media(forced-colors:active){
+ .hhNarrationBackdrop{display:none}
+ .hhPanes .hhMediaControls{mix-blend-mode:normal!important}
+ .hhPanes .hhMediaControls :is(.hhUnifiedCorner,.hhVisualTrackHead,.hhMediaBar,.hhDividerTools){mix-blend-mode:normal;background:Canvas!important}
+ .hhPanes .hhMediaControls :is(.hhUnifiedCorner,.hhControlDock) button{color:CanvasText!important;text-shadow:none!important}
+ .hhPanes .hhMediaControls button svg{filter:none!important}
+}
+
+/* Presentation-only reading and follow controls. Preserve original audio and source links. */
+@layer homePanes {
+ .hhPanes .shcPhotoFallback:has(.hhTopicPlaceholder){position:relative!important}
+ .hhPanes .shcMissingSlidePhoto.hhTopicPlaceholder{
+  position:absolute!important;top:25%!important;bottom:auto!important;left:50%!important;right:auto!important;
+  transform:translate(-50%,-12%)!important;width:min(90%,560px);max-width:90%;gap:clamp(5px,1.3vh,12px);
+  text-align:center;pointer-events:none;
+ }
+ .hhTopicPlaceholder small{font-size:12px!important;font-weight:650;letter-spacing:.04em}
+ .hhTopicPlaceholder strong{font-size:clamp(19px,5vw,32px)!important;line-height:1.14;text-wrap:balance}
+ .hhTopicPlaceholder .hhTopicReaction{font-size:clamp(32px,8vw,56px)!important;line-height:1!important;filter:none;animation:hhTopicEmojiIn .45s ease-out both}
+ .hhTopicPlaceholder button{pointer-events:auto;border:0;background:transparent;color:inherit;font-size:12px;cursor:pointer;min-height:36px}
+ .hhPanes .hhNarrationTrack{background:transparent!important;position:relative;padding-top:0!important}
+ .hhPanes .hhNarrationTrack>header{justify-content:center!important;min-height:22px}
+ .hhPanes .shcCommandCopy:has(.hhNarrationTrack) .shcSpeechNow{padding-block:0!important;justify-content:flex-start!important}
+ .hhPanes .hhNarrationTrack .hhNarrationSection{background:transparent!important}
+ .hhPanes .hhNarrationTrack .hhNarrationText mark{background:transparent!important}
+ .hhPanes .hhNarrationTrackScroll{padding-top:2px;overflow-anchor:none;scroll-behavior:auto}
+ .hhPanes>.hhMicTools[data-explanation-tools=true]{
+  gap:5px;opacity:1!important;pointer-events:auto!important;padding:0!important;
+ }
+ .hhPanes>.hhMicTools[data-explanation-tools=true] button{min-width:44px!important;min-height:44px;height:44px;padding:4px 7px!important;border:0!important}
+ .hhPanes>.hhMicTools .hhFollowHudHud[data-following=true]{color:#e6b54b!important}
+ .hhPanes>.hhMicTools .hhFollowHudHud[data-following=false]{color:#718096!important}
+ .hhFollowHudHud svg{overflow:visible}
+ .hhFollowRing,.hhFollowSpokes,.hhFollowCore{transform-origin:12px 12px;transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .4s ease}
+ .hhFollowHudHud[data-following=false] .hhFollowRing{transform:scale(.72);opacity:.65;stroke-dasharray:4 3}
+ .hhFollowHudHud[data-following=false] .hhFollowSpokes{transform:rotate(45deg) scale(1.12);opacity:.58}
+ .hhFollowHudHud[data-following=false] .hhFollowCore{transform:scale(.4);opacity:.4}
+ .hhFollowHudHud[data-following=true] .hhFollowCore{animation:hhFollowBeat 5s ease-in-out infinite}
+ .hhPanes .shcChatViewControls[data-explanation-grip=true]>.shcChatSplitArrow{display:none!important}
+ @media(max-height:500px) and (orientation:landscape){
+  .hhPanes .hhTopicPlaceholder{top:27%!important}
+  .hhTopicPlaceholder strong{font-size:clamp(15px,3vw,23px)!important}
+  .hhTopicPlaceholder .hhTopicReaction{font-size:30px!important}
+ }
+ @media(prefers-reduced-motion:reduce),(update:slow){.hhFollowCore,.hhTopicReaction{animation:none!important}.hhFollowRing,.hhFollowSpokes,.hhFollowCore{transition:none!important}}
+ @media(forced-colors:active){.hhPanes>.hhMicTools .hhFollowHudHud{color:ButtonText!important}.hhFollowHudHud[data-following=false]{opacity:.7}}
+}
+@keyframes hhFollowBeat{0%,80%,100%{transform:scale(1)}90%{transform:scale(1.35)}}
+@keyframes hhTopicEmojiIn{from{opacity:0;scale:.84}to{opacity:1;scale:1}}

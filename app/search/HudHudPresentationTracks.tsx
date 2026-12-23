@@ -3,6 +3,7 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import {hudHudNarrationSections,type HudHudTrackEntry} from "../lib/hudhud-independent-presentation-tracks";
 import type {HudHudStoryScene} from "../lib/hudhud-storyboard";
 import "./hudhud-presentation-tracks.css";
+import HudHudNarrationBackdrop,{type NarrationPhoto} from "./HudHudNarrationBackdrop";
 
 export function HudHudVisualTrack({entries,activeId,onSelect,onPlay,onAuto,onError,onGrid,gridOpen=false,onRotate,onTogglePlayback,playing=false,onRestart,onInteraction,onExport,exportBusy=false,exportStatus="",exportHold=false,exportDownload,onDownloadSaved}:{
  entries:readonly HudHudTrackEntry[];activeId:string|null;onSelect:(entry:HudHudTrackEntry)=>void;
@@ -60,37 +61,54 @@ export function HudHudVisualTrack({entries,activeId,onSelect,onPlay,onAuto,onErr
   </aside>;
 }
 const plain=(value:string)=>value.replace(/\*\*|__/g,"");
-export function HudHudNarrationTrack({answer,scenes,sceneIndex,activeChar,onPlay,onReview,onCreditHost}:{
+export function HudHudNarrationTrack({answer,scenes,sceneIndex,activeChar,onPlay,onReview,onCreditHost,backdropPhotos,following,onFollowingChange}:{
  answer:string;scenes:readonly HudHudStoryScene[];sceneIndex:number;activeChar:number;onPlay?:(index:number)=>void;onReview?:()=>void;
  onCreditHost?:(node:HTMLDivElement|null)=>void;
+ backdropPhotos?:readonly NarrationPhoto[];following:boolean;onFollowingChange:(following:boolean)=>void;
 }){
  const sections=useMemo(()=>hudHudNarrationSections(answer,scenes),[answer,scenes]);
- const [following,setFollowing]=useState(true);
  const scroller=useRef<HTMLDivElement>(null),marker=useRef<HTMLSpanElement>(null),active=useRef<HTMLDivElement>(null);
  const at=sections.findIndex(section=>section.sceneIndex===sceneIndex&&sceneIndex>=0);
- const returnTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
- const clearReturn=()=>{if(returnTimer.current!==null){clearTimeout(returnTimer.current);returnTimer.current=null}};
- useEffect(()=>()=>{if(returnTimer.current!==null)clearTimeout(returnTimer.current)},[]);
- const scheduleReturn=()=>{clearReturn();returnTimer.current=setTimeout(()=>{returnTimer.current=null;setFollowing(true)},2000)};
- const review=()=>{setFollowing(false);onReview?.();scheduleReturn()};
- const playSection=(index:number)=>{if(index<0||!onPlay)return;clearReturn();setFollowing(true);onReview?.();onPlay(index)};
+ const animation=useRef<number|null>(null);
+ const previousFollow=useRef(following),previousSection=useRef(-1);
+ const cancelMotion=()=>{if(animation.current!==null){cancelAnimationFrame(animation.current);animation.current=null}};
+ useEffect(()=>()=>{if(animation.current!==null)cancelAnimationFrame(animation.current)},[]);
+ const review=()=>{cancelMotion();onFollowingChange(false);onReview?.()};
+ const playSection=(index:number)=>{if(index<0||!onPlay)return;cancelMotion();onFollowingChange(true);onReview?.();onPlay(index)};
  useEffect(()=>{
-  if(!following||at<0)return;
-  const row=scroller.current,target=marker.current||active.current;
-  if(!row||!target)return;
-  const a=row.getBoundingClientRect(),b=target.getBoundingClientRect();
-  if(b.top<a.top+12||b.bottom>a.bottom-16){
-   row.scrollTo({top:Math.max(0,row.scrollTop+b.top-a.top-Math.min(45,a.height*.22)),behavior:"auto"});
-  }
+  const rejoining=following&&!previousFollow.current;
+  previousFollow.current=following;
+  if(!following||at<0){cancelMotion();return}
+  const row=scroller.current;
+  if(!row)return;
+  const offset=()=>{
+   const target=marker.current||active.current;if(!target)return row.scrollTop;
+   const a=row.getBoundingClientRect(),b=target.getBoundingClientRect();
+   return Math.max(0,Math.min(row.scrollHeight-row.clientHeight,row.scrollTop+b.top-a.top-a.height*.34));
+  };
+  const target=offset(),lineHeight=parseFloat(getComputedStyle(marker.current?.parentElement||row).lineHeight)||24;
+  const changed=previousSection.current!==at;previousSection.current=at;
+  if(!rejoining&&animation.current!==null)return;
+  if(!rejoining&&!changed&&Math.abs(target-row.scrollTop)<lineHeight*2)return;
+  cancelMotion();
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches){row.scrollTop=target;return}
+  const from=row.scrollTop,started=performance.now(),duration=rejoining?2000:1000;
+  const tick=(now:number)=>{
+   if(!row.isConnected||document.hidden){animation.current=null;return}
+   const t=Math.max(0,Math.min(1,(now-started)/duration)),ease=t*t*(3-2*t);
+   row.scrollTop=from+(offset()-from)*ease;
+   animation.current=t<1?requestAnimationFrame(tick):null;
+  };
+  animation.current=requestAnimationFrame(tick);
  },[following,at,activeChar]);
- return <section className="hhNarrationTrack" aria-label="Continuous written explanation"
+ return <section className="hhNarrationTrack" data-following={following} aria-label="Continuous written explanation"
   onTouchStart={event=>event.stopPropagation()} onTouchEnd={event=>event.stopPropagation()}
   onPointerDown={event=>event.stopPropagation()} onKeyDown={event=>event.stopPropagation()}>
+  {backdropPhotos?.length?<HudHudNarrationBackdrop photos={backdropPhotos} sceneIndex={sceneIndex}/>:null}
   <header><div><strong>Explanation</strong><small>{at>=0?(at+1)+" / "+sections.length:sections.length+" "+(sections.length===1?"section":"sections")}</small></div>
-   <button type="button" aria-pressed={following} onClick={()=>{clearReturn();if(following){setFollowing(false);onReview?.()}else setFollowing(true)}}>{following?"Following HudHud":"Follow HudHud ↗"}</button>
   </header>
   <div className="hhNarrationTrackScroll" tabIndex={0} ref={scroller} aria-label="Scroll to read the full explanation"
-   onWheel={review} onTouchMove={review} onTouchEnd={()=>{if(returnTimer.current!==null)scheduleReturn()}} onScroll={()=>{if(returnTimer.current!==null)scheduleReturn()}} onPointerDown={event=>{if(event.target===event.currentTarget)review()}}
+   onWheel={review} onTouchMove={review} onPointerDown={event=>{if(event.target===event.currentTarget)review()}}
    onKeyDown={event=>{if(["ArrowUp","ArrowDown","PageUp","PageDown","Home","End"," "].includes(event.key))review()}}>
    {sections.map((section,i)=>{
     const current=i===at;

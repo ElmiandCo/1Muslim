@@ -56,8 +56,8 @@ test("Qibla focus collapses and unlocks the other destinations, with independent
  assert.ok(css.includes('button[data-collapsed=true]'));
  assert.ok(css.includes("hhEntryOrbitFloat"));
  assert.ok(orbit.includes("--float-time"));
- assert.ok(gate.includes("setTimeout(()=>{setQiblaPrompt(false);setAdActive(true)},4000)"));
- assert.ok(gate.includes("if(interacted.current)return true"));
+ assert.ok(!gate.includes("setAdActive(true)"));
+ assert.ok(gate.includes("setAdActive(false);setAdLeaving(false);return false"));
  assert.ok(gate.includes("<HomeEntryPromoDock"));
  assert.ok(player.includes('/videos/1muslim-commercial.mp4'));
 });
@@ -81,7 +81,7 @@ test("one welcome orb, no completed-answer overlays, and normal transport remain
  assert.ok(!stack.includes("Tap to ask another question"));
  assert.ok(stack.includes("!hasReply&&!completed&&idleDeck&&!welcomeActive"));
  assert.ok(stack.includes("<HudHudCanvasMicCue"));
- assert.ok(stack.includes("No matching picture yet"));
+ assert.ok(stack.includes('data-topic-placeholder="true"'));assert.ok(stack.includes("Retry topic image search"));assert.ok(!stack.includes("Verified image unavailable"));
  assert.ok(stack.includes("<HudHudDualMedia"));
  assert.ok(stack.includes("<HudHudPaneControls"));
  assert.ok(stack.includes('className="shcNarrationControl"'));

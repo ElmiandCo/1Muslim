@@ -17,11 +17,11 @@ test("the existing commercial MP4 ships and owns the first landing media slot",(
  assert.equal(buf.subarray(4,8).toString("ascii"),"ftyp");
  const boundary=read("app/search/HomeIntroBoundary.tsx"),ad=read("app/search/HomeEntryPromoDock.tsx");
  assert.ok(boundary.includes("const [adActive,setAdActive]=useState(true)"));
- assert.ok(boundary.includes("topic={selectedTopic} active={open&&!exiting} showCredit={!adActive&&!introActive}"));
+ assert.ok(boundary.includes("topic={selectedTopic} active={open&&!exiting} showCredit lens"));
  assert.ok(boundary.includes("onFailed={commercialFailed}"));
  assert.ok(ad.includes("muted={muted} playsInline"));
  assert.ok(ad.includes('muted?"Unmute commercial":"Mute commercial"'));
- assert.ok(ad.includes("onEnded={e=>{if(onEnded())"));
+ assert.ok(ad.includes("onEnded={()=>{setPlaying(false);onEnded()}}"));
  assert.ok(!ad.includes("controls preload"));
 });
 test("location is local, permission-aware and optional; no invented target",()=>{
@@ -48,8 +48,8 @@ test("adaptive entry commercial has real audio, replay, and a single-element Hom
  assert.ok(gate.includes("setNavigationFocused(true);direction.enable()"));
  assert.match(ad,/node.muted=!node.muted;sound\(node\)/);
  assert.match(ad,/node.muted=true;sound\(node\)/);
- assert.match(ad,/node.currentTime=0/);
- assert.ok(ad.includes("if(node.paused||!node.muted)play(node)"));
+ assert.ok(!ad.includes("node.currentTime=0"));
+ assert.ok(ad.includes("!manuallyPaused.current&&!node.ended&&(node.paused||!node.muted)"));
  assert.equal((ad.match(/<video\b/g)||[]).length,1);
  assert.match(css,/grid-template-rows:minmax\(0,1.16fr\) minmax\(0,.84fr\)/);
  assert.match(css,/object-fit:cover/);

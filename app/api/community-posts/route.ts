@@ -158,11 +158,32 @@ export async function POST(request:NextRequest){
  return NextResponse.json({post:data,xp_awarded:xp?.awarded??0,xp_total:xp?.xp_total??null},{status:201});
 }
 
-export async function PATCH(request:Request){
+export async function PATCH(request:NextRequest){
  const db=await createClient();const {data:{user}}=await db.auth.getUser();
  if(!user)return NextResponse.json({error:"Sign in to edit posts"},{status:401});
- const input=await request.json().catch(()=>({}));const id=typeof input.id==="string"?input.id:"";const body=typeof input.text==="string"?input.text.trim():"";
- if(!/^[0-9a-f-]{36}$/i.test(id)||!body||body.length>2000)return NextResponse.json({error:"Invalid post or text"},{status:400});
+ const input=await request.json().catch(()=>({}));const id=typeof input?.id==="string"?input.id:"";const body=typeof input?.text==="string"?input.text.trim():"";
+ if(!/^[0-9a-f-]{36}$/i.test(id))return NextResponse.json({error:"Invalid post ID"},{status:400});
+ if(input?.pulse!==undefined){
+  const draft=input.pulse;
+  const pulseText=typeof draft?.body==="string"?draft.body.trim():"";
+  const pulseHeading=typeof draft?.title==="string"?draft.title.trim().replace(/\s+/g," "):"";
+  if(!pulseText||pulseText.length>1900||pulseHeading.length>84)return NextResponse.json({error:"Invalid Pulse draft"},{status:400});
+  const heading=pulseHeading||pulseTitle(pulseText),text=pulseBody(heading,pulseText);
+  if(text.length>2000)return NextResponse.json({error:"Your post must be no more than 2,000 characters."},{status:400});
+  // Verify ownership and type before invoking classification or writing anything.
+  const {data:owned,error:lookupError}=await db.from("ummah_feed_posts").select("id,post_type").eq("id",id).eq("author_id",user.id).maybeSingle();
+  if(lookupError)return NextResponse.json({error:"Could not verify post ownership"},{status:503});
+  if(!owned||owned.post_type!=="pulse")return NextResponse.json({error:"PuLsE post not found or not owned by you"},{status:403});
+  if(/(^|[^a-z])f[\W_]*u[\W_]*c[\W_]*k(?:[\W_]*(?:s|e[\W_]*d|i[\W_]*n[\W_]*g))?(?=$|[^a-z])/i.test(text.normalize("NFKC")))return NextResponse.json({error:"Your edit contains prohibited language. The original post has not changed."},{status:400});
+  const classification=await classifyPulse(request,text);
+  const fields={body:text,pulse_title:heading,pulse_text:pulseText,pulse_tags:classification.tags,pulse_entities:classification.entities,pulse_tag_method:classification.method};
+  // Same post ID, creation date, attachments, comments, reactions and XP; no insert.
+  const {data,error}=await db.from("ummah_feed_posts").update(fields).eq("id",id).eq("author_id",user.id).eq("post_type","pulse").select("id,body,pulse_title,pulse_text,pulse_tags,pulse_entities,pulse_tag_method").maybeSingle();
+  if(error)return NextResponse.json({error:"Could not update PuLsE post. Your original post has not changed."},{status:503});
+  if(!data)return NextResponse.json({error:"Post not found or not owned by you"},{status:403});
+  return NextResponse.json({ok:true,post:data});
+ }
+ if(!body||body.length>2000)return NextResponse.json({error:"Invalid post or text"},{status:400});
  const {data,error}=await db.from("ummah_feed_posts").update({body}).eq("id",id).eq("author_id",user.id).select("id").maybeSingle();
  if(error)return NextResponse.json({error:"Could not update post"},{status:503});
  if(!data)return NextResponse.json({error:"Post not found or not owned by you"},{status:403});

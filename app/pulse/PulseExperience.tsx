@@ -11,6 +11,10 @@ import PulseTopicArtwork from "./PulseTopicArtwork";
 import PulseViewCounter from "./PulseViewCounter";
 import PulseDictation from "./PulseDictation";
 import PulseIcon from "./PulseIcon";
+import PulseBrand from "./PulseBrand";
+import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
+import PulseLiveDiscovery from "./PulseLiveDiscovery";
+import {pulseScrollReveal} from "./pulse-live-discovery.mjs";
 import styles from "./pulse.module.css";
 
 type View="discover"|"feed"|"search"|"detail"|"compose";
@@ -19,7 +23,15 @@ type Draft={title:string;body:string;imagePrompt:string};
 const DRAFT="1muslim:pulse-draft-v2",HANDOFF="1muslim:pulse-handoff-v1",GUEST_INTERESTS="1muslim:pulse-guest-interests-v2";
 const imageType=(p:PulsePost)=>p.media_type?.startsWith("image/")&&p.media_url?p.media_url:null;
 const pretty=(id:string)=>PULSE_TOPICS.find(t=>t[1]===id)?.[0]||"Daily life";
-const safeFile=(file:File)=>["image/png","image/jpeg","image/webp","image/gif"].includes(file.type)&&file.size<=6*1024*1024;
+const safeFile=(file:File)=>["image/png","image/jpeg","image/webp","image/gif"].includes(file.type)&&file.size>0&&file.size<=6*1024*1024;
+async function generatedImageFile(image:HudHudCreatedImage){
+ if(!image.src.startsWith("data:image/png;base64,"))throw Error("Invalid generated image. Please create it again.");
+ const response=await fetch(image.src);if(!response.ok)throw Error("Could not read the generated image.");
+ const blob=await response.blob();if(blob.type!=="image/png")throw Error("Unsupported generated image.");
+ const file=new File([blob],"hudhud-pulse.png",{type:blob.type});
+ if(!safeFile(file))throw Error("Generated image is empty or exceeds 6 MB. Please choose a smaller image.");
+ return file;
+}
 const dateLabel=(date:string)=>{const d=new Date(date);return Number.isNaN(d.getTime())?"":d.toLocaleDateString(undefined,{month:"short",day:"numeric"})};
 const readDraft=(key:string):Draft=>{try{const d=JSON.parse(sessionStorage.getItem(key)||"{}");return {title:typeof d.title==="string"?d.title.slice(0,84):"",body:typeof d.body==="string"?d.body.slice(0,1900):"",imagePrompt:typeof d.imagePrompt==="string"?d.imagePrompt.slice(0,300):""}}catch{return {title:"",body:"",imagePrompt:""}}};
 /** Shared attachment treatment for expanded posts and the private draft preview. */
@@ -49,7 +61,14 @@ export default function PulseExperience({embedded=false,onClose}:{embedded?:bool
  const [interests,setInterests]=useState<string[]>([]),[following,setFollowing]=useState<string[]>([]),[saved,setSaved]=useState<string[]>([]);
  const [title,setTitle]=useState(""),[body,setBody]=useState(""),[file,setFile]=useState<File|null>(null),[preview,setPreview]=useState(""),[imagePrompt,setImagePrompt]=useState(""),[studioPrompt,setStudioPrompt]=useState(""),[generated,setGenerated]=useState<HudHudCreatedImage|null>(null),[generatedFile,setGeneratedFile]=useState(false);
  const [busy,setBusy]=useState(false),[assistBusy,setAssistBusy]=useState(false),[notice,setNotice]=useState(""),[assist,setAssist]=useState<{title:string;body:string;method:string}|null>(null),[incoming,setIncoming]=useState<Draft|null>(null),[publishedId,setPublishedId]=useState("");
+ const [editing,setEditing]=useState<{id:string;title:string;body:string}|null>(null),[editSaving,setEditSaving]=useState(false),[editError,setEditError]=useState("");
+ const editInFlight=useRef(false);
+ const [savedEdit,setSavedEdit]=useState<{viewer:string|null;post:Partial<PulsePost>&{id:string}}|null>(null);
  const [hydrated,setHydrated]=useState(false);
+ const shellRef=useRef<HTMLElement>(null),topBarRef=useRef<HTMLDivElement>(null);
+ const [searchRevealed,setSearchRevealed]=useState(true);
+ const liveSearching=!embedded&&view!=="compose"&&view!=="detail"&&!!query.trim();
+ useEffect(()=>{if(embedded)return;let state={anchor:Math.max(0,window.scrollY),revealed:true},frame=0;const measure=()=>{const h=topBarRef.current?.getBoundingClientRect().height;if(h&&shellRef.current)shellRef.current.style.setProperty("--pulse-header-height",h+"px")};const onScroll=()=>{if(frame)return;frame=requestAnimationFrame(()=>{frame=0;state=pulseScrollReveal(state,window.scrollY);setSearchRevealed(state.revealed)})};measure();const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(measure):null;if(topBarRef.current)observer?.observe(topBarRef.current);window.addEventListener("resize",measure);window.addEventListener("scroll",onScroll,{passive:true});return()=>{cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener("resize",measure);window.removeEventListener("scroll",onScroll)}},[embedded]);
  const prevScroll=useRef(0),loadedOffset=useRef(0),revision=useRef(0),queryVersion=useRef(0),posting=useRef(false),topicPending=useRef(new Set<string>()),touch=useRef<{x:number;y:number}|null>(null),mounted=useRef(true);
  const [db]=useState(()=>createClient());
  const clearDraft=()=>{setTitle("");setBody("");setFile(null);setGeneratedFile(false);setImagePrompt("");setAssist(null);setIncoming(null);try{sessionStorage.removeItem(DRAFT);sessionStorage.removeItem(HANDOFF)}catch{}};
@@ -67,8 +86,9 @@ export default function PulseExperience({embedded=false,onClose}:{embedded?:bool
  useEffect(()=>{
   if(embedded){setView("compose");return}
   const q=(params.get("q")||"").slice(0,100),a=(params.get("author")||"").slice(0,100),id=params.get("post")||"";
-  setQuery(q);setSubmitted(q);setAuthor(a);setAuthorId("");setPostId(id);setTopic("");
-  if(params.get("compose")==="1")setView("compose");else if(id)setView("detail");else if(q||a||params.get("latest")==="1"){setMode("latest");setView(q||a?"search":"feed")}else setView("discover");setOffset(0)
+  const topicParam=params.get("topic"),selectedTopic=validPulseTopic(topicParam)?topicParam:"";
+  setQuery(q);setSubmitted(q);setAuthor(a);setAuthorId("");setPostId(id);setTopic(selectedTopic);
+  if(params.get("compose")==="1")setView("compose");else if(id)setView("detail");else if(selectedTopic||topicParam==="all"){setQuery("");setSubmitted("");setAuthor("");setMode("for-you");setView("feed")}else if(q||a||params.get("latest")==="1"){setMode("latest");setView(q||a?"search":"feed")}else{setMode("for-you");setView("discover")}setOffset(0)
  },[params,embedded]);
  useEffect(()=>{if(hydrated)try{sessionStorage.setItem(DRAFT,JSON.stringify({title,body,imagePrompt}))}catch{}},[title,body,imagePrompt,hydrated]);
  useEffect(()=>{if(!file){setPreview("");return}const url=URL.createObjectURL(file);setPreview(url);return()=>URL.revokeObjectURL(url)},[file]);
@@ -106,30 +126,53 @@ export default function PulseExperience({embedded=false,onClose}:{embedded?:bool
  };
  const openTopic=(id:string)=>{setAllTopicsOpen(false);setExpandedPostId("");setTopic(id);setSubmitted("");setAuthor("");setAuthorId("");setQuery("");setMode("for-you");go("feed")};
  const openFeed=(next:"for-you"|"latest"|"following")=>{setAllTopicsOpen(false);setExpandedPostId("");setTopic("");setAuthor("");setAuthorId("");setSubmitted("");setQuery("");setMode(next);go("feed")};
- const search=(e:FormEvent)=>{e.preventDefault();setTopic("");setAuthor("");setAuthorId("");setSubmitted(query.trim().slice(0,100));setMode("latest");go("search")};
+ const updateQuery=(value:string)=>{setQuery(value.slice(0,100));if(!value.trim()&&submitted){setSubmitted("");setAuthor("");setAuthorId("");setTopic("");setMode("latest");setView("feed")}};
+ const search=(e:FormEvent)=>{e.preventDefault();updateQuery(query.trim())};
  const showPerson=(p:Person)=>{setTopic("");setQuery("");setSubmitted("");setAuthor(p.name);setAuthorId(p.id);setMode("latest");setView("search");window.scrollTo(0,0)};
  const openPost=(p:PulsePost)=>{setSelected(p);setPostId("");go("detail")};
  const movePost=(step:number)=>{if(!selected)return;const at=ranked.findIndex(p=>p.id===selected.id),next=at>=0?ranked[at+step]:undefined;if(next){setSelected(next);setPostId("");window.scrollTo(0,0)}else if(step<0)back()};
  const swipeStart=(e:TouchEvent)=>{if((e.target as HTMLElement).closest("button,a,input,textarea,summary,video,[contenteditable]")){touch.current=null;return}const t=e.touches[0];touch.current=t?{x:t.clientX,y:t.clientY}:null};
  const swipeEnd=(e:TouchEvent)=>{const start=touch.current,t=e.changedTouches[0];touch.current=null;if(!start||!t||embedded||view==="compose")return;const x=t.clientX-start.x,y=t.clientY-start.y;if(Math.abs(x)<75||Math.abs(x)<Math.abs(y)*1.6)return;if(view==="detail")movePost(x<0?1:-1);else if(x>0&&start.x<45)back()};
  const requireUser=()=>{onClose?.();router.push("/auth?next="+encodeURIComponent("/pulse?compose=1"))};
- const chooseFile=(f?:File)=>{if(!f)return;if(!safeFile(f)){setNotice("Choose a JPG, PNG, WebP or GIF under 6 MB.");return}setFile(f);setGeneratedFile(false);setNotice("")};
+ const chooseFile=(f?:File)=>{if(!f)return;if(!safeFile(f)){setNotice("Choose a JPG, PNG, WebP or GIF under 6 MB.");return}setFile(f);setGenerated(null);setGeneratedFile(false);setNotice("")};
  const editBody=(value:string)=>{revision.current++;setBody(value.slice(0,1900));setAssist(null)};
- const useIncoming=()=>{if(!incoming)return;revision.current++;setTitle(incoming.title);setBody(incoming.body);setImagePrompt(incoming.imagePrompt);setAssist(null);setFile(null);setGeneratedFile(false);setIncoming(null)};
- const acceptGenerated=async()=>{if(!generated)return;try{const data=await fetch(generated.src),blob=await data.blob();const f=new File([blob],"hudhud-pulse.png",{type:"image/png"});if(!safeFile(f))throw Error("Image exceeds 6 MB; use a smaller image.");setFile(f);setGeneratedFile(true);setGenerated(null);setNotice("HudHud image attached. Review before publishing.")}catch(e){setNotice(e instanceof Error?e.message:"Could not attach generated image")}};
+ const useIncoming=()=>{if(!incoming)return;revision.current++;setTitle(incoming.title);setBody(incoming.body);setImagePrompt(incoming.imagePrompt);setAssist(null);setFile(null);setGenerated(null);setGeneratedFile(false);setIncoming(null)};
+ const acceptGenerated=async()=>{if(!generated||busy)return;setBusy(true);try{const f=await generatedImageFile(generated);setFile(f);setGeneratedFile(true);setGenerated(null);setNotice("HudHud image attached. Review before publishing.")}catch(e){setNotice(e instanceof Error?e.message:"Could not attach generated image")}finally{setBusy(false)}};
  async function polish(){if(!body.trim()||assistBusy)return;setAssistBusy(true);setNotice("");setAssist(null);const rev=revision.current;try{const r=await fetch("/api/pulse/assist",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({title,body})});const data=await r.json();if(!r.ok)throw Error(data.error||"HudHud is unavailable");if(revision.current===rev)setAssist(data);else setNotice("Your draft changed; request a new suggestion.")}catch(e){setNotice(e instanceof Error?e.message:"HudHud is unavailable")}finally{setAssistBusy(false)}}
  async function publish(e:FormEvent){
-  e.preventDefault();if(!body.trim()||posting.current)return;const text=pulseBody(title||pulseTitle(body),body);
+  e.preventDefault();if(!body.trim()||posting.current||busy||studioPrompt)return;const text=pulseBody(title||pulseTitle(body),body);
   if(text.length>2000){setNotice("Your title and post must total no more than 2,000 characters.");return}posting.current=true;setBusy(true);setNotice("");
   try{const {data:{user}}=await db.auth.getUser();if(!user){requireUser();return}
    let media:undefined|{storage_path:string;file_name:string;mime_type:string};
-   if(file){if(!safeFile(file))throw Error("Unsupported image");const ext=({"image/png":"png","image/jpeg":"jpg","image/webp":"webp","image/gif":"gif"} as Record<string,string>)[file.type],path=user.id+"/pulse/"+crypto.randomUUID()+"."+ext;const upload=await db.storage.from("community-media").upload(path,file,{contentType:file.type,upsert:false});if(upload.error)throw Error("Image upload failed. Your draft is safe.");media={storage_path:path,file_name:file.name,mime_type:file.type}}
+   // The latest generated preview is an attachment unless explicitly discarded.
+   // A failed conversion or upload must never silently publish a text-only post.
+   const attachment=generated?await generatedImageFile(generated):file;
+   if(attachment){if(!safeFile(attachment))throw Error("Unsupported image");const ext=({"image/png":"png","image/jpeg":"jpg","image/webp":"webp","image/gif":"gif"} as Record<string,string>)[attachment.type],path=user.id+"/pulse/"+crypto.randomUUID()+"."+ext;const upload=await db.storage.from("community-media").upload(path,attachment,{contentType:attachment.type,upsert:false});if(upload.error)throw Error("Image upload failed. Your draft is safe.");media={storage_path:path,file_name:attachment.name,mime_type:attachment.type}}
    const response=await fetch("/api/community-posts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pulse:{title:title||pulseTitle(body),body},text,media})}),data=await response.json();
    if(!response.ok)throw Error(data.error||"Publishing failed");if(data.flagged){setNotice("This post was flagged for moderation and was not published.");return}
    clearDraft();setGenerated(null);if(Number(data.xp_awarded)>0)window.dispatchEvent(new CustomEvent("1muslim:xp-awarded",{detail:{xp_awarded:data.xp_awarded,xp_total:data.xp_total}}));window.dispatchEvent(new Event("1muslim:community-post-published"));
    if(embedded){setPublishedId(String(data.post?.id||""));setNotice("Your PuLsE post is published.");return}
    setAuthor("");setAuthorId("");setSubmitted("");setTopic("");setMode("latest");setView("feed");setNotice("Your PuLsE post is published.");window.scrollTo(0,0);
   }catch(e){setNotice(e instanceof Error?e.message:"Publishing failed. Your draft is safe.")}finally{posting.current=false;setBusy(false)}
+ }
+ function startEditing(p:PulsePost){
+  if(!viewer||p.author_id!==viewer||p.post_type!=="pulse"||editInFlight.current)return;
+  if(editing?.id===p.id)return;
+  if(editing&&!window.confirm("Discard your unsaved changes to the other post?"))return;
+  setEditError("");setEditing({id:p.id,title:p.pulse_title||pulseTitle(p.body),body:p.pulse_text??p.body});
+ }
+ async function saveEdit(e:FormEvent){
+  e.preventDefault();if(!editing||editInFlight.current)return;
+  const draft=editing,heading=draft.title.trim()||pulseTitle(draft.body),body=draft.body.trim();
+  if(!body||pulseBody(heading,body).length>2000){setEditError("Write a post of no more than 2,000 characters.");return}
+  editInFlight.current=true;setEditSaving(true);setEditError("");
+  try{
+   const response=await fetch("/api/community-posts",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:draft.id,pulse:{title:heading,body}})}),data=await response.json();
+   if(!response.ok||!data.post||data.post.id!==draft.id)throw Error(data.error||"Could not save changes.");
+   const updated=(p:PulsePost)=>p.id===draft.id?{...p,...data.post}:p;
+   setPosts(old=>old.map(updated));setSelected(old=>old?updated(old):old);setSavedEdit({viewer,post:data.post});setEditing(null);setNotice("Your PuLsE post was updated.");
+   window.dispatchEvent(new Event("1muslim:community-post-published"));
+  }catch(e){setEditError(e instanceof Error?e.message:"Could not save changes. Your edit is safe.")}finally{editInFlight.current=false;setEditSaving(false)}
  }
  async function message(id:string,post?:string){try{const {data:{user}}=await db.auth.getUser();if(!user){router.push("/auth?next="+encodeURIComponent(post?"/pulse?post="+post:"/pulse"));return}if(user.id===id)return;const {data,error}=await db.rpc("dm_start_conversation",{other_user:id});if(error||!data)throw Error("Unable to open Messenger.");router.push("/messages?conversation="+encodeURIComponent(String(data)))}catch(e){setNotice(e instanceof Error?e.message:"Unable to open Messenger")}}
  function authorLink(p:PulsePost){return <Link className={styles.authorLink} href={pulseAuthorProfileHref(p.author_id)} aria-label={"View profile of "+(p.author_name||"Community member")}>{p.author_avatar_url?<img src={p.author_avatar_url} alt="" loading="lazy" onError={e=>{e.currentTarget.hidden=true}}/>:null}<span className={styles.authorInitial} aria-hidden="true">{p.author_name?.slice(0,1)||"M"}</span><strong>{p.author_name||"Community member"}</strong></Link>}
@@ -144,9 +187,19 @@ export default function PulseExperience({embedded=false,onClose}:{embedded?:bool
      <div className={styles.summaryMeta}><button type="button" className={styles.rowTopic} onClick={()=>openTopic(tags[0])}>{pretty(tags[0])}</button><time dateTime={p.created_at}>{dateLabel(p.created_at)}</time></div>
      {authorLink(p)}
      <PulseViewCounter postId={p.id} viewerId={viewer} initial={p.view_count}/>
+      {viewer===p.author_id&&p.post_type==="pulse"&&<button type="button" className={styles.editPost} disabled={editing?.id===p.id||editSaving} onClick={()=>startEditing(p)}>Edit post</button>}
     </div>
    </div>
-   <div id={region} hidden={!expanded} className={styles.expandedContent}>
+   {editing?.id===p.id&&viewer===p.author_id&&<form className={styles.postEditForm} onSubmit={saveEdit}>
+     <h3>Edit your post</h3>
+     <label>Title<input value={editing.title} maxLength={84} disabled={editSaving} onChange={e=>setEditing(old=>old?{...old,title:e.target.value}:old)}/></label>
+     <label>Post<textarea value={editing.body} maxLength={1900} rows={4} disabled={editSaving} onChange={e=>setEditing(old=>old?{...old,body:e.target.value}:old)}/></label>
+     {image&&<div className={styles.editAttachment}><PulseThumbnail src={image} topic={tags[0]}/><small>Existing photo will be kept.</small></div>}
+     <p className={styles.compactNotice}>Your existing media and engagement stay on this post. Topics update when you save.</p>
+     {editError&&<p className={styles.notice} role="alert">{editError}</p>}
+     <div className={styles.pulseActionRow}><button className={styles.assist} type="button" disabled={editSaving} onClick={()=>{setEditing(null);setEditError("")}}>Cancel</button><button className={styles.publish} type="submit" disabled={editSaving||!editing.body.trim()||pulseBody(editing.title||pulseTitle(editing.body),editing.body).length>2000}>{editSaving?"Saving…":"Save changes"}</button></div>
+    </form>}
+    <div id={region} hidden={!expanded} className={styles.expandedContent}>
     {expanded&&<>
      {copy.body&&<p className={styles.fullText}>{copy.body}</p>}
      {p.media_type?.startsWith("video/")&&p.media_url&&<video src={p.media_url} controls playsInline preload="metadata"/>}
@@ -165,15 +218,15 @@ export default function PulseExperience({embedded=false,onClose}:{embedded?:bool
  </section>}
  function peopleResults(items:Person[],label:string){return items.length>0&&<section className={styles.peopleList}><h3>{label}</h3>{items.map(p=><div className={styles.personResult} key={p.id}><Link href={pulseAuthorProfileHref(p.id)}><strong>{p.name}</strong>{p.handle&&<small> @{p.handle}</small>}</Link><button onClick={()=>showPerson(p)}>Posts</button>{viewer!==p.id&&<button onClick={()=>void message(p.id)}>Message</button>}</div>)}</section>}
  const topics=PULSE_TOPICS.filter(t=>!submitted||t[0].toLowerCase().includes(submitted.toLowerCase())||t[1].includes(submitted.toLowerCase()));
- return <main className={styles.shell} data-pulse-page={embedded?undefined:"true"} data-night={night?"true":"false"} onTouchStart={swipeStart} onTouchEnd={swipeEnd}>
- <div className={styles.topBar}><header className={styles.header}><button className={styles.back} aria-label={embedded?"Close Pulse composer":"Go back"} onClick={back}><PulseIcon name={embedded?"close":"chevron-left"}/></button>{embedded?<strong className={styles.logo}>PuLsE<span>.</span></strong>:<Link className={styles.logo} href="/pulse">PuLsE<span>.</span></Link>}{!embedded&&<button className={styles.create} onClick={()=>go("compose")} aria-label="Create a Pulse post"><PulseIcon name="plus"/> <span>Create</span></button>}</header>
- {!embedded&&view!=="compose"&&view!=="detail"&&<form className={styles.search} onSubmit={search}><PulseIcon name="search"/><input type="search" aria-label="Search Pulse" placeholder="Search topics, posts, people" value={query} onChange={e=>setQuery(e.target.value)}/><button>Search</button></form>}
- {!embedded&&view!=="compose"&&view!=="detail"&&categoryRail()}</div>
- {!embedded&&view!=="compose"&&view!=="detail"&&<section id="pulse-all-topics" hidden={!allTopicsOpen} className={styles.allTopics}><div className={styles.grid}>{orderedTopics.map(t=><button type="button" className={styles.tile} key={t[1]} onClick={()=>openTopic(t[1])} style={{background:pulseGradient(t[1])}}><PulseTopicArtwork topic={t[1]}/><span className={styles.tileLabel}>{t[0]}</span><span className={styles.arrow} aria-hidden="true"><PulseIcon name="arrow-up-right"/></span></button>)}</div></section>}
+ return <main ref={shellRef} className={styles.shell} data-pulse-page={embedded?undefined:"true"} data-night={night?"true":"false"} onTouchStart={swipeStart} onTouchEnd={swipeEnd}>
+ <div ref={topBarRef} className={styles.topBar}><header className={embedded?styles.header:styles.header+" "+styles.discoveryHeader}>{embedded?<><button className={styles.back} aria-label="Close Pulse composer" onClick={back}><PulseIcon name="close"/></button><strong className={styles.logo}><PulseBrand compact/></strong></>:<><button type="button" className={styles.pulseHomeBrand} aria-label="Go back to 1Muslim" onClick={back}><AnimatedMuslimBrand/></button><Link className={styles.logo} href="/pulse" aria-label="Open 1PuLsE"><PulseBrand compact/></Link><button className={styles.create} onClick={()=>go("compose")} aria-label="Create a Pulse post"><PulseIcon name="plus"/> <span>Create</span></button></>}</header></div>
+ {!embedded&&view!=="compose"&&view!=="detail"&&<form className={styles.search+" "+styles.liveSearchBar} data-revealed={searchRevealed} onSubmit={search}><PulseIcon name="search"/><input type="search" aria-label="Search Pulse" placeholder="Search topics, posts, people" value={query} maxLength={100} onChange={e=>updateQuery(e.target.value)}/><button>Search</button></form>}
+ {!embedded&&view!=="compose"&&view!=="detail"&&(liveSearching?<PulseLiveDiscovery key={viewer||"guest"} query={query} viewer={viewer} posts={posts} savedEdit={savedEdit} onClear={()=>updateQuery("")} renderPost={(p,expanded)=>card(p,expanded)}/>:categoryRail())}
+ {!embedded&&!liveSearching&&view!=="compose"&&view!=="detail"&&<section id="pulse-all-topics" hidden={!allTopicsOpen} className={styles.allTopics}><div className={styles.grid}>{orderedTopics.map(t=><button type="button" className={styles.tile} key={t[1]} onClick={()=>openTopic(t[1])} style={{background:pulseGradient(t[1])}}><PulseTopicArtwork topic={t[1]}/><span className={styles.tileLabel}>{t[0]}</span><span className={styles.arrow} aria-hidden="true"><PulseIcon name="arrow-up-right"/></span></button>)}</div></section>}
  {notice&&<p className={styles.notice} role="status">{notice}</p>}
  {publishedId&&embedded?<section className={styles.compose}><p className={styles.kicker}>PUBLISHED</p><h1>Your voice is now part of PuLsE.</h1><div className={styles.pulseActionRow}><button className={styles.publish} onClick={()=>{onClose?.();router.push("/pulse?post="+encodeURIComponent(publishedId))}}>View post <PulseIcon name="arrow-up-right"/></button><button className={styles.assist} onClick={()=>onClose?.()}>Back to HudHud</button></div></section>:<>
- {view==="discover"&&!embedded&&<><section className={styles.intro}><p>YOUR WORLD. YOUR CONVERSATIONS.</p><h1>Follow your curiosity.</h1><p>Find the conversations that matter to you.</p></section><nav className={styles.tabs} aria-label="Feed choices"><button className={styles.active} onClick={()=>openFeed("for-you")}>For You</button><button onClick={()=>openFeed("latest")}>Latest</button><button onClick={()=>openFeed("following")}>Following</button></nav><div className={styles.sectionHead}><h2>For You</h2><button onClick={()=>openFeed("for-you")}>See all <PulseIcon name="arrow-up-right"/></button></div><div className={styles.forYouPreview}>{ranked.slice(0,8).map(p=>card(p))}</div></>}
- {(view==="feed"||view==="search")&&!embedded&&<><div className={styles.sectionHead}><h1>{author?"Posts from "+author:topic?pretty(topic):view==="search"?"Search results":mode==="following"?"Following":mode==="latest"?"Latest":"For You"}</h1>{topic&&<button onClick={()=>void toggleTopic(topic)} aria-pressed={interests.includes(topic)}><PulseIcon name={interests.includes(topic)?"check":"plus"}/> {interests.includes(topic)?"Following topic":"Follow topic"}</button>}</div>{view==="search"&&submitted&&topics.length>0&&<div className={styles.chips}>{topics.map(t=><button key={t[1]} onClick={()=>openTopic(t[1])}>{t[0]}</button>)}</div>}{view==="search"&&peopleResults(authorMatches,"Which member did you mean?")}{view==="search"&&peopleResults(people,"People")}{ranked.map(p=>card(p))}{!loading&&!ranked.length&&!error&&!authorMatches.length&&<p className={styles.empty}>No matching posts. {more?"Load more to keep exploring.":"Start a conversation or explore another topic."}</p>}{more&&<button className={styles.more} disabled={loading} onClick={()=>void load(offset+24)}>Load more</button>}</>}
+ {view==="discover"&&!embedded&&!liveSearching&&<><section className={styles.intro}><p>YOUR WORLD. YOUR CONVERSATIONS.</p><h1>Follow your curiosity.</h1><p>Find the conversations that matter to you.</p></section><nav className={styles.tabs} aria-label="Feed choices"><button className={styles.active} onClick={()=>openFeed("for-you")}>For You</button><button onClick={()=>openFeed("latest")}>Latest</button><button onClick={()=>openFeed("following")}>Following</button></nav><div className={styles.sectionHead}><h2>For You</h2><button onClick={()=>openFeed("for-you")}>See all <PulseIcon name="arrow-up-right"/></button></div><div className={styles.forYouPreview}>{ranked.slice(0,8).map(p=>card(p))}</div></>}
+ {(view==="feed"||view==="search")&&!embedded&&!liveSearching&&<><div className={styles.sectionHead}><h1>{author?"Posts from "+author:topic?pretty(topic):view==="search"?"Search results":mode==="following"?"Following":mode==="latest"?"Latest":"For You"}</h1>{topic&&<button onClick={()=>void toggleTopic(topic)} aria-pressed={interests.includes(topic)}><PulseIcon name={interests.includes(topic)?"check":"plus"}/> {interests.includes(topic)?"Following topic":"Follow topic"}</button>}</div>{view==="search"&&submitted&&topics.length>0&&<div className={styles.chips}>{topics.map(t=><button key={t[1]} onClick={()=>openTopic(t[1])}>{t[0]}</button>)}</div>}{view==="search"&&peopleResults(authorMatches,"Which member did you mean?")}{view==="search"&&peopleResults(people,"People")}{ranked.map(p=>card(p))}{!loading&&!ranked.length&&!error&&!authorMatches.length&&<p className={styles.empty}>No matching posts. {more?"Load more to keep exploring.":"Start a conversation or explore another topic."}</p>}{more&&<button className={styles.more} disabled={loading} onClick={()=>void load(offset+24)}>Load more</button>}</>}
  {view==="detail"&&!embedded&&(selected?<>{card(selected,true)}{ranked.length>1&&<div className={styles.pulseActionRow}><button className={styles.assist} onClick={()=>movePost(-1)}><PulseIcon name="chevron-left"/> Previous</button><button className={styles.assist} onClick={()=>movePost(1)}>Next <PulseIcon name="chevron-right"/></button></div>}</>:!error&&<p role="status">Opening post…</p>)}
  {view==="compose"&&<section className={styles.compose}><p className={styles.kicker}>CREATE WITH HUDHUD</p><h1>Start a conversation.</h1>{incoming&&<div className={styles.suggestion}><strong>New draft from HudHud</strong><p>{incoming.title||incoming.body||incoming.imagePrompt}</p><button onClick={useIncoming}>Use new draft</button><button onClick={()=>setIncoming(null)}>Keep existing draft</button></div>}<form onSubmit={publish}>
  <label>Title<input value={title} maxLength={84} placeholder={body.trim()?pulseTitle(body):"Give your topic a title"} onChange={e=>{revision.current++;setTitle(e.target.value);setAssist(null)}} disabled={busy}/></label>
@@ -182,16 +235,16 @@ export default function PulseExperience({embedded=false,onClose}:{embedded?:bool
  <div className={styles.pulseActionRow}><PulseDictation disabled={busy||!!studioPrompt} onText={text=>{revision.current++;setAssist(null);setBody(old=>(old+(old?" ":"")+text).slice(0,1900))}}/><button type="button" disabled={assistBusy||busy||!body.trim()} className={styles.assist} onClick={()=>void polish()}><PulseIcon name="sparkles"/> {assistBusy?"HudHud is drafting…":"Help me write"}</button></div>
  <div className={styles.chips} aria-label="Suggested topics">{pulseTags(title+" "+body).map(t=><span key={t}>{pretty(t)}</span>)}</div>
  {assist&&<div className={styles.suggestion}><strong>{assist.method==="ai"?"HudHud suggestion":"Suggested title"}</strong><h3>{assist.title}</h3><p>{assist.body}</p><button type="button" onClick={()=>{setTitle(assist.title);setBody(assist.body);setAssist(null);revision.current++}}>Use suggestion</button><button type="button" onClick={()=>setAssist(null)}>Keep my draft</button></div>}
- {preview&&<section className={styles.livePreview} aria-label="Live post preview"><div className={styles.previewLabel}>Live preview <small>How your post will look when opened</small></div><PulseImageCard src={preview} title={title.trim()||pulseTitle(body)} body={body} topic={pulseTags(title+" "+body)[0]}/></section>}
- <label className={preview?styles.changePhoto:styles.attach} style={preview?undefined:{background:pulseGradient(pulseTags(title+" "+body)[0])}}>{preview?<span>Change photo</span>:<span><PulseIcon name="image"/> Add a photo <small>Optional · gradient if no photo</small></span>}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={busy} onChange={e=>chooseFile(e.target.files?.[0])}/></label>
- {file&&<><p className={styles.generatedTag}>{generatedFile?"HudHud-generated artwork":"Your uploaded image"}</p><button type="button" className={styles.assist} onClick={()=>{setFile(null);setGeneratedFile(false)}}>Remove image</button></>}
- <label>Or create an image with HudHud<div className={styles.imagePrompt}><input value={imagePrompt} maxLength={300} placeholder="e.g. an elephant in a green landscape" onChange={e=>setImagePrompt(e.target.value)}/><button type="button" disabled={busy||imagePrompt.trim().length<8} onClick={()=>{setGenerated(null);setStudioPrompt(imagePrompt.trim())}}>Create</button></div></label>
- {generated&&<div className={styles.imagePreview}><div className={styles.previewLabel}>Generated image preview</div><PulseImageCard src={generated.src} title={title.trim()||pulseTitle(body)} body={body} topic={pulseTags(title+" "+body)[0]}/><button type="button" onClick={()=>void acceptGenerated()}>Use this image</button><button type="button" onClick={()=>setGenerated(null)}>Discard</button></div>}
+ {preview&&!generated&&<section className={styles.livePreview} aria-label="Live post preview"><div className={styles.previewLabel}>Attached image <small>Compact preview · original image is preserved</small></div><PulseImageCard src={preview} title={title.trim()||pulseTitle(body)} body={body} topic={pulseTags(title+" "+body)[0]}/></section>}
+ <label className={preview||generated?styles.changePhoto:styles.attach} style={preview||generated?undefined:{background:pulseGradient(pulseTags(title+" "+body)[0])}}>{preview||generated?<span>Replace photo</span>:<span><PulseIcon name="image"/> Add a photo <small>Optional · gradient if no photo</small></span>}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={busy} onChange={e=>chooseFile(e.target.files?.[0])}/></label>
+ {file&&!generated&&<><p className={styles.generatedTag}>{generatedFile?"HudHud-generated artwork":"Your uploaded image"}</p><button type="button" className={styles.assist} disabled={busy} onClick={()=>{setFile(null);setGenerated(null);setGeneratedFile(false)}}>Remove image</button></>}
+ <label>Or create an image with HudHud<div className={styles.imagePrompt}><input value={imagePrompt} maxLength={300} placeholder="e.g. an elephant in a green landscape" onChange={e=>setImagePrompt(e.target.value)}/><button type="button" disabled={busy||imagePrompt.trim().length<8} onClick={()=>{setStudioPrompt(imagePrompt.trim())}}>Create</button></div></label>
+ {generated&&<div className={styles.imagePreview}><div className={styles.previewLabel}>HudHud image attached <small>Included when you publish unless removed</small></div><PulseImageCard src={generated.src} title={title.trim()||pulseTitle(body)} body={body} topic={pulseTags(title+" "+body)[0]}/><button type="button" disabled={busy} onClick={()=>void acceptGenerated()}>Use this image</button><button type="button" disabled={busy} onClick={()=>{setGenerated(null);setFile(null);setGeneratedFile(false)}}>Remove image</button></div>}
  <p className={styles.compactNotice}>HudHud categorizes the post when you publish. Nothing is posted until you press Publish.</p>
  <button className={styles.publish} type="submit" disabled={busy||!!studioPrompt||!body.trim()||pulseBody(title||pulseTitle(body),body).length>2000}>{busy?"Publishing…":"Publish to PuLsE"} {!busy&&<PulseIcon name="arrow-up-right"/>}</button></form>
  {studioPrompt&&<HudHudImageStudio request={studioPrompt} onClose={()=>setStudioPrompt("")} onCreated={image=>setGenerated(image)}/>}
  </section>}
  </>}
- {loading&&!embedded&&view!=="compose"&&view!=="detail"&&<p className={styles.empty} role="status">Loading conversations…</p>}{error&&view!=="compose"&&!embedded&&<p className={styles.notice} role="alert">{error} <button onClick={()=>void load()}>Try again</button></p>}
+ {loading&&!embedded&&!liveSearching&&view!=="compose"&&view!=="detail"&&<p className={styles.empty} role="status">Loading conversations…</p>}{error&&view!=="compose"&&!embedded&&!liveSearching&&<p className={styles.notice} role="alert">{error} <button onClick={()=>void load()}>Try again</button></p>}
  </main>
 }
