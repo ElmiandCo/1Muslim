@@ -14,6 +14,7 @@ type Props={
  visibleName:string;
  showHudLabel:boolean;
  onEdit:()=>void;
+ layoutScope?:"home"|"newsroom";
 };
 
 const MIN_SIZE=16;
@@ -25,8 +26,9 @@ const clamp=(value:number,min:number,max:number)=>Math.min(max,Math.max(min,valu
  * to its box, so orientation changes never shift it into the header or search.
  */
 export default function SearchDraggableDisplayName({
- memberId,displayName,visibleName,showHudLabel,onEdit
+ memberId,displayName,visibleName,showHudLabel,onEdit,layoutScope="home"
 }:Props){
+ const storageKey=(layoutScope==="home"?"1muslim:home-name-layout:":"1muslim:newsroom-name-layout:")+memberId;
  const zone=useRef<HTMLDivElement>(null);
  const name=useRef<HTMLButtonElement>(null);
  const touches=useRef<Map<number,Point>>(new Map());
@@ -48,21 +50,21 @@ export default function SearchDraggableDisplayName({
  const paint=(next:Layout)=>{layoutRef.current=next;setLayout(next)};
  const save=()=>{
   if(!memberId)return;
-  try{localStorage.setItem("1muslim:home-name-layout:"+memberId,JSON.stringify(layoutRef.current))}catch{}
+  try{localStorage.setItem(storageKey,JSON.stringify(layoutRef.current))}catch{}
  };
  useEffect(()=>{
   touches.current.clear();gesture.current=null;moved.current=false;
   let next={...initial};
   if(memberId){
    try{
-    const raw=JSON.parse(localStorage.getItem("1muslim:home-name-layout:"+memberId)||"null");
+    const raw=JSON.parse(localStorage.getItem(storageKey)||"null");
     if(raw&&Number.isFinite(raw.x)&&Number.isFinite(raw.y)&&Number.isFinite(raw.size)){
      next={x:clamp(raw.x,0,1),y:clamp(raw.y,0,1),size:clamp(raw.size,MIN_SIZE,MAX_SIZE)};
     }
    }catch{}
   }
   paint(next);setLoadedFor(memberId);
- },[memberId]);
+ },[memberId,storageKey]);
 
  useEffect(()=>{
   const element=zone.current;
@@ -75,7 +77,7 @@ export default function SearchDraggableDisplayName({
   });
   observer.observe(element);
   return()=>observer.disconnect();
- },[memberId,visibleName,layout.size]);
+ },[memberId,visibleName,layout.size,storageKey]);
 
  const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y);
  const start=(event:PointerEvent<HTMLDivElement>)=>{

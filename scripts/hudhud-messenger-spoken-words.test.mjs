@@ -33,8 +33,7 @@ test("the new Messenger dock uses existing Home hooks; camera does not capture w
  assert.match(card,/onSendMessage/);
  assert.match(home,/onMessengerSend=\{text=>runQuestion\(text,"hudhud"\)\}/);
  assert.match(composer,/href="\/create"/);
- assert.match(composer,/hudHudPrepareVisualFile\(selected\)/);
- assert.match(read("app/lib/hudhud-visual-media.ts"),/HUDHUD_MAX_PHOTO_BYTES=10\*1024\*1024/);
+ assert.match(composer,/MAX_LOCAL_IMAGE_SIZE/);
  assert.match(composer,/URL\.revokeObjectURL/);
  assert.doesNotMatch(composer,/shcMessengerMore|onGridView/);
  assert.match(layer,/gridViewRequest/);
@@ -107,5 +106,5 @@ test("HudHud floating words rise continuously until gone; fade and entrance neve
  assert.match(css,/font:740 clamp\(25px,6\.4vw,48px\)\/1\.21/);
  assert.match(css,/column-gap:\.25em!important;row-gap:\.12em!important/);
  const card=read("app/search/SearchHudHudCardStack.tsx");
- assert.match(card,/captionLineBirths\.current,captionNow,3,6200/);
+ assert.match(card,/captionLineBirths\.current,captionNow,dual\?4:3,dual\?4000:6200/);
 });

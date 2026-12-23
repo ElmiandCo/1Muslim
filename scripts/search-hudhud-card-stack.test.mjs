@@ -1,3 +1,5 @@
+import "./hudhud-dual-home.test.mjs";
+import "./hudhud-pane-browser.test.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync} from "node:fs";
@@ -19,13 +21,25 @@ test("guest and member Home both get floating cards immediately under existing s
  assert.match(guest,/import "\.\/search-hudhud-cards\.css";/);
  assert.match(member,/import SearchHudHudCardStack from "\.\/SearchHudHudCardStack";/);
  assert.match(member,/<div className="smhResponseSpace" data-has-request=/);
- assert.match(member,/<SearchHudHudCardStack line=\{cardReply\} privateConversation=\{request\?\.mode==="chat"\} dragStorageKey=\{member\?\.id\?/);
+ assert.match(member,/<SearchHudHudCardStack line=\{cardReply\} privateConversation=\{request\?\.mode==="chat"\|\|Boolean\(restoredChat\)\} dragStorageKey=\{member\?\.id\?/);
  assert.match(member,/welcomeText=\{welcomeText\} welcomeChars=\{welcomeChars\} welcomeActive=\{welcomeActive\}/);
  assert.match(member,/closingIllustration=\{closingIllustration\} storyboard=\{homeStoryboard\} completedPresentation=\{completedPresentation\} speaking=\{speaking\}/);
  assert.ok(member.indexOf("<SearchHudHudCardStack line=")<member.indexOf("<ProfileImmersiveStage request="));
  assert.match(member,/setCardReply\(line\)/);
  assert.match(member,/setCardReply\(null\)/);
  assert.match(member,/<ProfileImmersiveStage request=\{request\}/);
+});
+test("restored saved content never becomes a public image topic",()=>{
+ const expression=member.match(/<SearchHudHudCardStack line=\{cardReply\} privateConversation=\{([^}]+)\}/)?.[1];
+ assert.ok(expression);
+ const isPrivate=new Function("request","restoredChat","return "+expression);
+ for(const mode of [null,"search","hudhud","chat"]){
+  for(const restored of [null,{id:"owner-session"}]){
+   assert.equal(isPrivate(mode?{mode}:null,restored),mode==="chat"||Boolean(restored));
+  }
+ }
+ assert.match(card,/useHudHudTopicImages\(privateConversation\|\|requestedVerseKey\|\|directDirectionRequest\|\|noWebPhotos\?"private":question/);
+ assert.match(card,/privateConversation\|\|requestedVerseKey\|\|directDirectionRequest\|\|noWebPhotos\?"":line\?\.content\|\|""/);
 });
 test("the cards quote actual HudHud reply and scene text, never create a fake narration",()=>{
  assert.match(card,/line\?\.content\?\.trim\(\)/);
@@ -65,7 +79,7 @@ test("presentation has distinct image/text planes, a waveform only during speech
 
 test("three current membership options render in the real Search Home paired-card area",()=>{
  for(const text of ["Security Access","$1","for life","Unlocked","$5.99",
-  "$9.99/month","first month","Pro","$100","per year","Full HudHud presentations"]){
+  "$10.99/month","eligible first month","Pro","$100","per year","Full HudHud presentations"]){
   assert.ok(card.includes(text),"missing approved tier: "+text);
  }
  assert.doesNotMatch(card,/\$3\.99|CONCEPT PREVIEW|TEST MODE/);
@@ -73,7 +87,9 @@ test("three current membership options render in the real Search Home paired-car
  assert.match(card,/MEMBERSHIPS\.map\(\(tier,index\)=>/);
  assert.match(card,/aria-pressed=\{index===selectedPlan\}/);
  assert.match(card,/setSelectedPlan\(index\)/);
- assert.match(card,/!isAnswerMode&&\(directionMode\?<nav className="shcTierChooser shcDirectionActions"/); // Tiers survive on ordinary Home; directions temporarily take their slot.
+ assert.match(card,/!isAnswerMode&&!directionMode&&!dockedCommand&&tiers/);
+ assert.match(card,/showPrices&&tiers/);
+ assert.doesNotMatch(card,/shcDirectionActions/);
  assert.match(card,/data-membership=\{isAnswerMode\?"none":plan\.id\}/);
  assert.ok(style.includes(".shcTierChooser{"));
  assert.ok(style.includes(".shcMemberRate{"));
@@ -105,13 +121,12 @@ test("Home replaces the old giant passage pane with the speaking two-card scene"
  assert.match(style,/\.shcStack\[data-has-reply="true"\]/);
  assert.match(style,/\.shcStack\[data-has-reply="true"\] \.shcVoiceEntrance/);
  assert.match(style,/\.shcCitedScene/);
- assert.match(card,/key=\{directionMode\?"direction-"\+directionMode:isAnswerMode\?"scene-media-"/);
+ assert.match(card,/key=\{isAnswerMode\?"scene-media-"/);
+ assert.match(card,/<HudHudDirectionLayer mode=/);
  assert.match(card,/key="tier-copy"/);
- assert.match(card,/scene\?\.kind==="verse"/);
+ assert.match(card,/<HudHudContinuousQuranReader key=\{readerIdentity\} narration=\{reader.frame.narration\}/);
+ assert.doesNotMatch(card,/shcVerseArabic|shcVerseEnglish/);
  assert.match(card,/scene\?\.kind==="hadith"/);
- assert.match(card,/<strong lang="ar" dir="rtl" className="shcVerseArabic">/);
- assert.match(card,/<p className="shcVerseEnglish">\{scene\.verse\.english\}<\/p>/);
- assert.match(card,/scene\.verse\.translation/);
  assert.match(card,/scene\.hadith\.sourceUrl/);
  assert.match(card,/rel="noopener noreferrer"/);
  assert.doesNotMatch(card,/\bslide\s*\{index\}|slide counter|slide \d+ of \d+/i);
@@ -121,8 +136,8 @@ test("topic visual results match question and never substitute unrelated Nature 
  const hook=read("app/search/useHudHudTopicImages.ts");
  const extractor=read("app/lib/hudhud-image-subject.ts");
  assert.match(member,/question=\{request\?\.mode==="chat"\?""\:thinking&&cardReply\?presentationQuestion:request\?\.query\|\|""\}/);
- assert.match(card,/useHudHudTopicImages\(privateConversation\|\|requestedVerseKey\|\|directionMode\|\|noWebPhotos\?"private":question/);
- assert.match(card,/privateConversation\|\|requestedVerseKey\|\|directionMode\|\|noWebPhotos\?"":line\?\.content\|\|""/);
+ assert.match(card,/useHudHudTopicImages\(privateConversation\|\|requestedVerseKey\|\|directDirectionRequest\|\|noWebPhotos\?"private":question/);
+ assert.match(card,/privateConversation\|\|requestedVerseKey\|\|directDirectionRequest\|\|noWebPhotos\?"":line\?\.content\|\|""/);
  assert.match(card,/const basePhotoUrl=displayedPreview\?/);
  assert.match(card,/style=\{\{backgroundImage:directionMode\|\|isAnswerMode\?"none"/);
  assert.match(card,/shcPhotoFallback/);
@@ -191,10 +206,10 @@ test("tapping each tier reveals only its own smart deal inside the existing Comm
  assert.match(card,/showingOffer\?<div className="shcAccessGuide"/);
  assert.match(card,/MEMBERSHIP_GUIDE\[plan\.id\]/);
  assert.match(card,/includes Security Access/i);
- assert.match(card,/\$9\.99\/month/);
+ assert.match(card,/\$10\.99\/month/);
  assert.match(card,/\$100 per year/);
  assert.match(card,/\/membership\?plan="\+plan\.id\+"#sponsor"/);
- assert.match(preview,/<section id="sponsor" className="membershipSponsor"/);
+ assert.match(preview,/id="sponsor"/);
  assert.match(preview,/Stripe verifies payment before membership activation/);
  assert.match(card,/Checkout preview only; no payment is collected/);
  assert.doesNotMatch(card,/checkout\.sessions\.create|window\.location\.href\s*=|\.play\(MEMBERSHIP_GUIDE/);

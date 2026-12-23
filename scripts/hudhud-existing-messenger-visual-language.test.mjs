@@ -84,7 +84,9 @@ test("all relevant Home media flows apply source-format safety without touching 
  assert.match(layer,/hudHudPhotoIsSuitableDisplayFormat\(photo,question\)/);
  assert.match(home,/hudHudPhotoIsSuitableDisplayFormat\(image,question\)/);
  assert.match(topic,/hudHudPhotoIsSuitableDisplayFormat\(photo,question\)/);
- assert.match(rails,/galleryPhotosFromSource\(data\?\.results,lastQuery\)/);
+ assert.match(rails,/const photosForTopic=\(value:unknown\)=>galleryPhotosFromSource\(value,activeTopic\)/);
+ assert.match(rails,/const photos=photosForTopic\(data\?\.results\)/);
+ assert.match(rails,/\?[^;]*:photosForTopic\(images\)/);
  assert.match(home,/className="shcTierChooser"/);
  assert.match(home,/shcRestoredCommandDock/);
 });

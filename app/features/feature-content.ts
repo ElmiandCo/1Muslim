@@ -20,7 +20,7 @@ export const featurePages:FeatureData[]=[
    {title:"Live broadcasting with audience interaction",body:"Hosts can go live and interact with viewers, messages and invited guests. Live sessions are part of the social network rather than an unrelated video directory."},
    {title:"Notifications that bring you back",body:"Followers, replies, saved-content activity and other platform interactions can trigger notifications, making individual relationships and activity easy to follow."},
    {title:"Qur'an progress and XP in your profile",body:"Read Qur'an, track your journey and participate in learning or other eligible platform activities that award XP. The network connects social identity with personal progress."},
-   {title:"HudHud, your Muslim-Inspired AI Companion",body:"HudHud helps users navigate and search 1Muslim through conversational AI. Free users have a short on-site conversational allowance and 1Muslim Unlocked users can continue beyond that free-turn limit."},
+   {title:"Voice control with HudHud AI",body:"Ask HudHud to open your messages or your profile. You can also talk to the assistant in a standalone chat."},
    {title:"Shahada-centered member admission",body:"Muslim membership includes sincere Shahada affirmation, with a voice-recognition path or a self-attested declaration. Guests can explore selected public areas first."}
   ],
   questions:[
@@ -58,27 +58,27 @@ export const featurePages:FeatureData[]=[
  },
  {
   slug:"hudhud-ai",
-  title:"HudHud — Muslim-Inspired AI Companion | 1Muslim",
-  description:"Meet HudHud, 1Muslim's Muslim-Inspired AI Companion built into a real social network. Search videos, posts, people, Qur'an, lessons and media; free and 1Muslim Unlocked tiers.",
-  label:"YOUR AI INSIDE YOUR SOCIAL NETWORK",
-  headline:"HudHud isn't another search box. It's your AI inside 1Muslim.",
-  lead:"HudHud is 1Muslim's own Muslim-Inspired AI Companion, designed to help people explore the social network, discover what members have shared and find educational resources. OpenAI technology powers its conversational responses while 1Muslim provides the experience and the searchable site context.",
-  summary:"Unlike a generic external chatbot, HudHud belongs to the 1Muslim product. It can use relevant site search matches to guide people toward posts, videos, profiles, Qur'an verses, learning pages, prayer resources and more. It is intended as a discovery and learning companion, not a substitute for a scholar.",
+  title:"HudHud AI | A Standalone Voice Assistant for Muslims | 1Muslim",
+  description:"Meet HudHud, the Muslim AI assistant named for Prophet Sulayman’s hoopoe. Ask questions, explore the Qur’an and navigate 1Muslim.Live by voice.",
+  label:"HUDHUD AI · 1MUSLIM.LIVE",
+  headline:"HudHud, a voice assistant for Muslims.",
+  lead:"Talk to HudHud in a standalone chat or use your voice to navigate 1Muslim.Live. You can ask a question, find a Qur’an verse or open your messages without searching through menus.",
+  summary:"HudHud is the voice and text AI assistant on 1Muslim.Live, a Muslim social media platform. Start a conversation on the home page or sign in to open HudHud in its own space.",
   highlights:[
-   {title:"AI available to actual members",body:"HudHud is surfaced from 1Muslim's own interface, not merely an AI tool used by the development team behind the scenes."},
-   {title:"Conversational site search",body:"Ask a question in everyday language and receive relevant matches with destinations inside 1Muslim. Refine the search through follow-up conversation."},
-   {title:"The Muslim context matters",body:"HudHud is built around Muslim community content and faith-related learning resources while distinguishing sourced Qur'an material from generated explanations."},
-   {title:"Real product search, not invented answers",body:"HudHud's supported search workflow retrieves site matches and links to permitted content, rather than pretending it has found material that isn't there."},
-   {title:"Free access",body:"The conversational search experience currently includes up to three free AI replies before the upgrade invitation."},
-   {title:"1Muslim Unlocked",body:"Unlocked members can use the supported HudHud conversational search without the three-reply free quota. The backend is configured to prefer GPT-6 Sol where API access permits, and it can use a standard model fallback. Platform and provider safety or capacity limits still apply."}
+   {title:"“What is a hoopoe?”",body:"Ask HudHud about a bird, a place or an idea. You can speak naturally or type the same question."},
+   {title:"“Show me Qur’an 27:20”",body:"Open the verse where Prophet Sulayman looks for the hoopoe. Follow along with the Arabic text and English translation."},
+   {title:"“Next verse”",body:"While the verse is open on Home, move ahead one verse at a time. Continue to verse 22 to find out what the hoopoe brought back."},
+   {title:"“Open my messages”",body:"When you’re signed in, go straight to your 1Muslim inbox. Choose the conversation you want to continue."},
+   {title:"“Open DeepWatch”",body:"Go from a conversation with HudHud to the video library. From there you can browse shows and choose what to watch."},
+   {title:"“Open my profile”",body:"Bring up your member profile by voice, then use the controls there to make changes."}
   ],
   questions:[
-   {question:"Does 1Muslim really use artificial intelligence?",answer:"Yes. HudHud's conversational search calls OpenAI APIs from the site's backend. The platform also has other AI-related tooling, but not every feature uses the same model."},
-   {question:"What does Muslim-Inspired AI Companion mean?",answer:"HudHud is a Muslim-inspired AI companion created as part of the 1Muslim experience. It helps users find content and navigate faith-related learning resources. It is not a religious authority or a human scholar."},
-   {question:"Is GPT-6 available?",answer:"1Muslim Unlocked HudHud requests are configured to prefer GPT-6 Sol where the configured API account supports it. The system can fall back to a standard OpenAI model, so a particular model is not guaranteed for every answer."},
-   {question:"Is HudHud unlimited?",answer:"The free tier has a three-reply conversational cap. Unlocked removes that specific cap in the supported search flow; technical capacity, abuse prevention and upstream API limits still apply."}
+   {question:"Can I use HudHud on its own?",answer:"Yes. Sign in to use the dedicated HudHud chat without opening your social feed. 1Muslim builds the assistant and its connections to the platform. HudHud uses OpenAI models for conversational responses."},
+   {question:"How do I use voice control?",answer:"Open 1Muslim Home, enable the microphone in a supported browser and say a command. You can also type. Some features require sign-in, and some controls still need a tap."},
+   {question:"What does 1Muslim want to make possible?",answer:"Our goal is to let you control the entire social platform by voice, from finding a post to joining a conversation."},
+   {question:"Can I rely on HudHud for religious rulings?",answer:"Use HudHud to locate verses and explore questions. Check the original source and ask a qualified scholar for personal religious guidance."}
   ],
-  primary:{label:"Ask HudHud",href:"/search"},secondary:{label:"Explore 1Muslim Unlocked",href:"/unlocked"},
+  primary:{label:"Ask HudHud",href:"/search"},secondary:{label:"Open standalone chat",href:"/hudhud"},
   related:["muslim-social-network","quran-progress-xp","shahada-membership"]
  },
  {

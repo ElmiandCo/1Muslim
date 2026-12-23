@@ -84,25 +84,26 @@
 }
 /* Exactly one cinematic beat for each real source-numbered or bulleted
  * passage. Its glass-white diagonal rises over 3.8 seconds from BELOW.
- * With a sourced image, roughly the upper half stays photographic.
+ * On photos the sheet and words share one intrinsic grid row.
  * Without an image, it becomes soft white above the orb, never an error label.
  */
-:is(.shcPhotoFloat,.hldMedia) .shcNumberedBeat{
+:is(.shcPhotoFloat,.hldMedia,.hhSlideSurface) .shcNumberedBeat{
  position:absolute;inset:0;z-index:15;isolation:isolate;
  overflow:hidden;border-radius:inherit;pointer-events:none;
 }
-:is(.shcPhotoFloat,.hldMedia) .shcNumberedBeatWhite{
- position:absolute;left:-10%;right:-10%;bottom:-5%;height:78%;
+:is(.shcPhotoFloat,.hldMedia,.hhSlideSurface) .shcNumberedBeatWhite{
+ position:absolute;left:-10%;right:-10%;bottom:-5%;
  background:linear-gradient(154deg,rgba(255,255,255,0) 3%,rgba(255,255,255,.88) 30%,#fff 58%);
  transform:translate3d(0,112%,0) rotate(-3deg);
  transform-origin:bottom left;
  animation:shcNumberedWhiteLift 3.8s cubic-bezier(.19,.79,.19,1) both;
 }
-:is(.shcPhotoFloat,.hldMedia) .shcNumberedBeat[data-has-photo="false"] .shcNumberedBeatWhite{
+:is(.shcPhotoFloat,.hldMedia,.hhSlideSurface) .shcNumberedBeat[data-has-photo="false"] .shcNumberedBeatWhite{
  height:125%;
  background:linear-gradient(147deg,rgba(255,255,255,.18),rgba(255,255,255,.62) 47%,rgba(255,255,255,.78));
 }
-:is(.shcPhotoFloat,.hldMedia) .shcNumberedBeatWords{
+:is(.shcPhotoFloat,.hldMedia) .shcNumberedBeatWords,
+.hhSlideSurface .shcNumberedBeatWords{
  position:absolute;inset:auto 6% 12% 6%;z-index:1;
  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
  text-align:center;color:#17352e;
@@ -111,15 +112,52 @@
  transform-origin:bottom center;
  animation:shcNumberedWordsRise 3.8s cubic-bezier(.15,.75,.18,1) both;
 }
-:is(.shcPhotoFloat,.hldMedia) .shcNumberedBeatDigit{
+:is(.shcPhotoFloat,.hldMedia,.hhSlideSurface) .shcNumberedBeatDigit{
  display:block;font:850 clamp(68px,20vw,128px)/1 ui-sans-serif,system-ui,sans-serif;
  letter-spacing:-.07em;
  filter:drop-shadow(0 9px 11px rgba(18,62,46,.16));
 }
-:is(.shcPhotoFloat,.hldMedia) .shcNumberedBeatTitle{
+:is(.shcPhotoFloat,.hldMedia,.hhSlideSurface) .shcNumberedBeatTitle{
  display:block;max-width:100%;
  font:760 clamp(19px,4.5vw,31px)/1.18 ui-sans-serif,system-ui,sans-serif;
  letter-spacing:-.035em;text-wrap:balance;overflow-wrap:anywhere;
+}
+/* The browser measures the wrapped digit and title in the auto row.
+   Stretch its empty backing sheet around that very same row, including
+   nine pixels of headroom. Font loads and rotation reflow both together. */
+.shcNumberedBeat[data-has-photo=true]{
+ display:grid;align-content:end;grid-template-columns:minmax(0,1fr);grid-template-rows:auto;
+ container-type:size;--beat-foot:14px;
+}
+.shcNumberedBeat[data-has-photo=true] :is(.shcNumberedBeatWhite,.shcNumberedBeatWords){
+ grid-area:1/1;position:relative;inset:auto;align-self:stretch;min-width:0;
+ transform-origin:bottom center;animation:shcPhotoBeatRise 3.8s cubic-bezier(.19,.79,.19,1) both;
+}
+.shcNumberedBeat[data-has-photo=true] .shcNumberedBeatWhite{
+ margin:-9px 0 0;background:linear-gradient(to bottom,transparent,#fffffff0 9px,#fff 70%);
+}
+.shcNumberedBeat[data-has-photo=true] .shcNumberedBeatWords{
+ margin:0 5%;gap:clamp(4px,1.7cqh,9px);padding-bottom:var(--beat-foot);
+ transition:padding-bottom .28s cubic-bezier(.22,.75,.21,1);
+}
+.shcNumberedBeat[data-has-photo=true] .shcNumberedBeatDigit{font-size:clamp(32px,min(16cqw,16cqh),84px)}
+.shcNumberedBeat[data-has-photo=true] .shcNumberedBeatTitle{font-size:clamp(15px,min(5cqw,6cqh),29px)}
+@container (max-height:270px){
+ .shcNumberedBeat[data-has-photo=true] .shcNumberedBeatWords{flex-direction:row;gap:10px}
+}
+.hhPanes:has(.hhControlDock[data-open=true],.hhControlDock :focus-visible,.hhEditorSlot .hldSlideNavigator[data-visible=true],.hhMediaControls[data-awaiting=true]) .hhSlideSurface{
+ --beat-controls:63px;
+}
+.hhPanes:has(.hhControlDock[data-seekable=true][data-open=true],.hhControlDock[data-seekable=true] :focus-visible) .hhSlideSurface{
+ --beat-controls:86px;
+}
+.hhPanes[data-media-pane=bottom] .hhSlideSurface{--beat-inset:max(0px,env(safe-area-inset-bottom,0px) - 8px)}
+.hhSlideSurface .shcNumberedBeat[data-has-photo=true]{
+ --beat-foot:calc(var(--beat-controls,14px) + var(--beat-inset,0px));
+}
+@keyframes shcPhotoBeatRise{
+ from{transform:translate3d(0,112%,0);opacity:.65}
+ to{transform:translate3d(0,0,0);opacity:1}
 }
 @keyframes shcNumberedWhiteLift{
  from{transform:translate3d(0,112%,0) rotate(-3deg);opacity:.65}
@@ -135,14 +173,14 @@
   .shcSpeechNow[data-active-speaker="hudhud"] .shcMessengerSpokenWord{
   animation:none!important;opacity:1!important;transform:none!important;will-change:auto!important;
  }
- :is(.shcPhotoFloat,.hldMedia) .shcNumberedBeatWhite,:is(.shcPhotoFloat,.hldMedia) .shcNumberedBeatWords{
-  animation:none!important;transform:none!important;opacity:1!important;
+ :is(.shcPhotoFloat,.hldMedia,.hhSlideSurface) .shcNumberedBeatWhite,:is(.shcPhotoFloat,.hldMedia,.hhSlideSurface) .shcNumberedBeatWords{
+  transition:none!important;animation:none!important;transform:none!important;opacity:1!important;
  }
  :is(.shcPhotoFloat,.hldMedia) .shcPresentationOrb{transition:none!important}
 }
 @media(forced-colors:active){
- :is(.shcPhotoFloat,.hldMedia) .shcNumberedBeatWords{color:CanvasText;text-shadow:none}
- :is(.shcPhotoFloat,.hldMedia) .shcNumberedBeatWhite{background:Canvas}
+ :is(.shcPhotoFloat,.hldMedia,.hhSlideSurface) .shcNumberedBeatWords{color:CanvasText;text-shadow:none}
+ :is(.shcPhotoFloat,.hldMedia,.hhSlideSurface) .shcNumberedBeatWhite{background:Canvas}
 }
 
 /* The active HudHud layered presentation is the visible media owner; the
@@ -150,3 +188,9 @@
    media panel, without moving either stage or masking source attribution. */
 .hldMedia>.shcPresentationOrb{z-index:13;}
 .hldMedia>.shcNumberedBeat{z-index:15;}
+
+.hhSlideSurface{position:absolute;inset:0;z-index:10;pointer-events:none;border-radius:inherit}
+.hhSlideSurface[aria-hidden=true]{visibility:hidden}
+.hhSlideSurface:is([data-paused=true],[aria-hidden=true]) :is(.shcNumberedBeatWhite,.shcNumberedBeatWords){
+ animation-play-state:paused!important;
+}

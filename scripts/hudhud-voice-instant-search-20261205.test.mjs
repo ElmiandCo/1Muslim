@@ -1,4 +1,6 @@
 import test from "node:test";
+import "./hudhud-act-first.test.mjs";
+import "./hudhud-42-continuity.test.mjs";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {hudHudVoiceLiveDraft,hudHudVoiceMergeRestart,hudHudVoiceSettledPlan}
@@ -32,7 +34,10 @@ test("stable natural request auto-submits after silence but fillers and unfinish
  assert.equal(ask.autoSubmit,true);
  assert.ok(ask.silenceMs>=1300);
  assert.equal(hudHudVoiceSettledPlan("I would like to know about the moon but").autoSubmit,false);
- assert.equal(hudHudVoiceSettledPlan("hello").autoSubmit,false);
+ assert.equal(hudHudVoiceSettledPlan("hello").kind,"chat");
+ assert.equal(hudHudVoiceSettledPlan("hello").autoSubmit,true);
+ assert.equal(hudHudVoiceSettledPlan("hello").topic,"");
+ assert.equal(hudHudVoiceSettledPlan("hello and").autoSubmit,false);
  const member=read("app/search/SearchMemberHome.tsx");
  const guest=read("app/lib/use-hudhud-guest-voice-caption.ts");
  assert.match(member,/const plan=hudHudVoiceSettledPlan\(spoken\)/);
@@ -49,9 +54,10 @@ test("actual interim words animate only while listening, then yield to HudHud te
  assert.match(card,/const liveUserSpeaking=commandCenter&&Boolean\(interimWords\)&&liveSpeechFresh;/);
  assert.match(card,/setTimeout\(\(\)=>setLiveSpeechFresh\(false\),4400\)/);
  assert.match(card,/const userOwnsSpeechStage=liveUserSpeaking\|\|/);
- assert.match(card,/userOwnsSpeechStage&&<div[\s\S]*?HudHudUserIntentCanvas\s+text=\{liveUserWordsText\}\s+active=\{Boolean\(interimWords\)&&liveSpeechFresh\}/);
+ assert.match(card,/userOwnsSpeechStage&&<div[\s\S]*?HudHudUserIntentCanvas\s+text=\{liveUserWordsText\}\s+active=\{liveUserSpeaking\|\|fadingUserWords\}/);
  assert.doesNotMatch(card,/HudHud finishing thought/);
- assert.match(canvas,/priorRects.current/);
+ assert.match(canvas,/previousWords.current/);
+ assert.doesNotMatch(canvas,/cloneNode/);
  assert.match(canvas,/node.animate\(/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
  assert.match(card,/silentHudHudText\?displayNarration/);
@@ -87,4 +93,19 @@ test("Safari recoverable recognition errors preserve pending full utterance",()=
  // The pending-voice timer is scheduled AFTER clearing an obsolete one.
  const body=member.slice(member.indexOf("rec.onerror=event=>"),member.indexOf("rec.onend=()=>"));
  assert.ok(body.indexOf("if(dictationSilence.current)")<body.indexOf("if(recoverable&&spoken.trim())"));
+});
+
+import "./hudhud-home-2030.test.mjs";
+
+import {hudHudDirectConversation as directConversation} from "../app/lib/hudhud-voice-live-draft.mjs";
+test("owner Live Conversation: settled opinions and roleplay use real answer-only Home lane",()=>{
+ for(const raw of ["What do you think about cats?", "Hey HudHud, what do you think about the United States being the world power currently?", "What's your take on space exploration?", "Do you like cats?", "Let's roleplay", "Can we just chat?"]){
+  assert.equal(directConversation(raw),true,raw);
+  const p=hudHudVoiceSettledPlan(raw);assert.equal(p.kind,"chat",raw);assert.equal(p.autoSubmit,true,raw);assert.equal(p.topic,"",raw);assert.equal(p.silenceMs,700,raw);
+ }
+});
+test("do not swallow explicit media, app actions or incomplete microphone turns",()=>{
+ for(const raw of ["What do you think about", "What do you think about cats, but", "What do you think about cats, show me photos of cats", "Show me pictures of cats", "Give me a presentation about cats", "Open DeepWatch", "Let's play a game", "What do you think? Look up the latest results"]){assert.equal(directConversation(raw),false,raw)}
+ assert.equal(hudHudVoiceSettledPlan("Show me photos of cats").kind,"search");
+ assert.equal(hudHudVoiceSettledPlan("What do you think about").autoSubmit,false);
 });

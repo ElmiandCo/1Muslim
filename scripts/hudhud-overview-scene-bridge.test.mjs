@@ -33,7 +33,7 @@ test("image retrieval AND downstream image acceptance use the current narration 
  assert.match(gate,/beatSubject\.caption\.test\(title\)/);
  assert.match(visual,/HUDHUD_PUBLIC_PHOTO_TOPICS/);
  assert.match(home,/hudHudPublicBeatFocus\(scene\.narration\)/);
- assert.match(home,/beatSubject\?null:sourceImages\[0\]/);
+ assert.match(home,/beatSubject\|\|sceneIndex>0\?null:sourceImages\[0\]/);
  assert.match(stage,/hudHudPublicTopicsInAnswer\(line\.content,12\)/);
  assert.match(stage,/scenes\.some\(part=>hudHudPhotoIsRelevant\(photo\.title,visualQuestion,part\.narration\)\)/);
  assert.match(hook,/decision\.topics\.slice\(0,10\)/);
@@ -220,4 +220,74 @@ test("owner screenshot: blue jay narration rejects pelican photos and retains pr
   assert.equal(spoken.hudHudPhotoMatchesSpokenCue("Blue jay on branch",cue),true);
   assert.equal(spoken.hudHudPhotoMatchesSpokenCue("Pelican beside a lake",cue),false);
  }
+});
+
+
+test("wolf presentation never switches to a domestic dog because of taxonomy or comparison",()=>{
+ const q="Explain wolves to me";
+ const beat="Wolves are social mammals in the canine family, related to dogs.";
+ const relevance=hudHudMediaTestModules().relevance;
+ assert.equal(hudHudPublicBeatFocus(beat)?.id,"wolves");
+ assert.equal(hudHudDomesticBeatFocus(beat),null);
+ assert.equal(buildHudHudSceneVisuals([{kind:"passage",narration:beat}])[0].topic,"wolves");
+ assert.equal(relevance.hudHudPhotoIsRelevant("Small terrier dog portrait",q,beat),false);
+ assert.equal(relevance.hudHudPhotoIsRelevant("Gray wolf in forest",q,beat),true);
+ assert.equal(hudHudDomesticBeatFocus("Dogs and wolves are related."),"dogs");
+});
+
+
+import {hudHudPublicConversationVisual,hudHudConversationStillMetadataMatches,createHudHudConversationStillLease} from "../app/lib/hudhud-conversation-public-visual.mjs";
+const optionalVisualEligibility={settled:true,replyKind:"chat",visualsAllowed:true,privateContext:false};
+test("ordinary public opinions have a separate single fixed still descriptor",()=>{
+ const space=hudHudPublicConversationVisual("What do you think about space exploration?",optionalVisualEligibility);
+ assert.deepEqual(space,{kind:"public-conversation-still",topicId:"space-exploration",query:"NASA spacecraft space exploration"});
+ const tiger=hudHudPublicConversationVisual("Do you like tigers?",optionalVisualEligibility);
+ assert.deepEqual(tiger,{kind:"public-conversation-still",topicId:"tigers",query:"tiger wildlife"});
+ assert.deepEqual(hudHudPublicConversationVisual("Hey HudHud, what's your take on wolves?",optionalVisualEligibility),{kind:"public-conversation-still",topicId:"wolves",query:"wolf nature wildlife"});
+ assert.equal(JSON.stringify(tiger).includes("Do you like"),false);
+});
+test("conversation still intent fails closed on the full private or ambiguous turn",()=>{
+ for(const q of ["How are you?","What do you think about my medical report on tigers?","Do you like tigers without pictures?","Do you like tigers? No photos.","What do you think about tigers and my son?","Do you like tigers, my account is 123?","What do you think about Tigers and cats?","What do you think about grief?","What do you think about Prophet Muhammad?","Do you like tigers? Show me photos.","Give me a presentation about tigers","Do you like the Detroit Tigers?","Do you like tigers?\nmy private details","Do you like tigers"+ " ".repeat(181)]){
+  assert.equal(hudHudPublicConversationVisual(q,optionalVisualEligibility),null,q);
+ }
+ for(const options of [{settled:false},{replyKind:"search"},{visualsAllowed:false},{privateContext:true},{privateContext:undefined}]){
+  assert.equal(hudHudPublicConversationVisual("Do you like tigers?",{...optionalVisualEligibility,...options}),null,JSON.stringify(options));
+ }
+ assert.equal(hudHudPublicConversationVisual("Do you like tigers?",undefined),null);
+});
+test("one matching decoded still may claim only its live turn lease; no-match is silent",()=>{
+ const tiger=hudHudPublicConversationVisual("Do you like tigers?",optionalVisualEligibility);
+ const space=hudHudPublicConversationVisual("What do you think about space exploration?",optionalVisualEligibility);
+ const photo=title=>({title,imageUrl:"https://images.unsplash.com/photo-123",pageUrl:"https://unsplash.com/photos/example",source:"Unsplash"});
+ const tigerPhoto=photo("Bengal tiger in a forest"),catPhoto=photo("Domestic cat on a sofa");
+ const spacecraft=photo("NASA Space Shuttle launch");
+ const verified={sourceVerified:true,decoded:true};
+ assert.equal(hudHudConversationStillMetadataMatches(tiger,tigerPhoto),true);
+ assert.equal(hudHudConversationStillMetadataMatches(tiger,catPhoto),false);
+ assert.equal(hudHudConversationStillMetadataMatches(tiger,photo("Tiger cat on sofa")),false);
+ assert.equal(hudHudConversationStillMetadataMatches(tiger,photo("Tiger mascot logo")),false);
+ assert.equal(hudHudConversationStillMetadataMatches(tiger,{...tigerPhoto,pageUrl:"http://localhost/private"}),false);
+ assert.equal(hudHudConversationStillMetadataMatches(space,spacecraft),true);
+ assert.equal(hudHudConversationStillMetadataMatches(space,tigerPhoto),false);
+ assert.equal(hudHudConversationStillMetadataMatches({...tiger,query:"my private raw text"},tigerPhoto),false);
+ assert.equal(hudHudConversationStillMetadataMatches({},tigerPhoto),false);
+ const turns=createHudHudConversationStillLease();
+ assert.equal(turns.begin({}),null);
+ const first=turns.begin(tiger);
+ assert.equal(turns.claimDecoded(first,catPhoto,verified),false);
+ assert.equal(turns.claimDecoded(first,tigerPhoto,{...verified,decoded:false}),false);
+ assert.equal(turns.claimDecoded(first,tigerPhoto,{...verified,sourceVerified:false}),false);
+ const second=turns.begin(space);
+ assert.equal(first.signal.aborted,true);
+ assert.equal(turns.claimDecoded(first,tigerPhoto,verified),false);
+ assert.equal(turns.claimDecoded(second,spacecraft,verified),true);
+ assert.equal(turns.claimDecoded(second,spacecraft,verified),false);
+ const third=turns.begin(tiger);
+ assert.equal(turns.begin(null),null);
+ assert.equal(third.signal.aborted,true);
+ assert.equal(turns.isCurrent(third),false);
+ const fourth=turns.begin(space);
+ turns.cancel();
+ assert.equal(fourth.signal.aborted,true);
+ assert.equal(turns.claimDecoded(fourth,spacecraft,verified),false);
 });

@@ -53,8 +53,12 @@ test("specific topic images remain separate from the app shortcut navigation",()
  const rail=read("app/search/SearchFeatureRails.tsx");
  const css=read("app/search/search-home-editorial-fit.css");
  assert.match(rail,/layout\?:"default"\|"editorial"/);
- assert.match(rail,/layout==="editorial"&&lastQuery\?searchedPhotos:buildHomeGalleryPhotos/);
- assert.match(rail,/editorial&&showShortcuts&&<nav className="dsEditorialDestinations"/);
+ assert.match(rail,/layout==="editorial"&&activeTopic\?\(photosFor===activeTopic\?searchedPhotos:\[\]\):buildHomeGalleryPhotos/);
+ assert.match(rail,/<nav className="hhLaunchApps"/);assert.match(rail,/<HomePulseTopics onAsk=\{ask\} combined photoLead=/);assert.doesNotMatch(rail,/className="hhLaunchRelated"/);
+ assert.match(rail,/const activeTopic=query\.trim\(\)\|\|\(layout==="editorial"\?"":lastQuery\)/);
+ assert.match(rail,/const exploreTitle=editorial\?"Topics":"Explore 1Muslim"/);
+ assert.doesNotMatch(rail,/sessionStorage|HOME_GALLERY_SEARCH_KEY/);
+ assert.match(rail,/if\(layout==="editorial"\)return;/);
  assert.match(rail,/photoQuickHudHudQuery\(photo\)/);
  assert.match(css,/\.dsEditorialDestinations\{/);
  assert.match(css,/scroll-snap-type:x proximity/);
@@ -65,7 +69,7 @@ test("signed-out landing shares signed-in Home geometry instead of the large res
  const guest=read("app/search/SearchGuestLanding.tsx");
  const member=read("app/search/SearchMemberHome.tsx");
  const styles=read("app/search/search-guest-member-parity.css");
- assert.match(page,/if\(account==="guest"&&!showAuth&&homeMode\)return <SearchGuestLanding/);
+ assert.match(page,/if\(account==="guest"&&!showAuth&&homeMode\)return <HomeIntroBoundary[\s\S]*?<SearchGuestLanding/);
  assert.match(page,/onSignIn=\{\(\)=>openAuth\("signin"\)\}/);
  assert.match(page,/onJoin=\{\(\)=>openAuth\("signup"\)\}/);
  assert.match(guest,/smhPage dsPage dsHomeMode smhEditorialFit smhGuestMemberParity/);
@@ -129,7 +133,7 @@ test("guest Home has one Search pill high at the top and a larger idle photo, ne
  const guest=read("app/search/SearchGuestLanding.tsx");
  const css=read("app/search/search-guest-member-parity.css");
  assert.match(page,/const homeMode=!\(fullResultsOpen&&Boolean\(submitted\.trim\(\)\)\)/);
- assert.match(page,/if\(account==="guest"&&!showAuth&&homeMode\)return <SearchGuestLanding/);
+ assert.match(page,/if\(account==="guest"&&!showAuth&&homeMode\)return <HomeIntroBoundary[\s\S]*?<SearchGuestLanding/);
  assert.equal((guest.match(/<form /g)||[]).length,1,"only one guest search form");
  assert.doesNotMatch(guest,/dsHeaderRow|dsCategoryBar|dsHomeBrand|dsSearchSubmit/);
  assert.match(css,/\.smhGuestIdentity\{\s*height:0;min-height:0/);

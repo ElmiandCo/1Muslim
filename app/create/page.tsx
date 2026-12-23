@@ -12,7 +12,11 @@ type Mode="camera"|"create"|"live";
 type StudioAsset={id:string;kind:"theme"|"filter"|"sound";slug:string;title:string;description:string;category:string;config:Record<string,unknown>;storage_path:string|null;attribution:string|null;license_name:string|null};
 type Media={url:string;type:"image"|"video";name:string};
 type PickedMedia=Media&{id:string;file:File};
-type Step="select"|"edit"|"post";
+type Step="select"|"edit"|"post"|"share";
+type ContentKind="posts"|"story";
+const stepNames=["Create","Enhance","Details","Share"] as const;
+const stepNumbers:Record<Step,number>={select:1,edit:2,post:3,share:4};
+function CreateIcon({name}:{name:string}){return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{name==="pulse"?<path d="M2 12h5l3-8 4 16 3-8h5"/>:name==="story"?<><circle cx="12" cy="12" r="9" strokeDasharray="4 3"/><path d="M12 8v8M8 12h8"/></>:name==="live"?<><circle cx="12" cy="12" r="3"/><path d="M6 6a8 8 0 0 0 0 12m12-12a8 8 0 0 1 0 12M3 3a12 12 0 0 0 0 18M21 3a12 12 0 0 1 0 18"/></>:name==="camera"?<><path d="M3 7h4l2-3h6l2 3h4v14H3z"/><circle cx="12" cy="13" r="4"/></>:name==="video"?<><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4"/></>:name==="text"?<><path d="M3 19 9 5l6 14M5.5 13h7M17 11q5-4 5 3v5m0-4q-6-3-6 2 0 4 6 1"/></>:name==="effects"?<><path d="m12 2 2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6L12 2z"/></>:<><rect x="5" y="2" width="17" height="17" rx="3"/><rect x="2" y="5" width="17" height="17" rx="3" fill="var(--icon-fill,none)"/><circle cx="7" cy="10" r="1.5"/><path d="m3 19 6-6 3 3 3-3 4 5"/></>}</svg>}
 type Transition="fade"|"slide"|"none";
 async function bakedImageFilter(file:File,css:string):Promise<File>{
  if(css==="none"||!file.type.startsWith("image/"))return file;
@@ -41,6 +45,9 @@ export default function CreatorStudio(){
  const router=useRouter();
  const [mode,setMode]=useState<Mode>("create");
  const [step,setStep]=useState<Step>("select");
+ const [kind,setKind]=useState<ContentKind>("posts");
+ const [textOpen,setTextOpen]=useState(false);
+ const stepNumber=stepNumbers[step];
  const [queue,setQueue]=useState<PickedMedia[]>([]);
  const [activeIndex,setActiveIndex]=useState(0);
  const [transition,setTransition]=useState<Transition>("fade");
@@ -85,13 +92,17 @@ export default function CreatorStudio(){
  const recorderRef=useRef<MediaRecorder|null>(null);
  const chunksRef=useRef<Blob[]>([]);
  const inputRef=useRef<HTMLInputElement>(null);
+ const photoInputRef=useRef<HTMLInputElement>(null);
+ const videoInputRef=useRef<HTMLInputElement>(null);
  const canvasRef=useRef<HTMLCanvasElement>(null);
  const cameraRequestRef=useRef(0);
+ const capturePendingRef=useRef(false);
  const modeRef=useRef<Mode>("create");
  const mountedRef=useRef(true);
  const recordingWantedRef=useRef(false);
  const stopCamera=()=>{
   cameraRequestRef.current++;
+  capturePendingRef.current=false;
   recordingWantedRef.current=false;
   const recorder=recorderRef.current;
   recorderRef.current=null;
@@ -101,7 +112,7 @@ export default function CreatorStudio(){
   if(videoRef.current)videoRef.current.srcObject=null;
   setCameraReady(false);setRecording(false);
  };
- useEffect(()=>()=>{mountedRef.current=false;cameraRequestRef.current++;recordingWantedRef.current=false;const recorder=recorderRef.current;recorderRef.current=null;if(recorder?.state==="recording"){try{recorder.stop()}catch{}}streamRef.current?.getTracks().forEach(t=>t.stop())},[]);
+ useEffect(()=>{mountedRef.current=true;return()=>{mountedRef.current=false;cameraRequestRef.current++;recordingWantedRef.current=false;const recorder=recorderRef.current;recorderRef.current=null;if(recorder?.state==="recording"){try{recorder.stop()}catch{}}streamRef.current?.getTracks().forEach(t=>t.stop())}},[]);
  useEffect(()=>{let alive=true;const db=createClient();void db.from("creator_studio_assets").select("id,kind,slug,title,description,category,config,storage_path,attribution,license_name").eq("is_approved",true).eq("is_active",true).order("title").then(({data,error})=>{if(alive&&!error)setCatalog((data||[]) as StudioAsset[])});return()=>{alive=false}},[]);
  const uploadMedia=async(db:ReturnType<typeof createClient>,userId:string,source:File,prefix:string)=>{const path=userId+"/"+prefix+"/"+crypto.randomUUID()+"-"+source.name.replace(/[^a-zA-Z0-9._-]/g,"_");if(source.type.startsWith("video/")&&source.size>6*1024*1024){
  const {data:{session},error:sessionError}=await db.auth.getSession();
@@ -132,8 +143,9 @@ export default function CreatorStudio(){
  const pendingUploadsRef=useRef<Map<string,{path:string;uploaded:File}>>(new Map());
  const compressedRef=useRef<Map<string,File>>(new Map());
  const publish=async()=>{
-  if(!queue.length||busy)return;
-  setBusy(true);setExportStatus("Preparing your post…");
+  if((!queue.length&&!caption.trim())||busy)return;
+  if(kind==="story"&&(queue.length>1||caption.length>500)){setExportStatus("A story supports one photo or video and up to 500 characters.");return}
+  setBusy(true);setExportStatus(kind==="story"?"Preparing your story…":"Preparing your post…");
   try{
    const db=createClient();
    const {data:{user}}=await db.auth.getUser();
@@ -141,7 +153,7 @@ export default function CreatorStudio(){
    const items:{storage_path:string;file_name:string;mime_type:string}[]=[];
    for(let index=0;index<queue.length;index++){
     const picked=queue[index];const source=picked.file;
-    const cacheKey=picked.id+"|"+(picked.type==="image"?filter:"original");
+    const cacheKey=kind+"|"+picked.id+"|"+(picked.type==="image"?filter:"original");
     let cached=pendingUploadsRef.current.get(cacheKey);
     if(!cached){
      setExportStatus("Preparing "+(index+1)+" of "+queue.length+"…");
@@ -158,10 +170,17 @@ export default function CreatorStudio(){
       }
      }
      setExportStatus("Uploading "+(index+1)+" of "+queue.length+"…");
-     const path=await uploadMedia(db,user.id,uploaded,"studio-posts/"+String(index).padStart(2,"0"));
+     const path=await uploadMedia(db,user.id,uploaded,kind==="story"?"stories":"studio-posts/"+String(index).padStart(2,"0"));
      cached={path,uploaded};pendingUploadsRef.current.set(cacheKey,cached);
     }
     items.push({storage_path:cached.path,file_name:cached.uploaded.name,mime_type:cached.uploaded.type});
+   }
+   if(kind==="story"){
+    setExportStatus("Sharing your 24-hour story…");
+    const attachment=items[0];
+    const {error}=await db.from("stories").insert({user_id:user.id,body:caption.trim(),media_path:attachment?.storage_path||null,media_type:attachment?(attachment.mime_type.startsWith("video/")?"video":"image"):null});
+    if(error)throw Error(error.message);
+    pendingUploadsRef.current.clear();setExportStatus("Your story is live for 24 hours.");router.push("/community");return;
    }
    setExportStatus("Publishing to Ummah…");
    const response=await fetch("/api/community-posts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:caption.trim().slice(0,2000),media_items:items})});
@@ -191,16 +210,17 @@ export default function CreatorStudio(){
   }catch{if(mountedRef.current&&request===cameraRequestRef.current)setStreamError("Camera access was blocked or unavailable. Enable camera permissions or upload media.")}
  };
 
- const addPickedFiles=(files?:FileList|null)=>{
-  if(!files?.length)return;
+ const addPickedFiles=(files?:FileList|File[]|null)=>{
+  if(busy||!files?.length)return;
   const valid=Array.from(files).filter(item=>item.type.startsWith("image/")||item.type.startsWith("video/"));
   if(!valid.length){setStreamError("Choose photos or videos.");return}
-  const remaining=Math.max(0,10-queue.length);
-  if(!remaining){setStreamError("You can select up to 10 photos or videos.");return}
+  const limit=kind==="story"?1:10;
+  const remaining=Math.max(0,limit-queue.length);
+  if(!remaining){setStreamError(kind==="story"?"A story supports one photo or video. Remove it to add another.":"You can select up to 10 photos or videos.");return}
   const additions:PickedMedia[]=valid.slice(0,remaining).map(item=>({id:crypto.randomUUID(),file:item,url:URL.createObjectURL(item),type:item.type.startsWith("video/")?"video":"image",name:item.name}));
   if(!queue.length){setFile(additions[0].file);setMedia(additions[0]);setActiveIndex(0)}
   setQueue(old=>[...old,...additions]);
-  setStreamError(valid.length>remaining?"Only the first "+remaining+" items were added (10 maximum).":"");
+  setStreamError(valid.length>remaining?"Only the first "+remaining+" items were added ("+limit+" maximum).":"");
   setMode("create");modeRef.current="create";stopCamera();
  };
  const loadFile=(newFile?:File)=>{
@@ -212,23 +232,28 @@ export default function CreatorStudio(){
   modeRef.current="create";setMode("create");stopCamera();setStreamError("");
  };
  const removePicked=(index:number)=>{
+  if(busy||step==="share")return;
   const previous=queue[index];if(!previous)return;
   URL.revokeObjectURL(previous.url);
   const next=queue.filter((_,i)=>i!==index);
   setQueue(next);setActiveIndex(Math.min(activeIndex,next.length-1)<0?0:Math.min(activeIndex,next.length-1));
-  setFile(next[0]?.file||null);setMedia(next[0]||null);if(!next.length)setStep("select");
+  setFile(next[0]?.file||null);setMedia(next[0]||null);if(!next.length&&!caption.trim())setStep("select");
  };
  const shiftPicked=(index:number,delta:number)=>{
+  if(busy||step==="share")return;
   const nextIndex=index+delta;if(nextIndex<0||nextIndex>=queue.length)return;
   const next=[...queue];[next[index],next[nextIndex]]=[next[nextIndex],next[index]];
   setQueue(next);setActiveIndex(nextIndex);setFile(next[0]?.file||null);setMedia(next[0]||null);
  };
  const capture=()=>{
-  if(!videoRef.current||!canvasRef.current||!cameraReady)return;
+  if(!videoRef.current||!canvasRef.current||!cameraReady||capturePendingRef.current)return;
   const video=videoRef.current,canvas=canvasRef.current;
+  if(!video.videoWidth||!video.videoHeight){setStreamError("Camera is still getting ready.");return}
   canvas.width=video.videoWidth;canvas.height=video.videoHeight;
-  canvas.getContext("2d")?.drawImage(video,0,0);
-  canvas.toBlob(blob=>{if(blob)loadFile(new File([blob],"1muslim-photo.jpg",{type:"image/jpeg"}))},"image/jpeg",.92);
+  const context=canvas.getContext("2d");if(!context){setStreamError("Could not take photo. Try your device camera.");return}context.drawImage(video,0,0);
+  capturePendingRef.current=true;
+  const request=cameraRequestRef.current;
+  canvas.toBlob(blob=>{if(request!==cameraRequestRef.current||!mountedRef.current)return;capturePendingRef.current=false;if(blob&&modeRef.current==="camera")addPickedFiles([new File([blob],"1muslim-photo.jpg",{type:"image/jpeg"})]);else if(!blob)setStreamError("Could not take photo. Please retry.")},"image/jpeg",.92);
  };
  const record=()=>{
   if(recording){const recorder=recorderRef.current;if(recorder?.state==="recording")recorder.stop();setRecording(false);return}
@@ -242,16 +267,32 @@ export default function CreatorStudio(){
    recorder.start();recorderRef.current=recorder;setRecording(true);
   }catch{setStreamError("Unable to record video on this device.")}
  };
- return <main className={styles.studio+" "+styles.galleryStudio}>
+ const mediaLimit=kind==="story"?1:10;
+ const canContinue=queue.length>0||!!caption.trim();
+ const captionLimit=kind==="story"?500:2000;
+ const changeKind=(next:ContentKind)=>{if(busy||kind===next)return;if(next==="story"&&(queue.length>1||caption.length>500)){setStreamError("For a story, keep one photo or video and at most 500 characters.");return}stopCamera();modeRef.current="create";setMode("create");setKind(next);setStep("select");setStreamError("");setExportStatus("");};
+ const openPulse=()=>{if(busy)return;if(canContinue&&!window.confirm("Leave this creation and open PuLsE? Unsaved changes will be lost."))return;stopCamera();router.push("/pulse?compose=1")};
+ const openPhotoCamera=()=>{if(busy||queue.length>=mediaLimit)return;setStreamError("");if(window.matchMedia("(pointer: coarse)").matches||!navigator.mediaDevices?.getUserMedia){photoInputRef.current?.click();return}setMode("camera");modeRef.current="camera";void startCamera("environment")};
+ const closeCamera=()=>{stopCamera();modeRef.current="create";setMode("create");setStreamError("")};
+ return <main className={styles.studio+" "+styles.galleryStudio+" "+styles.lightCreator} data-creator-studio="light">
   <header className={styles.header}>
-   <Link href="/posts" className={styles.close} aria-label="Close post creator">‹</Link>
-   <div className={styles.brand}><strong>CREATE A POST</strong><small>{step==="select"?"01 / GALLERY":step==="edit"?"02 / CREATIVE TOOLS":"03 / PUBLISH"}</small></div>
-   <Link href="/streaming/go-live" className={styles.liveShortcut}>◉ Go Live</Link>
+   <Link href="/posts" className={styles.close} aria-label="Close post creator" onClick={e=>{if(busy||(canContinue&&!window.confirm("Close Creator Studio? Unsaved changes will be lost."))){e.preventDefault();return}stopCamera()}}>‹</Link>
+   <div className={styles.brand}><strong>{kind==="story"?"CREATE A STORY":"CREATE A POST"}</strong><small>{String(stepNumber).padStart(2,"0")} / {stepNames[stepNumber-1].toUpperCase()}</small></div>
+   <span className={styles.privateLabel}>✦ Create & share</span>
   </header>
-  <input ref={inputRef} type="file" accept="image/*,video/*" multiple className={styles.hidden} onChange={e=>{addPickedFiles(e.target.files);e.currentTarget.value=""}}/>
+  <input ref={inputRef} type="file" accept="image/*,video/*" multiple={kind==="posts"} className={styles.hidden} onChange={e=>{addPickedFiles(e.target.files);e.currentTarget.value=""}}/>
+  <input ref={photoInputRef} type="file" accept="image/*" capture="environment" className={styles.hidden} onChange={e=>{addPickedFiles(e.target.files);e.currentTarget.value=""}}/>
+  <input ref={videoInputRef} type="file" accept="video/*" capture="environment" className={styles.hidden} onChange={e=>{addPickedFiles(e.target.files);e.currentTarget.value=""}}/>
+  <nav className={styles.contentTypes} aria-label="Content type">
+   <button type="button" aria-pressed={kind==="posts"} disabled={busy} onClick={()=>changeKind("posts")}><CreateIcon name="posts"/><strong>Posts</strong></button>
+   <button type="button" disabled={busy} onClick={openPulse}><CreateIcon name="pulse"/><strong>PuLsE</strong></button>
+   <button type="button" aria-pressed={kind==="story"} disabled={busy} onClick={()=>changeKind("story")}><CreateIcon name="story"/><strong>Story</strong></button>
+   <button type="button" disabled aria-label="Live, coming soon"><CreateIcon name="live"/><strong>Live</strong><small>Coming soon</small></button>
+  </nav>
+  <div className={styles.creatorScroll}>
   <audio ref={audioRef} preload="none" onEnded={()=>setSoundPreview(null)}/>
   <section className={styles.galleryMain} aria-label="Post media preview">
-   {activePick?<div className={styles.galleryFrame}>
+   {mode==="camera"?<div className={styles.cameraPanel}><video ref={videoRef} autoPlay muted playsInline aria-label="Camera preview"/><canvas ref={canvasRef} hidden/><div className={styles.cameraActions}><button type="button" onClick={closeCamera}>Cancel</button><button type="button" disabled={!cameraReady} onClick={capture}>Take photo</button><button type="button" onClick={()=>{closeCamera();photoInputRef.current?.click()}}>Device camera</button></div></div>:activePick?<div className={styles.galleryFrame}>
      <div key={activePick.id+"-"+transition} className={styles.galleryVisual+" "+(transition==="fade"?styles.galleryFade:transition==="slide"?styles.gallerySlide:"")}>
       {activePick.type==="image"?<img src={activePick.url} alt={"Selected photo "+(activeIndex+1)} style={{filter:filterCss}}/>:<video src={activePick.url} controls playsInline preload="metadata" style={{filter:filterCss}}/>}
      </div>
@@ -263,26 +304,28 @@ export default function CreatorStudio(){
      <div className={styles.galleryCounter}>{activeIndex+1} / {queue.length}</div>
      {queue.length>1&&<div className={styles.galleryArrows}><button type="button" onClick={()=>setActiveIndex(v=>(v-1+queue.length)%queue.length)} aria-label="Previous photo or video">‹</button><button type="button" onClick={()=>setActiveIndex(v=>(v+1)%queue.length)} aria-label="Next photo or video">›</button></div>}
     </div>:<div className={styles.galleryEmpty}>
-     <span aria-hidden="true">▧</span><h1>Your next Ummah post</h1>
-     <p>Choose photos or videos from your gallery. No camera opens here.</p>
-     <button type="button" onClick={()=>inputRef.current?.click()}>＋ Choose from gallery</button>
+     <span className={styles.heroArtwork}><CreateIcon name={kind==="story"?"story":"posts"}/></span><h1>{kind==="story"?"Your next Ummah story":"Your next Ummah post"}</h1>
+     <p>{kind==="story"?"Share a moment for 24 hours.":"Share a moment, a memory or a thought with your Ummah."}</p>
+     {step==="select"&&<div className={styles.captureChoices}><button type="button" onClick={()=>inputRef.current?.click()}><CreateIcon name="posts"/>Choose from gallery</button><button type="button" onClick={openPhotoCamera}><CreateIcon name="camera"/>Take a photo</button></div>}
     </div>}
    {streamError&&<p role="alert" className={styles.galleryError}>{streamError}</p>}
   </section>
-  {queue.length>0&&<section className={styles.galleryTray} aria-label={"Selected media ("+queue.length+")"}>
-    <div className={styles.galleryTrayTitle}><span>Highlights & clips ({queue.length})</span><button type="button" onClick={()=>inputRef.current?.click()} disabled={queue.length>=10}>＋ Add</button></div>
+  {step==="select"&&mode!=="camera"&&<section className={styles.quickTools} aria-label="Quick creative tools"><button type="button" disabled={queue.length>=mediaLimit} onClick={()=>videoInputRef.current?.click()}><CreateIcon name="video"/>Video</button><button type="button" aria-pressed={textOpen} onClick={()=>setTextOpen(v=>!v)}><CreateIcon name="text"/>Text</button><button type="button" disabled={!queue.length} onClick={()=>{setStep("edit");setToolTab("filters")}}><CreateIcon name="effects"/>Effects</button><button type="button" disabled={queue.length>=mediaLimit} onClick={()=>inputRef.current?.click()}><CreateIcon name="posts"/>Media</button></section>}
+  {step==="select"&&textOpen&&<section className={styles.galleryCaption}><label htmlFor="quick-creator-text">Your words</label><textarea id="quick-creator-text" value={caption} maxLength={captionLimit} onChange={e=>setCaption(e.target.value)} placeholder="What would you like to share?" rows={3}/><span>{caption.length} / {captionLimit}</span></section>}
+  {mode!=="camera"&&queue.length>0&&<section className={styles.galleryTray} aria-label={"Selected media ("+queue.length+")"}>
+    <div className={styles.galleryTrayTitle}><span>Highlights & clips ({queue.length})</span>{step==="select"&&<div className={styles.trayActions}><button type="button" onClick={openPhotoCamera} disabled={busy||queue.length>=mediaLimit}>Camera</button><button type="button" onClick={()=>inputRef.current?.click()} disabled={busy||queue.length>=mediaLimit}>＋ Add</button></div>}</div>
     <div className={styles.galleryThumbs}>
      {queue.map((item,index)=><div className={styles.galleryThumbWrap} key={item.id}>
       <button type="button" onClick={()=>setActiveIndex(index)} aria-label={"Preview item "+(index+1)} className={styles.galleryThumb+(activeIndex===index?" "+styles.galleryThumbActive:"")}>
        {item.type==="image"?<img src={item.url} alt=""/>:<video src={item.url} muted playsInline preload="metadata"/>}
        <span>{index+1}{item.type==="video"?" ▶":""}</span>
       </button>
-      <button type="button" className={styles.galleryRemove} onClick={()=>removePicked(index)} aria-label={"Remove "+item.name}>×</button>
+      {step!=="share"&&<button type="button" disabled={busy} className={styles.galleryRemove} onClick={()=>removePicked(index)} aria-label={"Remove "+item.name}>×</button>}
      </div>)}
     </div>
-    {queue.length>1&&<div className={styles.galleryOrder}><button type="button" disabled={activeIndex===0} onClick={()=>shiftPicked(activeIndex,-1)}>← Move earlier</button><span>Tap to preview · reorder your clips</span><button type="button" disabled={activeIndex===queue.length-1} onClick={()=>shiftPicked(activeIndex,1)}>Move later →</button></div>}
+    {step!=="share"&&queue.length>1&&<div className={styles.galleryOrder}><button type="button" disabled={busy||activeIndex===0} onClick={()=>shiftPicked(activeIndex,-1)}>← Move earlier</button><span>Tap to preview · reorder your clips</span><button type="button" disabled={busy||activeIndex===queue.length-1} onClick={()=>shiftPicked(activeIndex,1)}>Move later →</button></div>}
    </section>}
-  {step==="edit"&&<section className={styles.galleryEditor}>
+  {step==="edit"&&queue.length>0&&<section className={styles.galleryEditor}>
    <nav className={styles.galleryTabs} aria-label="Creative tools">
     <button type="button" className={toolTab==="filters"?styles.galleryTabActive:""} onClick={()=>setToolTab("filters")}>✧ Effects</button>
     <button type="button" className={toolTab==="themes"?styles.galleryTabActive:""} onClick={()=>setToolTab("themes")}>⇄ Transitions</button>
@@ -294,17 +337,23 @@ export default function CreatorStudio(){
    <p className={styles.galleryHint}>Photo effects apply on publish. Video effects, selected sounds and transition styles are previews until export support is enabled.</p>
    {queue.length===1&&activePick?.type==="image"&&<button className={styles.galleryAnimate} type="button" disabled={busy} onClick={()=>void exportPhoto()}>✦ Animate photo into video</button>}
   </section>}
+  {step==="edit"&&!queue.length&&<p className={styles.textReady}>Your text is ready. No media effects are required.</p>}
   {step==="post"&&<section className={styles.galleryCaption}>
     <label htmlFor="gallery-post-caption">Caption</label>
-    <textarea id="gallery-post-caption" value={caption} onChange={event=>setCaption(event.target.value)} placeholder="Share your moment with the Ummah…" maxLength={2000} rows={3}/>
-    <span>{caption.length} / 2000</span>
-    <div className={styles.galleryDraft}><button type="button" disabled={busy||!queue.length} onClick={()=>void saveDraft()}>Save draft</button><small>Draft saves the first selected media item.</small></div>
+    <textarea id="gallery-post-caption" value={caption} onChange={event=>setCaption(event.target.value)} placeholder="Share your moment with the Ummah…" maxLength={captionLimit} rows={3}/>
+    <span>{caption.length} / {captionLimit}</span>
+    {kind==="posts"&&<div className={styles.galleryDraft}><button type="button" disabled={busy||!canContinue} onClick={()=>void saveDraft()}>Save draft</button><small>Draft saves the first selected media item and caption.</small></div>}
    </section>}
-  <footer className={styles.galleryFooter}>
-   {step!=="select"&&<button type="button" className={styles.galleryBack} disabled={busy} onClick={()=>setStep(step==="post"?"edit":"select")}>Back</button>}
-   {step==="select"?<button type="button" className={styles.galleryPrimary} disabled={!queue.length} onClick={()=>{setStep("edit");setToolTab("filters")}}>Next · Effects & media →</button>:step==="edit"?<button type="button" className={styles.galleryPrimary} disabled={!queue.length} onClick={()=>setStep("post")}>Next · Post →</button>:<button type="button" className={styles.galleryPrimary} disabled={busy||!queue.length} onClick={()=>void publish()}>{busy?"Posting…":"Post now"}</button>}
-  </footer>
+  {step==="share"&&<section className={styles.reviewCard}><small>READY TO SHARE</small><h2>{kind==="story"?"Share your story":"Share with the Ummah"}</h2><p>{queue.length?queue.length+" media item"+(queue.length===1?"":"s"):"Text only"} · {kind==="story"?"Visible for 24 hours":"Community post"}</p>{caption.trim()&&<p className={styles.reviewCaption}>{caption}</p>}<button type="button" disabled={busy} onClick={()=>setStep("post")}>Edit details</button></section>}
   {(exportStatus||draftStatus)&&<p role="status" className={styles.galleryStatus}>{exportStatus||draftStatus}</p>}
+  </div>
+  <footer className={styles.galleryFooter}>
+   <div className={styles.footerActions}>
+    {step!=="select"&&<button type="button" className={styles.galleryBack} disabled={busy} onClick={()=>setStep(step==="share"?"post":step==="post"?"edit":"select")}>Back</button>}
+    <button type="button" className={styles.galleryPrimary} disabled={busy||!canContinue||mode==="camera"} onClick={()=>{if(step==="select"){setStep("edit");setToolTab("filters")}else if(step==="edit")setStep("post");else if(step==="post")setStep("share");else void publish()}}><span>{busy?"Sharing…":step==="select"?"Next · Effects & media →":step==="edit"?"Next · Details →":step==="post"?"Next · Review →":kind==="story"?"Share story":"Publish post"}</span><small>Step {stepNumber} of {stepNames.length}</small></button>
+   </div>
+   <ol className={styles.stepTracker} aria-label={"Step "+stepNumber+" of "+stepNames.length}>{stepNames.map((label,index)=><li key={label} data-state={index+1<stepNumber?"done":index+1===stepNumber?"current":"upcoming"} aria-current={index+1===stepNumber?"step":undefined}><span>{index+1<stepNumber?"✓":index+1}</span><small>{label}</small></li>)}</ol>
+  </footer>
   {soundOpen&&<aside className={styles.notice} role="dialog" aria-label="Audio library">
    <div className={styles.toolHeader}><strong>Sounds</strong><button type="button" onClick={()=>{audioRef.current?.pause();setSoundPreview(null);setSoundOpen(false)}}>Close</button></div>
    <div className={styles.soundRow}><input ref={soundInputRef} type="file" accept=".mp3,audio/mpeg" className={styles.hidden} onChange={e=>{void uploadPersonalSound(e.target.files?.[0]);e.currentTarget.value=""}}/><button type="button" onClick={()=>soundInputRef.current?.click()}>＋ Upload MP3</button><span><strong>Your sound</strong><small>MP3 · up to 20 MB</small></span></div>

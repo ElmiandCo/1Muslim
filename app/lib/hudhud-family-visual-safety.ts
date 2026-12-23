@@ -4,6 +4,8 @@
  * Apply identically to the main stage, slides and Explore thumbnails.
  */
 import {hudHudScreenVisualAllowed} from "./hudhud-official-screen-visual.mjs";
+import {hudHudQuickGreeting} from "./hudhud-quick-greeting.ts";
+import {hudHudUnresolvedPhotoReference} from "./hudhud-live-photo-intent.mjs";
 
 export type HudHudPublicPhotoMetadata={
  title?:unknown;
@@ -13,9 +15,45 @@ export type HudHudPublicPhotoMetadata={
  thumbnailUrl?:unknown;
 };
 
+/** First-party membership questions require the real native product UI, never
+ * stock pricing screenshots. Match complete product requests, not ordinary uses
+ * of "one Muslim", religious freedom, or third-party pricing.
+ * This is visual routing, not a quote, checkout action or account lookup. */
+export function hudHudFirstPartyPricingIntent(question:string):boolean{
+ if(typeof question!=="string"||question.length>240)return false;
+ let q=question.normalize("NFKC").toLowerCase()
+  .replace(/[’‘]/g,"'").replace(/\bwhat's\b/g,"what is")
+  .replace(/[^\p{L}\p{N}]+/gu," ").trim().replace(/\s+/g," ");
+ q=q.replace(/^(?:(?:hey|hi|hello|okay|ok|so|well|um|uh)\s+)+/,"");
+ const addressed=/^(?:hud ?hud|hood ?hood) /.test(q);
+ if(addressed)q=q.replace(/^(?:hud ?hud|hood ?hood) /,"");
+ q=q.replace(/^please /,"").replace(/ please$/,"");
+ if(!q||/\b(?:versus|vs|compared to|compare|comparison|competitor|freedom)\b/.test(q))return false;
+ const brand="(?:(?:1 ?muslim|one muslim)(?: live| com)?(?: app| website| platform)?|hud ?hud(?: ai)?)";
+ const tier="(?:(?:hud ?hud|1 ?muslim|one muslim)(?: live)? (?:security access|unlocked|pro|platinum)|security access|hudhud unlocked|hudhud pro)";
+ const product="(?:"+brand+"|"+tier+")";
+ const terms="(?:prices?|pricing(?: plans?| page| cards?)?|membership(?: plans?)?|subscriptions?(?: plans?)?|paid plans?|free (?:access|tier|plan|limits?)|costs?|fees|plans?|usage limits?)";
+ const own="(?:"+brand+" "+terms+"|"+terms+" (?:for|of|on) "+brand+"|"+brand+" (?:free|paid)|"+tier+" (?:price|pricing|cost|fee))";
+ const optThe="(?:the )?";
+ return [
+  new RegExp("^is "+optThe+product+" (?:free|paid|free to use|free of charge|a free app|a paid app)$"),
+  new RegExp("^does "+optThe+product+" (?:cost money|cost anything|have a free (?:plan|tier|version)|charge(?: for access)?)$"),
+  new RegExp("^how much (?:does "+optThe+product+" (?:cost|charge)|(?:is|are) "+optThe+product+"(?: "+terms+")?|(?:do i|would i|do we) pay (?:for|to use) "+optThe+product+"|does it cost to (?:use|join) "+optThe+product+")$"),
+  new RegExp("^what (?:does "+optThe+brand+" charge|(?:is|are) "+optThe+own+")$"),
+  new RegExp("^(?:(?:can|could|would) you )?(?:show(?: me| us)?|open|tell me about|explain|let me see) "+optThe+own+"$"),
+  new RegExp("^"+own+"$")
+ ].some(re=>re.test(q))||addressed&&/^(?:is (?:your app|your service|this app) free|how much (?:do you charge|does your app cost|is your subscription)|what (?:is|are) your (?:prices|pricing|plans|membership plans|subscription prices)|show me your (?:pricing|prices|membership plans))$/.test(q);
+}
+
 /** A short voice check is a conversation, not permission to browse random
  * internet portraits. A later explicit photo request remains unaffected. */
 export function hudHudConversationNeedsNoWebPhotos(question:string):boolean{
+ // The same settled-turn classifier drives both Home quick replies and
+ // media eligibility. Otherwise a local identity reply can still trigger
+ // independent Explore, storyboard, motion and image-provider requests.
+ // Until a canonical public referent is supplied by the same settled turn,
+ // never turn an unrelated answer phrase or stale gallery into a photo lookup.
+ if(hudHudFirstPartyPricingIntent(question)||hudHudQuickGreeting(question)||hudHudUnresolvedPhotoReference(question))return true;
  const q=question.toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim().replace(/\s+/g," ");
  if(!q||q.length>90||/\b(?:picture|pictures|photo|photos|image|images|show|draw|visual)\b/.test(q))
   return false;
@@ -79,7 +117,7 @@ export function hudHudPhotoIsSuitableDisplayFormat(photo:HudHudPublicPhotoMetada
  const caption=(title+" "+source+" "+urls).toLowerCase();
  const q=question.trim().toLowerCase();
  const expresslyVisual=/(?:\b(?:screenshot|screen\s*shot|screen\s*capture|diagram|infographic|flowchart|chart|graph|visual\s+(?:steps|instructions)|screen\s+recording)\b|\b(?:show|see|open|where\s+is|locate)\b.{0,30}\b(?:settings\s+screen|menu\s+screen|screen\s+menu|interface\s+screenshot)\b)/i.test(q);
- if(!hudHudScreenVisualAllowed(photo,question))return false;
+ if(hudHudFirstPartyPricingIntent(question)||!hudHudScreenVisualAllowed(photo,question))return false;
  if(expresslyVisual)return true;
  // A movie-poster search has a legitimate poster requirement; don't use
  // the poster exclusion for films, shows or a named media release.

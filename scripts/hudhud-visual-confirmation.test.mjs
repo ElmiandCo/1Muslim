@@ -6,7 +6,6 @@ import {hudHudVisualConfirmationProposal,hudHudVisualConfirmationFollowup,hudHud
 test('conversational visual requests ask for confirmation, not automatic execution',()=>{
   for(const spoken of [
     'Can we see images of a dog?',
-    'Could you show me photos of a dog?',
     'All right, I see images of a dog',
     'We would like to see pictures of a dog.'
   ]){
@@ -15,6 +14,7 @@ test('conversational visual requests ask for confirmation, not automatic executi
     assert.match(pending.prompt,/Would you like me to show them\?/);
   }
   assert.equal(hudHudVisualConfirmationProposal('Show me pictures of dogs'),null);
+  assert.equal(hudHudVisualConfirmationProposal('Could you show me photos of a dog?'),null);
   assert.equal(hudHudVisualConfirmationProposal('Are you listening?'),null);
   assert.equal(hudHudVisualConfirmationProposal('I see a dog running'),null);
 });

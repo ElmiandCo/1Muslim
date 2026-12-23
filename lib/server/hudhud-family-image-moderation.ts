@@ -22,7 +22,7 @@ const scoresWithinFamilyPolicy=(value:unknown):boolean=>{
  return Object.entries(thresholds).every(([key,limit])=>
   typeof scores[key]==="number"&&Number.isFinite(scores[key])&&(scores[key] as number)<limit);
 };
-async function inspectPhoto(photo:ImageSearchResult):Promise<boolean>{
+async function inspectPhoto(photo:ImageSearchResult,deadline:number):Promise<boolean>{
  if(!hudHudFamilyPhotoMetadataAllowed(photo))return false;
  const url=photo.imageUrl;
  const hit=reviewed.get(url);
@@ -41,7 +41,7 @@ async function inspectPhoto(photo:ImageSearchResult):Promise<boolean>{
     body:JSON.stringify({
      model:"omni-moderation-latest",
      input:[{type:"image_url",image_url:{url}}]
-    }),signal:AbortSignal.timeout(5500),cache:"no-store"
+    }),signal:AbortSignal.timeout(Math.max(1,deadline-Date.now())),cache:"no-store"
    });
    if(!response.ok)return false;
    const data=await response.json() as {
@@ -64,11 +64,14 @@ export async function moderateHudHudPublicImages(items:ImageSearchResult[]):Prom
  const candidates=items.filter(hudHudFamilyPhotoMetadataAllowed).slice(0,MAX_REVIEWS);
  if(!candidates.length)return [];
  const safe=new Array<boolean>(candidates.length).fill(false);
+ // One shared deadline, even if three waves of reviews are needed.
+ // A delayed review never enters the returned subset without a verdict.
+ const deadline=Date.now()+4600;
  let cursor=0;
  await Promise.all(Array.from({length:Math.min(WORKERS,candidates.length)},async()=>{
-  while(cursor<candidates.length){
+  while(cursor<candidates.length&&Date.now()<deadline){
    const index=cursor++;
-   safe[index]=await inspectPhoto(candidates[index]);
+   safe[index]=await inspectPhoto(candidates[index],deadline);
   }
  }));
  return candidates.filter((_,index)=>safe[index]);

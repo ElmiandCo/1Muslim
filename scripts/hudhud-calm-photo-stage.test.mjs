@@ -46,7 +46,13 @@ test("source images are contained in white matte with load-triggered crossfade, 
  assert.match(css,/\.hldPhotoCrossfade \.hldPhotoCurrent\[data-ready="true"\]\{opacity:1\}/);
  assert.match(css,/object-fit:contain;object-position:center;background:transparent/);
  assert.match(css,/transition:opacity 1500ms/);
- assert.match(source,/onLoad=\{\(\)=>\{lastSettledPicture\.current=photo;setLoadedPhotoSrc\(photo\.src\)\}\}/);
+ assert.match(source,/img\.onload=loaded/);
+ // Decode readiness is leased to the current presentation scene, never just the URL.
+ assert.match(source,/if\(img\.decode\)await img\.decode\(\);\s*if\(!live\)return;\s*if\(!img\.naturalWidth\|\|!img\.naturalHeight\)\{imageLoadFailed\(photo\.src\);return\}\s*lastSettledPicture\.current=photo;setLoadedPicture\(\{key:pictureKey,src:photo\.src\}\)/);
+ assert.match(source,/const loadedPhotoSrc=loadedPicture\?\.key===pictureKey\?loadedPicture\.src:""/);
+ assert.match(source,/return\(\)=>\{live=false;img\.onload=null;img\.onerror=null\}/);
+ assert.match(source,/const previousPicture=previousPictureState\?\.key===pictureKey&&\s*matchesContext\(previousPictureState\.photo\.title\|\|"",exactBeat\)&&\s*!blockedPhotos\.has\(previousPictureState\.photo\.src\)/);
+ assert.doesNotMatch(source,/onLoad=\{\(\)=>\{lastSettledPicture\.current=photo/);
  assert.match(source,/if\(!previousPicture\?\.src\|\|!photo\?\.src\|\|loadedPhotoSrc!==photo\.src\)return/);
 });
 test("photo mosaics promote their selected source and Hero can be swiped",()=>{
@@ -57,8 +63,8 @@ test("photo mosaics promote their selected source and Hero can be swiped",()=>{
  assert.match(stage,/setPinnedPhoto\(\{src:source,title:item\.title,source:item\.source\}\)/);
  assert.match(stage,/const swipePhoto=\(direction:number\)=>/);
  assert.match(home,/className=\{"shcGalleryChoice"/);
- assert.match(home,/setPromotedPhoto\(\{sceneIndex,photo\}\);setGalleryPage\(0\)/);
- assert.match(home,/promotedPhoto\?\.sceneIndex===sceneIndex/);
+ assert.match(home,/setPromotedPhoto\(\{frameKey,photo\}\);setGalleryPage\(0\)/);
+ assert.match(home,/promotedPhoto\?\.frameKey===frameKey&&sourceImages\.some/);
  assert.match(home,/cycleIdlePhoto\(direction\)/);
  assert.doesNotMatch(home,/setInterval\(\(\)=>setGalleryCycle/);
  assert.match(homeCss,/\.shcTripleGallery>\.shcGalleryChoice img\{/);

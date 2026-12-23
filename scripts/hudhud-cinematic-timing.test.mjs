@@ -59,7 +59,11 @@ test("both signed-in and guest narrators signal natural end only, cancel on new 
 test("keep the previous DECODED photo visible through slow or interrupted provider loads",()=>{
  const stage=read("app/components/HudHudLayeredPresentation.tsx");
  assert.match(stage,/const lastSettledPicture=useRef<Photo\|null>\(null\)/);
- assert.match(stage,/lastSettledPicture\.current=photo;setLoadedPhotoSrc\(photo\.src\)/);
+ // Readiness belongs to the current scene's decode, not just a URL.
+ assert.match(stage,/if\(img\.decode\)await img\.decode\(\);\s*if\(!live\)return;\s*if\(!img\.naturalWidth\|\|!img\.naturalHeight\)\{imageLoadFailed\(photo\.src\);return\}\s*lastSettledPicture\.current=photo;setLoadedPicture\(\{key:pictureKey,src:photo\.src\}\)/);
+ assert.match(stage,/const loadedPhotoSrc=loadedPicture\?\.key===pictureKey\?loadedPicture\.src:""/);
+ assert.match(stage,/const previousPicture=previousPictureState\?\.key===pictureKey&&\s*matchesContext\(previousPictureState\.photo\.title\|\|"",exactBeat\)&&\s*!blockedPhotos\.has\(previousPictureState\.photo\.src\)/);
+ assert.match(stage,/return\(\)=>\{live=false;img\.onload=null;img\.onerror=null\}/);
  assert.match(stage,/const old=sameAnswer&&lastSettledPicture\.current\?\.src!==photo\?\.src/);
  assert.match(stage,/lastSettledPicture\.current=null/);
  assert.match(stage,/HUDHUD_IMAGE_DISSOLVE_MS\+100/);
@@ -84,7 +88,11 @@ test("crossfade and spoken-scene entrances last >=1s without changing media geom
 test("original idle image and white Command Center fade before reset without clearing unrelated user data",()=>{
  const stack=read("app/search/SearchHudHudCardStack.tsx");
  assert.match(stack,/resetFading&&<img className="shcHomeReturnOriginal" src=\{galleryPhoto\.imageUrl\}/);
- assert.match(stack,/<img key=\{imageUrl\} className=/);
+ // The same mounted current-image node is now also used for cached-image
+ // decode recovery; keep the scene+URL key and fail-closed readiness contract.
+ assert.match(stack,/<img ref=\{commitHomePhotoElement\} key=\{frameKey\+"\|"\+imageUrl\} className=\{hasReply\?"shcPresentCurrent":previousGalleryUrl\?"shcCycleCurrent":""\} data-home-photo=""/);
+ assert.match(stack,/data-ready=\{hasReply\?\(settledHomePhoto\?\.line===line&&settledHomePhoto\.frameKey===frameKey&&settledHomePhoto\.src===imageUrl&&settledHomePhoto===renderPhotoAttempt\?"true":"false"\):undefined\}/);
+ assert.match(stack,/onLoad=\{event=>\{void settleMountedHomePhoto\(event\.currentTarget,imageUrl,homePhotoAttempt\.current\)\}\}/);
  assert.doesNotMatch(stack,/shcHomeReturnPhotos|shcHomeReturnPrevious/);
  assert.match(stack,/if\(completedPresentation\?\.line===line\)autoReturnInteracted\.current=true/);
  assert.match(stack,/onReset\?\.\(\)/);

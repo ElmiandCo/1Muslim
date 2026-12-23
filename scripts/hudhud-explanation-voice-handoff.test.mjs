@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import ts from "typescript";
 import {hudHudSpeechDecision} from "../app/lib/hudhud-speech-decision.ts";
 import {hudHudMeaningfulInterim,hudHudListeningCue} from "../app/lib/hudhud-listening-yield.ts";
 import {hudHudExplanationPrompt,hudHudPhotoOnlyPrompt,hudHudReleaseIntroForAnswer,hudHudCommitRecognizedQuestion} from "../app/lib/hudhud-explanation-voice-policy.ts";
@@ -58,7 +59,7 @@ test("A failed or stalled iPhone voice transport cannot leave Pause stuck on scr
  const player=src("app/lib/hudhud-ai-voice-player.ts");
  const member=src("app/search/SearchMemberHome.tsx");
  const guest=src("app/search/SearchGuestHudHudHome.tsx");
- assert.ok(player.includes("startTimer=window.setTimeout(()=>finish(false),10000)"));
+ assert.ok(player.includes("cancelStart=watchPlayback(10000,()=>finish(false))"));
  assert.ok(player.includes("stallTimer=window.setTimeout(()=>signal.abort(),18000)"));
  assert.ok(member.includes("allowNativeFallback:true"));
  assert.ok(guest.includes("allowNativeFallback:true"));
@@ -96,7 +97,7 @@ test("Shared 100/day exhaustion no longer silences all members who have their ow
  assert.ok(api.includes("HUDHUD_GLOBAL_DAILY_SAFETY_LIMIT"));
  assert.ok(api.includes("globalConfigured:1000"));
  assert.ok(api.includes("Math.max(500,Math.min(5000"));
- assert.ok(api.includes("reserve_hudhud_v2_turn"));
+ assert.ok(api.includes("reserve_hudhud_tier_turn"));
  assert.ok(!api.includes("Number(process.env.HUDHUD_DAILY_AI_LIMIT)||100"));
 });
 
@@ -129,7 +130,20 @@ test("new voice-to-text makes HudHud duck narration while preserving one active 
  assert.match(player,/if\(epoch===turn\)stop\(\)/);
  assert.match(player,/return \{play,stop,fadeOut,pause,resume/);
  assert.match(member,/voicePlayer\.current\?\.fadeOut\(420\)/);
- assert.match(member,/onInterim:words=>\{[\s\S]{0,200}yieldVoiceForUser\(words\)/);
+ const tree=ts.createSourceFile("SearchMemberHome.tsx",member,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+ let interim;
+ const visit=node=>{
+  if(ts.isCallExpression(node)&&ts.isIdentifier(node.expression)&&node.expression.text==="useHudHudBargeIn"){
+   const options=node.arguments[0];
+   if(options&&ts.isObjectLiteralExpression(options)){
+    const property=options.properties.find(item=>ts.isPropertyAssignment(item)&&item.name.getText(tree)==="onInterim");
+    if(property&&ts.isArrowFunction(property.initializer))interim=property.initializer.body.getText(tree);
+   }
+  }
+  ts.forEachChild(node,visit);
+ };visit(tree);
+ assert.ok(interim,"existing barge-in recognizer owns an onInterim callback");
+ assert.match(interim,/if\(!storyPausedRef\.current\)yieldVoiceForUser\(words\)/);
  assert.match(member,/voiceYielding\)\&\&\!thinking\&\&\!nameEditor/);
  assert.match(guest,/player\.current\?\.fadeOut\(420\)/);
  assert.ok(member.includes("if(voiceAckSent.current)voicePlayer.current?.fadeOut(190)"));

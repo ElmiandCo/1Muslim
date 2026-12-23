@@ -137,3 +137,7 @@ test("both guest and member Home wire local language commands to one voice engin
  assert.match(file("app/settings/SettingsHudHudCenter.tsx"),/setHudHudLanguage/);
  assert.match(file("app/api/discover/ask/route.ts"),/Modern Standard Arabic/);
 });
+test("Arabic pause commands interrupt locally and informational questions stay intact",()=>{
+ for(const s of ["توقف","يا هدهد انتظر","لحظة"])assert.equal(hudHudQuietInterrupt(s),true);
+ assert.equal(hudHudQuietInterrupt("متى توقف المطر؟"),false);
+});

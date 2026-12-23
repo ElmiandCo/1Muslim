@@ -1,4 +1,6 @@
+import "./hudhud-conversation-home.test.mjs";
 import test from "node:test";
+import "./hudhud-interactive-flight.test.mjs";
 import assert from "node:assert/strict";
 import {hudHudOrbClamp,hudHudOrbMotionScene,hudHudOrbEase} from "../app/lib/hudhud-orb-motion.mjs";
 test("no bird, no timed morph: user speech intensifies the ONE permanent pearl",()=>{

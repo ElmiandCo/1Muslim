@@ -5,7 +5,7 @@
  */
 import {hudHudFamilyPhotoMetadataAllowed,hudHudPhotoIsSuitableDisplayFormat} from "../lib/hudhud-family-visual-safety.ts";
 
-export type GalleryPhoto={title:string;imageUrl:string;pageUrl:string;source:string;topic:string;attribution?:string;photographerUrl?:string;downloadLocation?:string};
+export type GalleryPhoto={title:string;imageUrl:string;pageUrl:string;source:string;topic:string;license?:string;licenseUrl?:string;attribution?:string;photographerUrl?:string;downloadLocation?:string};
 export const HOME_GALLERY_SEARCH_KEY="1muslim:home-explore:last-search:v1";
 const unsplash=(id:string)=>"https://images.unsplash.com/"+id+"?auto=format&fit=crop&w=550&q=76";
 
@@ -97,7 +97,9 @@ export function galleryPhotosFromSource(value:unknown,question=""):GalleryPhoto[
   })||!hudHudPhotoIsSuitableDisplayFormat({title:entry.title,source:entry.source,pageUrl,imageUrl},question))continue;
   seen.add(imageUrl);
   result.push({imageUrl,pageUrl,title:typeof entry.title==="string"?entry.title.replace(/<[^>]+>/g,"").slice(0,90):"Explore this image",
-   source:typeof entry.source==="string"?entry.source.slice(0,85):"Image source",topic:"Search result",
+   source:typeof entry.source==="string"?entry.source.slice(0,180):"Image source",topic:"Search result",
+    ...(typeof entry.license==="string"?{license:entry.license.slice(0,80)}:{}),
+    ...(typeof entry.licenseUrl==="string"?{licenseUrl:safeGalleryUrl(entry.licenseUrl)||undefined}:{}),
     ...(typeof entry.attribution==="string"?{attribution:entry.attribution.slice(0,90)}:{}),
     ...(typeof entry.photographerUrl==="string"?{photographerUrl:safeGalleryUrl(entry.photographerUrl)||undefined}:{}),
     ...(typeof entry.downloadLocation==="string"?{downloadLocation:entry.downloadLocation.slice(0,1100)}:{})});

@@ -3,7 +3,8 @@ import test from "node:test";
 import {readFileSync} from "node:fs";
 import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
 const {rankHudHudImageResults}=hudHudMediaTestModules().rank;
-import {imageQueryFromHudHud} from "../app/lib/hudhud-presentation.ts";
+import {imageQueryFromHudHud,selectHudHudPresentation} from "../app/lib/hudhud-presentation.ts";
+import {hudHudSimpleVisualCommand,hudHudCommunityCaptionMatches,hudHudCommunitySourceAllowed} from "../app/lib/hudhud-public-scene-topics.ts";
 import {buildHudHudStoryboard} from "../app/lib/hudhud-storyboard.ts";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const photo=(title,source="unsplash.com",width=1900,height=1300)=>({
@@ -102,10 +103,13 @@ test("a later narration beat reuses only a matching sourced image, never an unre
  assert.match(stack,/const beatSubject=scene\?\.narration\?hudHudPublicBeatFocus/);
  assert.match(stack,/const recentBeatPhoto=sceneIndex>=0\?/);
  assert.match(stack,/beatSubject\.caption\.test\(photo\.title\)/);
- assert.match(stack,/beatSubject\?null:sourceImages\[0\]/);
+ assert.match(stack,/beatSubject\|\|sceneIndex>0\?null:sourceImages\[0\]/);
  assert.match(stack,/const basePhotoUrl=displayedPreview\?/);
- assert.match(stack,/hasReply\?\(manualPhoto\?photoUrl:directedUrl\|\|photoUrl\):preparing&&question\.trim\(\)&&!rapidPhotoSubject\?null:galleryPhoto\.imageUrl/);
- assert.match(stack,/const imageUrl=!prophetVisual&&!directionMode&&!fastPhoto\.photo&&rapidPhotoSubject&&fastPhoto\.holdUrl/);
+ assert.match(stack,/hasReply\?\(manualPhoto\?photoUrl:directedUrl\|\|photoUrl\):\s*preparing\|\|question\.trim\(\)\|\|privateConversation\|\|rapidPhotoSubject\?null:galleryPhoto\.imageUrl/);
+ assert.match(stack,/const imageUrl=localIdentity\?null:!prophetVisual&&!directionMode&&!fastPhoto\.photo&&rapidPhotoSubject&&fastPhoto\.holdUrl/);
+ assert.match(stack,/const localIdentity=Boolean\(hasReply&&!preparing&&line\?\.homeVisual==="identity"\)/);
+ assert.match(stack,/const rapidPhotoSubject=localIdentity\?"":fastPhoto\.subject/);
+ assert.match(stack,/const noWebPhotos=[^\n]+ \|\|localIdentity|const noWebPhotos=[^\n]+\|\|localIdentity/);
  assert.match(stack,/data-prophet-active=\{prophetVisual\?"true":"false"\}/);
  assert.match(stack,/data-has-reply=\{hasReply\?"true":"false"\}/);
  assert.match(stack,/shcPhotoFallback shcBirdFallback/);
@@ -134,4 +138,66 @@ test("the Home talk box uses a focused spoken window rather than all explanation
  assert.doesNotMatch(stack,/extraReading&&<p className="shcFurtherReading"/);
  assert.match(member,/Read full answer &amp; verified sources/);
  assert.match(stack,/className="shcVoiceCopy shcCommandCopy"/);
+});
+
+test("short concrete visual commands enter image-first routing instead of an AI or profile answer",()=>{
+ for(const [q,subject] of [["show me muslim girls","Muslim girls"],["Could you show me some Muslim women","Muslim women"],["show me cats","cats"],["show me the Great Wall of China","Great Wall of China"],["show me a red panda","red panda"],["show me a blue car","blue car"],["let me see microscopes","microscopes"]]){
+  assert.equal(imageQueryFromHudHud(q),subject,q);
+  assert.deepEqual(selectHudHudPresentation(q),{kind:"image",query:subject});
+ }
+ for(const q of ["show me how to pray","show me my profile","show me prayer times","show me Muslim girls near me","show me girls named Sarah","show me yellow","why do Muslims pray","tell me about cats","do not show me dogs","show me cats never mind","show me members","show me settings"]){
+  assert.equal(hudHudSimpleVisualCommand(q),null,q);
+  assert.notEqual(selectHudHudPresentation(q).kind,"image",q);
+ }
+});
+test("community images use the published caption and known photo source, never profiles or clothing inference",()=>{
+ const good={...photo("Two Muslim girls talking in narrow alleyway","pexels.com"),pageUrl:"https://www.pexels.com/photo/two-muslim-girls-talking-in-narrow-alleyway-34797717/",imageUrl:"https://images.pexels.com/photos/34797717/photo.jpeg"};
+ const wrong=[
+  {...good,title:"Muslim women praying outdoors",imageUrl:good.imageUrl+"?women"},
+  {...good,title:"Girls wearing colorful headscarves",imageUrl:good.imageUrl+"?clothing"},
+  {...good,title:"Muslim girls school building",imageUrl:good.imageUrl+"?building"},
+  {...good,title:"Muslim girls profile",imageUrl:good.imageUrl+"?profile"},
+  {...good,pageUrl:"https://example.org/profile",imageUrl:"https://images.example.org/private.jpg"}
+ ];
+ assert.equal(hudHudCommunityCaptionMatches(good.title,"show me Muslim girls"),true);
+ assert.equal(hudHudCommunitySourceAllowed(good.pageUrl,good.imageUrl),true);
+ assert.deepEqual(rankHudHudImageResults([...wrong,good],"Muslim girls"),[good]);
+ const {relevance,openVisual}=hudHudMediaTestModules();
+ assert.equal(relevance.hudHudPhotoIsRelevant(good.title,"show me Muslim girls",""),true);
+ assert.equal(relevance.hudHudPhotoIsRelevant(wrong[1].title,"show me Muslim girls",""),false);
+ assert.equal(openVisual.visualEvidence(wrong[0].title,"muslim girls"),false);
+ const provider=read("lib/server/one-muslim-image-search.ts"),verification=read("lib/server/hudhud-photo-verification.ts");
+ assert.ok(provider.includes("communityReserves.filter(p=>hudHudCommunityCaptionMatches(p.title,normalized))"));
+ assert.ok(provider.includes("verifyTopPhotos(ranked,normalized,moderateHudHudPublicImages(ranked))"));
+ assert.ok(verification.includes("hudHudCommunityPhotoSubject(target)?Promise.resolve([] as boolean[])"));
+ const stack=read("app/search/SearchHudHudCardStack.tsx");
+ assert.ok(stack.includes("const showTextSlide=Boolean(!localIdentity&&!explicitPhotoTurn"));
+ assert.ok(stack.includes('data-topic-placeholder="true"'));assert.ok(stack.includes("Retry topic image search"));assert.ok(!stack.includes("Verified image unavailable"));
+});
+
+
+// The mounted guest/member explicit-photo path shares this bounded render gate.
+// Candidate metadata or a stale publication cannot trigger spoken success.
+test("Home photo acknowledgment requires current live proof and expires even with stuck pending work",async()=>{
+ const {setHudHudVisibleScene,trackHomePhotoWork,waitForHomePhoto}=await import("../app/lib/hudhud-live-screen-context.ts");
+ const previous=globalThis.document,turn={},obsolete={};
+ const scene={imageUrl:"https://example.org/photo.jpg",pageUrl:"https://example.org/source",title:"A sourced scene",source:"Fixture"};
+ const stop=trackHomePhotoWork(turn,()=>true);
+ try{
+  globalThis.document={hidden:false};
+  setHudHudVisibleScene("test-render",scene,obsolete,()=>true);
+  assert.equal(await waitForHomePhoto(turn,()=>true,0,20),"failed");
+  setHudHudVisibleScene("test-render",scene,turn);
+  assert.equal(await waitForHomePhoto(turn,()=>true,0,20),"failed");
+  let painted=false;
+  setHudHudVisibleScene("test-render",scene,turn,()=>painted);
+  assert.equal(await waitForHomePhoto(turn,()=>true,0,20),"failed");
+  painted=true;
+  assert.equal(await waitForHomePhoto(turn,()=>true,0,100),"visible");
+  painted=false;
+  assert.equal(await waitForHomePhoto(turn,()=>true,0,20),"failed");
+  assert.equal(await waitForHomePhoto(turn,()=>false,0,100),"cancelled");
+  globalThis.document.hidden=true;
+  assert.equal(await waitForHomePhoto(turn,()=>true,0,100),"cancelled");
+ }finally{stop();setHudHudVisibleScene("test-render",null);if(previous===undefined)delete globalThis.document;else globalThis.document=previous;}
 });

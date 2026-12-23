@@ -58,10 +58,23 @@ export function hudHudFootwearFocus(text:string):FootwearFocus|null{
  const specific=matches.filter(type=>!["running","training","walking","casual"].includes(type.id));
  return specific.length===1?specific[0].id:null;
 }
+const heels=/\b(?:high[ -]heel(?:s|ed)?|stilettos?)\b/i;
+const heelColor=/\b(?:blue|red|green|pink|black|white|purple|silver|gold|yellow|orange|brown)\b/i;
+export function hudHudHeelSubject(question:string){return heels.test(question)}
+export function hudHudHeelEvidence(title:string,question:string):boolean|null{
+ if(!heels.test(question))return null;
+ const caption=String(title||"").replace(/[-_]/g," ");
+ const color=question.match(heelColor)?.[0].toLowerCase();
+ if(color&&!caption.toLowerCase().split(/\W+/).includes(color))return false;
+ if(color&&/\b(?:blue|red|green|pink|black|white|purple|silver|gold|yellow|orange|brown) (?:backdrop|background)\b/i.test(caption)&&
+   !new RegExp("\\b"+color+" (?:suede |leather |satin )?(?:high heels?|stilettos?|pumps?)\\b","i").test(caption))return false;
+ return heels.test(caption)||/\b(?:pumps|heeled shoes)\b/i.test(caption);
+}
 export function hudHudFootwearQuery(question:string):string|null{
  const q=question.trim().slice(0,320);
  if(!q||PRIVATE.test(q)||BLOCKED.test(q)||/@|\b\d{6,}\b/.test(q))return null;
  const brand=hudHudFootwearBrand(q);
+ if(heels.test(q))return [brand,q.match(heelColor)?.[0].toLowerCase(),"high heels"].filter(Boolean).join(" ");
  if(!FOOTWEAR.test(q)){
   // Brand names alone can refer to apparel, sponsorship, or company history.
   if(!brand||!(/\b(?:athletics?|sports?|sprint|track|tennis|running|basketball|soccer)\b/i.test(q)))return null;
@@ -76,6 +89,7 @@ export function hudHudFootwearTopics(question:string,answer:string):string[]{
  const base=hudHudFootwearQuery(question);
  if(!base)return [];
  const brand=hudHudFootwearBrand(question);
+ if(heels.test(base))return [base,base.replace(/high heels$/,"stiletto pumps")];
  const result=[base];
  for(const topic of TYPES){
   if(!topic.test.test(question+" "+answer))continue;
@@ -97,6 +111,7 @@ export function hudHudFootwearPhotoMatches(title:string,question:string,passage=
   if(!requested.pattern.test(title))return false;
   if(BRANDS.some(item=>item!==requested&&item.pattern.test(title)))return false;
  }
+ if(hudHudHeelEvidence(title,question)===false)return false;
  const beat=hudHudFootwearFocus(passage);
  const pictured=TYPES.filter(type=>type.image.test(title));
  if(beat&&pictured.length>0&&!pictured.some(type=>type.id===beat))return false;

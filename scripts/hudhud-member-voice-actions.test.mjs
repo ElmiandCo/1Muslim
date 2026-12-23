@@ -98,7 +98,10 @@ test("tapping displayed avatar opens existing global settings directly on Avatar
  assert.match(stage,/new CustomEvent\("1muslim:open-settings",\{detail:\{section:"avatar"\}\}\)/);
  assert.match(stage,/hudStoryAvatarInitials/);
  assert.match(stage,/onError=\{event=>\{event\.currentTarget\.style\.display="none"/);
- assert.match(settings,/type Panel="home"\|"hudhud"\|"profile"\|"avatar"/); // avatar is a real first-party Settings panel
+ const tiles=read("app/components/profile-settings-tiles.ts");
+ assert.match(settings,/import \{profileSettingsTiles as tabs,type ProfileSettingsPanel as Panel\} from "\.\/profile-settings-tiles"/);
+ assert.match(tiles,/type ProfileSettingsPanel="home"\|"hudhud"\|"profile"\|"avatar"/);
+ assert.match(tiles,/\{id:"avatar",title:"Avatars"/); // avatar remains a real first-party Settings panel
  assert.match(settings,/setPanel\(target as Panel\)/);
  assert.match(settings,/SettingsEmbedContext\.Provider value=\{panel as ProfileTab\}/);
  assert.match(css,/\.hudStoryAvatarInitials/);
@@ -119,8 +122,16 @@ test("real Search, Analytics and HudHud destinations execute as fixed page actio
   assert.equal(parseHudHudLocalAction(question),null,question);
  }
  const guest=read("app/search/SearchGuestHudHudHome.tsx");
- assert.match(guest,/const localAction=activeMedia\?null:parseHudHudLocalAction\(q\)/);
+ assert.match(guest,/const localAction=parseHudHudLocalAction\(q\)/);
  assert.match(guest,/router\.push\(localAction\.href\)/);
  const member=read("app/search/SearchMemberHome.tsx");
  assert.match(member,/router\.push\(action\.href\)/);
 });
+test("explicit study destinations leave verse requests to the verified reader",()=>{
+ for(const [name,href] of [["practice","/quran-practice"],["recitations","/quran-recitals"],["library","/quran-library"],["studio","/quran-studio"]])
+  assert.deepEqual(parseHudHudLocalAction("Please open Qur’an "+name),{kind:"navigate",href});
+ for(const q of ["Open Quran 2:228","Open Quran Journey","What is Quran practice?","Open Quran studio https://example.com"])
+  assert.equal(parseHudHudLocalAction(q),null);
+});
+
+import "./pulse.test.mjs";

@@ -51,6 +51,7 @@ export function hudHudVoiceSearchReview(raw,pendingQuery="",preference={confirma
  }
  if(UNSAFE.test(spoken)||FILLER.test(spoken)||DECLINE.test(spoken)||ACCEPT.test(spoken))
   return {kind:"pass",query:""};
+ if(/\b(?:talk about (?:my|me)|how i feel|my day|my feelings|i feel)\b/i.test(spoken))return {kind:"pass",query:""};
  const direct=spoken.match(DIRECT);
  if(direct&&!UNSAFE.test(direct[1])&&!/\b(?:but|and|because|if|wait|um|uh)$/i.test(spoken))
   return {kind:"submit",query:spoken,confirmed:false};

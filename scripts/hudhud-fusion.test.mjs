@@ -30,3 +30,9 @@ test("distinguish expansion, simplification, replay and a replacement question",
  assert.equal(fusionIntent("tell me more about Rome"),null);
  assert.equal(hudHudTitle("Can you tell me about Jupiter?"),"Jupiter");
 });
+test("Arabic voice controls share the selected reader and photo context",()=>{
+ assert.equal(resolveFusion("يا هدهد الآية التالية",{verse:"2:227"}).key,"2:228");
+ assert.equal(resolveFusion("الصورة السابقة",{photo:"Saturn",count:3}).kind,"photo");
+ assert.equal(fusionIntent("اشرح هذا الجزء؟"),"explain");
+ assert.equal(fusionIntent("تكبير"),"expand");
+});

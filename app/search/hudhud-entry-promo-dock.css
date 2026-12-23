@@ -1,0 +1,79 @@
+/* The wheel is clear rather than a violet-filled disc. */
+.hhEntryOverlay .hhEntryGo,.hhEntryOverlay .hhEntryIris,.hhEntryOverlay .hhEntryIris::after{background:transparent!important;box-shadow:none!important}
+.hhEntryOverlay .hhEntryGateMist{background:none!important;animation:none!important}
+.hhEntryOverlay .hhEntryHalf{background:var(--gate-bg)}
+.hhEntryOverlay .hhEntryDialStage .hhEntryWaveField{opacity:.22}
+.hhEntryOverlay .hhEntryCelestial{filter:none}
+.hhEntryGateMechanism .hhEntrySatellite{inset:var(--sat-inset)!important;animation:hhEntrySatelliteOrbit var(--sat-duration) linear infinite;transform-origin:center}
+.hhEntrySatellite i{position:absolute;left:50%;top:0;width:5px;height:5px;transform:translate(-50%,-50%);border-radius:50%;background:#9278e5;box-shadow:0 0 7px #9b84f0a0;opacity:.82}
+.hhEntrySatellite:nth-of-type(even) i{width:4px;height:4px;opacity:.58}
+@keyframes hhEntrySatelliteOrbit{from{transform:rotate(var(--sat-angle))}to{transform:rotate(calc(var(--sat-angle) + 360deg))}}
+.hhEntryOrbitMenu[data-focused=true] .hhEntrySatellite{opacity:.25}
+@media(orientation:portrait) and (min-height:560px){.hhEntryOverlay .hhEntryBody:has(.hhEntryPhoto[data-commercial=true]){grid-template-rows:minmax(0,1.16fr) minmax(0,.84fr)}}
+/* The same player follows the entry photo, then the Home photo canvas. */
+.hhEntryPromoDock{position:fixed;z-index:12;display:grid;grid-template-rows:28px minmax(0,1fr);overflow:hidden;border-radius:clamp(16px,4vw,25px);isolation:isolate;visibility:hidden;opacity:0;pointer-events:none;transition:opacity .18s ease}
+.hhEntryPromoDock[data-active=true][data-placed=true][data-ready=true]{visibility:visible;opacity:1;pointer-events:auto}
+.hhEntryPromoBrand{display:grid;place-items:center;font:650 clamp(14px,4vw,19px)/1 system-ui;letter-spacing:-.035em;color:var(--gate-ink);background:var(--gate-bg);pointer-events:none;overflow:hidden;transition:opacity .3s ease}
+.hhEntryPromoMedia{position:relative;min-height:0;overflow:hidden;cursor:pointer;background:var(--gate-bg)}
+.hhEntryPromoMedia video{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 42%;pointer-events:none}
+.hhEntryPromoSound{position:absolute;top:8px;right:8px;z-index:2;display:grid;place-items:center;color:#111;background:#ffffffe0;width:42px;height:42px;border:0;border-radius:50%;cursor:pointer}
+.hhEntryPromoSound:focus-visible{outline:2px solid #7861d2;outline-offset:2px}
+.hhEntryPromoDock[data-home=true]{grid-template-rows:0 minmax(0,1fr);transition:left .82s cubic-bezier(.4,0,.2,1),top .82s cubic-bezier(.4,0,.2,1),width .82s cubic-bezier(.4,0,.2,1),height .82s cubic-bezier(.4,0,.2,1),grid-template-rows .82s cubic-bezier(.4,0,.2,1),opacity .18s ease}
+.hhEntryPromoDock[data-home=true] .hhEntryPromoBrand{opacity:0}
+.hhEntryOverlay[data-state=exiting] .hhEntryPromoDock{pointer-events:none}
+.hhEntryOverlay[data-state=home]{z-index:40;pointer-events:none;background:transparent;padding:0;isolation:auto;overflow:visible}
+.hhEntryOverlay[data-state=home] .hhEntryPromoDock{z-index:1;transition:opacity .18s ease}
+@media(prefers-reduced-motion:reduce){.hhEntrySatellite{animation:none!important;transform:rotate(var(--sat-angle))}.hhEntryPromoDock,.hhEntryPromoBrand{transition:none!important}}
+
+/* 3D entrance universe. The center remains independently tappable. */
+.hhEntryOverlay .hhEntryBody{box-sizing:border-box;padding-top:44px}
+.hhEntryBody>.hhEntryUtilities[data-position=top]{inset:0 0 auto;z-index:15;min-height:44px}
+.hhEntryLockZone>.hhEntryUtilities[data-position=bottom]{inset:auto 0 0}
+.hhEntryOverlay .hhEntryPhoto,.hhEntryOverlay .hhEntryPromoDock,.hhEntryOverlay .hhEntryPromoMedia,.hhEntryOverlay .hhEntryPromoMedia video{border:0!important;outline:0!important;box-shadow:none!important}
+.hhEntryOverlay .hhEntryPromoMedia{border-radius:clamp(16px,4vw,25px);overflow:hidden}
+/* Clip the narrow decorative edge even when it is encoded into the source video. */
+.hhEntryOverlay .hhEntryPromoMedia video{transform:scale(1.025);transform-origin:center}
+.hhEntryConstellations{display:none;position:absolute;inset:-4% 0 0;width:100%;height:104%;color:#a9b9ff;pointer-events:none;opacity:.32}
+.hhEntryOverlay[data-night=true] .hhEntryConstellations{display:block}
+.hhEntrySphere{--sphere-front:#8a7bd7;--sphere-back:#8a7bc4;--sphere-satellite:#8e72ed}
+.hhEntryOverlay[data-night=true] .hhEntrySphere{--sphere-front:#ad9bf4;--sphere-back:#7469b4;--sphere-satellite:#bcb0ff}
+.hhEntrySphereTracks{position:absolute;inset:-3%;width:106%;height:106%;overflow:visible;pointer-events:none;z-index:0}
+.hhEntrySphereBack{stroke:var(--sphere-back);opacity:.28;stroke-linecap:round}
+.hhEntrySphereFront{stroke:var(--sphere-front);opacity:.64;stroke-linecap:round}
+.hhEntrySphereSatellite{fill:var(--sphere-satellite);filter:drop-shadow(0 0 3px var(--sphere-satellite))}
+.hhEntrySphereGesture circle{cursor:grab;pointer-events:stroke;touch-action:none}
+.hhEntrySphere[data-spinning=true] .hhEntrySphereGesture circle{cursor:grabbing}
+.hhEntrySphere .hhEntrySphereItems button[data-topic]{
+ left:var(--sphere-x,50%);top:var(--sphere-y,50%);scale:1!important;
+ transform:translate3d(-50%,-50%,0) scale(var(--sphere-scale,.9));
+ opacity:var(--sphere-opacity,0);transition:none!important;
+ width:clamp(44px,22cqw,72px);height:44px;min-height:44px;
+ pointer-events:auto;touch-action:none!important;
+}
+.hhEntrySphere .hhEntrySphereItems button[data-occluded=true]{pointer-events:none;opacity:0!important}
+.hhEntrySphere .hhEntrySphereItems button[data-topic] .hhEntryOrbitIcon svg{animation:none!important}
+.hhEntrySphere .hhEntrySphereItems button[data-topic] .hhEntryOrbitLabel{white-space:nowrap;font-size:clamp(10px,3.6cqw,12px)}
+.hhEntrySphere .hhEntrySphereItems button[data-topic]:focus-visible{opacity:1!important;outline:2px solid var(--sphere-front);outline-offset:2px}
+.hhEntrySphere .hhEntrySphereItems button[data-selected=true] .hhEntryOrbitIcon{filter:drop-shadow(0 0 5px var(--sphere-satellite))}
+@media(max-width:360px){.hhEntryBody>.hhEntryUtilities[data-position=top]{gap:0}.hhEntryBody>.hhEntryUtilities[data-position=top] button{font-size:10px;padding:0 3px}}
+@media(prefers-reduced-motion:reduce){.hhEntrySphere *{animation:none!important;transition:none!important}}
+
+/* Optical depth without deforming readable labels or shrinking hit targets. */
+.hhEntrySphere{color:var(--sphere-front)}
+.hhEntrySphereTracks{inset:0;width:100%;height:100%}
+.hhEntrySphereBack{opacity:.21}
+.hhEntrySphereFront{opacity:.69}
+.hhEntrySphereSatellite[data-rear=true]{filter:none}
+.hhEntrySphereHalo{pointer-events:none}
+.hhEntrySphere .hhEntrySphereItems button[data-topic] .hhEntryOrbitIcon{
+ transform:scaleX(var(--sphere-stretch,1));filter:brightness(var(--sphere-light,1));
+ transition:none!important;animation:none!important
+}
+.hhEntrySphere .hhEntrySphereItems button[data-selected=true] .hhEntryOrbitIcon{
+ filter:brightness(var(--sphere-light,1)) drop-shadow(0 0 5px var(--sphere-satellite))
+}
+.hhEntrySphere .hhEntrySphereItems button[data-topic] .hhEntryOrbitLabel{filter:none}
+.hhEntrySphere[data-spinning=true] .hhEntrySphereItems button[data-topic]{cursor:grabbing}
+.hhEntrySphere .hhEntrySphereItems button[data-topic]:focus-visible{z-index:50!important}
+.hhEntrySphere .hhEntrySphereItems button[data-topic]::after{content:"";position:absolute;inset:-5px;border-radius:50%}
+@media(prefers-reduced-motion:reduce){.hhEntrySphereHalo{display:none}}

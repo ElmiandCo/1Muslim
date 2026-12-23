@@ -17,13 +17,17 @@ export type HudHudAckContext={
  * A static cue (not the user's words) is the only TTS payload for a backchannel.
  */
 export function hudHudListeningCue(text:string,context:HudHudAckContext):string|null{
- if(!context.voiceEnabled||!context.visible||context.alreadyAcknowledged||context.quietMs<780)return null;
+ if(!context.voiceEnabled||!context.visible||context.alreadyAcknowledged||context.quietMs<620)return null;
  const speech=text.replace(/\s+/gu," ").trim();
  const words=speech.match(/\S+/gu)?.length||0;
  if(words<3||words>200||speech.length>1300)return null;
  // No extra voice for urgent commands, unfinished clauses, or a bare consent check.
  if(/^(?:hey\s+)?(?:hud\s?hud[, ]+)?(?:stop|wait|pause|hold on|cancel|enough)\b/i.test(speech)||
     /\b(?:and|or|but|because|if|so|then|to|about|a|an|the)\s*[.!?]*$/i.test(speech))return null;
+ // Short, punctuation-led phrasing leaves room for the next clause.
+ if(/\b(?:worried|hard day|overwhelmed|struggling|anxious|upset)\b/i.test(speech))return "I hear you.";
+ if(/\b(?:finally|excited|passed|proud|celebrating)\b/i.test(speech))return "Oh, nice.";
+ if(words>=18)return "Mm… go on.";
  // Rotate only between quiet, noncommittal listening cues; never imply facts.
  return words>=13?"I'm listening.":words>=7?"Uh-huh.":"Mm-hmm.";
 }

@@ -1,5 +1,6 @@
 import type {HudHudLine,HudHudImage,HudHudMatch} from "../hudhud/HudHudFocusStage";
 import {hudHudProphetVisual} from "./hudhud-prophet-visual.ts";
+import {hudHudSalahPassages,type HudHudSalahVisual} from "./hudhud-salah-guide.ts";
 import {hudHudFamilyPhotoMetadataAllowed,hudHudConversationNeedsNoWebPhotos} from "./hudhud-family-visual-safety.ts";
 import {hudHudSlideWindow,selectHudHudNarrationBeats} from "./hudhud-slide-timeline.ts";
 import {hudHudNaturalMediaIntro} from "./hudhud-natural-voice-guidance.ts";
@@ -23,7 +24,7 @@ export type HudHudStoryScene=
  | {kind:"passage";fullText:string;range:{start:number;end:number};narration:string;
     /** Presentation act is metadata, not an extra photo slide or new speech. */
     act?:HudHudCinematicAct;actIndex?:number;actLength?:number;
-    actPhotoCap?:3|20;actVideoCap?:0|3};
+    actPhotoCap?:3|20;actVideoCap?:0|3;prayerStep?:HudHudSalahVisual};
 
 const https=(value:unknown):value is string=>{
  if(typeof value!=="string"||value.length>2048)return false;
@@ -171,6 +172,7 @@ export function planHudHudSpokenPassages(fullText:string):HudHudSelectedPassage[
 }
 export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
  if(line.role!=="assistant")return [];
+ if(line.salahGuide)return hudHudSalahPassages();
  // Own-profile preview is privileged first-party data fetched by auth-bound
  // client code; never mix it with a generic provider image/gallery.
  if(line.profileAvatar){
@@ -182,7 +184,9 @@ export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
  // provider are displayed. One featured photo opens the response; the final
  // gallery stays on screen instead of a large, redundant "Swipe to see more"
  // text scene. No invented or AI-generated replacement images.
- const verifiedImages=(hudHudProphetVisual(
+ // Home resolves the visible frame independently. Never turn an array of
+ // unrendered URLs into a spoken introduction or speculative follow-up.
+ const verifiedImages=(line.homeVisual||hudHudProphetVisual(
   line.presentation?.kind==="image"?line.presentation.query:line.content)||hudHudConversationNeedsNoWebPhotos(
   line.presentation?.kind==="image"?line.presentation.query:line.content)?[]:line.images||[])
   .slice(0,15).filter((image):image is HudHudImage=>

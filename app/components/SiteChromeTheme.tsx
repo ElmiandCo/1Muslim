@@ -43,7 +43,8 @@ function requestedAppearance(path:string,deviceDark:boolean){
 }
 
 export default function SiteChromeTheme(){
- const pathname=usePathname()||"/";
+ const route=usePathname();
+ const pathname=route==="/" ? "/search" : route;
  useEffect(()=>{
   const query=window.matchMedia("(prefers-color-scheme: dark)");
   let override:boolean|null=null;

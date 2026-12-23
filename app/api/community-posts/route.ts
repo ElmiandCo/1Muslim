@@ -1,5 +1,9 @@
-import {NextResponse} from "next/server";
+import {NextRequest,NextResponse} from "next/server";
 import {createClient} from "../../../utils/supabase/server";
+import {validPulseTopic,PULSE_LEGACY_TERMS,pulseTopicFromSearch,pulseTitle,pulseBody,pulseEntityFromSearch} from "../../lib/pulse";
+import {classifyPulse} from "../../../lib/server/pulse-classification";
+import {adminDb} from "../../../lib/stripe-unlocked";
+type FeedRow={id:string;author_id:string;body:string;created_at:string;post_theme:string;post_type:"pulse"|"community";pulse_title?:string|null;pulse_text?:string|null;pulse_tags?:string[]|null;pulse_entities?:string[]|null;pulse_tag_method?:string|null};
 export async function GET(request:Request){
  const url=new URL(request.url);
  const limitInput=Number(url.searchParams.get("limit")||100);
@@ -9,10 +13,53 @@ export async function GET(request:Request){
  const db=await createClient();
  // The user lookup and initial post read are independent. The first page is intentionally
  // small on Discover: don't block the first screen on 100 posts and their video metadata.
- const [{data,error},{data:auth}]=await Promise.all([
-  db.from("ummah_feed_posts").select("id,author_id,body,created_at,post_theme").order("created_at",{ascending:false}).range(offset,offset+limit-1),
-  db.auth.getUser()
- ]);
+ const q=(url.searchParams.get("q")||"").trim().slice(0,100).replace(/[%_\\]/g,"");
+ const author=(url.searchParams.get("author")||"").trim().slice(0,100).replace(/[%_\\]/g,"");
+ const postId=url.searchParams.get("postId")||"";
+ const pulse=url.searchParams.get("pulse")==="1";
+ const topicParam=url.searchParams.get("topic");
+ const topic=validPulseTopic(topicParam)?topicParam:pulse&&q?pulseTopicFromSearch(q):null;
+ const authorId=url.searchParams.get("authorId")||"";
+ const columns=pulse?"id,author_id,body,created_at,post_theme,post_type,pulse_title,pulse_text,pulse_tags,pulse_entities,pulse_tag_method" as const:"id,author_id,body,created_at,post_theme,post_type" as const;
+ let query=db.from("ummah_feed_posts").select(columns);
+ const postType=url.searchParams.get("post_type");
+ if(postType!==null){
+  if(postType!=="pulse"&&postType!=="community")return NextResponse.json({error:"Invalid post type"},{status:400});
+  query=query.eq("post_type",postType);
+ }
+ const feed=url.searchParams.get("feed");
+ if(pulse&&feed==="following"){
+  const {data:{user}}=await db.auth.getUser();
+  if(!user)return NextResponse.json({posts:[],viewer_id:null,has_more:false},{headers:{"Cache-Control":"private, no-store"}});
+  const followed=await db.from("profile_follows").select("following_id").eq("follower_id",user.id).limit(500);
+  if(followed.error)return NextResponse.json({error:"Following feed unavailable"},{status:503});
+  const followedIds=(followed.data||[]).map(x=>x.following_id);
+  if(!followedIds.length)return NextResponse.json({posts:[],viewer_id:user.id,has_more:false},{headers:{"Cache-Control":"private, no-store"}});
+  query=query.in("author_id",followedIds);
+ }
+ if(authorId){if(!/^[0-9a-f-]{36}$/i.test(authorId))return NextResponse.json({error:"Invalid author ID"},{status:400});query=query.eq("author_id",authorId)}
+ if(topic&&pulse){
+  const legacy=PULSE_LEGACY_TERMS[topic].filter(term=>/^[\p{L}0-9 ’'-]+$/u.test(term));
+  const filter="pulse_tags.cs.{"+topic+"}"+(legacy.length?",and(pulse_tags.is.null,or("+legacy.map(term=>"body.ilike.%"+term+"%").join(",")+"))":"");
+  query=query.or(filter);
+ }
+ if(postId){if(!/^[0-9a-f-]{36}$/i.test(postId))return NextResponse.json({error:"Invalid post ID"},{status:400});query=query.eq("id",postId)}
+ const entity=pulse&&q&&!topic?pulseEntityFromSearch(q):null;
+ if(entity){
+  const names=entity.slice(1).filter(name=>/^[\p{L} -]+$/u.test(name));
+  query=query.or("pulse_entities.cs.{"+entity[0]+"}"+(names.length?",and(pulse_entities.is.null,or("+names.map(name=>"body.ilike.%"+name+"%").join(",")+"))":""));
+ }else if(q&&!topic)query=query.ilike("body","%"+q+"%");
+ if(author&&!authorId){
+  const name=author.replace(/^@/,"");
+  const [display,handle]=await Promise.all([author.startsWith("@")?Promise.resolve({data:[],error:null}):db.from("profiles").select("id,display_name,username,hide_1muslim_id").ilike("display_name",name).limit(100),db.from("profiles").select("id,display_name,username,hide_1muslim_id").ilike("username",name).eq("hide_1muslim_id",false).limit(100)]);
+  if(display.error||handle.error)return NextResponse.json({error:"Author search unavailable"},{status:503});
+  const matches=[...new Map([...(display.data||[]),...(handle.data||[])].map(x=>[x.id,x])).values()];
+  if(matches.length>1&&pulse)return NextResponse.json({posts:[],author_matches:matches.map(x=>({id:x.id,name:x.display_name,handle:x.hide_1muslim_id?null:x.username})),viewer_id:(await db.auth.getUser()).data.user?.id||null,has_more:false},{headers:{"Cache-Control":"private, no-store"}});
+  const ids=matches.map(x=>x.id);
+  if(!ids.length)return NextResponse.json({posts:[],viewer_id:(await db.auth.getUser()).data.user?.id||null,has_more:false});
+  query=query.in("author_id",ids);
+ }
+ const [{data,error},{data:auth}]=await Promise.all([query.order("created_at",{ascending:false}).range(offset,offset+limit-1).overrideTypes<FeedRow[],{merge:false}>(),db.auth.getUser()]);
  if(error)return NextResponse.json({error:"Community feed unavailable"},{status:503});
  const posts=data||[];
  const ids=[...new Set(posts.map(p=>p.author_id).filter((id):id is string=>typeof id==="string"))];
@@ -42,6 +89,8 @@ export async function GET(request:Request){
  // is needed: public URLs resolve through the CDN. The old path did one signing
  // network request per attachment, delaying the entire feed response.
  const bucket=db.storage.from("community-media");
+ const viewCounts=new Map<string,number>();let countsAvailable=false;
+ if(pulse&&posts.length){try{const result=await adminDb().rpc("pulse_view_counts",{p_ids:posts.map(p=>p.id)});if(!result.error){countsAvailable=true;for(const row of result.data||[])viewCounts.set(row.post_id,Number(row.view_count)||0)}}catch{/* Unknown is never displayed as zero. */}}
  const output=posts.map(p=>{
   const assets=(directByFeed.get(p.id)||attachmentByPost.get(links.get(p.id)||"")||[]).sort((a,b)=>a.storage_path.localeCompare(b.storage_path));
   const media_items=assets.map(a=>({url:bucket.getPublicUrl(a.storage_path).data.publicUrl,type:a.mime_type}));
@@ -50,7 +99,7 @@ export async function GET(request:Request){
   const profile=authors.get(p.author_id);
   const config=profile?.avatar_config as Record<string,unknown>|null;
   const chosen=[config?.adminAvatarUrl,config?.customAvatarUrl,config?.selectedAvatarUrl,config?.avatarUrl].find(v=>typeof v==="string"&&/^(https:\/\/|\/assets\/avatars\/)/.test(v));
-  return {...p,shahada_verified:!!profile?.shahada_verified_at,
+  return {...p,...(pulse?{view_count:countsAvailable?(viewCounts.get(p.id)||0):null}:{}),shahada_verified:!!profile?.shahada_verified_at,
    author_name:profile?.display_name||(!profile?.hide_1muslim_id?profile?.username:null)||"Community member",
    author_handle:!profile?.hide_1muslim_id&&profile?.username?"@"+profile.username:"",
    author_avatar_url:chosen||profile?.avatar_url||null,
@@ -59,14 +108,18 @@ export async function GET(request:Request){
  return NextResponse.json({posts:output,viewer_id:auth.user?.id||null,has_more:posts.length===limit},
   {headers:{"cache-control":"private, max-age=0, no-store"}});
 }
-export async function POST(request:Request){
+export async function POST(request:NextRequest){
  const db=await createClient();const {data:{user}}=await db.auth.getUser();
  if(!user)return NextResponse.json({error:"Sign in to post"},{status:401});
  const body=await request.json().catch(()=>({}));
  const validThemes=new Set(["emerald","sapphire","ruby","amethyst","titanium","obsidian"]);
   const requestedTheme=typeof body.post_theme==="string"?body.post_theme:typeof user.user_metadata?.theme==="string"?user.user_metadata.theme:"emerald";
   const post_theme=validThemes.has(requestedTheme)?requestedTheme:"emerald";
-  const text=typeof body.text==="string"?body.text.trim():"";
+  const pulseInput=body.pulse&&typeof body.pulse==="object"?body.pulse:null;
+ const pulseText=pulseInput&&typeof pulseInput.body==="string"?pulseInput.body.trim():"";
+ const pulseHeading=pulseInput&&typeof pulseInput.title==="string"?pulseInput.title.trim().replace(/\s+/g," "):"";
+ if(pulseInput&&(!pulseText||pulseText.length>1900||pulseHeading.length>84))return NextResponse.json({error:"Invalid Pulse draft"},{status:400});
+ const text=pulseInput?pulseBody(pulseHeading||pulseTitle(pulseText),pulseText):typeof body.text==="string"?body.text.trim():"";
  const single=body.media&&typeof body.media.storage_path==="string"?body.media:null;
  const media_items=Array.isArray(body.media_items)?body.media_items:single?[single]:[];
  if(media_items.length>10||media_items.some((item:unknown)=>{
@@ -77,7 +130,9 @@ export async function POST(request:Request){
  if((text.length<1&&!media_items.length)||text.length>2000)return NextResponse.json({error:"Write a post between 1 and 2,000 characters"},{status:400});
 
  const profanity=/(^|[^a-z])f[\\W_]*u[\\W_]*c[\\W_]*k(?:[\\W_]*(?:s|e[\\W_]*d|i[\\W_]*n[\\W_]*g))?(?=$|[^a-z])/i.test(text.normalize("NFKC"));
- const {data,error}=await db.from("ummah_feed_posts").insert({author_id:user.id,body:text,post_theme}).select("id,author_id,body,created_at,post_theme").single();
+ const classification=pulseInput&&!profanity?await classifyPulse(request,text):null;
+ const pulseFields=pulseInput?{pulse_title:pulseHeading||pulseTitle(pulseText),pulse_text:pulseText,pulse_tags:classification?.tags||["daily-life"],pulse_entities:classification?.entities||[],pulse_tag_method:classification?.method||"local"}:{};
+ const {data,error}=await db.from("ummah_feed_posts").insert({author_id:user.id,body:text,post_theme,...pulseFields}).select("id,author_id,body,created_at,post_theme,post_type").single();
  if(error){console.error("community-post-insert",error.code,error.message);const permission=error.code==="42501";return NextResponse.json({error:permission?"Posting is blocked by database permissions. Please contact 1Muslim support.":"Publishing failed on the server. Your draft is safe; please try again.",code:error.code||"POST_INSERT_FAILED"},{status:permission?403:503})}
  if(profanity){
   // A submitted post is briefly accepted, then immediately removed server-side.
@@ -103,11 +158,32 @@ export async function POST(request:Request){
  return NextResponse.json({post:data,xp_awarded:xp?.awarded??0,xp_total:xp?.xp_total??null},{status:201});
 }
 
-export async function PATCH(request:Request){
+export async function PATCH(request:NextRequest){
  const db=await createClient();const {data:{user}}=await db.auth.getUser();
  if(!user)return NextResponse.json({error:"Sign in to edit posts"},{status:401});
- const input=await request.json().catch(()=>({}));const id=typeof input.id==="string"?input.id:"";const body=typeof input.text==="string"?input.text.trim():"";
- if(!/^[0-9a-f-]{36}$/i.test(id)||!body||body.length>2000)return NextResponse.json({error:"Invalid post or text"},{status:400});
+ const input=await request.json().catch(()=>({}));const id=typeof input?.id==="string"?input.id:"";const body=typeof input?.text==="string"?input.text.trim():"";
+ if(!/^[0-9a-f-]{36}$/i.test(id))return NextResponse.json({error:"Invalid post ID"},{status:400});
+ if(input?.pulse!==undefined){
+  const draft=input.pulse;
+  const pulseText=typeof draft?.body==="string"?draft.body.trim():"";
+  const pulseHeading=typeof draft?.title==="string"?draft.title.trim().replace(/\s+/g," "):"";
+  if(!pulseText||pulseText.length>1900||pulseHeading.length>84)return NextResponse.json({error:"Invalid Pulse draft"},{status:400});
+  const heading=pulseHeading||pulseTitle(pulseText),text=pulseBody(heading,pulseText);
+  if(text.length>2000)return NextResponse.json({error:"Your post must be no more than 2,000 characters."},{status:400});
+  // Verify ownership and type before invoking classification or writing anything.
+  const {data:owned,error:lookupError}=await db.from("ummah_feed_posts").select("id,post_type").eq("id",id).eq("author_id",user.id).maybeSingle();
+  if(lookupError)return NextResponse.json({error:"Could not verify post ownership"},{status:503});
+  if(!owned||owned.post_type!=="pulse")return NextResponse.json({error:"PuLsE post not found or not owned by you"},{status:403});
+  if(/(^|[^a-z])f[\W_]*u[\W_]*c[\W_]*k(?:[\W_]*(?:s|e[\W_]*d|i[\W_]*n[\W_]*g))?(?=$|[^a-z])/i.test(text.normalize("NFKC")))return NextResponse.json({error:"Your edit contains prohibited language. The original post has not changed."},{status:400});
+  const classification=await classifyPulse(request,text);
+  const fields={body:text,pulse_title:heading,pulse_text:pulseText,pulse_tags:classification.tags,pulse_entities:classification.entities,pulse_tag_method:classification.method};
+  // Same post ID, creation date, attachments, comments, reactions and XP; no insert.
+  const {data,error}=await db.from("ummah_feed_posts").update(fields).eq("id",id).eq("author_id",user.id).eq("post_type","pulse").select("id,body,pulse_title,pulse_text,pulse_tags,pulse_entities,pulse_tag_method").maybeSingle();
+  if(error)return NextResponse.json({error:"Could not update PuLsE post. Your original post has not changed."},{status:503});
+  if(!data)return NextResponse.json({error:"Post not found or not owned by you"},{status:403});
+  return NextResponse.json({ok:true,post:data});
+ }
+ if(!body||body.length>2000)return NextResponse.json({error:"Invalid post or text"},{status:400});
  const {data,error}=await db.from("ummah_feed_posts").update({body}).eq("id",id).eq("author_id",user.id).select("id").maybeSingle();
  if(error)return NextResponse.json({error:"Could not update post"},{status:503});
  if(!data)return NextResponse.json({error:"Post not found or not owned by you"},{status:403});

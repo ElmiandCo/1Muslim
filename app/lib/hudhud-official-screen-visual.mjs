@@ -9,12 +9,13 @@
  * display must be separately verified; never label a linked image "CC" unless
  * its upstream provider supplies that license.
  */
-const MARVEL=/\b(?:the\s+avengers|avengers|iron[ -]?man|spider[ -]?man|captain america|black panther|doctor strange|ant[ -]?man|scarlet witch|hawkeye|hulk|thor|loki|thanos|guardians of the galaxy|marvel studios)\b/i;
+const MARVEL=/\b(?:the\s+avengers|avengers|iron[ -]?man|spider[ -]?man|captain america|black panther|doctor strange|(?:doctor|dr\.?)\s+doom|ant[ -]?man|scarlet witch|hawkeye|hulk|thor|loki|thanos|guardians of the galaxy|marvel studios)\b/i;
 const MERCH_INTENT=/\b(?:lego|legos|minifig(?:ure)?s?|action figures?|toy(?:s)?|figurines?|plush|funko|collectibles?|merch(?:andise)?|cosplay|costumes?|fan[ -]?art|wallpaper|fan[ -]?edit|moc|3d[ -]?print(?:ing|ed)?|models?|statues?|comic books?|comic covers?|comic issues?)\b/i;
 const PRIVATE=/\b(?:private|password|passcode|account|address|email|phone number|medical|my photos?|family album|personal pictures?)\b|@/i;
 const COMICS=/\b(?:comics?|comic books?|comic covers?|comic issues?)\b/i;
 const TOY=/\b(?:lego|legos|legoland|legends of chima|minifig(?:ure)?s?|mini[ -]?figs?|action[ -]?figures?|figurines?|figures?\s+(?:for sale|set|collection)|toys?|toyshop|toyworld|funko|pop!|bobbleheads?|plush(?:ies)?|collectibles?|merch(?:andise)?|cosplay|costumes?|bricklink|brickset|brickheadz|moc|playset|playmobil|craft|unboxing|diorama|fan[ -]?(?:art|made|edit|fiction)|fanmade|fanart|fanartwork|statue|replica|helmet[ -]?prop|custom[ -]?build|3d[ -]?(?:render|print|model)|cgi[ -]?fan|handmade|wallpaper|screensaver|stock[ -]?photo|artstation|deviantart|pinterest|etsy|redbubble|walmart|aliexpress|temu|ebay|shopify|amazon\.(?:com|co\.)|shopping|product[ -]?listing|buy[ -]?now)\b/i;
 const OFFICIAL_HOST=/(?:^|\.)(?:marvel\.com|marvelstudios\.com|disney\.com|disneyplus\.com|disneypluspress\.com|thewaltdisneycompany\.com|sonypictures\.com)$/i;
+const WARNER_HOST=/(?:^|\.)(?:warnerbros\.com|wb\.com|wbd\.com|looneytunes\.com|cartoonnetwork\.com|hbomax\.com|max\.com)$/i;
 const EDITORIAL_HOST=/(?:^|\.)(?:imdb\.com|themoviedb\.org|variety\.com|deadline\.com|hollywoodreporter\.com|empireonline\.com|ew\.com|thewrap\.com|people\.com|bbc\.com|bbc\.co\.uk|apnews\.com|reuters\.com)$/i;
 const SCREEN_EVIDENCE=/\b(?:marvel studios|movie|film|cinema|theatrical|poster|one[ -]?sheet|official|film[ -]?still|movie[ -]?still|promo(?:tional)?|press[ -]?(?:photo|image|release)|premiere|on[ -]?set|from the movie|scene from)\b/i;
 const normalize=value=>String(value||"").toLowerCase().normalize("NFKD")
@@ -35,7 +36,7 @@ export function hudHudMarvelScreenSubject(query){
  const aliases={
   "iron man":"Iron Man","iron-man":"Iron Man","spider man":"Spider-Man","spider-man":"Spider-Man",
   "avengers":"Avengers","captain america":"Captain America","black panther":"Black Panther",
-  "doctor strange":"Doctor Strange","ant man":"Ant-Man","ant-man":"Ant-Man",
+  "doctor strange":"Doctor Strange","doctor doom":"Doctor Doom","dr doom":"Doctor Doom","dr. doom":"Doctor Doom","ant man":"Ant-Man","ant-man":"Ant-Man",
   "scarlet witch":"Scarlet Witch","hawkeye":"Hawkeye","hulk":"Hulk","thor":"Thor",
   "loki":"Loki","thanos":"Thanos","guardians of the galaxy":"Guardians of the Galaxy"
  };
@@ -45,8 +46,18 @@ const hostFrom=value=>{
  try{const u=new URL(String(value||""));return u.protocol==="https:"?
   u.hostname.toLowerCase().replace(/^www\./,""):null}catch{return null}
 };
+/** A complete public screen pair, not a wild-animal or merchandise request. */
+export function hudHudWarnerScreenSubject(query){
+ const input=String(query||"").trim().slice(0,190);
+ if(!input||PRIVATE.test(input)||MERCH_INTENT.test(input))return null;
+ if(!/\bcoyote\b/i.test(input)||!/\broad\s*runner\b/i.test(input))return null;
+ if(!/\b(?:wile\s*e\.?\s*coyote|looney tunes|warner bros|cartoon|show|series|official tv still|tv poster)\b/i.test(input))return null;
+ return "Wile E. Coyote and the Road Runner";
+}
 /** An explicit second source lookup improves official images before fallback. */
 export function hudHudOfficialScreenQuery(query){
+ const warner=hudHudWarnerScreenSubject(query);
+ if(warner)return "Wile E. Coyote Road Runner Looney Tunes Warner Bros official cartoon still";
  const subject=hudHudMarvelScreenSubject(query);
  return subject?subject+" Marvel Studios official movie film still theatrical poster":null;
 }
@@ -54,7 +65,8 @@ export function hudHudOfficialScreenQuery(query){
  * A legit-looking Iron Man toy on CC/Openverse is never a Marvel film still.
  */
 export function hudHudScreenVisualPriority(photo,query){
- const subject=hudHudMarvelScreenSubject(query);
+ const warner=hudHudWarnerScreenSubject(query);
+ const subject=warner||hudHudMarvelScreenSubject(query);
  if(!subject)return 0; // Not a screen query; leave ordinary photos unchanged.
  const title=String(photo?.title||"");
  const source=String(photo?.source||"");
@@ -64,8 +76,16 @@ export function hudHudScreenVisualPriority(photo,query){
  if(!title.trim()||!host||!hostFrom(imageUrl))return -1;
  const srcText=[title,url,source,imageUrl].join(" ").replace(/[/%_+.-]+/g," ");
  if(TOY.test(srcText)||/\/(?:shop|shops|store|stores|product|products|merch|merchandise|toys)\//i.test(url))return -1;
+ // Both names and an attributable studio/editorial source must agree.
+ if(warner){
+  const evidence=[title,url].join(" ").replace(/[%_+/-]+/g," ");
+  if(!/\bwile\s*e\.?\s*coyote\b/i.test(evidence)||!/\broad\s*runner\b/i.test(evidence))return -1;
+  if(!/\b(?:cartoon|animated|animation|episode|scene|still|clip|looney tunes|official|poster|key art)\b/i.test(srcText))return -1;
+  if(WARNER_HOST.test(host))return 160;
+  return EDITORIAL_HOST.test(host)?95:-1;
+ }
  const subjectWords=normalize(subject);
- const evidence=normalize([title,url].join(" "));
+ const evidence=normalize([title,url].join(" ")).replace(/\bdr doom\b/g,"doctor doom");
  if(!(" "+evidence+" ").includes(" "+subjectWords+" "))return -1;
  // The official Marvel Entertainment channel's original video thumbnail may
  // appear only as a linked YouTube VIDEO preview, never an invented poster.

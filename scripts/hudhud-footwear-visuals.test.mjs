@@ -65,7 +65,7 @@ test("Media director is already wired for narration-timed photo holds and safe f
  assert.match(layered,/const searchedPhotos=useHudHudTopicImages\(privateConversation\?"private":question,/);
   assert.match(layered,/hudHudConversationNeedsNoWebPhotos\(question\)/);
  assert.match(layered,/const next=perScenePhotos\[visualIndex\+1\]/);
- assert.match(hook,/sourcePhotos\(subject\)/);
+ assert.match(hook,/sourcePhotos\(subject,controller\.signal\)/);
 });
 
 test("Provider-backed source ranking refuses a Nike shoe for Adidas, not just the final UI",()=>{

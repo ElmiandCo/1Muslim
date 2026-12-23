@@ -1,4 +1,5 @@
 "use client";
+import {GUEST_MAINTENANCE,showMaintenanceAccountNotice} from "../lib/guest-maintenance";
 import "./search.css";
 import "./search-results.css";
 import "./search-magnetic.css";
@@ -8,8 +9,8 @@ import SearchFeatureRails from "./SearchFeatureRails";
 import SearchHudHudCardStack from "./SearchHudHudCardStack";
 import SearchHudHudIdleHint from "./SearchHudHudIdleHint";
 import FridayOwnershipCelebration from "./FridayOwnershipCelebration";
-import HomeHudHudAccessGate from "./HomeHudHudAccessGate";
-import HudHudShutdownScene from "../preview/shutdown/HudHudShutdownScene";
+import HomeIntroBoundary,{suppressHomeIntro} from "./HomeIntroBoundary";
+import {entryPaidOrUnknown} from "./hudhud-entry";
 import {HOME_GALLERY_SEARCH_KEY} from "./search-home-gallery-data";
 import SearchMemberHome from "./SearchMemberHome";
 import SearchGuestHudHudHome from "./SearchGuestHudHudHome";
@@ -103,11 +104,14 @@ export default function SearchHub() {
   useEffect(()=>{
     const params=new URLSearchParams(window.location.search);
     const mode=params.get("auth");
-    if(["signin","signup","shahada","recover"].includes(mode||""))setAuthMode(mode as SearchAuthMode);
+    if(mode||params.has("q")||params.has("code")||params.get("profile")==="1")suppressHomeIntro();
+    if(!GUEST_MAINTENANCE&&["signin","signup","shahada","recover"].includes(mode||""))setAuthMode(mode as SearchAuthMode);
     const next=params.get("next")||"/search";
     if(next.startsWith("/")&&!next.startsWith("//")&&!next.startsWith("/\\")&&!next.includes("://"))setAuthReturn(next);
   },[]);
   const openAuth=(mode:SearchAuthMode)=>{
+    if(GUEST_MAINTENANCE){showMaintenanceAccountNotice();return;}
+    setGuestQuestion({text:"",id:0});
     if(!authMode)setAuthQuery(query);
     setQuery("");setSubmitted("");setTab("All");setAuthLeaving(false);setAuthMode(mode);
     try{window.history.replaceState({}, "", "/search?auth="+mode);}catch{}
@@ -142,26 +146,17 @@ export default function SearchHub() {
     const timer=window.setTimeout(()=>setIntroStage("done"),1000);
     return()=>window.clearTimeout(timer);
   },[]);
-  // Search Home and sign-in must be usable on first paint. The full-screen
-  // cinematic scene is only shown when a visitor explicitly requests ?intro=1.
-  // Never re-open it automatically after sign-in, refresh or browser Back.
-  const [entryIntro,setEntryIntro]=useState<"open"|"done">("done");
-  const [entryCelebration,setEntryCelebration]=useState(false);
-  useEffect(()=>{
-    const params=new URLSearchParams(window.location.search);
-    if(params.get("intro")==="1"&&!params.get("auth")&&!params.get("q")){
-      setEntryCelebration(params.get("celebration")==="1");
-      setEntryIntro("open");
-    }
-  },[]);
-  const dismissEntryIntro=()=>setEntryIntro("done");
-  const [account,setAccount]=useState<"checking"|"guest"|"member">("checking");
+  // The welcome is a layered sibling of the already-mounted Home below.
+  const [homeIdentity,setHomeIdentity]=useState("");
+  const [account,setAccount]=useState<"checking"|"guest"|"member">(GUEST_MAINTENANCE?"guest":"checking");
   // Unpaid first-time Home visitors choose Yes or No before interactive
   // HudHud is mounted. No means continue with normal free conversations.
   const [accessChoice,setAccessChoice]=useState<"checking"|"show"|"done">("checking");
   const [choiceForAccount,setChoiceForAccount]=useState<"guest"|"member"|null>(null);
   const [accessChoiceKey,setAccessChoiceKey]=useState("");
+  const [entryAccessIdentity,setEntryAccessIdentity]=useState<string|null>(null);
   useEffect(()=>{
+    setEntryAccessIdentity(null);
     if(account==="checking"){setAccessChoice("checking");setChoiceForAccount(null);return}
     // The approved public Search Home is always the guest landing. Membership
     // tiers remain visible there, but no access-choice takeover interrupts it.
@@ -177,18 +172,18 @@ export default function SearchHub() {
       if(params.get("q")?.trim()||params.get("auth")||authMode||params.get("intro")==="1"){
         if(active)setAccessChoice("done");return;
       }
-      let identity="guest";
+      let identity="guest",verifiedIdentity="";
       if(account==="member"){
         try{
           const {data:{user},error}=await createClient().auth.getUser();
           if(error||!user){if(active)setAccessChoice("done");return}
           identity="member:"+user.id+":"+(user.last_sign_in_at||"session");
+          verifiedIdentity=user.id+":"+(user.last_sign_in_at||"");
         }catch{if(active)setAccessChoice("done");return}
       }
       const key="1muslim:home-access-choice:v1:"+identity;
       if(!active)return;
       setAccessChoiceKey(key);
-      try{if(sessionStorage.getItem(key)==="answered"){setAccessChoice("done");return}}catch{}
       if(account==="member"){
         // Verified paid subscriptions bypass the prompt. Status failure
         // fails open to Search; never pressure a possibly paid user to repay.
@@ -199,27 +194,38 @@ export default function SearchHub() {
           // Paying the one-time Security Access fee must permanently stop
           // the pay-or-not gate, even without a monthly subscription.
           if(status.unlocked===true||status.securityAccess===true){if(active)setAccessChoice("done");return}
+          if(entryPaidOrUnknown(status)){if(active)setAccessChoice("done");return}
+          if(active)setEntryAccessIdentity(verifiedIdentity);
         }catch{if(active)setAccessChoice("done");return}
       }
+      try{if(sessionStorage.getItem(key)==="answered"){if(active)setAccessChoice("done");return}}catch{}
       if(active)setAccessChoice("show");
     })().finally(()=>window.clearTimeout(timeout));
     return()=>{active=false;controller.abort();window.clearTimeout(timeout)};
-  },[account,authMode]);
-  const chooseHomeAccess=(pay:boolean)=>{
+  },[account,authMode,homeIdentity]);
+  const completeHomeWelcome=()=>{
     try{if(accessChoiceKey)sessionStorage.setItem(accessChoiceKey,"answered")}catch{}
-    if(pay){router.push("/membership?plan=security");return}
     setAccessChoice("done");
   };
   useEffect(()=>{
+    if(GUEST_MAINTENANCE)return;
     let active=true;
     const db=createClient();
     void db.auth.getUser().then(({data:{user}})=>{
-      if(active)setAccount(user?"member":"guest");
+      if(active){
+        setHomeIdentity(user?user.id+":"+(user.last_sign_in_at||""):"");
+        setAccount(user?"member":"guest");
+      }
     }).catch(()=>{if(active)setAccount("guest")});
     const {data:{subscription}}=db.auth.onAuthStateChange((event,session)=>{
       if(!active)return;
-      if(event==="SIGNED_OUT")setAccount("guest");
-      if(event==="SIGNED_IN"&&session?.user)setAccount("member");
+      if(event==="SIGNED_OUT"){
+        setGuestQuestion({text:"",id:0});setHomeIdentity("");setAccount("guest");
+      }
+      if(event==="SIGNED_IN"&&session?.user){
+        setGuestQuestion({text:"",id:0});
+        setHomeIdentity(session.user.id+":"+(session.user.last_sign_in_at||""));setAccount("member");
+      }
     });
     return()=>{active=false;subscription.unsubscribe()};
   },[]);
@@ -273,7 +279,9 @@ export default function SearchHub() {
   },[]);
   useEffect(()=>{
     const current=++requestCount.current;
-    if(query.trim().length===1){setLoading(false);return;}
+    // Home drafts and short conversational replies are private until committed.
+    // Only classic results need this directory/suggestion request.
+    if(!fullResultsOpen||query.trim().length===1){setLoading(false);return;}
     const controller=new AbortController();
     const timer=window.setTimeout(async()=>{
       setLoading(true);setError("");
@@ -289,10 +297,11 @@ export default function SearchHub() {
       }
     },query.trim()?320:25);
     return()=>{controller.abort();window.clearTimeout(timer);};
-  },[query]);
+  },[query,fullResultsOpen]);
 
   const commit=(value:string,historyAction:"replace"|"push"="replace")=>{
     const clean=value.trim().slice(0,90);if(!clean)return;
+    setGuestQuestion({text:"",id:0});
     setQuery(clean);setSubmitted(clean);setTab("All");setFullResultsOpen(true);
     try{sessionStorage.setItem(HOME_GALLERY_SEARCH_KEY,clean);}catch{}
     window.dispatchEvent(new CustomEvent("1muslim:explore-search-submitted",{detail:{query:clean}}));
@@ -318,6 +327,7 @@ export default function SearchHub() {
   const totalFor=(name:DiscoverKind)=>(result?.groups?.[name]||[]).length;
 
   const openHudHud=()=>{
+    if(GUEST_MAINTENANCE){if(homeMode){document.querySelector<HTMLTextAreaElement>('[aria-label="Search 1Muslim with HudHud"]')?.focus();}else{router.push("/search");}return;}
     const context=(submitted||query).trim().slice(0,90);
     router.push("/hudhud"+(context?"?q="+encodeURIComponent(context):""));
   };
@@ -360,23 +370,34 @@ export default function SearchHub() {
   const showAuth=authMode!==null;
   // Sign-in keeps users on the actual Search Home, not a second Profile page.
   // Full directory results remain available on explicit /search?q= deep links.
-  if(entryIntro==="open"&&!showAuth&&!submitted.trim()&&!query.trim())
-    return <HudHudShutdownScene onExit={dismissEntryIntro} celebration={entryCelebration}/>;
+
   if(account!=="guest"&&!showAuth&&!submitted.trim()&&!query.trim()&&(accessChoice==="checking"||choiceForAccount!==account))
-    return <main className="hgeChecking" role="status" aria-label="Checking HudHud access"><span>1Muslim<small>.Live</small></span><p>Preparing your welcome…</p></main>;
-  if(account==="member"&&!showAuth&&!submitted.trim()&&!query.trim()&&accessChoice==="show")
-    return <HomeHudHudAccessGate onYes={()=>chooseHomeAccess(true)} onNo={()=>chooseHomeAccess(false)}/>;
-  if(account==="member"&&!showAuth&&!fullResultsOpen)return <SearchMemberHome onSignOut={signOut} onOpenResults={term=>commit(term,"push")}/>;
+    // Render the Search Home header and field immediately. No interactive
+    // microphone, account data or HudHud session mounts ahead of access checks.
+    return <main className="smhPage dsPage dsHomeMode smhEditorialFit" aria-busy="true" aria-label="1Muslim Search Home">
+      <header className="smhHeader"><div className="smhHeaderLeft">
+        <span className="smhLogo"><AnimatedMuslimBrand/><span className="smhLogoLive">.Live</span></span>
+      </div></header>
+      <section className="smhWelcome">
+        <div className="smhSearchForm" role="search" aria-label="Search with HudHud">
+          <div className="smhInputWrap"><textarea rows={1} disabled aria-label="Search 1Muslim with HudHud" placeholder="Search 1Muslim.Live"/></div>
+        </div>
+      </section>
+    </main>;
+  const welcomeReveal=completeHomeWelcome;
+  if(account==="member"&&!showAuth&&!fullResultsOpen)return <HomeIntroBoundary onSignUp={()=>openAuth("signup")} key={homeIdentity} bypassIntro={!homeIdentity||entryAccessIdentity!==homeIdentity} onOpenPlans={()=>GUEST_MAINTENANCE?showMaintenanceAccountNotice():router.push("/membership")} onSignIn={()=>openAuth("signin")} onSignOut={signOut} onReveal={welcomeReveal} onOpenFeature={href=>router.push(href)}>
+   <SearchMemberHome onSignOut={signOut} key={homeIdentity} onOpenResults={term=>commit(term,"push")}/>
+  </HomeIntroBoundary>;
   // One visual Search Home shell for guests and members. The unauthenticated
   // state uses the same header, story, pricing and compact Explore geometry;
   // only the HudHud/avatar end of the search pill differs.
-  if(account==="guest"&&!showAuth&&homeMode)return <SearchGuestLanding
+  if(account==="guest"&&!showAuth&&homeMode)return <HomeIntroBoundary bypassIntro={GUEST_MAINTENANCE} onSignUp={()=>openAuth("signup")} onOpenPlans={()=>GUEST_MAINTENANCE?showMaintenanceAccountNotice():router.push("/membership")} onSignIn={()=>openAuth("signin")} onReveal={welcomeReveal} onOpenFeature={href=>router.push(href)}><SearchGuestLanding
     value={query} onValueChange={setQuery}
     onSubmit={()=>{
       const text=query.trim();
       if(!text)return;
       setGuestQuestion(old=>({text,id:old.id+1}));
-      try{sessionStorage.setItem(HOME_GALLERY_SEARCH_KEY,text)}catch{}
+      // SearchFeatureRails saves only the settled, public topic.
     }}
     question={guestQuestion.text} requestId={guestQuestion.id}
     voiceOn={guestVoice} onToggleVoice={switchGuestVoice} voiceNotice={guestVoiceNotice}
@@ -384,7 +405,7 @@ export default function SearchHub() {
     onOpenResults={term=>commit(term,"push")}
     onOpenHudHud={()=>void openHudHud()}
     onPhotoQuery={question=>{setQuery(question);setGuestQuestion(old=>({text:question,id:old.id+1}))}}
-   />;
+   /></HomeIntroBoundary>;
   return <main ref={magneticRoot} className={"dsPage "+(homeMode&&!showAuth?" dsGuestEditorialFit":"")+(homeMode?"dsHomeMode dsIntro"+(introStage==="pending"?"Pending":introStage==="playing"?"Playing":"Done"):"dsResultsMode "+(resultsNight?"dsResultsNight":"dsResultsDay"))+(showAuth?" dsInlineAuthOpen":"")+(authLeaving?" dsInlineAuthLeaving":"")}>
     <nav className="dsHomeUtilities" aria-label="Account shortcuts">
       <button type="button" className="dsUtilityButton dsGuestVoice" aria-label={guestVoice?"Mute HudHud voice":"Enable HudHud voice"} title={guestVoice?"HudHud voice on":"HudHud voice off"} aria-pressed={guestVoice} onClick={switchGuestVoice}>

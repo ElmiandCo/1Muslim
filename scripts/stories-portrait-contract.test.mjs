@@ -1,0 +1,10 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {parsePortraitSave,isPortraitCharacterId,isPortraitVersion,readPortraitVersions} from "../app/lib/stories-portrait-contract.mjs";
+const v="00000000-0000-4000-8000-000000002177",image="data:image/png;base64,UklGRgAAAABXRUJQ";
+const valid={character:"amara",expectedVersion:null,image,approved:true};
+test("requires explicit portrait approval",()=>{assert.ok(parsePortraitSave(valid));assert.equal(parsePortraitSave({...valid,approved:false}),null);assert.equal(parsePortraitSave({...valid,approved:undefined}),null)});
+test("rejects path traversal, reserved self and unsupported formats",()=>{for(const character of ["../a","self","a/b","a".repeat(81)])assert.equal(parsePortraitSave({...valid,character}),null);assert.equal(parsePortraitSave({...valid,image:"data:image/svg+xml;base64,UklGRgAAAABXRUJQ"}),null)});
+test("requires version guard and bounds payload",()=>{assert.equal(parsePortraitSave({...valid,expectedVersion:"bad"}),null);assert.ok(parsePortraitSave({...valid,expectedVersion:v}));assert.equal(parsePortraitSave({...valid,image:"data:image/png;base64,"+"a".repeat(850001)}),null)});
+test("metadata is bounded and rejects malformed rows",()=>{assert.deepEqual(readPortraitVersions([{character_id:"amara",version:v},{character_id:"../x",version:v},{character_id:"b",version:"bad"}]),{amara:v});assert.equal(isPortraitCharacterId("self"),false);assert.equal(isPortraitVersion("bad"),false)});
+test("special object names cannot modify object prototype",()=>{const r=readPortraitVersions([{character_id:"constructor",version:v}]);assert.equal(Object.hasOwn(r,"constructor"),true);assert.equal(r.constructor,v);assert.equal(Object.getPrototypeOf(r),Object.prototype)});

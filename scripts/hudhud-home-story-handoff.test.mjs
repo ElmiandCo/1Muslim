@@ -45,7 +45,8 @@ test("500 ms photo debounce retains HudHud stage after speech until user chooses
  assert.doesNotMatch(card,/setTimeout\(\(\)=>setMembershipChoice\(\{line,open:true\}\),1700\)/);
  assert.match(card,/HudHud owns the presentation stage after an answer completes/);
  assert.doesNotMatch(card,/manualReview===line/);
- assert.match(card,/onPlayFrom=\{index=>\{setMembershipChoice\(\{line,open:false\}\)/);
+ assert.match(card,/onPlayFrom=\{\(index,preserveSound\)=>\{setMembershipChoice\(\{line,open:false\}\);onPlayFrom\?\.\(index,preserveSound\)\}\}/);
+ assert.match(layered,/onPlayFrom\(entry\.sceneIndex,true\)/);
  assert.match(card,/Review HudHud\x27s story/);
  assert.doesNotMatch(card,/setTimeout\(\(\)=>setHoldPresentation\(false\),1800\)/);
  assert.doesNotMatch(card,/if\(live\|\|reviewPresentation\|\|!hasReply\)return/);
@@ -56,11 +57,9 @@ test("500 ms photo debounce retains HudHud stage after speech until user chooses
  assert.match(layered,/const automaticPhoto=perScenePhotos\[visualIndex\]/);
  assert.match(micCss,/\.smhWelcome>\.smhVoiceLine\{/);
  assert.ok(micCss.includes("bottom:calc(53px + 11px)!important"));
- assert.doesNotMatch(home,/if\(!revising\)setCardReply\(null\)/);
+ assert.match(home,/if\(!revising\)\{\s*homeImageReply\.current=null;setHomeStoryboard\(null\);setCardReply\(null\)/);
+ assert.match(home,/setGalleryReplyImages\(\[\]\);setClosingIllustration\(null\);setHomeWebResults\(null\)/);
  assert.match(home,/question=\{request\?\.mode==="chat"\?""\:thinking&&cardReply\?presentationQuestion:request\?\.query\|\|""\}/);
- assert.match(home,/Preserve the previous glass presentation while HudHud researches/);
- assert.match(home,/if\(!revising\)\{homeImageReply\.current=null;\}/);
- assert.doesNotMatch(home,/if\(!revising\)\{setHomeStoryboard\(null\)/);
  assert.match(home,/setPresentationQuestion\(request\?\.query\|\|""\)/);
  assert.match(home,/hudHudContinuousStory\(scenes,first\)/);
  assert.match(home,/player\.play\(continuous\.text/);

@@ -8,8 +8,9 @@ test("guest landing always uses the approved public Search Home instead of payme
  const page=read("app/search/page.tsx");
  const guest=read("app/search/SearchGuestLanding.tsx");
  assert.match(page,/if\(account==="guest"\)\{setChoiceForAccount\("guest"\);setAccessChoice\("done"\);return\}/);
- assert.match(page,/if\(account==="member"&&!showAuth[\s\S]*?accessChoice==="show"\)/);
- assert.match(page,/if\(account==="guest"&&!showAuth&&homeMode\)return <SearchGuestLanding/);
+ assert.doesNotMatch(page,/<HomeHudHudAccessGate/);
+ assert.match(page,/if\(account==="member"&&!showAuth&&!fullResultsOpen\)return <HomeIntroBoundary/);
+ assert.match(page,/if\(account==="guest"&&!showAuth&&homeMode\)return <HomeIntroBoundary[\s\S]*?<SearchGuestLanding/);
  assert.match(guest,/smhPage dsPage dsHomeMode smhEditorialFit smhGuestMemberParity/);
  assert.match(guest,/<SearchFeatureRails layout="editorial"/);
  assert.match(guest,/<SearchGuestHudHudHome/);

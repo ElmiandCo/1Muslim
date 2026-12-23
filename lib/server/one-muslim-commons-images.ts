@@ -71,14 +71,64 @@ export async function searchCommonsImages(publicSubject:string):Promise<ImageSea
  const url=new URL("https://commons.wikimedia.org/w/api.php");
  for(const [name,value] of Object.entries({
   action:"query",generator:"search",gsrsearch:publicSubject,gsrnamespace:"6",gsrlimit:"24",
-  prop:"imageinfo",iiprop:"url|size|mime|extmetadata",iiurlwidth:"900",format:"json",formatversion:"2"
+  prop:"imageinfo",iiprop:"url|size|mime|extmetadata",iiurlwidth:"960",iiextmetadatalanguage:"en",
+  iiextmetadatafilter:"LicenseShortName|LicenseUrl|Artist",format:"json",formatversion:"2"
  }))url.searchParams.set(name,value);
  try{
   const response=await fetch(url.toString(),{
    headers:{Accept:"application/json","User-Agent":"1MuslimLive-HudHud/1.0 (https://1muslim.live; public licensed image lookup)"},
-   cache:"no-store",signal:AbortSignal.timeout(3600)
+   cache:"no-store",redirect:"error",signal:AbortSignal.timeout(3000)
   });
+  console.info("[HH51] Commons",response.status);
   if(!response.ok)return [];
   return parseCommonsImageResults(await response.json());
+ }catch(err){
+  console.info("[HH51] Commons",err instanceof SyntaxError?"invalid_json":
+   err instanceof Error&&err.name==="TimeoutError"?"timeout":"network");
+  return [];
+ }
+}
+
+// Curated article names only. Never send a conversation, user identifier or
+// guessed entity to Wikidata. P18 nominates a file, it cannot grant rights.
+const articles=new Map([
+ "Dog","Cat","Pelican","Squirrel","Elephant","Giraffe","Zebra","Penguin","Horse","Lion","Leopard",
+ "Cheetah","Tiger","Camel","Polar bear","Red panda","Blue whale","Sea lion","Dolphin","Butterfly",
+ "Oak","Sunflower","Cactus","Eiffel Tower","Great Wall of China","Colosseum","Moon","Mars","Saturn",
+ "Telescope","Bicycle","Lighthouse","Volcano","Waterfall","Glacier","Mosque","Kaaba"
+].map(title=>[title.toLowerCase(),title]));
+export async function searchWikidataPhoto(query:string):Promise<ImageSearchResult[]>{
+ const title=articles.get(query.trim().toLowerCase());
+ if(!title||!isPublicCommonsImageQuery(query))return [];
+ const signal=AbortSignal.timeout(2800);
+ const lookup=async(host:"www.wikidata.org"|"commons.wikimedia.org",args:Record<string,string>)=>{
+  const url=new URL("https://"+host+"/w/api.php");
+  url.search=new URLSearchParams({...args,format:"json",formatversion:"2"}).toString();
+  const res=await fetch(url.href,{headers:{Accept:"application/json",
+   "User-Agent":"1MuslimLive-HudHud/5.2 (https://1muslim.live; licensed media lookup)"},
+   signal,cache:"no-store",redirect:"error"});
+  console.info("[HH52] reference",host,res.status);
+  if(!res.ok)throw Error("Reference unavailable");
+  return res.json();
+ };
+ try{
+  const data=await lookup("www.wikidata.org",{action:"wbgetentities",sites:"enwiki",titles:title,
+   languages:"en",props:"labels|claims"});
+  type Entity={id?:string;labels?:{en?:{value?:string}};claims?:{P18?:{rank?:string;mainsnak?:{datavalue?:{value?:unknown}}}[]}};
+  const entities=Object.values<Entity>(data?.entities||{});
+  const item=entities[0];
+  if(entities.length!==1||!/^Q\d+$/.test(item.id||"")||item.labels?.en?.value?.toLowerCase()!==title.toLowerCase())return [];
+  const images=item.claims?.P18?.filter(c=>c.rank!=="deprecated")||[];
+  const file=(images.find(c=>c.rank==="preferred")||images[0])?.mainsnak?.datavalue?.value;
+  if(typeof file!=="string"||file.length>200||!/^[^|{}<>#\r\n]+\.(?:jpe?g|png|webp)$/i.test(file))return [];
+  const meta=await lookup("commons.wikimedia.org",{action:"query",titles:"File:"+file,prop:"imageinfo",
+   iiprop:"url|size|mime|extmetadata",iiurlwidth:"960",iiextmetadatalanguage:"en",
+   iiextmetadatafilter:"LicenseShortName|LicenseUrl|Artist"});
+  const pages=meta?.query?.pages;
+  if(!Array.isArray(pages)||pages.length!==1||pages[0]?.title?.replaceAll("_"," ")!=="File:"+file.replaceAll("_"," "))return [];
+  const [photo]=parseCommonsImageResults(meta);
+  if(!photo)return [];
+  // Keep the actual filename visible and retain its Commons attribution.
+  return [{...photo,title:title+" — "+photo.title,imageUrl:photo.thumbnailUrl}];
  }catch{return []}
 }

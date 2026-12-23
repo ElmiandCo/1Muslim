@@ -1,3 +1,4 @@
+import {visualFileAllowed} from "./private-file-handoff.mjs";
 /** User-selected photo and chronological video stills, processed locally.
  * Only compressed JPEG frames leave the device after the visitor presses Send.
  * No upload on selection, no storage, no audio transcription from videos. */
@@ -10,15 +11,14 @@ const MAX_FRAME_CHARS=900000;
 const MAX_TOTAL_CHARS=2700000;
 const MAX_VIDEO_DURATION=120;
 
-const eventOnce=(node:HTMLVideoElement|HTMLImageElement,ok:string,
- bad:string,timeoutMs=13000)=>new Promise<void>((resolve,reject)=>{
- let done=false;
- const cleanup=()=>{node.removeEventListener(ok,good);node.removeEventListener(bad,fail);
-  window.clearTimeout(timer)};
- const good=()=>{if(done)return;done=true;cleanup();resolve()};
- const fail=()=>{if(done)return;done=true;cleanup();reject(new Error("This media cannot be read on your device."))};
- const timer=window.setTimeout(()=>{if(done)return;done=true;cleanup();reject(new Error("Video preview timed out. Try a shorter video."))},timeoutMs);
- node.addEventListener(ok,good,{once:true});node.addEventListener(bad,fail,{once:true});
+const eventOnce=(node:HTMLVideoElement|HTMLImageElement,ok:string,bad:string,signal?:AbortSignal,timeoutMs=13000)=>new Promise<void>((resolve,reject)=>{
+ if(signal?.aborted){reject(new DOMException("Cancelled","AbortError"));return}
+ let done=false;let timer:number|undefined;
+ const cleanup=()=>{node.removeEventListener(ok,good);node.removeEventListener(bad,fail);signal?.removeEventListener("abort",abort);if(timer!==undefined)window.clearTimeout(timer)};
+ const finish=(error?:Error)=>{if(done)return;done=true;cleanup();if(error)reject(error);else resolve()};
+ const good=()=>finish(),fail=()=>finish(new Error("Media cannot be read on your device.")),abort=()=>finish(new DOMException("Cancelled","AbortError"));
+ timer=window.setTimeout(()=>finish(new Error("Media preview timed out.")),timeoutMs);
+ node.addEventListener(ok,good,{once:true});node.addEventListener(bad,fail,{once:true});signal?.addEventListener("abort",abort,{once:true});
 });
 
 function jpegFrame(source:CanvasImageSource,width:number,height:number,maxDimension:number):string{
@@ -44,27 +44,29 @@ function jpegFrame(source:CanvasImageSource,width:number,height:number,maxDimens
   throw new Error("This media is too detailed to send safely. Try a smaller file.");
  return data;
 }
-export async function hudHudPrepareVisualFile(file:File):Promise<HudHudVisualAttachment>{
+export async function hudHudPrepareVisualFile(file:File,signal?:AbortSignal):Promise<HudHudVisualAttachment>{
  if(typeof document==="undefined")throw new Error("Media selection needs a browser.");
- if(!file||file.size<1)throw new Error("Choose a photo or video.");
+ if(!file||!visualFileAllowed(file.type,file.size))throw new Error("Choose a supported photo or video within the file limit.");
+ if(signal?.aborted)throw new DOMException("Cancelled","AbortError");
  const isImage=file.type.startsWith("image/");
  const isVideo=/^video\/(?:mp4|webm|quicktime|x-m4v)$/i.test(file.type);
  if(!isImage&&!isVideo)throw new Error("Choose a photo or MP4, MOV, or WebM video.");
  if(isImage&&file.size>HUDHUD_MAX_PHOTO_BYTES)throw new Error("Use a photo smaller than 10 MB.");
  if(isVideo&&file.size>HUDHUD_MAX_VIDEO_BYTES)throw new Error("Use a video smaller than 45 MB.");
  const localUrl=URL.createObjectURL(file);
+ let video:HTMLVideoElement|null=null;
  try{
   if(isImage){
    const photo=new Image();
-   const ready=eventOnce(photo,"load","error");
+   const ready=eventOnce(photo,"load","error",signal);
    photo.src=localUrl;
    await ready;
    if(!photo.naturalWidth||!photo.naturalHeight)throw new Error("This photo cannot be read.");
    return {kind:"image",frames:[jpegFrame(photo,photo.naturalWidth,photo.naturalHeight,1200)]};
   }
-  const video=document.createElement("video");
+  video=document.createElement("video");
   video.muted=true;video.playsInline=true;video.preload="auto";
-  const ready=eventOnce(video,"loadedmetadata","error");
+  const ready=eventOnce(video,"loadedmetadata","error",signal);
   video.src=localUrl;video.load();
   await ready;
   const duration=video.duration;
@@ -74,7 +76,7 @@ export async function hudHudPrepareVisualFile(file:File):Promise<HudHudVisualAtt
   const times=duration<3?[duration/2]:[.08,.34,.63,.90].map(n=>duration*n);
   const frames:string[]=[];
   for(const time of times){
-   const frameReady=eventOnce(video,"seeked","error");
+   const frameReady=eventOnce(video,"seeked","error",signal);
    video.currentTime=Math.min(Math.max(0,time),Math.max(0,duration-.05));
    await frameReady;
    frames.push(jpegFrame(video,video.videoWidth,video.videoHeight,810));
@@ -84,6 +86,7 @@ export async function hudHudPrepareVisualFile(file:File):Promise<HudHudVisualAtt
   video.pause();video.removeAttribute("src");video.load();
   return {kind:"video",frames,durationSeconds:duration};
  }finally{
+  if(video){video.pause();video.removeAttribute("src");video.load()}
   URL.revokeObjectURL(localUrl);
  }
 }

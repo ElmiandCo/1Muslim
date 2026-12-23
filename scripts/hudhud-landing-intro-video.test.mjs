@@ -18,7 +18,9 @@ test("the brand film stays only in the fixed Home picture slot AFTER a full stor
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const comp=read("app/search/SearchLandingVideoIntro.tsx");
  const css=read("app/search/SearchLandingVideoIntro.module.css");
- assert.match(layout,/return <><HudHudSwipeNavigator mode="search"\/>\{children\}<\/>/);
+ // The shared quota notice is a sibling, never a replacement for Home or a global intro.
+ assert.match(layout,/return <><HudHudSwipeNavigator mode="search"\/>\{children\}<HudHudImageQuotaNotice\/><\/>/);
+ assert.match(layout,/import HudHudImageQuotaNotice from "\.\/HudHudImageQuotaNotice";/);
  assert.doesNotMatch(layout,/SearchLandingVideoIntro/);
  assert.match(search,/const \[introStage,setIntroStage\]/);
  assert.match(guest,/<AnimatedMuslimBrand\/>/);
@@ -43,9 +45,10 @@ test("Allow or Cancel still controls the mic; post-story ad requires no new perm
  const guest=read("app/search/SearchGuestHudHudHome.tsx");
  const guestHook=read("app/lib/use-hudhud-guest-voice-caption.ts");
  const comp=read("app/search/SearchLandingVideoIntro.tsx");
- assert.match(member,/navigator\.mediaDevices\.getUserMedia\(\{audio:true\}\)/);
+ assert.doesNotMatch(member,/getUserMedia\(/);
+ assert.match(member,/navigator\.permissions\?\.query/);
  assert.match(member,/setMicPermission\("granted"\)/);
- assert.match(member,/setMicPermission\(name==="NotAllowedError"\|\|name==="PermissionDeniedError"\?"denied":"needs-tap"\)/);
+ assert.match(member,/grant.state==="denied"\)\{disarmMic\(\);setMicPermission\("denied"\)/);
  assert.match(member,/introPermissionReady=\{micPermission!=="checking"\|\|!autoMicEnabled\}/);
  assert.match(guestHook,/rec\.onstart=\(\)=>\{/);
  assert.match(guestHook,/setPermissionResolved\(true\);setActive\(true\);setStatus\(""\)/);

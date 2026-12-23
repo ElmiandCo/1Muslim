@@ -1,0 +1,64 @@
+@layer homePanes {
+ .hhLivingQuery{
+  position:absolute;grid-column:1;grid-row:3;inset:0;z-index:6;pointer-events:none;
+  display:grid;place-items:center;padding:8px 14px clamp(40px,7svh,76px);overflow:hidden;
+  color:#253053;font:620 clamp(17px,5.6vw,27px)/1.25 system-ui;letter-spacing:-.025em;
+ }
+ .hhWordChange{display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;gap:.1em .25em;max-width:100%}
+ .hhWordChange>span{display:inline-block;overflow-wrap:anywhere;min-width:0}
+ .hhLivingQuery .hhWordChange>span:last-child{color:#4647b2;font-weight:750}
+ .hhPanes[data-night=true] .hhLivingQuery{color:#f9faff}
+ .hhPanes[data-night=true] .hhLivingQuery .hhWordChange>span:last-child{color:#bfcaff}
+ .hhPanes[data-focus-pane=top]>.hhLivingQuery{display:none}
+ @media(orientation:landscape){.hhLivingQuery{grid-row:1;grid-column:3;font-size:clamp(17px,3vw,24px)}}
+ .hhPanes>.shcRestoredCommandDock::after{
+  content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;z-index:20;
+  box-shadow:inset 0 0 0 2px #6284ec,inset 0 5px 16px -4px #6296ff,inset 0 -5px 18px -4px #8860ec;
+  opacity:var(--hh-amplitude,0);
+ }
+ .hhPanes .hhFlight .hnOrbVoiceRings{
+  inset:0;margin:auto;width:min(86cqw,86cqh);height:min(86cqw,86cqh);
+  opacity:0!important;transition:opacity .145s ease-out;
+ }
+ .hhPanes[data-voice-present=true] .hhFlight .hnOrbVoiceRings{opacity:1!important;transition-duration:.095s}
+ .hhPanes .hhFlight .hnOrbVoiceRings i{
+  opacity:.78!important;animation:none!important;transform:none!important;
+  border:3px solid #7c92ff!important;box-shadow:0 0 8px #6d7af38a!important;
+ }
+ .hhPanes .hhFlight .hnOrbVoiceRings i:nth-child(2){opacity:.53!important;border-color:#9163fe!important}
+ .hhPanes .hhFlight .hnOrbVoiceRings i:nth-child(3){opacity:.33!important}
+ .hhPassThrough:has(>.hhFlight[data-exiting=true]){display:block;position:relative}
+ .hhPassThrough>.hhOrbHandle:disabled{display:none}
+ .hhFlight{transition:opacity 2s cubic-bezier(.35,0,.65,1)}
+ .hhFlight[data-exiting=true]{opacity:0!important}
+ .hhOrbHandle:disabled{pointer-events:none!important}
+ .hhPanes[data-night=false]>.shcStableRoot[data-reset-fading=true]::after{
+  content:"";position:absolute;inset:0;z-index:100;pointer-events:none;
+  background:#fff;animation:hhReturnWhite 1.5s ease-in-out both;
+ }
+ @keyframes hhReturnWhite{from{opacity:0}to{opacity:1}}
+ @media(prefers-reduced-motion:reduce){
+  .hhPanes[data-night=false]>.shcStableRoot[data-reset-fading=true]::after{animation:none}
+  .hhPanes>.shcRestoredCommandDock::after{box-shadow:inset 0 0 0 2px #6179df}
+ }
+}
+
+/* Foreground progress owns the thinking label below the wrapped query.
+   The actual parallel-research control remains visible and clickable up top. */
+@layer homePanes {
+ .hhLivingQueryContent{display:grid;justify-items:center;align-content:center;gap:10px;width:100%;min-width:0}
+ .hhLivingQueryThinking{font:550 clamp(13px,3.4vw,16px)/1.35 system-ui;letter-spacing:0;display:inline-flex;align-items:center;gap:7px;opacity:.8}
+ .hhLivingQueryThinking::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;animation:hhQueryThinkingPulse 1.6s ease-in-out infinite}
+ @keyframes hhQueryThinkingPulse{0%,100%{opacity:.35}50%{opacity:1}}
+ @media(prefers-reduced-motion:reduce){.hhLivingQueryThinking::before{animation:none}}
+}
+/* Only suppress the duplicate compact-ribbon status when the centered
+   foreground query is actually eligible; preserve fallback/private text. */
+.hhPanes:not([data-focus-pane=top],[data-chat-full=true]):has(>.hhLivingQuery) .hhConversationRibbon[data-role=thinking] .hhConversationThinkingCopy{display:none}
+.hhPanes:not([data-focus-pane=top],[data-chat-full=true]):has(>.hhLivingQuery) .shcSpeechWindow:has(>.hhConversationRibbon[data-role=thinking]) .hhParallelResearch{margin-top:25px}
+
+/* The fallback (no foreground query) retains the existing reduced-motion-aware
+   thinking pulse, with a CSS dot rather than a pictograph. */
+.hhConversationThinkingCopy .hhConversationThinking{width:6px;height:6px;margin-inline-end:7px;vertical-align:middle;border-radius:50%;background:currentColor}
+.hhPanes:not([data-focus-pane=top],[data-chat-full=true]):has(>.hhLivingQuery) .hhConversationRibbon[data-role=thinking]:has(.hhConversationMicNotice:empty){height:auto;pointer-events:none;top:4px}
+.hhPanes:not([data-focus-pane=top],[data-chat-full=true]):has(>.hhLivingQuery) .hhConversationRibbon[data-role=thinking]:has(.hhConversationMicNotice:empty) .hhConversationText{display:none}

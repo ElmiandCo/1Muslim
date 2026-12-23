@@ -19,7 +19,11 @@ test("default premium voice avoids device speech and silently hands off scenes",
  const full=read("app/hudhud/page.tsx");
  const home=read("app/search/SearchMemberHome.tsx");
  assert.match(audio,/allowNativeFallback!==true/);
- assert.match(audio,/nextAt=ctx.currentTime\+0\.16/);
+ assert.match(audio,/let lead=0\.16;/);
+ assert.match(audio,/events\?\.onOutput&&ctx.state==="running"&&ctx.getOutputTimestamp/);
+ assert.match(audio,/age>=0&&age<100\)lead=\.045;/);
+ assert.match(audio,/nextAt=ctx\.currentTime\+lead/);
+ assert.match(audio,/if\(peak>0&&onOutput\)/);
  assert.match(audio,/playExcitedChirp/);
  assert.doesNotMatch(full,/await player\.playTransitionWhoosh\(\)/);
  assert.doesNotMatch(home,/await player\.playTransitionWhoosh\(\)/);
@@ -42,10 +46,9 @@ test("membership checkout redirects to trusted Stripe only after authenticated s
  const ui=read("app/membership/MembershipCheckoutPreview.tsx");
  const api=read("app/api/membership/checkout/route.ts");
  assert.match(page,/<MembershipCheckoutPreview\/>/);
- assert.match(ui,/\$5\.99/);
- assert.match(ui,/\$9\.99\/month/);
+ assert.match(ui,/\$10\.99\/month/);
  assert.match(ui,/\$100/);
- assert.match(ui,/sponsors\*100/);
+ assert.match(read("app/membership/sponsor/SponsorProduct.tsx"),/data.amountCents!==count\*100/);
  assert.match(ui,/validStripeCheckout\(result\.url\)/);
  assert.match(ui,/window\.location\.assign\(result\.url\)/);
  assert.match(api,/session\.amount_total!==expected/);

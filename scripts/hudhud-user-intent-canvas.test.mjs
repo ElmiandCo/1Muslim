@@ -61,6 +61,14 @@ test("long multi-item requests retain spoken order even across page transitions"
  assert.ok(rows.page>0);
  assert.ok(rows.rows.length<=5);
 });
+test("rotating to three rows retains the end of the phrase in order",()=>{
+ const plan=hudHudVoiceIntentPlan("and textile mills in Britain during the Industrial Revolution");
+ const full=hudHudEditorialRows(plan.tokens,5).rows;
+ assert.equal(full.length,4);
+ const narrow=hudHudEditorialRows(plan.tokens,3).rows;
+ assert.deepEqual(narrow,full.slice(-3));
+ assert.equal(narrow.at(-1).words.at(-1).text,"Revolution");
+});
 test("example phrase builds top down as five organized magazine-like lines",()=>{
  const phrase="I really want everything to be smoother and smarter.";
  const plan=hudHudVoiceIntentPlan(phrase);
@@ -86,15 +94,15 @@ test("existing one-to-three second flight helper stays available for other voice
  assert.ok(hudHudKeywordFlightMs(400)<=3000);
  assert.equal(hudHudKeywordFlightMs(9999),3000);
 });
-test("editorial live speech uses FLIP/WAAPI reflow, page dissolve, resize safety and reduced motion",()=>{
+test("editorial live speech uses one ordered surface, opacity-only fades, resize safety and reduced motion",()=>{
  const component=read("app/search/HudHudUserIntentCanvas.tsx");
  const css=read("app/search/hudhud-user-intent-canvas.css");
  assert.match(component,/hudHudEditorialRows\(plan\.tokens,rowsPerPage\)/);
  assert.match(component,/new ResizeObserver/);
- assert.match(component,/priorRects\.current/);
- assert.match(component,/ghost\.animate\(/);
- assert.match(component,/duration:tempo==="fast"\?190:320/);
- assert.match(component,/snapshot\.current=\{pageKey,node:copy\}/);
+ assert.match(component,/useCaptionRows\(/);
+ assert.match(component,/node\.animate\(\[\{opacity:0\},\{opacity:1\}\]/);
+ assert.match(component,/!quietMotion\(\)/);
+ assert.doesNotMatch(component,/cloneNode|translate3d|ghost\.animate/);
  assert.match(component,/aria-hidden="true"/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
  assert.doesNotMatch(component,/const POSITIONS=|shcIntentFloatingWord|localStorage|sessionStorage|speechSynthesis/);
@@ -108,7 +116,7 @@ test("existing Home microphone, narration, search and history own this one text 
  assert.match(home,/data-intent-canvas=\{editorial&&commandCenter\?"true":"false"\}/);
  assert.match(home,/hudHudMessengerCaptionWords\(inlineVoiceText,9\)/);
  assert.match(home,/const liveUserWordsText=displayedUserWords\.map\(word=>word\.text\)\.join\(" "\);/);
- assert.match(home,/HudHudUserIntentCanvas\s+text=\{liveUserWordsText\}\s+active=\{Boolean\(interimWords\)&&liveSpeechFresh\}/);
+ assert.match(home,/HudHudUserIntentCanvas\s+text=\{liveUserWordsText\}\s+active=\{liveUserSpeaking\|\|fadingUserWords\}/);
  assert.doesNotMatch(home,/HudHudUserIntentCanvas\s+text=\{(?:inlineVoiceText|retainedUserWords|speechEcho)\}/);
  assert.match(home,/shcSpeakerTurnStatus/);
  assert.doesNotMatch(home,/HudHud finishing thought/);
@@ -127,7 +135,7 @@ test("on landing, the first interim user words own the exact editorial typograph
  assert.match(card,/const liveUserSpeaking=commandCenter&&Boolean\(interimWords\)&&liveSpeechFresh;/);
  assert.match(card,/setTimeout\(\(\)=>setLiveSpeechFresh\(false\),4400\)/);
  assert.match(card,/userOwnsSpeechStage&&<div className="shcInlineSpeech shcSpeakerUser shcUserTopSpeech"/);
- assert.match(card,/HudHudUserIntentCanvas\s+text=\{liveUserWordsText\}\s+active=\{Boolean\(interimWords\)&&liveSpeechFresh\}/);
+ assert.match(card,/HudHudUserIntentCanvas\s+text=\{liveUserWordsText\}\s+active=\{liveUserSpeaking\|\|fadingUserWords\}/);
  assert.doesNotMatch(card,/active=\{Boolean\(interimWords\)\|\|speechEchoVisible\}/);
  assert.match(card,/data-active-speaker=\{userOwnsSpeechStage\?"user":"hudhud"\}/);
  assert.match(member,/liveTranscript=\{liveTranscript\} heardText=\{heardTurns\[0\]\?\.text\|\|""\}/);
@@ -151,14 +159,11 @@ test("the whole chat including controls stays behind one small unopened swipe ta
 });
 test("interim ASR never types message bubbles; only recognized completed speech reaches the archive",()=>{
  const card=read("app/search/SearchHudHudCardStack.tsx");
- const start=card.indexOf("// Interim ASR is never a new chat bubble.");
- assert.ok(start>=0);
- const next=card.slice(start,card.indexOf("// Home is a spoken visual presentation",start));
- assert.match(next,/if\(!retainedUserWords\)return/);
- assert.match(next,/speaker:"user",text:retainedUserWords/);
- assert.match(next,/\[retainedUserWords\]/);
- assert.doesNotMatch(next,/\[interimWords,retainedUserWords\]|text:interimWords/);
+ const engine=read("app/lib/hudhud-home-conversation.ts");
+ assert.match(engine,/if\(turn!==active\|\|!answer\.trim\(\)\)return false/);
+ assert.match(engine,/speaker:"user",text:turn\.message/);
+ assert.match(engine,/speaker:"hudhud",text:assistant\.content/);
+ assert.doesNotMatch(engine,/interimWords|liveTranscript|rawTranscript|localStorage|sessionStorage/);
+ assert.doesNotMatch(card,/setSpeechHistory|speaker:"user",text:interimWords/);
  assert.match(card,/const showInlineVoice=Boolean\(interimWords\)/);
 });
-// Included in the existing production prebuild without touching npm scripts.
-import "./hudhud-visual-attachment.test.mjs";

@@ -443,3 +443,13 @@
   color:CanvasText!important;
  }
 }
+
+/* An in-place answer is readable text, not a timed speech fragment. Keep it
+   until the next action, including with sound disabled or blocked. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcVisualConfirmation[data-static=true] .shcSpokenPhrase{
+ animation:none!important;opacity:1!important;transform:none!important;will-change:auto;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcVisualConfirmation[data-static=true] p{
+ font-size:clamp(16px,3.8vw,22px)!important;font-weight:450!important;line-height:1.5!important;
+ letter-spacing:normal!important;max-height:calc(100cqh - 48px);overflow:auto;overscroll-behavior:contain;
+}

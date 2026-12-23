@@ -3,6 +3,10 @@
 import {useEffect,useRef,useState,type ReactNode,type CSSProperties,type PointerEvent} from "react";
 import {createPortal} from "react-dom";
 import FeaturedBadge from "./FeaturedBadge";
+import Link from "next/link";
+import {createClient} from "../../utils/supabase/client";
+import {memberSince,ownMembershipLabels,type MemberConnectionFilter} from "../lib/member-profile-view";
+import {announceMemberBlockChange,memberBlockCapability,MEMBER_BLOCK_CHANGED,type MemberBlockChange} from "../lib/member-blocking";
 import ProfileSpotlightHero from "./ProfileSpotlightHero";
 import {avatarDragPosition,snapAvatarPosition,type AvatarPosition} from "./profileAvatarPosition";
 import styles from "./ProfileCinematicOverlay.module.css";
@@ -10,16 +14,20 @@ import styles from "./ProfileCinematicOverlay.module.css";
 type PublicIdentity={
  id:string;display_name:string|null;username:string|null;hide_1muslim_id?:boolean|null;bio:string|null;
  city:string|null;state:string|null;country:string|null;
- xp_total:number;shahada_verified_at:string|null;
+ xp_total:number;shahada_verified_at:string|null;created_at?:string|null;
 };
 type Props={
  profile:PublicIdentity; mainImage:string; avatar:string; accent:string;
  followers:number;following:number;isOwner:boolean;
- followAction?:ReactNode;onEdit?:()=>void;onClose:()=>void;
+ followAction?:ReactNode;viewerId?:string;onConnections?:(filter:Exclude<MemberConnectionFilter,"all">)=>void;onEdit?:()=>void;onClose:()=>void;
 };
 const fmt=(n:number)=>new Intl.NumberFormat("en-US").format(n);
-export default function ProfileCinematicOverlay({profile,mainImage,avatar,accent,followers,following,isOwner,followAction,onEdit,onClose}:Props){
+export default function ProfileCinematicOverlay({profile,mainImage,avatar,accent,followers,following,isOwner,followAction,viewerId,onConnections,onEdit,onClose}:Props){
  const [mounted,setMounted]=useState(false);
+ const [membership,setMembership]=useState<{owner:string;labels:ReturnType<typeof ownMembershipLabels>}|null>(null);
+ const since=memberSince(profile.created_at);
+ useEffect(()=>{if(!mounted||!isOwner)return;const controller=new AbortController();let alive=true;setMembership(null);void (async()=>{try{const {data:{user},error}=await createClient().auth.getUser();if(error||user?.id!==profile.id)return;const response=await fetch("/api/stripe/status",{cache:"no-store",credentials:"same-origin",signal:controller.signal});if(!response.ok)throw Error("Unavailable");const labels=ownMembershipLabels(await response.json());if(alive)setMembership({owner:profile.id,labels})}catch{if(alive)setMembership({owner:profile.id,labels:null})}})();return()=>{alive=false;controller.abort()}},[mounted,isOwner,profile.id]);
+ const ownLabels=isOwner&&membership?.owner===profile.id?membership.labels:null;
  const [counts,setCounts]=useState<{posts:number;videos:number;articles:number}|null>(null);
  const scroller=useRef<HTMLDivElement>(null);
  const art=useRef<HTMLDivElement>(null);
@@ -39,7 +47,7 @@ export default function ProfileCinematicOverlay({profile,mainImage,avatar,accent
   }
  };
  const startAvatarDrag=(event:PointerEvent<HTMLDivElement>)=>{
-  if(!event.isPrimary||event.button!==0||avatarDrag.current)return;
+  if(!isOwner||!event.isPrimary||event.button!==0||avatarDrag.current)return;
   const track=avatarTrack.current;
   if(!track)return;
   const travel=Math.max(0,(track.clientWidth-event.currentTarget.offsetWidth)/2);
@@ -178,9 +186,9 @@ export default function ProfileCinematicOverlay({profile,mainImage,avatar,accent
     <nav className={styles.topbar} aria-label="Full profile controls">
      <span className={styles.xpCrown} aria-label={fmt(profile.xp_total)+" XP"}>✦ <strong>{fmt(profile.xp_total)}</strong> <small>XP</small></span>
      <span className={styles.brand}>1MUSLIM · PROFILE</span>
-     <button type="button" onClick={()=>void share()} className={styles.round} aria-label="Share this profile">
+     <div className={styles.topActions}><button type="button" onClick={()=>void share()} className={styles.round} aria-label="Share this profile">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round" width="22" height="22" aria-hidden="true"><path d="M4 18.5C12 18.5 14.4 9.8 19 5"/><path d="M12 4.5h7.5V12"/></svg>
-     </button>
+     </button>{!isOwner&&<button ref={visitorCloseButton} type="button" className={styles.round} onClick={closeView} aria-label="Close full profile">×</button>}</div>
     </nav>
     <main className={styles.body}>
      <div ref={avatarTrack} className={styles.avatarTrack}>
@@ -188,9 +196,9 @@ export default function ProfileCinematicOverlay({profile,mainImage,avatar,accent
        <img src={avatar} draggable={false} alt={profile.display_name?profile.display_name+"'s avatar":"Member avatar"} />
       </div>
      </div>
-     <div className={styles.avatarPositions} role="group" aria-label="Avatar position">
+     {isOwner&&<div className={styles.avatarPositions} role="group" aria-label="Avatar position">
       {([{position:-1,label:"Left"},{position:0,label:"Center"},{position:1,label:"Right"}] as const).map(({position,label})=><button key={position} type="button" aria-label={`Move avatar ${label.toLowerCase()}`} aria-pressed={avatarPosition===position} onClick={()=>moveAvatar(position)}>{label}</button>)}
-     </div>
+     </div>}
      <div className={styles.identity}>
       <h1>{profile.display_name||"1Muslim member"}</h1>
       {profile.shahada_verified_at&&<span className={styles.verified} title="Shahada verified" aria-label="Shahada verified">✓</span>}
@@ -200,32 +208,67 @@ export default function ProfileCinematicOverlay({profile,mainImage,avatar,accent
      {profile.bio?.trim()&&<p className={styles.bio}>{profile.bio}</p>}
      {[profile.city,profile.state,profile.country].some(Boolean)&&<p className={styles.location}>⌖ {[profile.city,profile.state,profile.country].filter(Boolean).join(", ")}</p>}
      <div className={styles.stats} aria-label="Profile activity">
-      <div><b>{fmt(followers)}</b><span>Followers</span></div>
-      <div><b>{fmt(following)}</b><span>Following</span></div>
+      {onConnections?<button type="button" onClick={()=>onConnections("followers")} aria-label={"View "+fmt(followers)+" followers"}><b>{fmt(followers)}</b><span>Followers</span></button>:<div><b>{fmt(followers)}</b><span>Followers</span></div>}
+      {onConnections?<button type="button" onClick={()=>onConnections("following")} aria-label={"View "+fmt(following)+" following"}><b>{fmt(following)}</b><span>Following</span></button>:<div><b>{fmt(following)}</b><span>Following</span></div>}
       <div><b>{counts?fmt(counts.posts):"—"}</b><span>Posts</span></div>
       <div><b>{counts?fmt(counts.videos):"—"}</b><span>Videos</span></div>
       <div><b>{counts?fmt(counts.articles):"—"}</b><span>Articles</span></div>
      </div>
      <div className={styles.actions}>
       {isOwner?<button type="button" className={styles.mainAction} onClick={()=>{onClose();onEdit?.()}} aria-label="Edit profile" title="Edit profile"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="m4 17 12-12 3 3L7 20l-4 1zM14 7l3 3"/></svg></button>
-      :<div className={styles.visitorControls}>
-        <button ref={visitorCloseButton} type="button" className={`${styles.mainAction} ${styles.visitorClose}`} onClick={closeView} aria-label="Close full profile" title="Close full profile">
-          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg>
-          <span>Close</span>
-        </button>
-        {followAction&&<div className={styles.followAction}>{followAction}</div>}
-      </div>}
+      :viewerId&&viewerId!==profile.id?<MemberContactActions key={viewerId+":"+profile.id} viewerId={viewerId} memberId={profile.id} followAction={followAction} onBlocked={closeView}/>:<div className={styles.followAction}>{followAction}</div>}
      </div>
      <ProfileSpotlightHero userId={profile.id}/>
-     <section className={styles.badgeVault} aria-label="Member badges">
-      <div className={styles.badgeHeading}><span>✦ MEMBER BADGES</span><strong>Achievements</strong></div>
+     <section className={styles.badgeVault} aria-label="Membership and verifications">
+      <div className={styles.badgeHeading}><span>✦ 1MUSLIM MEMBER</span><strong>Membership &amp; Verifications</strong></div>
       <div className={styles.badgeCollection}>
        <div className={styles.featured}><FeaturedBadge userId={profile.id} verifiedAt={profile.shahada_verified_at} compact /></div>
-       <div className={styles.lockedBadge} aria-label="Additional badges locked, coming soon"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.3"/><path d="M8.2 11V7a3.8 3.8 0 0 1 7.6 0v4"/><circle cx="12" cy="16" r="1"/></svg></span><strong>More badges</strong><small>COMING SOON · LOCKED</small></div>
-      </div>
+       <div className={styles.memberVerification}><strong>Membership</strong>{isOwner?(ownLabels?<><b>{ownLabels.tier}</b><small>Security Access · {ownLabels.security}{ownLabels.fee?" · "+ownLabels.fee:""}</small></>:<small>{membership?.owner===profile.id?"Membership unavailable":"Checking membership…"}</small>):<small>Membership status is private</small>}</div>
+      </div>{since&&<div className={styles.memberSince}><span>Member since</span><strong>{since.date}</strong><small>{fmt(since.days)} {since.days===1?"day":"days"} on 1Muslim</small></div>}
      </section>
     </main>
    </div>
   </div>,document.body
  );
+}
+
+
+/** The legacy Messenger block and the platform upgrade share the same row. */
+function MemberContactActions({viewerId,memberId,followAction,onBlocked}:{viewerId:string;memberId:string;followAction?:ReactNode;onBlocked:()=>void}){
+ const [status,setStatus]=useState<"checking"|"ready"|"error">("checking"),[blocked,setBlocked]=useState(false),[canContact,setCanContact]=useState(false),[platformWide,setPlatformWide]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[revision,setRevision]=useState(0);
+ const live=useRef(false);
+ useEffect(()=>{live.current=true;return()=>{live.current=false}},[]);
+ useEffect(()=>{
+  const refresh=(event:Event)=>{const detail=(event as CustomEvent<MemberBlockChange>).detail;if(detail?.ownerId===viewerId&&detail.memberId===memberId)setRevision(v=>v+1)};
+  const focus=()=>setRevision(v=>v+1);
+  window.addEventListener(MEMBER_BLOCK_CHANGED,refresh);window.addEventListener("focus",focus);
+  return()=>{window.removeEventListener(MEMBER_BLOCK_CHANGED,refresh);window.removeEventListener("focus",focus)};
+ },[viewerId,memberId]);
+ useEffect(()=>{let active=true;setStatus("checking");setCanContact(false);setPlatformWide(false);const db=createClient();void (async()=>{try{
+  const {data:{user},error}=await db.auth.getUser();if(error||user?.id!==viewerId||viewerId===memberId)throw Error("Sign in required");
+  const [own,contact,global]=await Promise.all([db.from("dm_blocks").select("blocked_id").eq("blocker_id",viewerId).eq("blocked_id",memberId).maybeSingle(),db.rpc("dm_can_contact",{a:viewerId,b:memberId}),memberBlockCapability(db)]);
+  if(own.error||contact.error||typeof contact.data!=="boolean")throw Error("Unavailable");
+  if(active){setBlocked(Boolean(own.data));setCanContact(contact.data===true);setPlatformWide(global);setStatus("ready")}
+ }catch{if(active)setStatus("error")}})();return()=>{active=false}},[viewerId,memberId,revision]);
+ const toggle=async()=>{
+  if(busy||status!=="ready")return;
+  if(!blocked&&!window.confirm(platformWide?"Block this member? Neither of you can follow, message or interact with each other's posts while signed in. Existing follows will be removed. They won't be notified.":"Block direct messages from this member? They will not be notified. This does not yet hide their public posts."))return;
+  setBusy(true);setNotice("");
+  try{
+   const db=createClient();const {data:{user},error}=await db.auth.getUser();if(error||user?.id!==viewerId||viewerId===memberId)throw Error("Sign in required");
+   const global=await memberBlockCapability(db);if(global!==platformWide)throw Error("Member safety changed; retry");
+   const result=blocked?await db.from("dm_blocks").delete().eq("blocker_id",viewerId).eq("blocked_id",memberId):await db.from("dm_blocks").insert({blocker_id:viewerId,blocked_id:memberId});
+   if(result.error&&!(result.error.code==="23505"&&!blocked))throw Error("Unable to change block");
+   if(live.current){
+    const next=!blocked;setCanContact(false);setBlocked(next);
+    setNotice(next?(global?"Member blocked.":"Direct messages blocked."):(global?"Block removed. Following is not restored automatically.":"Messages unblocked."));
+    announceMemberBlockChange({ownerId:viewerId,memberId,blocked:next});
+    if(global&&next)onBlocked();else setRevision(v=>v+1);
+   }
+  }catch{if(live.current){setNotice("Unable to change blocking. Please retry.");setRevision(v=>v+1)}}finally{if(live.current)setBusy(false)}
+ };
+ return <div className={styles.contactArea}><div className={styles.contactRow}>
+ {status==="ready"&&canContact&&!blocked&&!busy?<><div className={styles.followAction}>{followAction}</div><Link href={"/messages?to="+encodeURIComponent(memberId)+"&from=profile"} className={styles.messageAction}>Message</Link></>:<span role="status" className={styles.contactStatus}>{status==="checking"?"Checking availability…":status==="error"?"Interaction status unavailable":blocked?(platformWide?"Member blocked":"Messages blocked"):"Interaction unavailable"}</span>}
+ <details className={styles.contactMenu}><summary aria-label="More member actions">•••</summary><div><button type="button" disabled={busy||status!=="ready"} onClick={()=>void toggle()}>{busy?"Saving…":blocked?(platformWide?"Unblock member":"Unblock messages"):(platformWide?"Block member":"Block messages")}</button><small>{platformWide?"Signed-in member interactions. Manage blocks in Privacy & account.":"Direct messages only. Public feed blocking is not yet available."}</small></div></details>
+ </div>{notice&&<p role="status">{notice}</p>}</div>;
 }

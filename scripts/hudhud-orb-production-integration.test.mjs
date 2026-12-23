@@ -22,10 +22,10 @@ test("permanent liquid-glass orb has no bird and follows consented user + HudHud
 });
 test("no opaque rectangular orb backing; keep sourced photos, color, Qur'an and game stages",()=>{
  const home=read("app/search/SearchHudHudCardStack.tsx");
- assert.match(home,/!heldColorCue&&!directionMode&&!requestedVerseKey/);
+ assert.match(home,/const techOrbVisible=editorial&&!directionMode&&!requestedVerseKey/);
  assert.match(home,/data-nano-transparent=\{/);
  assert.doesNotMatch(home,/<HudHudPresentationOrb/);
- assert.match(home,/const techOrbOnly=techOrbVisible&&\(!hasReply\|\|/);
+ assert.match(home,/const techOrbOnly=techOrbVisible&&!heldColorCue&&\(!hasReply\|\|/);
  assert.match(home,/data-nano-transparent=\{techOrbOnly\?"true":"false"\}/);
  assert.match(read("app/search/HudHudNumberedBeat.tsx"),/<HudHudNanoOrb speaking=\{speaking\}/);
  const styles=read("app/search/search-hudhud-cards.css");
@@ -50,4 +50,71 @@ test("a photo-free Prophet or analytics scene never inherits the transparent idl
  assert.match(guard,/!prophetVisual/);
  assert.match(guard,/!quranAnalytics/);
  assert.match(home,/data-nano-transparent=\{techOrbOnly\?/);
+});
+
+test("the speaking orb stays round and inside both canvas edges through rotation",async()=>{
+ const {PerspectiveCamera,Vector3}=await import("three");
+ const {fitOrbCamera}=await import("../app/lib/hudhud-orb-camera.ts");
+ const camera=new PerspectiveCamera(39,1,.1,30);
+ camera.position.z=4.35;
+ camera.updateMatrixWorld();
+ for(const [width,height] of [[414,740],[320,800],[844,300],[400,400],[390,760]]){
+  fitOrbCamera(camera,width,height);
+  // Bound the .995 shell with room for voice scaling and vertical drift.
+  for(let angle=0;angle<Math.PI*2;angle+=Math.PI/90){
+   const radius=1.08*Math.cos(angle),z=1.08*Math.sin(angle);
+   const edge=new Vector3(radius,radius+.09,z).project(camera);
+   assert.ok(Math.max(Math.abs(edge.x),Math.abs(edge.y))<1,`clipped at ${width}x${height}`);
+  }
+  const rim=new Vector3(1,1,0).project(camera);
+  assert.ok(Math.abs(rim.x*width-rim.y*height)<1e-6);
+  assert.ok(Math.abs(rim.x*width/Math.min(width,height)-.65)<.01);
+ }
+});
+
+test("guest and member keep a single renderer above color and below the transport",()=>{
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ const css=read("app/search/hudhud-dual-home.css");
+ assert.equal(card.match(/<HudHudNanoOrb\b/g)?.length,1);
+ assert.match(card,/if\(suspended\|\|hasReply\|\|heldColorCue/);
+ assert.match(card,/currentSpeakerLabel!=="HudHud"/);
+ assert.match(css,/\.hhFlight\{\s*position:absolute;inset:0;z-index:3/);
+ assert.match(css,/\.hhTransport\{\s*position:absolute;z-index:10/);
+ assert.match(css,/data-orb-mode=listening\]\{background:#fff/);
+ const binding=read("app/components/hudhud-flight-binding.ts");
+ assert.match(binding,/if\(kind==="tap"\)handle.click\(\)/);
+ assert.match(binding,/e.detail>0/);
+});
+test("bookmark owns pause only for the same playing answer and uses existing consent paths",()=>{
+ const hook=read("app/lib/use-hudhud-orb-presentation.ts");
+ assert.match(hook,/resume=playing&&!paused/);
+ assert.match(hook,/bookmark.current\?\.answer!==answer/);
+ assert.match(hook,/bookmark.current\?\.resume&&paused/);
+ assert.doesNotMatch(hook,/\.stop\(|setTimeout|SpeechRecognition|getUserMedia/);
+ const guest=read("app/search/SearchGuestHudHudHome.tsx");
+ const member=read("app/search/SearchMemberHome.tsx");
+ assert.match(guest,/onOrbListen=\{dictation.ensureListening\}/);
+ assert.match(member,/onOrbListen=\{\(\)=>\{\s*if\(bargeInActive\|\|listening\|\|recognition.current\|\|micPermission==="denied"\)return;[^}]+startRecognition\(true\)/);
+ const player=read("app/lib/hudhud-ai-voice-player.ts");
+ assert.match(player,/function prime\(\)\{\s*if\(playbackPaused\)return/);
+ assert.match(player,/if\(!playbackPaused\)void player.play/);
+ assert.match(player,/playbackPaused=true;freezeWatch/);
+ assert.match(player,/playbackPaused=false;thawWatch/);
+});
+test("local colors precede search and leave the pending conversational choice intact",()=>{
+ const before=(file,a,b)=>{
+  const source=read(file);
+  assert.ok(source.includes(a)&&source.indexOf(a)<source.indexOf(b),file);
+ };
+ // The guest submit may be a single statement or a block that clears the draft.
+ const guest=read("app/search/SearchGuestLanding.tsx");
+ const localColor=guest.indexOf('if(hudHudLiveColorCue(value)&&localCommands.current?.(value))');
+ const submit=guest.match(/if\(value\.trim\(\)\)\s*\{?\s*onSubmit\(\)/);
+ assert.ok(localColor>=0&&submit&&localColor<submit.index,"guest local color handled before remote submit");
+ assert.match(guest,/if\(hudHudLiveColorCue\(value\)&&localCommands\.current\?\.\(value\)\)\{onValueChange\(""\);return\}/);
+ before("app/lib/use-hudhud-guest-voice-caption.ts","hudHudLiveColorCue(full)","callbacks.current.onInterim?.(full)");
+ before("app/search/SearchGuestHudHudHome.tsx","hudHudLiveColorCue(spokenQuestion)","hudHudResolveOfferedFollowup(pendingAssistantOffer.current");
+ before("app/search/SearchMemberHome.tsx","hudHudLiveColorCue(text)","hudHudResolveOfferedFollowup(pendingAssistantOffer.current");
+ before("app/search/SearchMemberHome.tsx","hudHudLiveColorCue(spoken)","yieldVoiceForUser(spoken)");
+ before("app/hudhud/page.tsx","presentColor(message)","const globalDirective=");
 });

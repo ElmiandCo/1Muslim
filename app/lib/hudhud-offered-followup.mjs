@@ -18,6 +18,8 @@ export function hudHudChoiceReply(raw){
  const q=normalize(raw);
  if(q.length>100||!q)return null;
  const natural=q.toLocaleLowerCase().replace(/[.!?,;:]+/g," ").replace(/\s+/gu," ").trim();
+ if(/^(?:(?:the|option|number) )?(?:first|one|1)(?: one)?$/i.test(natural))return "first";
+ if(/^(?:(?:the|option|number) )?(?:second|two|2)(?: one)?$/i.test(natural))return "second";
  if(choiceYes.test(q)||naturalYes.test(natural))return "yes";
  if(choiceNo.test(q))return "no";
  return null;
@@ -33,6 +35,14 @@ export function hudHudOfferedFollowup(userQuestion,assistantAnswer,publicPhotoSu
  const last=hits.at(-1);
  if(!last||last.index===undefined)return null;
  const offer=tail.slice(last.index);
+ // Only resolve enumerated, read-only choices explicitly offered by HudHud.
+ // Never turn an ordinal into an arbitrary command copied from model output.
+ const options=offer.match(/\b(photos?|pictures?|images?|examples?|details?|an explanation|a summary|a presentation)\s+or\s+(photos?|pictures?|images?|examples?|details?|an explanation|a summary|a presentation)\s*\?$/i);
+ if(options){
+  const choices=options.slice(1).map(label=>/photos?|pictures?|images?/i.test(label)?
+   "Show me real photographs of "+prior+".":"Give me "+label+" about "+prior+".");
+  return {kind:"options",choices,query:"",askedAt:now};
+ }
  if(offer.length>290||!hasOffer.test(offer)||!followupNoun.test(offer))return null;
  const photo=pictureNoun.test(offer)||(impliedPhotoOffer.test(offer)&&Boolean(publicPhotoSubject));
  const subject=String(publicPhotoSubject||"").trim().slice(0,100);
@@ -49,6 +59,11 @@ export function hudHudResolveOfferedFollowup(pending,utterance,now=Date.now()){
  if(!pending||!text)return {kind:"none"};
  if(now-pending.askedAt>HUDHUD_FOLLOWUP_TTL_MS||now<pending.askedAt)return {kind:"new-turn"};
  const choice=hudHudChoiceReply(text);
+ if(pending.kind==="options"&&choice!=="no"){
+  if(choice==="first"||choice==="second")return {kind:"submit",query:pending.choices[choice==="first"?0:1]};
+  if(choice==="yes")return {kind:"clarify",reply:"Which would you prefer, the first or the second?"};
+  return {kind:"new-turn"};
+ }
  if(choice==="yes")return {kind:"submit",query:pending.query};
  if(choice==="no")return {kind:"decline",reply:"Okay."};
  return {kind:"new-turn"};

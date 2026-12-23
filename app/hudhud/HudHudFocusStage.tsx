@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useRef,useState,type CSSProperties,type TouchEvent} from "react";
+import {DecodedPublicPhoto} from "../components/DecodedPublicPhoto";
 import Link from "next/link";
 import HudHudVerseCard from "../components/HudHudVerseCard";
 import HudHudLayeredPresentation from "../components/HudHudLayeredPresentation";
@@ -16,10 +17,10 @@ import type {HudHudOwnAvatar} from "../lib/hudhud-member-actions";
 import "./hudhud-storyboard.css";
 import "./hudhud-focus.css";
 
-export type HudHudImage={title:string;imageUrl:string;thumbnailUrl:string;pageUrl:string;source:string;width?:number;height?:number;attribution?:string;photographerUrl?:string;downloadLocation?:string};
+export type HudHudImage={preferredVisual?:boolean;title:string;imageUrl:string;thumbnailUrl:string;pageUrl:string;source:string;width?:number;height?:number;attribution?:string;photographerUrl?:string;downloadLocation?:string};
 export type HudHudMatch={id:string;kind:string;title:string;href:string;image?:string;description?:string};
 export type HudHudWebResult={title:string;url:string;source:string;description?:string;thumbnailUrl?:string};
-export type HudHudLine={role:"user"|"assistant";content:string;matches?:HudHudMatch[];presentation?:HudHudPresentation;verses?:{key:string;arabic:string;english:string;translation:string;source?:string}[];images?:HudHudImage[];profileAvatar?:HudHudOwnAvatar;webResult?:HudHudWebResult;verifiedHadith?:{verified:true;collection:string;number:string;excerpt:string;sourceUrl:string}};
+export type HudHudLine={salahGuide?:true;homeVisual?:"photo"|"answer"|"reference"|"unavailable"|"identity";role:"user"|"assistant";content:string;matches?:HudHudMatch[];presentation?:HudHudPresentation;verses?:{key:string;arabic:string;english:string;translation:string;source?:string}[];images?:HudHudImage[];profileAvatar?:HudHudOwnAvatar;webResult?:HudHudWebResult;verifiedHadith?:{verified:true;collection:string;number:string;excerpt:string;sourceUrl:string}};
 export type HudHudStoryboardPlayback={sessionId:string;index:number;sceneIndex:number;activeChar:number;playing:boolean};
 type ScenePhoto={imageUrl:string;source:string;title:string};
 const scenePhotoCache=new Map<string,ScenePhoto[]>();
@@ -59,8 +60,7 @@ function HudHudPhotoCarousel({photos,onImageOpen}:{photos:HudHudImage[];onImageO
    {items.map((photo,localIndex)=><button type="button" className="hudStoryGalleryPhoto"
     key={photo.pageUrl+"|"+(offset+localIndex)} onClick={()=>{trackUnsplashPhotoSelection(photo);onImageOpen(offset+localIndex)}}
     aria-label={"Open photo "+(offset+localIndex+1)+": "+photo.title}>
-    <img src={photo.imageUrl} alt={photo.title} loading={offset===0?"eager":"lazy"} referrerPolicy="no-referrer"
-     onError={event=>{const el=event.currentTarget;if(el.src!==photo.thumbnailUrl)el.src=photo.thumbnailUrl}}/>
+    <DecodedPublicPhoto src={photo.imageUrl} alt={photo.title} loading={offset===0?"eager":"lazy"}/>
     <span>{photo.title}<small>{photo.source}</small></span>
    </button>)}
    {items.some(photo=>photo.photographerUrl)&&<div className="hudStoryPhotoCredits"
@@ -99,7 +99,7 @@ function Answer({line,index,sessionId,speakingAt,speechChar,onImageOpen}:{line:H
  </div>;
  if(line.presentation?.kind==="verse"&&line.verses?.[0]){
   const verse=line.verses[0];
-  return <div className="hudVersePresentation"><HudHudVerseCard featured verseKey={verse.key} verseData={verse} href={"/quran-library?verse="+encodeURIComponent(verse.key)} spokenChars={spoken===undefined?undefined:Math.max(0,spoken-line.content.indexOf(verse.english))}/></div>;
+  return <div className="hudVersePresentation"><HudHudVerseCard featured verseKey={verse.key} verseData={verse} href={"/quran-library?verse="+encodeURIComponent(verse.key)}/></div>;
  }
  return <>
   <Narration text={line.content} spokenChars={spoken}/>
@@ -170,8 +170,7 @@ function HudHudStorySceneView({scene,activeChar,onImageOpen}:{scene:HudHudStoryS
   {(scene.kind==="image"||scene.kind==="image-expanded")&&<button type="button"
    className={"hudStoryHero"+(scene.kind==="image-expanded"?" hudStoryHeroExpanded":"")}
    onClick={()=>onImageOpen()} aria-label={"Expand photo and view its original source: "+scene.image.title}>
-   <img src={scene.image.imageUrl} alt={scene.image.title} loading="eager" referrerPolicy="no-referrer"
-    onError={e=>{if(e.currentTarget.src!==scene.image.thumbnailUrl)e.currentTarget.src=scene.image.thumbnailUrl}}/>
+   <DecodedPublicPhoto src={scene.image.imageUrl} alt={scene.image.title} loading="eager"/>
    <span className="hudStoryHeroDescription">
     <strong>{scene.image.title}</strong><small>{scene.image.source} · Verified external photo</small>
    </span>
@@ -460,12 +459,12 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
    <div className="hudHistoryList">{lines.map((line,index)=><article className={"hudHistoryItem "+(line.role==="user"?"hudHistoryQuestion":"hudHistoryAnswer")} key={sessionId+":"+index}><small>{line.role==="user"?"YOU":"HUDHUD"}</small>
     <p>{line.presentation?.kind==="verse"&&line.verses?.[0]?line.verses[0].english:line.content}</p>
     {line.presentation?.kind==="verse"&&line.verses?.[0]&&<span>Qur’an · {line.verses[0].key}</span>}
-    {line.images?.[0]&&!hudHudProphetVisual(line.content)&&<img src={line.images[0].thumbnailUrl} alt={line.images[0].title} loading="lazy"/>}
+    {line.images?.[0]&&!hudHudProphetVisual(line.content)&&<DecodedPublicPhoto src={line.images[0].imageUrl} alt={line.images[0].title} loading="lazy"/>}
    </article>)}</div>
   </div>}
   {imageInfoOpen&&image&&!prophetVisual&&<div className="hudImageInfoBackdrop" onClick={()=>setImageInfoOpen(false)}><section className="hudImageInfoPanel" role="dialog" aria-modal="true" aria-label="Image information" onClick={event=>event.stopPropagation()}>
    <button className="hudImageInfoClose" type="button" onClick={()=>setImageInfoOpen(false)} aria-label="Close image information">×</button>
-   <img src={image.thumbnailUrl} alt={image.title} loading="eager"/><h2>{image.title}</h2><p>Image source: {image.source}</p>
+   <DecodedPublicPhoto src={image.imageUrl} alt={image.title} loading="eager"/><h2>{image.title}</h2><p>Image source: {image.source}</p>
    {image.width&&image.height&&<p>Original dimensions: {image.width} × {image.height}</p>}
    <a href={image.pageUrl} target="_blank" rel="noopener noreferrer">Visit original image source ↗</a>
   </section></div>}
