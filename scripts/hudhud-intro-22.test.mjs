@@ -27,16 +27,16 @@ test("Intro preview never changes grid order and immediately cancels for input",
  const reduced=Object.assign(new EventTarget(),{matches:false});
  const orientation=new EventTarget();
  const globals={window:new EventTarget(),document:new EventTarget(),matchMedia:q=>q.includes("reduced")?reduced:orientation};
- for(const [key,value] of Object.entries(globals)){
+ const originals=Object.entries(globals).map(([key,value])=>{
   const old=Object.getOwnPropertyDescriptor(globalThis,key);
   Object.defineProperty(globalThis,key,{value,configurable:true});
-  t.after(()=>old?Object.defineProperty(globalThis,key,old):delete globalThis[key]);
- }
+  return [key,old];
+ });
  const pane=top=>({dataset:{},matches:()=>false,getBoundingClientRect:()=>rect(0,top),
   animate(frames,options){return this.animation={frames,options,cancel(){this.cancelled=true}}}});
  const a=pane(0),b=pane(306);
  const swap=mountPaneExchange(host,a,b);
- t.after(()=>swap.dispose());
+ t.after(()=>{swap.dispose();for(const [key,old] of originals){if(old)Object.defineProperty(globalThis,key,old);else delete globalThis[key]}});
  assert.equal(swap.preview(),true);
  assert.equal(host.dataset.mediaPane,"top");
  assert.equal(host.dataset.introPreview,"true");
