@@ -223,6 +223,40 @@ begin
 end $$;
 reset role;
 
+-- A settled writer plus a historical queue row is not enough if quarantine
+-- invariants were broken. Every mutation here is a disposable fixture only.
+do $
+declare
+ o constant uuid := '00000000-0000-4000-8000-000000000001';
+ j constant uuid := '00000000-0000-4000-8000-000000000002';
+ w constant uuid := '00000000-0000-4000-8000-000000000055';
+ foreign_owner constant uuid := '00000000-0000-4000-8000-000000000099';
+begin
+ insert into auth.users values(o);
+ if public.stories_pilot_erasure_registered_writers_idle(o) is distinct from false
+ then raise exception 'restored account reported drained'; end if;
+ delete from auth.users where id=o;
+ update public.stories_pilot_budget set enabled=true where owner_id=o;
+ if public.stories_pilot_erasure_registered_writers_idle(o) is distinct from false
+ then raise exception 'enabled budget reported drained'; end if;
+ update public.stories_pilot_budget set enabled=false where owner_id=o;
+ update public.stories_pilot_jobs set state=jsonb_set(state,'{cancelled}','false'::jsonb) where id=j;
+ if public.stories_pilot_erasure_registered_writers_idle(o) is distinct from false
+ then raise exception 'uncancelled job reported drained'; end if;
+ update public.stories_pilot_jobs set state=jsonb_set(state,'{cancelled}','true'::jsonb) where id=j;
+ update public.stories_pilot_submission_grants set revoked_at=null where job_id=j;
+ if public.stories_pilot_erasure_registered_writers_idle(o) is distinct from false
+ then raise exception 'live grant reported drained'; end if;
+ update public.stories_pilot_submission_grants set revoked_at=clock_timestamp() where job_id=j;
+ update public.stories_pilot_media_writes set owner_id=foreign_owner where write_id=w;
+ if public.stories_pilot_erasure_registered_writers_idle(o) is distinct from false
+ then raise exception 'mismatched settled ticket reported drained'; end if;
+ update public.stories_pilot_media_writes set owner_id=o where write_id=w;
+ if public.stories_pilot_erasure_registered_writers_idle(o) is distinct from true
+ or public.stories_pilot_erasure_registered_writers_idle(null) is distinct from false
+ then raise exception 'quarantine recovery or null owner guard failed'; end if;
+end $;
+
 -- Read only: the cleanup owner gets every historical attempt, not merely the
 -- latest shot. A late accepted operation must appear on a fresh snapshot.
 set local role service_role;

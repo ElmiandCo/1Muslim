@@ -96,7 +96,18 @@ end; $$;
 -- complete Storage inventory/removal plus late-write verification succeeds.
 create function public.stories_pilot_erasure_registered_writers_idle(p_owner uuid)
 returns boolean language sql stable security definer set search_path='' as $$
- select exists(select 1 from public.stories_pilot_erasure_queue where owner_id=p_owner)
+ -- A historical queue row alone is not a current quarantine. Refuse an
+ -- account restored by an operator, re-enabled budget, uncancelled job, live
+ -- grant or inconsistent ticket ownership. Still only a snapshot, not a drain lease.
+ select p_owner is not null
+ and exists(select 1 from public.stories_pilot_erasure_queue where owner_id=p_owner)
+ and not exists(select 1 from auth.users where id=p_owner)
+ and not exists(select 1 from public.stories_pilot_budget where owner_id=p_owner and enabled)
+ and not exists(select 1 from public.stories_pilot_jobs where owner_id=p_owner and state->'cancelled' is distinct from 'true'::jsonb)
+ and not exists(select 1 from public.stories_pilot_submission_grants where owner_id=p_owner and revoked_at is null)
+ and not exists(select 1 from public.stories_pilot_media_writes w
+    join public.stories_pilot_jobs j on j.id=w.job_id
+    where (w.owner_id=p_owner or j.owner_id=p_owner) and w.owner_id is distinct from j.owner_id)
  and not exists(select 1 from public.stories_pilot_media_writes where owner_id=p_owner and settled_at is null);
 $$;
 revoke all on function public.stories_pilot_media_write_begin(uuid,uuid,integer,jsonb,uuid),
