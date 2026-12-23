@@ -10,3 +10,10 @@ export function hudHudSpeechShelfHeight(startHeight,deltaY,parentHeight){
  if(![startHeight,deltaY,parentHeight].every(Number.isFinite))return 0;
  return Math.max(28,Math.min(Math.max(28,parentHeight),Math.round(startHeight-deltaY)));
 }
+
+/** Only a deliberate vertical drag changes the drawer detent. */
+export function hudHudSpeechShelfRelease(current,dx,dy,velocityY=0){
+ if(![dx,dy,velocityY].every(Number.isFinite)||Math.abs(dy)<Math.abs(dx)*1.35)return current;
+ if(current!=="hidden"&&dy>24&&velocityY>.85)return "hidden";
+ return hudHudSpeechShelfNext(current,dy);
+}

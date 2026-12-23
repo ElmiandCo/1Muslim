@@ -61,10 +61,11 @@ test("Home camera in Chrome • portrait and landscape, taps, pinch, voice and r
     root.dispatchEvent(new CustomEvent("hudhud:restore-chat-split",{detail:"half"}));
     check(!root.dataset.chatFull&&!root.dataset.focusPane&&!root.dataset.userSplit&&shelfMode==="half","close leaves readable conversation in normal split");
     const shelf=second.querySelector(".shcSpeechShelf");
+    shelfMode=undefined;
     root.dispatchEvent(new Event("hudhud:toggle-conversation-pane"));
-    check(root.dataset.expandedPane==="bottom"&&!root.dataset.chatFull&&shelfMode==="full"&&half(first[size],initialFirst),"one arrow uses double-tap split");
+    check(root.dataset.expandedPane==="bottom"&&!root.dataset.chatFull&&shelfMode===undefined&&half(first[size],initialFirst),"speech arrow expands without opening history");
     root.dispatchEvent(new Event("hudhud:toggle-conversation-pane"));
-    check(!root.dataset.userSplit&&shelfMode==="full"&&Math.abs(first[size]-initialFirst)<=2,"second arrow restores equal split, keeps chat");
+    check(!root.dataset.userSplit&&shelfMode===undefined&&Math.abs(first[size]-initialFirst)<=2,"second arrow restores split without affecting history");
     root.dispatchEvent(new CustomEvent("hudhud:restore-chat-split",{detail:"hidden"}));
     check(!root.dataset.userSplit&&shelfMode==="hidden","close returns to presentation");
     shelf.innerHTML='<div class="shcSpeechShelfGrip"><span class="shcSpeechShelfGripLine"></span></div><div class="shcSpeechHistory" hidden inert>Earlier message</div><div class="shcMessengerComposer" hidden inert>Unsent message</div>';

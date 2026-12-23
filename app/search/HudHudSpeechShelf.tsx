@@ -1,160 +1,96 @@
 "use client";
-
-import {useEffect,useLayoutEffect,useRef,useState,type RefObject,type CSSProperties,type ReactNode,type PointerEvent as ReactPointerEvent,type TouchEvent as ReactTouchEvent,type KeyboardEvent as ReactKeyboardEvent} from "react";
-import {hudHudSpeechShelfNext,hudHudSpeechShelfHeight,type HudHudShelfMode} from "../lib/hudhud-speech-shelf.mjs";
-
-type Props={children:ReactNode;historyRef:RefObject<HTMLElement|null>;onReviewSwipe?:(direction:number)=>void;onExplanationExpand?:(desired?:boolean)=>void;explanationExpanded?:boolean};
-type Grip={id:number;startY:number;startHeight:number;parentHeight:number;from:HudHudShelfMode};
-type Touch={x:number;y:number;scrollTop:number;from:HudHudShelfMode};
-
-/** Bottom sheet OVER existing live speech, not a new Home panel.
- * It moves only inside the Command Center speech viewport. The photo,
- * prices, mic, composer, and the Command Center itself never shift.
- */
-export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe,onExplanationExpand,explanationExpanded=false}:Props){
- // Never reveal live speech or chat on landing. Only a deliberate gesture opens it.
+import {useEffect,useLayoutEffect,useRef,useState,type RefObject,type CSSProperties,type ReactNode,type PointerEvent as ReactPointerEvent,type KeyboardEvent as ReactKeyboardEvent} from "react";
+import {hudHudSpeechShelfNext,hudHudSpeechShelfHeight,hudHudSpeechShelfRelease,type HudHudShelfMode} from "../lib/hudhud-speech-shelf.mjs";
+type Props={children:ReactNode;historyRef:RefObject<HTMLElement|null>;onExplanationExpand?:(desired?:boolean)=>void;explanationExpanded?:boolean};
+type Grip={id:number;startX:number;startY:number;startHeight:number;parentHeight:number;from:HudHudShelfMode;lastY:number;lastAt:number;velocityY:number};
+/** Independent, absolute overlay: only the actual grip opens it. */
+export default function HudHudSpeechShelf({children,historyRef,onExplanationExpand,explanationExpanded=false}:Props){
  const [mode,setMode]=useState<HudHudShelfMode>("hidden");
  const [dragHeight,setDragHeight]=useState<number|null>(null);
  const [expanded,setExpanded]=useState(false);
- const explanationGrip=Boolean(onExplanationExpand&&mode==="hidden");
+ const sheet=useRef<HTMLElement>(null),grip=useRef<Grip|null>(null);
  const previousMode=useRef<HudHudShelfMode>("hidden");
- const sheet=useRef<HTMLElement>(null);
+ const close=()=>{grip.current=null;setDragHeight(null);setMode("hidden")};
  useEffect(()=>{
   const host=sheet.current?.closest(".hhPanes");if(!host)return;
-  const moveTo=(e:Event)=>{
-   const value=(e as CustomEvent).detail;
-   if(value==="full"||value==="half"||value==="hidden"){
-    grip.current=null;touch.current=null;setDragHeight(null);setMode(value);
-   }
-  };
+  const moveTo=(e:Event)=>{if((e as CustomEvent).detail==="hidden")close()};
   const sync=()=>setExpanded(host instanceof HTMLElement&&(host.dataset.expandedPane==="bottom"||host.dataset.focusPane==="bottom"||host.dataset.chatFull==="true"));
   const observer=new MutationObserver(sync);observer.observe(host,{attributes:true,attributeFilter:["data-expanded-pane","data-focus-pane","data-chat-full","data-user-split"]});sync();
   host.addEventListener("hudhud:shelf",moveTo);
   return()=>{host.removeEventListener("hudhud:shelf",moveTo);observer.disconnect()};
  },[]);
- const grip=useRef<Grip|null>(null);
- const touch=useRef<Touch|null>(null);
- // The existing history DOM node remains the ONLY scroll owner.
- // Reset it to the newest complete message when the sheet changes detents,
- // preventing a partially scrolled bubble from reopening underneath the grip.
- useEffect(()=>{
-  const scroller=historyRef.current;
-  if(!scroller)return;
-  scroller.scrollTop=scroller.scrollHeight;
-  const frame=window.requestAnimationFrame(()=>{
-   scroller.scrollTo({top:scroller.scrollHeight,behavior:"instant"});
-  });
-  return()=>window.cancelAnimationFrame(frame);
- },[mode,historyRef]);
  useLayoutEffect(()=>{
-  const host=sheet.current?.closest<HTMLElement>(".hhPanes");
-  const leavingOpen=previousMode.current!==mode&&(mode==="hidden"||previousMode.current==="full"&&mode==="half");
-  previousMode.current=mode;
-  if(leavingOpen&&host&&(host.dataset.chatFull||host.dataset.expandedPane==="bottom"))host.dispatchEvent(new CustomEvent("hudhud:restore-chat-split",{detail:mode}));
-  // Preserve the local unsent message and attachment across layout changes.
-  // Hidden history/composer stay out of pointer and keyboard navigation.
   for(const child of Array.from(sheet.current?.children||[])){
    if(child instanceof HTMLElement&&!child.classList.contains("shcSpeechShelfGrip")){child.inert=mode==="hidden";child.hidden=mode==="hidden";}
   }
  },[mode,children]);
- const restoreSplit=(next:HudHudShelfMode)=>{
-  const host=sheet.current?.closest(".hhPanes");
-  if(!host)return;
-  host.dispatchEvent(new CustomEvent("hudhud:restore-chat-split",{detail:next}));
- };
+ useEffect(()=>{
+  const opening=previousMode.current==="hidden"&&mode!=="hidden";previousMode.current=mode;
+  if(!opening)return;
+  const scroller=historyRef.current;
+  if(scroller)scroller.scrollTop=scroller.scrollHeight;
+  const frame=window.requestAnimationFrame(()=>{
+   if(scroller)scroller.scrollTo({top:scroller.scrollHeight,behavior:"instant"});
+   sheet.current?.dispatchEvent(new Event("hudhud:history-overlay-opened"));
+  });
+  return()=>window.cancelAnimationFrame(frame);
+ },[mode,historyRef]);
  const toggleConversation=()=>{
-  const host=sheet.current?.closest(".hhPanes");if(!host)return;
-  host.dispatchEvent(new Event("hudhud:toggle-conversation-pane"));
+  if(onExplanationExpand){onExplanationExpand();return}
+  sheet.current?.closest(".hhPanes")?.dispatchEvent(new Event("hudhud:toggle-conversation-pane"));
  };
- // Full chat geometry is not a separate conversation. Leaving it must not
- // unmount the visible composer (and its unsent text or selected local photo).
- const move=(deltaY:number)=>setMode(current=>hudHudSpeechShelfNext(current,deltaY));
  const pointerDown=(event:ReactPointerEvent<HTMLDivElement>)=>{
-  if(event.pointerType==="mouse"&&event.button!==0)return;
+  if(!event.isPrimary||event.pointerType==="mouse"&&event.button!==0)return;
   event.preventDefault();event.stopPropagation();
-  const shelf=event.currentTarget.parentElement;
-  if(!shelf)return;
-  grip.current={id:event.pointerId,startY:event.clientY,
-   startHeight:shelf.getBoundingClientRect().height,
-   parentHeight:shelf.parentElement?.getBoundingClientRect().height||shelf.clientHeight,
-   from:mode};
+  const shelf=event.currentTarget.parentElement;if(!shelf)return;
+  grip.current={id:event.pointerId,startX:event.clientX,startY:event.clientY,startHeight:shelf.getBoundingClientRect().height,
+   parentHeight:shelf.parentElement?.getBoundingClientRect().height||shelf.clientHeight,from:mode,lastY:event.clientY,lastAt:event.timeStamp,velocityY:0};
   try{event.currentTarget.setPointerCapture(event.pointerId)}catch{}
  };
  const pointerMove=(event:ReactPointerEvent<HTMLDivElement>)=>{
-  const current=grip.current;
-  if(!current||event.pointerId!==current.id)return;
+  const current=grip.current;if(!current||event.pointerId!==current.id)return;
   event.stopPropagation();
-  if(explanationGrip){setDragHeight(Math.max(44,Math.min(64,44-(event.clientY-current.startY)*.16)));return}
-  setDragHeight(Math.max(44,hudHudSpeechShelfHeight(current.startHeight,event.clientY-current.startY,current.parentHeight)));
+  const dx=event.clientX-current.startX,dy=event.clientY-current.startY,elapsed=event.timeStamp-current.lastAt;
+  if(elapsed>0){current.velocityY=(event.clientY-current.lastY)/elapsed;current.lastY=event.clientY;current.lastAt=event.timeStamp}
+  if(Math.abs(dy)<8||Math.abs(dy)<Math.abs(dx)*1.35)return;
+  setDragHeight(Math.max(44,hudHudSpeechShelfHeight(current.startHeight,dy,current.parentHeight)));
  };
  const pointerUp=(event:ReactPointerEvent<HTMLDivElement>)=>{
-  const current=grip.current;
-  if(!current||event.pointerId!==current.id)return;
+  const current=grip.current;if(!current||event.pointerId!==current.id)return;
   grip.current=null;setDragHeight(null);
-  const delta=event.clientY-current.startY;
-  // A short tap on the tiny visible tab also reveals the drawer.
-  if(explanationGrip){if(Math.abs(delta)<7)onExplanationExpand?.();else if(Math.abs(delta)>=32)onExplanationExpand?.(delta<0)}
-  else if(Math.abs(delta)<7)setMode(current.from==="hidden"?"half":current.from==="half"?"full":"half");
-  else setMode(hudHudSpeechShelfNext(current.from,delta));
+  const elapsed=event.timeStamp-current.lastAt;
+  const velocity=elapsed>120?0:elapsed>8&&Math.abs(event.clientY-current.lastY)>2?(event.clientY-current.lastY)/elapsed:current.velocityY;
+  setMode(hudHudSpeechShelfRelease(current.from,event.clientX-current.startX,event.clientY-current.startY,velocity));
   try{event.currentTarget.releasePointerCapture(event.pointerId)}catch{}
   event.stopPropagation();
  };
  const pointerCancel=()=>{grip.current=null;setDragHeight(null)};
- const touchStart=(event:ReactTouchEvent<HTMLElement>)=>{
-  const target=event.target;
-  // The grip owns its pointer gesture; do not process it twice via touch.
-  if(target instanceof Element&&target.closest(".shcSpeechShelfGrip,button,input,textarea,a"))return;
-  const first=event.touches[0];if(!first)return;
-  touch.current={x:first.clientX,y:first.clientY,scrollTop:historyRef.current?.scrollTop||0,from:mode};
- };
- const touchEnd=(event:ReactTouchEvent<HTMLElement>)=>{
-  const first=touch.current,point=event.changedTouches[0];touch.current=null;
-  const target=event.target;
-  if(target instanceof Element&&target.closest(".shcSpeechShelfGrip,button,input,textarea,a"))return;
-  if(!first||!point)return;
-  const deltaY=point.clientY-first.y,deltaX=point.clientX-first.x;
-  if(target instanceof Element&&target.closest(".shcChatViewControls"))return;
-  if(Math.abs(deltaX)>58&&Math.abs(deltaX)>Math.abs(deltaY)*1.35){
-   if(!onExplanationExpand)onReviewSwipe?.(deltaX<0?1:-1);return;
-  }
-  if(Math.abs(deltaY)<52||Math.abs(deltaY)<Math.abs(deltaX)*1.3)return;
-  // If reviewing older messages, a downward swipe scrolls history first.
-  // Only a swipe starting at its top is allowed to collapse the shelf.
-  if(first.from==="full"&&deltaY>0&&first.scrollTop>4)return;
-  move(deltaY);
- };
+ // Accessible keyboard equivalent on the actual handle only.
  const keyDown=(event:ReactKeyboardEvent<HTMLDivElement>)=>{
-  if(explanationGrip){if(["ArrowUp","ArrowDown","Enter"," ","Home","End"].includes(event.key)){event.preventDefault();event.stopPropagation();onExplanationExpand?.(event.key==="ArrowUp"||event.key==="End"?true:event.key==="ArrowDown"||event.key==="Home"?false:undefined)}return}
-  if(event.key==="ArrowUp"){event.preventDefault();event.stopPropagation();move(-70)}
-  else if(event.key==="ArrowDown"){event.preventDefault();event.stopPropagation();move(70)}
-  else if(event.key==="Enter"||event.key===" "){
-   event.preventDefault();event.stopPropagation();
-   setMode(current=>current==="hidden"?"half":current==="half"?"full":"half");
-  }
-  else if(event.key==="Home"){event.preventDefault();event.stopPropagation();setMode(current=>current==="full"?"half":"hidden")}
-  else if(event.key==="End"){event.preventDefault();event.stopPropagation();setMode("full")}
+  if(!["ArrowUp","ArrowDown","Home","End","Escape"].includes(event.key))return;
+  event.preventDefault();event.stopPropagation();
+  if(event.key==="Escape"||event.key==="Home")close();
+  else if(event.key==="End")setMode("full");
+  else setMode(current=>hudHudSpeechShelfNext(current,event.key==="ArrowUp"?-70:70));
  };
+ const paneExpanded=onExplanationExpand?explanationExpanded:expanded;
  return <>
-  <div className="shcChatViewControls" data-explanation-grip={explanationGrip} role="group" aria-label="Conversation view controls" onClick={event=>event.stopPropagation()}>
-   <button type="button" className="shcChatSplitArrow" aria-label={expanded&&mode==="full"?"Restore equal visual and conversation panes":"Expand conversation pane"} aria-expanded={expanded&&mode==="full"} title={expanded&&mode==="full"?"Restore equal panes":"Expand conversation"} onClick={toggleConversation}>{expanded&&mode==="full"?"↓":"↑"}</button>
-   {mode!=="hidden"&&<button type="button" aria-label="Close conversation and return to presentation" title="Return to presentation" onClick={()=>restoreSplit("hidden")}>×</button>}
+  <div className="shcChatViewControls" data-explanation-grip={false} role="group" aria-label="Speech view controls" onClick={event=>event.stopPropagation()}>
+   <button type="button" className="shcChatSplitArrow" aria-label={paneExpanded?"Restore equal visual and speech panes":"Expand speech pane"} aria-expanded={paneExpanded} title={paneExpanded?"Restore equal panes":"Expand speech"} onClick={toggleConversation}>{paneExpanded?"↓":"↑"}</button>
+   {mode!=="hidden"&&<button type="button" aria-label="Close conversation overlay" title="Close conversation overlay" onClick={close}>×</button>}
   </div>
-  <section className="shcSpeechShelf" data-mode={mode} data-explanation-grip={explanationGrip} ref={sheet}
+  <section className="shcSpeechShelf" data-mode={mode} data-explanation-grip={false} ref={sheet}
    data-dragging={dragHeight!==null?"true":"false"}
    style={dragHeight!==null?({"--shc-shelf-drag-height":dragHeight+"px"} as CSSProperties):undefined}
-   role="region" aria-label="Earlier speech history. Swipe up to expand or down to hide."
-   onTouchStart={touchStart} onTouchEnd={touchEnd} onTouchCancel={()=>{touch.current=null}}>
+   role="region" aria-label="Conversation history overlay. Drag the handle up or down.">
    <div className="shcSpeechShelfGrip" role="slider" tabIndex={0}
-    aria-label={explanationGrip?"Expand or collapse explanation":"Open or close message history and controls"} aria-orientation="vertical"
-    aria-valuemin={0} aria-valuemax={explanationGrip?1:2}
-    aria-valuenow={explanationGrip?Number(explanationExpanded):mode==="hidden"?0:mode==="half"?1:2}
-    aria-valuetext={explanationGrip?(explanationExpanded?"Expanded":"Collapsed"):mode==="hidden"?"Hidden":mode==="half"?"Half open":"Expanded"}
-    onPointerDown={pointerDown} onPointerMove={pointerMove}
-    onPointerUp={pointerUp} onPointerCancel={pointerCancel}
+    aria-label="Drag to open or close conversation history" aria-orientation="vertical"
+    aria-valuemin={0} aria-valuemax={2} aria-valuenow={mode==="hidden"?0:mode==="half"?1:2}
+    aria-valuetext={mode==="hidden"?"Hidden":mode==="half"?"Half open":"Expanded"}
+    onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerCancel}
     onLostPointerCapture={pointerCancel} onKeyDown={keyDown}>
     <span className="shcSpeechShelfGripLine" aria-hidden="true"/>
    </div>
-   {/* Existing hidden-mode display:none and inert keep the mounted draft private. */}
    {children}
   </section>
  </>;

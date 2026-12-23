@@ -314,3 +314,21 @@
 @media(prefers-reduced-motion:reduce){
  .hhVisualizerPreview,.hhVisualizerPreview svg,.hhVisualizerSaved,.hhVisualizerSaved strong,.hhVisualizerSaved span{animation:none!important}
 }
+
+/* Desktop has one native input with the caret and text over the background. */
+@layer homePanes {
+ @media(min-width:768px) and (hover:hover) and (pointer:fine){
+  .hhPanes>.shcRestoredCommandDock .hhLightKeyboard,.hhPanes .hhDraftFeedback{display:none!important}
+  .hhPanes>.shcRestoredCommandDock .shcSpeechWindow:has(>.hhLightKeyboard[data-compact=true][data-visible=true]){--hh-keyboard-space:0px!important}
+  .hhPanes .hhLightChatBar,.hhPanes .hhLightChatBar:is(:focus-within,[data-drafting=true]),.hhPanes .shcMessengerInputRow,.hhPanes .shcMessengerInputRow:focus-within{
+   min-height:42px!important;background:transparent!important;border:0!important;box-shadow:none!important;outline:0!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important
+  }
+  .hhPanes>.shcRestoredCommandDock .shcSpeechWindow:has(>.hhLightKeyboard[data-compact=true][data-visible=true])>.hhLightChatBar[data-compact=true]{bottom:44px!important}
+  .hhPanes :is(.hhLightChatBar>textarea,.shcMessengerInput){background:transparent!important;border:0!important;box-shadow:none!important;outline:0!important;caret-color:currentColor}
+  .hhPanes :is(.hhLightChatBar>textarea,.shcMessengerInput):focus-visible{box-shadow:inset 0 -1px 0 currentColor!important}
+  .hhPanes .hhLightChatBar>.hhLightPhotoAdd{background:transparent!important}
+  .hhPanes .hhDesktopDictationInterim{position:absolute;inset:auto 6px calc(100% + 2px);font:12px/1.35 system-ui;max-height:3em;overflow:auto;opacity:.8;pointer-events:none}
+  .hhPanes .shcMessengerComposer{background:transparent!important}
+ }
+ @media(forced-colors:active){.hhPanes :is(.hhLightChatBar>textarea,.shcMessengerInput):focus-visible{outline:1px solid Highlight!important;outline-offset:1px}}
+}

@@ -92,12 +92,11 @@ export function mountPaneCamera(root:HTMLElement,reveal:(pane:Pane)=>void,onLowe
  // transition. No fullscreen remount, no separate camera, no change to audio.
  function toggleConversationPane(){
   cancelLowerTap();last=null;
-  const full=!!root.querySelector('.shcSpeechShelf[data-mode="full"]');
-  const expanded=full&&(root.dataset.expandedPane==="bottom"||root.dataset.focusPane==="bottom"||root.dataset.chatFull==="true");
+  const expanded=root.dataset.expandedPane==="bottom"||root.dataset.focusPane==="bottom"||root.dataset.chatFull==="true";
   delete root.dataset.chatFull;delete root.dataset.full;delete root.dataset.focusPane;
   if(expanded)clearUserSplit();
   else setUserSplit(nextPaneSplit(false,"bottom"),"expanded");
-  root.dispatchEvent(new CustomEvent("hudhud:shelf",{detail:"full"}));
+  // Speech expansion never opens the history overlay.
  }
 
  function setExplanationExpanded(desired?:boolean){

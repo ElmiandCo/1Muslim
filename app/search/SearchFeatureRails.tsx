@@ -71,6 +71,31 @@ type Episode={video_id:string;title:string|null;canonical_title:string|null;epis
  */
 export default function SearchFeatureRails({query="",images,onPhotoQuery,onProfile,layout="default"}:{query?:string;images?:unknown;onPhotoQuery:(question:string)=>void;onProfile?:()=>void;layout?:"default"|"editorial"}){
   const rail=useRef<HTMLElement>(null);
+  const lowerPage=useRef<HTMLElement>(null);
+  // Lower Home sections settle in once as they enter view, without moving the
+  // surrounding panes or introducing another scroll owner. No pre-hidden cards.
+  useEffect(()=>{
+   const root=lowerPage.current;
+   if(layout!=="editorial"||!root||typeof IntersectionObserver==="undefined")return;
+   const reduced=matchMedia("(prefers-reduced-motion: reduce)");
+   const seen=new WeakSet<Element>(),animations=new Set<Animation>();
+   const cancel=()=>{for(const animation of animations)animation.cancel();animations.clear()};
+   const observer=new IntersectionObserver(entries=>{
+    for(const entry of entries){
+     if(!entry.isIntersecting||seen.has(entry.target))continue;
+     seen.add(entry.target);observer.unobserve(entry.target);
+     if(reduced.matches||document.hidden||entry.target.contains(document.activeElement))continue;
+     const node=entry.target as HTMLElement;
+     if(typeof node.animate!=="function")continue;
+     const animation=node.animate([{opacity:.72,translate:"0 10px"},{opacity:1,translate:"0 0px"}],{duration:440,easing:"cubic-bezier(.2,.8,.2,1)"});
+     animations.add(animation);animation.onfinish=()=>animations.delete(animation);animation.oncancel=()=>animations.delete(animation);
+    }
+   },{threshold:0.08});
+   const sync=()=>{for(const child of Array.from(root.children))if(!seen.has(child))observer.observe(child)};
+   sync();const mutations=new MutationObserver(sync);mutations.observe(root,{childList:true});
+   reduced.addEventListener("change",cancel);
+   return()=>{mutations.disconnect();observer.disconnect();reduced.removeEventListener("change",cancel);cancel()};
+  },[layout]);
   const [lastQuery,setLastQuery]=useState("");
   const [searchedPhotos,setSearchedPhotos]=useState<GalleryPhoto[]>([]);
   const [approvedMovies,setApprovedMovies]=useState<{id:string;title:string;cover:string|null}[]>([]);
@@ -236,7 +261,7 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,onProfi
     <span className="dsGalleryPlay" aria-hidden="true">▶</span>
     <span className="dsGalleryCaption"><strong>DeepWatch</strong><small>{episode?"Movie · "+episode.title:"Movies · Cinema & shows"}</small></span>
   </Link>;
-  if(editorial)return <section className="dsExploreFeatureSection hhLaunchpad" aria-label="Explore 1Muslim">
+  if(editorial)return <section ref={lowerPage} className="dsExploreFeatureSection hhLaunchpad" aria-label="Explore 1Muslim">
     <HomePulseTopics/>
     <div className="dsSectionHead"><h2>Explore 1Muslim</h2></div>
     <nav className="hhLaunchApps" aria-label="1Muslim apps and widgets" tabIndex={0}>

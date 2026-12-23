@@ -11,10 +11,10 @@ const SYMBOLS=["1234567890","@#$%&*()-","!?.,:;/'"];
 const EMOJI=["😊","❤️","😂","👍","✨","🤔","🤲","☝️","🌙","📚","💚","👋","🙏","🌍","✅"];
 const LIMIT=1800;
 const MAX_IMAGE=10*1024*1024;
-type Props={idle:boolean;available:boolean;searchKey:string;listening:boolean;onSend:(text:string)=>void;onHistory:()=>void;
- compact?:boolean;response?:string;transcript?:string;preparing?:boolean;speaking?:boolean;permissionReady?:boolean;micNotice?:string;onTalk?:()=>void;onExpand?:()=>void;onNavigate?:(direction:1|-1)=>void;presentationActive?:boolean};
+type Props={idle:boolean;available:boolean;searchKey:string;listening:boolean;onSend:(text:string)=>void;
+ compact?:boolean;response?:string;transcript?:string;preparing?:boolean;speaking?:boolean;permissionReady?:boolean;micNotice?:string;onTalk?:()=>void;onNavigate?:(direction:1|-1)=>void;presentationActive?:boolean};
 
-export default function HudHudLightKeyboard({idle,available,searchKey,listening,onSend,onHistory,compact=false,response="",transcript="",preparing=false,speaking=false,permissionReady=true,micNotice="",onTalk,onExpand,onNavigate,presentationActive=false}:Props){
+export default function HudHudLightKeyboard({idle,available,searchKey,listening,onSend,compact=false,response="",transcript="",preparing=false,speaking=false,permissionReady=true,micNotice="",onTalk,onNavigate,presentationActive=false}:Props){
  const [writing,setWriting]=useState(emptyWritingDraft);
  const draft=writing.text;
  const [drafting,setDrafting]=useState(false),[interim,setInterim]=useState("");
@@ -30,6 +30,12 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
  const setDraft=(next:string|((old:string)=>string))=>setWriting(old=>editWritingDraft(old,typeof next==="function"?next(old.text):next));
  const flash=(key:string)=>{if(popTimer.current)clearTimeout(popTimer.current);setKeyPop({key,seq:++popSeq.current});popTimer.current=setTimeout(()=>setKeyPop(null),230)};
  const [native,setNative]=useState(false);
+ const [desktop,setDesktop]=useState(false);
+ useEffect(()=>{
+  const media=window.matchMedia("(min-width:768px) and (hover:hover) and (pointer:fine)");
+  const sync=()=>setDesktop(media.matches);sync();media.addEventListener("change",sync);
+  return()=>media.removeEventListener("change",sync);
+ },[]);
  const [shift,setShift]=useState(false);
  const [symbols,setSymbols]=useState(false);
  const [emoji,setEmoji]=useState(false);
@@ -38,7 +44,7 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
  const [preview,setPreview]=useState("");
  const [notice,setNotice]=useState("");
  const input=useRef<HTMLTextAreaElement>(null),fileInput=useRef<HTMLInputElement>(null);
- const visible=available&&compact&&!native&&(mode==="keys"||(mode==="auto"&&(idle||compact&&!listening&&!preparing)));
+ const visible=available&&compact&&!native&&!desktop&&(mode==="keys"||(mode==="auto"&&(idle||compact&&!listening&&!preparing)));
  const voiceMode=compact&&!native&&!drafting&&(mode==="voice"||mode==="auto"&&listening&&!visible);
  useEffect(()=>{
   if(!available||!compact)return;
@@ -62,7 +68,7 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
   const url=URL.createObjectURL(photo);setPreview(url);
   return()=>URL.revokeObjectURL(url);
  },[photo]);
- const keys=()=>{input.current?.blur();setNative(false);setMode("keys")};
+ const keys=()=>{if(desktop)input.current?.focus({preventScroll:true});else{input.current?.blur();setNative(false)}setMode("keys")};
  const voice=()=>{stopDraftDictation();input.current?.blur();setNative(false);setMode("voice")};
  const talk=()=>{
   if(!available)return;
@@ -87,7 +93,7 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
  const send=(event?:FormEvent)=>{
   event?.preventDefault();
   if(photo){setNotice("Remove the photo to send text. Image sending is not connected here yet.");return}
-  if(!draft.trim()){onHistory();return}
+  if(!draft.trim())return
   input.current?.blur();animateHudHudPage("scroll-top");
   finishDraft();onSend(draft.trim());setWriting(emptyWritingDraft);setShift(false);setSymbols(false);setEmoji(false);setNotice("");
  };
@@ -98,8 +104,8 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
  };
  return <>
   {available&&compact&&<HudHudConversationRibbon response={response} transcript={transcript} listening={listening} speaking={speaking} preparing={preparing}
-   permissionReady={permissionReady} micNotice={micNotice} voiceMode={voiceMode} draft={draft} draftActive={drafting||native} talkIntent={talkIntent} onTalk={talk} onExpand={onExpand??onHistory} onNavigate={onNavigate} presentationActive={presentationActive}/>}
-  <div className="hhLightKeyboard" data-visible={visible?"true":"false"} data-compact={compact?"true":"false"}
+   permissionReady={permissionReady} micNotice={micNotice} voiceMode={voiceMode} draft={draft} draftActive={drafting||native} talkIntent={talkIntent} onTalk={talk} onNavigate={onNavigate} presentationActive={presentationActive}/>}
+  {!desktop&&<div className="hhLightKeyboard" data-visible={visible?"true":"false"} data-compact={compact?"true":"false"}
    inert={!visible} aria-hidden={!visible} role="group" aria-label="HudHud quick keyboard"
    onPointerDown={keepFocus} onClick={event=>event.stopPropagation()}>
    <div className="hhLightKeyboardDeck">
@@ -120,8 +126,8 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
     </div>
    </div>
    <span className="hhLightSweep" aria-hidden="true"/>
-  </div>
-  <form className="hhOpenChatBar hhLightChatBar" data-voice-mode={voiceMode?"true":"false"} data-compact={compact?"true":"false"} data-speaking={speaking?"true":"false"} data-drafting={drafting?"true":"false"}
+  </div>}
+  <form className="hhOpenChatBar hhLightChatBar" data-desktop={desktop} data-voice-mode={voiceMode?"true":"false"} data-compact={compact?"true":"false"} data-speaking={speaking?"true":"false"} data-drafting={drafting?"true":"false"}
    onSubmit={send} onClick={event=>event.stopPropagation()}>
    {available&&<><button type="button" className="hhLightPhotoAdd" aria-label="Add a photo" onClick={()=>fileInput.current?.click()}>＋</button>
    <input type="file" accept="image/*" ref={fileInput} hidden onChange={attach} aria-label="Choose a photo"/></>}
@@ -130,8 +136,8 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
     onChange={event=>{begin();setDraft(event.target.value)}} onFocus={()=>{begin();setNative(true)}} onBlur={()=>setNative(false)}
     onKeyDown={event=>{if(event.nativeEvent.isComposing)return;if(event.key==="Enter"&&!event.shiftKey&&matchMedia("(pointer:fine)").matches){event.preventDefault();send()}}}/>
    {available&&compact&&<button type="button" className="hhDraftMic" aria-label={dictating?"Stop dictating into draft":"Dictate into draft"} aria-pressed={dictating} onClick={()=>{if(draftingRef.current){stopDraftDictation();return}begin();draftingRef.current=Symbol();setDictating(true);if(!listening)onTalk?.()}}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></svg></button>}
-   <button type="submit" aria-label={draft.trim()?"Send message to HudHud":"Open chat history"} disabled={!!photo}>↑</button>
-   {drafting&&<div className="hhDraftFeedback">
+   <button type="submit" aria-label="Send message to HudHud" disabled={!!photo||!draft.trim()}>↑</button>
+   {drafting&&!desktop&&<div className="hhDraftFeedback">
     <div className="hhDraftTools" aria-label="Draft editing tools">
     {interim&&<span className="hhDraftInterim" aria-label="Uncommitted dictation">{interim}</span>}
     <button type="button" disabled={!writing.undo.length} onClick={()=>setWriting(undoWritingDraft)}>Undo</button>
@@ -140,6 +146,7 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
     <button type="button" onClick={finishDraft}>Done editing</button>
     </div>
    </div>}
+   {desktop&&interim&&<span className="hhDesktopDictationInterim" role="status">{interim}</span>}
    {photo&&<div className="hhLightPhotoPreview">
     {preview&&<img src={preview} alt="Selected photo preview"/>}
     <span title={photo.name}>Photo preview</span>

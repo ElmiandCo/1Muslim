@@ -529,3 +529,17 @@
  @media(prefers-reduced-motion:reduce),(update:slow){.hhPanes .shcSpeechShelf .shcSpeechShelfGripLine{animation:none!important;transition:none!important}}
 }
 @keyframes hhGripBreathe{0%,76%,100%{transform:translateY(9px) scaleX(1)}82%{transform:translateY(5px) scale(1.12,1.15)}90%{transform:translateY(9px) scale(.95,.9)}}
+
+/* Absolute overlay: only the centered 84x44 handle receives drag gestures. */
+@layer homePanes {
+ .hhPanes>.shcRestoredCommandDock .shcSpeechShelf[data-mode=hidden]:not([data-dragging=true]){
+  width:84px!important;left:calc(50% - 42px)!important;right:auto!important;bottom:0!important;pointer-events:none!important
+ }
+ .hhPanes>.shcRestoredCommandDock .shcSpeechShelf>.shcSpeechShelfGrip{
+  width:84px!important;align-self:center;pointer-events:auto!important;touch-action:none!important;cursor:grab
+ }
+ .hhPanes>.shcRestoredCommandDock .shcSpeechShelf[data-dragging=true]>.shcSpeechShelfGrip{cursor:grabbing}
+ .hhPanes>.shcRestoredCommandDock .shcSpeechShelf[data-dragging=true]{height:var(--shc-shelf-drag-height,44px)!important;transition:none!important}
+ .hhPanes>.shcRestoredCommandDock .shcSpeechShelf:not([data-dragging=true]){transition:height .32s cubic-bezier(.2,.82,.24,1),box-shadow .32s ease!important}
+ @media(prefers-reduced-motion:reduce),(update:slow){.hhPanes>.shcRestoredCommandDock .shcSpeechShelf{transition:none!important}}
+}

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {hudHudSpeechShelfNext,hudHudSpeechShelfHeight} from "../app/lib/hudhud-speech-shelf.mjs";
+import {hudHudSpeechShelfNext,hudHudSpeechShelfHeight,hudHudSpeechShelfRelease} from "../app/lib/hudhud-speech-shelf.mjs";
 import {hudHudConversationLines,hudHudConversationRole} from "../app/lib/hudhud-conversation-ribbon.mjs";
 import {hudHudQuickReactionBeats,hudHudQuickReactionIndex} from "../app/lib/hudhud-quick-reaction.mjs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
@@ -33,10 +33,10 @@ test("history is a shelf only inside docked HudHud, not a duplicate history or n
  assert.match(card,/\.shcSpeechShelf,\.shcCommandResizeHandle/);
  assert.doesNotMatch(card,/\.shcSpeechShelf,\.shcMessengerComposer/);
  assert.match(shelf,/const \[mode,setMode\]=useState<HudHudShelfMode>\("hidden"\)/);
- assert.match(shelf,/onTouchStart=\{touchStart\}/);
- assert.match(shelf,/onTouchEnd=\{touchEnd\}/);
+ assert.doesNotMatch(shelf,/onTouchStart=|onTouchEnd=/);
+ assert.match(shelf,/onPointerDown=\{pointerDown\}/);
  assert.match(shelf,/onPointerMove=\{pointerMove\}/);
- assert.match(shelf,/first\.from==="full"&&deltaY>0&&first\.scrollTop>4/);
+ assert.match(shelf,/setMode\(hudHudSpeechShelfRelease\(current\.from/);
  assert.match(shelf,/aria-valuetext/);
  assert.match(shelf,/useEffect\(\(\)=>\{/);
  assert.match(shelf,/historyRef\.current/);
@@ -185,7 +185,7 @@ test("compact response uses existing voice state, local draft and explicit submi
  assert.match(keyboard,/URL\.revokeObjectURL\(url\)/);
  assert.match(keyboard,/if\(photo\)\{setNotice\(/);
  assert.doesNotMatch(keyboard+ribbon,/fetch\(|getUserMedia|SpeechRecognition|speechSynthesis|localStorage|sessionStorage/);
- assert.match(ribbon,/onExpand\(\)/);
+ assert.doesNotMatch(ribbon,/onExpand\(\)/);
  assert.match(ribbon,/data-fading=\{fading/);
  assert.match(ribbon,/hhConversationThinking" aria-hidden="true"/);
  assert.match(css,/hhConversationWordYield/);
@@ -402,4 +402,38 @@ test("idle preview selects a local visual preference and never starts audio reco
  assert.ok(stack.includes('onSelectSlide(next)'));
  assert.ok(stack.includes('className="hhVisualizerSaved"'));
  assert.doesNotMatch(ribbon,/getUserMedia|SpeechRecognition|speechSynthesis/);
+});
+
+
+test("handle-only history motion rejects taps and diagonals, fast downward throw closes",()=>{
+ for(const mode of ["hidden","half","full"]){
+  assert.equal(hudHudSpeechShelfRelease(mode,0,0,0),mode);
+  assert.equal(hudHudSpeechShelfRelease(mode,80,-55,0),mode);
+  assert.equal(hudHudSpeechShelfRelease(mode,2,-14,0),mode);
+ }
+ assert.equal(hudHudSpeechShelfRelease("hidden",3,-75,-.6),"half");
+ assert.equal(hudHudSpeechShelfRelease("half",3,-75,-.6),"full");
+ assert.equal(hudHudSpeechShelfRelease("full",3,80,.3),"half");
+ assert.equal(hudHudSpeechShelfRelease("full",3,28,1.1),"hidden");
+ assert.equal(hudHudSpeechShelfRelease("half",3,70,.3),"hidden");
+ assert.equal(hudHudSpeechShelfRelease("hidden",0,100,2),"hidden");
+ const view=read("app/search/HudHudSpeechShelf.tsx"),stack=read("app/search/SearchHudHudCardStack.tsx"),css=read("app/search/search-hudhud-speech-shelf.css");
+ assert.match(view,/detail==="hidden"\)close\(\)/);
+ assert.doesNotMatch(view,/restore-chat-split|onTouchStart=|onTouchEnd=/);
+ assert.match(view,/onClick=\{close\}/);
+ assert.match(css,/width:84px!important;left:calc\(50% - 42px\)!important/);
+ assert.match(stack,/const expandConversation=\(\)=>\{\s*panes\.camera\.current\?\.setExplanationExpanded\(\)/);
+});
+test("desktop native input has no virtual keys, draft strip or empty-submit history opener",()=>{
+ const keys=read("app/search/HudHudLightKeyboard.tsx"),css=read("app/search/hudhud-light-keyboard.css"),inline=read("app/search/hudhud-card-composer.css");
+ assert.match(keys,/\(min-width:768px\) and \(hover:hover\) and \(pointer:fine\)/);
+ assert.match(keys,/const visible=available&&compact&&!native&&!desktop/);
+ assert.match(keys,/\{!desktop&&<div className="hhLightKeyboard"/);
+ assert.match(keys,/drafting&&!desktop&&/);
+ assert.match(keys,/if\(!draft\.trim\(\)\)return/);
+ assert.doesNotMatch(keys,/onHistory\(/);
+ assert.match(keys,/disabled=\{!!photo\|\|!draft\.trim\(\)\}/);
+ assert.match(keys,/event\.key==="Enter"&&!event\.shiftKey/);
+ assert.match(css,/background:transparent!important;border:0!important;box-shadow:none!important;outline:0!important/);
+ assert.match(inline,/\.hhInlineDraftActions>button:not\(\.hhInlineComposeMic\)\{display:none!important\}/);
 });

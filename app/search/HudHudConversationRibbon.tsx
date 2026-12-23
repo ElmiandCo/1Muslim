@@ -4,9 +4,9 @@ import {VISUALIZERS,readVisualizer,saveVisualizer,visualizerTransform} from "../
 import {strandPath,RIBBON_STRANDS} from "../lib/hudhud-ribbon";
 import {hudHudConversationLines,hudHudConversationRole} from "../lib/hudhud-conversation-ribbon.mjs";
 
-type Props={response:string;transcript:string;listening:boolean;speaking:boolean;preparing:boolean;permissionReady:boolean;micNotice?:string;voiceMode:boolean;draft?:string;draftActive?:boolean;talkIntent?:boolean;onTalk:()=>void;onExpand:()=>void;onNavigate?:(direction:1|-1)=>void;presentationActive?:boolean};
+type Props={response:string;transcript:string;listening:boolean;speaking:boolean;preparing:boolean;permissionReady:boolean;micNotice?:string;voiceMode:boolean;draft?:string;draftActive?:boolean;talkIntent?:boolean;onTalk:()=>void;onNavigate?:(direction:1|-1)=>void;presentationActive?:boolean};
 /** A display of the existing turn, never another recognizer or submit timer. */
-export default function HudHudConversationRibbon({response,transcript,listening,speaking,preparing,permissionReady,micNotice="",voiceMode,draft="",draftActive=false,talkIntent=false,onTalk,onExpand,onNavigate,presentationActive=false}:Props){
+export default function HudHudConversationRibbon({response,transcript,listening,speaking,preparing,permissionReady,micNotice="",voiceMode,draft="",draftActive=false,talkIntent=false,onTalk,onNavigate,presentationActive=false}:Props){
  const [retained,setRetained]=useState("");
  const scroll=useRef<HTMLDivElement>(null),follow=useRef(true);
  const gesture=useRef<{x:number;y:number;top:number;overflow:boolean}|null>(null);
@@ -53,9 +53,7 @@ export default function HudHudConversationRibbon({response,transcript,listening,
    const direction=dx<0?1:-1;ignoreClickUntil.current=Date.now()+350;
    if(idleAllowed)stepPreview(direction);else onNavigate?.(direction);return
   }
-  if(dy< -54&&Math.abs(dy)>Math.abs(dx)*1.35&&(!first.overflow||first.top<=4&&role!=="user")){
-   ignoreClickUntil.current=Date.now()+350;onExpand();
-  }
+  // Vertical swipes remain native reading gestures, never drawer opens.
  };
  return <section className="hhConversationRibbon" data-compact="true" data-voice-mode={voiceMode?"true":"false"}
   data-role={role} data-speaking={speaking?"true":"false"} data-fading={fading?"true":"false"} data-idle={showIdle?"true":"false"} data-erasing={erasing?"true":"false"} data-draft={visibleDraft?"true":"false"}
