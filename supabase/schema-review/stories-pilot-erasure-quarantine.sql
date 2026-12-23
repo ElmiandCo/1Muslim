@@ -170,9 +170,9 @@ returns boolean language sql stable security definer set search_path='' as $$
    or case when jsonb_typeof(j.state->'shots')='array'
        then jsonb_array_length(j.state->'shots')<>2 else true end
    or case when jsonb_typeof(j.state->'shots'->0)='object'
-       then (j.state->'shots'->0 - array['seconds','assetId','assetSha256','attempt']) <> '{}'::jsonb else true end
+       then ((j.state->'shots'->0) - array['seconds','assetId','assetSha256','attempt']) <> '{}'::jsonb else true end
    or case when jsonb_typeof(j.state->'shots'->1)='object'
-       then (j.state->'shots'->1 - array['seconds','assetId','assetSha256','attempt']) <> '{}'::jsonb else true end
+       then ((j.state->'shots'->1) - array['seconds','assetId','assetSha256','attempt']) <> '{}'::jsonb else true end
    or j.committed_cents<>0 or j.state->'committedCents' is distinct from '0'::jsonb
    or j.state->'replacementUsed' is distinct from 'false'::jsonb
    or j.state->'shots'->0->'attempt' is distinct from 'null'::jsonb
