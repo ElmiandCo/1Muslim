@@ -7,8 +7,8 @@ const memberships=[{conversation_id:cid,user_id:owner,last_read_at:"2026-12-22T1
 const scopes=incomingMessageScopes(owner,memberships,[cid,foreign],peers,profiles);
 const message={id,conversation_id:cid,sender_id:peer,body:"Real message",attachment_type:null,created_at:at,deleted_at:null};
 test("scope excludes foreign, blocked/missing and own sender; safe exact unread filter",()=>{
- assert.deepEqual(scopes,[{id:cid,last:"2026-12-22T17:00:00.000Z",senders:[peer]}]);
- assert.match(incomingMessageFilter(scopes,true),/created_at\.gt\.2026-12-22T17:00:00\.000Z/);
+ assert.deepEqual(scopes,[{id:cid,last:"2026-12-22T17:00:00.000000Z",senders:[peer]}]);
+ assert.match(incomingMessageFilter(scopes,true),/created_at\.gt\.2026-12-22T17:00:00\.000000Z/);
  assert.doesNotMatch(incomingMessageFilter(scopes),new RegExp(blocked));
  assert.equal(incomingMessageFilter([{id:"x),or(",last:null,senders:[peer]}]),"");
 });
@@ -93,4 +93,16 @@ test("follow and friend previews open the actual member directory and preserve s
  for(const href of ["/profile?member="+peer,expected+"&next=/admin",expected.replace("muslimeen","profile")]){
   assert.equal(decodeIncomingView({owner,groups:[{kind:"notifications",rows:[{...rows[0],href}],unread:0}]},owner,origin).length,0);
  }
+});
+
+
+test("unread preview and SQL filter preserve PostgreSQL microsecond precision",()=>{
+ const last="2026-12-22T12:00:00.000123-05:00";
+ const precise=incomingMessageScopes(owner,[{conversation_id:cid,user_id:owner,last_read_at:last}],[cid],peers,profiles);
+ assert.equal(precise[0].last,"2026-12-22T17:00:00.000123Z");
+ assert.match(incomingMessageFilter(precise,true),/created_at\.gt\.2026-12-22T17:00:00\.000123Z/);
+ for(const [created_at,unread] of [["2026-12-22T17:00:00.000122Z",false],["2026-12-22T17:00:00.000123Z",false],["2026-12-22T17:00:00.000124Z",true],["2026-12-22T12:00:00.000124-05:00",true],["2026-12-22T17:00:00.001Z",true]]){
+  assert.equal(projectIncomingMessages([{...message,created_at}],precise,profiles,origin)[0].unread,unread);
+ }
+ assert.equal(incomingMessageScopes(owner,[{conversation_id:cid,user_id:owner,last_read_at:"2026-12-22T17:00:00Z),or("}],[cid],peers,profiles).length,0);
 });

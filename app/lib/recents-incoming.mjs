@@ -4,6 +4,14 @@ export const validIncomingId=v=>typeof v==="string"&&new RegExp("^"+UUID+"$","i"
 const record=v=>Boolean(v&&typeof v==="object"&&!Array.isArray(v));
 export const incomingText=(v,max=120)=>typeof v==="string"?v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g," ").trim().slice(0,max):"";
 const iso=v=>typeof v==="string"&&Number.isFinite(Date.parse(v))?new Date(v).toISOString():null;
+// PostgreSQL timestamps have microsecond precision; Date alone drops three
+// digits, making the SQL badge and JavaScript preview disagree near read time.
+const preciseIso=v=>{
+ if(typeof v!=="string")return null;
+ const match=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.(\d{1,6}))?(?:Z|[+-]\d{2}:\d{2})$/i.exec(v);
+ const normalized=match&&iso(v);
+ return normalized&&/^\d{4}-/.test(normalized)?normalized.slice(0,-1)+(match[1]??"").padEnd(6,"0").slice(3)+"Z":null;
+};
 export function incomingAvatar(value,origin){
  if(typeof value!=="string"||value.length>1500)return null;
  const safePath=p=>/^[a-zA-Z0-9_./%-]+$/.test(p)&&!p.includes("..")&&!/%2e|%2f|%5c|%25/i.test(p);
@@ -34,7 +42,7 @@ export function incomingMessageScopes(owner,memberships,accepted,peers,profiles)
  const allowed=new Set((accepted??[]).filter(validIncomingId)),visible=new Set((profiles??[]).filter(p=>validIncomingId(p?.id)).map(p=>p.id)),seen=new Set();
  return (memberships??[]).slice(0,24).flatMap(row=>{
   if(row?.user_id!==owner||!validIncomingId(row.conversation_id)||!allowed.has(row.conversation_id)||seen.has(row.conversation_id))return [];
-  const last=row.last_read_at===null?null:iso(row.last_read_at);
+  const last=row.last_read_at===null?null:preciseIso(row.last_read_at);
   if(row.last_read_at!==null&&!last)return [];
   seen.add(row.conversation_id);
   const senders=[...new Set((peers??[]).filter(p=>p?.conversation_id===row.conversation_id&&validIncomingId(p.user_id)&&p.user_id!==owner&&visible.has(p.user_id)).map(p=>p.user_id))];
@@ -46,7 +54,7 @@ export function incomingMessageFilter(scopes,unread=false){
  for(const scope of (scopes??[]).slice(0,24)){
   if(!validIncomingId(scope?.id)||!Array.isArray(scope.senders)||!scope.senders.length||scope.senders.length>100||!scope.senders.every(validIncomingId))continue;
   const parts=["conversation_id.eq."+scope.id,"sender_id.in.("+scope.senders.join(",")+")"];
-  if(unread&&scope.last!==null){const at=iso(scope.last);if(!at)continue;parts.push("created_at.gt."+at)}
+  if(unread&&scope.last!==null){const at=preciseIso(scope.last);if(!at)continue;parts.push("created_at.gt."+at)}
   clauses.push("and("+parts.join(",")+")");
  }
  return clauses.join(",");
@@ -55,9 +63,9 @@ export function projectIncomingMessages(rows,scopes,profiles,origin){
  const map=new Map((profiles??[]).map(p=>[p.id,p])),seen=new Set(),out=[];
  for(const row of rows??[]){
   const scope=(scopes??[]).find(s=>s.id===row?.conversation_id&&s.senders.includes(row.sender_id));
-  const actor=map.get(row?.sender_id),at=iso(row?.created_at);
+  const actor=map.get(row?.sender_id),at=preciseIso(row?.created_at);
   if(!scope||!actor||!validIncomingId(row?.id)||!at||seen.has(row.id)||row.deleted_at!==null)continue;
-  seen.add(row.id);out.push({id:row.id,title:incomingText(actor.display_name,70)||"Member",body:row.attachment_type?"Attachment":incomingText(row.body,120)||"Message",avatar:incomingAvatar(actor.avatar_url,origin),at,unread:scope.last===null||Date.parse(at)>Date.parse(scope.last),href:"/messages?conversation="+scope.id+"&message="+row.id});
+  seen.add(row.id);out.push({id:row.id,title:incomingText(actor.display_name,70)||"Member",body:row.attachment_type?"Attachment":incomingText(row.body,120)||"Message",avatar:incomingAvatar(actor.avatar_url,origin),at,unread:scope.last===null||at>scope.last,href:"/messages?conversation="+scope.id+"&message="+row.id});
   if(out.length>=8)break;
  }
  return out;
