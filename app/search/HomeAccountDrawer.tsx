@@ -229,13 +229,13 @@ export default function HomeAccountDrawer({audio,open,night,avatarUrl,name,opene
    </section>}
    <nav className="smhDrawerPinned" aria-label="Pinned">
     <h2>Pinned</h2>
-    <button type="button" className="smhDrawerRow smhPinnedHome" onClick={onClose}><span className="smhDrawerIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="m3 11 9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></span><span>Home<small>Return to your HudHud screen</small></span><i aria-hidden="true">›</i></button>
+    <button type="button" className="smhDrawerRow smhPinnedHome" onClick={onClose}><span className="smhDrawerIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="m3 11 9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></span><span>Home</span><i aria-hidden="true">›</i></button>
     <button type="button" className="smhDrawerRow" onClick={()=>privateScope?navigate("/notifications"):onProfile()}><span className="smhDrawerIcon" aria-hidden="true">◇</span><span>Notifications</span><i aria-hidden="true">›</i></button>
     <button type="button" className="smhDrawerRow" onClick={()=>privateScope?navigate("/messages"):onProfile()}><span className="smhDrawerIcon" aria-hidden="true">▤</span><span>Messages</span><i aria-hidden="true">›</i></button>
-    <button type="button" className="smhDrawerRow" onClick={()=>navigate("/drive")}><span className="smhDrawerIcon" aria-hidden="true">▱</span><span>Files<small>Open your Files workspace</small></span><i aria-hidden="true" className="smhFilesPlus">+</i></button>
+    <button type="button" className="smhDrawerRow" onClick={()=>navigate("/drive")}><span className="smhDrawerIcon" aria-hidden="true">▱</span><span>Files</span><i aria-hidden="true" className="smhFilesPlus">+</i></button>
     <button type="button" className="smhDrawerRow" onClick={()=>settings("home")}><span className="smhDrawerIcon" aria-hidden="true">⚙</span><span>Settings</span><i aria-hidden="true">›</i></button>
    </nav>
-   <h2 className="smhDrawerRecentsHeading"><img className="smhRecentsWordmark" src="/images/1liverecents-wordmark.png" width={138} height={26} alt="1LiveReCents"/></h2>
+   <h2 className="smhDrawerRecentsHeading">LiveRecents</h2>
    {open&&(guest||privateScope)&&<HomeRequestActivity state={requestActivity} ownerId={guest?null:privateScope} sessionId={requestSessionId} onSelect={onSelectActivity?async id=>{const selected=await onSelectActivity(id);if(selected)onClose();return selected}:undefined}/>}
    {!privateScope&&<p className="smhDrawerEmpty">Sign in for your recent app activity.</p>}
    {privateScope&&<AccountRecentGroups key={privateScope} ownerId={privateScope} onNavigate={navigate}/>}

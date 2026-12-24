@@ -82,7 +82,7 @@ export default function AccountRecentGroups({ownerId,onNavigate}:{ownerId:string
  if(phase==="loading")return <span className="smhRecentScreenReader" role="status">Checking device activity</span>;
  if(phase==="unavailable")return <details className="smhRecentPrivacy"><summary>Device activity unavailable</summary><p>Try reopening the menu. Current-session HudHud activity remains separate.</p></details>;
  return <section ref={root} className="smhRecentGroups" aria-label="Recent app activity">
-  {groups.length>0&&<div className="smhRecentGroupIntro"><strong>Recent app activity</strong><span>{rows.length} recent</span></div>}
+  {groups.length>0&&<div className="smhRecentGroupIntro"><strong>Recent activity</strong><span>{rows.length} recent</span></div>}
   {groups.map((group,index)=><RecentGroupCard key={group.group} group={group} index={index} expanded={open.includes(group.group)} toggle={()=>setOpen(v=>v.includes(group.group)?v.filter(x=>x!==group.group):[...v,group.group])} onNavigate={onNavigate}/>)}
   <details className="smhRecentPrivacy"><summary>Activity privacy{!consented?" · off":paused?" · paused":""}</summary><p>If enabled, keeps up to 50 supported app activities for up to 30 days on this device, including supported page visits and links to opened profiles, posts and conversations. Separate from AI memory. No passwords, form values, message content or deleted text.</p>{consented?<button type="button" onClick={()=>void update("pause")}>{paused?"Resume activity":"Pause activity"}</button>:<button type="button" onClick={()=>void update("enable")}>Enable device activity</button>}<button type="button" onClick={()=>void update("clear")}>Stop &amp; clear activity</button></details>
   {notice&&<p role="status">{notice}</p>}
