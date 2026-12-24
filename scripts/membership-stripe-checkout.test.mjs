@@ -31,6 +31,13 @@ test("approved server-owned $1/$5.99-first/$10.99-month/$100-year and separate s
  assert.match(checkout,/session\.currency!=="usd"/);
 });
 
+test("monthly welcome coupon never conflicts with Stripe promotion-code parameter",()=>{
+ const checkout=read("app/api/membership/checkout/route.ts");
+ assert.match(checkout,/\.\.\.\(couponId\?\{discounts:\[\{coupon:couponId\}\]\}:\{allow_promotion_codes:false\}\)/);
+ assert.doesNotMatch(checkout,/line_items:items,metadata,allow_promotion_codes:false/);
+ assert.match(checkout,/session\.amount_total!==expected/);
+});
+
 test("production cannot collect money with missing webhook or unapproved live key",()=>{
  const payment=read("lib/server/membership-payment.ts");
  const checkout=read("app/api/membership/checkout/route.ts");
