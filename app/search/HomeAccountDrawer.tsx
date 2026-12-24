@@ -100,7 +100,8 @@ function HomeDrawerHeaderSession({night,account,onSignIn,onOpenProfile,privateCo
  const opener=openerRef||localOpener;
  const visible=open&&!blocked;
  useEffect(()=>{if(blocked)setOpen(false)},[blocked]);
- const toggle=()=>{if(open){setOpen(false);return}if(!blocked&&!homeDrawerIsBlocked())setOpen(true)};
+ const toggle=()=>{if(open){setOpen(false);return}if(!blocked&&!homeDrawerIsBlocked()){window.dispatchEvent(new CustomEvent("1muslim:liverecents-open",{detail:{owner:localOpener.current}}));setOpen(true)}};
+ useEffect(()=>{const closeOther=(event:Event)=>{if((event as CustomEvent).detail?.owner!==localOpener.current)setOpen(false)};window.addEventListener("1muslim:liverecents-open",closeOther);return()=>window.removeEventListener("1muslim:liverecents-open",closeOther)},[]);
  return <>
   <button type="button" ref={opener} className={audio?"smhHeaderSpeaker smhHomeDrawerToggle":"smhOrb hhHomeTheme smhHomeDrawerToggle"} aria-label={visible?"Close Home drawer":"Open Home drawer"} title={visible?"Close menu":"Open menu"} aria-expanded={visible} aria-controls="smhAccountDrawer" disabled={blocked} onClick={toggle}><HomeDrawerToggleIcon/></button>
   <HomeAccountDrawer audio={audio} open={visible} night={night} avatarUrl={account?.avatarUrl||""} name={account?.name||"Guest"} guest={!account} privateOwnerId={account?.id||null}
@@ -223,7 +224,10 @@ export default function HomeAccountDrawer({audio,open,night,avatarUrl,name,opene
   onClose();
   requestAnimationFrame(()=>{if(opener.current?.isConnected)window.dispatchEvent(new CustomEvent("1muslim:open-settings",{detail:{section}}))});
  };
- if(!mounted)return null;
+ // Never keep closed drawer copies mounted in the DOM. Multiple Home entry
+ // surfaces may exist during responsive transitions; only the active drawer
+ // should own a search field, activity privacy control and saved chats.
+ if(!mounted||!open)return null;
  return createPortal(<div className="smhDrawerHost" data-open={open?"true":"false"} data-side={motion.side} data-night={night?"true":"false"} data-dragging={drag.offset!==0?"true":"false"} style={{"--smh-drawer-drag":drag.offset+"px"} as CSSProperties}>
   <aside ref={drawer} id="smhAccountDrawer" className="smhDrawer" aria-label="Live ReCents menu" aria-hidden={!open} inert={!open} {...drag.handlers}>
    <header className="smhDrawerHeader">
