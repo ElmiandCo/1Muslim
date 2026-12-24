@@ -157,6 +157,9 @@ export default function HudHudChatWindow({
   setShareMessageId(null);
  };
  const sendResponseToMessenger=(message:HudHudMessage)=>{
+  // Messenger currently accepts 1200 characters from this draft handoff.
+  // Never silently truncate an AI response during sharing.
+  if(message.text.length>1200){setVoiceError("This response is too long for a Messenger draft. Download or share it instead.");return;}
   // Draft only: recipient and final send are selected inside Messenger.
   try{sessionStorage.setItem(HOME_MESSENGER_DRAFT_KEY,message.text)}catch{
    setVoiceError("Unable to prepare Messenger draft.");return;
