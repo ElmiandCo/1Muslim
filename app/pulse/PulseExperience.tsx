@@ -203,10 +203,11 @@ export default function PulseExperience({embedded=false,onClose}:{embedded?:bool
     {expanded&&<>
      {copy.body&&<p className={styles.fullText}>{copy.body}</p>}
      {p.media_type?.startsWith("video/")&&p.media_url&&<video src={p.media_url} controls playsInline preload="metadata"/>}
-     <VisibleEngagement postId={p.id} night={night} detail={true}/>
+
      <div className={styles.expandedActions}>{viewer!==p.author_id&&<><button type="button" onClick={()=>void message(p.author_id,p.id)}>Message</button><PostAuthorFollow authorId={p.author_id} viewerId={viewer}/></>}{!detail&&<><button type="button" onClick={()=>openPost(p)}>Open full post <PulseIcon name="arrow-up-right"/></button><button type="button" onClick={toggle}>Collapse <PulseIcon name="arrow-up"/></button></>}</div>
     </>}
    </div>
+   <div className={styles.collapsedEngagement} aria-label="Respond to this post"><VisibleEngagement postId={p.id} night={night} detail={detail}/></div>
   </article>
  }
  function categoryRail(){return <section className={styles.categoryArea} aria-label="Explore PuLsE categories">
