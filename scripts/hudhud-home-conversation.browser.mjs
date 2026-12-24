@@ -134,13 +134,13 @@ async function exercise(browser,member,mobile){
       const rect=node.getBoundingClientRect(),css=getComputedStyle(node);
       out.push({tag:node.tagName,classes:typeof node.className==="string"?node.className.slice(0,180):"",
        x:rect.x,y:rect.y,width:rect.width,height:rect.height,animation:css.animationName,
-       transform:css.transform,translate:css.translate,position:css.position});
-     }return {viewport:{width:innerWidth,height:innerHeight,scrollX,scrollY},ancestors:out};};
+       transform:css.transform,translate:css.translate,position:css.position,animationState:css.animationPlayState,transition:css.transitionProperty});
+     }const vv=window.visualViewport,active=document.activeElement;return {viewport:{width:innerWidth,height:innerHeight,scrollX,scrollY,visual:vv?{width:vv.width,height:vv.height,offsetLeft:vv.offsetLeft,offsetTop:vv.offsetTop,scale:vv.scale}:null},activeClass:typeof active?.className==="string"?active.className.slice(0,180):"",ancestors:out};};
      const samples=[sample()];
      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
      samples.push(sample());return samples;
     }).catch(()=>null);
-    console.error(tag,"Send actionability geometry",geometry);throw error;
+    console.error(tag,"Send actionability geometry",JSON.stringify(geometry));throw error;
    }
   };
   const history=page.locator(".shcSpeechHistoryEntry p");
