@@ -325,3 +325,16 @@
 .smhHistoryNotice{padding:8px;text-align:center;font:500 12px system-ui}
 @keyframes hhHistoryNavIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.hhHistoryPresentationNav{animation:none!important}}
+
+/* Desktop: physical keyboard only. The sole visual feedback is a transient
+   character in its approximate former key position. Mobile stays unchanged. */
+.hhDesktopKeyEcho{display:none}
+@media (min-width:1024px) and (pointer:fine){
+ .hhPanes .hhLightKeyboard,.hhPanes .hhLightKeyboard[data-visible=true]{display:none!important}
+ .hhPanes .hhDesktopKeyEcho{display:grid;position:absolute;z-index:24;pointer-events:none;
+  width:48px;height:48px;place-items:center;transform:translate(-50%,-50%);
+  background:transparent;border:0;box-shadow:none;color:var(--hh-chat-ink,#243440);
+  font:700 38px/1 system-ui;animation:hhDesktopEcho .38s ease-out both}
+}
+@keyframes hhDesktopEcho{0%{opacity:0;scale:.65}22%{opacity:1;scale:1.18}65%{opacity:1;scale:1}100%{opacity:0;scale:.9}}
+@media(prefers-reduced-motion:reduce){.hhPanes .hhDesktopKeyEcho{animation:none!important}}
