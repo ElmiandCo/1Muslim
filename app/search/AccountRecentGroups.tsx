@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useLayoutEffect,useState,useRef,type CSSProperties} from "react";
 import {createClient} from "../../utils/supabase/client";
+import "./liverecents-3.css";
 import {ACCOUNT_RECENTS_CHANGED,groupAccountRecents,readAccountRecents,recentStorageKey,type AccountRecent,recentTargetView} from "../lib/account-recents.mjs";
 import {RECENTS_PAUSE_SUFFIX,RECENTS_CONSENT_SUFFIX,RECENTS_CONSENT_VALUE,hasDeviceRecentConsent} from "../lib/account-recents-client";
 type RecentGroup=ReturnType<typeof groupAccountRecents>[number];
