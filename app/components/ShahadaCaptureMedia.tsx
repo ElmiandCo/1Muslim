@@ -56,6 +56,8 @@ export function ShahadaPlayback({url,audioRef}:{url:string;audioRef:RefObject<HT
  const [error,setError]=useState(false);
  useEffect(()=>{
   const audio=audioRef.current;
+  // Restore the local source on a development StrictMode effect replay.
+  if(audio&&audio.getAttribute("src")!==url)audio.src=url;
   return()=>{if(audio){try{audio.pause();audio.removeAttribute("src");audio.load()}catch{}}};
  },[url,audioRef]);
  const play=async(restart=false)=>{

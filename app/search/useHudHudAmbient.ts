@@ -34,21 +34,25 @@ export function useHudHudAmbient(host:RefObject<HTMLDivElement|null>,idle:boolea
   if(!entryReady||!root||!idle||resolved||phase==="off"||phase==="handoff")return;
   const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches||
    (navigator as Navigator&{connection?:{saveData?:boolean}}).connection?.saveData;
-  if(phase==="show")intro.current?.reveal(!!reduced);
+  // Give the first decoded photo its reveal before the half-flip demo.
+  // Cancel the scheduled demo if the visitor begins a real interaction.
+  const previewTimer=phase==="show"&&!reduced&&!document.hidden?window.setTimeout(()=>intro.current?.reveal(false),1050):0;
+  if(phase==="show"&&reduced)intro.current?.reveal(true);
   let timer=0,started=0,remaining=0;
   const begin=()=>{entered.current=true;setPhase("waiting")};
   function step(){
    if(document.hidden)return;
    if(phase==="intro"||phase==="invite"){setPhase("depart");return}
    if(phase==="depart"||phase==="rest"){begin();return}
-   if(phase==="show"&&(root?.dataset.exchanging||!actions.current.canAdvance()||
+   if(phase==="show"&&(root?.dataset.exchanging||root?.dataset.introPreview||!actions.current.canAdvance()||
     root?.querySelector("[data-media-dragging=true],[data-media-framing=true],[data-media-zoomed=true],dialog[open],:focus-visible"))){
     schedule(250);return;
    }
    if(phase==="fade"){
-    shown.current++;
-    actions.current.advance();
-    setPhase("white");
+    if(actions.current.canAdvance()){shown.current++;actions.current.advance()}
+    // Incoming pixels are already dissolved over the old frame. Never
+    // cover both with a blank interstitial or remount the media surface.
+    setPhase("show");
    }else setPhase(phase==="show"?"fade":"show");
   }
   function schedule(ms:number){
@@ -65,7 +69,7 @@ export function useHudHudAmbient(host:RefObject<HTMLDivElement|null>,idle:boolea
    if(frame>=0)setPhase("show");
    return;
   }
-  if(phase==="show"&&reduced)return;
+  if(phase==="show"&&reduced)return()=>clearTimeout(previewTimer);
   const veil=root.querySelector(".hhAmbientVeil");
   function revealed(event:Event){
    if(event.target===veil&&phase==="show")schedule(ambientTiming.hold+350);
@@ -76,12 +80,12 @@ export function useHudHudAmbient(host:RefObject<HTMLDivElement|null>,idle:boolea
   document.addEventListener("visibilitychange",visibility);
   // A missing canvas still has a bounded fallback. A running canvas signals
   // completion itself, after deceleration rather than on crossing the divider.
-  schedule(phase==="intro"?4350:phase==="invite"?ambientTiming.invitation:
+  schedule(phase==="intro"?1450:phase==="invite"?ambientTiming.invitation:
    phase==="depart"?(reduced?0:2400):phase==="rest"?ambientTiming.rest:
    ambientStep(phase,shown.current));
   return()=>{
    veil?.removeEventListener("transitionend",revealed);
-   clearTimeout(timer);root.removeEventListener("hudhud:clear-intro",begin);
+   clearTimeout(timer);clearTimeout(previewTimer);root.removeEventListener("hudhud:clear-intro",begin);
    document.removeEventListener("visibilitychange",visibility);
   };
  },[entryReady,idle,host,resolved,phase,phase==="waiting"||phase==="show"?frame:-1]);
