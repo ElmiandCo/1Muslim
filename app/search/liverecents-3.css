@@ -1,0 +1,11 @@
+/* LiveReCents 3: compact search and responsive motion. */
+.smhLrcSearch{display:block;margin:10px 14px 16px}
+.smhLrcSearch input{box-sizing:border-box;width:100%;min-height:44px;border:1px solid #91a8a866;border-radius:18px;padding:10px 16px 10px 42px;color:inherit;background:linear-gradient(120deg,#ffffffdb,#e8f3f2bd);font:inherit;outline-offset:3px}
+.smhLrcSearch{position:relative}
+.smhLrcSearch::before{content:"";position:absolute;left:16px;top:14px;width:13px;height:13px;border:2px solid #56727a;border-radius:50%;pointer-events:none}
+.smhLrcSearch::after{content:"";position:absolute;left:30px;top:29px;width:9px;height:2px;background:#56727a;transform:rotate(45deg);transform-origin:left;pointer-events:none}
+.smhRecentGroupRows{animation:lrcReveal .3s cubic-bezier(.2,.8,.2,1) both;transform-origin:top}
+.smhRecentGroupToggle i{transition:transform .25s ease}
+.smhRecentGroupToggle[aria-expanded=true] i{transform:rotate(90deg)}
+@keyframes lrcReveal{from{opacity:0;transform:translateY(-7px) scaleY(.97)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.smhRecentGroupRows{animation:none}.smhRecentGroupToggle i{transition:none}}
