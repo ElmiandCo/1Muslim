@@ -430,7 +430,12 @@
  border:0!important;border-radius:23px;
  animation:none!important;
 }
+/* Fixed Home controls must not inherit the decorative card's infinite
+ * shcVoiceBreath transform. It moves Send and the keyboard hit targets
+ * even after the field settles (WebKit acceptance job 159081201341).
+ * Keep ambient motion on the independent visual/orb, not the interactive dock. */
 .smhPage.smhEditorialFit .shcRestoredCommandDock .shcVoiceFloat{
+ animation:none!important;transform:none!important;
  box-sizing:border-box;position:relative!important;
  display:flex!important;flex-direction:column;
  width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;
