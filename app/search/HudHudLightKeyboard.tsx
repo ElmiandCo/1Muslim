@@ -10,6 +10,7 @@ const LETTERS=["qwertyuiop","asdfghjkl","zxcvbnm"];
 const SYMBOLS=["1234567890","@#$%&*()-","!?.,:;/'"];
 const EMOJI=["😊","❤️","😂","👍","✨","🤔","🤲","☝️","🌙","📚","💚","👋","🙏","🌍","✅"];
 const LIMIT=1800;
+const DISCOVER_PROMPTS=["What is","How does","Tell me about","The universe","Our solar system","Explore the Qur’an","Discover space","Latest discoveries","Show me images"] as const;
 const MAX_IMAGE=10*1024*1024;
 type Props={idle:boolean;available:boolean;searchKey:string;listening:boolean;onSend:(text:string)=>void;onHistory:()=>void;
  compact?:boolean;response?:string;transcript?:string;preparing?:boolean;speaking?:boolean;permissionReady?:boolean;micNotice?:string;onTalk?:()=>void;onExpand?:()=>void;onNavigate?:(direction:1|-1)=>void;presentationActive?:boolean};
@@ -48,6 +49,10 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
   return()=>{window.removeEventListener("keydown",onKey);if(echoTimer.current)clearTimeout(echoTimer.current)};
  },[]);
  const [native,setNative]=useState(false);
+ const [discover,setDiscover]=useState(false);
+ const swipeStart=useRef<{x:number;y:number}|null>(null);
+ const onDeckTouchStart=(event:React.TouchEvent<HTMLDivElement>)=>{const touch=event.touches[0];if(touch)swipeStart.current={x:touch.clientX,y:touch.clientY}};
+ const onDeckTouchEnd=(event:React.TouchEvent<HTMLDivElement>)=>{const start=swipeStart.current;swipeStart.current=null;const touch=event.changedTouches[0];if(!start||!touch)return;const dx=touch.clientX-start.x,dy=touch.clientY-start.y;if(Math.abs(dx)>65&&Math.abs(dx)>Math.abs(dy)*1.4){setDiscover(value=>!value);input.current?.blur()}};
  const [shift,setShift]=useState(false);
  const [symbols,setSymbols]=useState(false);
  const [emoji,setEmoji]=useState(false);
@@ -119,8 +124,9 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
    permissionReady={permissionReady} micNotice={micNotice} voiceMode={voiceMode} draft={draft} draftActive={drafting||native} talkIntent={talkIntent} onTalk={talk} onExpand={onExpand??onHistory} onNavigate={onNavigate} presentationActive={presentationActive}/>}
   <div className="hhLightKeyboard" data-visible={visible?"true":"false"} data-compact={compact?"true":"false"}
    inert={!visible} aria-hidden={!visible} role="group" aria-label="HudHud quick keyboard"
-   onPointerDown={keepFocus} onClick={event=>event.stopPropagation()}>
-   <div className="hhLightKeyboardDeck">
+   onPointerDown={keepFocus} onTouchStart={onDeckTouchStart} onTouchEnd={onDeckTouchEnd} onClick={event=>event.stopPropagation()}>
+   <div className="hhDiscoverSwitch" role="group" aria-label="Lower panel mode"><button type="button" aria-pressed={!discover} onClick={()=>setDiscover(false)}>Keyboard</button><button type="button" aria-pressed={discover} onClick={()=>{setDiscover(true);input.current?.blur()}}>Discover</button></div>
+   {discover?<div className="hhDiscoverTopics" role="group" aria-label="Suggested HudHud topics">{DISCOVER_PROMPTS.map(prompt=><button type="button" key={prompt} onClick={()=>{setDraft(old=>(old.trim()?old.trim()+" ":"")+prompt);setDrafting(true)}}>{prompt}</button>)}</div>:<div className="hhLightKeyboardDeck">
     {emoji?<div className="hhLightEmojiGrid" role="group" aria-label="Insert emoji">{EMOJI.map(value=>
      <button type="button" key={value} onClick={()=>{append(value);setEmoji(false)}}>{value}</button>)}</div>:
     (symbols?SYMBOLS:LETTERS).map((row,index)=><div className="hhLightKeyRow" key={index} data-row={index}>
