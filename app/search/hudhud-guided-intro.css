@@ -44,3 +44,8 @@
 .hhPanes[data-guided-intro=true]>.hhArrival,.hhPanes[data-guided-intro=true]>.hhPresentationTools,.hhPanes[data-guided-intro=true]>.hhMediaControls{visibility:hidden!important;pointer-events:none!important}
 .hhPanes[data-guided-intro=true] .hhTourStop{display:none}
 @media(prefers-reduced-motion:reduce){.hhGuidedFeature,.hhGuidedTitle,.hhGuidedWallpaper img[data-current=true]{animation:none}.hhGuidedFeature>iframe{transition:none}}
+
+.hhGuidedDiscovery{position:absolute;inset:10px 10px 66px;display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:14px;background:#fffffff2;color:#16253a;overflow:hidden;text-decoration:none;pointer-events:auto;font:550 13px system-ui}
+.hhGuidedDiscovery>img:not(:first-child){min-height:0;flex:1;width:100%;object-fit:cover;border-radius:8px}
+.hhGuidedDiscovery>a{display:grid;gap:2px;color:#245b87;text-decoration:none;border-top:1px solid #dde3ea;padding-top:5px}
+.hhGuidedDiscovery small{font-size:11px;opacity:.8}.hhGuidedDiscovery strong,.hhGuidedDiscovery b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}

@@ -8,6 +8,8 @@ export const GUIDED_INTRO_BEATS=[
  {id:"nature",anchor:"Nature brings",label:"Nature",image:"Mountain landscapes",caption:"Discover the natural world."},
  {id:"quran",anchor:"Explore Qur’an verses",label:"Qur’an Verses",image:"Reflecting on creation",caption:"Read and reflect in Arabic and English."},
  {id:"pulse",anchor:"Meet PuLsE",label:"1PuLsE",image:"Muslim women working together",caption:"Explore a community post."},
+ {id:"news",anchor:"Read 1News",label:"1News",image:"Cities and discovery",caption:"Published reporting and perspectives."},
+ {id:"web",anchor:"Browse the web",label:"Halal Web Browsing",image:"Space and astronomy",caption:"Discover the web with strict SafeSearch."},
  {id:"stories",anchor:"Stories by HudHud",label:"Stories by HudHud",image:"Creative technology",caption:"Create characters and direct stories."},
 ] as const;
 export type GuidedIntroBeat=typeof GUIDED_INTRO_BEATS[number];

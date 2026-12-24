@@ -20,7 +20,7 @@ export function welcomeCanLoadGame(connection?:NetworkHints,reduceData=false,onl
  return connection?.downlink===undefined||connection.downlink>=1.5;
 }
 
-export const welcomeDemo=" Welcome to One Muslim. I'm HudHud. Take a look at 1Shop. Discover products for everyday life. In our game, Future City, explore a living world. Open Space takes you through our solar system. Nature brings the world to your screen. Explore Qur’an verses, in Arabic and English. Meet PuLsE, where the community shares posts and ideas. Meet Stories by HudHud. Sign in to use the studio when account services are available. Ask me anything to begin.";
+export const welcomeDemo=" Welcome to One Muslim. I'm HudHud. Take a look at 1Shop. Discover products for everyday life. In our game, Future City, explore a living world. Open Space takes you through our solar system. Nature brings the world to your screen. Explore Qur’an verses, in Arabic and English. Meet PuLsE, where the community shares posts and ideas. Read 1News for published reporting and perspectives. Browse the web with the Halal filter for family-friendly discovery. Meet Stories by HudHud. Sign in to use the studio when account services are available. Ask me anything to begin.";
 const WELCOMES=[
  " I'm HudHud. I'm learning to be more helpful. Challenge me with a question, or tell me what you'd like to explore.",
  " Good to see you! Ask me anything, or challenge me with a new perspective.",

@@ -30,3 +30,5 @@ test("real feature preview is owned by the welcome, not a timer or extra narrato
  assert.match(css,/data-guided-intro=true/);
  assert.doesNotMatch(view,/getUserMedia|SpeechRecognition|\/api\/discover\/ask|\/api\/community-posts.*method:/);
 });
+
+test("news uses published editorial records and web demo requests strict filtered results",()=>{const view=read("app/search/HudHudGuidedIntro.tsx"),route=read("app/api/web-search/route.ts"),server=read("lib/server/one-muslim-web-search.ts");assert.match(view,/eq\("status","published"\)/);assert.match(view,/eq\("published",true\)/);assert.match(view,/filter=halal/);assert.match(route,/get\("filter"\)==="halal"/);assert.match(server,/strict\?"strict":"moderate"/);assert.match(server,/strict\?"strict:":"moderate:"/);});

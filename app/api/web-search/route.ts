@@ -16,7 +16,7 @@ export async function GET(req:NextRequest) {
     error:decision==="limited"?"Too many searches. Try again shortly.":"Web search is temporarily unavailable."
   },{status:decision==="limited"?429:503,headers:{"Cache-Control":"no-store"}});
   try{
-    return NextResponse.json(await searchWholeWeb(query,kind),{headers:{"Cache-Control":"public, max-age=0, s-maxage=45"}});
+    return NextResponse.json(await searchWholeWeb(query,kind,req.nextUrl.searchParams.get("filter")==="halal"),{headers:{"Cache-Control":"public, max-age=0, s-maxage=45"}});
   }catch(error) {
     const status=error instanceof SearchProviderError?error.status:503;
     const message=error instanceof SearchProviderError?error.message:"Unable to search the web right now.";
