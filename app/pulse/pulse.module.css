@@ -148,3 +148,16 @@ button.rowArt:active .thumbnail{transform:scale(.97);}
 @keyframes discoveryExit{from{opacity:1;flex-basis:120px;padding-inline:4px;transform:none}to{opacity:0;flex-basis:0;padding-inline:0;transform:translateY(9px) scale(.86)}}
 @media(max-width:360px){.shell[data-pulse-page=true] .discoveryHeader .logo>*{font-size:17px}.shell[data-pulse-page=true] .discoveryHeader .create{gap:3px}.pulseHomeBrand{font-size:12px!important}}
 @media(prefers-reduced-motion:reduce){.shell[data-pulse-page=true] .liveSearchBar,.discoverySlot,.discoverySlot[data-leaving=true],.discoveryContent{transition:none;animation:none;transform:none}}
+
+/* PuLsE social feed upgrade: the existing Home-like search stays prominent,
+   and the existing engagement component remains usable on collapsed cards. */
+.shell .liveSearchBar{display:flex;align-items:center;gap:12px;min-height:54px;padding:8px 16px;margin:14px 0 16px;border:0;border-radius:22px;background:color-mix(in srgb,var(--ink) 5%,var(--paper));box-shadow:0 4px 22px #0000000a;transition:box-shadow .2s ease,background .2s ease}
+.shell .liveSearchBar:focus-within{background:var(--paper);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 45%,transparent),0 7px 24px #00000012}
+.shell .liveSearchBar input{min-width:0;flex:1;font-size:16px;outline:0;border:0;background:transparent;color:var(--ink)}
+.shell .liveSearchBar button{border:0;border-radius:16px;background:var(--accent);color:#fff;padding:10px 16px;font-size:13px;font-weight:700}
+.collapsedEngagement{margin:10px 0 0;padding:8px 0 2px;border-top:1px solid color-mix(in srgb,var(--line) 75%,transparent)}
+.collapsedEngagement :global(.socialActionBar){display:flex;flex-wrap:wrap;gap:10px}
+.post[data-expanded=false] .collapsedEngagement{margin-top:12px}
+@media(min-width:700px){.shell .liveSearchBar{min-height:62px}.forYouPreview{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:22px}.forYouPreview .post{align-self:start}}
+@media(max-width:480px){.shell .liveSearchBar{min-height:50px;padding:7px 12px;border-radius:18px}.shell .liveSearchBar button{padding:9px 12px}}
+@media(prefers-reduced-motion:reduce){.shell .liveSearchBar{transition:none}}
