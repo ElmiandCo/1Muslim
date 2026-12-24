@@ -9,3 +9,11 @@
 .smhRecentGroupToggle[aria-expanded=true] i{transform:rotate(90deg)}
 @keyframes lrcReveal{from{opacity:0;transform:translateY(-7px) scaleY(.97)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.smhRecentGroupRows{animation:none}.smhRecentGroupToggle i{transition:none}}
+
+/* Custom illustrated sidebar icon motion; never animate when reduced motion is requested. */
+.smhDrawerIcon .lrcAnimatedGlyph{width:23px;height:23px;overflow:visible;transform-origin:center;transition:transform .35s cubic-bezier(.18,.85,.3,1.2),filter .35s ease}
+.smhDrawerRow:hover .lrcAnimatedGlyph,.smhDrawerRow:focus-visible .lrcAnimatedGlyph{transform:translateY(-2px) rotate(-5deg) scale(1.13);filter:drop-shadow(0 3px 3px #477b7b55)}
+.smhDrawerRow:active .lrcAnimatedGlyph{transform:scale(.88) rotate(2deg)}
+.lrcIconAccent{fill:#2ebda6;stroke:#147e73;transform-origin:center;animation:lrcAccent 3s ease-in-out infinite}
+@keyframes lrcAccent{0%,100%{transform:scale(.9);opacity:.8}50%{transform:scale(1.17);opacity:1}}
+@media(prefers-reduced-motion:reduce){.smhDrawerIcon .lrcAnimatedGlyph{transition:none}.smhDrawerRow:hover .lrcAnimatedGlyph,.smhDrawerRow:focus-visible .lrcAnimatedGlyph,.smhDrawerRow:active .lrcAnimatedGlyph{transform:none;filter:none}.lrcIconAccent{animation:none}}
