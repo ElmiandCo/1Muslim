@@ -4,9 +4,11 @@ import {createClient} from "../../../utils/supabase/client";
 import {PRIVATE_UPLOAD_MAX_BYTES,privateMediaType} from "../../lib/private-collection-media.mjs";
 import {parseDriveSnapshot} from "../../lib/drive-browser-model";
 import DriveFolderBrowser from "../DriveFolderBrowser";
+import SavedPresentations from "./SavedPresentations";
 import styles from "../FilesWorkspace.module.css";
 
 export default function CloudFilesWorkspace({ownerId}:{ownerId:string}){
+ const [presentationsOpen,setPresentationsOpen]=useState(false);
  const [authorized,setAuthorized]=useState(false),[ready,setReady]=useState(false),[file,setFile]=useState<File|null>(null),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[revision,setRevision]=useState(0);
  const epoch=useRef(0),request=useRef<AbortController|null>(null),active=useRef(false),verifyRef=useRef<()=>void>(()=>{});
  useEffect(()=>{
@@ -54,6 +56,7 @@ export default function CloudFilesWorkspace({ownerId}:{ownerId:string}){
  return <main className={styles.page}><section className={styles.hero}><div><small>1MUSLIM · ONLY YOU</small><h1>Private cloud</h1><p>Keep files and folders across signed-in sessions.</p></div></section>
  <p className={styles.scope}>Explicit uploads only. Initial cloud uploads support PNG, JPEG, MP4, TXT and supported audio up to 3 MB, with 50 uploaded files and 64 MB total per account. Larger existing generated presentations use their own reviewed pipeline.</p>
  {notice&&<p role="status" className={styles.notice}>{notice}</p>}
+ {authorized&&<><div className={styles.actions}><button type="button" aria-expanded={presentationsOpen} onClick={()=>setPresentationsOpen(v=>!v)}>Presentations</button></div>{presentationsOpen&&<SavedPresentations key={ownerId} ownerId={ownerId}/>}</>}
  {!authorized?<p role="status">Verifying private access…</p>:!ready?<><p>Private storage is not available. This is not an empty-library claim.</p><button type="button" onClick={()=>verifyRef.current()}>Retry private cloud</button></>:<>
  <section className={styles.editor} aria-label="Upload a private file"><h2>Save to cloud</h2><input type="file" aria-label="Select private file" accept="image/png,image/jpeg,video/mp4,text/plain,audio/mp4,audio/webm,audio/ogg,audio/wav" disabled={busy} onChange={e=>{choose(e.target.files?.[0]);e.target.value=""}}/>
  {file&&<><p>{file.name} · {file.size.toLocaleString()} bytes</p><p>Save this file to your private account? No AI service receives it.</p><div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void save()}>{busy?"Saving…":"Yes, save privately"}</button><button type="button" disabled={busy} onClick={()=>{setFile(null);setNotice("")}}>No</button></div></>}
