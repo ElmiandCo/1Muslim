@@ -1,5 +1,6 @@
 "use client";
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useRef,useState,type ReactNode} from "react";
+import {SHAHADA_ARABIC} from "../lib/shahada-recognition";
 import {likelyShahadaSpeech,shahadaTranscriptWindow} from "../lib/shahada-live-transcript";
 
 type Props={
@@ -11,6 +12,8 @@ type Props={
  language:"ar"|"en";
  typedSource:boolean;
  typedMatch:boolean;
+ recording?:ReactNode;
+ playback?:ReactNode;
 };
 function phrase(text:string,limit=240){
  return text.replace(/\s+/g," ").trim().slice(0,limit);
@@ -20,7 +23,7 @@ function phrase(text:string,limit=240){
  * This is deliberately NOT an input: nobody can accidentally search instead
  * of completing Shahada, and the recording/verification remains separate.
  */
-export default function HudHudShahadaGuide({message,state,seconds,heardSpeech,transcript,language,typedSource,typedMatch}:Props){
+export default function HudHudShahadaGuide({message,state,heardSpeech,transcript,language,typedSource,typedMatch,recording,playback}:Props){
  const [typed,setTyped]=useState("");
  const wordsRef=useRef<HTMLDivElement>(null);
  useEffect(()=>{const el=wordsRef.current;if(el)el.scrollTop=el.scrollHeight;},[transcript]);
@@ -59,6 +62,7 @@ export default function HudHudShahadaGuide({message,state,seconds,heardSpeech,tr
   <div className="hudV2GuideTop"><span className="hudV2GuideBrand">HudHud</span>
    <span className="hudV2GuideMode" aria-label="This is guidance, not an interactive search">GUIDANCE</span>
   </div>
+  {recording}
   <div className="hudV2LiveWords" data-confirmed={confirmed?"true":"false"} data-shahada-signal={signal} data-language={arabic?"ar":"en"}>
    <div className="hudV2LiveLabel">{typedSource?"YOUR TYPED WORDS":"YOUR SPOKEN WORDS"}{signal!=="none"&&<span className="hudV2DeclarationSignal"><i aria-hidden="true"/>{confirmed?(typedSource?"✓ Both clauses detected":"✓ Full declaration detected"):"Declaration words detected"}</span>}</div>
    {transcript?<div ref={wordsRef} className="hudV2LiveText" role="region" tabIndex={0} dir="auto" lang={arabic?"ar":"en"} aria-label={transcript}>
@@ -66,17 +70,19 @@ export default function HudHudShahadaGuide({message,state,seconds,heardSpeech,tr
    </div>:<p className="hudV2LiveEmpty">{typedSource?"Your typing will appear here.":"Your actual words will appear here as you speak."}</p>}
    {live.hidden&&<details className="hudV2FullWords"><summary>Read all captured words</summary><p dir="auto" lang={arabic?"ar":"en"}>{transcript}</p></details>}
   </div>
-  <div className={"hudV2GuideTypewriter "+scale} role="status" aria-live="polite" aria-atomic="true">
-   <span className="hudV2ScreenReaderOnly">{text}</span>
-   <span aria-hidden="true" dir="auto">{displayed}<span className={"hudV2TypeCaret"+(displayed.length>=text.length?" isDone":"")}/></span>
-  </div>
+  {!typedSource&&confirmed&&!arabic&&<div className="hudV2ArabicReference"><small>Shahada · Arabic</small><p lang="ar" dir="rtl">{SHAHADA_ARABIC}</p></div>}
+  {playback}
   <div className="hudV2GuideFoot" aria-live="off">
-   {state==="listening"?<span className="hudV2GuideRecording"><span className="hudV2LiveDot" aria-hidden="true"/>{heardSpeech?<span>Recording · {seconds}s</span>:<span>Waiting for words · {seconds}s</span>}</span>:
+   {state==="listening"?<span className="hudV2GuideRecording"><span className="hudV2LiveDot" aria-hidden="true"/>{heardSpeech?<span>Recording</span>:<span>Waiting for words</span>}</span>:
     state==="permission"?<span>Waiting for microphone permission</span>:
     state==="recognized"?<span>Speech recognized</span>:
     state==="complete"?<span>Shahada step complete</span>:
     state==="saving"?<span>Saving your Shahada step…</span>:
     <span>Shahada guidance</span>}
+  </div>
+  <div className={"hudV2GuideTypewriter "+scale} role="status" aria-live="polite" aria-atomic="true">
+   <span className="hudV2ScreenReaderOnly">{text}</span>
+   <span aria-hidden="true" dir="auto">{displayed}<span className={"hudV2TypeCaret"+(displayed.length>=text.length?" isDone":"")}/></span>
   </div>
  </div>;
 }

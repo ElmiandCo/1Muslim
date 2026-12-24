@@ -193,7 +193,7 @@ test("background and cached Shahada pages clear private words and discard pendin
  const make=new Function("env", "with(env){"+block+";return {visibility,pagehide,pageshow}}");
  for(const phase of ["permission","capture","accepted","idle","saving"]){
   const changes={};let stops=0,guidance=0;
-  const env={document:{hidden:false},attempts:{current:{capturing:()=>phase==="permission"||phase==="capture"}},session:{current:phase==="capture"||phase==="accepted"?{}:null},stop:accept=>{assert.equal(accept,false);stops++},stopGuidance:()=>guidance++};
+  const env={document:{hidden:false},attempts:{current:{capturing:()=>phase==="permission"||phase==="capture"}},session:{current:phase==="capture"||phase==="accepted"?{}:null},stop:accept=>{assert.equal(accept,false);stops++},stopGuidance:()=>guidance++,clearPreview:()=>{}};
   for(const name of ["Transcript","TypedDeclaration","HelpQuestion","HelpAnswer","Manual","Terms","HistoryEnabled","RetryMic","State","Message"])env["set"+name]=value=>{changes[name]=value};
   const callbacks=make(env);
   callbacks.visibility();callbacks.pageshow({persisted:false});
@@ -277,4 +277,35 @@ test("Shahada partial blinker is presentation-only and ordinary speech has no de
  const css=readFileSync(new URL("../app/components/hudhud-shahada-v2.css",import.meta.url),"utf8");
  for(const marker of ["confirmed?\"confirmed\":!typedSource&&state===\"listening\"&&likelyShahadaSpeech(transcript)?\"partial\":\"none\"","data-shahada-signal={signal}"])assert.ok(guide.includes(marker),marker);
  for(const marker of ["[data-shahada-signal=partial] .hudV2DeclarationSignal i","@media(prefers-reduced-motion:reduce){.hudV2DeclarationSignal i{animation:none!important}}"])assert.ok(css.includes(marker),marker);
+});
+
+import {shahadaVoiceLevel,shahadaClock} from "../app/lib/shahada-capture-media.ts";
+test("Shahada waveform measures actual samples and elapsed playback clock",()=>{
+ assert.equal(shahadaVoiceLevel(new Uint8Array()),0);
+ assert.equal(shahadaVoiceLevel(new Uint8Array([128,128,128])),0);
+ assert.equal(shahadaVoiceLevel(new Uint8Array([0,255])),1);
+ assert.ok(shahadaVoiceLevel(new Uint8Array([126,130]))>0);
+ assert.ok(shahadaVoiceLevel(new Uint8Array([126,130]))<shahadaVoiceLevel(new Uint8Array([100,156])));
+ assert.equal(shahadaClock(0),"0:00");assert.equal(shahadaClock(65.9),"1:05");
+ assert.equal(shahadaClock(-1),"0:00");assert.equal(shahadaClock(Infinity),"0:00");
+});
+test("mounted Shahada recorder uses existing stream and playback waits for confirmed private save",()=>{
+ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const source=read("app/components/HudHudShahadaV2.tsx"),guide=read("app/components/HudHudShahadaGuide.tsx"),media=read("app/components/ShahadaCaptureMedia.tsx"),css=read("app/components/hudhud-shahada-v2.css");
+ assert.match(source,/stream=\{state==="listening"\?session\.current\?\.stream/);
+ assert.doesNotMatch(media,/getUserMedia\(|new MediaRecorder|\.connect\(.*destination|fetch\(|localStorage|sessionStorage|autoPlay/);
+ assert.match(media,/getByteTimeDomainData\(samples\)/);
+ assert.match(media,/cancelAnimationFrame\(frame\)/);
+ assert.match(media,/context\.close\(\)/);
+ const save=source.slice(source.indexOf("const finalize=useCallback"),source.indexOf("const finalizeRef="));
+ assert.ok(save.indexOf("if(!confirmed||")<save.indexOf("URL.createObjectURL(clip)"));
+ assert.match(save,/current\(\)&&!document.hidden&&previewEpoch.current===previewGeneration/);
+ assert.match(save,/setReviewPending\(true\);[\s\S]*?return;\s*\}\s*reminders.current.push/);
+ assert.match(source,/URL.revokeObjectURL\(previewRef.current\)/);
+ assert.match(source,/player.pause\(\);player.removeAttribute\("src"\);player.load\(\)/);
+ assert.match(source,/stopGuidance\(\);clearPreview\(\);\s*setTranscript/);
+ assert.ok(guide.indexOf("{recording}")<guide.indexOf('className="hudV2LiveWords"'));
+ assert.ok(guide.indexOf("{playback}")<guide.indexOf('className={"hudV2GuideTypewriter'));
+ assert.match(css,/\.hudV2Shahada \.hudV2GuideCard\{[^}]*background:transparent/);
+ assert.match(css,/\.hudV2CaptureCollapse\[data-active=true\]/);
 });

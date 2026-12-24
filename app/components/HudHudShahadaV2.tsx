@@ -4,6 +4,7 @@ import {useRouter} from "next/navigation";
 import {HUDHUD_HISTORY_NOTICE,recordOnboardingHistory} from "../lib/hudhud-account-history";
 import {createClient} from "../../utils/supabase/client";
 import HudHudShahadaGuide from "./HudHudShahadaGuide";
+import {ShahadaRecordingWave,ShahadaPlayback} from "./ShahadaCaptureMedia";
 import {HUDHUD_SHAHADA_QUESTION_LIMIT,hudHudShahadaQuickAnswer} from "../lib/hudhud-shahada-quick-guidance";
 import {hasShahada,SHAHADA_ARABIC,SHAHADA_ENGLISH,type ShahadaLanguage} from "../lib/shahada-recognition";
 import {createShahadaCaptureAttempts} from "../lib/shahada-capture-attempts";
@@ -41,6 +42,10 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
  const [historyEnabled,setHistoryEnabled]=useState(false);
  const [heardError,setHeardError]=useState(false);
  const [speaking,setSpeaking]=useState(false);
+ const [previewUrl,setPreviewUrl]=useState<string|null>(null);
+ const [reviewPending,setReviewPending]=useState(false);
+ const previewRef=useRef<string|null>(null),previewEpoch=useRef(0);
+ const playbackRef=useRef<HTMLAudioElement|null>(null);
  const attempts=useRef(createShahadaCaptureAttempts());
  const session=useRef<{token:number;stream:MediaStream;recorder:MediaRecorder;recognition:WebRecognition|null;chunks:BlobPart[]}|null>(null);
  const active=useRef(false),done=useRef(false),startedAt=useRef(0);
@@ -49,6 +54,13 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
  const saved=useRef(false),mounted=useRef(true),userId=useRef("");
  const identityEpoch=useRef(0);
  const guidanceEpoch=useRef(0);
+ const clearPreview=useCallback(()=>{
+  previewEpoch.current++;
+  const player=playbackRef.current;
+  if(player){try{player.pause();player.removeAttribute("src");player.load()}catch{}}
+  if(previewRef.current){URL.revokeObjectURL(previewRef.current);previewRef.current=null}
+  if(mounted.current)setPreviewUrl(null);
+ },[]);
  const stopGuidance=useCallback(()=>{
   // Invalidate queued callbacks BEFORE cancel; a browser may deliver them late.
   guidanceEpoch.current++;
@@ -75,7 +87,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
  const stop=useCallback((accept=false)=>{
   const s=session.current;
   if(accept&&(!s||!attempts.current.accept(s.token)))return;
-  if(!accept){attempts.current.cancel();session.current=null}
+  if(!accept){attempts.current.cancel();session.current=null;clearPreview()}
   active.current=false;resetTimers();stopGuidance();
   if(mounted.current)setHeardSpeech(false);
   if(!s)return;
@@ -103,9 +115,9 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
   if(s.recorder.state!=="inactive"){try{s.recorder.stop()}catch{if(accept)failAccepted()}}
   else if(accept)failAccepted();
   s.stream.getTracks().forEach(t=>t.stop());
- },[stopGuidance]);
+ },[stopGuidance,clearPreview]);
  const finalize=useCallback(async(method:"speech-recognition-semantic-match"|"self-attested-checkbox",clip?:Blob)=>{
-  const owner=userId.current,epoch=identityEpoch.current;
+  const owner=userId.current,epoch=identityEpoch.current,previewGeneration=previewEpoch.current;
   const current=()=>mounted.current&&Boolean(owner)&&userId.current===owner&&identityEpoch.current===epoch;
   if(saved.current||!current())return;saved.current=true;setState("saving");setMessage("Saving your Shahada securely…");
   const db=createClient();
@@ -147,6 +159,15 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
    setState("complete");setMessage("Shahada step saved");
    try{sessionStorage.setItem("1muslim:shahada-welcome","yes")}catch{}
    window.dispatchEvent(new Event("1muslim:profile-saved"));
+   // The existing private-vault save and owner profile confirmation succeeded.
+   // Keep this member here for optional local playback before continuing.
+   if(method==="speech-recognition-semantic-match"){
+    setReviewPending(true);
+    if(clip?.size&&current()&&!document.hidden&&previewEpoch.current===previewGeneration){
+     try{const url=URL.createObjectURL(clip);previewRef.current=url;setPreviewUrl(url)}catch{/* Save succeeded even if playback is unsupported. */}
+    }
+    return;
+   }
    reminders.current.push(setTimeout(()=>{
     if(!current())return;
     if(onComplete){onComplete();return}
@@ -199,7 +220,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
   })().catch(()=>{if(current())blockAccount()});
   const suspendPrivateCapture=()=>{
    // A backgrounded or cached page must not resume an old recording or expose its private words.
-   stopGuidance();
+   stopGuidance();clearPreview();
    setTranscript("");setTypedDeclaration("");setHelpQuestion("");setHelpAnswer("");
    setManual(false);setTerms(false);setHistoryEnabled(false);
    // An accepted clip may still be waiting for MediaRecorder.onstop. Cancel it as well
@@ -226,7 +247,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
  const begin=useCallback(async()=>{
   if(!terms||active.current||saved.current||!userId.current||!mounted.current||document.hidden)return;
   const token=attempts.current.begin();if(token===null)return;
-  stopGuidance();setHeardError(false);setHeardSpeech(false);setTranscript("");setTypedDeclaration("");setRetryMic(false);setSeconds(60);setState("permission");setMessage("");
+  stopGuidance();setReviewPending(false);setHeardError(false);setHeardSpeech(false);setTranscript("");setTypedDeclaration("");setRetryMic(false);setSeconds(60);setState("permission");setMessage("");
   const navigatorMedia=navigator.mediaDevices;
   const w=window as Window&{SpeechRecognition?:new()=>WebRecognition;webkitSpeechRecognition?:new()=>WebRecognition};
   const Voice=w.SpeechRecognition||w.webkitSpeechRecognition;
@@ -375,6 +396,14 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
   try{next=sessionStorage.getItem("1muslim:auth-return")||returnTo}catch{}
   router.replace(safeDestination(next));
  };
+ const continueAfterSave=()=>{
+  if(!reviewPending||state!=="complete"||!userId.current||!mounted.current||document.hidden)return;
+  clearPreview();setReviewPending(false);
+  if(onComplete){onComplete();return}
+  let next=returnTo;
+  try{next=sessionStorage.getItem("1muslim:auth-return")||returnTo;sessionStorage.removeItem("1muslim:auth-return")}catch{}
+  router.replace(safeDestination(next));
+ };
  const accountTerms=<div className="hudV2HistoryTerms"><p className="hudV2PrivacyNote">{HUDHUD_HISTORY_NOTICE}</p><label className="hudV2Check"><input type="checkbox" checked={historyEnabled} onChange={e=>setHistoryEnabled(e.target.checked)}/> Save my HudHud history to my account (optional).</label><label className="hudV2Check"><input type="checkbox" checked={terms} onChange={e=>setTerms(e.target.checked)}/> I agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">community terms</a> and <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</label></div>;
  return <section className={"hudV2Shahada "+(embedded?"isEmbedded":"")} aria-label="HudHud Shahada">
   {!embedded&&<header className="hudV2Brand"><button type="button" onClick={exit} aria-label="Back to 1Muslim Search Home">1Muslim<span>.live</span></button></header>}
@@ -413,6 +442,11 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
       transcript={state==="typing"||typedDeclaration?typedDeclaration:transcript} language={language}
       typedSource={state==="typing"||Boolean(typedDeclaration)} typedMatch={Boolean(typedDeclaration)&&hasShahada(typedDeclaration)}
       message={state==="listening"&&!heardError&&!message?"":message}
+      recording={<ShahadaRecordingWave active={state==="listening"} stream={state==="listening"?session.current?.stream??null:null} seconds={60-seconds}/>}
+      playback={state==="complete"&&reviewPending?<div className="hudV2SavedPlayback">
+       {previewUrl?<ShahadaPlayback url={previewUrl} audioRef={playbackRef}/>:<span>Recording saved privately. Local playback is unavailable.</span>}
+       <button type="button" className="hudV2MediaButton" onClick={continueAfterSave}>Continue →</button>
+      </div>:null}
     />
     {state==="typing"&&<div className="hudV2TypedDeclaration">
      <label htmlFor="hudV2Declaration">Type your Shahada in {language==="ar"?"Arabic":"English"}</label>
