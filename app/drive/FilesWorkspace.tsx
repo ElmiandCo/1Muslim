@@ -28,14 +28,12 @@ export default function FilesWorkspace(){
  const makeNote=()=>{if(!note.trim())return;addFiles([new File([note],"Note-"+Date.now()+".txt",{type:"text/plain"})]);setTool("files")};
  return <main className={styles.page}>
   <header className={styles.header}><Link href="/search" aria-label="Back to HudHud Home">‹ Home</Link><span>1Muslim.Live</span></header>
-  <section className={styles.hero}><div><small>CREATE · DISCOVER · ORGANIZE</small><h1>Files</h1><p>Your private library and a place to make something new.</p></div><button type="button" onClick={()=>{setTool("files");input.current?.click()}} aria-label="Choose device files">+</button></section>
-  <p className={styles.scope}>Device workspace · files stay in this session unless you download them. The private cloud library is not connected here yet.</p>
+  <section className={styles.hero}><div><h1>Files</h1></div><button type="button" onClick={()=>{setTool("files");input.current?.click()}} aria-label="Choose device files">+</button></section>
+  <p className={styles.scope}>Device only · Download files to keep them.</p>
   <nav className={styles.tools} aria-label="Workspace tools">
-   <button aria-pressed={tool==="files"} type="button" onClick={()=>setTool("files")}><span aria-hidden="true">▱</span>Gallery</button>
-   <button aria-pressed={tool==="notes"} type="button" onClick={()=>setTool("notes")}><span aria-hidden="true">▤</span>Notepad</button>
-   <button aria-pressed={tool==="drawing"} type="button" onClick={()=>setTool("drawing")}><span aria-hidden="true">✎</span>Drawing pad</button>
-   <Link href="/hudhud"><span aria-hidden="true">✦</span>HudHud</Link>
-   <Link href="/stories"><span aria-hidden="true">▷</span>Stories</Link>
+   <button aria-pressed={tool==="files"} type="button" onClick={()=>setTool("files")}>Gallery</button>
+   <button aria-pressed={tool==="notes"} type="button" onClick={()=>setTool("notes")}>Notepad</button>
+   <button aria-pressed={tool==="drawing"} type="button" onClick={()=>setTool("drawing")}>Drawing pad</button>
   </nav>
   <input className={styles.fileInput} ref={input} type="file" multiple aria-label="Select local files" onChange={choose}/>
   {notice&&<p className={styles.notice} role="status">{notice}</p>}
@@ -50,7 +48,6 @@ export default function FilesWorkspace(){
   </section>}
   {tool==="notes"&&<section aria-label="Notepad" className={styles.editor}><div className={styles.sectionTitle}><h2>Notepad</h2><span>{note.length.toLocaleString()} characters</span></div><textarea value={note} onChange={e=>setNote(e.target.value)} placeholder="Write an idea, plan or note…" aria-label="Your note" maxLength={200000}/><div className={styles.actions}><button type="button" disabled={!note.trim()} onClick={makeNote}>Add TXT to session</button><button type="button" onClick={()=>{if(!note||window.confirm("Clear this note?"))setNote("")}}>Clear</button></div><p className={styles.scope}>Your note is not sent to HudHud or saved to the cloud.</p></section>}
   <section hidden={tool!=="drawing"} aria-label="Drawing pad"><DrawingPad onExport={file=>{addFiles([file]);setTool("files")}}/></section>
-  <footer className={styles.scope}>Private cloud folders, recording and selected-file HudHud processing require their connected services. No automatic uploads or AI requests run from this workspace.</footer>
  </main>;
 }
 function DrawingPad({onExport}:{onExport:(file:File)=>void}){

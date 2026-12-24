@@ -26,6 +26,7 @@ export default function HudHudChatLauncher(){
  // floating avatar, its tail, popovers, guidance and motion effects here.
  if(route==="/membership"||route?.startsWith("/membership/"))return null;
  if(route==="/shop"||route?.startsWith("/shop/"))return null;
+ if(route==="/drive"||route?.startsWith("/drive/"))return null;
  return <HudHudChatLauncherActive/>;
 }
 function HudHudChatLauncherActive(){
