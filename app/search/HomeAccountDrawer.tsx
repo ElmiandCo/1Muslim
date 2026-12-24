@@ -97,11 +97,13 @@ export function HomeDrawerHeaderEntry(props:HeaderEntryProps){
 function HomeDrawerHeaderSession({night,account,onSignIn,onOpenProfile,privateContent,audio,openerRef,requestActivity,requestSessionId,onSelectHistory,onSelectActivity,blocked=false}:HeaderEntryProps){
  const [open,setOpen]=useState(false);
  const localOpener=useRef<HTMLButtonElement>(null);
+ // Stable identity independent of which external opener ref is supplied.
+ const drawerInstance=useRef(Symbol("liverecents-owner"));
  const opener=openerRef||localOpener;
  const visible=open&&!blocked;
  useEffect(()=>{if(blocked)setOpen(false)},[blocked]);
- const toggle=()=>{if(open){setOpen(false);return}if(!blocked&&!homeDrawerIsBlocked()){window.dispatchEvent(new CustomEvent("1muslim:liverecents-open",{detail:{owner:localOpener.current}}));setOpen(true)}};
- useEffect(()=>{const closeOther=(event:Event)=>{if((event as CustomEvent).detail?.owner!==localOpener.current)setOpen(false)};window.addEventListener("1muslim:liverecents-open",closeOther);return()=>window.removeEventListener("1muslim:liverecents-open",closeOther)},[]);
+ const toggle=()=>{if(open){setOpen(false);return}if(!blocked&&!homeDrawerIsBlocked()){window.dispatchEvent(new CustomEvent("1muslim:liverecents-open",{detail:{owner:drawerInstance.current}}));setOpen(true)}};
+ useEffect(()=>{const closeOther=(event:Event)=>{if((event as CustomEvent).detail?.owner!==drawerInstance.current)setOpen(false)};window.addEventListener("1muslim:liverecents-open",closeOther);return()=>window.removeEventListener("1muslim:liverecents-open",closeOther)},[]);
  return <>
   <button type="button" ref={opener} className={audio?"smhHeaderSpeaker smhHomeDrawerToggle":"smhOrb hhHomeTheme smhHomeDrawerToggle"} aria-label={visible?"Close Home drawer":"Open Home drawer"} title={visible?"Close menu":"Open menu"} aria-expanded={visible} aria-controls="smhAccountDrawer" disabled={blocked} onClick={toggle}><HomeDrawerToggleIcon/></button>
   <HomeAccountDrawer audio={audio} open={visible} night={night} avatarUrl={account?.avatarUrl||""} name={account?.name||"Guest"} guest={!account} privateOwnerId={account?.id||null}
