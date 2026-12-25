@@ -14,9 +14,9 @@ import {StoriesDirectorInput,StoriesModeTitle,modeCopy} from "./StoriesDirectorI
 import {equipStoriesAvatar} from "./stories-avatar";
 import {readStoryDraftIndex,putStoryDraft,type SavedStoryDraft} from "./stories-studio-library";
 import {useStoriesPortraits} from "./useStoriesPortraits";
-type Scene={id:string;description:string};
-type Project={mode:Mode;story:string;script:string;characters:Character[];cast:string[];scenes:Scene[];location:string;wardrobe:string;props:string;duration:string;style:string;pacing:string;quality:string;aspect:string};
-const emptyProject=(story="",mode:Mode="video"):Project=>({mode,story,script:"",characters:[],cast:["self"],scenes:[],location:"",wardrobe:"",props:"",duration:"45",style:"Auto",pacing:"Standard",quality:"Normal",aspect:"16:9"});
+import {prepareStudioScreenplay,parseStudioScreenplay,applyStudioScreenplay,undoStudioScreenplay,canUndoStudioScreenplay,readStudioSupport,type StudioScene as Scene,type StudioSnapshot,type StudioReview,type StudioApplied} from "./stories-screenplay-draft.mjs";
+type Project={mode:Mode;fictional:boolean;branded:boolean;story:string;script:string;characters:Character[];cast:string[];scenes:Scene[];location:string;wardrobe:string;props:string;duration:string;style:string;pacing:string;quality:string;aspect:string};
+const emptyProject=(story="",mode:Mode="video"):Project=>({mode,fictional:false,branded:false,story,script:"",characters:[],cast:["self"],scenes:[],location:"",wardrobe:"",props:"",duration:"45",style:"Auto",pacing:"Standard",quality:"Normal",aspect:"16:9"});
 const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
 const clip=(value:unknown,max:number)=>typeof value==="string"?value.slice(0,max):"";
 const choices=(value:unknown,options:string[],fallback:string)=>typeof value==="string"&&options.includes(value)?value:fallback;
@@ -26,9 +26,9 @@ function restore(raw:string|null):Project|null{
   const p=JSON.parse(raw) as Partial<Project>;
   if(!p||typeof p!=="object")return null;
   const characters=readCharacters(p.characters);
-  const scenes=Array.isArray(p.scenes)?p.scenes.slice(0,20).filter(s=>s&&typeof s.id==="string").map(s=>({id:clip(s.id,80),description:clip(s.description,600)})):[];
+  const scenes=Array.isArray(p.scenes)?p.scenes.slice(0,20).filter(s=>s&&typeof s.id==="string").map(s=>({id:clip(s.id,80),description:clip(s.description,600),frames:typeof s.frames==="number"&&Number.isSafeInteger(s.frames)&&s.frames>=12&&s.frames<=2880?s.frames:undefined,support:readStudioSupport(s.support)})):[];
   const cast=Array.isArray(p.cast)?Array.from(new Set(p.cast.filter(id=>id==="self"||characters.some(c=>c.id===id)))):["self"];
-  return {mode:choices(p.mode,["message","video","image"],"video") as Mode,story:clip(p.story,1200),script:clip(p.script,12000),characters,cast,scenes,location:clip(p.location,400),wardrobe:clip(p.wardrobe,400),props:clip(p.props,400),duration:choices(p.duration,["15","30","45","60","120"],"45"),style:choices(p.style,["Auto","Cinematic","Illustrated","Documentary"],"Auto"),pacing:choices(p.pacing,["Quick","Standard","Slow"],"Standard"),quality:choices(p.quality,["Normal","Premium"],"Normal"),aspect:choices(p.aspect,["9:16","16:9","1:1"],"16:9")};
+  return {mode:choices(p.mode,["message","video","image"],"video") as Mode,fictional:p.fictional===true,branded:p.branded===true,story:clip(p.story,1200),script:clip(p.script,12000),characters,cast,scenes,location:clip(p.location,400),wardrobe:clip(p.wardrobe,400),props:clip(p.props,400),duration:choices(p.duration,["15","30","45","60","120"],"45"),style:choices(p.style,["Auto","Cinematic","Illustrated","Documentary"],"Auto"),pacing:choices(p.pacing,["Quick","Standard","Slow"],"Standard"),quality:choices(p.quality,["Normal","Premium"],"Normal"),aspect:choices(p.aspect,["9:16","16:9","1:1"],"16:9")};
  }catch{return null}
 }
 
@@ -70,13 +70,17 @@ export default function HudHudCreatorStudio({memberId,name,avatar,night,initialS
  const request=useRef<AbortController|null>(null);
  const directorContext=useRef({characterEditor,editingId,description,project});directorContext.current={characterEditor,editingId,description,project};
  useEffect(()=>{if(!characterEditor||!window.matchMedia("(max-width: 849px)").matches)return;const frame=requestAnimationFrame(()=>lowerPanel.current?.scrollIntoView({block:"start",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"}));return()=>cancelAnimationFrame(frame)},[characterEditor]);
- const draftIdentity=useRef("");
+ const screenplayIdentity=useRef("");
+ const screenplayRevision=useRef(0);
+ const screenplayFlight=useRef<{controller:AbortController;project:Project;owner:string;signature:string}|null>(null);
+ const [screenplayReview,setScreenplayReview]=useState<{snapshot:StudioSnapshot<Project>;review:StudioReview;owner:string;signature:string}|null>(null);
+ const [screenplayUndo,setScreenplayUndo]=useState<{applied:StudioApplied<Project>;owner:string;signature:string}|null>(null);
  useEffect(()=>{
-  draftIdentity.current=uid();setBusy(false);
+  screenplayFlight.current=null;screenplayIdentity.current=uid();screenplayRevision.current=0;setScreenplayReview(null);setScreenplayUndo(null);setBusy(false);
   try{
    const previous=restore(sessionStorage.getItem(key));
    const rows=readStoryDraftIndex(sessionStorage.getItem(draftIndexKey));setSavedDrafts(rows);const active=sessionStorage.getItem(draftActiveKey);
-   if(!startNewProject&&!initialStory&&previous&&active&&rows.some(row=>row.id===active))draftIdentity.current=active;
+   if(!startNewProject&&!initialStory&&previous&&active&&rows.some(row=>row.id===active))screenplayIdentity.current=active;
    setProject(!startNewProject&&!initialStory&&previous?previous:emptyProject(initialStory,initialMode));
   }catch{}
   return()=>request.current?.abort();
@@ -116,10 +120,10 @@ export default function HudHudCreatorStudio({memberId,name,avatar,night,initialS
  };
  const save=()=>{
   try{
-   const draft=JSON.stringify({...project,characters,cast:activeCast}),id=draftIdentity.current||uid();
+   const draft=JSON.stringify({...project,characters,cast:activeCast}),id=screenplayIdentity.current||uid();
    const rows=putStoryDraft(readStoryDraftIndex(sessionStorage.getItem(draftIndexKey)),id,project.story.trim()||project.script.trim()||"Untitled story",draft,Date.now());
    sessionStorage.setItem(draftIndexKey,JSON.stringify(rows));sessionStorage.setItem(key,draft);sessionStorage.setItem(draftActiveKey,id);
-   draftIdentity.current=id;setSavedDrafts(rows);setStatus("Text draft saved in My Library for this browser session.");
+   screenplayIdentity.current=id;setSavedDrafts(rows);setStatus("Text draft saved in My Library for this browser session.");
   }catch(error){setStatus(error instanceof Error?error.message:"Project draft could not be saved in this browser.")}
  };
  const removeDraft=(row:SavedStoryDraft)=>{
@@ -129,11 +133,11 @@ export default function HudHudCreatorStudio({memberId,name,avatar,night,initialS
  const reopenDraft=(row:SavedStoryDraft)=>{
   const saved=restore(row.draft);if(!saved){setStatus("Draft unavailable.");return}
   if((project.story.trim()||project.script.trim())&&!window.confirm("Open this saved draft? Unsaved changes will be replaced."))return;
-  request.current?.abort();setGeneration(null);setBusy(false);draftIdentity.current=row.id;try{sessionStorage.setItem(key,row.draft);sessionStorage.setItem(draftActiveKey,row.id)}catch{}setProject(saved);setCharacterEditor(false);setLibraryOpen(false);setPanel("script");setImage(null);setStatus("Draft reopened.");
+  request.current?.abort();setGeneration(null);setBusy(false);screenplayIdentity.current=row.id;try{sessionStorage.setItem(key,row.draft);sessionStorage.setItem(draftActiveKey,row.id)}catch{}setProject(saved);setCharacterEditor(false);setLibraryOpen(false);setPanel("script");setImage(null);setStatus("Draft reopened.");
  };
  const newDraft=()=>{
   if((project.story.trim()||project.script.trim()||project.scenes.length)&&!window.confirm("Start a new project? Unsaved changes will be replaced."))return;
-  request.current?.abort();setGeneration(null);setBusy(false);draftIdentity.current=uid();setProject(emptyProject("",project.mode));setCharacterEditor(false);setLibraryOpen(false);setPanel("script");setImage(null);setStatus("");
+  request.current?.abort();setGeneration(null);setBusy(false);screenplayIdentity.current=uid();setProject(emptyProject("",project.mode));setCharacterEditor(false);setLibraryOpen(false);setPanel("script");setImage(null);setStatus("");
  };
  const selected=characters.find(c=>c.id===previewId);
  const concept=artworks[previewId];
@@ -177,6 +181,60 @@ export default function HudHudCreatorStudio({memberId,name,avatar,night,initialS
  const approvePortrait=async()=>{if(!selected||!concept||library.phase!=="synced")return;if(!window.confirm("Save this approved character reference privately to your account? Confirm that you have permission to use this likeness."))return;if(await portraits.save(selected.id,concept.src)){setArtworks(old=>discardPortraitPreview(old,selected.id,concept.src))}};
  const direction=()=>[project.location&&"Location: "+project.location,project.wardrobe&&"Wardrobe: "+project.wardrobe,project.props&&"Props: "+project.props].filter(Boolean).join(". ");
  const cast=()=>activeCast.map(id=>id==="self"?"the user's avatar (use as a fictional role, not a real name)":(()=>{const character=characters.find(c=>c.id===id);return character?characterDirection(character):""})()).filter(Boolean).join("; ");
+ const screenplayCast=activeCast.map(id=>({id,canon:id==="self"?"Fictional avatar role":characterDirection(characters.find(c=>c.id===id)!)}));
+ const screenplaySignature=JSON.stringify({phase:library.phase,cast:screenplayCast});
+ const validScreenplayReview=screenplayReview&&screenplayReview.snapshot.source===project&&screenplayReview.owner===memberId&&screenplayReview.signature===screenplaySignature?screenplayReview:null;
+ const validScreenplayUndo=screenplayUndo&&screenplayUndo.owner===memberId&&screenplayUndo.signature===screenplaySignature&&canUndoStudioScreenplay(project,screenplayUndo.applied)?screenplayUndo:null;
+ useEffect(()=>{
+  const flight=screenplayFlight.current;
+  if(flight&&(flight.project!==project||flight.owner!==memberId||flight.signature!==screenplaySignature)){
+   flight.controller.abort();screenplayFlight.current=null;
+   if(request.current===flight.controller){request.current=null;setBusy(false);setStatus("Screenplay changed. Request a fresh supporting-scene review.")}
+  }
+ },[project,memberId,screenplaySignature]);
+ const reviewScreenplay=async()=>{
+  if(busy||!library.ready||!memberId||screenplayFlight.current&&!screenplayFlight.current.controller.signal.aborted)return;
+  let snapshot:StudioSnapshot<Project>;
+  try{
+   // Saved supporting scene IDs remain stable after reopening the draft.
+   const lastRevision=Math.max(screenplayRevision.current,...project.scenes.map(s=>Number(/^support-r(\d+)-\d+$/.exec(s.id)?.[1]??0)));
+   screenplayRevision.current=lastRevision+3;
+   if(!screenplayIdentity.current)screenplayIdentity.current=uid();
+   snapshot=prepareStudioScreenplay(project,{ownerId:memberId,projectId:screenplayIdentity.current,revision:screenplayRevision.current,cast:screenplayCast});
+  }catch(error){setStatus(error instanceof Error?error.message:"Screenplay is not ready for review.");return}
+  if(!window.confirm("Send this fictional script and selected character text to HudHud's existing writing service for a scene review? This uses an ordinary HudHud writing request; no image or video will be generated."))return;
+  const controller=new AbortController(),flight={controller,project,owner:memberId,signature:screenplaySignature};
+  screenplayFlight.current=flight;request.current=controller;setBusy(true);setScreenplayReview(null);setStatus("Reviewing story continuity…");
+  try{
+   const response=await fetch("/api/discover/ask",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query:"Creative writing",message:snapshot.message,chat:true,responseLanguage:"auto"}),signal:controller.signal,cache:"no-store"});
+   const payload=await response.json() as {reply?:string;error?:string};
+   if(!response.ok||!payload.reply?.trim())throw Error(payload.error||"HudHud could not review this script.");
+   const review=parseStudioScreenplay(snapshot,payload.reply);
+   if(!controller.signal.aborted&&screenplayFlight.current===flight&&request.current===controller){
+    if(liveProject.current!==project){setStatus("Screenplay changed. Request a fresh supporting-scene review.");return}
+    setScreenplayReview({snapshot,review,owner:flight.owner,signature:flight.signature});
+    setStatus(review.additions.length?"Supporting-scene draft ready. Review before applying.":"No additional scenes proposed. Original unchanged.");
+   }
+  }catch(error){if(!controller.signal.aborted&&screenplayFlight.current===flight&&request.current===controller)setStatus(error instanceof Error?error.message:"Could not review this script.")}
+  finally{if(screenplayFlight.current===flight){screenplayFlight.current=null;if(request.current===controller){request.current=null;if(!controller.signal.aborted)setBusy(false)}}}
+ };
+ const acceptScreenplay=()=>{
+  if(busy||!validScreenplayReview||!validScreenplayReview.review.additions.length)return;
+  try{
+   const applied=applyStudioScreenplay(project,validScreenplayReview.snapshot,validScreenplayReview.review,true);
+   setProject(current=>current===project?applied.project:current);
+   setScreenplayUndo({applied,owner:memberId,signature:screenplaySignature});setScreenplayReview(null);
+   setStatus("Supporting scenes added as editable drafts. Original script and scenes preserved.");
+  }catch(error){setStatus(error instanceof Error?error.message:"Scene review could not be applied.")}
+ };
+ const undoScreenplay=()=>{
+  if(busy||!validScreenplayUndo)return;
+  if(project!==validScreenplayUndo.applied.project&&!window.confirm("Undo these added supporting scenes, including your edits to them? Original scenes and script will stay unchanged."))return;
+  try{
+   const previous=undoStudioScreenplay(project,validScreenplayUndo.applied,true);
+   setProject(current=>current===project?previous:current);setScreenplayUndo(null);setScreenplayReview(null);setStatus("Supporting scenes undone.");
+  }catch(error){setStatus(error instanceof Error?error.message:"Undo unavailable.")}
+ };
  const writePlot=async()=>{
   if(busy||!project.story.trim())return;
   const controller=new AbortController();request.current=controller;setBusy(true);setStatus("");
@@ -266,7 +324,7 @@ export default function HudHudCreatorStudio({memberId,name,avatar,night,initialS
     {characterEditor?<div className={styles.form}><details><summary>Character details (optional)</summary><div className={styles.form}><label>Name<input value={characterName} maxLength={60} onChange={e=>setCharacterName(e.target.value)} placeholder="Give your character a name"/></label><label>Personality<textarea value={personality} maxLength={400} rows={2} onChange={e=>setPersonality(e.target.value)}/></label><label>Backstory<textarea value={backstory} maxLength={400} rows={2} onChange={e=>setBackstory(e.target.value)}/></label><label>Wardrobe<textarea value={characterWardrobe} maxLength={200} rows={2} onChange={e=>setCharacterWardrobe(e.target.value)}/></label></div></details><div className={styles.actions}><button type="button" onClick={()=>{request.current?.abort();setBusy(false);setCharacterEditor(false)}}>Cancel</button>{!editingId&&<button type="button" disabled={!library.ready||!description.trim()||busy} onClick={()=>saveCharacter(false)}>Save without portrait</button>}</div></div>:<>
      {project.mode!=="image"&&<><div className={styles.tools} aria-label="Director tools">{(["script","cast","location","wardrobe","props","settings"] as const).map(tab=><button key={tab} type="button" aria-pressed={panel===tab} onClick={()=>setPanel(tab)}>{tab[0].toUpperCase()+tab.slice(1)}</button>)}</div>
       {panel==="script"&&<div className={styles.form} data-panel="script"><label>{project.mode==="message"?"Editable post":"Editable script"}<textarea value={project.script} maxLength={12000} rows={5} placeholder="Write or generate your draft…" onChange={e=>patch({script:e.target.value})}/></label>
-       {project.mode==="video"&&<><div className={styles.label}><strong>Storyboard</strong><button type="button" onClick={addScene} disabled={project.scenes.length>=20}>+ Scene</button></div>{project.scenes.map((scene,index)=><div className={styles.scene} key={scene.id}><label>Scene {index+1}<textarea value={scene.description} maxLength={600} rows={2} onChange={e=>patch({scenes:project.scenes.map(s=>s.id===scene.id?{...s,description:e.target.value}:s)})}/></label><div><button type="button" disabled={index===0} onClick={()=>moveScene(index,-1)} aria-label={"Move scene "+(index+1)+" up"}>↑</button><button type="button" disabled={index===project.scenes.length-1} onClick={()=>moveScene(index,1)} aria-label={"Move scene "+(index+1)+" down"}>↓</button><button type="button" onClick={()=>patch({scenes:project.scenes.filter(s=>s.id!==scene.id)})}>Remove</button></div></div>)}</>}
+       {project.mode==="video"&&<><div className={styles.form}><label><input type="checkbox" checked={project.fictional} onChange={e=>patch({fictional:e.target.checked})}/> Fictional story (allows invented supporting scenes)</label><label><input type="checkbox" checked={project.branded} onChange={e=>patch({branded:e.target.checked})}/> Reserve 1 second for 1Muslim.Live intro & outro</label><small className={styles.capability}>Scene review uses your current script and timings.</small><div className={styles.actions}><button type="button" onClick={reviewScreenplay} disabled={busy||!library.ready||!project.fictional||project.style==="Documentary"}>Review supporting scenes</button>{validScreenplayUndo&&<button type="button" onClick={undoScreenplay} disabled={busy}>Undo supporting scenes</button>}</div>{validScreenplayReview&&<section aria-label="Proposed supporting scenes"><p>{validScreenplayReview.review.notes}</p><p>{validScreenplayReview.review.usedFrames/24} seconds planned · {validScreenplayReview.review.remainingFrames/24} seconds remaining</p>{validScreenplayReview.review.additions.map(a=><div className={styles.scene} key={a.scene.id}><strong>{a.purpose} · {a.scene.frames/24}s</strong><p>{a.after?"After scene "+(project.scenes.findIndex(s=>s.id===a.after)+1):"Before the opening scene"}</p><p>{a.scene.action}</p>{a.scene.dialogue&&<p>Dialogue: {a.scene.dialogue}</p>}<p>Camera: {a.scene.camera}</p><p>{a.rationale}</p></div>)}<div className={styles.actions}>{validScreenplayReview.review.additions.length>0&&<button type="button" onClick={acceptScreenplay} disabled={busy}>Apply proposed scenes</button>}<button type="button" onClick={()=>setScreenplayReview(null)}>Dismiss review</button></div></section>}</div><div className={styles.label}><strong>Storyboard</strong><button type="button" onClick={addScene} disabled={project.scenes.length>=20}>+ Scene</button></div>{project.scenes.map((scene,index)=><div className={styles.scene} key={scene.id}><label>Scene {index+1}<textarea value={scene.description} maxLength={600} rows={2} onChange={e=>patch({scenes:project.scenes.map(s=>s.id===scene.id?{...s,description:e.target.value}:s)})}/></label><label>Duration (seconds)<input type="number" min="0.5" max="120" step="any" value={scene.frames===undefined?"":Math.round(scene.frames/24*1000)/1000} onChange={e=>{const n=e.target.valueAsNumber,nearest=Math.round(n*24),frames=Number.isFinite(n)&&Math.abs(n*24-nearest)<0.013&&n>=0.5&&n<=120?nearest:undefined;patch({scenes:project.scenes.map(s=>s.id===scene.id?{...s,frames}:s)})}}/></label>{scene.support&&<div className={styles.form}><p>{scene.support.purpose} · {scene.support.rationale}</p><label>Supporting dialogue<textarea maxLength={1200} value={scene.support.dialogue} onChange={e=>patch({scenes:project.scenes.map(s=>s.id===scene.id&&s.support?{...s,support:{...s.support,dialogue:e.target.value}}:s)})}/></label><label>Camera<input maxLength={240} value={scene.support.camera} onChange={e=>patch({scenes:project.scenes.map(s=>s.id===scene.id&&s.support?{...s,support:{...s.support,camera:e.target.value}}:s)})}/></label></div>}<div><button type="button" disabled={index===0} onClick={()=>moveScene(index,-1)} aria-label={"Move scene "+(index+1)+" up"}>↑</button><button type="button" disabled={index===project.scenes.length-1} onClick={()=>moveScene(index,1)} aria-label={"Move scene "+(index+1)+" down"}>↓</button><button type="button" onClick={()=>patch({scenes:project.scenes.filter(s=>s.id!==scene.id)})}>Remove</button></div></div>)}</>}
       </div>}
       {panel==="cast"&&<div className={styles.form}><strong>Cast in this project</strong><p>{activeCast.length?activeCast.map(castLabel).join(" · "):"Choose characters in the upper panel."}</p><button type="button" onClick={()=>openCharacterEditor()} disabled={!library.ready||characters.length>=CHARACTER_LIMIT}>+ Create character</button></div>}
       {(panel==="location"||panel==="wardrobe"||panel==="props")&&<label className={styles.prompt}>{panel[0].toUpperCase()+panel.slice(1)}<textarea value={project[panel]} maxLength={400} rows={3} onChange={e=>patch({[panel]:e.target.value})}/></label>}

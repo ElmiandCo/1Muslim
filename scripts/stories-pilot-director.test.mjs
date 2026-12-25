@@ -1,0 +1,107 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {createStoriesVisualDirector} from '../lib/server/stories-pilot-director.mjs';
+const ownerId='11111111-1111-1111-1111-111111111111',sessionKey='home-session';
+const event=(overrides={})=>({ownerId,sessionKey,turn:1,sequence:1,phase:'interim',exposure:'public',visualAllowed:true,kind:'still',semanticKey:'cat',sceneKey:'scene1',role:'base',previewKey:'cat',...overrides});
+const director=()=>createStoriesVisualDirector({verifiedOwnerId:ownerId,sessionKey});
+test('incremental cat to jungle transformation does not dispatch paid generation',()=>{
+ const d=director(),cat=d.advance(event());assert.equal(cat.action,'preview');
+ const same=d.advance(event({sequence:2}));assert.equal(cat.lease.intentKey,same.lease.intentKey);
+ const transform=d.advance(event({sequence:3,kind:'atlas-video',semanticKey:'cat-turns-into-jungle',previewKey:'cat'}));
+ assert.equal(transform.action,'prepare');assert.equal(d.isCurrent(cat.lease),false);
+ const refined=d.advance(event({sequence:4,kind:'atlas-video',semanticKey:'cat-jumping-into-jungle',previewKey:'jungle'}));
+ assert.equal(refined.action,'prepare');assert.equal(d.isCurrent(transform.lease),false);
+ const final=d.advance(event({sequence:5,phase:'settled',kind:'atlas-video',semanticKey:'cat-jumping-into-jungle',previewKey:'jungle'}));
+ assert.equal(final.action,'await-authorization');assert.equal(final.lease.intentKey,refined.lease.intentKey);
+ assert.equal(d.advance(event({sequence:6})).accepted,false);
+ assert.equal(d.advance(event({turn:2,sequence:0})).action,'preview');assert.equal(d.isCurrent(final.lease),false);
+});
+test('old turn, stale sequence, wrong owner or session cannot replace active visual',()=>{
+ const d=director(),a=d.advance(event({turn:2,sequence:4}));
+ for(const p of [event({turn:1,sequence:99}),event({turn:2,sequence:3}),event({turn:3,ownerId:'other'}),event({turn:3,sessionKey:'other'})])assert.equal(d.advance(p).accepted,false);
+ assert.equal(d.isCurrent(a.lease),true);
+});
+test('privacy, opt-out, invalid route, cancellation and disposal revoke visual leases',()=>{
+ for(const patch of [{exposure:'private'},{exposure:'unknown'},{visualAllowed:false},{kind:'voice'},{semanticKey:'raw private transcript'},{phase:'cancel'}]){
+  const d=director(),a=d.advance(event());assert.equal(d.advance(event({sequence:2,...patch})).action,'voice');assert.equal(d.isCurrent(a.lease),false);
+ }
+ const d=director(),a=d.advance(event());d.dispose();assert.equal(d.isCurrent(a.lease),false);assert.equal(d.advance(event({turn:2})).accepted,false);
+});
+test('shop, reader, map and existing video are routes, not Atlas jobs',()=>{
+ for(const kind of ['shop','scripture','map','approved-video']){
+  const d=director();assert.equal(d.advance(event({kind})).action,'preview-route');
+  assert.equal(d.advance(event({sequence:2,phase:'settled',kind})).action,'route');
+ }
+ const d=director();assert.equal(d.advance(event({kind:'atlas-image'})).action,'prepare');
+ assert.equal(d.advance(event({sequence:2,phase:'settled',kind:'atlas-image'})).action,'await-authorization');
+});
+function fixture(){
+ const d=director(),jobId='22222222-2222-2222-2222-222222222222',assetId='a'.repeat(64),sha256=createHash('sha256').update(new Uint8Array(32)).digest('hex');
+ const lease=d.advance(event({phase:'settled',kind:'atlas-video',semanticKey:'cat-jumping-into-jungle'})).lease;
+ const request={...lease,jobId,revision:4,shot:0,assetId,sha256};
+ const job={id:jobId,ownerId,revision:4,cancelled:false,reference:{characterId:'synthetic',version:'33333333-3333-3333-3333-333333333333',sha256:'c'.repeat(64)},shots:[{assetId,assetSha256:sha256,seconds:5,attempt:{phase:'completed'}}]};
+ const f={d,request,job,reads:0,consented:true,approved:true,durable:true};
+ const read={kind:'read',private:true,ownerId,jobId,assetId,sha256,seconds:5,mediaType:'video/mp4',bytes:new Uint8Array(32)};
+ f.deps={verifiedOwnerId:ownerId,store:{get:async()=>job},media:{readShot:async()=>{f.reads++;return read}},authorize:async()=>f.consented,approve:async()=>f.approved,isCurrent:async()=>f.durable};
+ f.read=read;return f;
+}
+test('actual approved-shot reader composes semantic lease with durable authority',async()=>{
+ const f=fixture();assert.equal((await f.d.readCurrentShot(f.deps,f.request)).kind,'approved-presentation-shot');assert.equal(f.reads,1);
+ for(const gate of ['consented','approved','durable']){const x=fixture();x[gate]=false;assert.equal((await x.d.readCurrentShot(x.deps,x.request)).kind,'unavailable');assert.equal(x.reads,0);}
+});
+test('new speech during private storage read discards the old clip',async()=>{
+ const f=fixture();f.deps.media.readShot=async()=>{f.d.advance(event({turn:2,sequence:0,semanticKey:'cheetah'}));return f.read};
+ assert.equal((await f.d.readCurrentShot(f.deps,f.request)).kind,'unavailable');
+});
+test('interim and wrong-role leases cannot read a generated clip',async()=>{
+ const f=fixture();assert.equal((await f.d.readCurrentShot(f.deps,{...f.request,role:'foreground'})).kind,'unavailable');
+ assert.equal(f.reads,0);const g=fixture();g.d.advance(event({turn:2,sequence:0,kind:'atlas-video'}));
+ assert.equal((await g.d.readCurrentShot(g.deps,g.request)).kind,'unavailable');assert.equal(g.reads,0);
+});
+
+test('final durable authority failure or supersession after admission fails closed',async()=>{
+ const f=fixture();let calls=0;
+ f.deps.isCurrent=async()=>{if(++calls===6)throw Error('authority unavailable');return true;};
+ assert.equal((await f.d.readCurrentShot(f.deps,f.request)).kind,'unavailable');
+ assert.equal(calls,6);assert.equal(f.reads,1);
+ const g=fixture();calls=0;
+ g.deps.isCurrent=async()=>{if(++calls===6)Promise.resolve().then(()=>Promise.resolve().then(()=>g.d.advance(event({turn:2,sequence:0,semanticKey:'new-topic'}))));return true;};
+ assert.equal((await g.d.readCurrentShot(g.deps,g.request)).kind,'unavailable');
+ assert.equal(calls,6);assert.equal(g.reads,1);
+});
+
+test('newer privacy or visual opt-out revokes even a finalized turn without reopening it',()=>{
+ for(const patch of [{visualAllowed:false},{exposure:'private'},{exposure:'unknown'}]){
+  const d=director(),a=d.advance(event({phase:'settled',kind:'atlas-video'}));
+  assert.equal(d.advance(event({sequence:1,...patch})).accepted,false);
+  assert.equal(d.advance(event({sequence:2,sessionKey:'other',...patch})).accepted,false);
+  assert.equal(d.isCurrent(a.lease),true);
+  const revoked=d.advance(event({sequence:2,...patch}));
+  assert.equal(revoked.accepted,true);assert.equal(revoked.action,'voice');
+  assert.equal(d.isCurrent(a.lease),false);
+  assert.equal(d.advance(event({sequence:3,phase:'settled',kind:'atlas-video'})).accepted,false);
+  assert.equal(d.advance(event({turn:2,sequence:0})).action,'preview');
+ }
+});
+test('same-turn privacy revocation during admitted storage read discards the clip',async()=>{
+ const f=fixture();f.deps.media.readShot=async()=>{f.d.advance(event({sequence:2,exposure:'private'}));return f.read};
+ assert.equal((await f.d.readCurrentShot(f.deps,f.request)).kind,'unavailable');
+ assert.equal(f.d.snapshot().action,'voice');
+});
+
+test('explicit interim withdrawal remains terminal until a new trusted turn',()=>{
+ for(const patch of [{visualAllowed:false},{exposure:'private'}]){
+  const d=director(),a=d.advance(event({kind:'atlas-video'}));
+  assert.equal(d.advance(event({sequence:2,...patch})).action,'voice');
+  assert.equal(d.isCurrent(a.lease),false);
+  assert.equal(d.advance(event({sequence:3,kind:'atlas-video'})).accepted,false);
+  assert.equal(d.advance(event({sequence:4,phase:'settled',kind:'atlas-video'})).accepted,false);
+  assert.equal(d.snapshot().action,'voice');
+  assert.equal(d.advance(event({turn:2,sequence:0})).action,'preview');
+ }
+});
+test('provisional unknown exposure never prepares media but can become verified public',()=>{
+ const d=director();assert.equal(d.advance(event({exposure:'unknown',kind:'atlas-video'})).action,'voice');
+ assert.equal(d.advance(event({sequence:2,kind:'atlas-video'})).action,'prepare');
+});

@@ -1,0 +1,394 @@
+\set ON_ERROR_STOP on
+-- Disposable PostgreSQL only: actual staged definitions and existing character
+-- migrations; minimal auth schema shims, synthetic bytes, no provider or storage.
+-- Never run this file against a hosted/project database.
+begin;
+create role anon nologin;
+create role authenticated nologin;
+create role service_role nologin;
+create schema auth;
+create table auth.users(id uuid primary key);
+create function auth.uid() returns uuid language sql as $$ select null::uuid $$;
+create function auth.jwt() returns jsonb language sql as $$ select '{}'::jsonb $$;
+\ir ../supabase/migrations/20261215032754_stories_character_library.sql
+\ir ../supabase/migrations/20261215043026_stories_character_portraits.sql
+\ir ../supabase/schema-review/stories-pilot-jobs.sql
+\ir ../supabase/schema-review/stories-pilot-authorization.sql
+\ir ../supabase/schema-review/stories-pilot-journal.sql
+\ir ../supabase/schema-review/stories-pilot-media-authorization.sql
+\ir ../supabase/schema-review/stories-pilot-export-index.sql
+\ir ../supabase/schema-review/stories-pilot-erasure-quarantine.sql
+
+-- Fixture setup only: use real constraints and exact reference digest.
+do $$
+declare
+ o constant uuid := '00000000-0000-4000-8000-000000000001';
+ j constant uuid := '00000000-0000-4000-8000-000000000002';
+ v constant uuid := '00000000-0000-4000-8000-000000000003';
+ b constant bytea := convert_to('synthetic-sql-fixture','UTF8');
+ ref jsonb := jsonb_build_object('characterId','fixture','version',v,'sha256',encode(sha256(b),'hex'));
+ s jsonb;
+begin
+ insert into auth.users values(o);
+ insert into public.stories_character_libraries values(o,1,'[{"id":"fixture"}]');
+ insert into public.stories_character_portraits(user_id,character_id,version,webp_base64)
+ values(o,'fixture',v,encode(b,'base64'));
+ insert into public.stories_pilot_budget(owner_id,cap_cents,enabled,expires_at)
+ values(o,500,true,clock_timestamp()+interval '1 hour');
+ s:=public.stories_pilot_reserve(j,o,ref,7,8);
+ if s is null then raise exception 'fixture reservation failed'; end if;
+ -- Emulate a trusted completed job without a provider call.
+ s:=jsonb_set(s,'{revision}','4');
+ s:=jsonb_set(s,'{committedCents}','150');
+ s:=jsonb_set(s,'{shots}',jsonb_build_array(
+  jsonb_build_object('seconds',7,'assetId',repeat('a',64),'assetSha256',repeat('c',64),'attempt',jsonb_build_object('phase','completed')),
+  jsonb_build_object('seconds',8,'assetId',repeat('b',64),'assetSha256',repeat('d',64),'attempt',jsonb_build_object('phase','completed'))));
+ update public.stories_pilot_jobs set revision=4,committed_cents=150,state=s where id=j;
+ insert into public.stories_pilot_submission_grants(job_id,owner_id,reference,synthetic_only,temporary_atlas_media_consent,spend_approved,expires_at)
+ values(j,o,ref,true,true,true,clock_timestamp()+interval '1 hour');
+ if has_function_privilege('anon','public.stories_pilot_export_read(uuid,uuid,integer)','EXECUTE')
+ or has_function_privilege('authenticated','public.stories_pilot_export_record(uuid,uuid,integer,jsonb)','EXECUTE')
+ or has_table_privilege('service_role','public.stories_pilot_exports','INSERT')
+ then raise exception 'unexpected direct export privilege'; end if;
+end $$;
+
+-- Same exact revision must be passed through both real SQL RPCs.
+set local role service_role;
+do $$
+declare
+ o constant uuid := '00000000-0000-4000-8000-000000000001';
+ j constant uuid := '00000000-0000-4000-8000-000000000002';
+ other_owner constant uuid := '00000000-0000-4000-8000-000000000099';
+ receipt jsonb := jsonb_build_object('kind','stored-export','private',true,'ownerId',o,
+  'jobId',j,'revision',4,'mediaType','video/mp4','sha256',repeat('e',64),'seconds',15,
+  'sourceAssets',jsonb_build_array(repeat('a',64),repeat('b',64)));
+begin
+ if public.stories_pilot_export_record(o,j,4,receipt) is distinct from true
+ then raise exception 'authorized record failed'; end if;
+ if public.stories_pilot_export_read(o,j,4) is distinct from receipt
+ then raise exception 'authorized read failed'; end if;
+ if public.stories_pilot_export_record(o,j,4,receipt) is distinct from true
+ then raise exception 'idempotent record failed'; end if;
+ if public.stories_pilot_export_record(o,j,4,jsonb_set(receipt,'{sha256}',to_jsonb(repeat('f',64)))) is distinct from false
+ then raise exception 'conflicting receipt accepted'; end if;
+ if public.stories_pilot_export_read(o,j,3) is not null
+ or public.stories_pilot_export_read(other_owner,j,4) is not null
+ or public.stories_pilot_export_record(o,j,3,jsonb_set(receipt,'{revision}','3')) is distinct from false
+ or public.stories_pilot_export_record(other_owner,j,4,jsonb_set(receipt,'{ownerId}',to_jsonb(other_owner))) is distinct from false
+ then raise exception 'stale or foreign export accepted'; end if;
+end $$;
+reset role;
+update public.stories_pilot_budget set enabled=false,expires_at=clock_timestamp()-interval '1 second';
+set local role service_role;
+do $$
+begin
+ if public.stories_pilot_export_read('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000002',4) is null
+ then raise exception 'paid media should remain readable after budget expiry'; end if;
+end $$;
+reset role;
+update public.stories_pilot_submission_grants set revoked_at=clock_timestamp();
+set local role service_role;
+do $$
+declare
+ o constant uuid := '00000000-0000-4000-8000-000000000001';
+ j constant uuid := '00000000-0000-4000-8000-000000000002';
+ receipt jsonb := jsonb_build_object('kind','stored-export','private',true,'ownerId',o,'jobId',j,
+ 'revision',4,'mediaType','video/mp4','sha256',repeat('e',64),'seconds',15,
+ 'sourceAssets',jsonb_build_array(repeat('a',64),repeat('b',64)));
+begin
+ if public.stories_pilot_export_read(o,j,4) is not null
+ or public.stories_pilot_export_record(o,j,4,receipt) is distinct from false
+ then raise exception 'revoked grant accepted'; end if;
+end $$;
+reset role;
+-- Account erasure quarantine: the real auth.users delete path must disable
+-- new work and existing media before an asynchronous storage cleanup consumer.
+-- Unrelated account removal must not create a pilot erasure request.
+insert into auth.users values('00000000-0000-4000-8000-000000000099');
+delete from auth.users where id='00000000-0000-4000-8000-000000000099';
+do $$
+begin
+ if exists(select 1 from public.stories_pilot_erasure_queue)
+ then raise exception 'unrelated deletion enqueued'; end if;
+ if has_table_privilege('authenticated','public.stories_pilot_erasure_queue','SELECT')
+ or has_table_privilege('service_role','public.stories_pilot_erasure_queue','DELETE')
+ or has_function_privilege('service_role','public.stories_pilot_quarantine_deleted_owner()','EXECUTE')
+ then raise exception 'unexpected erasure quarantine privilege'; end if;
+end $$;
+-- Restore live authorization to prove deletion itself revokes it, not previous fixture.
+update public.stories_pilot_budget set enabled=true,expires_at=clock_timestamp()+interval '1 hour';
+update public.stories_pilot_submission_grants set revoked_at=null;
+
+-- Register a real outstanding Storage writer before deletion. No network call.
+do $$
+begin
+ if has_table_privilege('service_role','public.stories_pilot_media_writes','INSERT')
+ or has_function_privilege('authenticated','public.stories_pilot_media_write_begin(uuid,uuid,integer,jsonb,uuid)','EXECUTE')
+ or has_function_privilege('anon','public.stories_pilot_media_write_settle(uuid,uuid,integer,uuid)','EXECUTE')
+ then raise exception 'unexpected writer ticket privileges'; end if;
+end $$;
+set local role service_role;
+do $$
+declare
+ o constant uuid := '00000000-0000-4000-8000-000000000001';
+ j constant uuid := '00000000-0000-4000-8000-000000000002';
+ w constant uuid := '00000000-0000-4000-8000-000000000055';
+ r jsonb := jsonb_build_object('characterId','fixture','version','00000000-0000-4000-8000-000000000003','sha256',encode(sha256(convert_to('synthetic-sql-fixture','UTF8')),'hex'));
+begin
+ if public.stories_pilot_media_write_begin(o,j,4,r,w) is distinct from true
+ then raise exception 'writer ticket claim failed'; end if;
+ if public.stories_pilot_media_write_begin(o,j,4,r,w) is distinct from false
+ then raise exception 'writer ticket replay guard failed'; end if;
+ if public.stories_pilot_media_write_begin(o,j,3,r,'00000000-0000-4000-8000-000000000056') is distinct from false
+ or public.stories_pilot_erasure_registered_writers_idle(o) is distinct from false
+ then raise exception 'stale writer ticket or idle guard failed'; end if;
+end $$;
+reset role;
+
+-- Historical/ambiguous receipts must survive quarantine and remain discoverable,
+-- even when the current job JSON no longer contains that attempt.
+insert into public.stories_pilot_journal(job_id,owner_id,shot,attempt_id,phase,operation,recorded_at)
+values
+ ('00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000001',0,'historic','accepted','op-historic',clock_timestamp()),
+ ('00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000001',0,'late','begun',null,null),
+ ('00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000001',1,'unknown','uncertain',null,clock_timestamp());
+do $$
+begin
+ if has_function_privilege('anon','public.stories_pilot_erasure_provider_inventory(uuid)','EXECUTE')
+ or has_function_privilege('authenticated','public.stories_pilot_erasure_provider_inventory(uuid)','EXECUTE')
+ or has_table_privilege('service_role','public.stories_pilot_journal','SELECT')
+ then raise exception 'unexpected inventory privilege'; end if;
+end $$;
+set local role service_role;
+do $$
+begin
+ if public.stories_pilot_erasure_provider_inventory('00000000-0000-4000-8000-000000000001') is not null
+ then raise exception 'live account exposed erasure inventory'; end if;
+end $$;
+reset role;
+
+delete from auth.users where id='00000000-0000-4000-8000-000000000001';
+do $$
+declare
+ o constant uuid := '00000000-0000-4000-8000-000000000001';
+ j constant uuid := '00000000-0000-4000-8000-000000000002';
+begin
+ if not exists(select 1 from public.stories_pilot_erasure_queue where owner_id=o)
+ or not exists(select 1 from public.stories_pilot_budget where owner_id=o and not enabled and cap_cents=500 and reserved_cents=230)
+ or not exists(select 1 from public.stories_pilot_jobs where id=j and revision=5 and committed_cents=150 and state->'cancelled'='true'::jsonb and state->'revision'='5'::jsonb)
+ or not exists(select 1 from public.stories_pilot_submission_grants where job_id=j and revoked_at is not null)
+ then raise exception 'account deletion did not quarantine pilot atomically'; end if;
+ -- Deliberately retained until actual provider/storage erasure; never claim bytes deleted.
+ if not exists(select 1 from public.stories_pilot_exports where job_id=j)
+ then raise exception 'cleanup evidence removed before verified erasure'; end if;
+end $$;
+set local role service_role;
+do $$
+declare
+ o constant uuid := '00000000-0000-4000-8000-000000000001';
+ j constant uuid := '00000000-0000-4000-8000-000000000002';
+ r jsonb := jsonb_build_object('characterId','fixture','version','00000000-0000-4000-8000-000000000003','sha256',encode(sha256(convert_to('synthetic-sql-fixture','UTF8')),'hex'));
+begin
+ if public.stories_pilot_export_read(o,j,4) is not null
+ or public.stories_pilot_authorize_media(o,j,5,r) is distinct from false
+ or public.stories_pilot_reserve('00000000-0000-4000-8000-000000000004',o,r,7,8) is not null
+ then raise exception 'deleted owner retained media or new spending authorization'; end if;
+end $$;
+reset role;
+
+set local role service_role;
+do $$
+declare
+ o constant uuid := '00000000-0000-4000-8000-000000000001';
+ j constant uuid := '00000000-0000-4000-8000-000000000002';
+ w constant uuid := '00000000-0000-4000-8000-000000000055';
+ foreign_owner constant uuid := '00000000-0000-4000-8000-000000000099';
+ r jsonb := jsonb_build_object('characterId','fixture','version','00000000-0000-4000-8000-000000000003','sha256',encode(sha256(convert_to('synthetic-sql-fixture','UTF8')),'hex'));
+begin
+ if public.stories_pilot_erasure_registered_writers_idle(o) is distinct from false
+ or public.stories_pilot_media_write_begin(o,j,5,r,'00000000-0000-4000-8000-000000000057') is distinct from false
+ or public.stories_pilot_media_write_settle(foreign_owner,j,4,w) is distinct from false
+ or public.stories_pilot_media_write_settle(o,j,5,w) is distinct from false
+ or public.stories_pilot_erasure_registered_writers_idle(o) is distinct from false
+ then raise exception 'quarantine or foreign ticket settlement failed'; end if;
+ -- Separate mutations from STABLE readers: within a single SQL expression the
+ -- reader sees the statement's original snapshot, not a preceding volatile write.
+ if public.stories_pilot_media_write_settle(o,j,4,w) is distinct from true
+ then raise exception 'late exact writer settlement failed'; end if;
+ if public.stories_pilot_media_write_settle(o,j,4,w) is distinct from true
+ then raise exception 'writer settlement replay failed'; end if;
+ if public.stories_pilot_erasure_registered_writers_idle(o) is distinct from true
+ or public.stories_pilot_erasure_registered_writers_idle(foreign_owner) is distinct from false
+ then raise exception 'post-settlement idle predicate failed'; end if;
+end $$;
+reset role;
+
+-- A settled writer plus a historical queue row is not enough if quarantine
+-- invariants were broken. Every mutation here is a disposable fixture only.
+do $$
+declare
+ o constant uuid := '00000000-0000-4000-8000-000000000001';
+ j constant uuid := '00000000-0000-4000-8000-000000000002';
+ w constant uuid := '00000000-0000-4000-8000-000000000055';
+ foreign_owner constant uuid := '00000000-0000-4000-8000-000000000099';
+begin
+ insert into auth.users values(o);
+ if public.stories_pilot_erasure_registered_writers_idle(o) is distinct from false
+ then raise exception 'restored account reported drained'; end if;
+ delete from auth.users where id=o;
+ update public.stories_pilot_budget set enabled=true where owner_id=o;
+ if public.stories_pilot_erasure_registered_writers_idle(o) is distinct from false
+ then raise exception 'enabled budget reported drained'; end if;
+ update public.stories_pilot_budget set enabled=false where owner_id=o;
+ update public.stories_pilot_jobs set state=jsonb_set(state,'{cancelled}','false'::jsonb) where id=j;
+ if public.stories_pilot_erasure_registered_writers_idle(o) is distinct from false
+ then raise exception 'uncancelled job reported drained'; end if;
+ update public.stories_pilot_jobs set state=jsonb_set(state,'{cancelled}','true'::jsonb) where id=j;
+ update public.stories_pilot_submission_grants set revoked_at=null where job_id=j;
+ if public.stories_pilot_erasure_registered_writers_idle(o) is distinct from false
+ then raise exception 'live grant reported drained'; end if;
+ update public.stories_pilot_submission_grants set revoked_at=clock_timestamp() where job_id=j;
+ update public.stories_pilot_media_writes set owner_id=foreign_owner where write_id=w;
+ if public.stories_pilot_erasure_registered_writers_idle(o) is distinct from false
+ then raise exception 'mismatched settled ticket reported drained'; end if;
+ update public.stories_pilot_media_writes set owner_id=o where write_id=w;
+ if public.stories_pilot_erasure_registered_writers_idle(o) is distinct from true
+ or public.stories_pilot_erasure_registered_writers_idle(null) is distinct from false
+ then raise exception 'quarantine recovery or null owner guard failed'; end if;
+end $$;
+
+-- Read only: the cleanup owner gets every historical attempt, not merely the
+-- latest shot. A late accepted operation must appear on a fresh snapshot.
+set local role service_role;
+do $$
+declare
+ o constant uuid := '00000000-0000-4000-8000-000000000001';
+ j constant uuid := '00000000-0000-4000-8000-000000000002';
+ got jsonb;
+begin
+ got:=public.stories_pilot_erasure_provider_inventory(o);
+ if jsonb_array_length(got) is distinct from 3
+ or got->0->>'operation' is distinct from 'op-historic'
+ or got->1->>'phase' is distinct from 'begun'
+ or got->2->>'phase' is distinct from 'uncertain'
+ or public.stories_pilot_erasure_provider_inventory('00000000-0000-4000-8000-000000000099') is not null
+ then raise exception 'historical/ambiguous inventory mismatch'; end if;
+ if public.stories_pilot_journal_record(j,o,0,'late','op-late') is distinct from true
+ then raise exception 'late receipt not recorded'; end if;
+ got:=public.stories_pilot_erasure_provider_inventory(o);
+ if got->1->>'phase' is distinct from 'accepted' or got->1->>'operation' is distinct from 'op-late'
+ then raise exception 'late receipt missing from inventory'; end if;
+end $$;
+reset role;
+-- Overflow must not return a truncated success list. Test-only rows, rolled back.
+insert into public.stories_pilot_journal(job_id,owner_id,shot,attempt_id)
+select '00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000001',1,'overflow-'||n
+from generate_series(1,62) n;
+set local role service_role;
+do $$
+begin
+ if public.stories_pilot_erasure_provider_inventory('00000000-0000-4000-8000-000000000001') is not null
+ then raise exception 'partial overflow inventory returned'; end if;
+end $$;
+reset role;
+
+
+-- Disposable second-owner setup ONLY; no live budget reassignment.
+do $$
+declare
+ old_owner constant uuid := '00000000-0000-4000-8000-000000000001';
+ o constant uuid := '00000000-0000-4000-8000-000000000081';
+ j constant uuid := '00000000-0000-4000-8000-000000000082';
+ d constant uuid := '00000000-0000-4000-8000-000000000083';
+begin
+ if public.stories_pilot_erasure_claim_unsubmitted_drain(old_owner,d) is distinct from false
+ then raise exception 'historical provider job obtained unsubmitted drain'; end if;
+ if has_function_privilege('anon','public.stories_pilot_erasure_claim_unsubmitted_drain(uuid,uuid)','EXECUTE')
+ or has_function_privilege('authenticated','public.stories_pilot_erasure_authorize_unsubmitted_drain(uuid,uuid)','EXECUTE')
+ or has_function_privilege('service_role','public.stories_pilot_erasure_unsubmitted_eligible(uuid)','EXECUTE')
+ then raise exception 'unexpected drain privileges'; end if;
+ insert into auth.users values(o);
+ update public.stories_pilot_budget set owner_id=o,enabled=true,expires_at=clock_timestamp()+interval '1 hour';
+ if public.stories_pilot_reserve(j,o,jsonb_build_object('characterId','fixture','version','00000000-0000-4000-8000-000000000084','sha256',repeat('a',64)),7,8) is null
+ then raise exception 'never-submitted reserve fixture failed'; end if;
+ if public.stories_pilot_erasure_claim_unsubmitted_drain(o,d) is distinct from false
+ then raise exception 'live owner got a drain'; end if;
+ delete from auth.users where id=o;
+end $$;
+set local role service_role;
+do $$
+declare
+ o constant uuid := '00000000-0000-4000-8000-000000000081';
+ d constant uuid := '00000000-0000-4000-8000-000000000083';
+ other_d constant uuid := '00000000-0000-4000-8000-000000000085';
+begin
+ -- Separate each RPC into its own statement, matching the actual caller.
+ -- STABLE reads share their calling statement's snapshot; a boolean OR
+ -- expression does not guarantee either evaluation order or fresh visibility
+ -- of an earlier VOLATILE claim's writes.
+ if public.stories_pilot_erasure_authorize_unsubmitted_drain(o,d) is distinct from false
+ then raise exception 'unclaimed drain authorized'; end if;
+ if public.stories_pilot_erasure_claim_unsubmitted_drain(o,d) is distinct from true
+ then raise exception 'eligible drain claim denied'; end if;
+ if public.stories_pilot_erasure_authorize_unsubmitted_drain(o,d) is distinct from true
+ then raise exception 'newly claimed drain not authorized'; end if;
+ if public.stories_pilot_erasure_claim_unsubmitted_drain(o,d) is distinct from true
+ then raise exception 'idempotent drain claim denied'; end if;
+ if public.stories_pilot_erasure_claim_unsubmitted_drain(o,other_d) is distinct from false
+ then raise exception 'competing drain claim accepted'; end if;
+ if public.stories_pilot_erasure_authorize_unsubmitted_drain(o,other_d) is distinct from false
+ then raise exception 'competing drain authorized'; end if;
+ if public.stories_pilot_erasure_authorize_unsubmitted_drain(o,d) is distinct from true
+ then raise exception 'original drain lost after competing claim'; end if;
+ if public.stories_pilot_erasure_authorize_unsubmitted_drain(null,d) is distinct from false
+ then raise exception 'null-owner drain authorized'; end if;
+end $$;
+reset role;
+-- Corrupted persisted state must not be treated as proof that there was
+-- no provider submission. These are rollback-only fixture mutations.
+do $$
+declare
+ o constant uuid := '00000000-0000-4000-8000-000000000081';
+ j constant uuid := '00000000-0000-4000-8000-000000000082';
+ d constant uuid := '00000000-0000-4000-8000-000000000083';
+ original jsonb;
+ bad jsonb;
+begin
+ select state into strict original from public.stories_pilot_jobs where id=j;
+ foreach bad in array array[
+  jsonb_set(original,'{ownerId}',to_jsonb('00000000-0000-4000-8000-000000000099'::uuid)),
+  jsonb_set(original,'{id}',to_jsonb('00000000-0000-4000-8000-000000000099'::uuid)),
+  jsonb_set(original,'{revision}','999'::jsonb),
+  jsonb_set(original,'{reservedCents}','0'::jsonb),
+  original || '{"unexpected":true}'::jsonb,
+  jsonb_set(original,'{shots}',(original->'shots') || '[{"attempt":{"id":"hidden"}}]'::jsonb),
+  jsonb_set(original,'{shots}','{}'::jsonb),
+  jsonb_set(original,'{shots,0}',(original->'shots'->0)||'{"unexpected":true}'::jsonb)
+ ] loop
+  update public.stories_pilot_jobs set state=bad where id=j;
+  if public.stories_pilot_erasure_authorize_unsubmitted_drain(o,d) is distinct from false
+  then raise exception 'malformed snapshot authorized a drain'; end if;
+ end loop;
+ update public.stories_pilot_jobs set state=original where id=j;
+ if public.stories_pilot_erasure_authorize_unsubmitted_drain(o,d) is distinct from true
+ then raise exception 'valid restored snapshot denied'; end if;
+end $$;
+update public.stories_pilot_jobs set committed_cents=70 where id='00000000-0000-4000-8000-000000000082';
+do $$
+begin
+ if public.stories_pilot_erasure_authorize_unsubmitted_drain('00000000-0000-4000-8000-000000000081','00000000-0000-4000-8000-000000000083') is distinct from false
+ then raise exception 'committed exposure did not invalidate drain'; end if;
+end $$;
+update public.stories_pilot_jobs set committed_cents=0 where id='00000000-0000-4000-8000-000000000082';
+insert into public.stories_pilot_journal(job_id,owner_id,shot,attempt_id)
+values('00000000-0000-4000-8000-000000000082','00000000-0000-4000-8000-000000000081',0,'late-fixture');
+do $$
+begin
+ if public.stories_pilot_erasure_authorize_unsubmitted_drain('00000000-0000-4000-8000-000000000081','00000000-0000-4000-8000-000000000083') is distinct from false
+ or not exists(select 1 from public.stories_pilot_budget where reserved_cents=460 and not enabled)
+ then raise exception 'late journal or preserved accounting guard failed'; end if;
+end $$;
+
+rollback;
+\echo 'Stories PostgreSQL export revision fixture passed (rollback only)'
+
