@@ -20,6 +20,7 @@ export default function GlobalNavigation(){
  // Payment pages own their navigation and must not mount global dock effects.
  if(pathname==="/membership"||pathname?.startsWith("/membership/"))return null;
  if(pathname==="/shop"||pathname?.startsWith("/shop/"))return null;
+ if(pathname==="/drive"||pathname?.startsWith("/drive/"))return null;
  return <GlobalNavigationActive/>;
 }
 function GlobalNavigationActive(){

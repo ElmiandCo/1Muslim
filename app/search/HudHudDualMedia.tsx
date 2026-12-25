@@ -40,6 +40,23 @@ type Props = {
 export default function HudHudDualMedia(props:Props){
  const {host,cinema,player,count,index,playing,paused,progress,select,playFrom,togglePause}=props;
  const [pane,setPane]=useState<Pane>("top");
+ const [detailOpen,setDetailOpen]=useState(false);
+ const dragStart=useRef<{y:number;open:boolean}|null>(null);
+ const visualDetail=props.previewAt(index);
+ function beginDetailDrag(event:import("react").PointerEvent<HTMLButtonElement>){
+  if(event.button!==0)return;
+  dragStart.current={y:event.clientY,open:detailOpen};
+  event.currentTarget.setPointerCapture(event.pointerId);
+  event.stopPropagation();
+ }
+ function endDetailDrag(event:React.PointerEvent<HTMLButtonElement>){
+  const start=dragStart.current;dragStart.current=null;
+  if(!start)return;
+  const distance=start.y-event.clientY;
+  if(Math.abs(distance)>28)setDetailOpen(distance>0);
+  else setDetailOpen(!start.open);
+  event.stopPropagation();
+ }
  const [activity,setActivity]=useState(0);
  const [clock,setClock]=useState(()=>player?.snapshot());
  const gestures=useRef<ReturnType<typeof mountMediaGestures>|null>(null);
@@ -195,7 +212,10 @@ export default function HudHudDualMedia(props:Props){
  },[host,cinema,props.pinned]);
  useEffect(()=>{if(!props.idleFrame)cancelReturn()},[props.idleFrame]);
  const transport=player?clock:null;
- return <HudHudMediaControls onEditorHost={props.onEditorHost} pane={pane} activity={activity}
+ return <><div className="hhDesktopVisualDetails" data-open={detailOpen?"true":"false"}>
+  <button type="button" className="hhDesktopVisualGrip" aria-label={detailOpen?"Expand image panel":"Reveal additional visual detail"} aria-expanded={detailOpen} onPointerDown={beginDetailDrag} onPointerUp={endDetailDrag} onPointerCancel={()=>{dragStart.current=null}}><span/></button>
+  {detailOpen&&visualDetail&&<div className="hhDesktopVisualDetailCard"><img src={visualDetail} alt="Current presentation visual" loading="lazy"/><p>Current presentation visual</p></div>}
+ </div><HudHudMediaControls onEditorHost={props.onEditorHost} pane={pane} activity={activity}
   playing={transport?.playing??(playing&&props.speakerOn!==false)} onExit={props.onExit} canPlay={player?transport?.ready!==false:Boolean(count&&playFrom)}
   canSeek={player?!!transport?.canSeek:count>1&&!!select&&!!playFrom}
   unit={player?"seconds":"slides"} nativeControls={!!player}
@@ -206,5 +226,5 @@ export default function HudHudDualMedia(props:Props){
   onReset={()=>{cancelReturn();host.current?.dispatchEvent(new Event("hudhud:reset-split"));props.resetCamera();orientation.current=otherAngle.current=0;gestures.current?.reset();secondary.current?.reset()}}
   onExpand={props.expandCamera?()=>{cancelReturn();props.expandCamera?.(pane)}:undefined}
   onRotate={()=>{cancelReturn();rotate(90,true)}}
-  onTransfer={()=>transfer(pane==="top"?"bottom":"top")}/>;
+  onTransfer={()=>transfer(pane==="top"?"bottom":"top")}/></>;
 }
