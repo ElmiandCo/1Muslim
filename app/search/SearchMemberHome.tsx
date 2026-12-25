@@ -1,3 +1,4 @@
+import HudHudIdleDiscover from "./HudHudIdleDiscover";
 "use client";
 import {createWritingSpeechRouter} from "../lib/hudhud-writing-draft";
 import {hudHudConversationVisualSubject} from "../lib/hudhud-conversation-visual.mjs";
@@ -2195,6 +2196,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
        Keep the authoritative complete answer, evidence and media mounted for
        voice synchronization and screen readers; expose it on request instead
        of showing the retired giant passage panel under every new scene. */}
+   {!request&&!thinking&&!speaking&&!listening&&!manualDraft.trim()&&<HudHudIdleDiscover onPrompt={prompt=>{setManualDraft(prompt);setSearch(prompt)}}/>}
    {!createdImage&&<details className="smhSourceDisclosure">
     <summary>Read full answer &amp; verified sources <span aria-hidden="true">↗</span></summary>
     <ProfileImmersiveStage request={request} onRequestBegin={activity.begin} onReply={onReply} prepareVoice={prepareVoice} onError={onAnswerError} onSettled={onSettled} persist={Boolean(homeStoryboard)} showEmpty={false} speaking={speaking} spokenChars={spokenChars}
