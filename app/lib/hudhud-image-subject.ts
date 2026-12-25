@@ -1,3 +1,4 @@
+import {hudHudPublicBeatFocus} from "./hudhud-public-scene-topics";
 import {hudHudPublicPersonMention} from "./hudhud-live-followup";
 import {hudHudVerifiedPlaceSubject,HIRA_VISUAL_SUBJECT} from "./hudhud-visual-places";
 import {hudHudNamedSceneSubject,hudHudNamedSceneTopics,hudHudPublicMediaSubject} from "./hudhud-scene-topics";
@@ -133,6 +134,8 @@ export function hudHudImageSubject(question:string,answer=""):string|null{
  }
  // Everyday concrete nouns should not become a blank visual stage just
  // because they are absent from the earlier short hard-coded taxonomy.
+ const publicActivity=hudHudPublicBeatFocus(q);
+ if(publicActivity&&["family-road-trip","halal-meals","family-learning","family-bonding","salah-prayer"].includes(publicActivity.id))return publicActivity.query;
  if(/\b(?:cars?|automobiles?|vehicles?|sports cars?)\b/i.test(q))return "sports car";
  if(fruits.length)return [color,fruits[0]].filter(Boolean).join(" ");
  if(PUBLIC_ACTION.test(q))return [q.match(PUBLIC_ACTION)?.[0]||"",q.match(STATE)?.[1]||""].filter(Boolean).join(" ");

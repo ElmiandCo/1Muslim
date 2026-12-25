@@ -1,4 +1,4 @@
-import {HUDHUD_DOG_CAPTION,HUDHUD_PUBLIC_PHOTO_TOPICS} from "./hudhud-public-scene-topics.ts";
+import {HUDHUD_DOG_CAPTION,HUDHUD_PUBLIC_PHOTO_TOPICS,hudHudPublicBeatFocus} from "./hudhud-public-scene-topics.ts";
 import {actTopic,restrictedInterim} from "./hudhud-act-first.ts";
 
 // Only bounded, public concepts leave the speech recognizer. A free-form
@@ -40,6 +40,8 @@ const animals=[
 const forbidden=/\b(hot dogs?|snoop dogg?|dog tags?|dogwood|squirrel (?:monkey|fish)|catfish|cat scan|logo|stuffed toy|mascot)\b/i;
 export function subjectOf(raw:string){
  const q=words(raw);
+ // Broad family travel is a multi-activity context, not an exact vehicle lock.
+ if(hudHudPublicBeatFocus(raw)?.id==="family-road-trip"&&!/\b(?:ferrari|porsche|lamborghini|mustang|toyota|bmw|tesla|honda|mercedes|19\d{2}|20\d{2})\b/i.test(raw))return "";
  if(apple.test(raw)){
   const model=q.match(/\biphone\s*\d{1,2}(?:e| pro max| pro| plus| mini)?\b/i)?.[0];
   if(model)return model;
@@ -66,6 +68,8 @@ export function contextKey(raw:string){
  return words([c.color,c.year,c.model||c.entity||words(raw).replace(/\b(cats|dogs|squirrels|pelicans)\b/g,x=>x.slice(0,-1)),c.current?"current":""].join(" "));
 }
 export function matchesContext(title:string,raw:string,today=Date.now()){
+ const topic=HUDHUD_PUBLIC_PHOTO_TOPICS.find(item=>words(item.query)===words(raw));
+ if(topic&&["family-road-trip","halal-meals","family-learning","family-bonding","salah-prayer"].includes(topic.id))return topic.caption.test(title);
  const c=constraints(raw),caption=words(title);
  if(!c.entity&&!c.model){
   // A bare color or year in an unrelated conversation is not a product filter.
@@ -92,6 +96,8 @@ export function matchesContext(title:string,raw:string,today=Date.now()){
 export function sentenceSubject(question:string,narration:string,offset:number){
  const start=Math.max(0,offset);
  const sentence=Array.from(narration.matchAll(/[^.!?]+[.!?]*/g)).find(m=>(m.index??0)+m[0].length>start)?.[0]||"";
+ const beat=hudHudPublicBeatFocus(narration);
+ if(beat&&["family-road-trip","halal-meals","family-learning","family-bonding","salah-prayer"].includes(beat.id))return beat.query;
  const active=subjectOf(sentence)?sentence:subjectOf(narration)?narration:question;
  const focus=subjectOf(active);
  if(!focus)return "";

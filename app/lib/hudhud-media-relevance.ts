@@ -242,6 +242,8 @@ export function hudHudPhotoIsRelevant(title:string,question:string,passage:strin
  // butterfly and volcano titles. Existing user-spec/Hira/car gates precede it.
  // Question is the anchor; a stray incidental word in narration must not
  // override the user’s actual topic.
+ const overview=hudHudPublicBeatFocus(question);
+ if(overview&&["family-road-trip","halal-meals","family-learning","family-bonding","salah-prayer"].includes(overview.id))return overview.caption.test(title);
  const focus=hudHudPresentationSubject(question);
  if(focus)return hudHudSourceMatchesSubject(title,question);
  // A specific fact on this slide outranks broad country/context images.

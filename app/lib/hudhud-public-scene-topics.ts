@@ -11,12 +11,25 @@ export const HUDHUD_PUBLIC_PHOTO_TOPICS:readonly HudHudPublicPhotoTopic[]=[
  // vocabulary. Previously "Pillars of Islam" could be mistaken for a film
  // title, then every actual Shahada image would be discarded as unrelated.
  // Calligraphy is shown as calligraphy, not mislabeled as a documentary photo.
+ // Public everyday activity facets: a travel explanation is not a car catalogue.
+ {id:"family-road-trip",query:"family road trip minivan SUV luggage",
+  spoken:/\b(?:family (?:road trips?|travel vehicles?|cars?|vacations? via car)|(?:road trips?|travel) (?:with (?:the )?family|by family car)|choosing (?:a |the )?(?:family car|family vehicle|minivan|SUV))\b/i,
+  caption:/^(?!.*\b(?:sports car|supercar|race car|racing|coupe|two[- ]seater)\b)(?=.*\b(?:family|road trip|luggage|camping)\b)(?=.*\b(?:cars?|vehicles?|minivans?|vans?|suvs?|road trip)\b).+$/i},
+ {id:"halal-meals",query:"halal food meals picnic",
+  spoken:/\b(?:halal (?:food|meals?|snacks?|restaurants?|dining|options)|halal eating)\b/i,
+  caption:/^(?=.*\bhalal\b)(?=.*\b(?:food|meals?|snacks?|restaurants?|dining|picnic|cuisine|dishes?)\b).+$/i},
+ {id:"family-learning",query:"family children educational activities books games",
+  spoken:/\b(?:entertainment\s*(?:&|and)\s*learning|educational (?:activities|games|books|entertainment)|learning activities|children(?:'s|’s)? (?:books|educational games))\b/i,
+  caption:/^(?=.*\b(?:family|children|kids|child|education|educational)\b)(?=.*\b(?:learning|education|educational|reading|books?|games?|activities|puzzles?)\b).+$/i},
+ {id:"family-bonding",query:"family bonding together outdoor picnic activities",
+  spoken:/\b(?:family bonding|quality time (?:with|as) (?:the )?family|bonding (?:with|as) (?:the )?family|family togetherness)\b/i,
+  caption:/^(?=.*\b(?:family|families|parents|children)\b)(?=.*\b(?:bonding|together|picnic|playing|walking|activities|quality time)\b).+$/i},
  {id:"shahada",query:"Shahada Islamic calligraphy",
   spoken:/\b(?:shahad(?:a|ah)|testimony\s+of\s+faith|declaration\s+of\s+faith)\b/i,
   caption:/\b(?:shahad(?:a|ah)|kalim(?:a|ah)|testimony\s+of\s+faith|declaration\s+of\s+faith)\b/i},
  {id:"salah-prayer",query:"Muslim salah prayer mosque",
-  spoken:/\b(?:salah\s*\(?prayer|salat\s*\(?prayer|five\s+daily\s+prayers?)\b/i,
-  caption:/\b(?:salah\s*\(?(?:ritual\s+)?prayer|salah\s+in\s+(?:a\s+)?mosque|salat|muslim\s+prayer|muslims\s+praying|congregational\s+prayer|prayer\s+in\s+(?:a\s+)?mosque)\b/i},
+  spoken:/\b(?:planning\s+(?:salah|salat|prayers?)|salah|salat|five\s+daily\s+prayers?)\b/i,
+  caption:/\b(?:salah|salat|muslim\s+prayer|muslims\s+praying|congregational\s+prayer|prayer\s+in\s+(?:a\s+)?mosque|prayer\s+mat)\b/i},
  {id:"zakat",query:"Zakat Islamic charitable giving",
   spoken:/\b(?:zakat|zakah|zakaat)\b/i,
   caption:/\b(?:zakat|zakah|zakaat|islamic\s+(?:charity|alms|giving))\b/i},
@@ -105,6 +118,14 @@ export function hudHudPublicBeatFocus(passage:string):HudHudPublicPhotoTopic|nul
  const topics=hudHudPublicTopicsInAnswer(passage.slice(0,1250),12);
  const first=topics[0];
  if(!first)return null;
+ // A short explicit heading controls its own segment, not incidental nouns
+ // in the following narration. Keep existing animal/habitat specialization.
+ const heading=passage.match(/^\s*(?:#{1,4}\s*)?(?:\d{1,2}[.)]\s*)?(?:\*\*)?([^\n:]{3,85})(?:\*\*|:|\n)/)?.[1];
+ if(heading&&heading.trim().split(/\s+/).length<=8){
+  const headingTopics=hudHudPublicTopicsInAnswer(heading,12);
+  const facet=headingTopics.find(topic=>["family-road-trip","halal-meals","family-learning","family-bonding","salah-prayer"].includes(topic.id));
+  if(facet)return facet;
+ }
  // A habitat is useful context, but an explicitly discussed animal is more
  // specific: "Leopards live in forests" and "Mountain lions..." must not
  // degrade to unrelated generic trees or mountains. Volcanoes remain an

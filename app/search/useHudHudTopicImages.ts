@@ -82,6 +82,7 @@ function sourcePhotos(subject:string,signal?:AbortSignal,retryMissing=true):Prom
  const running=inflight.get(key);
  if(running&&!running.controller.signal.aborted)return subscribe(running,signal);
  const controller=new AbortController();
+ const issued=generation;
  const timeout=window.setTimeout(()=>controller.abort(),20000);
  const fetchVerified=()=>fetch("/api/web-search/images?q="+encodeURIComponent(subject),{
   cache:"no-store",signal:controller.signal
@@ -89,11 +90,10 @@ function sourcePhotos(subject:string,signal?:AbortSignal,retryMissing=true):Prom
   if(!response.ok)throw new Error("HudHud image provider returned "+response.status);
   const payload=await response.json() as ImageSearchResponse;
   const source=Array.isArray(payload.results)?payload.results:[];
-  const valid=new Set((Array.isArray(payload.results)?rankHudHudImageResults(payload.results,subject):[]).map(item=>item.imageUrl));
-  const images=source.filter(item=>valid.has(item.imageUrl)&&matchesContext(item.title,subject))
+  const images=rankHudHudImageResults(source,subject).filter(item=>matchesContext(item.title,subject))
    .map(item=>item.imageUrl===payload.preferredUrl?{...item,preferredVisual:true}:item);
   // A provider error/timeout must not poison this subject for three minutes.
-  if(images.length&&!controller.signal.aborted){
+  if(images.length&&!controller.signal.aborted&&issued===generation){
    cache.set(key,{time:Date.now(),images,revision:payload.visualRevision||"baseline"});
    if(cache.size>42)cache.delete(cache.keys().next().value!);
   }
@@ -128,7 +128,7 @@ export function prefetchHudHudTopicPhotos(publicSubject:string,signal?:AbortSign
  * start speaking immediately; photographs hydrate in as they are found.
  */
 export function useHudHudTopicImages(question:string,answer:string,hasVerifiedImages:boolean,minimumImageTarget=0,
- pending?:{current:boolean}):HudHudImage[]{
+ pending?:{current:boolean},session?:string):HudHudImage[]{
  const decision=useMemo(()=>planHudHudMedia(question,answer),[question,answer]);
  const noWebPhotos=hudHudConversationNeedsNoWebPhotos(question);
  const spaceDiscovery=isBroadSpaceExploration(question);
@@ -188,7 +188,7 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  // Shared network requests stay deduplicated by public label. Published
  // results belong to the exact local turn, including an empty/error result.
  const policyGeneration=useSyncExternalStore(subscribeRelease,()=>generation,()=>0);
- const key=JSON.stringify([question,subjects,imageLimit])+":"+policyGeneration;
+ const key=JSON.stringify([session||"",question,subjects,imageLimit])+":"+policyGeneration;
  const [data,setData]=useState<{key:string;images:HudHudImage[]}>({key:"",images:[]});
  useEffect(()=>{
   if(!subjects.length){setData({key:"",images:[]});return}
@@ -197,7 +197,7 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
   const controller=new AbortController();
   const results:HudHudImage[][]=subjects.map(()=>[]);
   const publish=()=>{
-   if(!active)return;
+   if(!active||controller.signal.aborted||generation!==policyGeneration)return;
    const seen=new Set<string>();
    const combined:HudHudImage[]=[];
    // Interleave exact scene keywords rather than showing 15 identical photos.

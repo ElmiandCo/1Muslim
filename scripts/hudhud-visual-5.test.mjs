@@ -393,3 +393,27 @@ test("empty live primary lookup recovers once; quota failure does not retry",asy
  await assert.rejects(quota.prefetchHudHudTopicPhotos("cat"),/429/);
  assert.equal(limited,1);
 });
+
+
+test("public segment intents distinguish family travel, prayer, meals, learning and bonding",()=>{
+ const fixtures=[
+  ["Choosing a family car: Pack luggage.","family-road-trip","Family road trip in a minivan with luggage"],
+  ["Planning Salah: Stop during the road trip.","salah-prayer","Muslim prayer mat"],
+  ["Halal Food: Find restaurants along the road.","halal-meals","Halal meals at a restaurant"],
+  ["Entertainment & Learning: Read books on the road.","family-learning","Children reading educational books"],
+  ["Family Bonding: Enjoy quality time.","family-bonding","Family playing together at a picnic"]
+ ];
+ const queries=new Set();
+ for(const [passage,id,caption] of fixtures){
+  const beat=topics.hudHudPublicBeatFocus(passage);
+  assert.equal(beat?.id,id);
+  assert.equal(beat.caption.test(caption),true);
+  assert.equal(beat.caption.test("Red sports car racing on highway"),false);
+  assert.equal(visual.matchesContext(caption,beat.query),true);
+  assert.equal(visual.matchesContext("Red sports car racing on highway",beat.query),false);
+  assert.equal(visual.sentenceSubject("what about Muslim family road trip car",passage,0),beat.query);
+  queries.add(beat.query);
+ }
+ assert.equal(queries.size,fixtures.length);
+ assert.equal(visual.subjectOf("what about Muslim family road trip car"),"");
+});

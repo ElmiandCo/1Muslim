@@ -744,7 +744,7 @@ export default function SearchHudHudCardStack({
  const topicSearching=useRef(false);
  const topicImages=useHudHudTopicImages(privateConversation||requestedVerseKey||directionMode||noWebPhotos?"private":question,
   privateConversation||requestedVerseKey||directionMode||noWebPhotos?"":line?.content||"",
-  Boolean(privateConversation||requestedVerseKey||directionMode||noWebPhotos)||hasMatchingPrimaryImage&&!hasSceneBeats&&!multiKeywordSpeech,0,topicSearching);
+  Boolean(privateConversation||requestedVerseKey||directionMode||noWebPhotos)||hasMatchingPrimaryImage&&!hasSceneBeats&&!multiKeywordSpeech,0,topicSearching,readerSession||presentationSession);
  // Never keep showing an unrelated idle photo for "invention of computers".
  // Use the exact source-backed image from the already running topic search
  // as soon as it resolves, without waiting for the AI narration response.
@@ -821,7 +821,7 @@ export default function SearchHudHudCardStack({
    const beat=part.narration||question;
    const preferred=part.kind==="image"||part.kind==="image-expanded"?part.image:
     part.kind==="gallery"?part.images[0]:null;
-   const selected=preferred&&!used.has(preferred.imageUrl)&&sourceImages.some(item=>item.imageUrl===preferred.imageUrl)?
+   const selected=preferred&&!used.has(preferred.imageUrl)&&hudHudPhotoIsRelevant(preferred.title,question,beat)&&sourceImages.some(item=>item.imageUrl===preferred.imageUrl)?
     preferred:selectHudHudNarratedPhoto(visualPlan,beat,question,used)||
      (!africa&&used.size<5?selectHudHudNarratedPhoto(sourceImages,beat,question,used):null)||
      (africa?visualPlan.find(item=>!used.has(item.imageUrl)):null);

@@ -154,7 +154,7 @@ export default function HudHudLayeredPresentation({
  const searchedPhotos=useHudHudTopicImages(privateConversation?"private":question,
   privateConversation?"":line.content,
   privateConversation||matchingProvidedImages>=8&&mediaPlan.keywordCues.length<=1,
-  staticHomeMedia?10:0);
+  staticHomeMedia?10:0,undefined,presentationSession);
  // Personal, local-only "not relevant" feedback; do not upload a user's
  // browsing history or send an unreviewed photo back to image search.
  const [rejectedPhotoUrls,setRejectedPhotoUrls]=useState<string[]>([]);
