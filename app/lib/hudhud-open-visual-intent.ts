@@ -1,3 +1,4 @@
+import {hudHudPublicBeatFocus} from "./hudhud-public-scene-topics.ts";
 import {constraints,matchesContext} from "./hudhud-visual-training.ts";
 import {hudHudScreenIdentificationQuestion} from "./hudhud-screen-media.ts";
 /**
@@ -97,6 +98,11 @@ export function visualLock(question:string):string|null{
   .replace(/\s+and (?:please )?(?:show|give|find|include)(?: me)?(?: some)? (?:images?|pictures?|photos?)[.!?]*$/i,"")
   .replace(/,?\s+not\s+(?:a |the )?.*$/i,"").trim();
  if(/\b(?:compare|versus|vs|and|or|types|kinds|differences?|list|examples|timeline|history of|movies?|characters?|panes?|screens?|map|weather|directions)\b/i.test(revised))return null;
+ // Broad family travel describes several activities, not a locked
+ // composite object. Keep explicit single-photo and product constraints.
+ if(hudHudPublicBeatFocus(revised)?.id==="family-road-trip"&&
+  !/^(?:please\s+)?(?:show|display|find|pictures?|photos?|images?)\b/i.test(revised)&&
+  !/\b(?:ferrari|porsche|lamborghini|mustang|toyota|bmw|tesla|honda|mercedes|19\d{2}|20\d{2})\b/i.test(revised)&&!constraints(revised).color)return null;
  const text=normalize(revised);
  for(const [name,match] of entities){
   if(!match.test(text))continue;

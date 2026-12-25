@@ -22,6 +22,7 @@ function load(path){
   "app/lib/hudhud-media-copy.ts":{},
   "app/lib/hudhud-screen-media.ts":{},
   "app/lib/hudhud-open-visual-intent.ts":{
+   "./hudhud-public-scene-topics.ts":"app/lib/hudhud-public-scene-topics.ts",
    "./hudhud-screen-media.ts":"app/lib/hudhud-screen-media.ts",
    "./hudhud-visual-training.ts":"app/lib/hudhud-visual-training.ts"
   },
@@ -53,6 +54,7 @@ function load(path){
   "app/lib/hudhud-pandas-sense.ts":{},
   "app/lib/hudhud-cell-science-media.ts":{},
   "app/lib/hudhud-image-subject.ts":{
+   "./hudhud-public-scene-topics":"app/lib/hudhud-public-scene-topics.ts",
    "./hudhud-live-followup":"app/lib/hudhud-live-followup.ts",
    "./hudhud-screen-media":"app/lib/hudhud-screen-media.ts",
    "./hudhud-visual-places":"app/lib/hudhud-visual-places.ts",
@@ -64,6 +66,7 @@ function load(path){
    "./hudhud-cell-science-media":"app/lib/hudhud-cell-science-media.ts"
   },
   "app/lib/hudhud-narrated-scene-photo.ts":{
+   "./hudhud-public-scene-topics":"app/lib/hudhud-public-scene-topics.ts",
    "./hudhud-media-relevance":"app/lib/hudhud-media-relevance.ts",
    "./hudhud-scene-topics":"app/lib/hudhud-scene-topics.ts"
   },

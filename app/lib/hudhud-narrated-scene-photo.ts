@@ -1,5 +1,6 @@
 import type {HudHudImage} from "../hudhud/HudHudFocusStage";
 import {hudHudPhotoIsRelevant,hudHudSourceMatchesSubject} from "./hudhud-media-relevance";
+import {hudHudPublicBeatFocus} from "./hudhud-public-scene-topics";
 import {hudHudNamedSceneSubject} from "./hudhud-scene-topics";
 
 /** A deliberately bounded, public-domain vocabulary: never send a user's
@@ -60,6 +61,12 @@ export function selectHudHudNarratedPhoto(
  const eligible=images.filter(image=>Boolean(image.imageUrl&&image.pageUrl&&
   hudHudPhotoIsRelevant(image.title,question,passage)));
  if(!eligible.length)return null;
+ const activity=hudHudPublicBeatFocus(passage);
+ if(activity&&["family-road-trip","halal-meals","family-learning","family-bonding","salah-prayer"].includes(activity.id)){
+  const identity=(url:string)=>url.split(/[?#]/)[0].toLowerCase();
+  const used=new Set(Array.from(usedImages,identity));
+  return eligible.find(item=>activity.caption.test(item.title)&&!used.has(identity(item.imageUrl)))||null;
+ }
  const named=hudHudNamedSceneSubject(passage);
  if(named){
   const exact=eligible.filter(item=>hudHudSourceMatchesSubject(item.title,named));

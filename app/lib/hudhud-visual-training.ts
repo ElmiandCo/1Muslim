@@ -41,7 +41,7 @@ const forbidden=/\b(hot dogs?|snoop dogg?|dog tags?|dogwood|squirrel (?:monkey|f
 export function subjectOf(raw:string){
  const q=words(raw);
  // Broad family travel is a multi-activity context, not an exact vehicle lock.
- if(hudHudPublicBeatFocus(raw)?.id==="family-road-trip"&&!/\b(?:ferrari|porsche|lamborghini|mustang|toyota|bmw|tesla|honda|mercedes|19\d{2}|20\d{2})\b/i.test(raw))return "";
+ if(hudHudPublicBeatFocus(raw)?.id==="family-road-trip"&&!colors.test(raw)&&!/\b(?:ferrari|porsche|lamborghini|mustang|toyota|bmw|tesla|honda|mercedes|19\d{2}|20\d{2})\b/i.test(raw))return "";
  if(apple.test(raw)){
   const model=q.match(/\biphone\s*\d{1,2}(?:e| pro max| pro| plus| mini)?\b/i)?.[0];
   if(model)return model;

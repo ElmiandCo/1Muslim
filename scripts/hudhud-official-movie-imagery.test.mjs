@@ -104,3 +104,37 @@ test("exact screen titles with merchandise-like words keep authentic posters but
   assert.deepEqual(rank.rankHudHudImageResults([fake,genuine],query).map(x=>x.title),[genuine.title]);
  }
 });
+
+test("road-trip presentation uses distinct public queries and strict current-beat photos",()=>{
+ const {subject,director,publicTopics,relevance,narrated,spokenPhotos,rank}=hudHudMediaTestModules();
+ const question="what about Muslim family road trip car";
+ const passages=["Choosing a family car: Pack luggage.","Planning Salah: Stop during the road trip.","Halal Food: Find restaurants along the road.","Entertainment & Learning: Read books on the road.","Family Bonding: Enjoy quality time."];
+ const answer=passages.map((p,i)=>(i+1)+". "+p).join("\n");
+ const pictures=[
+  photo("Red sports car racing on highway","https://example.org/sports-car",100),
+  photo("Family road trip in a minivan with luggage","https://example.org/minivan",101),
+  photo("Muslim prayer mat","https://example.org/prayer",102),
+  photo("Halal meals at a restaurant","https://example.org/meals",103),
+  photo("Children reading educational books","https://example.org/learning",104),
+  photo("Family playing together at a picnic","https://example.org/bonding",105)
+ ];
+ const queries=passages.map(p=>publicTopics.hudHudPublicBeatFocus(p).query);
+ const plan=director.planHudHudMedia(question,answer);
+ assert.equal(subject.hudHudImageSubject(question),queries[0]);
+ assert.equal(new Set(queries).size,5);
+ for(const query of queries)assert.ok(plan.topics.includes(query),query);
+ assert.equal(plan.topics.includes("sports car"),false);
+ const used=new Set();
+ for(let i=0;i<passages.length;i++){
+  const beat=passages[i],expected=pictures[i+1];
+  assert.equal(relevance.hudHudPhotoIsRelevant(pictures[0].title,question,beat),false);
+  assert.equal(relevance.hudHudPhotoIsRelevant(expected.title,question,beat),true);
+  assert.equal(narrated.selectHudHudNarratedPhoto(pictures,beat,question,used)?.imageUrl,expected.imageUrl);
+  assert.equal(narrated.selectHudHudNarratedPhoto([pictures[0]],beat,question),null);
+  assert.equal(narrated.selectHudHudNarratedPhoto([{...expected,imageUrl:expected.imageUrl+"?w=1200"}],beat,question,new Set([expected.imageUrl])),null);
+  const offset=beat.indexOf(":")-1;
+  assert.equal(spokenPhotos.hudHudPhotoForSpokenChar(question,beat,offset,pictures)?.photo.imageUrl,expected.imageUrl);
+  assert.equal(rank.rankHudHudImageResults([pictures[0],expected],queries[i]).some(p=>p.imageUrl===pictures[0].imageUrl),false);
+  used.add(expected.imageUrl);
+ }
+});
