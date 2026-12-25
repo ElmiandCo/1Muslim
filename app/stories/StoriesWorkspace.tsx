@@ -39,6 +39,7 @@ export default function StoriesWorkspace({memberId,name,avatar,requestedMode,non
   return()=>observer.disconnect();
  },[]);
  return <main aria-label="Stories by HudHud" style={{padding:"max(12px,env(safe-area-inset-top)) 10px max(16px,env(safe-area-inset-bottom))"}}>
+  {launch&&authorized&&<img src="/stories-by-hudhud-banner.PNG" alt="Stories by HudHud — Muslim Heroes, AI Characters, Your Stories" style={{display:"block",width:"100%",maxWidth:1000,aspectRatio:"16 / 9",objectFit:"cover",margin:"0 auto 14px",borderRadius:18}}/>}
   {launch&&authorized?<HudHudCreatorStudio key={memberId+":"+requestedMode+":"+nonce} memberId={memberId} name={name} avatar={avatar} night={night} initialCharacter={launch.mode==="character"} initialCharacterDescription={launch.mode==="character"?launch.prompt:""} initialStory={launch.mode==="video"?launch.prompt:""} startNewProject={launch.mode==="video"} onClose={()=>router.replace("/search")}/>:<p role="status">Opening your private studio…</p>}
  </main>;
 }

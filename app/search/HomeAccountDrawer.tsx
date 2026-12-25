@@ -6,6 +6,19 @@ import HomeSavedChats from "./HomeSavedChats";
 import AccountRecentGroups from "./AccountRecentGroups";
 import {visibleHomeRequestActivity,type HomeRequestActivityState} from "./home-request-activity.mjs";
 import {syncHomeDrawerMotion,drawerPrivateScope,drawerBoundaryFocus,drawerDragOffset,drawerShouldClose,type HomeDrawerMotion,type DrawerFocusPosition} from "./home-drawer-motion.mjs";
+function LrcIcon({kind}:{kind:"home"|"bell"|"messages"|"files"|"settings"|"plugins"|"connections"|"privacy"}){
+ const paths:Record<typeof kind,ReactNode>={
+ home:<><path d="m3.5 11 8.5-7 8.5 7v8a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M9.5 20.5v-7h5v7"/></>,
+ bell:<><path d="M6 17h12l-1.5-2.5V10a4.5 4.5 0 0 0-9 0v4.5z"/><path d="M10 20h4M12 3v2"/><circle cx="18" cy="6" r="2" className="lrcIconAccent"/></>,
+ messages:<><path d="M4 5.5h16v11H9l-5 3z"/><path d="M8 10h8M8 13h5"/><circle cx="18" cy="4" r="2" className="lrcIconAccent"/></>,
+ files:<><path d="M3 8h7l2 2h9v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 8V5a2 2 0 0 1 2-2h5l2 3h6"/></>,
+ settings:<><circle cx="12" cy="12" r="3"/><path d="m10 2-.6 2.3-2.1 1-2.2-.9-2 3.5 1.8 1.6v2.5L3 13.7l2 3.5 2.3-.9 2.1 1L10 20h4l.6-2.7 2.1-1 2.3.9 2-3.5-1.9-1.7V9.5L21 7.9l-2-3.5-2.3.9-2.1-1L14 2z"/></>,
+ plugins:<><path d="M9 3v5m6-5v5M7 8h10v3a5 5 0 0 1-10 0V8Zm5 8v5"/></>,
+ connections:<><circle cx="6" cy="12" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="m8.6 10.5 6.8-3M8.6 13.5l6.8 3"/></>,
+ privacy:<><path d="M12 2 4.5 5v6c0 5 3.5 8.5 7.5 11 4-2.5 7.5-6 7.5-11V5z"/><path d="m9 12 2 2 4-4"/></>
+ };
+ return <svg className="lrcAnimatedGlyph" data-kind={kind} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[kind]}</svg>;
+}
 type AudioToggle={enabled:boolean;onToggle:()=>void;statusLabel?:string;disabled?:boolean};
 export type HomeDrawerAudioControls={speaker:AudioToggle;microphone?:AudioToggle;hudhud?:AudioToggle&{status:"listening"|"speaking"|"idle"};level?:number|null};
 type Props={audio?:HomeDrawerAudioControls;open:boolean;night:boolean;avatarUrl:string;name:string;opener:RefObject<HTMLButtonElement|null>;onClose:()=>void;onProfile:()=>void;children?:ReactNode;guest?:boolean;privateOwnerId?:string|null;privateContent?:ReactNode;requestActivity?:HomeRequestActivityState;requestSessionId?:string;onSelectHistory?:(id:string)=>Promise<boolean>;onSelectActivity?:(id:string)=>Promise<boolean>};
@@ -84,10 +97,13 @@ export function HomeDrawerHeaderEntry(props:HeaderEntryProps){
 function HomeDrawerHeaderSession({night,account,onSignIn,onOpenProfile,privateContent,audio,openerRef,requestActivity,requestSessionId,onSelectHistory,onSelectActivity,blocked=false}:HeaderEntryProps){
  const [open,setOpen]=useState(false);
  const localOpener=useRef<HTMLButtonElement>(null);
+ // Stable identity independent of which external opener ref is supplied.
+ const drawerInstance=useRef(Symbol("liverecents-owner"));
  const opener=openerRef||localOpener;
  const visible=open&&!blocked;
  useEffect(()=>{if(blocked)setOpen(false)},[blocked]);
- const toggle=()=>{if(open){setOpen(false);return}if(!blocked&&!homeDrawerIsBlocked())setOpen(true)};
+ const toggle=()=>{if(open){setOpen(false);return}if(!blocked&&!homeDrawerIsBlocked()){window.dispatchEvent(new CustomEvent("1muslim:liverecents-open",{detail:{owner:drawerInstance.current}}));setOpen(true)}};
+ useEffect(()=>{const closeOther=(event:Event)=>{if((event as CustomEvent).detail?.owner!==drawerInstance.current)setOpen(false)};window.addEventListener("1muslim:liverecents-open",closeOther);return()=>window.removeEventListener("1muslim:liverecents-open",closeOther)},[]);
  return <>
   <button type="button" ref={opener} className={audio?"smhHeaderSpeaker smhHomeDrawerToggle":"smhOrb hhHomeTheme smhHomeDrawerToggle"} aria-label={visible?"Close Home drawer":"Open Home drawer"} title={visible?"Close menu":"Open menu"} aria-expanded={visible} aria-controls="smhAccountDrawer" disabled={blocked} onClick={toggle}><HomeDrawerToggleIcon/></button>
   <HomeAccountDrawer audio={audio} open={visible} night={night} avatarUrl={account?.avatarUrl||""} name={account?.name||"Guest"} guest={!account} privateOwnerId={account?.id||null}
@@ -210,7 +226,10 @@ export default function HomeAccountDrawer({audio,open,night,avatarUrl,name,opene
   onClose();
   requestAnimationFrame(()=>{if(opener.current?.isConnected)window.dispatchEvent(new CustomEvent("1muslim:open-settings",{detail:{section}}))});
  };
- if(!mounted)return null;
+ // Never keep closed drawer copies mounted in the DOM. Multiple Home entry
+ // surfaces may exist during responsive transitions; only the active drawer
+ // should own a search field, activity privacy control and saved chats.
+ if(!mounted||!open)return null;
  return createPortal(<div className="smhDrawerHost" data-open={open?"true":"false"} data-side={motion.side} data-night={night?"true":"false"} data-dragging={drag.offset!==0?"true":"false"} style={{"--smh-drawer-drag":drag.offset+"px"} as CSSProperties}>
   <aside ref={drawer} id="smhAccountDrawer" className="smhDrawer" aria-label="Live ReCents menu" aria-hidden={!open} inert={!open} {...drag.handlers}>
    <header className="smhDrawerHeader">
@@ -229,11 +248,11 @@ export default function HomeAccountDrawer({audio,open,night,avatarUrl,name,opene
    </section>}
    <nav className="smhDrawerPinned" aria-label="Pinned">
     <h2>Pinned</h2>
-    <button type="button" className="smhDrawerRow smhPinnedHome" onClick={onClose}><span className="smhDrawerIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="m3 11 9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></span><span>Home<small>Return to your HudHud screen</small></span><i aria-hidden="true">›</i></button>
-    <button type="button" className="smhDrawerRow" onClick={()=>privateScope?navigate("/notifications"):onProfile()}><span className="smhDrawerIcon" aria-hidden="true">◇</span><span>Notifications</span><i aria-hidden="true">›</i></button>
-    <button type="button" className="smhDrawerRow" onClick={()=>privateScope?navigate("/messages"):onProfile()}><span className="smhDrawerIcon" aria-hidden="true">▤</span><span>Messages</span><i aria-hidden="true">›</i></button>
-    <button type="button" className="smhDrawerRow" onClick={()=>navigate("/drive")}><span className="smhDrawerIcon" aria-hidden="true">▱</span><span>Files<small>Open your Files workspace</small></span><i aria-hidden="true" className="smhFilesPlus">+</i></button>
-    <button type="button" className="smhDrawerRow" onClick={()=>settings("home")}><span className="smhDrawerIcon" aria-hidden="true">⚙</span><span>Settings</span><i aria-hidden="true">›</i></button>
+    <button type="button" className="smhDrawerRow smhPinnedHome" onClick={onClose}><span className="smhDrawerIcon" aria-hidden="true"><LrcIcon kind="home"/></span><span>Home<small>Return to your HudHud screen</small></span><i aria-hidden="true">›</i></button>
+    <button type="button" className="smhDrawerRow" onClick={()=>privateScope?navigate("/notifications"):onProfile()}><span className="smhDrawerIcon" aria-hidden="true"><LrcIcon kind="bell"/></span><span>Notifications</span><i aria-hidden="true">›</i></button>
+    <button type="button" className="smhDrawerRow" onClick={()=>privateScope?navigate("/messages"):onProfile()}><span className="smhDrawerIcon" aria-hidden="true"><LrcIcon kind="messages"/></span><span>Messages</span><i aria-hidden="true">›</i></button>
+    <button type="button" className="smhDrawerRow" onClick={()=>navigate("/drive")}><span className="smhDrawerIcon" aria-hidden="true"><LrcIcon kind="files"/></span><span>Files<small>Open your Files workspace</small></span><i aria-hidden="true" className="smhFilesPlus">+</i></button>
+    <button type="button" className="smhDrawerRow" onClick={()=>settings("home")}><span className="smhDrawerIcon" aria-hidden="true"><LrcIcon kind="settings"/></span><span>Settings</span><i aria-hidden="true">›</i></button>
    </nav>
    <h2 className="smhDrawerRecentsHeading"><img className="smhRecentsWordmark" src="/images/1liverecents-wordmark.png" width={138} height={26} alt="1LiveReCents"/></h2>
    {open&&(guest||privateScope)&&<HomeRequestActivity state={requestActivity} ownerId={guest?null:privateScope} sessionId={requestSessionId} onSelect={onSelectActivity?async id=>{const selected=await onSelectActivity(id);if(selected)onClose();return selected}:undefined}/>}
@@ -245,9 +264,9 @@ export default function HomeAccountDrawer({audio,open,night,avatarUrl,name,opene
      <span className="smhDrawerIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M9 3v5m6-5v5M7 8h10v3a5 5 0 0 1-10 0V8Zm5 8v5"/></svg></span><span>Plugins<small>Connect your own apps</small></span><i aria-hidden="true">{plugins?"⌄":"›"}</i>
     </button>
     {open&&plugins&&<section key={privateScope} id="smhDrawerPlugins" className="smhDrawerPluginPanel" aria-label="Plugin availability"><SocialConnectionsWidget/></section>}
-    <button type="button" className="smhDrawerRow" onClick={()=>settings("live")}><span className="smhDrawerIcon" aria-hidden="true">◎</span><span>Connected accounts<small>Manage connections</small></span><i aria-hidden="true">›</i></button>
-    <button type="button" className="smhDrawerRow" onClick={()=>settings("app")}><span className="smhDrawerIcon" aria-hidden="true">⌘</span><span>Permissions & privacy<small>Control your app preferences</small></span><i aria-hidden="true">›</i></button>
-    <button type="button" className="smhDrawerRow" onClick={()=>settings("home")}><span className="smhDrawerIcon" aria-hidden="true">⚙</span><span>Account settings<small>Your profile and HudHud</small></span><i aria-hidden="true">›</i></button>
+    <button type="button" className="smhDrawerRow" onClick={()=>settings("live")}><span className="smhDrawerIcon" aria-hidden="true"><LrcIcon kind="connections"/></span><span>Connected accounts<small>Manage connections</small></span><i aria-hidden="true">›</i></button>
+    <button type="button" className="smhDrawerRow" onClick={()=>settings("app")}><span className="smhDrawerIcon" aria-hidden="true"><LrcIcon kind="privacy"/></span><span>Permissions & privacy<small>Control your app preferences</small></span><i aria-hidden="true">›</i></button>
+    <button type="button" className="smhDrawerRow" onClick={()=>settings("home")}><span className="smhDrawerIcon" aria-hidden="true"><LrcIcon kind="settings"/></span><span>Account settings<small>Your profile and HudHud</small></span><i aria-hidden="true">›</i></button>
    </nav>}
    {privateScope&&privateContent&&<section key={privateScope} className="smhDrawerPrivateContent" aria-label="Your private files and activity">{privateContent}</section>}
    {/* Legacy non-private controls may stay mounted on this draft. The integrated
