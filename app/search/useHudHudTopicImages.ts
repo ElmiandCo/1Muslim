@@ -89,8 +89,7 @@ function sourcePhotos(subject:string,signal?:AbortSignal,retryMissing=true):Prom
  }).then(async response=>{
   if(!response.ok)throw new Error("HudHud image provider returned "+response.status);
   const payload=await response.json() as ImageSearchResponse;
-  const source=Array.isArray(payload.results)?payload.results:[];
-  const images=rankHudHudImageResults(source,subject).filter(item=>matchesContext(item.title,subject))
+  const images=(Array.isArray(payload.results)?rankHudHudImageResults(payload.results,subject):[]).filter(item=>matchesContext(item.title,subject))
    .map(item=>item.imageUrl===payload.preferredUrl?{...item,preferredVisual:true}:item);
   // A provider error/timeout must not poison this subject for three minutes.
   if(images.length&&!controller.signal.aborted&&issued===generation){
