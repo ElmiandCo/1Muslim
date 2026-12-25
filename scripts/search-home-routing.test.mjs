@@ -553,6 +553,7 @@ test("member Home shows one Say anything menu and retains the live green pause b
 test("Shahada uses HudHud animated guidance instead of green orb, keeping all recording and accessibility controls",()=>{
  const shahada=read("app/components/HudHudShahadaV2.tsx");
  const guide=read("app/components/HudHudShahadaGuide.tsx");
+ const media=read("app/components/ShahadaCaptureMedia.tsx");
  const css=read("app/components/hudhud-shahada-v2.css");
  assert.match(shahada,/import HudHudShahadaGuide/);
  assert.doesNotMatch(shahada,/HudHudOrb|HudHudOrb compact|hudV2LockButton/);
@@ -572,7 +573,15 @@ test("Shahada uses HudHud animated guidance instead of green orb, keeping all re
  assert.match(shahada,/speechSynthesis/);
  assert.match(guide,/role="status"/);
  assert.match(guide,/aria-live="polite"/);
- assert.match(guide,/Recording · \{seconds\}s/);
+ // The elapsed timer moved from guidance to the mounted native recording meter.
+ assert.match(shahada,/recording=\{<ShahadaRecordingWave active=\{state==="listening"\}/);
+ assert.match(shahada,/stream=\{state==="listening"\?session\.current\?\.stream\?\?null:null\}/);
+ assert.match(shahada,/seconds=\{60-seconds\}/);
+ assert.match(guide,/\{recording\}/);
+ assert.match(media,/Recording <span>\{shahadaClock\(seconds\)\}<\/span>/);
+ assert.match(media,/createMediaStreamSource\(stream\)/);
+ assert.match(media,/getByteTimeDomainData\(samples\)/);
+ assert.match(media,/aria-hidden=\{!active\}/);
  assert.match(guide,/prefers-reduced-motion/);
  assert.doesNotMatch(guide,/<input|<form/);
  assert.match(css,/\.hudV2GuideCard/);
