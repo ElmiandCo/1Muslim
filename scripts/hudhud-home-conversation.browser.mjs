@@ -283,4 +283,80 @@ async function exerciseAccounts(run, report) {
  }
  if(failures.length)throw new AggregateError(failures,"One or more Home account cases failed");
 }
-try{browser=mobile?await webkit.launch():await chromium.launch({executablePath:process.env.HUDHUD_CHROME,args:["--disable-gpu"]});await exerciseAccounts(member=>exercise(browser,member,mobile),(account,error)=>console.error("FAIL Home account case:",account,error))}finally{try{await browser?.close()}finally{await auth?.close()}}
+// Scoped location invitation evidence, independent of the generic composer.
+// Auth and decisions are synthetic reads; the test never consents or writes.
+async function exerciseNightConsent(browser,mobile,mode){
+ const ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:900},isMobile:mobile,hasTouch:mobile,serviceWorkers:"block"});
+ const reads=[],writes=[];
+ try{
+  await ctx.addCookies([auth.cookie]);
+  await ctx.routeWebSocket("**/*",ws=>ws.close());
+  const page=await ctx.newPage();
+  page.setDefaultTimeout(15000);
+  await page.addInitScript(()=>{
+   localStorage.setItem("1muslim:hudhud:auto-listen","off");
+   localStorage.setItem("1muslim:hudhud:voice-read-aloud","off");
+   window.releaseConsentPositionCalls=0;
+   Object.defineProperty(navigator,"geolocation",{configurable:true,value:{
+    getCurrentPosition(_ok,fail){window.releaseConsentPositionCalls++;fail?.({code:1,message:"fixture only"})},
+    watchPosition(_ok,fail){window.releaseConsentPositionCalls++;fail?.({code:1,message:"fixture only"});return 0},clearWatch(){}
+   }});
+  });
+  await ctx.route("**/*",async route=>{
+   const req=route.request(),target=new URL(req.url()),path=target.pathname,method=req.method();
+   const json=data=>route.fulfill({json:data,headers:{"access-control-allow-origin":url,"access-control-allow-credentials":"true","cache-control":"no-store"}});
+   if(target.origin===auth.url){
+    if(method==="OPTIONS")return route.continue();
+    if(method!=="GET"){if(["/rest/v1/profiles","/rest/v1/profile_location_prompts"].includes(path))writes.push(path);return route.abort()}
+    if(path==="/rest/v1/profiles"&&target.searchParams.get("select")==="shahada_verified_at"){
+     if(req.headers().authorization!=="Bearer "+auth.token||target.searchParams.get("id")!=="eq."+account.id)return route.abort();
+     reads.push("eligibility");return json([{shahada_verified_at:"2026-12-01T00:00:00Z"}]);
+    }
+    if(path==="/rest/v1/profile_location_prompts"){
+     if(req.headers().authorization!=="Bearer "+auth.token||target.searchParams.get("user_id")!=="eq."+account.id||target.searchParams.get("select")!=="decision")return route.abort();
+     reads.push("decision");return json(mode==="declined"?[{decision:"declined"}]:[]);
+    }
+    if(["/auth/v1/user","/rest/v1/profiles"].includes(path))return route.continue();
+    return json([]);
+   }
+   if(target.origin!==url)return route.abort();
+   if(method!=="GET"&&method!=="HEAD"){if(path==="/api/profile/reverse-geocode")writes.push(path);return route.abort()}
+   if(path.startsWith("/api/"))return json({results:[],images:[],items:[]});
+   if(allowedLocalRead(url,req.url(),method))return route.continue();
+   return route.abort();
+  });
+  const decision=page.waitForResponse(r=>{const u=new URL(r.url());return u.origin===auth.url&&u.pathname==="/rest/v1/profile_location_prompts"&&r.request().method()==="GET"&&r.ok()});
+  await page.goto(url+"/search",{waitUntil:"domcontentloaded"});
+  const response=await decision;await response.finished();
+  assert.ok(reads.includes("eligibility")&&reads.includes("decision"),"actual account eligibility and decision reads");
+  const cue=page.getByRole("region",{name:"Make 1Muslim more local",exact:true});
+  if(mode==="fresh"){
+   await cue.waitFor({state:"visible",timeout:15000});
+   assert.ok(await cue.getByRole("button",{name:"Use location",exact:true}).isVisible());
+   assert.ok(await cue.getByRole("button",{name:"Not now",exact:true}).isVisible());
+  }else{
+   // Wait past the actual nine-second deferred invitation, not just initial mount.
+   if(mode==="onboarding-route"){
+    await page.waitForTimeout(500);
+    await page.evaluate(()=>history.replaceState(history.state,"","/search?auth=shahada"));
+    assert.equal(new URL(page.url()).searchParams.get("auth"),"shahada");
+   }
+   await page.waitForTimeout(10500);
+   assert.equal(await cue.count(),0,"deferred location cue must stay absent: "+mode);
+  }
+  assert.equal(await page.evaluate(()=>window.releaseConsentPositionCalls),0,"no geolocation before consent");
+  assert.deepEqual(writes,[],"no location or profile write attempted");
+  console.log("PASS scoped location invitation",mobile?"WebKit":"Chromium",mode);
+ }finally{await ctx.close()}
+}
+try{
+ browser=mobile?await webkit.launch():await chromium.launch({executablePath:process.env.HUDHUD_CHROME,args:["--disable-gpu"]});
+ const failures=[];
+ if(nightSky)for(const mode of ["fresh","declined","onboarding-route"]){
+  try{await exerciseNightConsent(browser,mobile,mode)}
+  catch(error){failures.push(error);console.error("FAIL scoped location invitation:",mode,error)}
+ }
+ try{await exerciseAccounts(member=>exercise(browser,member,mobile),(account,error)=>console.error("FAIL Home account case:",account,error))}
+ catch(error){failures.push(error)}
+ if(failures.length)throw new AggregateError(failures,"One or more Home or scoped location cases failed");
+}finally{try{await browser?.close()}finally{await auth?.close()}}
