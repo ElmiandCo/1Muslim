@@ -16,7 +16,7 @@ import { createClient } from "../../utils/supabase/client";
 import {HOME_MESSENGER_DRAFT_KEY} from "../lib/home-messenger-draft";
 import "./native-conversation.css";
 import "./messenger-send-attempt.css";
-import {directSendFailure,type DirectSendAttempt} from "../lib/messenger-send-attempt";
+import {directSendFailure,preserveDirectSendUncertainty,type DirectSendAttempt} from "../lib/messenger-send-attempt";
 type Thread = { conversation_id:string; user_id:string };
 type Message = {id:string;conversation_id:string;sender_id:string;body:string;created_at:string;attachment_path:string|null;attachment_type:string|null;reply_to_id:string|null};
 type Reaction={message_id:string;user_id:string;emoji:string};
@@ -156,13 +156,20 @@ function MessagesForViewer({uid}:{uid:string|null}){
  // Attempted sends never enter the persisted-message array or storage. The
  // epoch and thread lease invalidate late responses after navigation/hiding.
  const [localSend,setLocalSend]=useState<DirectSendAttempt|null>(null);
+ const [uncertainByThread,setUncertainByThread]=useState<Record<string,DirectSendAttempt>>({});
+ const pendingSend=useRef<Pick<DirectSendAttempt,"id"|"thread">|null>(null);
  const sendEpoch=useRef(0),sendInFlight=useRef<number|null>(null);
  const sendTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const sendThread=useRef(selected);sendThread.current=selected;
- const visibleLocalSend=localSend?.thread===selected?localSend:null;
+ const visibleLocalSend=(localSend?.thread===selected?localSend:null)??(selected?uncertainByThread[selected]??null:null);
  useEffect(()=>{
   const clearTimer=()=>{if(sendTimer.current!==null)clearTimeout(sendTimer.current);sendTimer.current=null};
-  const clear=()=>{sendEpoch.current++;clearTimer();setLocalSend(null)};
+  const clear=()=>{
+   sendEpoch.current++;clearTimer();setLocalSend(null);
+   // Keep only an owner/thread-local, body-free warning, never a delivery receipt.
+   const pending=pendingSend.current;pendingSend.current=null;
+   if(pending)setUncertainByThread(v=>preserveDirectSendUncertainty(v,pending));
+  };
   clear();
   const visibility=()=>{if(document.hidden)clear()};
   window.addEventListener("pagehide",clear);document.addEventListener("visibilitychange",visibility);
@@ -172,11 +179,15 @@ function MessagesForViewer({uid}:{uid:string|null}){
   if(sendInFlight.current!==null||sendThread.current!==thread||document.hidden)return null;
   if(sendTimer.current!==null)clearTimeout(sendTimer.current);sendTimer.current=null;
   const id=++sendEpoch.current;sendInFlight.current=id;
+  pendingSend.current={id,thread};
+  setUncertainByThread(v=>{if(!v[thread])return v;const next={...v};delete next[thread];return next});
   setLocalSend({id,thread,body,phase:"pending"});return id;
  }
  const currentDirectAttempt=(id:number,thread:string)=>sendEpoch.current===id&&sendInFlight.current===id&&sendThread.current===thread&&!document.hidden;
  function failDirectAttempt(id:number,thread:string,body:string,phase:"rejected"|"unconfirmed"){
   if(!currentDirectAttempt(id,thread))return;
+  pendingSend.current=null;
+  if(phase==="unconfirmed")setUncertainByThread(v=>preserveDirectSendUncertainty(v,{id,thread}));
   setLocalSend({id,thread,body:phase==="rejected"?body:"",phase});
   if(phase==="rejected")sendTimer.current=setTimeout(()=>{
    sendTimer.current=null;
@@ -433,7 +444,7 @@ function MessagesForViewer({uid}:{uid:string|null}){
     if(phase==="rejected"){setDraft(v=>v===original?"":v);setReplyTo(v=>v?.id===replyId?null:v)}
     return;
    }
-   committed=true;setLocalSend(null);forceScrollAfterSend.current=true;
+   committed=true;pendingSend.current=null;setLocalSend(null);forceScrollAfterSend.current=true;
    playExpressionSound(replyId?"reply":"send");celebrate(replyId?"💬":"✨",replyId?"reply":"send");
    setDraft(v=>v===original?"":v);setReplyTo(v=>v?.id===replyId?null:v);
    if(typingChannel)void typingChannel.send({type:"broadcast",event:"typing",payload:{user_id:uid,typing:false}});

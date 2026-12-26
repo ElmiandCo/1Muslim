@@ -61,7 +61,7 @@ test('direct viewer cache is remounted on account changes and every alternate th
  assert.ok(page.includes('p.user_id!==uid&&own.has(p.conversation_id)'));
 });
 
-import {directSendFailure} from '../app/lib/messenger-send-attempt.ts';
+import {directSendFailure,preserveDirectSendUncertainty} from '../app/lib/messenger-send-attempt.ts';
 test('direct send rejection is generic and only definitive SQL permission denial falls away',()=>{
  for(const message of ['Member interaction unavailable','new row violates row-level security policy','Permission denied'])assert.equal(directSendFailure({code:'42501',message}),'rejected');
  for(const error of [null,undefined,new Error('network'),{code:'PGRST301'},{code:'23505'},{code:'',message:'blocked'},'42501'])assert.equal(directSendFailure(error),'unconfirmed');
@@ -82,4 +82,22 @@ test('attempted direct send is local, scope checked, and never retried or shown 
  const css=readFileSync(new URL('../app/messages/messenger-send-attempt.css',import.meta.url),'utf8');
  assert.match(css,/omLocalSendFallAway/);
  assert.match(css,/prefers-reduced-motion:reduce/);
+});
+
+test("interrupted direct send keeps a body-free uncertainty warning only for the original thread",()=>{
+ const first={id:1,thread:"A",body:"private attempted text",phase:"pending"};
+ const a=preserveDirectSendUncertainty({},first);
+ assert.deepEqual(a,{A:{id:1,thread:"A",body:"",phase:"unconfirmed"}});
+ assert.equal(a.B,undefined);
+ const b=preserveDirectSendUncertainty(a,{id:2,thread:"B"});
+ assert.equal(b.A,a.A);assert.equal(b.B.thread,"B");assert.equal(b.B.body,"");
+ assert.equal(preserveDirectSendUncertainty(b,null),b);
+ assert.equal(a.B,undefined);
+ const page=readFileSync(new URL("../app/messages/page.tsx",import.meta.url),"utf8");
+ assert.match(page,/pendingSend\.current=\{id,thread\}/);
+ assert.match(page,/const pending=pendingSend\.current;pendingSend\.current=null;/);
+ assert.match(page,/if\(pending\)setUncertainByThread\(v=>preserveDirectSendUncertainty\(v,pending\)\)/);
+ assert.match(page,/selected\?uncertainByThread\[selected\]/);
+ assert.match(page,/committed=true;pendingSend\.current=null/);
+ assert.match(page,/if\(!currentDirectAttempt\(id,thread\)\)return;\s*pendingSend\.current=null/);
 });
