@@ -10,6 +10,7 @@ import {createRequire} from "node:module";
 import {join} from "node:path";
 import {loopbackOrigin,releaseShopFixture,fixturePngBase64,allowedLocalRead} from "./release-browser-fixture.mjs";
 import {startShopAuthFixture} from "./release-shop-auth-fixture.mjs";
+import {hudHudQuota} from "../app/lib/hudhud-access-ladder.mjs";
 
 const require=createRequire(import.meta.url);
 const playwright=require(process.env.HUDHUD_PLAYWRIGHT||"playwright");
@@ -57,6 +58,7 @@ for(const config of cases.filter(test=>!selected||test.name===selected)){
  if(config.member&&auth)await context.addCookies([auth.cookie]);
  if(isolated)await context.routeWebSocket("**/*",ws=>ws.close());
  const page=await context.newPage(),errors=[],shopRequests=[],unexpected=[];
+ let statusReads=0;
  page.setDefaultTimeout(20000);
  page.on("pageerror",error=>errors.push(error.message));
  await page.addInitScript(({member,cookie,isolated})=>{
@@ -85,8 +87,14 @@ for(const config of cases.filter(test=>!selected||test.name===selected)){
   }
   if(target.origin!==origin)return route.abort();
   if(path==="/api/hudhud/shop"){shopRequests.push(target.searchParams.get("q"));return json(fixture)}
+  if(path==="/api/discover/ask"&&req.method()==="GET"){
+   // The mounted composer reads its allowance on entry. Match the canonical
+   // Home fixture without allowing a conversation POST or any provider call.
+   statusReads++;
+   return json({...hudHudQuota(config.member?"member":"guest",0),unlocked:false,signedIn:config.member,securityAccess:false});
+  }
   if(path.startsWith("/api/")){
-   if(/discover\/ask|voice|checkout/.test(path))unexpected.push(path);
+   if(/discover\/ask|voice|checkout/.test(path))unexpected.push(req.method()+" "+path);
    if(path==="/api/stripe/status")return json({unlocked:true});
    return json({results:[],images:[],items:[]});
   }
@@ -255,7 +263,7 @@ for(const config of cases.filter(test=>!selected||test.name===selected)){
   console.log("PASS",config.name,engine,JSON.stringify(geometry));
  }catch(error){
   if(output)await page.screenshot({path:join(output,config.name+"-failure.png"),fullPage:true}).catch(()=>{});
-  console.error(config.name,{errors,shopRequests,unexpected,body:(await page.locator("body").innerText()).slice(0,1200)});
+  console.error(config.name,{errors,shopRequests,statusReads,unexpected,body:(await page.locator("body").innerText()).slice(0,1200)});
   throw error;
  }finally{await context.close();await browser.close()}
 }
