@@ -107,7 +107,7 @@ test("recording disclosure precedes Start and the guide separates speech recogni
 });
 
 
-import {safeShahadaReturn} from "../app/lib/shahada-return.ts";
+import {safeShahadaReturn,selectShahadaReturn} from "../app/lib/shahada-return.ts";
 test("post-Shahada return is local, canonical and cannot reopen admission",()=>{
  for(const path of ["/profile","/search?q=hello%20world","/hudhud?q=Qur%27an","/messenger#inbox","/stories/abc","/search?profile=1"]){
   assert.equal(safeShahadaReturn(path),path);
@@ -122,8 +122,11 @@ test("embedded Home and standalone admission use the same guarded return",()=>{
  assert.match(home,/setAuthReturn\(safeShahadaReturn\(next\)\)/);
  assert.match(home,/const next=safeShahadaReturn\(authReturn\)/);
  assert.match(home,/<HudHudShahadaV2 embedded returnTo=/);
- assert.match(recorder,/safeShahadaReturn as safeDestination/);
- assert.match(recorder,/router\.replace\(safeDestination\(next\)\)/);
+ assert.match(recorder,/import \{selectShahadaReturn\} from "\.\.\/lib\/shahada-return"/);
+ assert.match(recorder,/return selectShahadaReturn\(window\.location\.pathname,new URLSearchParams\(window\.location\.search\)\.getAll\("return"\),stored,returnTo\)/);
+ assert.equal((recorder.match(/router\.replace\(readShahadaReturn\(returnTo,true\)\)/g)||[]).length,2);
+ assert.match(recorder,/router\.replace\(readShahadaReturn\(returnTo\)\)/);
+ assert.match(recorder,/router\.replace\(readShahadaReturn\(returnTo,false,false\)\)/);
 });
 
 import {SHAHADA_NO_WORDS_MS,mergeShahadaSpeech,readShahadaRecognition,shahadaMicHealth,shahadaTranscriptWindow,likelyShahadaSpeech} from "../app/lib/shahada-live-transcript.ts";
@@ -338,4 +341,20 @@ test("mounted Shahada reserves native permission before awaiting and retains sta
  assert.ok(source.includes('if(!permission){\n    attempts.current.cancel();setRetryMic(true);setState("unavailable");'));
  assert.ok(source.includes("const stream=await permission;"));
  assert.ok(source.includes("if(!mounted.current||!attempts.current.owns(token)){stream.getTracks().forEach(t=>t.stop());return}"));
+});
+
+test('explicit canonical profile return overrides stale prior-work storage without allowing arbitrary destinations',()=>{
+ const choose=(path,query,stored=null,fallback='/search')=>selectShahadaReturn(path,new URLSearchParams(query).getAll('return'),stored,fallback);
+ assert.equal(choose('/onboarding','?return=profile','/stories/old'),'/profile');
+ assert.equal(choose('/onboarding/','?return=profile','https://evil.example'),'/profile');
+ assert.equal(choose('/onboarding','?return=pr%6Ffile'),'/profile');
+ assert.equal(choose('/onboarding','?return=profile&return=profile','/hudhud'),'/hudhud');
+ assert.equal(choose('/onboarding','?return=profile&return=//evil.example'),'/search');
+ assert.equal(choose('/onboarding','?return=https://evil.example'),'/search');
+ assert.equal(choose('/onboarding','?return=/profile'),'/search');
+ assert.equal(choose('/search','?return=profile','/stories'),'/stories');
+ assert.equal(choose('/onboarding','?method=audio','/hudhud?q=hello'),'/hudhud?q=hello');
+ assert.equal(choose('/onboarding','?method=audio','/auth/callback'),'/search');
+ assert.equal(choose('/onboarding','?method=audio',null,'/profile'),'/profile');
+ assert.equal(choose('/onboarding','?method=audio',null,'//evil.example'),'/search');
 });

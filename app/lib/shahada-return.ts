@@ -22,3 +22,9 @@ export function safeShahadaReturn(value: unknown): string {
   return url.pathname+url.search+url.hash;
  }catch{return HOME;}
 }
+
+/** The existing profile entry uses ?return=profile, not an arbitrary redirect. */
+export function selectShahadaReturn(pathname: string, returnValues: readonly string[], stored: unknown, fallback: unknown): string {
+ const profileEntry=(pathname==="/onboarding"||pathname==="/onboarding/")&&returnValues.length===1&&returnValues[0]==="profile";
+ return safeShahadaReturn(profileEntry?"/profile":stored||fallback);
+}

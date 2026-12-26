@@ -9,7 +9,7 @@ import {HUDHUD_SHAHADA_QUESTION_LIMIT,hudHudShahadaQuickAnswer} from "../lib/hud
 import {hasShahada,SHAHADA_ARABIC,SHAHADA_ENGLISH,type ShahadaLanguage} from "../lib/shahada-recognition";
 import {createShahadaCaptureAttempts,requestShahadaMicrophone} from "../lib/shahada-capture-attempts";
 import {SHAHADA_NO_WORDS_MS,mergeShahadaSpeech,readShahadaRecognition,shahadaMicHealth} from "../lib/shahada-live-transcript";
-import {safeShahadaReturn as safeDestination} from "../lib/shahada-return";
+import {selectShahadaReturn} from "../lib/shahada-return";
 import "./hudhud-shahada-v2.css";
 
 type WebRecognition={
@@ -21,6 +21,15 @@ type WebRecognition={
 };
 type Status="checking"|"ready"|"permission"|"listening"|"recognized"|"saving"|"help"|"typing"|"unavailable"|"complete";
 type Props={embedded?:boolean;returnTo?:string;onComplete?:()=>void;onExit?:()=>void};
+/** Client-only navigation after an explicit exit or an owner-confirmed completion. */
+function readShahadaReturn(returnTo:string,consume=false,useStored=true){
+ let stored:string|null=null;
+ try{
+  if(useStored)stored=sessionStorage.getItem("1muslim:auth-return");
+  if(consume)sessionStorage.removeItem("1muslim:auth-return");
+ }catch{}
+ return selectShahadaReturn(window.location.pathname,new URLSearchParams(window.location.search).getAll("return"),stored,returnTo);
+}
 export default function HudHudShahadaV2({embedded=false,returnTo="/search",onComplete,onExit}:Props){
  const router=useRouter();
  const [state,setState]=useState<Status>("checking");
@@ -171,9 +180,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
    reminders.current.push(setTimeout(()=>{
     if(!current())return;
     if(onComplete){onComplete();return}
-    let next=returnTo;
-    try{next=sessionStorage.getItem("1muslim:auth-return")||returnTo;sessionStorage.removeItem("1muslim:auth-return")}catch{}
-    router.replace(safeDestination(next));
+    router.replace(readShahadaReturn(returnTo,true));
    },600));
   }catch(e){
    if(!current())return;
@@ -211,7 +218,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
    // Do not capture or replace audio until the verified member record is known.
    if(profileError||!profile||profile.id!==user.id){blockAccount("Couldn\'t check your Shahada status securely. Reopen this step after refreshing your session.");return}
    if(profile.shahada_verified_at){setState("complete");setMessage("You're already verified.");
-    reminders.current.push(setTimeout(()=>{if(!current()||!mounted.current)return;if(onComplete)onComplete();else router.replace(safeDestination(returnTo))},420));
+    reminders.current.push(setTimeout(()=>{if(!current()||!mounted.current)return;if(onComplete)onComplete();else router.replace(readShahadaReturn(returnTo,false,false))},420));
     return;
    }
    setState("ready");
@@ -397,21 +404,17 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
  const exit=()=>{
   identityEpoch.current++;userId.current="";stop(false);stopGuidance();setTranscript("");setTypedDeclaration("");
   if(onExit){onExit();return}
-  let next=returnTo;
-  try{next=sessionStorage.getItem("1muslim:auth-return")||returnTo}catch{}
-  router.replace(safeDestination(next));
+  router.replace(readShahadaReturn(returnTo));
  };
  const continueAfterSave=()=>{
   if(!reviewPending||state!=="complete"||!userId.current||!mounted.current||document.hidden)return;
   clearPreview();setReviewPending(false);
   if(onComplete){onComplete();return}
-  let next=returnTo;
-  try{next=sessionStorage.getItem("1muslim:auth-return")||returnTo;sessionStorage.removeItem("1muslim:auth-return")}catch{}
-  router.replace(safeDestination(next));
+  router.replace(readShahadaReturn(returnTo,true));
  };
  const accountTerms=<div className="hudV2HistoryTerms"><p className="hudV2PrivacyNote">{HUDHUD_HISTORY_NOTICE}</p><label className="hudV2Check"><input type="checkbox" checked={historyEnabled} onChange={e=>setHistoryEnabled(e.target.checked)}/> Save my HudHud history to my account (optional).</label><label className="hudV2Check"><input type="checkbox" checked={terms} onChange={e=>setTerms(e.target.checked)}/> I agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">community terms</a> and <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</label></div>;
  return <section className={"hudV2Shahada "+(embedded?"isEmbedded":"")} aria-label="HudHud Shahada">
-  {!embedded&&<header className="hudV2Brand"><button type="button" onClick={exit} aria-label="Back to 1Muslim Search Home">1Muslim<span>.live</span></button></header>}
+  {!embedded&&<header className="hudV2Brand"><button type="button" onClick={exit} aria-label="Back to 1Muslim">1Muslim<span>.live</span></button></header>}
   <div className="hudV2ShahadaBody">
    <h1>Shahada</h1>
    {authBlocked?<p role="alert">{message}</p>:<>
