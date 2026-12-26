@@ -37,7 +37,10 @@ function hudHudPublicHeadingWindows(source:string){
   })?plain:"";
   const heading=(inline?.[1]||standalone?.[1]||standalone?.[2]||plainHeading||"").replace(/\*/g,"").trim();
   const marked=Boolean(standalone||/^[ \t]*(?:#{1,4}[ \t]+|(?:\d{1,2}[.)]|[-•])[ \t]+|\*\*)/.test(line));
-  return {start,end,heading,marked,hasBody:Boolean(inline&&line.slice(line.indexOf(":")+1).replace(/\*/g,"").trim())};
+  // An unknown short numbered heading still ends the PREVIOUS topic's
+  // window. It must not suppress the new segment's own public cues.
+  const boundary=Boolean(heading||plain&&/^\s*\d{1,2}[.)][ \t]+/.test(line)&&plain.split(/\s+/).length<=8);
+  return {start,end,heading,marked,boundary,hasBody:Boolean(inline&&line.slice(line.indexOf(":")+1).replace(/\*/g,"").trim())};
  });
  return lines.flatMap((entry,index)=>{
   const {heading,start}=entry;
@@ -52,7 +55,7 @@ function hudHudPublicHeadingWindows(source:string){
   // Stop at any next heading (even an unknown/comparison topic), a new
   // paragraph after the body, or the existing bounded beat length.
   if(entry.marked)for(const next of lines.slice(index+1)){
-   if(next.heading||next.end-start>1250||
+   if(next.boundary||next.end-start>1250||
     (hasBody&&/\r?\n[ \t]*\r?\n/.test(source.slice(end,next.start))))break;
    end=next.end;hasBody=true;
   }

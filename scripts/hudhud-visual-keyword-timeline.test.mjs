@@ -128,3 +128,14 @@ test("Plain numbered public headings protect their own narration and permit a sh
  assert.deepEqual(hudHudVisualKeywordCues("No images please",answer),[]);
  assert.deepEqual(hudHudVisualKeywordCues(question,"Salah. Salah. Salah.").map(c=>c.query),["Muslim salah prayer mosque"]);
 });
+
+
+test("Unknown short numbered headings terminate the previous public topic window",()=>{
+ const answer="1. Planning Salah\nStop during a family road trip.\n2. Travel Safety\nChoose a family road trip minivan and pack luggage.\n3. Halal Food\nPack snacks before driving.";
+ const cues=hudHudVisualKeywordCues("Explain family activities and travel",answer);
+ assert.deepEqual(cues.map(c=>c.query),["Muslim salah prayer mosque","family road trip minivan SUV luggage","halal food meals picnic"]);
+ assert.ok(cues.every(c=>answer.slice(c.start,c.end)===c.spoken));
+ assert.ok(cues[1].start>answer.indexOf("2. Travel Safety"));
+ const bulletBody="1. Planning Salah\n- Stop during a family road trip.\n- Continue past mountains.";
+ assert.deepEqual(hudHudVisualKeywordCues("Explain family travel",bulletBody).map(c=>c.query),["Muslim salah prayer mosque"]);
+});
