@@ -95,7 +95,7 @@ export default function SitewideLookup(){
    .then(data=>{
     if(!active)return;
     const view=decodeSavedChatTitles(data,owner);
-    setChats(view.status==="ready"?view.rows:[]);setChatsState(view.status);
+    setChats(view.status==="ready"?view.rows:[]);setChatsState(view.status==="loading"?"idle":view.status);
    }).catch(()=>{if(active)setChatsState("unavailable")});
   return()=>{active=false;controller.abort()};
  },[owner,tab,submitted]);
@@ -122,7 +122,7 @@ export default function SitewideLookup(){
  const people=allResults.filter(item=>item.kind==="People");
  const videos=allResults.filter(item=>item.kind==="Videos"||item.kind==="Movies & Series");
  const other=allResults.filter(item=>!["Posts","Comments","People","Videos","Movies & Series"].includes(item.kind));
- const tags=[...new Set(posts.flatMap(item=>Array.from((item.title+" "+item.description).matchAll(/#[\p{L}\p{N}_]{2,40}/gu),m=>m[0])))].slice(0,14);
+ const tags=[...new Set(posts.flatMap(item=>Array.from((item.title+" "+item.description).matchAll(/#[^\s#.,!?/]{2,40}/g),m=>m[0])))].slice(0,14);
  const showRecents=tab==="Live Recents"||tab==="Saved"||(tab==="All"&&isRecentQuery(submitted));
  const showPublic=tab==="All"||tab==="Posts"||tab==="Videos"||tab==="People"||tab==="Tags";
  const noQuery=!submitted.trim();
