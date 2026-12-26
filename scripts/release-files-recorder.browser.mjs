@@ -184,11 +184,22 @@ try{
     await page.evaluate(()=>window.dispatchEvent(new Event("pageshow")));
     await status("Ready to record");
     await tap("Gallery");await local.waitFor();
+    // A held download signer must not dispatch a private read after owner revocation.
+    const accountOpen=signResponse("/fixture/doc.txt");
+    await tap("Open Fixture.txt");await accountOpen;await detail.waitFor();
+    const readsBeforeAccountChange=reads.length;
+    holdSign=true;
+    await tap("Download");
+    await until(()=>!!pendingSign,"account-change signer intercepted");
     // Verified identity mismatch must unmount old private content.
     wrongOwner=true;
     await page.evaluate(()=>window.dispatchEvent(new Event("pageshow")));
     await page.getByText("Your member session changed or could not be verified.",{exact:false}).waitFor();
     assert.equal(await local.count(),0,tag+" old session audio gone");
+    assert.equal(await detail.count(),0,tag+" old selection gone");
+    const accountLate=signResponse("/fixture/doc.txt");pendingSign();await accountLate;
+    await page.waitForTimeout(250);
+    assert.equal(reads.length,readsBeforeAccountChange,tag+" no stale signed read after owner revocation");
     assert.deepEqual(forbidden,[],tag+" no audio upload or AI request");
     assert.deepEqual(errors,[],tag+" no uncaught page errors");
     console.log("PASS mounted device recorder",tag,"native encoder, synthetic permission/lifecycle, no remote writes");
