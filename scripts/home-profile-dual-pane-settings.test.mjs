@@ -176,3 +176,25 @@ test("Live ReCents stays available on the inline Home profile without reopening 
  assert.match(drawer,/dialog\[open\]/);
  assert.doesNotMatch(slide,/aria-modal="true"/,"the inline profile is not a blocking modal");
 });
+
+
+test("Cinematic profile keeps its draggable avatar and follows Home day/night and orbit design",()=>{
+ const overlay=read("app/components/ProfileCinematicOverlay.tsx");
+ const css=read("app/components/ProfileCinematicOverlay.module.css");
+ const orbit=read("app/components/ProfileHomeOrbitBackdrop.tsx");
+ assert.match(overlay,/onPointerDown=\{startAvatarDrag\}/);
+ assert.match(overlay,/aria-label="Avatar horizontal position"/);
+ assert.match(overlay,/onKeyDown=\{event=>\{if\(event\.key==="ArrowLeft"/);
+ assert.match(overlay,/localStorage\.setItem\(avatarStorageKey,String\(position\)\)/);
+ assert.doesNotMatch(overlay,/if\(!isOwner\|\|!event\.isPrimary/);
+ assert.doesNotMatch(overlay,/className=\{styles\.avatarPositions\}/);
+ assert.match(overlay,/data-theme=\{night\?"night":"day"\}/);
+ assert.match(overlay,/root\.dataset\.oneChrome==="night"/);
+ assert.match(overlay,/<ProfileHomeOrbitBackdrop\/>/);
+ assert.match(orbit,/SPHERE_RINGS/);
+ assert.match(orbit,/orbitalQuaternionPaths/);
+ assert.match(orbit,/prefers-reduced-motion: reduce/);
+ assert.match(css,/\.backdrop\[data-theme="day"\] \.screen\{background:#fff/);
+ assert.match(css,/\.backdrop\[data-theme="night"\] \.screen\{background:#000/);
+ assert.match(css,/\.ambientOrbit\{[\s\S]*?pointer-events:none/);
+});
