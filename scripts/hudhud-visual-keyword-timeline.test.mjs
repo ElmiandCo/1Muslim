@@ -277,3 +277,65 @@ test("Distinct open-topic headings beat repeated incidental catalogue words with
  assert.deepEqual(hudHudVisualKeywordCues("Read my private account",answer),[]);
  assert.ok(hudHudVisualKeywordCues(question,answer+"\n\nGlaciers are another subject.").some(c=>c.query==="glacier ice nature"));
 });
+
+
+test("Family travel source captions reject sports-car aliases and plurals",()=>{
+ const topic=hudHudPublicBeatFocus("what about Muslim family road trip car");
+ assert.equal(topic?.id,"family-road-trip");
+ for(const [caption,expected] of [
+ [
+  "Family road trip with sports cars",
+  false
+ ],
+ [
+  "Family road trip in sports-car",
+  false
+ ],
+ [
+  "Family road trip with supercars",
+  false
+ ],
+ [
+  "Family road trip with race cars",
+  false
+ ],
+ [
+  "Family road trip with sportscar",
+  false
+ ],
+ [
+  "Family road trip with two-seaters",
+  false
+ ],
+ [
+  "Family road trip with 2-seater car",
+  false
+ ],
+ [
+  "Family road trip in a coupe",
+  false
+ ],
+ [
+  "Family road trip with minivan and luggage",
+  true
+ ],
+ [
+  "Family SUV loaded for camping",
+  true
+ ],
+ [
+  "Family car with luggage",
+  true
+ ],
+ [
+  "Road trip with family in a van",
+  true
+ ],
+ [
+  "Sports car on city road",
+  false
+ ]
+]){
+  assert.equal(topic.caption.test(caption),expected,caption);
+ }
+});

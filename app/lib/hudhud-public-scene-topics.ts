@@ -14,7 +14,7 @@ export const HUDHUD_PUBLIC_PHOTO_TOPICS:readonly HudHudPublicPhotoTopic[]=[
  // Public everyday activity facets: a travel explanation is not a car catalogue.
  {id:"family-road-trip",query:"family road trip minivan SUV luggage",
   spoken:/\b(?:family (?:road trips?|travel vehicles?|cars?|vacations? via car)|(?:road trips?|travel) (?:with (?:the )?family|by family car)|choosing (?:a |the )?(?:family car|family vehicle|minivan|SUV))\b/i,
-  caption:/^(?!.*\b(?:sports car|supercar|race car|racing|coupe|two[- ]seater)\b)(?=.*\b(?:family|road trip|luggage|camping)\b)(?=.*\b(?:cars?|vehicles?|minivans?|vans?|suvs?|road trip)\b).+$/i},
+  caption:/^(?!.*\b(?:sports?[\s-]*cars?|super[\s-]*cars?|race[\s-]*cars?|racing|coup[eé]s?|two[\s-]*seaters?|2[\s-]*seaters?)\b)(?=.*\b(?:family|road trip|luggage|camping)\b)(?=.*\b(?:cars?|vehicles?|minivans?|vans?|suvs?|road trip)\b).+$/i},
  {id:"halal-meals",query:"halal food meals picnic",
   spoken:/\b(?:halal (?:food|meals?|snacks?|restaurants?|dining|options)|halal eating)\b/i,
   caption:/^(?=.*\bhalal\b)(?=.*\b(?:food|meals?|snacks?|restaurants?|dining|picnic|cuisine|dishes?)\b).+$/i},
