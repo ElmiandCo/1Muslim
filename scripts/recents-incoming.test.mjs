@@ -1,0 +1,108 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {incomingMessageScopes,incomingMessageFilter,projectIncomingMessages,projectIncomingNotifications,eligibleIncomingNotifications,notificationDestination,decodeIncomingView,incomingAvatar} from "../app/lib/recents-incoming.mjs";
+const owner="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",peer="bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",blocked="cccccccc-cccc-cccc-cccc-cccccccccccc",cid="dddddddd-dddd-dddd-dddd-dddddddddddd",foreign="eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee",id="ffffffff-ffff-ffff-ffff-ffffffffffff",at="2026-12-22T18:00:00.000Z",origin="https://example.supabase.co";
+const memberships=[{conversation_id:cid,user_id:owner,last_read_at:"2026-12-22T17:00:00Z"},{conversation_id:foreign,user_id:foreign,last_read_at:null}],peers=[{conversation_id:cid,user_id:peer},{conversation_id:cid,user_id:blocked},{conversation_id:foreign,user_id:peer}],profiles=[{id:peer,display_name:"Sender",avatar_url:"/assets/avatars/Default.png"}];
+const scopes=incomingMessageScopes(owner,memberships,[cid,foreign],peers,profiles);
+const message={id,conversation_id:cid,sender_id:peer,body:"Real message",attachment_type:null,created_at:at,deleted_at:null};
+test("scope excludes foreign, blocked/missing and own sender; safe exact unread filter",()=>{
+ assert.deepEqual(scopes,[{id:cid,last:"2026-12-22T17:00:00.000000Z",senders:[peer]}]);
+ assert.match(incomingMessageFilter(scopes,true),/created_at\.gt\.2026-12-22T17:00:00\.000000Z/);
+ assert.doesNotMatch(incomingMessageFilter(scopes),new RegExp(blocked));
+ assert.equal(incomingMessageFilter([{id:"x),or(",last:null,senders:[peer]}]),"");
+});
+test("messages retain only authorized active rows and truthful unread state",()=>{
+ const rows=projectIncomingMessages([message,{...message,id:owner,conversation_id:foreign},{...message,id:peer,sender_id:blocked},{...message,id:cid,deleted_at:at},message],scopes,profiles,origin);
+ assert.equal(rows.length,1);assert.equal(rows[0].unread,true);assert.equal(rows[0].href,"/messages?conversation="+cid+"&message="+id);
+ assert.equal(projectIncomingMessages([{...message,created_at:"2026-12-22T16:00:00Z"}],scopes,profiles,origin)[0].unread,false);
+});
+test("notifications filter owner and hidden actors; safe reference link",()=>{
+ const n={id,recipient_id:owner,actor_id:peer,type:"post_like",title:"New like",body:"Your post",entity_type:"post",entity_id:cid,read_at:null,created_at:at};
+ const rows=projectIncomingNotifications([n,{...n,id:peer,recipient_id:foreign},{...n,id:cid,actor_id:blocked}],profiles,owner,origin);
+ assert.equal(rows.length,1);assert.equal(rows[0].href,"/posts/story/"+cid);assert.equal(rows[0].unread,true);
+ assert.equal(notificationDestination({...n,entity_id:"https://evil.test"}),"/notifications");
+ assert.equal(incomingAvatar("https://tracker.test/avatar",origin),null);
+ assert.equal(incomingAvatar(origin+"/storage/v1/object/public/avatars/abc.png",origin),origin+"/storage/v1/object/public/avatars/abc.png");
+ assert.equal(incomingAvatar(origin+"/storage/v1/object/public/avatars/%2e%2e/abc.png",origin),null);
+ assert.equal(incomingAvatar(origin+"/storage/v1/object/sign/private/abc.png?token=secret",origin),null);
+});
+test("client rejects a different owner, preserves unknown count and excludes empty groups",()=>{
+ const rows=projectIncomingMessages([message],scopes,profiles,origin);
+ const value={owner,groups:[{kind:"messages",rows,unread:null},{kind:"notifications",rows:[],unread:0}]};
+ assert.equal(decodeIncomingView(value,foreign,origin),null);
+ assert.equal(decodeIncomingView(value,owner,origin).length,1);
+ assert.equal(decodeIncomingView(value,owner,origin)[0].unread,null);
+ assert.equal(decodeIncomingView({owner,groups:[{kind:"messages",rows:[{...rows[0],href:"https://evil.test"}],unread:0}]},owner,origin).length,0);
+});
+test("mounted read-only owner-scoped API and private lifecycle",()=>{
+ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const route=read("app/api/recents/incoming/route.ts"),ui=read("app/search/AccountIncomingRecents.tsx"),drawer=read("app/search/HomeAccountDrawer.tsx");
+ assert.match(route,/user\.is_anonymous\|\|user\.id!==owner/);
+ assert.match(route,/\.eq\("recipient_id",owner\)/);
+ assert.match(route,/\.eq\("user_id",owner\)/);
+ assert.match(route,/count:"exact",head:true/);
+ assert.doesNotMatch(route,/\.(?:update|insert|upsert|delete)\(/);
+ assert.match(route,/private, no-store/);
+ assert.match(ui,/request\?\.abort\(\)/);
+ assert.match(ui,/document\.hidden/);
+ assert.match(ui,/15000/);
+ assert.doesNotMatch(ui,/localStorage|sessionStorage/);
+ assert.match(drawer,/\{privateScope&&<AccountIncomingRecents key=\{privateScope\}/);
+});
+
+test("DM notifications require live references, visible sender and accepted owner membership",()=>{
+ const n={id,recipient_id:owner,actor_id:null,type:"dm_message",title:"New private message",body:"Stale private copy",entity_type:"dm_message",entity_id:id,read_at:null,created_at:at};
+ const evidence={messages:[message],accepted:[cid],memberships:[{conversation_id:cid,user_id:owner}],senders:[{conversation_id:cid,user_id:peer}]};
+ const eligible=(rows,visible=profiles,e=evidence)=>eligibleIncomingNotifications(rows,visible,owner,e);
+ assert.equal(eligible([n]).length,1);
+ const row=projectIncomingNotifications([n],profiles,owner,origin,evidence)[0];
+ assert.equal(row.body,"Real message");assert.equal(row.avatar,profiles[0].avatar_url);
+ assert.equal(row.href,"/messages?message="+id);
+ assert.equal(eligible([n],[]).length,0);
+ assert.equal(eligible([n],profiles,{...evidence,messages:[]}).length,0);
+ assert.equal(eligible([n],profiles,{...evidence,messages:[{...message,deleted_at:at}]}).length,0);
+ assert.equal(eligible([n],profiles,{...evidence,memberships:[]}).length,0);
+ assert.equal(eligible([n],profiles,{...evidence,senders:[]}).length,0);
+ assert.equal(eligible([n],profiles,{...evidence,accepted:[]}).length,0);
+ assert.equal(eligible([{...n,actor_id:blocked}]).length,0);
+ assert.equal(eligible([{...n,recipient_id:foreign}]).length,0);
+ assert.equal(eligible([{...n,type:"dm_reply",entity_type:null}]).length,1);
+ assert.equal(eligible([n,n]).length,1);
+ assert.equal(projectIncomingNotifications([n],profiles,owner,origin).length,0);
+ const newMessage={...message,id:peer,created_at:"2026-12-22T19:00:00Z"};
+ const newNotice={...n,id:cid,entity_id:peer,created_at:newMessage.created_at};
+ assert.equal(eligible([n,newNotice],profiles,{...evidence,messages:[{...message,deleted_at:at},newMessage]}).length,1);
+});
+test("notification preview and bounded exact unread count share validated eligibility",()=>{
+ const route=readFileSync(new URL("../app/api/recents/incoming/route.ts",import.meta.url),"utf8");
+ assert.match(route,/eligibleIncomingNotifications\(unreadRows,visible,owner,evidence\)/);
+ assert.match(route,/projectIncomingNotifications\(raw,visible,owner,origin,evidence\)/);
+ assert.match(route,/unread\.count===unreadRows\.length/);
+ assert.match(route,/\.from\("dm_blocks"\)\.select\("blocked_id"\)\.eq\("blocker_id",owner\)/);
+});
+
+test("follow and friend previews open the actual member directory and preserve strict client link validation",()=>{
+ const n={id,recipient_id:owner,actor_id:peer,type:"follow",title:"New follower",body:"Followed you",entity_type:"profile",entity_id:peer,read_at:null,created_at:at};
+ const expected="/profile?section=muslimeen&member="+peer;
+ assert.equal(notificationDestination(n),expected);
+ assert.equal(notificationDestination({...n,type:"friend_request"}),expected);
+ assert.equal(notificationDestination({...n,actor_id:"bad&next=/admin"}),"/notifications");
+ const rows=projectIncomingNotifications([n],profiles,owner,origin);
+ assert.equal(decodeIncomingView({owner,groups:[{kind:"notifications",rows,unread:1}]},owner,origin)[0].rows[0].href,expected);
+ for(const href of ["/profile?member="+peer,expected+"&next=/admin",expected.replace("muslimeen","profile")]){
+  assert.equal(decodeIncomingView({owner,groups:[{kind:"notifications",rows:[{...rows[0],href}],unread:0}]},owner,origin).length,0);
+ }
+});
+
+
+test("unread preview and SQL filter preserve PostgreSQL microsecond precision",()=>{
+ const last="2026-12-22T12:00:00.000123-05:00";
+ const precise=incomingMessageScopes(owner,[{conversation_id:cid,user_id:owner,last_read_at:last}],[cid],peers,profiles);
+ assert.equal(precise[0].last,"2026-12-22T17:00:00.000123Z");
+ assert.match(incomingMessageFilter(precise,true),/created_at\.gt\.2026-12-22T17:00:00\.000123Z/);
+ for(const [created_at,unread] of [["2026-12-22T17:00:00.000122Z",false],["2026-12-22T17:00:00.000123Z",false],["2026-12-22T17:00:00.000124Z",true],["2026-12-22T12:00:00.000124-05:00",true],["2026-12-22T17:00:00.001Z",true]]){
+  assert.equal(projectIncomingMessages([{...message,created_at}],precise,profiles,origin)[0].unread,unread);
+ }
+ assert.equal(incomingMessageScopes(owner,[{conversation_id:cid,user_id:owner,last_read_at:"2026-12-22T17:00:00Z),or("}],[cid],peers,profiles).length,0);
+});

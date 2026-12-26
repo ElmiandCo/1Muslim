@@ -4,6 +4,7 @@ import {createPortal} from "react-dom";
 import SocialConnectionsWidget from "../components/SocialConnectionsWidget";
 import HomeSavedChats from "./HomeSavedChats";
 import AccountRecentGroups from "./AccountRecentGroups";
+import AccountIncomingRecents from "./AccountIncomingRecents";
 import {visibleHomeRequestActivity,type HomeRequestActivityState} from "./home-request-activity.mjs";
 import {syncHomeDrawerMotion,drawerPrivateScope,drawerBoundaryFocus,drawerDragOffset,drawerShouldClose,type HomeDrawerMotion,type DrawerFocusPosition} from "./home-drawer-motion.mjs";
 function LrcIcon({kind}:{kind:"home"|"bell"|"messages"|"files"|"settings"|"plugins"|"connections"|"privacy"}){
@@ -257,6 +258,7 @@ export default function HomeAccountDrawer({audio,open,night,avatarUrl,name,opene
    <h2 className="smhDrawerRecentsHeading"><img className="smhRecentsWordmark" src="/images/1liverecents-wordmark.png" width={138} height={26} alt="1LiveReCents"/></h2>
    {open&&(guest||privateScope)&&<HomeRequestActivity state={requestActivity} ownerId={guest?null:privateScope} sessionId={requestSessionId} onSelect={onSelectActivity?async id=>{const selected=await onSelectActivity(id);if(selected)onClose();return selected}:undefined}/>}
    {!privateScope&&<p className="smhDrawerEmpty">Sign in for your recent app activity.</p>}
+   {privateScope&&<AccountIncomingRecents key={privateScope} ownerId={privateScope} onNavigate={navigate}/>}
    {privateScope&&<AccountRecentGroups key={privateScope} ownerId={privateScope} onNavigate={navigate}/>}
    {privateScope&&<HomeSavedChats key={privateScope} ownerId={privateScope} onSelect={onSelectHistory?async id=>{const selected=await onSelectHistory(id);if(selected)onClose();return selected}:undefined}/>}
    {privateScope&&<nav aria-label="Your HudHud account">
