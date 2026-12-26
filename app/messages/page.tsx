@@ -396,18 +396,49 @@ function MessagesForViewer({uid}:{uid:string|null}){
  async function saveEnhancements(language:string,ai:boolean){if(!uid)return;const {error}=await client.from("dm_preferences").upsert({user_id:uid,translate_to:language,ai_assistance:ai,updated_at:new Date().toISOString()});if(error)setError(error.message);else{setTranslateTo(language);setAiAssistance(ai);setNotice("Preferences saved. AI and translation require a configured provider before activation.")}}
  async function start(){setError("");setBusy(true);try{const {data,error}=await client.rpc("dm_start_conversation",{other_user:recipient.trim()});if(error)throw error;setSelected(data);setStatus(null);setRecipient("");const {data:rows}=await client.from("dm_participants").select("conversation_id,user_id");const own=new Set((rows??[]).filter(p=>p.user_id===uid).map(p=>p.conversation_id));setThreads((rows??[]).filter(p=>p.user_id!==uid&&own.has(p.conversation_id)));}catch(e){setError(e instanceof Error?e.message:"Unable to start conversation")}finally{setBusy(false)}}
  async function accept(){if(!selected)return;setBusy(true);const {error}=await client.rpc("dm_accept_conversation",{cid:selected});if(error)setError(error.message);else setStatus(s=>s?{...s,request_status:"accepted"}:s);setBusy(false)}
- async function upload(file:File){if(!selected||!uid||busy)return;
+ async function upload(file:File){if(!selected||!uid||busy||sendInFlight.current!==null||document.hidden)return;
  if(file.size>25*1024*1024){setError("Maximum attachment size is 25 MB.");return}
  const type=file.type.startsWith("image/")?"image":file.type.startsWith("video/")?"video":file.type.startsWith("audio/")?"audio":"file";
  const allowed=["image/jpeg","image/png","image/webp","image/gif","video/mp4","video/webm","audio/webm","audio/mp4","audio/mpeg","audio/ogg","application/pdf","text/plain"];
  if(!allowed.includes(file.type)){setError("Unsupported file type.");return}
+ const thread=selected,owner=uid,replyId=replyTo?.id??null;
+ if(sendThread.current!==thread)return;
+ const id=++sendEpoch.current;sendInFlight.current=id;
+ const valid=()=>currentDirectAttempt(id,thread);
  setBusy(true);setError("");
- const path=selected+"/"+uid+"/"+crypto.randomUUID()+"."+((file.name.split(".").pop()||"bin").replace(/[^a-z0-9]/gi,"").slice(0,8));
- const {error:upErr}=await client.storage.from("dm-attachments").upload(path,file,{contentType:file.type,upsert:false});
- if(upErr){setError(upErr.message);setBusy(false);return}
- const {error:msgErr}=await client.from("dm_messages").insert({conversation_id:selected,sender_id:uid,body:"📎 "+file.name.slice(0,200),attachment_path:path,attachment_type:type,reply_to_id:replyTo?.id??null});
- if(msgErr)setError(directSendFailure(msgErr)==="rejected"?"Message rejected.":"Message not confirmed. Check your conversation or connection before trying again.");else{setReplyTo(null);const {data}=await client.from("dm_messages").select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_type,reply_to_id").eq("conversation_id",selected).is("deleted_at",null).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(200);setMessages((data??[]).slice().reverse());const {data:url}=await client.storage.from("dm-attachments").createSignedUrl(path,INBOX_STATE_ENABLED?120:3600);if(url)setMediaUrls(v=>({...v,[path]:url.signedUrl}))}
- setBusy(false)
+ let inserting=false,committed=false;
+ try{
+  const path=thread+"/"+owner+"/"+crypto.randomUUID()+"."+((file.name.split(".").pop()||"bin").replace(/[^a-z0-9]/gi,"").slice(0,8));
+  const {error:upErr}=await client.storage.from("dm-attachments").upload(path,file,{contentType:file.type,upsert:false});
+  if(!valid())return;
+  if(upErr){setError(upErr.message);return}
+  // Do not start a new message write after navigation or account change.
+  const {data:{user},error:authError}=await client.auth.getUser();
+  if(!valid())return;
+  if(authError||user?.id!==owner){setError("Please sign in again to send attachments.");return}
+  pendingSend.current={id,thread};inserting=true;
+  const {error:msgErr}=await client.from("dm_messages").insert({conversation_id:thread,sender_id:owner,body:"📎 "+file.name.slice(0,200),attachment_path:path,attachment_type:type,reply_to_id:replyId});
+  if(!valid())return;
+  pendingSend.current=null;
+  if(msgErr){
+   const phase=directSendFailure(msgErr);
+   if(phase==="unconfirmed")setUncertainByThread(v=>preserveDirectSendUncertainty(v,{id,thread}));
+   setError(phase==="rejected"?"Message rejected.":"Message not confirmed. Check your conversation or connection before trying again.");
+   return;
+  }
+  committed=true;setReplyTo(v=>v?.id===replyId?null:v);
+  const {data,error:reloadError}=await client.from("dm_messages").select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_type,reply_to_id").eq("conversation_id",thread).is("deleted_at",null).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(200);
+  if(!valid())return;
+  if(!reloadError)setMessages((data??[]).slice().reverse());
+  const {data:url}=await client.storage.from("dm-attachments").createSignedUrl(path,INBOX_STATE_ENABLED?120:3600);
+  if(valid()&&url)setMediaUrls(v=>({...v,[path]:url.signedUrl}));
+ }catch{
+  if(valid()&&!committed){
+   pendingSend.current=null;
+   if(inserting)setUncertainByThread(v=>preserveDirectSendUncertainty(v,{id,thread}));
+   setError(inserting?"Message not confirmed. Check your conversation or connection before trying again.":"Attachment upload failed. Please try again.");
+  }
+ }finally{if(sendInFlight.current===id){sendInFlight.current=null;setBusy(false)}}
  }
  async function toggleRecord(){if(recording){recorder.current?.stop();setRecording(false);return}
  if(voicePreview)discardVoice();

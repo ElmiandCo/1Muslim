@@ -119,7 +119,7 @@ test("bounded direct message reloads select newest rows with a stable tie-break,
  assert.equal(queries.length,3);
  for(const query of queries)assert.ok(query.endsWith('.is("deleted_at",null).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(200)'),query);
  assert.ok(page.includes('setMessages(ordered);void markRead(ordered.at(-1)?.id??"empty")'));
- assert.ok(page.includes('setMessages((data??[]).slice().reverse());const {data:url}='));
+ assert.ok(page.includes('if(!reloadError)setMessages((data??[]).slice().reverse());'));
  assert.ok(page.includes('setMessages(ordered);const latest=ordered.at(-1);if(latest)setNewMessageId(latest.id)'));
  const rows=Array.from({length:205},(_,i)=>({id:String(i+1).padStart(3,"0"),created_at:Math.floor(i/2)}));
  const newest=rows.slice().sort((a,b)=>b.created_at-a.created_at||b.id.localeCompare(a.id)).slice(0,200).reverse();
@@ -127,4 +127,11 @@ test("bounded direct message reloads select newest rows with a stable tie-break,
  assert.equal(newest[0].id,"006");
  assert.equal(newest.at(-1).id,"205");
  assert.deepEqual(newest.map(m=>m.id),rows.slice(5).map(m=>m.id));
+});
+
+test("attachment upload and completion stay within original live thread and viewer",()=>{
+ const page=readFileSync(new URL("../app/messages/page.tsx",import.meta.url),"utf8");
+ const upload=page.slice(page.indexOf(" async function upload(file:File)"),page.indexOf(" async function toggleRecord()"));
+ for(const guard of ["sendInFlight.current!==null||document.hidden","const thread=selected,owner=uid,replyId=replyTo?.id??null","const valid=()=>currentDirectAttempt(id,thread)","if(!valid())return;\n  if(upErr)","client.auth.getUser();\n  if(!valid())return;\n  if(authError||user?.id!==owner)","pendingSend.current={id,thread};inserting=true;\n  const {error:msgErr}=await client.from(\"dm_messages\").insert({conversation_id:thread,sender_id:owner","if(!valid())return;\n  pendingSend.current=null;","limit(200);\n  if(!valid())return;\n  if(!reloadError)setMessages","if(valid()&&url)setMediaUrls","finally{if(sendInFlight.current===id){sendInFlight.current=null;setBusy(false)}}"])assert.ok(upload.includes(guard),guard);
+ assert.equal((upload.match(/\.insert\(/g)||[]).length,1);
 });
