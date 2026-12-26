@@ -13,3 +13,17 @@ export function createShahadaCaptureAttempts(){
   cancel(){current=null;phase="idle"}
  };
 }
+
+/** Keep the native permission request exclusive even when the requesting
+ * component is cancelled or unmounted. Only settlement releases this lease.
+ * The existing attempt token still decides whether to stop a late stream. */
+let permissionPending=false;
+export function requestShahadaMicrophone<T>(request:()=>Promise<T>):Promise<T>|null{
+ if(permissionPending)return null;
+ permissionPending=true;
+ try{
+  return Promise.resolve(request()).finally(()=>{permissionPending=false});
+ }catch(error){
+  permissionPending=false;throw error;
+ }
+}

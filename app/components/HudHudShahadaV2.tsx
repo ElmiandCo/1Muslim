@@ -7,7 +7,7 @@ import HudHudShahadaGuide from "./HudHudShahadaGuide";
 import {ShahadaRecordingWave,ShahadaPlayback} from "./ShahadaCaptureMedia";
 import {HUDHUD_SHAHADA_QUESTION_LIMIT,hudHudShahadaQuickAnswer} from "../lib/hudhud-shahada-quick-guidance";
 import {hasShahada,SHAHADA_ARABIC,SHAHADA_ENGLISH,type ShahadaLanguage} from "../lib/shahada-recognition";
-import {createShahadaCaptureAttempts} from "../lib/shahada-capture-attempts";
+import {createShahadaCaptureAttempts,requestShahadaMicrophone} from "../lib/shahada-capture-attempts";
 import {SHAHADA_NO_WORDS_MS,mergeShahadaSpeech,readShahadaRecognition,shahadaMicHealth} from "../lib/shahada-live-transcript";
 import {safeShahadaReturn as safeDestination} from "../lib/shahada-return";
 import "./hudhud-shahada-v2.css";
@@ -256,7 +256,12 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
   }
   let granted:MediaStream|null=null;
   try{
-   const stream=await navigatorMedia.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+   const permission=requestShahadaMicrophone(()=>navigatorMedia.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}));
+   if(!permission){
+    attempts.current.cancel();setRetryMic(true);setState("unavailable");
+    setMessage("The previous microphone request is still open. Finish or dismiss it, then restart the microphone or type your declaration.");return;
+   }
+   const stream=await permission;
    granted=stream;
    if(!mounted.current||!attempts.current.owns(token)){stream.getTracks().forEach(t=>t.stop());return}
    if(document.hidden){stream.getTracks().forEach(t=>t.stop());stop(false);setState("ready");setMessage("Recording stopped while you were away. Tap Start to retry.");return}

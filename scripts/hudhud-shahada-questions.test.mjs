@@ -309,3 +309,33 @@ test("mounted Shahada recorder uses existing stream and playback waits for confi
  assert.match(css,/\.hudV2Shahada \.hudV2GuideCard\{[^}]*background:transparent/);
  assert.match(css,/\.hudV2CaptureCollapse\[data-active=true\]/);
 });
+
+import {requestShahadaMicrophone} from "../app/lib/shahada-capture-attempts.ts";
+test("cancel and remount cannot launch overlapping native Shahada permission requests",async()=>{
+ const original=createShahadaCaptureAttempts(),replacement=createShahadaCaptureAttempts();
+ const first=original.begin();let calls=0,resolvePermission;
+ const pending=requestShahadaMicrophone(()=>{calls++;return new Promise(resolve=>{resolvePermission=resolve})});
+ original.cancel();
+ const next=replacement.begin();
+ assert.notEqual(next,null);
+ assert.equal(requestShahadaMicrophone(()=>{calls++;return Promise.resolve("unexpected")}),null);
+ assert.equal(calls,1);
+ assert.equal(original.owns(first),false);
+ replacement.cancel();
+ resolvePermission("late stream");assert.equal(await pending,"late stream");
+ assert.equal(await requestShahadaMicrophone(()=>{calls++;return Promise.resolve("new stream")}),"new stream");
+ assert.equal(calls,2);
+});
+test("Shahada native permission lease releases after denial or synchronous failure",async()=>{
+ const failure=new Error("permission denied");
+ await assert.rejects(requestShahadaMicrophone(()=>Promise.reject(failure)),/permission denied/);
+ assert.throws(()=>requestShahadaMicrophone(()=>{throw failure}),/permission denied/);
+ assert.equal(await requestShahadaMicrophone(()=>Promise.resolve("retry")),"retry");
+});
+test("mounted Shahada reserves native permission before awaiting and retains stale-track cleanup",()=>{
+ const source=readFileSync(new URL("../app/components/HudHudShahadaV2.tsx",import.meta.url),"utf8");
+ assert.ok(source.includes("const permission=requestShahadaMicrophone(()=>navigatorMedia.getUserMedia("));
+ assert.ok(source.includes('if(!permission){\n    attempts.current.cancel();setRetryMic(true);setState("unavailable");'));
+ assert.ok(source.includes("const stream=await permission;"));
+ assert.ok(source.includes("if(!mounted.current||!attempts.current.owns(token)){stream.getTracks().forEach(t=>t.stop());return}"));
+});
