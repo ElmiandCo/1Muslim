@@ -118,13 +118,13 @@ test("mounted cloud workspace keeps existing storage separate from device-only r
  const workspace=readFileSync(new URL("../app/drive/FilesWorkspace.tsx",import.meta.url),"utf8");
  assert.match(workspace,/\.eq\("owner_id",ownerId\)/);
  assert.match(workspace,/createSignedUrl\(item\.storage_path,60\)/);
- assert.match(workspace,/if\(!lease\.previewCurrent\(ticket\)\)return/);
+ assert.match(workspace,/previewView\.current===view&&lease\.previewCurrent\(view\.ticket\)/);
  assert.match(workspace,/addEventListener\(DEVICE_FILES_REVOKED_EVENT,clearPrivateView\)/);
  assert.match(workspace,/DeviceVoiceRecorder onAdd=\{addRecording\}/);
  const local=workspace.match(/function addRecording\([\s\S]*?\n }/)?.[0]??"";
  assert.match(local,/URL\.createObjectURL/);assert.doesNotMatch(local,/\.upload\(|\.insert\(|addFiles\(/);
  assert.match(workspace,/aria-label="Recordings on this device"/);
- assert.match(workspace,/\{preview&&<a href=\{preview\}/);
+ assert.match(workspace,/onClick=\{\(\)=>void downloadSelected\(active\)\}/);
 });
 
 test("device recording gallery enforces count, per-file and total byte limits",()=>{
@@ -157,4 +157,22 @@ test("an unmounted recorder retains its pending permission lease until the brows
  assert.ok(fresh.tracks.every(t=>t.stops===0));old.resolve(old.stream);
  assert.equal(await first,false);assert.ok(old.tracks.every(t=>t.stops===1));
  assert.equal(await fresh.c.start(),true);fresh.c.cancel();
+});
+
+
+test("private preview renewal and download remain selected-owner scoped",()=>{
+ const workspace=readFileSync(new URL("../app/drive/FilesWorkspace.tsx",import.meta.url),"utf8");
+ assert.match(workspace,/lease\.clearPreview\(\);previewView\.current=null/);
+ assert.match(workspace,/!viewCurrent\(view\)\|\|!await verifyOwner\(ticket\.generation\)\|\|!viewCurrent\(view\)/);
+ assert.match(workspace,/createSignedUrl\(item\.storage_path,60,download\?\{download:item\.name\}:undefined\)/);
+ assert.match(workspace,/if\(!viewCurrent\(view\)\)return null/);
+ assert.match(workspace,/view\.url!==failedUrl/);
+ assert.match(workspace,/if\(view\.renewed\)\{setNotice/);
+ assert.match(workspace,/view\.renewed=true;void loadSelected\(view\)/);
+ assert.equal((workspace.match(/onError=\{\(\)=>renewMedia\(active,preview\)\}/g)||[]).length,3);
+ assert.match(workspace,/view\.downloading\|\|!viewCurrent\(view\)/);
+ assert.match(workspace,/const url=await signSelected\(view,true\);\s*if\(!viewCurrent\(view\)\)return/);
+ assert.match(workspace,/link\.download=item\.name;link\.rel="noreferrer"/);
+ assert.match(workspace,/try\{link\.click\(\)\}finally\{link\.remove\(\)\}/);
+ assert.doesNotMatch(workspace,/href=\{preview\}/);
 });

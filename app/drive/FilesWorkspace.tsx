@@ -9,6 +9,7 @@ import {createFilesViewLease,DEVICE_FILES_REVOKED_EVENT} from "./device-files-ow
 type Kind="Photos"|"Videos"|"Audio"|"Documents";
 type Entry={id:string;name:string;byte_size:number;storage_path:string;kind:Kind;mime_type:string};
 type LocalRecording={id:string;file:File;url:string};
+type PreviewView={ticket:NonNullable<ReturnType<ReturnType<typeof createFilesViewLease>["startPreview"]>>;item:Entry;url:string;renewed:boolean;downloading:boolean};
 const CATEGORIES=["All","Photos","Videos","Audio","Documents"] as const;
 type Category=typeof CATEGORIES[number];
 const MAX_THUMB_BYTES=256*1024;
@@ -45,7 +46,8 @@ export default function FilesWorkspace({ownerId}:{ownerId:string}){
  const [localRecordings,setLocalRecordings]=useState<LocalRecording[]>([]);
  const localRef=useRef<LocalRecording[]>([]),refreshSequence=useRef(0),mutationBusy=useRef(false);
  function releaseLocal(){for(const entry of localRef.current)URL.revokeObjectURL(entry.url);localRef.current=[];}
- function clearPreview(){lease.clearPreview();setSelected(null);setPreview("");}
+ const previewView=useRef<PreviewView|null>(null);
+ function clearPreview(){lease.clearPreview();previewView.current=null;setSelected(null);setPreview("");}
  function clearPrivateView(){
   lease.revoke();refreshSequence.current++;mutationBusy.current=false;
   releaseLocal();setLocalRecordings([]);setFiles([]);setSignedIn(false);setBusy(false);setNote("");setSearch("");setNotice("");setLoading(false);setUploadProgress({done:0,total:0});clearPreview();
@@ -122,16 +124,49 @@ export default function FilesWorkspace({ownerId}:{ownerId:string}){
   finally{if(lease.current(ticket)){mutationBusy.current=false;setBusy(false);setUploadProgress({done:0,total:0});}}
  }
  function choose(event:ChangeEvent<HTMLInputElement>){void addFiles(Array.from(event.target.files??[]));event.target.value=""}
- async function openFile(item:Entry){
-  if(!ownedPath(item.storage_path))return;
-  const ticket=lease.startPreview();if(!ticket)return;
-  setSelected(item.id);setPreview("");
-  if(!await verifyOwner(ticket.generation)||!lease.previewCurrent(ticket))return;
+ function viewCurrent(view:PreviewView){
+  return previewView.current===view&&lease.previewCurrent(view.ticket)&&!document.hidden&&ownedPath(view.item.storage_path);
+ }
+ async function signSelected(view:PreviewView,download=false){
+  const {item,ticket}=view;
+  if(!viewCurrent(view)||!await verifyOwner(ticket.generation)||!viewCurrent(view))return null;
   try{
-   const {data,error}=await client.storage.from("one-files-private").createSignedUrl(item.storage_path,60);
-   if(!lease.previewCurrent(ticket))return;
-   if(error||!data?.signedUrl)setNotice("Unable to open file.");else setPreview(data.signedUrl);
-  }catch{if(lease.previewCurrent(ticket))setNotice("Unable to open file.");}
+   const {data,error}=await client.storage.from("one-files-private").createSignedUrl(item.storage_path,60,download?{download:item.name}:undefined);
+   if(!viewCurrent(view))return null;
+   return error?null:data?.signedUrl??null;
+  }catch{return null;}
+ }
+ async function loadSelected(view:PreviewView){
+  const url=await signSelected(view);
+  if(!viewCurrent(view))return;
+  view.url=url??"";setPreview(view.url);
+  if(!url)setNotice("Unable to open file. Try opening it again.");
+ }
+ async function openFile(item:Entry){
+  if(!ownedPath(item.storage_path)||document.hidden)return;
+  const ticket=lease.startPreview();if(!ticket)return;
+  const view:PreviewView={ticket,item,url:"",renewed:false,downloading:false};
+  previewView.current=view;setSelected(item.id);setPreview("");setNotice("");
+  await loadSelected(view);
+ }
+ function renewMedia(item:Entry,failedUrl:string){
+  const view=previewView.current;
+  if(!view||view.item.id!==item.id||view.item.storage_path!==item.storage_path||view.url!==failedUrl||!viewCurrent(view))return;
+  view.url="";setPreview("");
+  if(view.renewed){setNotice("Unable to play or display this file. Reopen it to try again.");return;}
+  view.renewed=true;void loadSelected(view);
+ }
+ async function downloadSelected(item:Entry){
+  const view=previewView.current;
+  if(!view||view.item.id!==item.id||view.item.storage_path!==item.storage_path||view.downloading||!viewCurrent(view))return;
+  view.downloading=true;
+  try{
+   const url=await signSelected(view,true);
+   if(!viewCurrent(view))return;
+   if(!url){setNotice("Unable to download file. Try again.");return;}
+   const link=document.createElement("a");link.href=url;link.download=item.name;link.rel="noreferrer";
+   document.body.appendChild(link);try{link.click()}finally{link.remove()}
+  }finally{view.downloading=false}
  }
  async function remove(id:string){
   const entry=files.find(item=>item.id===id),ticket=lease.begin();
@@ -170,8 +205,8 @@ export default function FilesWorkspace({ownerId}:{ownerId:string}){
    <nav className={styles.filters} aria-label="File categories">{CATEGORIES.map(value=><button type="button" key={value} aria-pressed={category===value} onClick={()=>setCategory(value)}>{value}</button>)}</nav>
    {loading?<div className={styles.loadingGallery} role="status" aria-label="Loading private gallery"><div className={styles.loadingTitle}><span className={styles.loadingOrb} aria-hidden="true"/>Gathering your collection…</div><div className={styles.skeletonGrid}>{Array.from({length:6},(_,i)=><span key={i} className={styles.skeletonTile}/>)}</div></div>:!files.length?<button type="button" className={styles.empty} disabled={busy||!signedIn} onClick={()=>input.current?.click()}><span className={styles.emptyPlus}>+</span><strong>Upload files</strong><small>Photos, video, audio or documents</small></button>:shown.length===0?<p className={styles.scope}>No files match this filter.</p>:<div className={styles.grid}>{shown.map(item=><article key={item.id} className={styles.card}><button type="button" className={styles.previewButton} onClick={()=>void openFile(item)} aria-label={"Open "+item.name}>{thumbnailEligible(item)?<PrivateThumbnail item={item} sign={signThumbnail}/>:<span className={styles.fileGlyph} aria-hidden="true">{item.kind==="Photos"?"▧":item.kind==="Videos"?"▶":item.kind==="Audio"?"♫":"▤"}</span>}<span className={styles.cardCaption}><strong>{item.name}</strong><small>{item.kind} · {fileSize(item.byte_size)}</small></span></button></article>)}</div>}
    {active&&<section className={styles.detail} aria-label="Selected device file"><div className={styles.sectionTitle}><h2>{active.name}</h2><button type="button" onClick={clearPreview} aria-label="Close file preview">×</button></div>
-    {active.kind==="Photos"&&preview?<img src={preview} alt={active.name}/>:active.kind==="Videos"?<video src={preview} controls playsInline preload="metadata"/>:active.kind==="Audio"?<audio src={preview} controls preload="metadata"/>:<p>{active.mime_type||"Document"} · {fileSize(active.byte_size)}</p>}
-    <div className={styles.actions}>{preview&&<a href={preview} download={active.name}>Download</a>}<button type="button" onClick={()=>void remove(active.id)}>Delete permanently</button></div>
+    {active.kind==="Photos"&&preview?<img src={preview} alt={active.name} onError={()=>renewMedia(active,preview)}/>:active.kind==="Videos"&&preview?<video src={preview} controls playsInline preload="metadata" onError={()=>renewMedia(active,preview)}/>:active.kind==="Audio"&&preview?<audio src={preview} controls preload="metadata" onError={()=>renewMedia(active,preview)}/>:<p>{active.mime_type||"Document"} · {fileSize(active.byte_size)}</p>}
+    <div className={styles.actions}><button type="button" onClick={()=>void downloadSelected(active)}>Download</button><button type="button" onClick={()=>void remove(active.id)}>Delete permanently</button></div>
    </section>}
    {localRecordings.length>0&&<section className={styles.localRecordings} aria-label="Recordings on this device"><h2>On this device</h2><p className={styles.scope}>These recordings are temporary, not cloud-saved. Download a copy before leaving Files.</p>{localRecordings.map(item=><article key={item.id}><strong>{item.file.name}</strong><audio src={item.url} controls preload="metadata" aria-label="Play local recording"/><div className={styles.actions}><a href={item.url} download={item.file.name}>Download recording</a><button type="button" onClick={()=>removeRecording(item.id)}>Remove from session</button></div></article>)}</section>}
   </section>}
