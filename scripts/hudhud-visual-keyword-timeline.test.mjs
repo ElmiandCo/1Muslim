@@ -228,6 +228,12 @@ test("Normalized open headings require both segment and overview caption evidenc
  assert.equal(spokenPhotos.hudHudPhotoMatchesSpokenCue("Lizard camouflage",cues[0]),false);
  assert.equal(spokenPhotos.hudHudPhotoMatchesSpokenCue("Octopus camouflage on reef",cues[1]),false);
  assert.equal(spokenPhotos.hudHudPhotoMatchesSpokenCue("Octopus ink defense",cues[1]),true);
+ assert.equal(spokenPhotos.hudHudPhotoMatchesSpokenCue("Octopus camouflage defense",cues[1]),false);
+ assert.equal(spokenPhotos.hudHudPhotoMatchesSpokenCue("Octopus ink",cues[1]),false);
+ assert.equal(spokenPhotos.hudHudPhotoMatchesSpokenCue("Octopus ink defenses",cues[1]),true);
+ const colorCue={...cues[0],openHeading:{subject:"octopuses",heading:"color-shifting skin"}};
+ assert.equal(spokenPhotos.hudHudPhotoMatchesSpokenCue("Octopus skin",colorCue),false);
+ assert.equal(spokenPhotos.hudHudPhotoMatchesSpokenCue("Octopus color shifting skin",colorCue),true);
  const images=[{title:"Octopus camouflage on reef",imageUrl:"https://fixture.invalid/a.jpg"},
   {title:"Octopus ink defense",imageUrl:"https://fixture.invalid/b.jpg"}];
  assert.equal(spokenPhotos.hudHudPhotoForSpokenChar(question,answer,cues[1].start,images)?.photo.imageUrl,images[1].imageUrl);
