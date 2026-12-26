@@ -180,7 +180,8 @@ async function exercise(browser,member,mobile){
    await readableOnBlack(".shcEditorialWord");
    await page.evaluate(text=>{window.mockMic.result(text,true);window.mockMic?.result(text,true)},text);
   };
-  const theme=page.locator(".hhHomeTheme");
+  // The member drawer shares hhHomeTheme; select the actual day/night toggle by its accessible name.
+  const theme=page.getByRole("button",{name:/^Switch to (?:day|night) mode$/});
   await theme.waitFor();
   if(!await page.locator(".hhPanes[data-night=true]").count())await theme.click();
   await page.locator(".hhPanes[data-night=true]").waitFor();
