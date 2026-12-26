@@ -10,6 +10,14 @@ import {HUDHUD_OUTPUT_ENERGY,soundEnergy} from "./hudhud-ribbon";
  * and fall back to HTMLAudio when PCM cannot play. Device-native speech
  * requires an explicit opt-in; HudHud's default is the cloud voice only.
  * Silent hardware or browser-autoplay restrictions cannot be overridden. */
+/** Original narration transport data, not a microphone or speaker recording.
+ * The opt-in caller owns authorization, retention, and release of these bytes. */
+export type HudHudOriginalAudio=
+ |{kind:"pcm";sampleRate:24000;channels:1;encoding:"s16le";durationMs:number;chunks:ReadonlyArray<{startMs:number;bytes:Blob}>}
+ |{kind:"encoded";durationMs:number;bytes:Blob}
+ |{kind:"unavailable";reason:"native-voice"|"capture-limit"|"unknown-duration"};
+const ORIGINAL_AUDIO_LIMIT=8_000_000;
+const ORIGINAL_CHUNK_LIMIT=1800;
 export type HudHudVoiceTiming={
  signal?:AbortSignal;
  /** First measured non-silent PCM, or a native/media playback event on fallback. */
@@ -17,7 +25,15 @@ export type HudHudVoiceTiming={
  onProgress?:(elapsedMs:number,durationMs:number|null)=>void;
  /** Exact word start from native speech onboundary where supported. */
  onBoundary?:(charIndex:number)=>void;
+ /** Supply only for an explicitly authorized saved presentation. Called after
+  * successful completion, never for retired/failed/aborted playback. No upload
+  * or additional synthesis occurs here. Native speech has no original bytes. */
+ onOriginalAudio?:(original:HudHudOriginalAudio)=>void;
 };
+function emitOriginalAudio(events:HudHudVoiceTiming|undefined,original:HudHudOriginalAudio){
+ if(!events?.onOriginalAudio||events.signal?.aborted)return;
+ try{events.onOriginalAudio(original)}catch{/* Capture cannot interrupt narration. */}
+}
 export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean}){
  let epoch=0;
  let request:AbortController|null=null;
@@ -220,7 +236,10 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
    settle=finish;
    utterance.onstart=()=>{if(epoch===turn){onStart?.();events?.onOutput?.()}};
    utterance.onboundary=event=>{if(epoch===turn&&Number.isFinite(event.charIndex))events?.onBoundary?.(event.charIndex)};
-   utterance.onend=()=>finish(true);utterance.onerror=()=>finish(false);
+   utterance.onend=()=>{
+    if(!done&&epoch===turn)emitOriginalAudio(events,{kind:"unavailable",reason:"native-voice"});
+    finish(epoch===turn);
+   };utterance.onerror=()=>finish(false);
    try{if(playbackPaused)synth.pause();synth.speak(utterance);if(!playbackPaused)synth.resume()}catch{finish(false)}
   });
  }
@@ -240,6 +259,10 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
   let streamComplete=false;
   let clock:ReturnType<typeof setInterval>|null=null;
   let firstAt:number|null=null;
+  // Copy only scheduled original PCM when the calling presentation explicitly
+  // opts in. Keep it in-memory and bounded; discard partial/retired speech.
+  let captured:Array<{startMs:number;bytes:Blob}>|null=events?.onOriginalAudio?[]:null;
+  let capturedBytes=0;
   const signal=new AbortController();request=signal;
   // Network streams can hang after iOS records a question. Abort an idle
   // speech connection so the Home replay control never stays on Pause forever.
@@ -280,7 +303,20 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
     const source=ctx.createBufferSource();source.buffer=buffer;source.connect(output);
     sources.add(source);source.onended=()=>{sources.delete(source);try{source.disconnect()}catch{}};
     nextAt=Math.max(nextAt,ctx.currentTime+0.025);
+    const scheduledAt=nextAt;
     source.start(nextAt);nextAt+=buffer.duration;last=source;
+    if(captured){
+     const size=samples*2;
+     if(capturedBytes+size>ORIGINAL_AUDIO_LIMIT||captured.length>=ORIGINAL_CHUNK_LIMIT||events?.signal?.aborted){
+      captured=null;capturedBytes=0;
+     }else{
+      // Blob takes an independent snapshot; record real scheduling gaps
+      // against the same WebAudio clock used for visual progress.
+      const copy=new Uint8Array(size);copy.set(bytes.subarray(0,size));
+      captured.push({startMs:Math.max(0,(scheduledAt-(firstAt??scheduledAt))*1000),bytes:new Blob([copy.buffer])});
+      capturedBytes+=size;
+     }
+    }
     if(!started){
      started=true;firstAt=nextAt-buffer.duration;onStart?.();
      if(events?.onProgress)clock=setInterval(()=>{
@@ -318,7 +354,12 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
     settle=finish;
     finalSource.addEventListener("ended",()=>finish(epoch===turn),{once:true});
    });
-   if(played&&firstAt!==null)events?.onProgress?.((nextAt-firstAt)*1000,(nextAt-firstAt)*1000);
+   if(played&&firstAt!==null){
+    const durationMs=(nextAt-firstAt)*1000;
+    events?.onProgress?.(durationMs,durationMs);
+    if(epoch===turn&&!signal.signal.aborted&&events?.onOriginalAudio)
+     emitOriginalAudio(events,captured&&captured.length?{kind:"pcm",sampleRate:24000,channels:1,encoding:"s16le",durationMs,chunks:captured}:{kind:"unavailable",reason:"capture-limit"});
+   }
    return {played,started};
   }catch{return {played:false,started}}
   finally{
@@ -390,6 +431,14 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
     if(!playbackPaused)void player.play().catch(()=>finish(false));
    });
    settle=null;
+   if(played&&heardAudio&&epoch===turn&&!signal.signal.aborted&&events?.onOriginalAudio){
+    const durationMs=player.duration*1000;
+    const original:HudHudOriginalAudio=bytes.size>ORIGINAL_AUDIO_LIMIT
+     ?{kind:"unavailable",reason:"capture-limit"}
+     :!Number.isFinite(durationMs)||durationMs<=0?{kind:"unavailable",reason:"unknown-duration"}
+     :{kind:"encoded",durationMs,bytes};
+    emitOriginalAudio(events,original);
+   }
    // Do not repeat a partly heard sentence in a second voice.
    if(!played&&!heardAudio&&epoch===turn&&!signal.signal.aborted)
     return await nativeSpeak(text,turn,onStart,events);
