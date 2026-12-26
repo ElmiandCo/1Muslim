@@ -169,3 +169,18 @@ test("Repeated mentions inside one scene cannot consume the cue budget for later
  assert.ok(cues.every(c=>answer.slice(c.start,c.end)===c.spoken));
  assert.deepEqual(hudHudVisualKeywordCues("No images please",answer,4),[]);
 });
+
+
+test("Open public segment queries normalize labels without corrupting exact narration anchors",async()=>{
+ const {hudHudOpenNarrationPhotoCues}=await import("../app/lib/hudhud-open-visual-intent.ts");
+ const question="Tell me about octopuses";
+ const answer="1. **The  camouflage:** Pattern changes.\n2. **Color-shifting skin:** Texture.\n3. Ink  defense - Safe retreat.\n4. A flexible body — Movement.";
+ const cues=hudHudOpenNarrationPhotoCues(question,answer);
+ assert.deepEqual(cues.map(c=>c.query),["octopuses camouflage","octopuses Color-shifting skin","octopuses Ink defense","octopuses flexible body"]);
+ assert.deepEqual(cues.map(c=>c.spoken),["The  camouflage","Color-shifting skin","Ink  defense","A flexible body"]);
+ assert.ok(cues.every(c=>answer.slice(c.start,c.end)===c.spoken));
+ assert.deepEqual(hudHudOpenNarrationPhotoCues("No images please",answer),[]);
+ assert.deepEqual(hudHudOpenNarrationPhotoCues(question,"1. My private account: Example."),[]);
+ assert.deepEqual(hudHudOpenNarrationPhotoCues(question,answer,NaN),[]);
+ assert.equal(hudHudOpenNarrationPhotoCues(question,answer,2).length,2);
+});

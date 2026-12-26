@@ -55,21 +55,25 @@ export function hudHudOpenNarrationPhotoCues(
  question:string,answer:string,limit=5
 ):HudHudOpenVisualCue[]{
  const subject=hudHudOpenPublicPhotoSubject(question);
- if(!subject||!answer.trim()||limit<=0)return [];
+ if(!subject||!answer.trim()||!Number.isFinite(limit)||limit<1)return [];
  const text=answer.slice(0,5500),result:HudHudOpenVisualCue[]=[];
  const seen=new Set<string>();
  for(const match of text.matchAll(HEADINGS)){
-  const raw=match[1].replace(/^\*{1,2}/,"").replace(/\*{1,2}$/,"").trim();
-  const heading=readable(raw.replace(/[:—–-].*$/,""))||null;
+  // Search normalization and exact speech anchors are separate. Articles,
+  // Markdown and repeated spaces must not shift the original narration span.
+  const captured=match[1];
+  const body=captured.replace(/^[ \t]*\*{0,2}[ \t]*/,"");
+  const spoken=body.split(/[:—–]|\s+-\s+/,1)[0].replace(/\*{1,2}[ \t]*$/,"").trimEnd();
+  const heading=readable(spoken);
   if(!heading||NON_VISUAL_HEADING.test(heading)||
    heading.toLowerCase()===subject.toLowerCase())continue;
   const query=(subject+" "+heading).slice(0,89),key=query.toLowerCase();
   if(seen.has(key))continue;
   // Prevent accidental headings that are full claims/sentences.
   if(/\b(?:is|are|was|were|has|have|could|would|should|because|if|then)\b/i.test(heading))continue;
-  const offset=(match.index||0)+match[0].indexOf(match[1]);
-  seen.add(key);result.push({start:offset,end:offset+heading.length,spoken:heading,query});
-  if(result.length>=Math.max(1,Math.min(limit,6)))break;
+  const offset=(match.index??0)+match[0].length-body.length;
+  seen.add(key);result.push({start:offset,end:offset+spoken.length,spoken,query});
+  if(result.length>=Math.max(1,Math.min(Math.floor(limit),6)))break;
  }
  return result;
 }
