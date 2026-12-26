@@ -91,6 +91,46 @@ test("delayed location invitation rechecks account, eligibility and route at rev
     assert.equal(visible, expected, label);
   }
   assert.match(source, /const check = async \(\) => \{\s*clearPromptTimer\(\);/);
-  assert.match(source, /onAuthStateChange\(\(\) => \{\s*clearPromptTimer\(\);\s*\+\+checking\.current;/);
+  assert.match(source, /onAuthStateChange\(\(event, session\) => \{\s*clearPromptTimer\(\);\s*\+\+checking\.current;/);
   assert.match(source, /checking\.current\+\+; clearPromptTimer\(\); subscription\.unsubscribe\(\)/);
+});
+
+test("auth loss or account switch immediately revokes the previous location cue", async () => {
+  const source = readFileSync(new URL("../app/components/LocationOnboarding.tsx", import.meta.url), "utf8");
+  const reset = source.match(/const resetAccount = \(id: string \| null\) => \{([\s\S]*?)\n    \};/);
+  const eventBody = source.match(/onAuthStateChange\(\(event, session\) => \{([\s\S]*?)\n    \}\);/);
+  const checkPrefix = source.match(/const check = async \(\) => \{([\s\S]*?)\n      if \(!id \|\|/);
+  assert.ok(reset && eventBody && checkPrefix, "actual auth fence callbacks");
+  const make = () => {
+    const account = {current:"A"}, generation = {current:1}, phaseRef = {current:"locating"}, checking = {current:7};
+    const state = {visible:true, saved:true, error:"old account", phase:"locating", cleared:0, queued:0};
+    const resetAccount = id => new Function("id","account","generation","phaseRef","setPhase","setVisible","setError","setSaved",reset[1])(
+      id,account,generation,phaseRef,v=>state.phase=v,v=>state.visible=v,v=>state.error=v,v=>state.saved=v);
+    const clearPromptTimer = () => state.cleared++;
+    const fire = (event,session) => new Function("event","session","clearPromptTimer","checking","account","resetAccount","window","active","check",eventBody[1])(
+      event,session,clearPromptTimer,checking,account,resetAccount,{setTimeout(){state.queued++}},true,()=>{});
+    const check = (response,active=true) => new Function("clearPromptTimer","checking","db","active","resetAccount","return (async()=>{"+checkPrefix[1]+"})()")(
+      clearPromptTimer,checking,{auth:{getUser:async()=>response}},active,resetAccount);
+    return {account,generation,phaseRef,checking,state,fire,check};
+  };
+  for (const [event,session] of [["SIGNED_OUT",null],["SIGNED_IN",{user:{id:"B"}}],["INITIAL_SESSION",null]]) {
+    const m=make();m.fire(event,session);
+    assert.equal(m.account.current,null,event);
+    assert.equal(m.generation.current,2,event);
+    assert.equal(m.state.visible,false,event);
+    assert.equal(m.state.saved,false,event);
+    assert.equal(m.state.error,"",event);
+    assert.equal(m.phaseRef.current,"idle",event);
+    assert.equal(m.checking.current,8,event);
+    assert.equal(m.state.cleared,1,event);
+    assert.equal(m.state.queued,1,event);
+  }
+  const same=make();same.fire("TOKEN_REFRESHED",{user:{id:"A"}});
+  assert.equal(same.account.current,"A");assert.equal(same.generation.current,1);assert.equal(same.state.visible,true);
+  const lost=make();await lost.check({data:{user:null},error:new Error("no session")});
+  assert.equal(lost.account.current,null);assert.equal(lost.generation.current,2);assert.equal(lost.state.visible,false);
+  const current=make();await current.check({data:{user:{id:"A"}},error:null});
+  assert.equal(current.generation.current,1);assert.equal(current.state.visible,true);
+  const inactive=make();await inactive.check({data:{user:null},error:new Error("no session")},false);
+  assert.equal(inactive.account.current,"A");assert.equal(inactive.generation.current,1);
 });

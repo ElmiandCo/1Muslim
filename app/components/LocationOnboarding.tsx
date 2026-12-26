@@ -50,18 +50,21 @@ export default function LocationOnboarding() {
       promptTimer = undefined;
     };
     const db = createClient();
+    const resetAccount = (id: string | null) => {
+      if (id === account.current) return;
+      generation.current++;
+      account.current = id;
+      phaseRef.current = "idle";
+      setPhase("idle"); setVisible(false); setError(""); setSaved(false);
+    };
     const check = async () => {
       clearPromptTimer();
       const current = ++checking.current;
       const { data: { user }, error: authError } = await db.auth.getUser();
-      if (!active || current !== checking.current || authError) return;
+      if (!active || current !== checking.current) return;
+      if (authError) { resetAccount(null); return; }
       const id = user?.id ?? null;
-      if (id !== account.current) {
-        generation.current++;
-        account.current = id;
-        phaseRef.current = "idle";
-        setPhase("idle"); setVisible(false); setError(""); setSaved(false);
-      }
+      resetAccount(id);
       if (!id || phaseRef.current !== "idle" || decided.current.has(id)) return;
       // Defer optional location until Shahada is complete and the person is settled.
       if(new URLSearchParams(window.location.search).has("auth")||window.location.pathname==="/onboarding")return;
@@ -80,9 +83,11 @@ export default function LocationOnboarding() {
     };
     void check();
     // Supabase auth callbacks should not await another Supabase call synchronously.
-    const { data: { subscription } } = db.auth.onAuthStateChange(() => {
+    const { data: { subscription } } = db.auth.onAuthStateChange((event, session) => {
       clearPromptTimer();
       ++checking.current;
+      // Revoke the previous account's cue and pending callbacks before any asynchronous auth read.
+      if (event === "SIGNED_OUT" || (account.current !== null && session?.user.id !== account.current)) resetAccount(null);
       window.setTimeout(() => { if (active) void check(); }, 0);
     });
     return () => { active = false; generation.current++; checking.current++; clearPromptTimer(); subscription.unsubscribe(); };
