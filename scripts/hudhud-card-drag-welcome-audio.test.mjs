@@ -42,10 +42,10 @@ test("Companion drag hooks stay disabled on Home while fixed photo permits slide
  assert.match(stage,/onTouchEnd=\{touchFinish\}/);
  // Exercise the mounted handler's two ordered Home branches rather than a
  // particular nesting style. An independent visual swipe must not also seek narration.
- const start=stage.indexOf("    if(staticHomeMedia&&independentTrack&&independentEntries.length>1){");
+ const start=stage.indexOf("    if(staticHomeMedia&&independentTrack){");
  const end=stage.indexOf('    if((event.target as HTMLElement).closest(".hldMedia")',start);
  assert.ok(start>=0&&end>start);
- const run=new Function("staticHomeMedia","independentTrack","independentEntries","currentVisualId","dx","chooseVisual","go",stage.slice(start,end));
+ const run=new Function("staticHomeMedia","independentTrack","stillEntries","currentVisualId","dx","chooseVisual","go",stage.slice(start,end));
  const entries=[{id:"a"},{id:"b"},{id:"c"}];
  const verify=(home,independent,id,dx,expected,items=entries)=>{
   const calls=[];run(home,independent,items,id,dx,item=>calls.push(["visual",item.id]),step=>calls.push(["scene",step]));
@@ -57,7 +57,8 @@ test("Companion drag hooks stay disabled on Home while fixed photo permits slide
  verify(true,true,"a",80,[["visual","a"]]);
  verify(true,true,"missing",-80,[["visual","a"]]);
  verify(true,false,"b",-80,[["scene",1]]);
- verify(true,true,"a",80,[["scene",-1]],[entries[0]]);
+ verify(true,true,"a",80,[],[entries[0]]);
+ verify(true,true,"missing",-80,[],[]);
  verify(false,true,"b",-80,[]);
  assert.match(stage,/className="hldSlideNavigator"/);
  assert.match(stage,/hldInlinePhoto/);

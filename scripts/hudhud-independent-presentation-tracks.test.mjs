@@ -105,7 +105,7 @@ test("scene replacement invalidates pending image decode before paint and retain
  assert.deepEqual(ready,[{key:"new",src:"https://example.org/cat.jpg"}]);
  assert.equal(last.current.src,"https://example.org/cat.jpg");
  stopB();
- assert.match(stage,/if\(staticHomeMedia&&independentTrack&&independentEntries\.length>1\)\{[\s\S]*?chooseVisual\(independentEntries\[[\s\S]*?return;\s*\}\s*if\(staticHomeMedia\)\{go\(dx<0\?1:-1\);return\}/);
+ assert.match(stage,/if\(staticHomeMedia&&independentTrack\)\{[\s\S]*?chooseVisual\(stillEntries\[[\s\S]*?return;\s*\}\s*if\(staticHomeMedia\)\{go\(dx<0\?1:-1\);return\}/);
 });
 
 test("retained decoded photo retains its own caption and credit until the successor is ready",async()=>{
@@ -457,4 +457,29 @@ test("presentation follow is the accessible adjacent control, not a second micro
  assert.ok(css.includes("clamp(16px,calc(2.8vw + 2px),22px)"));
  assert.ok(css.includes("background:transparent"));
  assert.ok(images.includes('replace(/wedding flowers$/,"wedding bouquet")'));
+});
+
+test("still-image tray filters genuine photos without changing the full export track or explanation transport",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const stage=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
+ const tray=readFileSync(new URL("../app/search/HudHudPresentationTracks.tsx",import.meta.url),"utf8");
+ const entries=[{kind:"photo",id:"p",src:"https://example.org/p.jpg",title:"Photo"},{kind:"photo",id:"bad",src:"https://example.org/bad.jpg"},{kind:"text",id:"t",src:null},{kind:"video",id:"v",src:"https://example.org/poster.jpg"}];
+ const source=stage.match(/const stillEntries=([^;]+);/)[1].replace("entry.src!","entry.src");
+ const filtered=new Function("independentEntries","blockedPhotos","return "+source)(entries,new Set([entries[1].src]));
+ assert.deepEqual(filtered.map(e=>e.id),["p"]);
+ assert.equal(entries.length,4);
+ const begin=stage.indexOf("const chooseVisual="),end=stage.indexOf(" const quoteKey=",begin);
+ const body=stage.slice(begin,end).replace("(entry:HudHudTrackEntry)","(entry)")+"return chooseVisual;";
+ const actions=[],photo={imageUrl:entries[0].src,photographerUrl:"https://example.org/creator",title:"Photo"};
+ const names=["setVisualSelection","setGridOpen","setBrowsing","setPhotoPage","setMediaExpanded","setShowVideo","setVideoMenuOpen","setPinnedPhoto","trackUnsplashPhotoSelection","revealTransport"];
+ const choose=new Function("blockedPhotos","mediaPhotos","presentationKey",...names,body)(new Set([entries[1].src]),[photo],"session",...names.map(name=>value=>actions.push([name,value])));
+ choose(entries[1]);choose(entries[2]);choose(entries[3]);assert.equal(actions.length,0);
+ choose(entries[0]);assert.deepEqual(actions.find(a=>a[0]==="setPinnedPhoto")[1],{...photo,src:photo.imageUrl});
+ assert.deepEqual(actions.find(a=>a[0]==="setBrowsing"),["setBrowsing",false]);
+ assert.doesNotMatch(body,/onPause|onSelectSlide|onPlayFrom|setViewIndex|setVisualIndex/);
+ assert.match(stage,/useHudHudPresentationExport\(\{[^\n]+entries:independentEntries/);
+ assert.match(tray,/entries\.length\}<\/strong>/);
+ assert.doesNotMatch(tray,/entries\.length\+" available"|hhVisualTrackTileIndex|hhVisualTrackGlyph|<small>\{entry.title\}/);
+ assert.match(stage,/stillGridEntries\.map/);
+ assert.doesNotMatch(stage,/hldMovieGridCaption|hldMovieGridSymbol/);
 });
