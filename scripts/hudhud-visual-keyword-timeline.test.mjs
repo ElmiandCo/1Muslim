@@ -406,3 +406,23 @@ test("Explicit habitat headings keep incidental animals from hijacking scene pho
   }
  }
 });
+
+test("Bold-only public section headings create exact scene anchors, not inline emphasis",async()=>{
+ const {hudHudOpenNarrationPhotoCues,hudHudOpenPhotoTopics}=await import("../app/lib/hudhud-open-visual-intent.ts");
+ const question="Tell me about octopuses";
+ const answer="**Camouflage**\nPattern changes.\n  **Ink defense**  \nSafe retreat.\n**Color-shifting skin**\nTexture.\n**Camouflage**\nHide again.";
+ const expected=["octopuses Camouflage","octopuses Ink defense","octopuses Color-shifting skin","octopuses Camouflage"];
+ const cues=hudHudOpenNarrationPhotoCues(question,answer);
+ assert.deepEqual(cues.map(c=>c.query),expected);
+ assert.deepEqual(cues.map(c=>answer.slice(c.start,c.end)),["Camouflage","Ink defense","Color-shifting skin","Camouflage"]);
+ assert.deepEqual(hudHudOpenPhotoTopics(question,answer),["octopuses",...expected.slice(0,3)]);
+ const timeline=hudHudVisualKeywordCues(question,answer);
+ assert.deepEqual(timeline.map(c=>c.query),expected);
+ assert.ok(timeline.every(c=>answer.slice(c.start,c.end)===c.spoken));
+ assert.deepEqual(hudHudKeywordImageTopics(question,answer),expected.slice(0,3));
+ assert.deepEqual(hudHudOpenNarrationPhotoCues(question,"**Camouflage** is useful.\nA **bold phrase** occurs in prose."),[]);
+ assert.deepEqual(hudHudOpenNarrationPhotoCues(question,"**My private account**\nExample."),[]);
+ assert.deepEqual(hudHudOpenNarrationPhotoCues("No images please",answer),[]);
+ assert.deepEqual(hudHudOpenNarrationPhotoCues(question,answer,2).map(c=>c.query),expected.slice(0,2));
+ assert.deepEqual(hudHudOpenNarrationPhotoCues(question,"## 1. Camouflage: Hide.\n2. **Ink defense:** Escape.").map(c=>c.query),expected.slice(0,2));
+});

@@ -19,8 +19,9 @@ const QUESTION_ROOT=/^(?:(?:hey[, ]+)?(?:hud[\s-]?hud|hood[\s-]?hood)[,:]?\s*)?(
 const TAIL=/\s+(?:do|does|work|works|function|functions|operate|operates|eat|live|move|breathe|communicate|happen|grow|form|originate|mean|means|start|begin|look|behave|survive|differ|change|evolve|produce|help|matter)\b.*$/i;
 const MODIFIER=/\s+(?:in\s+simple\s+terms|for\s+beginners|step\s+by\s+step|in\s+detail|chronologically|in\s+order|with\s+(?:photos?|pictures?|images?)|and\s+(?:show|include|find)\s+(?:photos?|pictures?|images?))$/i;
 const NON_VISUAL_HEADING=/\b(?:introduction|conclusion|summary|overview|key\s+takeaways?|final\s+thoughts?|important|why\s+it\s+matters?|who|what|where|when|how|here|there|example|examples|next|first|last|note|notes|steps?|tips?)\b/i;
-// Standalone Markdown section headings are real narration beats too.
-const HEADINGS=/^[ \t]*(?:(?:#{1,4}[ \t]+)(?:(?:\*{1,2})?(?:\d{1,2}[.)]|[-•])[ \t]*)?|(?:\*{1,2})?(?:\d{1,2}[.)]|[-•])[ \t]*)(?:\*{1,2})?(.{3,100})$/gm;
+// Standalone Markdown section headings, including complete bold-only lines,
+// are real narration beats too. Inline emphasis in ordinary prose is not.
+const HEADINGS=/^[ \t]*(?:(?:#{1,4}[ \t]+)(?:(?:\*{1,2})?(?:\d{1,2}[.)]|[-•])[ \t]*)?|(?:\*{1,2})?(?:\d{1,2}[.)]|[-•])[ \t]*|(?=\*\*[^*\r\n]{3,75}\*\*[ \t]*$))(?:\*{1,2})?(.{3,100})$/gm;
 
 function readable(value:string):string|null{
  const clean=value.replace(/\*|_|[“”"‘’]/g,"")
