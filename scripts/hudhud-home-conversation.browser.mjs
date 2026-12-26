@@ -289,6 +289,17 @@ async function exerciseNightConsent(browser,mobile,mode){
  const ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:900},isMobile:mobile,hasTouch:mobile,serviceWorkers:"block"});
  const reads=[],writes=[];
  let signedOut=false;
+ // All account transitions are synthetic SDK notifications; never use hosted auth.
+ // A distinct signed-in fixture identity is deliberately ineligible (declined).
+ const initialSession=JSON.parse(Buffer.from(auth.cookie.value.slice("base64-".length),"base64url").toString("utf8"));
+ const secondUser={...initialSession.user,id:"22222222-2222-4222-8222-222222222222",user_metadata:{display_name:"Second Fixture"}};
+ let currentSession=initialSession;
+ const makeSession=(user,kind)=>{
+  const encode=value=>Buffer.from(JSON.stringify(value)).toString("base64url");
+  const claims=JSON.parse(Buffer.from(initialSession.access_token.split(".")[1],"base64url").toString("utf8"));
+  const token=initialSession.access_token.split(".")[0]+"."+encode({...claims,sub:user.id})+"."+Buffer.from("fixture-only-"+kind).toString("base64url");
+  return {...initialSession,user,access_token:token,refresh_token:"fixture-only-"+kind};
+ };
  try{
   await ctx.addCookies([auth.cookie]);
   await ctx.routeWebSocket("**/*",ws=>ws.close());
@@ -311,12 +322,18 @@ async function exerciseNightConsent(browser,mobile,mode){
     if(method!=="GET"){if(["/rest/v1/profiles","/rest/v1/profile_location_prompts"].includes(path))writes.push(path);return route.abort()}
     if(signedOut){if(path==="/auth/v1/user")return route.fulfill({status:401,headers:{"access-control-allow-origin":url,"access-control-allow-credentials":"true","cache-control":"no-store"},json:{code:"bad_jwt",message:"fixture signed out"}});return route.abort()}
     if(path==="/rest/v1/profiles"&&target.searchParams.get("select")==="shahada_verified_at"){
-     if(req.headers().authorization!=="Bearer "+auth.token||target.searchParams.get("id")!=="eq."+account.id)return route.abort();
+     if(req.headers().authorization!=="Bearer "+currentSession.access_token||target.searchParams.get("id")!=="eq."+currentSession.user.id)return route.abort();
      reads.push("eligibility");return json([{shahada_verified_at:"2026-12-01T00:00:00Z"}]);
     }
     if(path==="/rest/v1/profile_location_prompts"){
-     if(req.headers().authorization!=="Bearer "+auth.token||target.searchParams.get("user_id")!=="eq."+account.id||target.searchParams.get("select")!=="decision")return route.abort();
-     reads.push("decision");return json(mode==="declined"?[{decision:"declined"}]:[]);
+     if(req.headers().authorization!=="Bearer "+currentSession.access_token||target.searchParams.get("user_id")!=="eq."+currentSession.user.id||target.searchParams.get("select")!=="decision")return route.abort();
+     reads.push("decision");return json(mode==="declined"||currentSession.user.id===secondUser.id?[{decision:"declined"}]:[]);
+    }
+    if(currentSession!==initialSession&&["/auth/v1/user","/rest/v1/profiles"].includes(path)){
+     if(req.headers().authorization!=="Bearer "+currentSession.access_token)return route.abort();
+     if(path==="/auth/v1/user")return json(currentSession.user);
+     const profile={id:currentSession.user.id,display_name:"Synthetic Fixture",first_name:"Synthetic",last_name:"Fixture",username:"synthetic-fixture",avatar_url:null,avatar_config:null};
+     return json(req.headers().accept?.includes("vnd.pgrst.object")?profile:[profile]);
     }
     if(["/auth/v1/user","/rest/v1/profiles"].includes(path))return route.continue();
     return json([]);
@@ -332,12 +349,28 @@ async function exerciseNightConsent(browser,mobile,mode){
   const response=await decision;await response.finished();
   assert.ok(reads.includes("eligibility")&&reads.includes("decision"),"actual account eligibility and decision reads");
   const cue=page.getByRole("region",{name:"Make 1Muslim more local",exact:true});
-  if(mode==="fresh"||mode==="signout-visible"){
+  if(["fresh","signout-visible","switch-visible","refresh-visible"].includes(mode)){
    await cue.waitFor({state:"visible",timeout:15000});
    assert.ok(await cue.getByRole("button",{name:"Use location",exact:true}).isVisible());
    assert.ok(await cue.getByRole("button",{name:"Not now",exact:true}).isVisible());
   }
-  if(mode==="signout-visible"||mode==="signout-deferred"){
+  if(["switch-visible","switch-deferred","refresh-visible"].includes(mode)){
+   const refresh=mode==="refresh-visible";
+   if(mode==="switch-deferred")assert.equal(await cue.count(),0,"first account invitation must still be deferred");
+   currentSession=makeSession(refresh?initialSession.user:secondUser,refresh?"refresh":"switch");
+   const newDecision=page.waitForResponse(r=>{
+    const u=new URL(r.url());
+    return u.origin===auth.url&&u.pathname==="/rest/v1/profile_location_prompts"&&r.request().method()==="GET"&&r.request().headers().authorization==="Bearer "+currentSession.access_token&&u.searchParams.get("user_id")==="eq."+currentSession.user.id&&r.ok();
+   });
+   await ctx.addCookies([{...auth.cookie,value:"base64-"+Buffer.from(JSON.stringify(currentSession)).toString("base64url")}]);
+   await page.evaluate(({key,event,session})=>{const channel=new BroadcastChannel(key);channel.postMessage({event,session});channel.close()},{key:auth.cookie.name,event:refresh?"TOKEN_REFRESHED":"SIGNED_IN",session:currentSession});
+   if(!refresh)await cue.waitFor({state:"detached",timeout:2500});
+   const result=await newDecision;await result.finished();
+   assert.deepEqual(await result.json(),refresh?[]:[{decision:"declined"}],"new account decision was actually read");
+   await page.waitForTimeout(10500);
+   if(refresh)assert.ok(await cue.isVisible(),"same account refresh must preserve the invitation");
+   else assert.equal(await cue.count(),0,"old account invitation must not reappear for declined second account");
+  }else if(mode==="signout-visible"||mode==="signout-deferred"){
    if(mode==="signout-deferred")assert.equal(await cue.count(),0,"invitation must still be deferred");
    // Exercise the actual browser SDK's cross-tab auth notification using only
    // the isolated synthetic session. Never call hosted sign-out or grant location.
@@ -365,7 +398,7 @@ async function exerciseNightConsent(browser,mobile,mode){
 try{
  browser=mobile?await webkit.launch():await chromium.launch({executablePath:process.env.HUDHUD_CHROME,args:["--disable-gpu"]});
  const failures=[];
- if(nightSky)for(const mode of ["fresh","declined","onboarding-route","signout-visible","signout-deferred"]){
+ if(nightSky)for(const mode of ["fresh","declined","onboarding-route","signout-visible","signout-deferred","switch-visible","switch-deferred","refresh-visible"]){
   try{await exerciseNightConsent(browser,mobile,mode)}
   catch(error){failures.push(error);console.error("FAIL scoped location invitation:",mode,error)}
  }
