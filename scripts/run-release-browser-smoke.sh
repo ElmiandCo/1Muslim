@@ -55,6 +55,7 @@ case "${HUDHUD_RELEASE_SCOPED_CASE:-none}" in
   recorder) run_suite recorder timeout 240s node scripts/release-files-recorder.browser.mjs ;;
   recents) run_suite recents timeout 240s node scripts/release-recents-incoming.browser.mjs ;;
   stories) run_suite stories timeout 240s node scripts/release-stories-screenplay.browser.mjs ;;
+  shahada) run_suite shahada timeout 600s node scripts/release-shahada-capture.browser.mjs ;;
   *) echo "Unknown scoped release case" >&2; exit 1 ;;
 esac
 run_suite home-webkit timeout 240s node scripts/hudhud-home-conversation.browser.mjs webkit

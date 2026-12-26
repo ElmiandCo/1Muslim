@@ -87,7 +87,8 @@ jobs:
        github.head_ref == 'release/hudhud-visual-tray-dec23' ||
        github.head_ref == 'feat/files-device-voice-recorder-dec22' ||
        github.head_ref == 'feat/recents-incoming-previews-dec22' ||
-       github.head_ref == 'fix/stories-one-prompt-canon-dec15')
+       github.head_ref == 'fix/stories-one-prompt-canon-dec15' ||
+       github.head_ref == 'feat/hudhud-shahada-on-demand-guidance-20261201')
     # Playwright 1.56.1 supports Noble; ubuntu-latest can advance to an unsupported OS.
     runs-on: ubuntu-24.04
     timeout-minutes: 35
@@ -122,6 +123,7 @@ jobs:
             feat/files-device-voice-recorder-dec22) campaigns=0; icons=0; night=0; scoped=recorder ;;
             feat/recents-incoming-previews-dec22) campaigns=0; icons=0; night=0; scoped=recents ;;
             fix/stories-one-prompt-canon-dec15) campaigns=0; icons=0; night=0; scoped=stories ;;
+            feat/hudhud-shahada-on-demand-guidance-20261201) campaigns=0; icons=0; night=0; scoped=shahada ;;
             *) exit 1 ;;
           esac
           sudo unshare --net -- bash -c '

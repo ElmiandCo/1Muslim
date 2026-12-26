@@ -288,6 +288,7 @@ async function exerciseAccounts(run, report) {
 async function exerciseNightConsent(browser,mobile,mode){
  const ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:900},isMobile:mobile,hasTouch:mobile,serviceWorkers:"block"});
  const reads=[],writes=[];
+ let signedOut=false;
  try{
   await ctx.addCookies([auth.cookie]);
   await ctx.routeWebSocket("**/*",ws=>ws.close());
@@ -308,6 +309,7 @@ async function exerciseNightConsent(browser,mobile,mode){
    if(target.origin===auth.url){
     if(method==="OPTIONS")return route.continue();
     if(method!=="GET"){if(["/rest/v1/profiles","/rest/v1/profile_location_prompts"].includes(path))writes.push(path);return route.abort()}
+    if(signedOut){if(path==="/auth/v1/user")return route.fulfill({status:401,headers:{"access-control-allow-origin":url,"access-control-allow-credentials":"true","cache-control":"no-store"},json:{code:"bad_jwt",message:"fixture signed out"}});return route.abort()}
     if(path==="/rest/v1/profiles"&&target.searchParams.get("select")==="shahada_verified_at"){
      if(req.headers().authorization!=="Bearer "+auth.token||target.searchParams.get("id")!=="eq."+account.id)return route.abort();
      reads.push("eligibility");return json([{shahada_verified_at:"2026-12-01T00:00:00Z"}]);
@@ -330,11 +332,22 @@ async function exerciseNightConsent(browser,mobile,mode){
   const response=await decision;await response.finished();
   assert.ok(reads.includes("eligibility")&&reads.includes("decision"),"actual account eligibility and decision reads");
   const cue=page.getByRole("region",{name:"Make 1Muslim more local",exact:true});
-  if(mode==="fresh"){
+  if(mode==="fresh"||mode==="signout-visible"){
    await cue.waitFor({state:"visible",timeout:15000});
    assert.ok(await cue.getByRole("button",{name:"Use location",exact:true}).isVisible());
    assert.ok(await cue.getByRole("button",{name:"Not now",exact:true}).isVisible());
-  }else{
+  }
+  if(mode==="signout-visible"||mode==="signout-deferred"){
+   if(mode==="signout-deferred")assert.equal(await cue.count(),0,"invitation must still be deferred");
+   // Exercise the actual browser SDK's cross-tab auth notification using only
+   // the isolated synthetic session. Never call hosted sign-out or grant location.
+   signedOut=true;
+   await ctx.clearCookies({name:auth.cookie.name});
+   await page.evaluate(key=>{const channel=new BroadcastChannel(key);channel.postMessage({event:"SIGNED_OUT",session:null});channel.close()},auth.cookie.name);
+   await cue.waitFor({state:"detached",timeout:2500});
+   await page.waitForTimeout(10500);
+   assert.equal(await cue.count(),0,"signed-out invitation must not reappear");
+  }else if(mode!=="fresh"){
    // Wait past the actual nine-second deferred invitation, not just initial mount.
    if(mode==="onboarding-route"){
     await page.waitForTimeout(500);
@@ -352,7 +365,7 @@ async function exerciseNightConsent(browser,mobile,mode){
 try{
  browser=mobile?await webkit.launch():await chromium.launch({executablePath:process.env.HUDHUD_CHROME,args:["--disable-gpu"]});
  const failures=[];
- if(nightSky)for(const mode of ["fresh","declined","onboarding-route"]){
+ if(nightSky)for(const mode of ["fresh","declined","onboarding-route","signout-visible","signout-deferred"]){
   try{await exerciseNightConsent(browser,mobile,mode)}
   catch(error){failures.push(error);console.error("FAIL scoped location invitation:",mode,error)}
  }
