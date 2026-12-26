@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {spawn} from 'node:child_process';
+import {DatabaseSync} from 'node:sqlite';
+import {provisionLedger,reserve,RESERVABLE_MICROS,TOTAL_MICROS} from './reservation.mjs';
+const fixture=t=>{const dir=mkdtempSync(join(tmpdir(),'revenue-pilot-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));return join(dir,'ledger.sqlite')};
+const worker=(path,id,amount)=>new Promise((resolve,reject)=>{
+ const p=spawn(process.execPath,['--input-type=module','-e',`import {reserve} from ${JSON.stringify(new URL('./reservation.mjs',import.meta.url).href)}; console.log(reserve(process.argv[1],process.argv[2],Number(process.argv[3])));`,path,id,String(amount)]);
+ let out='';p.stdout.on('data',b=>out+=b);p.on('error',reject);p.on('close',code=>code===0?resolve(out.trim()==='true'):reject(Error('worker exit '+code)));
+});
+test('owner-approved offline allowance is $10 with $2 headroom',()=>{
+ assert.equal(TOTAL_MICROS,10_000_000);assert.equal(RESERVABLE_MICROS,8_000_000);
+});
+test('missing ledger, invalid cost, and repeated provisioning fail closed',t=>{
+ const path=fixture(t);assert.equal(reserve(path,'request-00000001',1),false);provisionLedger(path);assert.throws(()=>provisionLedger(path));for(const n of [0,-1,NaN,1.5,RESERVABLE_MICROS+1])assert.equal(reserve(path,'request-00000001',n),false);
+});
+test('duplicate request and over-cap denied, full reservation persists across reopen',t=>{
+ const path=fixture(t);provisionLedger(path);assert.equal(reserve(path,'request-00000001',7_000_000),true);assert.equal(reserve(path,'request-00000001',1),false);assert.equal(reserve(path,'request-00000002',1_000_001),false);assert.equal(reserve(path,'request-00000002',1_000_000),true);assert.equal(reserve(path,'request-00000003',1),false);
+ const db=new DatabaseSync(path);try{assert.throws(()=>db.exec('DELETE FROM reservations'));assert.throws(()=>db.exec('UPDATE reservations SET micros=1'));assert.equal(db.prepare('SELECT SUM(micros) AS total FROM reservations').get().total,RESERVABLE_MICROS)}finally{db.close()}
+});
+test('independent processes competing for remaining lifetime budget cannot oversubscribe',async t=>{
+ const path=fixture(t);provisionLedger(path);const results=await Promise.all(Array.from({length:12},(_,i)=>worker(path,'concurrent-'+String(i).padStart(8,'0'),1_000_000)));assert.equal(results.filter(Boolean).length,8);assert.equal(reserve(path,'request-00000099',1),false);
+});
+test('older ledger with stricter cap remains intact; never reset old reservations',t=>{
+ const path=fixture(t);const db=new DatabaseSync(path);try{db.exec(`CREATE TABLE reservations(id TEXT PRIMARY KEY, micros INTEGER NOT NULL CHECK(micros BETWEEN 1 AND 4000000), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP) STRICT;
+ CREATE TRIGGER cap_before_insert BEFORE INSERT ON reservations WHEN NEW.micros+(SELECT COALESCE(SUM(micros),0) FROM reservations)>4000000 BEGIN SELECT RAISE(ABORT,'budget exhausted'); END;
+ INSERT INTO reservations(id,micros) VALUES ('legacy-request-001',4000000);`)}finally{db.close()}
+ assert.throws(()=>provisionLedger(path));assert.equal(reserve(path,'request-00000001',1),false);
+ const verify=new DatabaseSync(path);try{assert.equal(verify.prepare('SELECT SUM(micros) AS total FROM reservations').get().total,4_000_000)}finally{verify.close()}
+});
+for(const trigger of ['cap_before_insert','no_update','no_delete'])test('reject missing '+trigger,t=>{
+ const path=fixture(t);provisionLedger(path);assert.equal(reserve(path,'request-00000001',1_000_000),true);
+ const db=new DatabaseSync(path);try{db.exec('DROP TRIGGER '+trigger)}finally{db.close()}
+ assert.equal(reserve(path,'request-00000002',1),false);
+ const verify=new DatabaseSync(path);try{assert.equal(verify.prepare('SELECT SUM(micros) AS total FROM reservations').get().total,1_000_000)}finally{verify.close()}
+});
+test('reject a same-named but ineffective cap trigger',t=>{
+ const path=fixture(t);provisionLedger(path);const db=new DatabaseSync(path);try{db.exec('DROP TRIGGER cap_before_insert; CREATE TRIGGER cap_before_insert BEFORE INSERT ON reservations BEGIN SELECT 1; END;')}finally{db.close()}
+ assert.equal(reserve(path,'request-00000001',1),false);
+});
+test('recognize a complete legacy ledger without raising its $4 ceiling',t=>{
+ const path=fixture(t);const db=new DatabaseSync(path);try{db.exec(`CREATE TABLE reservations(id TEXT PRIMARY KEY, micros INTEGER NOT NULL CHECK(micros BETWEEN 1 AND 4000000), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP) STRICT;
+ CREATE TRIGGER cap_before_insert BEFORE INSERT ON reservations WHEN NEW.micros+(SELECT COALESCE(SUM(micros),0) FROM reservations)>4000000 BEGIN SELECT RAISE(ABORT,'budget exhausted'); END;
+ CREATE TRIGGER no_update BEFORE UPDATE ON reservations BEGIN SELECT RAISE(ABORT,'immutable reservation'); END;
+ CREATE TRIGGER no_delete BEFORE DELETE ON reservations BEGIN SELECT RAISE(ABORT,'immutable reservation'); END;
+ INSERT INTO reservations(id,micros) VALUES ('legacy-request-001',3000000);`)}finally{db.close()}
+ assert.equal(reserve(path,'request-00000001',1_000_001),false);assert.equal(reserve(path,'request-00000002',1_000_000),true);assert.equal(reserve(path,'request-00000003',1),false);
+});
