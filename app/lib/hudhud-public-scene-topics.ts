@@ -125,6 +125,15 @@ export function hudHudPublicBeatFocus(passage:string):HudHudPublicPhotoTopic|nul
   const headingTopics=hudHudPublicTopicsInAnswer(heading,12);
   const facet=headingTopics.find(topic=>["family-road-trip","halal-meals","family-learning","family-bonding","salah-prayer"].includes(topic.id));
   if(facet)return facet;
+  // An explicit, single-topic habitat heading is itself the scene. An
+  // animal named only in the body must not replace that landscape.
+  // Leave unstructured speech and genuine comparison headings unchanged.
+  const marked=/^[ \t]*(?:#{1,4}[ \t]+|\d{1,2}[.)][ \t]+|\*{2})/.test(passage)||
+   /^[ \t]*[^:\r\n]{3,85}:/.test(passage);
+  if(marked&&headingTopics.length===1&&HABITAT_SCENE_IDS.has(headingTopics[0].id)){
+   const remainder=heading.replace(headingTopics[0].spoken,"");
+   if(!/\b(?:and|or|versus|vs)\b|&/i.test(remainder))return headingTopics[0];
+  }
  }
  // A habitat is useful context, but an explicitly discussed animal is more
  // specific: "Leopards live in forests" and "Mountain lions..." must not

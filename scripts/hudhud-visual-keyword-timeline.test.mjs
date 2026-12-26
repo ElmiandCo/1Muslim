@@ -339,3 +339,70 @@ test("Family travel source captions reject sports-car aliases and plurals",()=>{
   assert.equal(topic.caption.test(caption),expected,caption);
  }
 });
+
+test("Explicit habitat headings keep incidental animals from hijacking scene photo selection",()=>{
+ const cases=[
+  [
+    "1. Mountains: Birds fly above the valley.",
+    "mountains",
+    "Mountain landscape",
+    "Bird portrait"
+  ],
+  [
+    "## Forests\nTigers live among the trees.",
+    "forests",
+    "Forest landscape",
+    "Tiger portrait"
+  ],
+  [
+    "3. Oceans: Dolphins travel in groups.",
+    "oceans",
+    "Ocean coastline",
+    "Dolphin portrait"
+  ],
+  [
+    "**Deserts**\nCamels travel in dry areas.",
+    "deserts",
+    "Desert dunes",
+    "Camel portrait"
+  ],
+  [
+    "Forests are home to birds.",
+    "birds",
+    null,
+    null
+  ],
+  [
+    "Mountain lions live in forests.",
+    "lions",
+    null,
+    null
+  ],
+  [
+    "Mountains and forests: Birds fly overhead.",
+    "birds",
+    null,
+    null
+  ],
+  [
+    "Mountains and skiing: Birds fly overhead.",
+    "birds",
+    null,
+    null
+  ],
+  [
+    "1. Planning Salah: Stop during a family road trip.",
+    "salah-prayer",
+    null,
+    null
+  ]
+];
+ for(const [passage,id,yes,no] of cases){
+  const topic=hudHudPublicBeatFocus(passage);
+  assert.equal(topic?.id,id,passage);
+  if(yes){
+   assert.equal(topic.caption.test(yes),true,yes);
+   assert.equal(topic.caption.test(no),false,no);
+  }
+ }
+});
