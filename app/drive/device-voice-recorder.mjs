@@ -11,6 +11,9 @@ export function voiceFileExtension(type){
  const mime=String(type||"").split(";")[0].trim().toLowerCase();
  return ({"audio/mp4":"m4a","audio/x-m4a":"m4a","audio/webm":"webm","audio/ogg":"ogg","audio/wav":"wav","audio/x-wav":"wav","audio/aac":"aac"})[mime]??null;
 }
+// A browser permission prompt cannot be canceled programmatically. Serialize
+// pending requests across tool unmount/remount as well as within one controller.
+let pendingDeviceMicRequest=null;
 export function createDeviceVoiceRecorder({requestStream,makeRecorder,onState,onTake,
  now=Date.now,schedule=(fn,ms)=>setTimeout(fn,ms),unschedule=id=>clearTimeout(id),
  makeBlob=(chunks,type)=>new Blob(chunks,{type})}){
@@ -64,6 +67,8 @@ export function createDeviceVoiceRecorder({requestStream,makeRecorder,onState,on
  }
  async function start(){
   if(disposed||attempt||phase==="ready")return false;
+  if(pendingDeviceMicRequest){publish("error",0,"A previous microphone request is still pending. Respond to the browser permission prompt, then try again.");return false;}
+  const permissionLease={};pendingDeviceMicRequest=permissionLease;
   const a={stream:null,rec:null,chunks:[],bytes:0,started:null,timer:null};
   attempt=a;publish("requesting");
   try{
@@ -82,6 +87,7 @@ export function createDeviceVoiceRecorder({requestStream,makeRecorder,onState,on
    if(!current(a))return false;
    publish("recording");tick(a);return true;
   }catch{if(current(a))fail(a,"Microphone permission was denied or audio recording is unavailable.");return false}
+  finally{if(pendingDeviceMicRequest===permissionLease)pendingDeviceMicRequest=null;}
  }
  function pause(){
   const a=attempt;if(!a?.rec||phase!=="recording"||!current(a))return;

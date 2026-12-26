@@ -143,3 +143,18 @@ test("device recording gallery enforces count, per-file and total byte limits",(
  assert.match(add,/canKeepDeviceRecording\(localRef\.current\.map\(entry=>entry\.file\.size\),file\.size\)/);
  assert.ok(add.indexOf("canKeepDeviceRecording")<add.indexOf("URL.createObjectURL"));
 });
+
+test("cancel and restart cannot open a second unresolved browser microphone request",async()=>{
+ const f=fixture({deferred:true});const first=f.c.start();f.c.cancel();
+ assert.equal(await f.c.start(),false);assert.equal(f.phase(),"error");
+ assert.match(f.states.at(-1).error,/previous microphone request/);
+ f.resolve(f.stream);assert.equal(await first,false);assert.ok(f.tracks.every(t=>t.stops===1));
+ assert.equal(await f.c.start(),true);assert.equal(f.phase(),"recording");f.c.cancel();
+});
+test("an unmounted recorder retains its pending permission lease until the browser settles",async()=>{
+ const old=fixture({deferred:true}),fresh=fixture();const first=old.c.start();old.c.dispose();
+ assert.equal(await fresh.c.start(),false);assert.equal(fresh.phase(),"error");
+ assert.ok(fresh.tracks.every(t=>t.stops===0));old.resolve(old.stream);
+ assert.equal(await first,false);assert.ok(old.tracks.every(t=>t.stops===1));
+ assert.equal(await fresh.c.start(),true);fresh.c.cancel();
+});
