@@ -22,3 +22,18 @@ test('server-side member fixture authenticates only its synthetic read token',as
   assert.equal(f.calls.filter(x=>x.authorized&&x.method==='GET').length,4);
  } finally {await f.close()}
 });
+
+test('member auth version header is allowed by explicit read-only CORS preflight',async()=>{
+ const f=await startShopAuthFixture({port:0});
+ try{
+  const headers={Origin:'http://127.0.0.1:3210','Access-Control-Request-Method':'GET','Access-Control-Request-Headers':'apikey,authorization,x-client-info,x-supabase-api-version'};
+  const response=await fetch(f.url+'/auth/v1/user',{method:'OPTIONS',headers});
+  assert.equal(response.status,204);
+  assert.equal(response.headers.get('access-control-allow-origin'),headers.Origin);
+  assert.equal(response.headers.get('access-control-allow-credentials'),'true');
+  const allowed=response.headers.get('access-control-allow-headers').split(',').map(s=>s.trim().toLowerCase());
+  for(const name of headers['Access-Control-Request-Headers'].split(','))assert.ok(allowed.includes(name),`missing CORS header ${name}`);
+  assert.ok(!allowed.includes('*'));
+  assert.equal(response.headers.get('access-control-allow-methods'),'GET,OPTIONS');
+ }finally{await f.close()}
+});

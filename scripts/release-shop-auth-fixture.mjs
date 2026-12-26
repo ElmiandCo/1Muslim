@@ -16,7 +16,7 @@ export async function startShopAuthFixture({appOrigin='http://127.0.0.1:3210',po
     calls.push({method:req.method,path,authorized});
     res.setHeader('Access-Control-Allow-Origin',appOrigin);
     res.setHeader('Access-Control-Allow-Credentials','true');
-    res.setHeader('Access-Control-Allow-Headers','authorization,apikey,content-type,x-client-info,accept,prefer');
+    res.setHeader('Access-Control-Allow-Headers','authorization,apikey,content-type,x-client-info,accept,prefer,x-supabase-api-version');
     res.setHeader('Access-Control-Allow-Methods','GET,OPTIONS');
     res.setHeader('Content-Type','application/json');
     res.setHeader('Cache-Control','no-store');
