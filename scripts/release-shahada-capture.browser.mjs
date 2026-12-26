@@ -125,6 +125,29 @@ async function exercise(browser,mobile,path,returnCase=null){
   await tap(start);
   await button("Pause").waitFor();
   assert.equal(await page.evaluate(()=>window.releaseShahadaProbe.calls),4,tag+" second recording started");
+  // Help must stop the active recorder, and procedural questions stay local.
+  let questionTransmitted=false;
+  const marker="release-help-private-741";
+  const observeRequest=req=>{
+   if(req.url().includes(marker)||(req.postData()??"").includes(marker))questionTransmitted=true;
+  };
+  page.on("request",observeRequest);
+  try{
+   await tap("Help");
+   await page.waitForFunction(()=>window.releaseShahadaProbe.tracks.every(t=>t.readyState==="ended")&&window.releaseShahadaProbe.recognizer===null);
+   await root.getByRole("heading",{name:"Ask HudHud about this step"}).waitFor();
+   await root.getByRole("textbox",{name:"Your question"}).fill("What happens to my recording? "+marker);
+   await tap("Ask");
+   await root.getByRole("status").filter({hasText:"private Shahada vault"}).waitFor();
+   assert.equal(await page.evaluate(()=>window.releaseShahadaProbe.calls),4,tag+" Help must not reopen capture");
+   await tap("← Back");
+   await button(start).waitFor();
+   assert.equal(await button(start).isEnabled(),true,tag+" explicit terms retained in same account");
+   assert.equal(questionTransmitted,false,tag+" local Help question never transmitted");
+  }finally{page.off("request",observeRequest)}
+  await tap(start);
+  await button("Pause").waitFor();
+  assert.equal(await page.evaluate(()=>window.releaseShahadaProbe.calls),5,tag+" restart after private Help");
   await page.evaluate(()=>window.dispatchEvent(new Event("pagehide")));
   await page.waitForFunction(()=>window.releaseShahadaProbe.tracks.every(t=>t.readyState==="ended"));
   await button(start).waitFor();
