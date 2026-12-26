@@ -133,6 +133,11 @@ export function hudHudVisualKeywordCues(
   if(selected.some(old=>cue.start<old.end&&old.start<cue.end))continue;
   const key=cue.query.toLowerCase();
   const last=seenByQuery.get(key)??-10000;
+  // Repeated words inside a single explicit scene must not exhaust the
+  // finite cue budget before the subsequent scenes can be narrated.
+  const owningHeading=headingWindows.find(window=>window.query===cue.query&&
+   cue.start>=window.start&&cue.start<window.end);
+  if(owningHeading&&last>=owningHeading.start)continue;
   // A dated film poster holds while the same subject is narrated, even
   // after a long interval. A genuine A-B-A film return remains eligible.
   // Preserve the established debounce for all non-film public subjects.

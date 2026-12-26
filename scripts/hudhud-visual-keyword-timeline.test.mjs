@@ -157,3 +157,15 @@ test("Incidental catalog topics cannot exhaust the search budget before actual n
  assert.equal(new Set(plan.topics).size,plan.topics.length);
  assert.deepEqual(director.planHudHudMedia("No images please",answer).topics,[]);
 });
+
+
+test("Repeated mentions inside one scene cannot consume the cue budget for later headings",()=>{
+ const question="Explain family travel activities";
+ const answer="1. Planning Salah: "+("Salah. "+"Continue with the itinerary and allow enough time to reach the next planned stop comfortably. ").repeat(5)+
+  "\n2. Halal Food: Pack meals.\n3. Entertainment and Learning: Read books.\n4. Family Bonding: Spend time together.";
+ const cues=hudHudVisualKeywordCues(question,answer,4);
+ assert.deepEqual(cues.map(c=>c.query),["Muslim salah prayer mosque","halal food meals picnic",
+  "family children educational activities books games","family bonding together outdoor picnic activities"]);
+ assert.ok(cues.every(c=>answer.slice(c.start,c.end)===c.spoken));
+ assert.deepEqual(hudHudVisualKeywordCues("No images please",answer,4),[]);
+});
