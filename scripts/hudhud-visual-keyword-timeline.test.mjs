@@ -426,3 +426,17 @@ test("Bold-only public section headings create exact scene anchors, not inline e
  assert.deepEqual(hudHudOpenNarrationPhotoCues(question,answer,2).map(c=>c.query),expected.slice(0,2));
  assert.deepEqual(hudHudOpenNarrationPhotoCues(question,"## 1. Camouflage: Hide.\n2. **Ink defense:** Escape.").map(c=>c.query),expected.slice(0,2));
 });
+
+
+test("Mixed known and open headings retain each distinct narration scene",()=>{
+ const question="Tell me about octopuses";
+ const answer="## Camouflage\nUnlike birds and cats, patterns hide the animal.\n## Oceans\nDolphins are nearby.\n## Ink defense\nBirds are not the subject.\n## Camouflage\nHide again.";
+ const expected=["octopuses Camouflage","ocean marine nature","octopuses Ink defense","octopuses Camouflage"];
+ const cues=hudHudVisualKeywordCues(question,answer);
+ assert.deepEqual(cues.map(c=>c.query),expected);
+ assert.ok(cues.every(c=>answer.slice(c.start,c.end)===c.spoken));
+ assert.deepEqual(hudHudKeywordImageTopics(question,answer),expected.slice(0,3));
+ assert.deepEqual(hudHudVisualKeywordCues(question,answer,2).map(c=>c.query),expected.slice(0,2));
+ assert.deepEqual(hudHudVisualKeywordCues("No images please",answer),[]);
+ assert.deepEqual(hudHudVisualKeywordCues("My private account",answer),[]);
+});
