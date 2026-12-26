@@ -14,7 +14,6 @@ import "./lookup.css";
 
 type Tab="All"|"Shop"|"Posts"|"Pages"|"Tags"|"People"|"Videos"|"Live Recents"|"Saved";
 const TABS:Tab[]=["All","Shop","Posts","Pages","Tags","People","Videos","Live Recents","Saved"];
-const HISTORY_KEY="1muslim:discover:recent-searches";
 const PAGE_LINKS=[
  {title:"Home",href:"/search",terms:"home hudhud assistant search"},
  {title:"1Shop",href:"/shop",terms:"store shopping products"},
@@ -34,10 +33,6 @@ const PAGE_LINKS=[
 const matches=(query:string,text:string)=>!query||text.toLocaleLowerCase().includes(query.toLocaleLowerCase());
 const isRecentQuery=(query:string)=>/\b(recent|recents|history|previous|saved|my images|my presentations)\b/i.test(query);
 const safeInternal=(href:string)=>href.startsWith("/")&&!href.startsWith("//")&&!href.includes("\\");
-function readSearches():string[]{
- try{const value=JSON.parse(localStorage.getItem(HISTORY_KEY)||"[]");return Array.isArray(value)?value.filter((s):s is string=>typeof s==="string"&&s.length<=90).slice(0,10):[]}
- catch{return []}
-}
 function PublicResult({item}:{item:DiscoverItem}){
  if(!safeInternal(item.href))return null;
  return <Link className="lookupResult" href={item.href} aria-label={"Open "+item.kind+": "+item.title}>
@@ -54,7 +49,7 @@ export default function SitewideLookup(){
  useEffect(()=>{
   const params=new URLSearchParams(window.location.search),initial=(params.get("q")||"").slice(0,90),chosen=params.get("tab");
   setQuery(initial);setSubmitted(initial);setTab(TABS.includes(chosen as Tab)?chosen as Tab:"All");
-  setFromShop(params.get("from")==="shop");setSearches(readSearches());
+  setFromShop(params.get("from")==="shop");
   const frame=requestAnimationFrame(()=>input.current?.focus({preventScroll:true}));
   return()=>cancelAnimationFrame(frame);
  },[]);
@@ -130,9 +125,9 @@ export default function SitewideLookup(){
  const submit=(event?:FormEvent)=>{event?.preventDefault();const value=query.trim().slice(0,90);setSubmitted(value);
   const params=new URLSearchParams();if(value)params.set("q",value);if(tab!=="All")params.set("tab",tab);if(fromShop)params.set("from","shop");
   window.history.replaceState(null,"","/lookup"+(params.size?"?"+params.toString():""));
-  if(value){const next=[value,...searches.filter(s=>s.toLowerCase()!==value.toLowerCase())].slice(0,10);setSearches(next);try{localStorage.setItem(HISTORY_KEY,JSON.stringify(next))}catch{}}
+  if(value){const next=[value,...searches.filter(s=>s.toLowerCase()!==value.toLowerCase())].slice(0,10);setSearches(next)}
  };
- const removeSearch=(value:string)=>{const next=searches.filter(s=>s!==value);setSearches(next);try{localStorage.setItem(HISTORY_KEY,JSON.stringify(next))}catch{}};
+ const removeSearch=(value:string)=>setSearches(old=>old.filter(s=>s!==value));
  const choose=(value:string)=>{setQuery(value);setSubmitted(value);const params=new URLSearchParams({q:value});if(fromShop)params.set("from","shop");window.history.replaceState(null,"","/lookup?"+params.toString())};
  const category=SHOP_HOME_CATEGORIES.find(c=>productCategory(c.query)===productCategory(shop.subject));
  return <main className="lookupPage">
@@ -144,8 +139,8 @@ export default function SitewideLookup(){
    </form><button type="button" className="lookupSubmit" onClick={()=>submit()}>Search</button>
   </header>
   <div className="lookupTabs" role="group" aria-label="Search categories">{TABS.map(item=><button type="button" key={item} aria-pressed={tab===item} onClick={()=>selectTab(item)}>{item}</button>)}</div>
-  {noQuery&&tab!=="Live Recents"&&tab!=="Saved"&&<section className="lookupSuggestions"><h2>Recent searches</h2>
-   {searches.length?searches.map(value=><div className="lookupSearchSuggestion" key={value}><button type="button" onClick={()=>choose(value)}><span aria-hidden="true">◷</span>{value}</button><button type="button" aria-label={"Remove "+value} onClick={()=>removeSearch(value)}>×</button></div>):<p>Search products, posts, pages, tags and more.</p>}
+  {noQuery&&tab!=="Live Recents"&&tab!=="Saved"&&<section className="lookupSuggestions"><h2>Searches this visit</h2>
+   {searches.length?searches.map(value=><div className="lookupSearchSuggestion" key={value}><button type="button" onClick={()=>choose(value)}><span aria-hidden="true">◷</span>{value}</button><button type="button" aria-label={"Remove "+value} onClick={()=>removeSearch(value)}>×</button></div>):<p>Search products, posts, pages, tags and more. Search terms are not saved on this device by this screen.</p>}
    <h2>Explore 1Muslim</h2><div className="lookupQuickLinks">{PAGE_LINKS.slice(0,8).map(item=><Link href={item.href} key={item.title}>{item.title} <span aria-hidden="true">↗</span></Link>)}</div>
   </section>}
   {(tab==="All"||tab==="Shop")&&Boolean(submitted)&&<section className="lookupSection" aria-label="Shopping products">
