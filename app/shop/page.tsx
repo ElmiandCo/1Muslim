@@ -13,6 +13,14 @@ export default function ShopPage(){
  const router=useRouter(),saved=useShopSaved();
  const [selection,setSelection]=useState<HomeShopProductSelection|null|undefined>(undefined);
  useEffect(()=>{setSelection(readHomeShopProductSelection(new URLSearchParams(window.location.search)))},[]);
+ useEffect(()=>{
+  if(selection===undefined)return;
+  let saved:string|null=null;try{saved=sessionStorage.getItem("1muslim:shop:scroll")}catch{}
+  if(saved===null)return;
+  const target=Number(saved);if(!Number.isFinite(target)||target<0)return;
+  const timer=window.setTimeout(()=>{window.scrollTo({top:target,behavior:"auto"});try{sessionStorage.removeItem("1muslim:shop:scroll")}catch{}},180);
+  return()=>window.clearTimeout(timer);
+ },[selection]);
  const selectedSubject=selection?hudHudShoppingIntent("shop for "+selection.category):null;
  const goBack=()=>router.push(new URLSearchParams(window.location.search).get("from")==="home-profile"?"/search?profile=1":"/search");
  return <main className="oneShopPage">
