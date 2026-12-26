@@ -101,3 +101,14 @@ test("interrupted direct send keeps a body-free uncertainty warning only for the
  assert.match(page,/committed=true;pendingSend\.current=null/);
  assert.match(page,/if\(!currentDirectAttempt\(id,thread\)\)return;\s*pendingSend\.current=null/);
 });
+
+// Every direct message list, including the attachment-send reload, must respect soft deletion.
+test("direct message reads exclude deleted rows before ordering and limiting",()=>{
+ const page=readFileSync(new URL("../app/messages/page.tsx",import.meta.url),"utf8");
+ const queries=page.match(/client\.from\("dm_messages"\)\.select\([^)]*\)[^;\n]*?\.limit\(\d+\)/g)||[];
+ assert.equal(queries.length,5);
+ for(const query of queries){
+  const filter=query.indexOf('.is("deleted_at",null)');
+  assert.ok(filter>=0&&filter<query.indexOf(".order("),query);
+ }
+});
