@@ -40,7 +40,18 @@ test("original voice story stays available and real membership links use origina
  const home=read("app/search/SearchMemberHome.tsx");
  assert.doesNotMatch(card,/if\(editorial\|\|!hasReply\|\|!line/);
  assert.match(card,/HudHud owns the presentation stage after an answer completes/);
- assert.match(card,/presentationVisible=hasReply&&!showingMembership/);
+ // Validate the actual eligibility expression rather than its operand order.
+ const visibility=card.match(/const presentationVisible=([^;]+);/)?.[1];
+ assert.ok(visibility,"presentation visibility must have an explicit guard");
+ const gates=["conversationVisualActive","hasReply","showingMembership","quickPersonActive","pendingPhoto","rapidPhotoSubject","heldColorCue","quickReaction"];
+ const evaluate=Function(...gates,"line","return ("+visibility+");");
+ const baseline=gates.map(name=>name==="hasReply");
+ assert.equal(evaluate(...baseline,{homeVisual:"photo"}),true);
+ for(const gate of gates.filter(name=>name!=="quickReaction"||visibility.includes(name))){
+  const values=baseline.map((value,i)=>gates[i]===gate?!value:value);
+  assert.equal(evaluate(...values,{homeVisual:"photo"}),false,gate+" must independently block the presentation");
+ }
+ assert.equal(evaluate(...baseline,{homeVisual:"unavailable"}),false);
  assert.match(card,/<nav className="shcTierChooser"/);
  assert.doesNotMatch(card,/<nav className="shcEditorialOffers"/);
  assert.match(home,/onPause=\{toggleHomeStory\}/);

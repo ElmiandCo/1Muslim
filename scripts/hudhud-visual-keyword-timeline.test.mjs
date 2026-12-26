@@ -87,3 +87,14 @@ test("Explicit scene headings prevent incidental public nouns from hijacking the
  assert.ok(hudHudVisualKeywordCues("Explain landscapes",comparison).some(c=>c.query==="desert dunes landscape"));
  assert.deepEqual(hudHudVisualKeywordCues("No images please",answer),[]);
 });
+
+test("Compound topic labels own the beat; actual comparisons stay unlocked",()=>{
+ const answer="1. Entertainment and Learning: Read books while passing mountains.\n2. Planning Salah: Stop during a family road trip.";
+ const cues=hudHudVisualKeywordCues("Explain family travel activities",answer);
+ assert.deepEqual(cues.map(c=>c.query),["family children educational activities books games","Muslim salah prayer mosque"]);
+ assert.ok(cues.every(c=>answer.slice(c.start,c.end)===c.spoken));
+ const comparison="Mountains & forests: Compare the landscapes.";
+ assert.ok(hudHudVisualKeywordCues("Explain landscapes",comparison).some(c=>c.query==="forest trees nature landscape"));
+ const unrecognized="Mountains and skiing: See the glaciers.";
+ assert.ok(hudHudVisualKeywordCues("Explain outdoor activities",unrecognized).some(c=>c.query==="glacier ice nature"));
+});

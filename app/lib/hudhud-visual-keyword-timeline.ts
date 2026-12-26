@@ -27,9 +27,13 @@ const specialPlaces=new Set(["new-york-landmark","california-landmark","texas-ma
 function hudHudPublicHeadingWindows(source:string){
  return [...source.matchAll(/^[ \t]*(?:(?:\d{1,2}[.)]|[-•])[ \t]+)?(?:\*\*)?([^:\r\n]{3,75}?)(?:\*\*)?:[^\r\n]*/gm)].flatMap(match=>{
   const heading=match[1].replace(/\*/g,"").trim();
-  if(heading.split(/\s+/).length>8||/\b(?:and|or|versus|vs)\b/i.test(heading))return [];
+  if(heading.split(/\s+/).length>8)return [];
   const topics=HUDHUD_PUBLIC_PHOTO_TOPICS.filter(topic=>topic.spoken.test(heading));
   if(topics.length!==1)return [];
+  // A conjunction inside a recognized label (e.g. Entertainment and Learning)
+  // is not a comparison. Only an additional subject outside that label unlocks it.
+  const remainder=heading.replace(topics[0].spoken,"");
+  if(/\b(?:and|or|versus|vs)\b|&/i.test(remainder))return [];
   const start=match.index??0;
   return [{start,end:start+match[0].length,query:topics[0].query}];
  });
