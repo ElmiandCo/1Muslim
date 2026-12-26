@@ -25,7 +25,7 @@ const specialPlaces=new Set(["new-york-landmark","california-landmark","texas-ma
 // public noun must not replace its image while that same scene is spoken.
 // Multiple-topic headings remain unlocked; exact person/model/landmark
 // lanes below still independently enforce their established evidence rules.
-function hudHudPublicHeadingWindows(source:string){
+function hudHudPublicHeadingWindows(source:string,openBeats:readonly HudHudKeywordCue[]=[]){
  const lines=[...source.matchAll(/^[^\r\n]+/gm)].map(match=>{
   const line=match[0],start=match.index??0,end=start+line.length;
   const inline=line.match(/^[ \t]*(?:#{1,4}[ \t]+)?(?:(?:\d{1,2}[.)]|[-•])[ \t]+)?(?:\*\*)?([^:\r\n]{3,75}?)(?:\*\*)?:[^\r\n]*$/);
@@ -45,12 +45,15 @@ function hudHudPublicHeadingWindows(source:string){
  });
  return lines.flatMap((entry,index)=>{
   const {heading,start}=entry;
-  if(!heading||heading.split(/\s+/).length>8)return [];
-  const topics=HUDHUD_PUBLIC_PHOTO_TOPICS.filter(topic=>topic.spoken.test(heading));
-  if(topics.length!==1)return [];
+  const open=openBeats.find(beat=>beat.start>=start&&beat.start<entry.end);
+  const label=heading||open?.openHeading?.heading||"";
+  if(!label||label.split(/\s+/).length>8)return [];
+  const topics=HUDHUD_PUBLIC_PHOTO_TOPICS.filter(topic=>topic.spoken.test(label));
+  if(topics.length>1||(!topics.length&&!open))return [];
   // A conjunction inside a recognized label is not a comparison.
-  const remainder=heading.replace(topics[0].spoken,"");
+  const remainder=topics.length?label.replace(topics[0].spoken,""):label;
   if(/\b(?:and|or|versus|vs)\b|&/i.test(remainder))return [];
+  const query=topics[0]?.query||open!.query;
   let end=entry.end,hasBody=entry.hasBody;
   // Explicit Markdown/numbered headings can own a wrapped paragraph too.
   // Stop at any next heading (even an unknown/comparison topic), a new
@@ -60,7 +63,7 @@ function hudHudPublicHeadingWindows(source:string){
     (hasBody&&/\r?\n[ \t]*\r?\n/.test(source.slice(end,next.start))))break;
    end=next.end;hasBody=true;
   }
-  return [{start,end,query:topics[0].query}];
+  return [{start,end,query}];
  });
 }
 
@@ -82,7 +85,15 @@ export function hudHudVisualKeywordCues(
    spoken:identified.title,query:hudHudIdentifiedScreenStillQuery(identified.title),kind:"topic"}];
  }
  const bounded=Math.min(20,Math.floor(limit));
- const headingWindows=compound?[]:hudHudPublicHeadingWindows(source);
+ const knownHeadingWindows=compound?[]:hudHudPublicHeadingWindows(source);
+ const openBeats:HudHudKeywordCue[]=hudHudOpenNarrationPhotoCues(question,source,5).map(beat=>({...beat,kind:"topic"}));
+ // Repeated incidental catalogue words must not suppress subject-specific
+ // headings. Retain established public headings and separate exact lanes.
+ const openHeadingWindows=!compound&&!knownHeadingWindows.length&&
+  new Set(openBeats.map(beat=>beat.query.toLowerCase())).size>=2
+  ?hudHudPublicHeadingWindows(source,openBeats).filter(window=>openBeats.some(beat=>beat.query===window.query&&beat.start>=window.start&&beat.start<window.end)):[];
+ const useOpenWindows=openHeadingWindows.length>=2;
+ const headingWindows=useOpenWindows?openHeadingWindows:knownHeadingWindows;
  for(const topic of HUDHUD_PUBLIC_PHOTO_TOPICS){
   const flags=topic.spoken.flags.includes("g")?topic.spoken.flags:topic.spoken.flags+"g";
   for(const match of source.matchAll(new RegExp(topic.spoken.source,flags))){
@@ -118,9 +129,9 @@ export function hudHudVisualKeywordCues(
  // Noncatalogued public explanations use actual numbered narration
  // headings as bounded image beats; never send the full spoken answer.
  const openHeadingCues=new Set<HudHudKeywordCue>();
- if(cues.length<2){
-  for(const beat of hudHudOpenNarrationPhotoCues(question,source,5)){
-   const cue:HudHudKeywordCue={...beat,kind:"topic"};
+ if(cues.length<2||useOpenWindows){
+  for(const cue of openBeats){
+   if(useOpenWindows&&!openHeadingWindows.some(window=>window.query===cue.query&&cue.start>=window.start&&cue.start<window.end))continue;
    openHeadingCues.add(cue);cues.push(cue);
   }
  }

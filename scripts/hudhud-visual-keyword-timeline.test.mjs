@@ -262,3 +262,18 @@ test("Standalone Markdown public headings generate distinct narration anchors an
  assert.ok(timeline.every(c=>answer.slice(c.start,c.end)===c.spoken));
  assert.deepEqual(hudHudKeywordImageTopics(q,answer),queries.slice(0,3));
 });
+
+
+test("Distinct open-topic headings beat repeated incidental catalogue words within their own narration",()=>{
+ const question="Tell me about octopuses";
+ const answer="## Camouflage\nUnlike birds and cats, pattern changes hide the animal.\n## Ink defense\nBirds and cats are not the subject.\n## Color-shifting skin: Texture.\n## Camouflage\nHide again.";
+ const expected=["octopuses Camouflage","octopuses Ink defense","octopuses Color-shifting skin","octopuses Camouflage"];
+ const cues=hudHudVisualKeywordCues(question,answer);
+ assert.deepEqual(cues.map(c=>c.query),expected);
+ assert.ok(cues.every(c=>answer.slice(c.start,c.end)===c.spoken));
+ assert.deepEqual(hudHudKeywordImageTopics(question,answer),expected.slice(0,3));
+ assert.deepEqual(hudHudVisualKeywordCues(question,answer,2).map(c=>c.query),expected.slice(0,2));
+ assert.deepEqual(hudHudVisualKeywordCues("No images please",answer),[]);
+ assert.deepEqual(hudHudVisualKeywordCues("Read my private account",answer),[]);
+ assert.ok(hudHudVisualKeywordCues(question,answer+"\n\nGlaciers are another subject.").some(c=>c.query==="glacier ice nature"));
+});
