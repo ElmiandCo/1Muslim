@@ -1,0 +1,133 @@
+// Scoped #1786 acceptance for the existing #2278 isolated runner.
+// Silent native Web Audio media; synthetic permission and speech; no physical mic or vault.
+import assert from "node:assert/strict";
+import {createRequire} from "node:module";
+import {loopbackOrigin,allowedLocalRead} from "./release-browser-fixture.mjs";
+import {startShopAuthFixture} from "./release-shop-auth-fixture.mjs";
+assert.equal(process.env.HUDHUD_RELEASE_FIXTURE,"1");
+assert.equal(process.env.NEXT_PUBLIC_SUPABASE_URL,"http://127.0.0.1:3211");
+assert.equal(process.env.NEXT_PUBLIC_HUDHUD_GUEST_MAINTENANCE,"off");
+const origin=loopbackOrigin(process.env.HUDHUD_SMOKE_URL);
+const {webkit,chromium}=createRequire(import.meta.url)("playwright");
+const auth=await startShopAuthFixture({appOrigin:origin});
+const failures=[];
+const owner="11111111-1111-4111-8111-111111111111";
+async function exercise(browser,mobile,path){
+ const ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:900},isMobile:mobile,hasTouch:mobile,reducedMotion:"reduce",serviceWorkers:"block"});
+ const tag=(mobile?"WebKit phone":"Chromium desktop")+" "+path;
+ const writes=[],before=auth.calls.length;
+ try{
+  await ctx.addCookies([auth.cookie]);
+  await ctx.routeWebSocket("**/*",ws=>ws.close());
+  await ctx.route("**/*",async route=>{
+   const req=route.request(),u=new URL(req.url()),method=req.method(),p=u.pathname;
+   if(u.origin!==origin&&u.origin!==auth.url)return route.abort();
+   if(!["GET","HEAD","OPTIONS"].includes(method)){writes.push(method+" "+p);return route.abort()}
+   if(u.origin===auth.url){
+    if(method==="OPTIONS"||p==="/auth/v1/user")return route.continue();
+    const headers={"access-control-allow-origin":origin,"access-control-allow-credentials":"true","cache-control":"no-store"};
+    if(p==="/rest/v1/profiles"){
+     if(req.headers().authorization!=="Bearer "+auth.token)return route.fulfill({status:401,headers,json:{message:"fixture authentication required"}});
+     const profile={id:owner,shahada_verified_at:null,display_name:"Fixture",first_name:"Release",last_name:"Fixture",username:"release-fixture"};
+     return route.fulfill({headers,json:req.headers().accept?.includes("vnd.pgrst.object")?profile:[profile]});
+    }
+    return route.fulfill({headers,json:[]});
+   }
+   if(p.startsWith("/api/"))return route.fulfill({json:{items:[],results:[]}});
+   if(p==="/onboarding"||allowedLocalRead(origin,req.url(),method))return route.continue();
+   return route.abort();
+  });
+  const page=await ctx.newPage();
+  page.setDefaultTimeout(15000);
+  await page.addInitScript(()=>{
+   if(location.hostname!=="127.0.0.1")return;
+   const probe={mode:"defer",calls:0,pending:null,tracks:[],recognizer:null};
+   class FixtureRecognition {
+    start(){probe.recognizer=this}
+    stop(){}
+    abort(){if(probe.recognizer===this)probe.recognizer=null}
+    emit(text,isFinal=false){this.onresult?.({results:[{0:{transcript:text},isFinal}]})}
+   }
+   Object.defineProperty(window,"SpeechRecognition",{configurable:true,value:FixtureRecognition});
+   Object.defineProperty(window,"webkitSpeechRecognition",{configurable:true,value:FixtureRecognition});
+   Object.defineProperty(navigator.mediaDevices,"getUserMedia",{configurable:true,value:async constraints=>{
+    if(!constraints?.audio||constraints.video)throw Error("Unexpected capture request");
+    probe.calls++;
+    if(probe.mode==="deny")throw new DOMException("Fixture denied","NotAllowedError");
+    const Ctx=window.AudioContext||window.webkitAudioContext;
+    const audio=new Ctx(),dest=audio.createMediaStreamDestination(),osc=audio.createOscillator(),gain=audio.createGain();
+    gain.gain.value=0;osc.connect(gain);gain.connect(dest);osc.start();
+    for(const track of dest.stream.getTracks()){
+     probe.tracks.push(track);
+     const nativeStop=track.stop.bind(track);
+     track.stop=()=>{nativeStop();try{osc.stop()}catch{};void audio.close().catch(()=>{})};
+    }
+    void audio.resume().catch(()=>{});
+    if(probe.mode==="defer")return new Promise(resolve=>{probe.pending=()=>{probe.pending=null;resolve(dest.stream)}});
+    return dest.stream;
+   }});
+   window.releaseShahadaProbe=probe;
+  });
+  await page.goto(origin+path,{waitUntil:"domcontentloaded"});
+  const root=page.locator('section[aria-label="HudHud Shahada"]');
+  const button=name=>root.getByRole("button",{name,exact:typeof name==="string"});
+  const tap=async name=>mobile?button(name).tap():button(name).click();
+  const start=/^(Start recording|Restart microphone)$/;
+  const terms=root.getByRole("checkbox",{name:/I agree to the/});
+  const status=text=>root.getByRole("status").filter({hasText:text}).waitFor();
+  const signal=root.locator(".hudV2LiveWords");
+  await root.waitFor();
+  await button(start).waitFor();
+  assert.equal(await button(start).isEnabled(),false,tag+" explicit terms required");
+  assert.equal(await page.evaluate(()=>window.releaseShahadaProbe.calls),0,tag+" no automatic capture");
+  await terms.check();
+  await tap("English");
+  await tap(start);
+  await button("Cancel microphone request").waitFor();
+  await tap("Cancel microphone request");
+  await status("Microphone request cancelled");
+  await tap(start);
+  await status("The previous microphone request is still open");
+  assert.equal(await page.evaluate(()=>window.releaseShahadaProbe.calls),1,tag+" only one unsettled permission");
+  await page.evaluate(()=>window.releaseShahadaProbe.pending());
+  await page.waitForFunction(()=>window.releaseShahadaProbe.tracks[0]?.readyState==="ended");
+  await page.evaluate(()=>{window.releaseShahadaProbe.mode="deny"});
+  await tap(start);
+  await status("Allow microphone access in your browser");
+  assert.equal(await page.evaluate(()=>window.releaseShahadaProbe.calls),2);
+  await page.evaluate(()=>{window.releaseShahadaProbe.mode="allow"});
+  await tap(start);
+  await button("Pause").waitFor();
+  await page.waitForFunction(()=>Boolean(window.releaseShahadaProbe.recognizer));
+  await page.evaluate(()=>window.releaseShahadaProbe.recognizer.emit("I bear witness that there is no god",false));
+  await root.locator('.hudV2LiveWords[data-shahada-signal="partial"]').waitFor();
+  assert.equal(await signal.getAttribute("data-confirmed"),"false",tag+" partial words are not verification");
+  await tap("Pause");
+  await page.waitForFunction(()=>window.releaseShahadaProbe.tracks.every(t=>t.readyState==="ended"));
+  await tap(start);
+  await button("Pause").waitFor();
+  assert.equal(await page.evaluate(()=>window.releaseShahadaProbe.calls),4,tag+" second recording started");
+  await page.evaluate(()=>window.dispatchEvent(new Event("pagehide")));
+  await page.waitForFunction(()=>window.releaseShahadaProbe.tracks.every(t=>t.readyState==="ended"));
+  await button(start).waitFor();
+  assert.equal(await button(start).isEnabled(),false,tag+" no implicit consent after suspension");
+  assert.equal(await signal.getAttribute("data-confirmed"),"false");
+  await tap("Type declaration");
+  await root.getByRole("textbox",{name:/Type your Shahada/}).waitFor();
+  assert.equal(await button("Continue →").isEnabled(),false,tag+" incomplete typed fallback cannot submit");
+  assert.deepEqual(writes,[],tag+" no app API, profile, or vault writes");
+  assert.deepEqual(auth.calls.slice(before).filter(c=>!["GET","HEAD","OPTIONS"].includes(c.method)),[],tag+" no fixture mutation");
+  console.log("PASS mounted Shahada",tag,"synthetic permissions and speech; native silent media; no persistence");
+ }finally{await ctx.close()}
+}
+try{
+ for(const [engine,mobile] of [[webkit,true],[chromium,false]]){
+  const browser=await engine.launch();
+  try{
+   for(const path of ["/search?auth=shahada","/onboarding"]){
+    try{await exercise(browser,mobile,path)}catch(e){failures.push(e);console.error("FAIL Shahada",mobile?"WebKit":"Chromium",path,e.message)}
+   }
+  }finally{await browser.close()}
+ }
+ if(failures.length)throw new AggregateError(failures,"Shahada mounted acceptance failed");
+}finally{await auth.close()}
