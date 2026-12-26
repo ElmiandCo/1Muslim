@@ -17,6 +17,22 @@ const strictWildlife=new Set([
  "giraffes","zebras","wolves","horses","greyhounds","dogs","cats"
 ]);
 
+// Open headings require evidence of the actual detail. In "ink defense",
+// the short word ink is essential; an unrelated defense caption is not enough.
+function openHeadingCaptionMatches(title:string,heading:string):boolean{
+ const tokens=(value:string)=>value.toLowerCase().normalize("NFKD")
+  .replace(/[\u0300-\u036f]/g,"").match(/[a-z0-9]+/g)||[];
+ const stop=new Set(["the","and","with","from","for","into","about"]);
+ const required=tokens(heading).filter(word=>word.length>=3&&!stop.has(word));
+ const caption=tokens(title);
+ const variants=(word:string)=>[word,word+"s",
+  word.endsWith("ies")?word.slice(0,-3)+"y":word,
+  word.endsWith("es")?word.slice(0,-2):word,
+  word.endsWith("s")?word.slice(0,-1):word];
+ return required.length>0&&required.every(word=>caption.some(token=>
+  variants(word).includes(token)||variants(token).includes(word)));
+}
+
 export function hudHudPhotoMatchesSpokenCue(title:string,cue:HudHudKeywordCue):boolean{
  if(!title.trim())return false;
  const screen=hudHudScreenPosterSubject(cue.query);
@@ -42,7 +58,7 @@ export function hudHudPhotoMatchesSpokenCue(title:string,cue:HudHudKeywordCue):b
  // "The  camouflage" and "camouflage" have different spelling/spacing.
  // An overview-only caption is not evidence of this segment.
  if(cue.openHeading)return hudHudSourceMatchesSubject(title,cue.openHeading.subject)&&
-  hudHudSourceMatchesSubject(title,cue.openHeading.heading);
+  openHeadingCaptionMatches(title,cue.openHeading.heading);
  // For a new subject, heading alone may be generic ("Lubrication");
  // match the bounded combined source search query ("engine oil lubrication").
  const suffix=" "+cue.spoken.toLowerCase();
