@@ -13,8 +13,10 @@ const auth=await startShopAuthFixture({appOrigin:origin});
 const owner="11111111-1111-4111-8111-111111111111";
 const script="I returned the book.";
 const library="/api/hudhud/stories-library",portraits="/api/hudhud/stories-portraits";
+const failures=[];
 try {
  for(const [engine,width,height,mobile] of [["webkit",390,844,true],["chromium",1440,900,false]]) {
+  try {
   const browser=await playwright[engine].launch();
   try {
    const guest=await browser.newContext({serviceWorkers:"block"});
@@ -142,5 +144,10 @@ try {
     console.log("PASS mounted Stories synthetic review/edit/undo and guest denial",engine);
    } finally {await context.close()}
   } finally {await browser.close()}
+  } catch(error){
+   console.error("FAIL mounted Stories acceptance",engine,error);
+   failures.push(new Error(`${engine} Stories smoke failed`,{cause:error}));
+  }
  }
+ if(failures.length)throw new AggregateError(failures,"Stories browser acceptance failed");
 } finally {await auth.close()}
