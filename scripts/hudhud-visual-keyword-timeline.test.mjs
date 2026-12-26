@@ -239,3 +239,26 @@ test("Normalized open headings require both segment and overview caption evidenc
  assert.equal(spokenPhotos.hudHudPhotoForSpokenChar(question,answer,cues[1].start,images)?.photo.imageUrl,images[1].imageUrl);
  assert.equal(spokenPhotos.hudHudPhotoForSpokenChar(question,answer,cues[1].start,images.slice(0,1)),null);
 });
+
+
+test("Standalone Markdown public headings generate distinct narration anchors and reuse revisited retrieval",async()=>{
+ const {hudHudOpenNarrationPhotoCues,hudHudOpenPhotoTopics}=await import("../app/lib/hudhud-open-visual-intent.ts");
+ const q="Tell me about octopuses";
+ const answer="## Camouflage\nPattern changes.\n### **Ink defense** ###\nSafe retreat.\n## Color-shifting skin: Texture.\n## Camouflage\nHide again.";
+ const headings=["Camouflage","Ink defense","Color-shifting skin","Camouflage"];
+ const queries=headings.map(heading=>"octopuses "+heading);
+ const cues=hudHudOpenNarrationPhotoCues(q,answer);
+ assert.deepEqual(cues.map(c=>c.spoken),headings);
+ assert.deepEqual(cues.map(c=>c.query),queries);
+ assert.ok(cues.every(c=>answer.slice(c.start,c.end)===c.spoken));
+ assert.deepEqual(hudHudOpenPhotoTopics(q,answer),["octopuses",...queries.slice(0,3)]);
+ assert.deepEqual(hudHudOpenNarrationPhotoCues("No images please",answer),[]);
+ assert.deepEqual(hudHudOpenNarrationPhotoCues(q,"## My private account\nExample."),[]);
+ assert.equal(hudHudOpenNarrationPhotoCues(q,answer,2).length,2);
+ assert.deepEqual(hudHudOpenNarrationPhotoCues(q,"Camouflage is useful.\nInk defense."),[]);
+ assert.deepEqual(hudHudOpenNarrationPhotoCues(q,"## 1. Camouflage: Hide.").map(c=>c.query),queries.slice(0,1));
+ const timeline=hudHudVisualKeywordCues(q,answer);
+ assert.deepEqual(timeline.map(c=>c.query),queries);
+ assert.ok(timeline.every(c=>answer.slice(c.start,c.end)===c.spoken));
+ assert.deepEqual(hudHudKeywordImageTopics(q,answer),queries.slice(0,3));
+});

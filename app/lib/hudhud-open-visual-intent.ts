@@ -19,7 +19,8 @@ const QUESTION_ROOT=/^(?:(?:hey[, ]+)?(?:hud[\s-]?hud|hood[\s-]?hood)[,:]?\s*)?(
 const TAIL=/\s+(?:do|does|work|works|function|functions|operate|operates|eat|live|move|breathe|communicate|happen|grow|form|originate|mean|means|start|begin|look|behave|survive|differ|change|evolve|produce|help|matter)\b.*$/i;
 const MODIFIER=/\s+(?:in\s+simple\s+terms|for\s+beginners|step\s+by\s+step|in\s+detail|chronologically|in\s+order|with\s+(?:photos?|pictures?|images?)|and\s+(?:show|include|find)\s+(?:photos?|pictures?|images?))$/i;
 const NON_VISUAL_HEADING=/\b(?:introduction|conclusion|summary|overview|key\s+takeaways?|final\s+thoughts?|important|why\s+it\s+matters?|who|what|where|when|how|here|there|example|examples|next|first|last|note|notes|steps?|tips?)\b/i;
-const HEADINGS=/^[ \t]*(?:#{1,4}[ \t]+)?(?:\*{1,2})?(?:\d{1,2}[.)]|[-•])[ \t]*(?:\*{1,2})?(.{3,100})$/gm;
+// Standalone Markdown section headings are real narration beats too.
+const HEADINGS=/^[ \t]*(?:(?:#{1,4}[ \t]+)(?:(?:\*{1,2})?(?:\d{1,2}[.)]|[-•])[ \t]*)?|(?:\*{1,2})?(?:\d{1,2}[.)]|[-•])[ \t]*)(?:\*{1,2})?(.{3,100})$/gm;
 
 function readable(value:string):string|null{
  const clean=value.replace(/\*|_|[“”"‘’]/g,"")
@@ -63,7 +64,8 @@ export function hudHudOpenNarrationPhotoCues(
   // Markdown and repeated spaces must not shift the original narration span.
   const captured=match[1];
   const body=captured.replace(/^[ \t]*\*{0,2}[ \t]*/,"");
-  const spoken=body.split(/[:—–]|\s+-\s+/,1)[0].replace(/\*{1,2}[ \t]*$/,"").trimEnd();
+  const spoken=body.split(/[:—–]|\s+-\s+/,1)[0].replace(/[ \t]+#+[ \t]*$/,"")
+   .replace(/\*{1,2}[ \t]*$/,"").trimEnd();
   const heading=readable(spoken);
   if(!heading||NON_VISUAL_HEADING.test(heading)||
    heading.toLowerCase()===subject.toLowerCase())continue;
