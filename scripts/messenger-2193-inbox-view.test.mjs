@@ -112,3 +112,19 @@ test("direct message reads exclude deleted rows before ordering and limiting",()
   assert.ok(filter>=0&&filter<query.indexOf(".order("),query);
  }
 });
+
+test("bounded direct message reloads select newest rows with a stable tie-break, then render oldest first",()=>{
+ const page=readFileSync(new URL("../app/messages/page.tsx",import.meta.url),"utf8");
+ const queries=page.match(/client\.from\("dm_messages"\)\.select\([^)]*\)[^;\n]*?\.limit\(200\)/g)||[];
+ assert.equal(queries.length,3);
+ for(const query of queries)assert.ok(query.endsWith('.is("deleted_at",null).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(200)'),query);
+ assert.ok(page.includes('setMessages(ordered);void markRead(ordered.at(-1)?.id??"empty")'));
+ assert.ok(page.includes('setMessages((data??[]).slice().reverse());const {data:url}='));
+ assert.ok(page.includes('setMessages(ordered);const latest=ordered.at(-1);if(latest)setNewMessageId(latest.id)'));
+ const rows=Array.from({length:205},(_,i)=>({id:String(i+1).padStart(3,"0"),created_at:Math.floor(i/2)}));
+ const newest=rows.slice().sort((a,b)=>b.created_at-a.created_at||b.id.localeCompare(a.id)).slice(0,200).reverse();
+ assert.equal(newest.length,200);
+ assert.equal(newest[0].id,"006");
+ assert.equal(newest.at(-1).id,"205");
+ assert.deepEqual(newest.map(m=>m.id),rows.slice(5).map(m=>m.id));
+});

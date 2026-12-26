@@ -325,7 +325,7 @@ function MessagesForViewer({uid}:{uid:string|null}){
  presence.subscribe(async state=>{if(state==="SUBSCRIBED"&&uid)await presence.track({user_id:uid,online_at:new Date().toISOString()})});
  setTypingChannel(presence);
 
- const load=async()=>{const epoch=++loadEpoch;const {data,error}=await client.from("dm_messages").select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_type,reply_to_id").eq("conversation_id",selected).is("deleted_at",null).order("created_at",{ascending:true}).limit(200);if(active&&epoch===loadEpoch){if(error){setError(error.message);if(INBOX_STATE_ENABLED){setMessages([]);setReactions([]);setMediaUrls({});setReplyTo(null)}}else {setMessages(data??[]);void markRead(data?.at(-1)?.id??"empty");
+ const load=async()=>{const epoch=++loadEpoch;const {data,error}=await client.from("dm_messages").select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_type,reply_to_id").eq("conversation_id",selected).is("deleted_at",null).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(200);if(active&&epoch===loadEpoch){if(error){setError(error.message);if(INBOX_STATE_ENABLED){setMessages([]);setReactions([]);setMediaUrls({});setReplyTo(null)}}else {const ordered=(data??[]).slice().reverse();setMessages(ordered);void markRead(ordered.at(-1)?.id??"empty");
  const ids=(data??[]).map(m=>m.id);
  if(ids.length){const {data:rx}=await client.from("dm_reactions").select("message_id,user_id,emoji").in("message_id",ids);if(active&&epoch===loadEpoch)setReactions(rx??[])}else setReactions([]);
  const paths=(data??[]).filter(m=>m.attachment_path).map(m=>m.attachment_path as string);
@@ -406,7 +406,7 @@ function MessagesForViewer({uid}:{uid:string|null}){
  const {error:upErr}=await client.storage.from("dm-attachments").upload(path,file,{contentType:file.type,upsert:false});
  if(upErr){setError(upErr.message);setBusy(false);return}
  const {error:msgErr}=await client.from("dm_messages").insert({conversation_id:selected,sender_id:uid,body:"📎 "+file.name.slice(0,200),attachment_path:path,attachment_type:type,reply_to_id:replyTo?.id??null});
- if(msgErr)setError(directSendFailure(msgErr)==="rejected"?"Message rejected.":"Message not confirmed. Check your conversation or connection before trying again.");else{setReplyTo(null);const {data}=await client.from("dm_messages").select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_type,reply_to_id").eq("conversation_id",selected).is("deleted_at",null).order("created_at",{ascending:true}).limit(200);setMessages(data??[]);const {data:url}=await client.storage.from("dm-attachments").createSignedUrl(path,INBOX_STATE_ENABLED?120:3600);if(url)setMediaUrls(v=>({...v,[path]:url.signedUrl}))}
+ if(msgErr)setError(directSendFailure(msgErr)==="rejected"?"Message rejected.":"Message not confirmed. Check your conversation or connection before trying again.");else{setReplyTo(null);const {data}=await client.from("dm_messages").select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_type,reply_to_id").eq("conversation_id",selected).is("deleted_at",null).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(200);setMessages((data??[]).slice().reverse());const {data:url}=await client.storage.from("dm-attachments").createSignedUrl(path,INBOX_STATE_ENABLED?120:3600);if(url)setMediaUrls(v=>({...v,[path]:url.signedUrl}))}
  setBusy(false)
  }
  async function toggleRecord(){if(recording){recorder.current?.stop();setRecording(false);return}
@@ -448,8 +448,8 @@ function MessagesForViewer({uid}:{uid:string|null}){
    playExpressionSound(replyId?"reply":"send");celebrate(replyId?"💬":"✨",replyId?"reply":"send");
    setDraft(v=>v===original?"":v);setReplyTo(v=>v?.id===replyId?null:v);
    if(typingChannel)void typingChannel.send({type:"broadcast",event:"typing",payload:{user_id:uid,typing:false}});
-   const {data,error:reloadError}=await client.from("dm_messages").select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_type,reply_to_id").eq("conversation_id",thread).is("deleted_at",null).order("created_at",{ascending:true}).limit(200);
-   if(currentDirectAttempt(id,thread)&&!reloadError){setMessages(data??[]);if(data?.length)setNewMessageId(data[data.length-1].id)}
+   const {data,error:reloadError}=await client.from("dm_messages").select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_type,reply_to_id").eq("conversation_id",thread).is("deleted_at",null).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(200);
+   if(currentDirectAttempt(id,thread)&&!reloadError){const ordered=(data??[]).slice().reverse();setMessages(ordered);const latest=ordered.at(-1);if(latest)setNewMessageId(latest.id)}
   }catch{if(!committed)failDirectAttempt(id,thread,body,"unconfirmed")}
   finally{if(sendInFlight.current===id){sendInFlight.current=null;setBusy(false)}}
  }
