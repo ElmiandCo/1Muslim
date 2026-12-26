@@ -36,7 +36,9 @@ export function introFeatureSeeds<T extends GalleryPhoto>(photos:readonly T[]):I
   imageUrl:"https://upload.wikimedia.org/wikipedia/commons/e/ef/Pexels-photo.jpg",
   pageUrl:"https://commons.wikimedia.org/wiki/File:Pexels-photo.jpg",source:"Wikimedia Commons",
   attribution:"Abdulmeilk Aldawsari",license:"CC0 1.0",licenseUrl:"https://creativecommons.org/publicdomain/zero/1.0/"};
- return [market,...tag("City skyline at night","games"),...tag("Space and astronomy","space"),quran,
+ const stories:IntroGalleryPhoto={title:"Stories by HudHud — Muslim Heroes",topic:"Stories",introTopic:"stories",
+  imageUrl:"/stories-by-hudhud-banner.PNG",pageUrl:"/stories",source:"1Muslim.Live"};
+ return [market,stories,...tag("City skyline at night","games"),...tag("Space and astronomy","space"),quran,
   ...tag("Cities and discovery","stories"),...tag("Wildlife and animals","animals"),
   ...tag("Technology and innovation","technology"),...tag("Sports and movement","sports"),
   ...tag("Muslim women and community","community"),...tag("Stars and galaxies","space"),

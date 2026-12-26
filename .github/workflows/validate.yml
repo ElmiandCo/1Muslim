@@ -82,7 +82,9 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository &&
       (github.head_ref == 'bot/v39-issue-1593-45171964688' ||
        github.head_ref == 'feat/revenue-agents-pilot-20261220' ||
-       github.head_ref == 'ui/1shop-icon-only-save-actions-dec23')
+       github.head_ref == 'ui/1shop-icon-only-save-actions-dec23' ||
+       github.head_ref == 'fix/home-night-calm-brand-polish-dec21' ||
+       github.head_ref == 'release/hudhud-visual-tray-dec23')
     # Playwright 1.56.1 supports Noble; ubuntu-latest can advance to an unsupported OS.
     runs-on: ubuntu-24.04
     timeout-minutes: 35
@@ -109,9 +111,10 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
           case "$HEAD_REF" in
-            feat/revenue-agents-pilot-20261220) campaigns=1; icons=0 ;;
-            ui/1shop-icon-only-save-actions-dec23) campaigns=0; icons=1 ;;
-            bot/v39-issue-1593-45171964688) campaigns=0; icons=0 ;;
+            feat/revenue-agents-pilot-20261220) campaigns=1; icons=0; night=0 ;;
+            ui/1shop-icon-only-save-actions-dec23) campaigns=0; icons=1; night=0 ;;
+            fix/home-night-calm-brand-polish-dec21) campaigns=0; icons=0; night=1 ;;
+            release/hudhud-visual-tray-dec23|bot/v39-issue-1593-45171964688) campaigns=0; icons=0; night=0 ;;
             *) exit 1 ;;
           esac
           sudo unshare --net -- bash -c '
@@ -122,6 +125,6 @@ jobs:
               NEXT_PUBLIC_SUPABASE_ANON_KEY=ci-placeholder-anon-key \
               NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=ci-placeholder-publishable-key \
               NEXT_PUBLIC_HUDHUD_GUEST_MAINTENANCE=off NEXT_TELEMETRY_DISABLED=1 \
-              HUDHUD_RELEASE_CAMPAIGNS="$4" HUDHUD_RELEASE_ICON_SAVES="$5" \
+              HUDHUD_RELEASE_CAMPAIGNS="$4" HUDHUD_RELEASE_ICON_SAVES="$5" HUDHUD_RELEASE_NIGHT_SKY="$6" \
               bash -c "set -euo pipefail; ./node_modules/.bin/next build; bash scripts/run-release-browser-smoke.sh"
-          ' -- "$(id -un)" "$HOME" "$PATH" "$campaigns" "$icons"
+          ' -- "$(id -un)" "$HOME" "$PATH" "$campaigns" "$icons" "$night"
