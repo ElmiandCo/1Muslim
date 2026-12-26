@@ -4,6 +4,7 @@ import Link from "next/link";
 import {createClient} from "../../utils/supabase/client";
 import styles from "./FilesWorkspace.module.css";
 import DeviceVoiceRecorder from "./DeviceVoiceRecorder";
+import {canKeepDeviceRecording} from "./device-voice-recorder.mjs";
 import {createFilesViewLease,DEVICE_FILES_REVOKED_EVENT} from "./device-files-owner.mjs";
 type Kind="Photos"|"Videos"|"Audio"|"Documents";
 type Entry={id:string;name:string;byte_size:number;storage_path:string;kind:Kind;mime_type:string};
@@ -62,7 +63,7 @@ export default function FilesWorkspace({ownerId}:{ownerId:string}){
  },[client,lease]);
  useEffect(()=>{if(tool!=="files")clearPreview()},[tool]);
  function addRecording(file:File){
-  if(!signedIn||lease.begin()===null||localRef.current.length>=30||file.size>16*1024*1024)return false;
+  if(!signedIn||lease.begin()===null||!canKeepDeviceRecording(localRef.current.map(entry=>entry.file.size),file.size))return false;
   const entry={id:crypto.randomUUID(),file,url:URL.createObjectURL(file)};
   localRef.current=[entry,...localRef.current];setLocalRecordings(localRef.current);setTool("files");return true;
  }

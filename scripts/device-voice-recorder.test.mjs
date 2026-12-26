@@ -2,7 +2,7 @@ import {readFileSync} from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createDeviceFilesOwnerGuard,createFilesViewLease} from "../app/drive/device-files-owner.mjs";
-import {createDeviceVoiceRecorder,voiceFileExtension,VOICE_MAX_MS,VOICE_MAX_BYTES} from "../app/drive/device-voice-recorder.mjs";
+import {createDeviceVoiceRecorder,voiceFileExtension,VOICE_MAX_MS,VOICE_MAX_BYTES,canKeepDeviceRecording} from "../app/drive/device-voice-recorder.mjs";
 function fixture({deferred=false,failPermission=false,mime="audio/mp4"}={}){
  let time=0,nextTimer=0,timers=new Map(),resolve;
  const tracks=[{stops:0,stop(){this.stops++}},{stops:0,stop(){this.stops++}}];
@@ -125,4 +125,21 @@ test("mounted cloud workspace keeps existing storage separate from device-only r
  assert.match(local,/URL\.createObjectURL/);assert.doesNotMatch(local,/\.upload\(|\.insert\(|addFiles\(/);
  assert.match(workspace,/aria-label="Recordings on this device"/);
  assert.match(workspace,/\{preview&&<a href=\{preview\}/);
+});
+
+test("device recording gallery enforces count, per-file and total byte limits",()=>{
+ const mb=1024*1024,full=[16*mb,16*mb,16*mb];
+ assert.equal(canKeepDeviceRecording([],16*mb),true);
+ assert.equal(canKeepDeviceRecording(full,2*mb),true);
+ assert.equal(canKeepDeviceRecording(full,2*mb+1),false);
+ assert.equal(canKeepDeviceRecording(full,16*mb),false);
+ assert.equal(canKeepDeviceRecording(full.slice(1),16*mb),true);
+ assert.equal(canKeepDeviceRecording(Array(29).fill(1),1),true);
+ assert.equal(canKeepDeviceRecording(Array(30).fill(1),1),false);
+ for(const invalid of [0,-1,NaN,Infinity,16*mb+1])assert.equal(canKeepDeviceRecording([],invalid),false);
+ assert.equal(canKeepDeviceRecording([Infinity],1),false);
+ const workspace=readFileSync(new URL("../app/drive/FilesWorkspace.tsx",import.meta.url),"utf8");
+ const add=workspace.match(/function addRecording\([\s\S]*?\n }/)?.[0]??"";
+ assert.match(add,/canKeepDeviceRecording\(localRef\.current\.map\(entry=>entry\.file\.size\),file\.size\)/);
+ assert.ok(add.indexOf("canKeepDeviceRecording")<add.indexOf("URL.createObjectURL"));
 });

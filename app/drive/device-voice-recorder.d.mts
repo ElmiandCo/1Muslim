@@ -13,3 +13,5 @@ export function createDeviceVoiceRecorder(options:{
  unschedule?:(id:ReturnType<typeof setTimeout>)=>void;
  makeBlob?:(chunks:Blob[],type:string)=>Blob;
 }):DeviceVoiceController;
+
+export function canKeepDeviceRecording(existingSizes:readonly number[],nextBytes:number):boolean;

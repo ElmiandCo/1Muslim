@@ -2,6 +2,11 @@
  * All callbacks are scoped to a single attempt; a late permission grant is closed. */
 export const VOICE_MAX_MS=120000;
 export const VOICE_MAX_BYTES=16*1024*1024;
+/** Bound retained device recordings by both count and aggregate bytes. */
+export function canKeepDeviceRecording(existingSizes,nextBytes){
+ const valid=n=>Number.isSafeInteger(n)&&n>0&&n<=VOICE_MAX_BYTES;
+ return valid(nextBytes)&&existingSizes.length<30&&existingSizes.every(valid)&&existingSizes.reduce((total,n)=>total+n,nextBytes)<=50*1024*1024;
+}
 export function voiceFileExtension(type){
  const mime=String(type||"").split(";")[0].trim().toLowerCase();
  return ({"audio/mp4":"m4a","audio/x-m4a":"m4a","audio/webm":"webm","audio/ogg":"ogg","audio/wav":"wav","audio/x-wav":"wav","audio/aac":"aac"})[mime]??null;
