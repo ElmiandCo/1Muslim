@@ -135,3 +135,24 @@ test("attachment upload and completion stay within original live thread and view
  for(const guard of ["sendInFlight.current!==null||document.hidden","const thread=selected,owner=uid,replyId=replyTo?.id??null","const valid=()=>currentDirectAttempt(id,thread)","if(!valid())return;\n  if(upErr)","client.auth.getUser();\n  if(!valid())return;\n  if(authError||user?.id!==owner)","pendingSend.current={id,thread};inserting=true;\n  const {error:msgErr}=await client.from(\"dm_messages\").insert({conversation_id:thread,sender_id:owner","if(!valid())return;\n  pendingSend.current=null;","limit(200);\n  if(!valid())return;\n  if(!reloadError)setMessages","if(valid()&&url)setMediaUrls","finally{if(sendInFlight.current===id){sendInFlight.current=null;setBusy(false)}}"])assert.ok(upload.includes(guard),guard);
  assert.equal((upload.match(/\.insert\(/g)||[]).length,1);
 });
+
+import {homePhotoLink,homePhotoUrl,homePhotoNeedsRenewal} from '../app/lib/home-messenger-photo-link.ts';
+test('Home photo links renew before conservative expiry without extending server TTL or crossing scope',()=>{
+ const link=homePhotoLink('https://example.invalid/signed','A:0',1000,120);
+ assert.equal(link.expiresAt,116000);
+ assert.equal(homePhotoNeedsRenewal(link,'A:0',100999),false);
+ assert.equal(homePhotoNeedsRenewal(link,'A:0',101000),true);
+ assert.equal(homePhotoUrl(link,'A:0',115999),link.url);
+ assert.equal(homePhotoUrl(link,'A:0',116000),undefined);
+ assert.equal(homePhotoUrl(link,'B:0',1000),undefined);
+ assert.equal(homePhotoUrl(link,'A:1',1000),undefined);
+ assert.equal(homePhotoNeedsRenewal(undefined,'A:0',1000),true);
+ const renewed=homePhotoLink('https://example.invalid/new','A:0',101000,120);
+ assert.equal(homePhotoNeedsRenewal(renewed,'A:0',116000),false);
+ assert.equal(homePhotoUrl(renewed,'A:0',116000),renewed.url);
+});
+test('Home photo renewal is scoped, bounded and rechecks expiry before opening a link',()=>{
+ const page=readFileSync(new URL('../app/components/HomeMessagesChooser.tsx',import.meta.url),'utf8');
+ for(const guard of ['const photoPathsKey=JSON.stringify','if(!valid()||document.hidden||inFlight)return','user?.id!==uid||!valid()','if(!valid())return;','homePhotoNeedsRenewal(cache[path],photoScope,now)','window.setInterval(()=>void refresh(),5000)','alive=false;window.clearInterval(timer)','homePhotoUrl(photoUrls[m.attachment_path??""],photoScope,Date.now())','e.preventDefault();setPhotoUrls(v=>({...v}))'])assert.ok(page.includes(guard),guard);
+ assert.ok(page.includes('createSignedUrl(p,INBOX_STATE_ENABLED?120:3600)'));
+});

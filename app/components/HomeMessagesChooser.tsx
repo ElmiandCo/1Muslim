@@ -6,6 +6,7 @@ import styles from "./home-messenger.module.css";
 import {messengerAvatarUrl} from "../lib/messenger-avatar";
 import {INBOX_STATE_ENABLED,useMessengerInboxState} from "./useMessengerInboxState";
 import {dateMs,inboxKey,inboxVisibility,inboxUnread} from "../lib/messenger-inbox-state";
+import {homePhotoLink,homePhotoUrl,homePhotoNeedsRenewal,type HomePhotoLink} from "../lib/home-messenger-photo-link";
 type Participant={conversation_id:string;user_id:string};
 type Msg={id:string;conversation_id:string;sender_id:string;body:string;created_at:string;attachment_path:string|null;attachment_type:string|null};
 type Profile={id:string;display_name:string|null;username:string|null;gender?:string|null;avatar_gender?:string|null;avatar_config?:Record<string,unknown>|null;avatar_url?:string|null};
@@ -49,7 +50,7 @@ function HomeMessagesForViewer({uid}:{uid:string|null}){
  const [draft,setDraft]=useState("");
  const [busy,setBusy]=useState(false);
  const photoInput=useRef<HTMLInputElement>(null);
- const [photoUrls,setPhotoUrls]=useState<Record<string,string>>({});
+ const [photoUrls,setPhotoUrls]=useState<Record<string,HomePhotoLink>>({});
  const [error,setError]=useState("");
  const [newChat,setNewChat]=useState(false);
  const [candidates,setCandidates]=useState<Profile[]>([]);
@@ -111,7 +112,48 @@ function HomeMessagesForViewer({uid}:{uid:string|null}){
   if(lastRead.current!==readKey){lastRead.current=readKey;const {error:readError}=await markRead(selected);
    if(valid()){if(readError)lastRead.current="";else setUnread(prev=>({...prev,[selected]:0}))}}
  },[db,selected,uid,selectedAllowed,historyCutoff,markRead]);
- useEffect(()=>{let alive=true;const paths=[...new Set(visibleMessages.filter(m=>m.attachment_type==="image"&&m.attachment_path).map(m=>m.attachment_path!))].filter(p=>!photoUrls[p]);if(paths.length)void Promise.all(paths.map(async p=>{const {data}=await db.storage.from("dm-attachments").createSignedUrl(p,INBOX_STATE_ENABLED?120:3600);return [p,data?.signedUrl] as const})).then(rows=>{const valid=rows.filter((x): x is readonly [string,string]=>typeof x[1]==="string");if(alive&&valid.length&&access.current.selectedAllowed&&access.current.selected===selected&&access.current.historyCutoff===historyCutoff)setPhotoUrls(v=>({...v,...Object.fromEntries(valid)}))});return()=>{alive=false}},[db,visibleMessages,photoUrls,selected,historyCutoff]);
+ // Stable path key: five-second message polling must not restart photo signing.
+ const photoScope=JSON.stringify([selected,historyCutoff]);
+ const photoPathsKey=JSON.stringify([...new Set(visibleMessages.filter(m=>m.attachment_type==="image"&&m.attachment_path).map(m=>m.attachment_path!))].sort());
+ useEffect(()=>{
+  let alive=true,inFlight=false;
+  const paths=JSON.parse(photoPathsKey) as string[];
+  const cache:Record<string,HomePhotoLink>={};
+  setPhotoUrls({});
+  if(!selectedAllowed||!selected||!uid||!paths.length)return;
+  const valid=()=>alive&&access.current.selectedAllowed&&access.current.selected===selected&&access.current.historyCutoff===historyCutoff;
+  const refresh=async()=>{
+   if(!valid()||document.hidden||inFlight)return;
+   const now=Date.now();let expired=false;
+   for(const path of paths)if(cache[path]&&!homePhotoUrl(cache[path],photoScope,now)){delete cache[path];expired=true}
+   if(expired)setPhotoUrls({...cache});
+   const due=paths.filter(path=>homePhotoNeedsRenewal(cache[path],photoScope,now));
+   if(!due.length)return;
+   inFlight=true;
+   try{
+    const {data:{user},error:authError}=await db.auth.getUser();
+    if(authError||user?.id!==uid||!valid())return;
+    const startedAt=Date.now();
+    const results=await Promise.allSettled(due.map(async p=>{
+     const {data,error}=await db.storage.from("dm-attachments").createSignedUrl(p,INBOX_STATE_ENABLED?120:3600);
+     return [p,!error&&data?.signedUrl?homePhotoLink(data.signedUrl,photoScope,startedAt,INBOX_STATE_ENABLED?120:3600):undefined] as const;
+    }));
+    if(!valid())return;
+    let changed=false;
+    for(const result of results)if(result.status==="fulfilled"){
+     const [path,link]=result.value;
+     if(link&&homePhotoUrl(link,photoScope,Date.now())){cache[path]=link;changed=true}
+    }
+    if(changed)setPhotoUrls({...cache});
+   }catch{/* A failed refresh retains only the remaining valid lifetime; retry on the next tick. */}
+   finally{inFlight=false}
+  };
+  void refresh();
+  const timer=window.setInterval(()=>void refresh(),5000);
+  const resume=()=>{if(!document.hidden)void refresh()};
+  document.addEventListener("visibilitychange",resume);
+  return()=>{alive=false;window.clearInterval(timer);document.removeEventListener("visibilitychange",resume)};
+ },[db,uid,selected,selectedAllowed,historyCutoff,photoScope,photoPathsKey]);
  useEffect(()=>{void loadMessages();const t=setInterval(()=>void loadMessages(),5000);return()=>clearInterval(t)},[loadMessages]);
  const open=(id:string)=>{if(!threadAllowed(id)){setError("This conversation is unavailable. Manage it in Messenger.");return}setSelected(id);setMobileThread(true);setNewChat(false);setError("");setUnread(prev=>({...prev,[id]:0}));};
  const send=async()=>{if(!uid||!selected||!selectedAllowed||!draft.trim()||busy)return;setBusy(true);setError("");const {error:err}=await db.from("dm_messages").insert({conversation_id:selected,sender_id:uid,body:draft.trim()});if(err)setError(err.message);else{setDraft("");await loadMessages()}setBusy(false)};
@@ -161,7 +203,7 @@ function HomeMessagesForViewer({uid}:{uid:string|null}){
  </aside>
  <section className={`${styles.thread} ${!mobileThread?styles.mobileHiddenThread:""}`}>
  <div className={styles.threadHeader}><Link href={current?`/messages/sync?recipient=${encodeURIComponent(current.user_id)}`:"/messages/sync"} aria-label={current?`Ping ${name(current.user_id)}`:"Open Ping"} title="Ping" style={{marginLeft:"auto",order:10,display:"inline-flex",alignItems:"center",justifyContent:"center",padding:"8px 14px",borderRadius:24,border:"1px solid #bca782",background:"rgba(12,12,16,.92)",color:"#e8d5a8",fontWeight:700,fontSize:13,textDecoration:"none",boxShadow:"0 6px 24px #0003",whiteSpace:"nowrap"}}>🔗 Ping</Link>{mobileThread&&<button className={styles.back} onClick={()=>{setMobileThread(false);setSelected(null);setMessages([])}} aria-label="Back to conversations">‹</button>}{current?portrait(profiles[current.user_id]):<span className={styles.avatar}>💬</span>}<span><strong>{current?name(current.user_id):"Your messages"}</strong><small>{current?"Private conversation":"Select a conversation to begin"}</small></span></div>
- <div className={styles.messages}>{selectedAllowed?visibleMessages.map(m=><div key={m.id} className={`${styles.bubble} ${m.sender_id===uid?styles.mine:""}`}><small>{m.sender_id===uid?"You":current?name(current.user_id):"Member"} · {new Date(m.created_at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}</small>{m.attachment_type!=="image"&&<span>{m.body}</span>}{m.attachment_type==="image"&&m.attachment_path&&(photoUrls[m.attachment_path]?<a href={photoUrls[m.attachment_path]} target="_blank" rel="noopener noreferrer" aria-label="View full image"><img src={photoUrls[m.attachment_path]} alt="Shared photo" loading="lazy" style={{display:"block",maxWidth:"100%",maxHeight:260,borderRadius:12,objectFit:"contain",marginTop:6}}/></a>:<small>Loading photo…</small>)}</div>):<div className={styles.empty}>Select a conversation from the left, or start a new message. 💚</div>}</div>
+ <div className={styles.messages}>{selectedAllowed?visibleMessages.map(m=>{const photoUrl=homePhotoUrl(photoUrls[m.attachment_path??""],photoScope,Date.now());return <div key={m.id} className={`${styles.bubble} ${m.sender_id===uid?styles.mine:""}`}><small>{m.sender_id===uid?"You":current?name(current.user_id):"Member"} · {new Date(m.created_at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}</small>{m.attachment_type!=="image"&&<span>{m.body}</span>}{m.attachment_type==="image"&&m.attachment_path&&(photoUrl?<a href={photoUrl} onClick={e=>{if(!homePhotoUrl(photoUrls[m.attachment_path!],photoScope,Date.now())){e.preventDefault();setPhotoUrls(v=>({...v}))}}} target="_blank" rel="noopener noreferrer" aria-label="View full image"><img src={photoUrl} alt="Shared photo" loading="lazy" style={{display:"block",maxWidth:"100%",maxHeight:260,borderRadius:12,objectFit:"contain",marginTop:6}}/></a>:<small>Loading photo…</small>)}</div>}):<div className={styles.empty}>Select a conversation from the left, or start a new message. 💚</div>}</div>
  <form className={styles.composer} onSubmit={e=>{e.preventDefault();void send()}}><input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={e=>{const file=e.target.files?.[0];if(file)void sendPhoto(file);e.target.value=""}}/><button type="button" disabled={!selectedAllowed||!uid||busy} onClick={()=>photoInput.current?.click()} title="Attach photo" aria-label="Attach photo" style={{background:"rgba(9,11,17,.9)",border:"1px solid rgba(206,215,228,.55)",fontSize:19}}>📷</button><input aria-label="Write a message" placeholder="Write a message..." value={draft} onChange={e=>setDraft(e.target.value)} disabled={!selectedAllowed||!uid}/><button type="submit" disabled={!selectedAllowed||!draft.trim()||busy} aria-label="Send message">➤</button></form>
  </section></div>{(error||inbox.error)&&<p role="alert" className={styles.error}>{error||inbox.error}</p>}</div>
 }
