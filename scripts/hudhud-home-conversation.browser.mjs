@@ -274,4 +274,12 @@ async function exercise(browser,member,mobile){
 }
 const mobile=process.argv[2]!=="chromium";
 let browser;
-try{browser=mobile?await webkit.launch():await chromium.launch({executablePath:process.env.HUDHUD_CHROME,args:["--disable-gpu"]});for(const member of [false,true])await exercise(browser,member,mobile)}finally{try{await browser?.close()}finally{await auth?.close()}}
+async function exerciseAccounts(run, report) {
+ const failures=[];
+ for(const member of [false,true]){
+  try{await run(member)}
+  catch(error){const account=member?"member":"guest";failures.push(error);report(account,error)}
+ }
+ if(failures.length)throw new AggregateError(failures,"One or more Home account cases failed");
+}
+try{browser=mobile?await webkit.launch():await chromium.launch({executablePath:process.env.HUDHUD_CHROME,args:["--disable-gpu"]});await exerciseAccounts(member=>exercise(browser,member,mobile),(account,error)=>console.error("FAIL Home account case:",account,error))}finally{try{await browser?.close()}finally{await auth?.close()}}
