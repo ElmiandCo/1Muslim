@@ -114,3 +114,17 @@ test("Marked scene headings own their wrapped paragraph, not the next heading or
  assert.ok(hudHudVisualKeywordCues("Explain landscapes",comparison).some(c=>c.query==="desert dunes landscape"));
  assert.deepEqual(hudHudVisualKeywordCues("No images please",answer),[]);
 });
+
+
+test("Plain numbered public headings protect their own narration and permit a short A-B-A return",()=>{
+ const question="Explain family activities and travel";
+ const answer="1. Planning Salah\nStop during a family road trip.\n2. Halal Food\nEat before crossing mountains.";
+ const cues=hudHudVisualKeywordCues(question,answer);
+ assert.deepEqual(cues.map(c=>c.query),["Muslim salah prayer mosque","halal food meals picnic"]);
+ assert.ok(cues.every(c=>answer.slice(c.start,c.end)===c.spoken));
+ const revisit="1. Planning Salah: Stop.\n2. Halal Food: Eat.\n3. Planning Salah: Pray.";
+ assert.deepEqual(hudHudVisualKeywordCues(question,revisit).map(c=>c.query),["Muslim salah prayer mosque","halal food meals picnic","Muslim salah prayer mosque"]);
+ assert.deepEqual(hudHudKeywordImageTopics(question,revisit),["Muslim salah prayer mosque","halal food meals picnic"]);
+ assert.deepEqual(hudHudVisualKeywordCues("No images please",answer),[]);
+ assert.deepEqual(hudHudVisualKeywordCues(question,"Salah. Salah. Salah.").map(c=>c.query),["Muslim salah prayer mosque"]);
+});

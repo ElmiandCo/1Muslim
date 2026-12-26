@@ -29,7 +29,13 @@ function hudHudPublicHeadingWindows(source:string){
   const line=match[0],start=match.index??0,end=start+line.length;
   const inline=line.match(/^[ \t]*(?:#{1,4}[ \t]+)?(?:(?:\d{1,2}[.)]|[-•])[ \t]+)?(?:\*\*)?([^:\r\n]{3,75}?)(?:\*\*)?:[^\r\n]*$/);
   const standalone=line.match(/^[ \t]*(?:#{1,4}[ \t]+(.{3,75})|(?:(?:\d{1,2}[.)]|[-•])[ \t]+)?\*\*(.{3,75})\*\*)[ \t]*$/);
-  const heading=(inline?.[1]||standalone?.[1]||standalone?.[2]||"").replace(/\*/g,"").trim();
+  // Plain numbered/bulleted labels are also emitted by the narration model.
+  // Accept only a complete known public label, not arbitrary list sentences.
+  const plain=line.match(/^[ \t]*(?:\d{1,2}[.)]|[-•])[ \t]+([^.!?:\r\n]{3,75})[ \t]*$/)?.[1]?.trim();
+  const plainHeading=plain&&HUDHUD_PUBLIC_PHOTO_TOPICS.some(topic=>{
+   const hit=plain.match(topic.spoken);return hit?.[0].toLowerCase()===plain.toLowerCase();
+  })?plain:"";
+  const heading=(inline?.[1]||standalone?.[1]||standalone?.[2]||plainHeading||"").replace(/\*/g,"").trim();
   const marked=Boolean(standalone||/^[ \t]*(?:#{1,4}[ \t]+|(?:\d{1,2}[.)]|[-•])[ \t]+|\*\*)/.test(line));
   return {start,end,heading,marked,hasBody:Boolean(inline&&line.slice(line.indexOf(":")+1).replace(/\*/g,"").trim())};
  });
@@ -129,7 +135,15 @@ export function hudHudVisualKeywordCues(
   // Preserve the established debounce for all non-film public subjects.
   if(/ movie poster$/i.test(cue.query)&&last!==-10000){
    if(selected[selected.length-1]?.query.toLowerCase()===key)continue;
-  }else if(cue.start-last<85)continue;
+  }else if(cue.start-last<85){
+   // A real A → B → A heading transition is not a duplicate mention.
+   // Keep the debounce within one beat and for unstructured incidental words.
+   const previous=selected[selected.length-1];
+   const revisitsHeading=previous&&previous.query.toLowerCase()!==key&&
+    headingWindows.some(window=>window.query===cue.query&&cue.start>=window.start&&
+     cue.start<window.end&&previous.start<window.start);
+   if(!revisitsHeading)continue;
+  }
   seenByQuery.set(key,cue.start);
   selected.push(cue);
   if(selected.length>=bounded)break;
