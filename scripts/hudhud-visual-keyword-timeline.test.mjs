@@ -75,3 +75,15 @@ test("Visual program is bounded: no artificial narration timestamps or extra sli
  assert.match(source,/hudHudOpenPhotoTopics\(question,answer\)/);
  assert.match(source,/noImages\|\|exactVerse\|\|privateInfo/);
 });
+
+test("Explicit scene headings prevent incidental public nouns from hijacking their visual cue",()=>{
+ const answer="1. Planning Salah: Stop for prayers during a family road trip.\n2. Halal Food: Eat together before visiting the mosque.\n3. Mountains: The trail passes through forests and deserts.\n4. Solar panels: Solar power may be used near mountains.";
+ const question="Explain family travel and renewable energy";
+ const cues=hudHudVisualKeywordCues(question,answer);
+ const queries=cues.map(c=>c.query);
+ assert.deepEqual(queries,["Muslim salah prayer mosque","halal food meals picnic","mountain nature landscape","solar panels renewable energy"]);
+ assert.ok(cues.every(c=>answer.slice(c.start,c.end)===c.spoken));
+ const comparison="1. Mountains and deserts: Compare landscapes.";
+ assert.ok(hudHudVisualKeywordCues("Explain landscapes",comparison).some(c=>c.query==="desert dunes landscape"));
+ assert.deepEqual(hudHudVisualKeywordCues("No images please",answer),[]);
+});

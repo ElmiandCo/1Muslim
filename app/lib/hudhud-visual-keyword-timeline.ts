@@ -20,6 +20,21 @@ const GENERIC_NONVISUAL=/^(?:and|or|but|the|a|an|because|therefore|then|also|how
 const escapeRegExp=(value:string)=>value.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
 const specialPlaces=new Set(["new-york-landmark","california-landmark","texas-map"]);
 
+// A short, explicit scene heading owns its line. A later incidental
+// public noun must not replace its image while that same scene is spoken.
+// Multiple-topic headings remain unlocked; exact person/model/landmark
+// lanes below still independently enforce their established evidence rules.
+function hudHudPublicHeadingWindows(source:string){
+ return [...source.matchAll(/^[ \t]*(?:(?:\d{1,2}[.)]|[-•])[ \t]+)?(?:\*\*)?([^:\r\n]{3,75}?)(?:\*\*)?:[^\r\n]*/gm)].flatMap(match=>{
+  const heading=match[1].replace(/\*/g,"").trim();
+  if(heading.split(/\s+/).length>8||/\b(?:and|or|versus|vs)\b/i.test(heading))return [];
+  const topics=HUDHUD_PUBLIC_PHOTO_TOPICS.filter(topic=>topic.spoken.test(heading));
+  if(topics.length!==1)return [];
+  const start=match.index??0;
+  return [{start,end:start+match[0].length,query:topics[0].query}];
+ });
+}
+
 /** Select meaningful mention offsets, ordered in the response as spoken.
  * Keeps duplicate subjects only when repeated much later, for revisiting a
  * visual; no raw transcripts, speech audio, history or local storage used.
@@ -38,11 +53,13 @@ export function hudHudVisualKeywordCues(
    spoken:identified.title,query:hudHudIdentifiedScreenStillQuery(identified.title),kind:"topic"}];
  }
  const bounded=Math.min(20,Math.floor(limit));
+ const headingWindows=compound?[]:hudHudPublicHeadingWindows(source);
  for(const topic of HUDHUD_PUBLIC_PHOTO_TOPICS){
   const flags=topic.spoken.flags.includes("g")?topic.spoken.flags:topic.spoken.flags+"g";
   for(const match of source.matchAll(new RegExp(topic.spoken.source,flags))){
    const start=match.index??-1,spoken=match[0];
    if(start<0||GENERIC_NONVISUAL.test(spoken))continue;
+   if(headingWindows.some(window=>start>=window.start&&start<window.end&&topic.query!==window.query))continue;
    cues.push({start,end:start+spoken.length,spoken,query:topic.query,
     kind:specialPlaces.has(topic.id)?"place":"topic"});
   }
