@@ -12,9 +12,9 @@ const {webkit,chromium}=createRequire(import.meta.url)("playwright");
 const auth=await startShopAuthFixture({appOrigin:origin});
 const failures=[];
 const owner="11111111-1111-4111-8111-111111111111";
-async function exercise(browser,mobile,path){
+async function exercise(browser,mobile,path,returnCase=null){
  const ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:900},isMobile:mobile,hasTouch:mobile,reducedMotion:"reduce",serviceWorkers:"block"});
- const tag=(mobile?"WebKit phone":"Chromium desktop")+" "+path;
+ const tag=(mobile?"WebKit phone":"Chromium desktop")+" "+path+(returnCase?" "+returnCase:"");
  const writes=[],before=auth.calls.length;
  try{
   await ctx.addCookies([auth.cookie]);
@@ -28,19 +28,21 @@ async function exercise(browser,mobile,path){
     const headers={"access-control-allow-origin":origin,"access-control-allow-credentials":"true","cache-control":"no-store"};
     if(p==="/rest/v1/profiles"){
      if(req.headers().authorization!=="Bearer "+auth.token)return route.fulfill({status:401,headers,json:{message:"fixture authentication required"}});
-     const profile={id:owner,shahada_verified_at:null,display_name:"Fixture",first_name:"Release",last_name:"Fixture",username:"release-fixture"};
+     const profile={id:owner,shahada_verified_at:returnCase==="verified-resume"?"2026-12-01T00:00:00.000Z":null,display_name:"Fixture",first_name:"Release",last_name:"Fixture",username:"release-fixture"};
      return route.fulfill({headers,json:req.headers().accept?.includes("vnd.pgrst.object")?profile:[profile]});
     }
     return route.fulfill({headers,json:[]});
    }
    if(p.startsWith("/api/"))return route.fulfill({json:{items:[],results:[]}});
+   if(returnCase&&p==="/profile"&&["GET","HEAD"].includes(method))return route.continue();
    if(p==="/onboarding"||allowedLocalRead(origin,req.url(),method))return route.continue();
    return route.abort();
   });
   const page=await ctx.newPage();
   page.setDefaultTimeout(15000);
-  await page.addInitScript(()=>{
+  await page.addInitScript(({profileReturn})=>{
    if(location.hostname!=="127.0.0.1")return;
+   if(profileReturn&&location.pathname==="/onboarding")sessionStorage.setItem("1muslim:auth-return","/search");
    const probe={mode:"defer",calls:0,pending:null,tracks:[],recognizer:null};
    class FixtureRecognition {
     start(){probe.recognizer=this}
@@ -67,7 +69,7 @@ async function exercise(browser,mobile,path){
     return dest.stream;
    }});
    window.releaseShahadaProbe=probe;
-  });
+  },{profileReturn:Boolean(returnCase)});
   await page.goto(origin+path,{waitUntil:"domcontentloaded"});
   const root=page.locator('section[aria-label="HudHud Shahada"]');
   const button=name=>root.getByRole("button",{name,exact:typeof name==="string"});
@@ -76,6 +78,22 @@ async function exercise(browser,mobile,path){
   const terms=root.getByRole("checkbox",{name:/I agree to the/});
   const status=text=>root.getByRole("status").filter({hasText:text}).waitFor();
   const signal=root.locator(".hudV2LiveWords");
+  if(returnCase){
+   if(returnCase==="exit"){
+    await root.waitFor();
+    await button(start).waitFor();
+    assert.equal(await page.evaluate(()=>sessionStorage.getItem("1muslim:auth-return")),"/search",tag+" stale return fixture");
+    assert.equal(await page.evaluate(()=>window.releaseShahadaProbe.calls),0,tag+" no automatic capture before exit");
+    await tap("Back to 1Muslim");
+   }
+   await page.waitForURL(url=>url.origin===origin&&url.pathname==="/profile",{waitUntil:"domcontentloaded"});
+   assert.equal(new URL(page.url()).pathname,"/profile",tag+" canonical Profile destination");
+   assert.equal(await page.evaluate(()=>window.releaseShahadaProbe.calls),0,tag+" no capture");
+   assert.deepEqual(writes,[],tag+" no application writes");
+   assert.deepEqual(auth.calls.slice(before).filter(c=>!["GET","HEAD","OPTIONS"].includes(c.method)),[],tag+" no fixture mutation");
+   console.log("PASS mounted Shahada Profile navigation",tag,"real destination, no capture or persistence");
+   return;
+  }
   await root.waitFor();
   await button(start).waitFor();
   assert.equal(await button(start).isEnabled(),false,tag+" explicit terms required");
@@ -124,8 +142,8 @@ try{
  for(const [engine,mobile] of [[webkit,true],[chromium,false]]){
   const browser=await engine.launch();
   try{
-   for(const path of ["/search?auth=shahada","/onboarding"]){
-    try{await exercise(browser,mobile,path)}catch(e){failures.push(e);console.error("FAIL Shahada",mobile?"WebKit":"Chromium",path,e.message)}
+   for(const [path,returnCase] of [["/search?auth=shahada",null],["/onboarding",null],["/onboarding?return=profile","exit"],["/onboarding?return=profile","verified-resume"]]){
+    try{await exercise(browser,mobile,path,returnCase)}catch(e){failures.push(e);console.error("FAIL Shahada",mobile?"WebKit":"Chromium",path,returnCase,e.message)}
    }
   }finally{await browser.close()}
  }
