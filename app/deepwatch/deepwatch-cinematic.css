@@ -364,3 +364,144 @@
  .deepwatch .dwHomeInspiredPlayer .deepwatchSettings,
  .deepwatch .dwHomeInspiredPlayer .dwPlayerMore{transition:none!important}
 }
+
+
+/* DeepWatch unified appearance: one-tap day/night.
+   This is last intentionally: deepwatch.css has legacy !important dark
+   backgrounds; applying the resolved route mode must color the entire shell,
+   not just its header. Artwork, video pixels and poster overlays are exempt. */
+.deepwatch.dwPlatform.dwCinematicRebuild{
+ --dw-bg:#fff;--dw-fg:#151719;--dw-sub:#52575d;
+ --dw-chip:#fff;--dw-chip-on:#fff;--dw-chip-on-fg:#151719;
+ --dw-veil:#fff;--dw-hover:#f2f2f2;
+ --dw-glass:#fff;--dw-glass-edge:rgba(17,24,39,.18);
+ --dw-player-surface:#fff;
+ background:#fff!important;color:var(--dw-fg);
+ color-scheme:light;
+}
+.deepwatch.dwPlatform.dwCinematicRebuild.dwPlatformNight{
+ --dw-bg:#000;--dw-fg:#f5f5f5;--dw-sub:#c5c5c5;
+ --dw-chip:#000;--dw-chip-on:#000;--dw-chip-on-fg:#f5f5f5;
+ --dw-veil:#000;--dw-hover:#171717;
+ --dw-glass:#000;--dw-glass-edge:rgba(255,255,255,.23);
+ --dw-player-surface:#000;
+ background:#000!important;color:var(--dw-fg);
+ color-scheme:dark;
+}
+/* The page behind hero, quick actions, rails and browsing never gets an
+   independent dark gradient in daylight mode. */
+.deepwatch.dwCinematicRebuild .dwPlatformHeader,
+.deepwatch.dwCinematicRebuild .dwCinematicLanding,
+.deepwatch.dwCinematicRebuild .dwHomeSpotlight,
+.deepwatch.dwCinematicRebuild .dwHomeContinue,
+.deepwatch.dwCinematicRebuild .dwHomeDiscover,
+.deepwatch.dwCinematicRebuild .dwReferenceRails,
+.deepwatch.dwCinematicRebuild .deepwatchSurahLibrary,
+.deepwatch.dwCinematicRebuild .dwPlatformFeed{
+ background:var(--dw-bg);color:var(--dw-fg);
+}
+.deepwatch.dwCinematicRebuild .dwPlatformHeader{
+ background:var(--dw-bg);border-bottom:1px solid var(--dw-glass-edge);
+}
+.deepwatch.dwCinematicRebuild .dwPlatformCategories button{
+ background:var(--dw-bg);color:var(--dw-fg);
+ border:1px solid var(--dw-glass-edge);
+}
+.deepwatch.dwCinematicRebuild .dwPlatformCategories button[aria-current="page"]{
+ background:var(--dw-bg);color:var(--dw-fg);border-color:var(--dw-gold);
+ box-shadow:inset 0 -3px 0 var(--dw-gold);
+}
+.deepwatch.dwCinematicRebuild .dwHomeQuickActions,
+.deepwatch.dwCinematicRebuild .dwHomeTransport button,
+.deepwatch.dwCinematicRebuild .dwPlatformSearch,
+.deepwatch.dwCinematicRebuild .dwPlatformBack,
+.deepwatch.dwCinematicRebuild .dwPlatformTool{
+ background:var(--dw-bg);color:var(--dw-fg);border-color:var(--dw-glass-edge);
+}
+.deepwatch.dwCinematicRebuild .dwHomeTransport .dwHomeTransportMain{
+ background:var(--dw-bg);color:var(--dw-fg);
+ border:2px solid var(--dw-gold);box-shadow:0 5px 22px #00000017;
+}
+.deepwatch.dwCinematicRebuild .dwHomeQuickActions button:first-child{
+ background:var(--dw-bg);color:var(--dw-fg);
+ box-shadow:inset 0 0 0 2px var(--dw-gold);
+}
+.deepwatch.dwCinematicRebuild .dwHomeCategoryCard{
+ background:var(--dw-bg);color:var(--dw-fg);
+ border-color:var(--dw-glass-edge);
+}
+.deepwatch.dwCinematicRebuild .dwHomeCategoryCard small{color:var(--dw-sub)}
+/* Movie posters keep their colors and intentional white-over-image labels. */
+.deepwatch.dwCinematicRebuild .deepwatchRow h2,
+.deepwatch.dwCinematicRebuild .dwReferenceRowHeading h2,
+.deepwatch.dwCinematicRebuild .dwReferenceRowHeading button{
+ color:var(--dw-fg);
+}
+.deepwatch.dwCinematicRebuild .dwCollectionCount,
+.deepwatch.dwCinematicRebuild .dwCollectionViewAll{color:var(--dw-sub)}
+.deepwatch.dwCinematicRebuild .deepwatchLiveSpotlight{
+ background:var(--dw-bg);color:var(--dw-fg);border-color:var(--dw-glass-edge);
+}
+.deepwatch.dwCinematicRebuild .deepwatchLiveSpotlightCopy p{color:var(--dw-sub)}
+.deepwatch.dwCinematicRebuild .deepwatchSurahIntro p{color:var(--dw-sub)}
+.deepwatch.dwCinematicRebuild .deepwatchSurahChapter,
+.deepwatch.dwCinematicRebuild .deepwatchSurahControls button,
+.deepwatch.dwCinematicRebuild .deepwatchSurahControls a{
+ background:var(--dw-bg);color:var(--dw-fg);
+ border-color:var(--dw-glass-edge);
+}
+.deepwatch.dwCinematicRebuild .deepwatchSurahControls button[aria-pressed="true"]{
+ box-shadow:inset 0 0 0 2px var(--dw-gold);
+}
+.deepwatch.dwCinematicRebuild section[aria-label="International video categories"] button,
+.deepwatch.dwCinematicRebuild section[aria-label="Somali video categories"] button{
+ background:var(--dw-bg)!important;color:var(--dw-fg)!important;
+ border-color:var(--dw-glass-edge)!important;
+}
+.deepwatch.dwCinematicRebuild section[aria-label="International video categories"] button[aria-pressed="true"],
+.deepwatch.dwCinematicRebuild section[aria-label="Somali video categories"] button[aria-pressed="true"]{
+ box-shadow:inset 0 0 0 2px var(--dw-gold);
+}
+/* The theater/player shell inherited an unconditional black !important radial
+   gradient from the legacy catalog; respect the active appearance instead. */
+.deepwatch.dwPlatform.dwCinematicRebuild .dwHomeInspiredPlayer.dwRedesigned{
+ background:var(--dw-bg)!important;color:var(--dw-fg);
+}
+.deepwatch.dwCinematicRebuild .dwHomeInspiredPlayer.dwRedesigned .deepwatchScreenInner,
+.deepwatch.dwCinematicRebuild .dwHomeInspiredPlayer.dwRedesigned .deepwatchScreenTop,
+.deepwatch.dwCinematicRebuild .dwHomeInspiredPlayer.dwRedesigned .dwDiscussionTabs,
+.deepwatch.dwCinematicRebuild .dwHomeInspiredPlayer.dwRedesigned .dwDiscussionPane,
+.deepwatch.dwCinematicRebuild .dwHomeInspiredPlayer.dwRedesigned .dwTimedComposer{
+ background:var(--dw-bg);color:var(--dw-fg);
+ border-color:var(--dw-glass-edge);
+ box-shadow:none;
+}
+.deepwatch.dwCinematicRebuild .dwHomeInspiredPlayer.dwRedesigned .deepwatchScreenTop button,
+.deepwatch.dwCinematicRebuild .dwHomeInspiredPlayer.dwRedesigned .dwTimedHeading button,
+.deepwatch.dwCinematicRebuild .dwHomeInspiredPlayer .dwDiscussionVisibility button{
+ background:var(--dw-bg);color:var(--dw-fg);border-color:var(--dw-glass-edge);
+}
+.deepwatch.dwCinematicRebuild .dwHomeInspiredPlayer.dwRedesigned .dwTimedHeading,
+.deepwatch.dwCinematicRebuild .dwHomeInspiredPlayer.dwRedesigned .dwTimedComposer input{
+ color:var(--dw-fg);
+}
+.deepwatch.dwCinematicRebuild .dwHomeInspiredPlayer.dwRedesigned .dwDiscussionTabs button[aria-selected="true"]{
+ background:var(--dw-bg);color:var(--dw-fg);border:1px solid var(--dw-gold);
+ box-shadow:inset 0 -2px 0 var(--dw-gold);
+}
+/* One prominent 44px tap target, not an expandable settings panel. */
+.deepwatch.dwCinematicRebuild .dwAppearanceToggle{
+ width:44px;height:44px;min-width:44px;
+ border:1px solid var(--dw-gold);
+ border-radius:50%;
+ display:grid;place-items:center;
+ -webkit-tap-highlight-color:transparent;
+ transition:transform .18s ease,background .2s ease,box-shadow .2s ease;
+}
+.deepwatch.dwCinematicRebuild .dwAppearanceToggle:active{transform:scale(.94)}
+.deepwatch.dwCinematicRebuild .dwAppearanceToggle:focus-visible{
+ outline:3px solid var(--dw-gold);outline-offset:3px;
+}
+@media(prefers-reduced-motion:reduce){
+ .deepwatch.dwCinematicRebuild .dwAppearanceToggle{transition:none}
+}

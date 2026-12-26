@@ -20,5 +20,51 @@
 .sectionTitle{margin:10px 0 8px}.sectionTitle h2{font-size:18px}.search{padding:8px 12px;min-height:24px}.search input{font-size:16px}.filters{padding:8px 0;gap:4px}.filters button{padding:8px 9px;min-height:36px}.empty{max-width:none;min-height:clamp(110px,23dvh,180px);gap:5px;border-radius:14px}.emptyPlus{width:34px;height:34px;font-size:24px}.notice{margin:6px 0;padding:7px 10px}.editor,.detail{margin-top:10px;padding:10px}.editor textarea{min-height:clamp(120px,26dvh,240px)}
 @media(prefers-color-scheme:dark){.tools button[aria-pressed=true]{background:transparent;color:#9bd5d1;border-color:#9bd5d1}}
 
+/* Files gallery refresh — real private images, no boxed placeholder cards. */
+.page{background:#fff;color:#182a33}
+.hero{position:relative;isolation:isolate;min-height:114px;overflow:hidden;background:#eaf4f2;border:1px solid #d7e8e4;border-radius:23px;padding:20px}
+.heroCollage{position:absolute;inset:0;display:flex;justify-content:flex-end;gap:3px;overflow:hidden;pointer-events:none}
+.heroCollage::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#e8f4f1 0%,#e8f4f1ef 30%,#e8f4f1a3 57%,#e8f4f138 100%)}
+.heroCollage img{height:100%;width:23%;object-fit:cover;transform:rotate(-4deg) scale(1.12);border-radius:9px}
+.heroCollage img:nth-child(even){transform:rotate(5deg) scale(1.14)}
+.heroCollageFallback{margin:auto 8% auto auto;font-size:46px;color:#74b7b1;letter-spacing:.2em;opacity:.55}
+.heroText{position:relative;z-index:1}.heroText small{display:block;margin-top:4px;font-size:11px;color:#376b69;letter-spacing:.02em}
+.hero button{position:relative;z-index:2;width:48px;height:48px;border-radius:50%;background:#116e79;box-shadow:0 6px 18px #0b626433}
+.grid{display:block;columns:3;column-gap:8px}
+.card{display:block;break-inside:avoid;margin:0 0 8px;border:0;border-radius:13px;background:transparent;overflow:hidden}
+.previewButton{position:relative;display:block;padding:0;width:100%;border:0;border-radius:13px;overflow:hidden;text-align:left}
+.previewButton img{display:block;width:100%;height:auto;aspect-ratio:auto;min-height:96px;object-fit:cover;background:#e9f1ef;border-radius:13px}
+.previewButton:hover img{filter:brightness(.94)}
+.fileGlyph{width:100%;aspect-ratio:4/5;border-radius:13px;background:#eaf2f2;color:#317c80}
+.cardCaption{position:absolute;bottom:0;left:0;right:0;display:block;padding:24px 8px 8px;background:linear-gradient(transparent,#081519c9);color:white;opacity:0;transition:opacity .2s}
+.card:hover .cardCaption,.card:focus-within .cardCaption{opacity:1}
+.cardCaption strong,.cardCaption small{display:block;margin:0;font-size:11px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:inherit}
+.cardCaption small{font-size:10px;opacity:.8}
+.loadingGallery{padding:8px 0 14px}
+.loadingTitle,.uploadStatus{display:flex;align-items:center;gap:12px;color:#346f71;font-size:13px;font-weight:650}
+.loadingOrb{flex:none;display:inline-block;width:24px;height:24px;border-radius:50%;border:3px solid #d4e9e7;border-top-color:#147d83;animation:filesOrbit 1s linear infinite;box-shadow:0 0 0 5px #e6f3f080}
+.skeletonGrid{columns:3;column-gap:8px;margin-top:14px}
+.skeletonTile{display:block;break-inside:avoid;border-radius:13px;margin:0 0 8px;height:clamp(100px,20vw,220px);background:linear-gradient(105deg,#e6f0ee 10%,#f8fbfa 45%,#e6f0ee 75%);background-size:220% 100%;animation:filesShimmer 1.5s ease-in-out infinite}
+.skeletonTile:nth-child(3n+2){height:clamp(150px,29vw,300px)}
+.skeletonTile:nth-child(3n){height:clamp(120px,24vw,250px)}
+.uploadStatus{display:flex;flex-wrap:wrap;padding:10px 12px;background:#e9f5f2;border-radius:14px}
+.progressTrack{height:5px;flex:0 0 100%;border-radius:10px;background:#c7e1de;overflow:hidden}
+.progressTrack span{display:block;height:100%;background:#167e84;transition:width .25s ease}
+@keyframes filesOrbit{to{transform:rotate(360deg)}}
+@keyframes filesShimmer{to{background-position-x:-220%}}
+@media(max-width:650px){.grid,.skeletonGrid{columns:3;column-gap:6px}.card,.skeletonTile{margin-bottom:6px}.hero{min-height:100px;padding:16px}.heroCollage img{width:30%}.cardCaption{opacity:1;padding:15px 5px 5px}.cardCaption strong{font-size:9px}.cardCaption small{display:none}}
+@media(max-width:370px){.grid,.skeletonGrid{columns:2}}
+@media(prefers-reduced-motion:reduce){.loadingOrb,.skeletonTile{animation:none}.cardCaption{transition:none}}
+/* The private gallery is white even when device dark appearance is enabled. */
+@media(prefers-color-scheme:dark){
+ .page{--ink:#182a33;--muted:#586a73;--line:#dce6e9;--paper:#fff;background:#fff;color:#182a33}
+ .hero{background:#eaf4f2}.heroText small{color:#376b69}
+ .tools button[aria-pressed=true]{color:#287d83;border-color:#287d83}
+ .previewButton img,.fileGlyph{background:#e9f1ef}
+ .notice{background:#e6f5ee;color:#234b43}
+}
+
 .recordingStatus{display:flex;align-items:center;gap:10px;margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:13px;flex-wrap:wrap;font-size:13px}.recordingStatus>span:last-child{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums}.recordingDot{flex:none;width:11px;height:11px;border-radius:50%;background:#8096a0}.recordingStatus[data-recording=true] .recordingDot{background:#d63d51;animation:deviceRecordingPulse 1s ease-in-out infinite}.recordingTake{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}.recordingTake audio{display:block;width:100%}@keyframes deviceRecordingPulse{50%{opacity:.5;transform:scale(.85)}}@media(prefers-reduced-motion:reduce){.recordingStatus[data-recording=true] .recordingDot{animation:none}}
 .tools{grid-template-columns:repeat(4,minmax(0,1fr))}.tools button{white-space:normal}.localRecordings{margin-top:18px;border-top:1px solid var(--line);padding-top:8px}.localRecordings audio{width:100%;max-width:100%}.localRecordings article{margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere}
+
+.collageThumb{display:block;height:100%;width:23%;overflow:hidden;flex:none}.heroCollage .collageThumb img{width:100%;height:100%}.collageThumb .fileGlyph{height:100%;aspect-ratio:auto}.galleryThumb{display:block;width:100%}@media(max-width:650px){.collageThumb{width:30%}}

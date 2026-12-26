@@ -11,7 +11,25 @@ type Entry={id:string;name:string;byte_size:number;storage_path:string;kind:Kind
 type LocalRecording={id:string;file:File;url:string};
 const CATEGORIES=["All","Photos","Videos","Audio","Documents"] as const;
 type Category=typeof CATEGORIES[number];
+const MAX_THUMB_BYTES=256*1024;
 const safeImage=new Set(["image/png","image/jpeg","image/webp","image/gif","image/avif"]);
+function thumbnailEligible(item:Entry){return item.kind==="Photos"&&safeImage.has(item.mime_type)&&Number.isSafeInteger(item.byte_size)&&item.byte_size>0&&item.byte_size<=MAX_THUMB_BYTES;}
+/** Only visible small private originals are fetched; larger images retain a glyph until opened. */
+function PrivateThumbnail({item,hero=false,sign}:{item:Entry;hero?:boolean;sign:(item:Entry)=>Promise<string|null>}){
+ const node=useRef<HTMLSpanElement>(null),signRef=useRef(sign),retry=useRef<()=>void>(()=>{});
+ const [url,setUrl]=useState("");
+ useEffect(()=>{signRef.current=sign},[sign]);
+ useEffect(()=>{
+  const el=node.current;if(!el||!thumbnailEligible(item)||typeof IntersectionObserver==="undefined")return;
+  let alive=true,visible=false,sequence=0,retried=false;
+  const load=async()=>{const request=++sequence;const result=await signRef.current(item);if(alive&&visible&&request===sequence)setUrl(result??"");};
+  retry.current=()=>{if(!alive||!visible||retried)return;retried=true;setUrl("");void load()};
+  const observer=new IntersectionObserver(entries=>{const next=entries.some(entry=>entry.isIntersecting);if(next===visible)return;visible=next;sequence++;if(next){retried=false;void load()}else setUrl("")});
+  observer.observe(el);
+  return()=>{alive=false;sequence++;retry.current=()=>{};observer.disconnect()};
+ },[item.id,item.storage_path,item.byte_size,item.mime_type,item.kind]);
+ return <span ref={node} className={hero?styles.collageThumb:styles.galleryThumb}>{url?<img src={url} alt={hero?"":item.name} loading="lazy" decoding="async" onError={()=>retry.current()}/>:<span className={styles.fileGlyph} aria-hidden="true">▧</span>}</span>;
+}
 function kindFor(file:File):Kind{if(safeImage.has(file.type))return "Photos";if(file.type.startsWith("video/"))return "Videos";if(file.type.startsWith("audio/"))return "Audio";return "Documents";}
 function fileSize(bytes:number){return bytes<1024?bytes+" B":bytes<1048576?Math.round(bytes/1024)+" KB":(bytes/1048576).toFixed(1)+" MB"}
 /** Existing cloud Files view plus an explicit device-only voice recorder.
@@ -23,13 +41,14 @@ export default function FilesWorkspace({ownerId}:{ownerId:string}){
  const [client]=useState(()=>createClient());
  const [signedIn,setSignedIn]=useState(false),[busy,setBusy]=useState(false),[preview,setPreview]=useState("");
  const [lease]=useState(()=>createFilesViewLease(ownerId));
+ const [loading,setLoading]=useState(true),[uploadProgress,setUploadProgress]=useState({done:0,total:0});
  const [localRecordings,setLocalRecordings]=useState<LocalRecording[]>([]);
  const localRef=useRef<LocalRecording[]>([]),refreshSequence=useRef(0),mutationBusy=useRef(false);
  function releaseLocal(){for(const entry of localRef.current)URL.revokeObjectURL(entry.url);localRef.current=[];}
  function clearPreview(){lease.clearPreview();setSelected(null);setPreview("");}
  function clearPrivateView(){
   lease.revoke();refreshSequence.current++;mutationBusy.current=false;
-  releaseLocal();setLocalRecordings([]);setFiles([]);setSignedIn(false);setBusy(false);setNote("");setSearch("");setNotice("");clearPreview();
+  releaseLocal();setLocalRecordings([]);setFiles([]);setSignedIn(false);setBusy(false);setNote("");setSearch("");setNotice("");setLoading(false);setUploadProgress({done:0,total:0});clearPreview();
  }
  async function verifyOwner(ticket:number|null){
   if(!lease.current(ticket))return false;
@@ -44,13 +63,21 @@ export default function FilesWorkspace({ownerId}:{ownerId:string}){
  async function refresh(){
   const ticket=lease.begin(),sequence=++refreshSequence.current;
   if(!await verifyOwner(ticket)||!lease.current(ticket)||sequence!==refreshSequence.current)return;
-  setSignedIn(true);
+  setSignedIn(true);setLoading(true);
   try{
    const {data,error}=await client.from("one_files").select("id,name,byte_size,storage_path,kind,mime_type").eq("owner_id",ownerId).order("created_at",{ascending:false}).limit(500);
    if(!lease.current(ticket)||sequence!==refreshSequence.current)return;
    if(error){setFiles([]);clearPreview();setNotice("Unable to load saved files. Retry.");}
    else setFiles(((data??[]) as Entry[]).filter(item=>ownedPath(item.storage_path)));
   }catch{if(lease.current(ticket)&&sequence===refreshSequence.current){setFiles([]);clearPreview();setNotice("Unable to load saved files. Retry.");}}
+  finally{if(lease.current(ticket)&&sequence===refreshSequence.current)setLoading(false);}
+ }
+ async function signThumbnail(item:Entry){
+  const ticket=lease.begin();if(!thumbnailEligible(item)||!ownedPath(item.storage_path)||!lease.current(ticket)||document.hidden)return null;
+  try{if(!await verifyOwner(ticket)||!lease.current(ticket)||document.hidden)return null;
+   const {data,error}=await client.storage.from("one-files-private").createSignedUrl(item.storage_path,60);
+   return !error&&lease.current(ticket)&&!document.hidden?data?.signedUrl??null:null;
+  }catch{return null;}
  }
  useEffect(()=>{
   lease.activate();void refresh();
@@ -73,26 +100,26 @@ export default function FilesWorkspace({ownerId}:{ownerId:string}){
  }
  async function addFiles(incoming:File[]){
   const ticket=lease.begin();if(mutationBusy.current||ticket===null)return;
-  mutationBusy.current=true;setBusy(true);let saved=0,failed=0;
+  mutationBusy.current=true;setBusy(true);setUploadProgress({done:0,total:incoming.length});let saved=0,failed=0;
   try{
    if(!await verifyOwner(ticket))return;
    for(const file of incoming){
     if(!await verifyOwner(ticket))return;
-    if(file.size>50*1024*1024){failed++;continue;}
+    if(file.size>50*1024*1024){failed++;setUploadProgress({done:saved+failed,total:incoming.length});continue;}
     const id=crypto.randomUUID(),path=ownerId+"/"+id+"/"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(0,100);
     const uploaded=await client.storage.from("one-files-private").upload(path,file,{contentType:file.type||"application/octet-stream",upsert:false});
     if(!lease.current(ticket))return;
-    if(uploaded.error){failed++;continue;}
+    if(uploaded.error){failed++;setUploadProgress({done:saved+failed,total:incoming.length});continue;}
     if(!await verifyOwner(ticket))return;
     const inserted=await client.from("one_files").insert({id,owner_id:ownerId,name:file.name,kind:kindFor(file),mime_type:file.type||"application/octet-stream",byte_size:file.size,storage_path:path});
     if(!lease.current(ticket))return;
-    if(inserted.error){if(await verifyOwner(ticket))await client.storage.from("one-files-private").remove([path]);failed++;continue;}
-    saved++;
+    if(inserted.error){if(await verifyOwner(ticket))await client.storage.from("one-files-private").remove([path]);if(!lease.current(ticket))return;failed++;setUploadProgress({done:saved+failed,total:incoming.length});continue;}
+    saved++;setUploadProgress({done:saved+failed,total:incoming.length});
    }
    await refresh();if(!lease.current(ticket))return;
    setCategory("All");setSearch("");setNotice(saved+" file(s) saved to your private cloud library."+(failed?" "+failed+" failed; retry upload.":""));
   }catch{if(lease.current(ticket))setNotice("Unable to complete the upload. Refresh the library before retrying.");}
-  finally{if(lease.current(ticket)){mutationBusy.current=false;setBusy(false);}}
+  finally{if(lease.current(ticket)){mutationBusy.current=false;setBusy(false);setUploadProgress({done:0,total:0});}}
  }
  function choose(event:ChangeEvent<HTMLInputElement>){void addFiles(Array.from(event.target.files??[]));event.target.value=""}
  async function openFile(item:Entry){
@@ -128,7 +155,7 @@ export default function FilesWorkspace({ownerId}:{ownerId:string}){
  const makeNote=()=>{if(!note.trim())return;addFiles([new File([note],"Note-"+Date.now()+".txt",{type:"text/plain"})]);setTool("files")};
  return <main className={styles.page}>
   <header className={styles.header}><Link href="/search" aria-label="Back to HudHud Home">‹ Home</Link><span>1Muslim.Live</span></header>
-  <section className={styles.hero}><div><h1>Files</h1></div><button type="button" disabled={busy||!signedIn} onClick={()=>{setTool("files");input.current?.click()}} aria-label="Choose device files">+</button></section>
+  <section className={styles.hero}><div className={styles.heroCollage} aria-hidden="true">{files.filter(thumbnailEligible).slice(0,5).map(item=><PrivateThumbnail key={item.id} item={item} hero sign={signThumbnail}/>)}{!files.some(thumbnailEligible)&&<span className={styles.heroCollageFallback}>✦ ◇ ✧</span>}</div><div className={styles.heroText}><h1>Files</h1><small>Your private collection</small></div><button type="button" disabled={busy||!signedIn} onClick={()=>{setTool("files");input.current?.click()}} aria-label="Choose device files">+</button></section>
   <p className={styles.scope}>{signedIn?"Private cloud · Files saved across sessions.":"Sign in to save files permanently."}</p>
   <nav className={styles.tools} aria-label="Workspace tools">
    <button aria-pressed={tool==="files"} type="button" onClick={()=>setTool("files")}>Gallery</button>
@@ -137,11 +164,11 @@ export default function FilesWorkspace({ownerId}:{ownerId:string}){
    <button aria-pressed={tool==="voice"} type="button" disabled={!signedIn} onClick={()=>setTool("voice")}>Voice recorder</button>
   </nav>
   <input className={styles.fileInput} ref={input} type="file" multiple aria-label="Select local files" onChange={choose}/>
-  {busy&&<p className={styles.notice} role="status">Saving…</p>}{notice&&<p className={styles.notice} role="status">{notice}</p>}
+  {busy&&uploadProgress.total>0&&<div className={styles.uploadStatus} role="status" aria-live="polite"><span className={styles.loadingOrb} aria-hidden="true"/><span>Securing your files · {uploadProgress.done} of {uploadProgress.total}</span><div className={styles.progressTrack} role="progressbar" aria-label="Upload progress" aria-valuemin={0} aria-valuemax={uploadProgress.total||1} aria-valuenow={uploadProgress.done}><span style={{width:(uploadProgress.total?uploadProgress.done/uploadProgress.total*100:0)+"%"}}/></div></div>}{notice&&<p className={styles.notice} role="status">{notice}</p>}
   {tool==="files"&&<section aria-label="Private cloud gallery"><div className={styles.sectionTitle}><h2>Gallery</h2><span>{files.length} saved files</span></div>
    <label className={styles.search}><span aria-hidden="true">⌕</span><input type="search" placeholder="Find a file" aria-label="Find a file" value={search} onChange={event=>setSearch(event.target.value)}/></label>
    <nav className={styles.filters} aria-label="File categories">{CATEGORIES.map(value=><button type="button" key={value} aria-pressed={category===value} onClick={()=>setCategory(value)}>{value}</button>)}</nav>
-   {!files.length?<button type="button" className={styles.empty} disabled={busy||!signedIn} onClick={()=>input.current?.click()}><span className={styles.emptyPlus}>+</span><strong>Upload files</strong><small>Photos, video, audio or documents</small></button>:shown.length===0?<p className={styles.scope}>No files match this filter.</p>:<div className={styles.grid}>{shown.map(item=><article key={item.id} className={styles.card}><button type="button" className={styles.previewButton} onClick={()=>void openFile(item)}>{item.kind==="Photos"?<span className={styles.fileGlyph}>▧</span>:<span className={styles.fileGlyph} aria-hidden="true">{item.kind==="Videos"?"▶":item.kind==="Audio"?"♫":"▤"}</span>}<strong>{item.name}</strong><small>{item.kind} · {fileSize(item.byte_size)}</small></button></article>)}</div>}
+   {loading?<div className={styles.loadingGallery} role="status" aria-label="Loading private gallery"><div className={styles.loadingTitle}><span className={styles.loadingOrb} aria-hidden="true"/>Gathering your collection…</div><div className={styles.skeletonGrid}>{Array.from({length:6},(_,i)=><span key={i} className={styles.skeletonTile}/>)}</div></div>:!files.length?<button type="button" className={styles.empty} disabled={busy||!signedIn} onClick={()=>input.current?.click()}><span className={styles.emptyPlus}>+</span><strong>Upload files</strong><small>Photos, video, audio or documents</small></button>:shown.length===0?<p className={styles.scope}>No files match this filter.</p>:<div className={styles.grid}>{shown.map(item=><article key={item.id} className={styles.card}><button type="button" className={styles.previewButton} onClick={()=>void openFile(item)} aria-label={"Open "+item.name}>{thumbnailEligible(item)?<PrivateThumbnail item={item} sign={signThumbnail}/>:<span className={styles.fileGlyph} aria-hidden="true">{item.kind==="Photos"?"▧":item.kind==="Videos"?"▶":item.kind==="Audio"?"♫":"▤"}</span>}<span className={styles.cardCaption}><strong>{item.name}</strong><small>{item.kind} · {fileSize(item.byte_size)}</small></span></button></article>)}</div>}
    {active&&<section className={styles.detail} aria-label="Selected device file"><div className={styles.sectionTitle}><h2>{active.name}</h2><button type="button" onClick={clearPreview} aria-label="Close file preview">×</button></div>
     {active.kind==="Photos"&&preview?<img src={preview} alt={active.name}/>:active.kind==="Videos"?<video src={preview} controls playsInline preload="metadata"/>:active.kind==="Audio"?<audio src={preview} controls preload="metadata"/>:<p>{active.mime_type||"Document"} · {fileSize(active.byte_size)}</p>}
     <div className={styles.actions}>{preview&&<a href={preview} download={active.name}>Download</a>}<button type="button" onClick={()=>void remove(active.id)}>Delete permanently</button></div>
