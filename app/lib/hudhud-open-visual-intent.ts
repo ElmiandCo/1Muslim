@@ -80,7 +80,15 @@ export function hudHudOpenNarrationPhotoCues(
 export function hudHudOpenPhotoTopics(question:string,answer:string):string[]{
  const first=hudHudOpenPublicPhotoSubject(question);
  if(!first)return [];
- return [...new Set([first,...hudHudOpenNarrationPhotoCues(question,answer,5).map(c=>c.query)])].slice(0,6);
+ // Narration may revisit a heading with different capitalization. Keep its
+ // cue, but use one case-insensitive retrieval identity for the same topic.
+ const seen=new Set<string>(),topics:string[]=[];
+ for(const query of [first,...hudHudOpenNarrationPhotoCues(question,answer,5).map(c=>c.query)]){
+  const key=query.toLowerCase();
+  if(seen.has(key))continue;
+  seen.add(key);topics.push(query);
+ }
+ return topics.slice(0,6);
 }
 
 // Resolve a complete noun phrase before the individual keyword lanes run.

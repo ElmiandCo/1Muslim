@@ -201,3 +201,15 @@ test("Open public heading revisits preserve narration anchors without repeat ret
  assert.deepEqual(hudHudKeywordImageTopics(question,answer,NaN),[]);
  assert.deepEqual(hudHudOpenNarrationPhotoCues(question,"1. Camouflage: Hide.\n2. Camouflage: Hide again.").map(c=>c.query),queries.slice(0,1));
 });
+
+
+test("Open public heading capitalization does not duplicate image retrieval on revisits",async()=>{
+ const {hudHudOpenNarrationPhotoCues,hudHudOpenPhotoTopics}=await import("../app/lib/hudhud-open-visual-intent.ts");
+ const question="Tell me about octopuses";
+ const answer="1. Camouflage: Hide.\n2. Ink defense: Escape.\n3. CAMOUFLAGE: Hide again.";
+ const cues=hudHudOpenNarrationPhotoCues(question,answer);
+ assert.deepEqual(cues.map(c=>c.query),["octopuses Camouflage","octopuses Ink defense","octopuses CAMOUFLAGE"]);
+ assert.ok(cues.every(c=>answer.slice(c.start,c.end)===c.spoken));
+ assert.deepEqual(hudHudOpenPhotoTopics(question,answer),["octopuses","octopuses Camouflage","octopuses Ink defense"]);
+ assert.deepEqual(hudHudOpenPhotoTopics("No images please",answer),[]);
+});
