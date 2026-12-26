@@ -7,13 +7,17 @@ import { acceptLocation, shouldPromptForLocation } from "../../lib/location-onbo
 type Place = { city: string; state: string; country: string };
 type Phase = "idle" | "locating" | "saving" | "declining";
 
-function locate(): Promise<Place> {
+function locate(isCurrent: () => boolean): Promise<Place> {
+  if (!isCurrent()) return Promise.reject(new Error("Location request was cancelled."));
   if (!navigator.geolocation) return Promise.reject(new Error("Location isn't supported by this browser."));
   return new Promise<GeolocationPosition>((resolve, reject) => {
     navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: false, timeout: 12000, maximumAge: 300000 });
   }).catch((error: GeolocationPositionError) => {
     throw new Error(error.code === 1 ? "Location permission was denied. You can choose Not now." : "Could not access your location. Try again.");
   }).then(async position => {
+    // The browser can return a position after cancellation, sign-out or an account switch.
+    // Do not send those coordinates to the reverse-geocode endpoint for a stale request.
+    if (!isCurrent()) throw new Error("Location request was cancelled.");
     const response = await fetch("/api/profile/reverse-geocode", {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ latitude: position.coords.latitude, longitude: position.coords.longitude })
@@ -139,7 +143,7 @@ export default function LocationOnboarding() {
     changePhase("locating"); setVisible(false); setError("");
     try {
       const completed = await acceptLocation({
-        locate,
+        locate: () => locate(isCurrent),
         isCurrent,
         savePlace: async place => {
           changePhase("saving");

@@ -134,3 +134,38 @@ test("auth loss or account switch immediately revokes the previous location cue"
   const inactive=make();await inactive.check({data:{user:null},error:new Error("no session")},false);
   assert.equal(inactive.account.current,"A");assert.equal(inactive.generation.current,1);
 });
+
+
+test("late browser coordinates never leave a cancelled or superseded location request", async () => {
+  const source = readFileSync(new URL("../app/components/LocationOnboarding.tsx", import.meta.url), "utf8");
+  const match = source.match(/function locate\([\s\S]*?\n\}/);
+  assert.ok(match, "actual location acquisition function");
+  assert.match(source, /locate: \(\) => locate\(isCurrent\),\s*isCurrent,/);
+  const executable = match[0]
+    .replace("function locate(isCurrent: () => boolean): Promise<Place>", "function locate(isCurrent)")
+    .replace("new Promise<GeolocationPosition>", "new Promise")
+    .replace("(error: GeolocationPositionError)", "(error)")
+    .replace("await response.json() as Place", "await response.json()");
+  async function exercise(mode) {
+    let current = mode !== "already stale", positions = 0, requests = 0, deliver;
+    const navigator = { geolocation: { getCurrentPosition(ok, fail) {
+      positions++;
+      deliver = () => mode === "denied" ? fail({code:1}) : ok({coords:{latitude:1,longitude:2}});
+    } } };
+    const fetch = async (url, options) => {
+      requests++;
+      assert.equal(url, "/api/profile/reverse-geocode");
+      assert.equal(options.method, "POST");
+      return {ok:true,json:async()=>({city:"Fixture",state:"State",country:"Country"})};
+    };
+    const locate = new Function("navigator", "fetch", executable + "\nreturn locate;")(navigator, fetch);
+    const pending = locate(() => current);
+    if (mode === "cancelled while awaiting position") current = false;
+    deliver?.();
+    if (mode === "current") assert.deepEqual(await pending,{city:"Fixture",state:"State",country:"Country"});
+    else await assert.rejects(pending, mode === "denied" ? /permission was denied/ : /cancelled/);
+    assert.equal(requests, mode === "current" ? 1 : 0, mode);
+    assert.equal(positions, mode === "already stale" ? 0 : 1, mode);
+  }
+  for (const mode of ["already stale","cancelled while awaiting position","current","denied"]) await exercise(mode);
+});
