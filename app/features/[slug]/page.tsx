@@ -3,6 +3,7 @@ import Link from "next/link";
 import {notFound} from "next/navigation";
 import {featureBySlug,featurePages} from "../feature-content";
 import styles from "../features.module.css";
+import HudHudPublicConversation from "./HudHudPublicConversation";
 
 type Props={params:Promise<{slug:string}>};
 export const dynamicParams=false;
@@ -15,6 +16,7 @@ export async function generateMetadata({params}:Props):Promise<Metadata>{
   title:item.title,
   description:item.description,
   alternates:{canonical:"/features/"+slug},
+  ...(slug==="hudhud-ai"?{robots:{index:true,follow:true},keywords:["HudHud AI","HudHud","1Muslim.Live","One Muslim","Muslim AI assistant","Islamic AI assistant"]}:{}),
   openGraph:{title:item.title,description:item.description,url:"https://1muslim.live/features/"+slug,type:"article",siteName:"1Muslim.Live"},
   twitter:{card:"summary",title:item.title,description:item.description}
  };
@@ -25,8 +27,8 @@ export default async function FeatureDetailPage({params}:Props){
  const url="https://1muslim.live/features/"+slug;
  const isHudHud = slug === "hudhud-ai";
  const subject = isHudHud ? {
-  "@type":"WebApplication","@id":url+"#assistant",name:"HudHud AI",alternateName:"HudHud",
-  url,description:item.description,applicationCategory:"CommunicationApplication",
+  "@type":"WebApplication","@id":url+"#assistant",name:"HudHud AI",alternateName:["HudHud","HudHud AI by 1Muslim.Live"],
+  url,description:item.description,applicationCategory:"UtilitiesApplication",
   operatingSystem:"Web",publisher:{"@id":"https://1muslim.live/#organization",name:"1Muslim","@type":"Organization"},
   featureList:["Voice and text chat","Voice navigation","Qur’an verse lookup","Social search"]
  } : {"@id":"https://1muslim.live/#organization"};
@@ -48,6 +50,7 @@ export default async function FeatureDetailPage({params}:Props){
     <p>{item.lead}</p>
     <div className={styles.ctaRow}><Link href={item.primary.href} className={styles.primary}>{item.primary.label} ↗</Link><Link href={item.secondary.href} className={styles.secondary}>{item.secondary.label} ↗</Link></div>
    </section>
+   {isHudHud && <HudHudPublicConversation/>}
    <section className={styles.intro}>
     {isHudHud && <>
      <h2>Why the name HudHud?</h2>
