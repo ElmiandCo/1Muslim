@@ -40,7 +40,8 @@ export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
  const openTopics=noImages||exactVerse||privateInfo||original.length?[]:
   hudHudOpenPhotoTopics(question,answer);
  // Keep high-precision existing search queries (rocket nozzle, car model,
- // specific landmark) FIRST; append only fixed public narration topics.
+ // specific landmark) first. Prioritize the actual spoken anchors before
+ // incidental catalogue mentions consume the bounded retrieval budget.
  const publicTopics=noImages||exactVerse||privateInfo?[]:
   hudHudPublicTopicsInAnswer(answer,12).map(topic=>topic.query);
  // Safe finite cues enrich the existing photo search without sending the
@@ -53,7 +54,7 @@ export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
  const identified=noImages||privateInfo||exactVerse?null:hudHudResolvedScreenTitle(question,answer);
  const broadSpace=!noImages&&!exactVerse&&!privateInfo&&isBroadSpaceExploration(question);
  const topics=broadSpace?["astronaut spacewalk Earth","solar system planets","galaxies nebula",...original].slice(0,10):identified?original:canonical?[...new Set([canonical,...keywordTopics])].slice(0,10):singlePhotoTurn?[original[0]]:
-  [...new Set([...original,...openTopics,...publicTopics,...keywordTopics])].slice(0,12);
+  [...new Set([...original,...openTopics.slice(0,1),...keywordTopics,...openTopics.slice(1),...publicTopics])].slice(0,12);
  const subject=topics[0]||null;
  const wordCount=answer.trim().split(/\s+/).filter(Boolean).length;
  const narrative=(question+" "+answer).slice(0,1800);

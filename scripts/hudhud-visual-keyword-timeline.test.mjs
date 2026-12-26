@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
 import {
  hudHudVisualKeywordCues,hudHudKeywordImageTopics
 } from "../app/lib/hudhud-visual-keyword-timeline.ts";
@@ -71,7 +72,7 @@ test("Visual program is bounded: no artificial narration timestamps or extra sli
  const source=readFileSync(new URL("../app/lib/hudhud-media-director.ts",import.meta.url),"utf8");
  assert.match(source,/hudHudVisualKeywordCues\(question,answer,20\)/);
  assert.match(source,/keywordTopics/);
- assert.match(source,/\.\.\.original,\.\.\.openTopics,\.\.\.publicTopics,\.\.\.keywordTopics/);
+ assert.match(source,/\.\.\.original,\.\.\.openTopics\.slice\(0,1\),\.\.\.keywordTopics,\.\.\.openTopics\.slice\(1\),\.\.\.publicTopics/);
  assert.match(source,/hudHudOpenPhotoTopics\(question,answer\)/);
  assert.match(source,/noImages\|\|exactVerse\|\|privateInfo/);
 });
@@ -138,4 +139,21 @@ test("Unknown short numbered headings terminate the previous public topic window
  assert.ok(cues[1].start>answer.indexOf("2. Travel Safety"));
  const bulletBody="1. Planning Salah\n- Stop during a family road trip.\n- Continue past mountains.";
  assert.deepEqual(hudHudVisualKeywordCues("Explain family travel",bulletBody).map(c=>c.query),["Muslim salah prayer mosque"]);
+});
+
+test("Incidental catalog topics cannot exhaust the search budget before actual narration anchors",()=>{
+ const question="Explain family activities and travel";
+ const answer="1. Planning Salah: Stop near mountains, forests, deserts, oceans, waterfalls, glaciers, birds, cats, dogs, elephants, giraffes and horses.\n"+
+  "2. Halal Food: Pack meals.\n3. Entertainment and Learning: Read books.\n4. Family Bonding: Spend time together.";
+ const {director}=hudHudMediaTestModules();
+ const plan=director.planHudHudMedia(question,answer);
+ const expected=["Muslim salah prayer mosque","halal food meals picnic","family children educational activities books games","family bonding together outdoor picnic activities"];
+ assert.ok(plan.topics.length<=12);
+ for(const query of expected){
+  assert.ok(plan.keywordCues.some(c=>c.query===query),query+" missing speech anchor");
+  assert.ok(plan.topics.includes(query),query+" missing from retrieval budget");
+ }
+ assert.ok(plan.topics.indexOf(expected[3])<plan.topics.indexOf("mountain nature landscape")||!plan.topics.includes("mountain nature landscape"));
+ assert.equal(new Set(plan.topics).size,plan.topics.length);
+ assert.deepEqual(director.planHudHudMedia("No images please",answer).topics,[]);
 });
