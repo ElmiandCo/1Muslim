@@ -37,6 +37,12 @@ export function hudHudPhotoMatchesSpokenCue(title:string,cue:HudHudKeywordCue):b
   if(strictWildlife.has(topic.id)&&!hudHudSourceMatchesSubject(title,cue.spoken))return false;
   return true;
  }
+ // Search labels are normalized separately from exact spoken character spans.
+ // Use explicit parser metadata rather than guessing a suffix of the raw span:
+ // "The  camouflage" and "camouflage" have different spelling/spacing.
+ // An overview-only caption is not evidence of this segment.
+ if(cue.openHeading)return hudHudSourceMatchesSubject(title,cue.openHeading.subject)&&
+  hudHudSourceMatchesSubject(title,cue.openHeading.heading);
  // For a new subject, heading alone may be generic ("Lubrication");
  // match the bounded combined source search query ("engine oil lubrication").
  const suffix=" "+cue.spoken.toLowerCase();

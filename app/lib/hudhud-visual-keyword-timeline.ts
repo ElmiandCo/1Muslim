@@ -11,6 +11,7 @@ import {hudHudExactPublicEntityCues} from "./hudhud-exact-public-entities.ts";
  */
 export type HudHudKeywordCue={
  start:number;end:number;spoken:string;query:string;kind:"place"|"landmark"|"topic"|"person"|"vehicle";
+ openHeading?:{subject:string;heading:string};
 };
 const PRIVATE_PERSONAL=/\b(?:my|our|your)\s+(?:child|children|daughter|son|spouse|family|friend|relative|patient|account|profile|address|email|phone|pictures?|photos?)\b/i;
 const PRIVATE=/\b(?:private|confidential|password|passphrase|secret|account|address|email|phone\s+number|medical|diagnosis|patient|bank\s+account|credit\s+card|ssn|social\s+security|checkout|billing|personal\s+data)\b/i;

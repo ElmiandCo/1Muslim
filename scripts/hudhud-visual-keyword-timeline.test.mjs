@@ -213,3 +213,23 @@ test("Open public heading capitalization does not duplicate image retrieval on r
  assert.deepEqual(hudHudOpenPhotoTopics(question,answer),["octopuses","octopuses Camouflage","octopuses Ink defense"]);
  assert.deepEqual(hudHudOpenPhotoTopics("No images please",answer),[]);
 });
+
+
+test("Normalized open headings require both segment and overview caption evidence",()=>{
+ const question="Tell me about octopuses";
+ const answer="1. **The  camouflage:** Pattern changes.\n2. Ink  defense: Escape.";
+ const cues=hudHudVisualKeywordCues(question,answer);
+ const {spokenPhotos}=hudHudMediaTestModules();
+ assert.deepEqual(cues.map(c=>c.openHeading),[
+  {subject:"octopuses",heading:"camouflage"},{subject:"octopuses",heading:"Ink defense"}]);
+ assert.ok(cues.every(c=>answer.slice(c.start,c.end)===c.spoken));
+ assert.equal(spokenPhotos.hudHudPhotoMatchesSpokenCue("Octopus underwater portrait",cues[0]),false);
+ assert.equal(spokenPhotos.hudHudPhotoMatchesSpokenCue("Octopus camouflage on reef",cues[0]),true);
+ assert.equal(spokenPhotos.hudHudPhotoMatchesSpokenCue("Lizard camouflage",cues[0]),false);
+ assert.equal(spokenPhotos.hudHudPhotoMatchesSpokenCue("Octopus camouflage on reef",cues[1]),false);
+ assert.equal(spokenPhotos.hudHudPhotoMatchesSpokenCue("Octopus ink defense",cues[1]),true);
+ const images=[{title:"Octopus camouflage on reef",imageUrl:"https://fixture.invalid/a.jpg"},
+  {title:"Octopus ink defense",imageUrl:"https://fixture.invalid/b.jpg"}];
+ assert.equal(spokenPhotos.hudHudPhotoForSpokenChar(question,answer,cues[1].start,images)?.photo.imageUrl,images[1].imageUrl);
+ assert.equal(spokenPhotos.hudHudPhotoForSpokenChar(question,answer,cues[1].start,images.slice(0,1)),null);
+});

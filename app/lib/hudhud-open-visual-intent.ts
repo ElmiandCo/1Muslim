@@ -10,7 +10,7 @@ import {hudHudScreenIdentificationQuestion} from "./hudhud-screen-media.ts";
  * question subject and its numbered editorial headings become provider labels.
  * No names inferred from biographies, chats, profiles, or private documents.
  */
-export type HudHudOpenVisualCue={start:number;end:number;spoken:string;query:string};
+export type HudHudOpenVisualCue={start:number;end:number;spoken:string;query:string;openHeading:{subject:string;heading:string}};
 const PRIVATE=/\b(?:my|mine|our|ours|your|yours|their|his|her|its|private|confidential|secret|password|passcode|account|profile|address|email|phone|medical|diagnosis|banking details|bank account|credit card|ssn|social security|patient|salary|coworker|manager|employee|personal|file|document|upload|inbox|contacts?|location history)\b|@|https?:\/\//i;
 const NO_IMAGES=/\b(?:no\s+(?:images?|pictures?|photos?)|without\s+(?:images?|pictures?|photos?)|text[- ]only|don't\s+show\s+(?:images?|photos?))\b/i;
 const SCRIPTURE=/\b(?:prophet|messenger of allah|sallallahu|qur['’]?an|surah|ayah|hadith|nabi|rasulullah)\b/i;
@@ -72,7 +72,8 @@ export function hudHudOpenNarrationPhotoCues(
   // Prevent accidental headings that are full claims/sentences.
   if(/\b(?:is|are|was|were|has|have|could|would|should|because|if|then)\b/i.test(heading))continue;
   const offset=(match.index??0)+match[0].length-body.length;
-  previousKey=key;result.push({start:offset,end:offset+spoken.length,spoken,query});
+  previousKey=key;result.push({start:offset,end:offset+spoken.length,spoken,query,
+   openHeading:{subject,heading}});
   if(result.length>=Math.max(1,Math.min(Math.floor(limit),6)))break;
  }
  return result;
