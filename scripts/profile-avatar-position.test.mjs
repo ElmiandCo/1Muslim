@@ -2,6 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {avatarDragPosition,snapAvatarPosition} from "../app/components/profileAvatarPosition.ts";
+import {messengerAvatarUrl} from "../app/lib/messenger-avatar.ts";
 
 test("avatar drag stays within the track and can move from either side",()=>{
  assert.equal(avatarDragPosition(0,500,100),1);
@@ -32,3 +33,39 @@ import {memberSince,memberDirectoryHref,validMemberId,ownMembershipLabels} from 
 test("member relationship links use fixed destinations and UUIDs",()=>{const member="12345678-1234-1234-1234-123456789abc",subject="12345678-1234-1234-1234-123456789def";assert.equal(validMemberId(member),true);assert.equal(memberDirectoryHref("following",subject,member),"/profile?section=muslimeen&filter=following&subject="+subject+"&member="+member);assert.equal(memberDirectoryHref("all","https://evil.test","//evil.test"),"/profile?section=muslimeen")});
 test("member tenure and verified owner membership use real data",()=>{assert.deepEqual(memberSince("2026-12-01T00:00:00Z",Date.parse("2026-12-22T00:00:00Z")),{date:"Dec 1, 2026",days:21});assert.equal(memberSince("invalid",0),null);assert.equal(ownMembershipLabels({plan:"pro"}),null);assert.equal(ownMembershipLabels({unlocked:true,securityAccess:true,plan:"pro"}).tier,"HudHud Pro")});
 test("cinematic visitors close to People and use subject-scoped relationships and existing DM blocking",()=>{const p=readFileSync(new URL("../app/profile/page.tsx",import.meta.url),"utf8"),o=readFileSync(new URL("../app/components/ProfileCinematicOverlay.tsx",import.meta.url),"utf8");assert.ok(p.includes("if(!isOwner)return cinematicView"));assert.ok(p.includes("onVisitorClose={closeMember}"));assert.ok(!p.includes("memberProfile?<ProfileOverview"));assert.ok(p.includes(".eq(sourceColumn,subjectId)"));assert.ok(o.includes("Membership status is private"));assert.ok(o.includes("user?.id!==profile.id"));assert.ok(o.includes("dm_can_contact"));assert.ok(o.includes('db.from("dm_blocks").insert({blocker_id:viewerId,blocked_id:memberId})'));assert.ok(o.includes("Public feed blocking is not yet available"))});
+
+test("Home Messenger keeps saved profile photos and accessible compact filters",()=>{
+ const source=readFileSync(new URL("../app/components/HomeMessagesChooser.tsx",import.meta.url),"utf8");
+ const css=readFileSync(new URL("../app/components/home-messenger.module.css",import.meta.url),"utf8");
+ assert.equal(messengerAvatarUrl({avatar_url:"https://example.org/user-photo.png"}),"https://example.org/user-photo.png");
+ assert.equal(messengerAvatarUrl({avatar_config:{selectedAvatarUrl:"/assets/avatars/GoldenSister-female.jpg"}}),"/assets/avatars/GoldenSister-female.jpg");
+ assert.equal(messengerAvatarUrl({avatar_url:"javascript:alert(1)"}),"/assets/avatars/default-male.jpg");
+ assert.ok(source.includes('select("id,avatar_url").in("id",ids)'));
+ assert.ok(source.includes('setCandidates(await enrichHomeAvatarProfiles(db,rows))'));
+ assert.ok(source.includes('aria-pressed={filter===x}'));
+ assert.ok(source.includes('Sign in to view and send messages.'));
+ assert.ok(css.includes("object-position:center;border-radius:50%"));
+ assert.ok(css.includes("flex-shrink:0;overflow-x:auto;overscroll-behavior-inline:contain"));
+ assert.ok(css.includes(".tabs button{flex:1 0 auto;min-width:40px;min-height:40px;padding:8px 6px;"));
+});
+
+import {createHomeThreadScope,isCurrentHomeThreadScope,homeVisibleMessages} from "../app/lib/home-messenger-thread-scope.ts";
+test("Home Messenger drops stale thread responses, including A-B-A, and filters rows to the selected thread",()=>{
+ const a=createHomeThreadScope("a"),b=createHomeThreadScope("b"),reopened=createHomeThreadScope("a"),closed=createHomeThreadScope(null);
+ assert.equal(isCurrentHomeThreadScope(a,a),true);
+ assert.equal(isCurrentHomeThreadScope(b,a),false);
+ assert.equal(isCurrentHomeThreadScope(reopened,a),false);
+ assert.equal(isCurrentHomeThreadScope(closed,closed),false);
+ assert.equal(isCurrentHomeThreadScope(closed,b),false);
+ const rows=[{conversation_id:"a",id:"1"},{conversation_id:"b",id:"2"}];
+ assert.deepEqual(homeVisibleMessages(rows,"b"),[rows[1]]);
+ assert.deepEqual(homeVisibleMessages(rows,null),[]);
+ const source=readFileSync(new URL("../app/components/HomeMessagesChooser.tsx",import.meta.url),"utf8");
+ assert.ok(source.includes('HomeMessagesForViewer key={uid??"guest"}'));
+ assert.ok(source.includes("db.auth.onAuthStateChange"));
+ assert.ok(source.includes('scope.current=createHomeThreadScope(id);setMessages([]);setDraft("");setPhotoUrls({})'));
+ assert.ok(source.includes("if(!valid())return;"));
+ assert.ok(source.includes("uid&&selected?visibleMessages.map"));
+ assert.ok(!source.includes("selected?messages.map"));
+ assert.ok(source.includes("isCurrentHomeThreadScope(scope.current,request)"));
+});

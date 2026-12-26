@@ -45,3 +45,12 @@
 .composer input::placeholder{color:#aeb6c4}
 .composer button{background:linear-gradient(145deg,#e2e6ed,#8d9aaa);color:#12151c;border:1px solid #d5dce6}
 .composer button:disabled{opacity:.48}
+
+/* Home Messenger: concise native-style tabs and crisp circular member images. */
+.tabs{gap:6px;padding:4px 12px 12px;align-items:center;flex-shrink:0;overflow-x:auto;overscroll-behavior-inline:contain}
+.tabs button{flex:1 0 auto;min-width:40px;min-height:40px;padding:8px 6px;border:1px solid transparent;background:transparent;box-shadow:none;border-radius:999px;color:#c7d0dd;font-weight:600;white-space:nowrap;transition:background .18s ease,color .18s ease}
+.tabs .active{border-color:rgba(205,215,230,.35);background:rgba(205,215,230,.18);color:#fff;box-shadow:none}
+.tabs button:focus-visible{outline:2px solid #cbd5e1;outline-offset:2px}
+.avatar{position:relative;box-sizing:border-box;aspect-ratio:1/1;overflow:hidden}
+.avatar img{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;border-radius:50%}
+@media(prefers-reduced-motion:reduce){.tabs button{transition:none}}
