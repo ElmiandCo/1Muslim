@@ -18,26 +18,49 @@ export default function FilesWorkspace(){
  const input=useRef<HTMLInputElement>(null);
  const [client]=useState(()=>createClient());
  const [signedIn,setSignedIn]=useState(false),[busy,setBusy]=useState(false),[preview,setPreview]=useState("");
+ const [loading,setLoading]=useState(true),[thumbs,setThumbs]=useState<Record<string,string>>({}),[uploadProgress,setUploadProgress]=useState({done:0,total:0});
+ const refreshId=useRef(0);
  async function refresh(){
-  const {data:{user}}=await client.auth.getUser();
-  if(!user||user.is_anonymous){setSignedIn(false);setFiles([]);return;}
-  setSignedIn(true);
-  const {data,error}=await client.from("one_files").select("id,name,byte_size,storage_path,kind,mime_type").order("created_at",{ascending:false}).limit(500);
-  if(error)setNotice("Unable to load saved files. Retry.");else setFiles((data??[]) as Entry[]);
+  const request=++refreshId.current;
+  setLoading(true);
+  try{
+   const {data:{user}}=await client.auth.getUser();
+   if(request!==refreshId.current)return;
+   if(!user||user.is_anonymous){setSignedIn(false);setFiles([]);setThumbs({});return;}
+   setSignedIn(true);
+   const {data,error}=await client.from("one_files").select("id,name,byte_size,storage_path,kind,mime_type").order("created_at",{ascending:false}).limit(500);
+   if(request!==refreshId.current)return;
+   if(error){setNotice("Unable to load saved files. Retry.");return;}
+   const entries=(data??[]) as Entry[];
+   setFiles(entries);
+   // Private bucket: only short-lived, owner-scoped signed image URLs.
+   // Never expose public storage paths or reuse another account's thumbnails.
+   const images=entries.filter(item=>item.kind==="Photos"&&safeImage.has(item.mime_type));
+   const urls:Record<string,string>={};
+   for(let i=0;i<images.length;i+=20){
+    const batch=images.slice(i,i+20);
+    const results=await Promise.all(batch.map(item=>client.storage.from("one-files-private").createSignedUrl(item.storage_path,900)));
+    if(request!==refreshId.current)return;
+    batch.forEach((item,j)=>{const url=results[j].data?.signedUrl;if(url)urls[item.id]=url;});
+    setThumbs({...urls});
+   }
+   if(!images.length)setThumbs({});
+  }catch{if(request===refreshId.current)setNotice("Unable to load saved files. Retry.");}
+  finally{if(request===refreshId.current)setLoading(false);}
  }
- useEffect(()=>{void refresh();const {data:{subscription}}=client.auth.onAuthStateChange(()=>{void refresh()});return()=>subscription.unsubscribe()},[client]);
+ useEffect(()=>{void refresh();const {data:{subscription}}=client.auth.onAuthStateChange(()=>{void refresh()});return()=>{refreshId.current++;subscription.unsubscribe()}},[client]);
  async function addFiles(incoming:File[]){
   const {data:{user}}=await client.auth.getUser();
   if(!user||user.is_anonymous){setNotice("Sign in to save files permanently.");return;}
-  setBusy(true);let saved=0,failed=0;
+  setBusy(true);setUploadProgress({done:0,total:incoming.length});let saved=0,failed=0;
   for(const file of incoming){
-   if(file.size>50*1024*1024){failed++;continue;}
+   if(file.size>50*1024*1024){failed++;setUploadProgress({done:saved+failed,total:incoming.length});continue;}
    const id=crypto.randomUUID(),path=user.id+"/"+id+"/"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(0,100);
    const uploaded=await client.storage.from("one-files-private").upload(path,file,{contentType:file.type||"application/octet-stream",upsert:false});
-   if(uploaded.error){failed++;continue;}
+   if(uploaded.error){failed++;setUploadProgress({done:saved+failed,total:incoming.length});continue;}
    const inserted=await client.from("one_files").insert({id,owner_id:user.id,name:file.name,kind:kindFor(file),mime_type:file.type||"application/octet-stream",byte_size:file.size,storage_path:path});
-   if(inserted.error){await client.storage.from("one-files-private").remove([path]);failed++;continue;}
-   saved++;
+   if(inserted.error){await client.storage.from("one-files-private").remove([path]);failed++;setUploadProgress({done:saved+failed,total:incoming.length});continue;}
+   saved++;setUploadProgress({done:saved+failed,total:incoming.length});
   }
   await refresh();setBusy(false);setCategory("All");setSearch("");
   setNotice(saved+" file(s) saved to your private cloud library."+(failed?" "+failed+" failed; retry upload.":""));
@@ -58,7 +81,7 @@ export default function FilesWorkspace(){
  const makeNote=()=>{if(!note.trim())return;addFiles([new File([note],"Note-"+Date.now()+".txt",{type:"text/plain"})]);setTool("files")};
  return <main className={styles.page}>
   <header className={styles.header}><Link href="/search" aria-label="Back to HudHud Home">‹ Home</Link><span>1Muslim.Live</span></header>
-  <section className={styles.hero}><div><h1>Files</h1></div><button type="button" disabled={busy||!signedIn} onClick={()=>{setTool("files");input.current?.click()}} aria-label="Choose device files">+</button></section>
+  <section className={styles.hero}><div className={styles.heroCollage} aria-hidden="true">{files.filter(item=>thumbs[item.id]).slice(0,5).map(item=><img key={item.id} src={thumbs[item.id]} alt="" loading="lazy"/>)}{!files.some(item=>thumbs[item.id])&&<span className={styles.heroCollageFallback}>✦ ◇ ✧</span>}</div><div className={styles.heroText}><h1>Files</h1><small>Your private collection</small></div><button type="button" disabled={busy||!signedIn} onClick={()=>{setTool("files");input.current?.click()}} aria-label="Add files">+</button></section>
   <p className={styles.scope}>{signedIn?"Private cloud · Files saved across sessions.":"Sign in to save files permanently."}</p>
   <nav className={styles.tools} aria-label="Workspace tools">
    <button aria-pressed={tool==="files"} type="button" onClick={()=>setTool("files")}>Gallery</button>
@@ -66,11 +89,11 @@ export default function FilesWorkspace(){
    <button aria-pressed={tool==="drawing"} type="button" onClick={()=>setTool("drawing")}>Drawing pad</button>
   </nav>
   <input className={styles.fileInput} ref={input} type="file" multiple aria-label="Select local files" onChange={choose}/>
-  {busy&&<p className={styles.notice} role="status">Saving…</p>}{notice&&<p className={styles.notice} role="status">{notice}</p>}
+  {busy&&<div className={styles.uploadStatus} role="status" aria-live="polite"><span className={styles.loadingOrb} aria-hidden="true"/><span>Securing your files · {uploadProgress.done} of {uploadProgress.total}</span><div className={styles.progressTrack} role="progressbar" aria-label="Upload progress" aria-valuemin={0} aria-valuemax={uploadProgress.total||1} aria-valuenow={uploadProgress.done}><span style={{width:(uploadProgress.total?uploadProgress.done/uploadProgress.total*100:0)+"%"}}/></div></div>}{notice&&<p className={styles.notice} role="status">{notice}</p>}
   {tool==="files"&&<section aria-label="Device gallery"><div className={styles.sectionTitle}><h2>Gallery</h2><span>{files.length} saved files</span></div>
    <label className={styles.search}><span aria-hidden="true">⌕</span><input type="search" placeholder="Find a file" aria-label="Find a file" value={search} onChange={event=>setSearch(event.target.value)}/></label>
    <nav className={styles.filters} aria-label="File categories">{CATEGORIES.map(value=><button type="button" key={value} aria-pressed={category===value} onClick={()=>setCategory(value)}>{value}</button>)}</nav>
-   {!files.length?<button type="button" className={styles.empty} disabled={busy||!signedIn} onClick={()=>input.current?.click()}><span className={styles.emptyPlus}>+</span><strong>Upload files</strong><small>Photos, video, audio or documents</small></button>:shown.length===0?<p className={styles.scope}>No files match this filter.</p>:<div className={styles.grid}>{shown.map(item=><article key={item.id} className={styles.card}><button type="button" className={styles.previewButton} onClick={()=>void openFile(item)}>{item.kind==="Photos"?<span className={styles.fileGlyph}>▧</span>:<span className={styles.fileGlyph} aria-hidden="true">{item.kind==="Videos"?"▶":item.kind==="Audio"?"♫":"▤"}</span>}<strong>{item.name}</strong><small>{item.kind} · {fileSize(item.byte_size)}</small></button></article>)}</div>}
+   {loading?<div className={styles.loadingGallery} role="status" aria-label="Loading private gallery"><div className={styles.loadingTitle}><span className={styles.loadingOrb} aria-hidden="true"/>Gathering your collection…</div><div className={styles.skeletonGrid}>{Array.from({length:6},(_,i)=><span key={i} className={styles.skeletonTile}/>)}</div></div>:!files.length?<button type="button" className={styles.empty} disabled={busy||!signedIn} onClick={()=>input.current?.click()}><span className={styles.emptyPlus}>+</span><strong>Upload files</strong><small>Photos, video, audio or documents</small></button>:shown.length===0?<p className={styles.scope}>No files match this filter.</p>:<div className={styles.grid}>{shown.map((item,index)=><article key={item.id} className={styles.card}><button type="button" className={styles.previewButton} onClick={()=>void openFile(item)} aria-label={"Open "+item.name}>{item.kind==="Photos"&&thumbs[item.id]?<img src={thumbs[item.id]} alt={item.name} loading={index<6?"eager":"lazy"} decoding="async"/>:<span className={styles.fileGlyph} aria-hidden="true">{item.kind==="Photos"?"▧":item.kind==="Videos"?"▶":item.kind==="Audio"?"♫":"▤"}</span>}<span className={styles.cardCaption}><strong>{item.name}</strong><small>{item.kind} · {fileSize(item.byte_size)}</small></span></button></article>)}</div>}
    {active&&<section className={styles.detail} aria-label="Selected device file"><div className={styles.sectionTitle}><h2>{active.name}</h2><button type="button" onClick={()=>setSelected(null)} aria-label="Close file preview">×</button></div>
     {active.kind==="Photos"&&preview?<img src={preview} alt={active.name}/>:active.kind==="Videos"?<video src={preview} controls playsInline preload="metadata"/>:active.kind==="Audio"?<audio src={preview} controls preload="metadata"/>:<p>{active.mime_type||"Document"} · {fileSize(active.byte_size)}</p>}
     <div className={styles.actions}><a href={preview} download={active.name}>Download</a><button type="button" onClick={()=>void remove(active.id)}>Delete permanently</button></div>

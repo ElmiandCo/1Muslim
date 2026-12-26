@@ -284,11 +284,12 @@ async function exerciseAccounts(run, report) {
  if(failures.length)throw new AggregateError(failures,"One or more Home account cases failed");
 }
 // Scoped location invitation evidence, independent of the generic composer.
-// Auth and decisions are synthetic reads; the test never consents or writes.
+// Auth and decisions are synthetic reads. Only pending-position cases tap consent against a held, synthetic geolocation callback; all writes and external requests remain blocked.
 async function exerciseNightConsent(browser,mobile,mode){
  const ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:900},isMobile:mobile,hasTouch:mobile,serviceWorkers:"block"});
  const reads=[],writes=[];
  let signedOut=false;
+ const pendingPosition=mode==="signout-pending-position"||mode==="switch-pending-position";
  // All account transitions are synthetic SDK notifications; never use hosted auth.
  // A distinct signed-in fixture identity is deliberately ineligible (declined).
  const initialSession=JSON.parse(Buffer.from(auth.cookie.value.slice("base64-".length),"base64url").toString("utf8"));
@@ -305,15 +306,15 @@ async function exerciseNightConsent(browser,mobile,mode){
   await ctx.routeWebSocket("**/*",ws=>ws.close());
   const page=await ctx.newPage();
   page.setDefaultTimeout(15000);
-  await page.addInitScript(()=>{
+  await page.addInitScript(({pendingPosition})=>{
    localStorage.setItem("1muslim:hudhud:auto-listen","off");
    localStorage.setItem("1muslim:hudhud:voice-read-aloud","off");
    window.releaseConsentPositionCalls=0;
    Object.defineProperty(navigator,"geolocation",{configurable:true,value:{
-    getCurrentPosition(_ok,fail){window.releaseConsentPositionCalls++;fail?.({code:1,message:"fixture only"})},
+    getCurrentPosition(ok,fail){window.releaseConsentPositionCalls++;if(pendingPosition){window.releaseConsentPendingPosition=()=>ok({coords:{latitude:0,longitude:0,accuracy:1},timestamp:Date.now()});return}fail?.({code:1,message:"fixture only"})},
     watchPosition(_ok,fail){window.releaseConsentPositionCalls++;fail?.({code:1,message:"fixture only"});return 0},clearWatch(){}
    }});
-  });
+  },{pendingPosition});
   await ctx.route("**/*",async route=>{
    const req=route.request(),target=new URL(req.url()),path=target.pathname,method=req.method();
    const json=data=>route.fulfill({json:data,headers:{"access-control-allow-origin":url,"access-control-allow-credentials":"true","cache-control":"no-store"}});
@@ -349,12 +350,23 @@ async function exerciseNightConsent(browser,mobile,mode){
   const response=await decision;await response.finished();
   assert.ok(reads.includes("eligibility")&&reads.includes("decision"),"actual account eligibility and decision reads");
   const cue=page.getByRole("region",{name:"Make 1Muslim more local",exact:true});
-  if(["fresh","signout-visible","switch-visible","refresh-visible"].includes(mode)){
+  if(pendingPosition||["fresh","signout-visible","switch-visible","refresh-visible"].includes(mode)){
    await cue.waitFor({state:"visible",timeout:15000});
    assert.ok(await cue.getByRole("button",{name:"Use location",exact:true}).isVisible());
    assert.ok(await cue.getByRole("button",{name:"Not now",exact:true}).isVisible());
   }
-  if(["switch-visible","switch-deferred","refresh-visible"].includes(mode)){
+  if(pendingPosition){
+   await cue.getByRole("button",{name:"Use location",exact:true}).click();
+   await page.locator(".locationConsentStatus").filter({hasText:"Finding your location"}).waitFor({state:"visible"});
+   await page.waitForFunction(()=>typeof window.releaseConsentPendingPosition==="function");
+   assert.equal(await page.evaluate(()=>window.releaseConsentPositionCalls),1,"one consented synthetic position request");
+  }
+  const deliverStalePosition=async()=>{
+   if(!pendingPosition)return;
+   await page.locator(".locationConsentStatus").waitFor({state:"detached",timeout:5000});
+   await page.evaluate(()=>{const complete=window.releaseConsentPendingPosition;if(typeof complete!=="function")throw Error("Missing held position callback");delete window.releaseConsentPendingPosition;complete()});
+  };
+  if(["switch-visible","switch-deferred","refresh-visible","switch-pending-position"].includes(mode)){
    const refresh=mode==="refresh-visible";
    if(mode==="switch-deferred")assert.equal(await cue.count(),0,"first account invitation must still be deferred");
    currentSession=makeSession(refresh?initialSession.user:secondUser,refresh?"refresh":"switch");
@@ -367,10 +379,11 @@ async function exerciseNightConsent(browser,mobile,mode){
    if(!refresh)await cue.waitFor({state:"detached",timeout:2500});
    const result=await newDecision;await result.finished();
    assert.deepEqual(await result.json(),refresh?[]:[{decision:"declined"}],"new account decision was actually read");
+   await deliverStalePosition();
    await page.waitForTimeout(10500);
    if(refresh)assert.ok(await cue.isVisible(),"same account refresh must preserve the invitation");
    else assert.equal(await cue.count(),0,"old account invitation must not reappear for declined second account");
-  }else if(mode==="signout-visible"||mode==="signout-deferred"){
+  }else if(mode==="signout-visible"||mode==="signout-deferred"||mode==="signout-pending-position"){
    if(mode==="signout-deferred")assert.equal(await cue.count(),0,"invitation must still be deferred");
    // Exercise the actual browser SDK's cross-tab auth notification using only
    // the isolated synthetic session. Never call hosted sign-out or grant location.
@@ -378,6 +391,7 @@ async function exerciseNightConsent(browser,mobile,mode){
    await ctx.clearCookies({name:auth.cookie.name});
    await page.evaluate(key=>{const channel=new BroadcastChannel(key);channel.postMessage({event:"SIGNED_OUT",session:null});channel.close()},auth.cookie.name);
    await cue.waitFor({state:"detached",timeout:2500});
+   await deliverStalePosition();
    await page.waitForTimeout(10500);
    assert.equal(await cue.count(),0,"signed-out invitation must not reappear");
   }else if(mode!=="fresh"){
@@ -390,7 +404,7 @@ async function exerciseNightConsent(browser,mobile,mode){
    await page.waitForTimeout(10500);
    assert.equal(await cue.count(),0,"deferred location cue must stay absent: "+mode);
   }
-  assert.equal(await page.evaluate(()=>window.releaseConsentPositionCalls),0,"no geolocation before consent");
+  assert.equal(await page.evaluate(()=>window.releaseConsentPositionCalls),pendingPosition?1:0,"no unconsented or duplicate geolocation request");
   assert.deepEqual(writes,[],"no location or profile write attempted");
   console.log("PASS scoped location invitation",mobile?"WebKit":"Chromium",mode);
  }finally{await ctx.close()}
@@ -398,7 +412,7 @@ async function exerciseNightConsent(browser,mobile,mode){
 try{
  browser=mobile?await webkit.launch():await chromium.launch({executablePath:process.env.HUDHUD_CHROME,args:["--disable-gpu"]});
  const failures=[];
- if(nightSky)for(const mode of ["fresh","declined","onboarding-route","signout-visible","signout-deferred","switch-visible","switch-deferred","refresh-visible"]){
+ if(nightSky)for(const mode of ["fresh","declined","onboarding-route","signout-visible","signout-deferred","switch-visible","switch-deferred","refresh-visible","signout-pending-position","switch-pending-position"]){
   try{await exerciseNightConsent(browser,mobile,mode)}
   catch(error){failures.push(error);console.error("FAIL scoped location invitation:",mode,error)}
  }

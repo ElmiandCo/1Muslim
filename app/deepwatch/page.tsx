@@ -194,7 +194,6 @@ export default function DeepWatch(){
  return()=>{active=false};
  },[]);
  const [introActive,setIntroActive]=useState(true);
- const [topSettingsOpen,setTopSettingsOpen]=useState(false);
  useEffect(()=>{
   const connection=(navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection;
   const slow=Boolean(connection?.saveData)||/^(slow-2g|2g)$/.test(connection?.effectiveType||"");
@@ -521,16 +520,16 @@ export default function DeepWatch(){
     <Link href="/deepwatch" className="dwPlatformIdentity" onClick={()=>{setTab("Home");setSearch("")}} aria-label="DeepWatch home"><span className="dwPlatformBrandMark" aria-hidden="true">▶</span><strong>DeepWatch</strong></Link>
     <button type="button" className="dwPlatformTool" onClick={()=>homeSpotlight?toggleSaved(homeSpotlight.videoId):setTab("My List")} aria-label={homeSpotlight?(saved.includes(homeSpotlight.videoId)?"Remove featured title from My List":"Add featured title to My List"):"Open My List"} aria-pressed={homeSpotlight? saved.includes(homeSpotlight.videoId):false}>{homeSpotlight&&saved.includes(homeSpotlight.videoId)?"✓":"＋"}</button>
     <button type="button" className="dwPlatformTool" onClick={()=>{setTab("My List");setSearch("")}} aria-label="Open My List" title="My List"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4V3Z"/></svg></button>
-    <button type="button" className="dwPlatformTool" onClick={()=>setTopSettingsOpen(v=>!v)} aria-expanded={topSettingsOpen} aria-label="DeepWatch settings" title="Settings"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2.2 2.2m9.6 9.6L19 19M19 5l-2.2 2.2M5 19l2.2-2.2"/></svg></button>
+    <button type="button" className="dwPlatformTool dwAppearanceToggle" onClick={()=>setDeepWatchThemeMode(deepWatchNight?"day":"night")} aria-label={deepWatchNight?"Switch DeepWatch to daylight appearance":"Switch DeepWatch to night appearance"} aria-pressed={deepWatchNight} title={deepWatchNight?"Switch to daylight":"Switch to night"}>
+     {deepWatchNight?<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>:<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20.5 14.1A8.8 8.8 0 0 1 9.9 3.5 8.8 8.8 0 1 0 20.5 14.1Z"/></svg>}
+    </button>
    </div>
    <div className="dwPlatformSearch dwEntranceSearch" role="search">
     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.6"/><path d="m16 16 5 5"/></svg>
     <input id="dw-platform-search" type="search" aria-label="Search DeepWatch videos" placeholder="Search DeepWatch (movies, series, shows…)" value={search} onChange={e=>setSearch(e.target.value)}/>
-    <button type="button" className="dwSearchFilterButton" onClick={()=>setTopSettingsOpen(v=>!v)} aria-expanded={topSettingsOpen} aria-label="DeepWatch filters and appearance"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/><circle cx="8" cy="6" r="2" fill="var(--dw-glass)"/><circle cx="16" cy="12" r="2" fill="var(--dw-glass)"/><circle cx="10" cy="18" r="2" fill="var(--dw-glass)"/></svg></button>
    </div>
-   {topSettingsOpen&&<div className="dwTopSettings" role="group" aria-label="DeepWatch settings"><button type="button" onClick={()=>setDeepWatchThemeMode(deepWatchNight?"day":"night")}>{deepWatchNight?"Light appearance":"Dark appearance"}</button><button type="button" onClick={()=>{setTab("My List");setSearch("");setTopSettingsOpen(false)}}>My List</button><button type="button" onClick={()=>setTopSettingsOpen(false)}>Close</button></div>}
    <nav className="dwPlatformCategories" aria-label="Browse DeepWatch">
-    {(["Home","For You","Shorts","Movies","Series","Live","Documentaries","Kids","The Prophets","Qur’an","International","Somali","All Videos","My List","Classics"] as Tab[]).map(item=><button key={item} type="button" aria-current={tab===item?"page":undefined} onClick={()=>{setTab(item);setTopSettingsOpen(false)}}>{item==="Home"?"All":item}</button>)}
+    {(["Home","For You","Shorts","Movies","Series","Live","Documentaries","Kids","The Prophets","Qur’an","International","Somali","All Videos","My List","Classics"] as Tab[]).map(item=><button key={item} type="button" aria-current={tab===item?"page":undefined} onClick={()=>setTab(item)}>{item==="Home"?"All":item}</button>)}
    </nav>
   </header>
    {tab==="Home"&&!debouncedSearch&&<DeepWatchCinematicHome
