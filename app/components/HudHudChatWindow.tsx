@@ -7,6 +7,7 @@ import type {ChangeEvent, FormEvent, KeyboardEvent, ReactNode} from "react";
 import styles from "./HudHudChatWindow.module.css";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
 import {hudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
+import {HOME_MESSENGER_DRAFT_KEY} from "../lib/home-messenger-draft";
 
 export type HudHudMessage = {
  id:number; role:"user"|"hudhud"; text:string; image?:string; avatar?:boolean;
@@ -75,6 +76,7 @@ export default function HudHudChatWindow({
  useEffect(()=>{if(!voiceError)return;const t=window.setTimeout(()=>setVoiceError(""),2000);return()=>window.clearTimeout(t)},[voiceError]);
 
  const [copiedId,setCopiedId]=useState<number|null>(null);
+ const [shareMessageId,setShareMessageId]=useState<number|null>(null);
  const endDictation=()=>{
   const rec=recognizer.current;
   recognizer.current=null;
@@ -137,6 +139,32 @@ export default function HudHudChatWindow({
   void navigator.clipboard.writeText(message.text).then(()=>{
    setCopiedId(message.id);window.setTimeout(()=>setCopiedId(null),1600);
   }).catch(()=>setVoiceError("Copy isn't available in this browser."));
+ };
+ const shareResponse=async(message:HudHudMessage)=>{
+  if(!message.text.trim())return;
+  if(navigator.share){
+   try{await navigator.share({title:"HudHud response",text:message.text});setShareMessageId(null)}catch(e){
+    if(e instanceof Error&&e.name!=="AbortError")setVoiceError("Sharing is unavailable on this device.");
+   }
+  }else copy(message);
+ };
+ const downloadResponse=(message:HudHudMessage)=>{
+  const file=new Blob([message.text],{type:"text/plain;charset=utf-8"});
+  const url=URL.createObjectURL(file);
+  const link=document.createElement("a");link.href=url;link.download="HudHud-response-"+message.id+".txt";
+  document.body.appendChild(link);link.click();link.remove();
+  window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+  setShareMessageId(null);
+ };
+ const sendResponseToMessenger=(message:HudHudMessage)=>{
+  // Messenger currently accepts 1200 characters from this draft handoff.
+  // Never silently truncate an AI response during sharing.
+  if(message.text.length>1200){setVoiceError("This response is too long for a Messenger draft. Download or share it instead.");return;}
+  // Draft only: recipient and final send are selected inside Messenger.
+  try{sessionStorage.setItem(HOME_MESSENGER_DRAFT_KEY,message.text)}catch{
+   setVoiceError("Unable to prepare Messenger draft.");return;
+  }
+  window.location.assign("/messages?home=draft");
  };
  const toggleDictation=()=>{
   setVoiceError("");
@@ -213,7 +241,17 @@ export default function HudHudChatWindow({
          {message.image&&<img className={styles.messageImage} src={message.image} alt="Image attached for local preview"/>}
          {message.avatar&&<Link href="/profile" onClick={onClose} className={styles.resultLink}>Open your profile →</Link>}
          {message.links&&message.links.length>0&&<div className={styles.linkList}>{message.links.map(link=><Link key={link.href} href={link.href} onClick={onClose} className={styles.resultLink}>{link.title} ↗</Link>)}</div>}
-         {message.role==="hudhud"&&<div className={styles.messageActions}><button type="button" aria-label="Copy HudHud response" onClick={()=>copy(message)}>{copiedId===message.id?"✓ Copied":"▢ Copy"}</button><button type="button" aria-label="Play HudHud AI-generated voice" disabled={!voiceAllowed} onClick={()=>{if(voiceAllowed){(voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer())).prime();readAloud(message.text)}}}>◖ Listen</button></div>}
+         {message.role==="hudhud"&&<div className={styles.messageActions}>
+          <button type="button" aria-label="Copy HudHud response" onClick={()=>copy(message)}>{copiedId===message.id?"✓ Copied":"Copy"}</button>
+          <button type="button" aria-label="Play HudHud AI-generated voice" disabled={!voiceAllowed} onClick={()=>{if(voiceAllowed){(voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer())).prime();readAloud(message.text)}}}>Listen</button>
+          <button type="button" aria-label="Share or download HudHud response" aria-expanded={shareMessageId===message.id} onClick={()=>setShareMessageId(v=>v===message.id?null:message.id)}>Share</button>
+          {shareMessageId===message.id&&<div role="group" aria-label="HudHud response sharing options">
+           <button type="button" onClick={()=>void shareResponse(message)}>Share to device</button>
+           <button type="button" onClick={()=>sendResponseToMessenger(message)}>Send in Messenger</button>
+           <button type="button" onClick={()=>downloadResponse(message)}>Download text</button>
+           <button type="button" onClick={()=>setShareMessageId(null)}>Close</button>
+          </div>}
+         </div>}
         </div>
        </article>)}
        {sending&&<div className={styles.thinking} role="status"><img src="/assets/hudhud-logo.PNG" width={28} height={28} alt=""/><span>HudHud is thinking</span><i/><i/><i/></div>}
