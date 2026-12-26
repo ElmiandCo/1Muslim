@@ -116,9 +116,12 @@ export function hudHudVisualKeywordCues(
  }
  // Noncatalogued public explanations use actual numbered narration
  // headings as bounded image beats; never send the full spoken answer.
+ const openHeadingCues=new Set<HudHudKeywordCue>();
  if(cues.length<2){
-  for(const beat of hudHudOpenNarrationPhotoCues(question,source,5))
-   cues.push({...beat,kind:"topic"});
+  for(const beat of hudHudOpenNarrationPhotoCues(question,source,5)){
+   const cue:HudHudKeywordCue={...beat,kind:"topic"};
+   openHeadingCues.add(cue);cues.push(cue);
+  }
  }
  // Explicit landmark wins over a general location if phrases overlap. In a
  // list of places, each non-overlapping name remains a separate cue.
@@ -150,7 +153,10 @@ export function hudHudVisualKeywordCues(
    const revisitsHeading=previous&&previous.query.toLowerCase()!==key&&
     headingWindows.some(window=>window.query===cue.query&&cue.start>=window.start&&
      cue.start<window.end&&previous.start<window.start);
-   if(!revisitsHeading)continue;
+   // Open public headings also represent explicit scene changes, even if
+   // the catalogue does not know the subject. Retrieval still dedupes queries.
+   const revisitsOpenHeading=previous&&previous.query.toLowerCase()!==key&&openHeadingCues.has(cue);
+   if(!revisitsHeading&&!revisitsOpenHeading)continue;
   }
   seenByQuery.set(key,cue.start);
   selected.push(cue);
@@ -164,6 +170,7 @@ export function hudHudVisualKeywordCues(
  * explanatory passage and skip a cue if its media cannot be verified.
  */
 export function hudHudKeywordImageTopics(question:string,answer:string,limit=10):string[]{
+ if(!Number.isFinite(limit)||limit<1)return [];
  const seen=new Set<string>(),result:string[]=[];
  for(const cue of hudHudVisualKeywordCues(question,answer,20)){
   const key=cue.query.toLowerCase();

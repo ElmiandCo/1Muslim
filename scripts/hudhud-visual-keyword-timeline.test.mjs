@@ -184,3 +184,20 @@ test("Open public segment queries normalize labels without corrupting exact narr
  assert.deepEqual(hudHudOpenNarrationPhotoCues(question,answer,NaN),[]);
  assert.equal(hudHudOpenNarrationPhotoCues(question,answer,2).length,2);
 });
+
+
+test("Open public heading revisits preserve narration anchors without repeat retrieval",async()=>{
+ const {hudHudOpenNarrationPhotoCues,hudHudOpenPhotoTopics}=await import("../app/lib/hudhud-open-visual-intent.ts");
+ const question="Tell me about octopuses";
+ const answer="1. Camouflage: Hide.\n2. Ink defense: Escape.\n3. Camouflage: Hide again.";
+ const queries=["octopuses Camouflage","octopuses Ink defense","octopuses Camouflage"];
+ assert.deepEqual(hudHudOpenNarrationPhotoCues(question,answer).map(c=>c.query),queries);
+ assert.deepEqual(hudHudOpenPhotoTopics(question,answer),["octopuses",...queries.slice(0,2)]);
+ const cues=hudHudVisualKeywordCues(question,answer);
+ assert.deepEqual(cues.map(c=>c.query),queries);
+ assert.ok(cues.every(c=>answer.slice(c.start,c.end)===c.spoken));
+ assert.deepEqual(hudHudKeywordImageTopics(question,answer),queries.slice(0,2));
+ assert.deepEqual(hudHudKeywordImageTopics(question,answer,0),[]);
+ assert.deepEqual(hudHudKeywordImageTopics(question,answer,NaN),[]);
+ assert.deepEqual(hudHudOpenNarrationPhotoCues(question,"1. Camouflage: Hide.\n2. Camouflage: Hide again.").map(c=>c.query),queries.slice(0,1));
+});

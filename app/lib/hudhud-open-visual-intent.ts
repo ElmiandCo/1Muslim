@@ -57,7 +57,7 @@ export function hudHudOpenNarrationPhotoCues(
  const subject=hudHudOpenPublicPhotoSubject(question);
  if(!subject||!answer.trim()||!Number.isFinite(limit)||limit<1)return [];
  const text=answer.slice(0,5500),result:HudHudOpenVisualCue[]=[];
- const seen=new Set<string>();
+ let previousKey="";
  for(const match of text.matchAll(HEADINGS)){
   // Search normalization and exact speech anchors are separate. Articles,
   // Markdown and repeated spaces must not shift the original narration span.
@@ -68,11 +68,11 @@ export function hudHudOpenNarrationPhotoCues(
   if(!heading||NON_VISUAL_HEADING.test(heading)||
    heading.toLowerCase()===subject.toLowerCase())continue;
   const query=(subject+" "+heading).slice(0,89),key=query.toLowerCase();
-  if(seen.has(key))continue;
+  if(previousKey===key)continue;
   // Prevent accidental headings that are full claims/sentences.
   if(/\b(?:is|are|was|were|has|have|could|would|should|because|if|then)\b/i.test(heading))continue;
   const offset=(match.index??0)+match[0].length-body.length;
-  seen.add(key);result.push({start:offset,end:offset+spoken.length,spoken,query});
+  previousKey=key;result.push({start:offset,end:offset+spoken.length,spoken,query});
   if(result.length>=Math.max(1,Math.min(Math.floor(limit),6)))break;
  }
  return result;
@@ -80,7 +80,7 @@ export function hudHudOpenNarrationPhotoCues(
 export function hudHudOpenPhotoTopics(question:string,answer:string):string[]{
  const first=hudHudOpenPublicPhotoSubject(question);
  if(!first)return [];
- return [first,...hudHudOpenNarrationPhotoCues(question,answer,5).map(c=>c.query)].slice(0,6);
+ return [...new Set([first,...hudHudOpenNarrationPhotoCues(question,answer,5).map(c=>c.query)])].slice(0,6);
 }
 
 // Resolve a complete noun phrase before the individual keyword lanes run.
