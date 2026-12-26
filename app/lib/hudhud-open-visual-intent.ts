@@ -15,7 +15,7 @@ const PRIVATE=/\b(?:my|mine|our|ours|your|yours|their|his|her|its|private|confid
 const NO_IMAGES=/\b(?:no\s+(?:images?|pictures?|photos?)|without\s+(?:images?|pictures?|photos?)|text[- ]only|don't\s+show\s+(?:images?|photos?))\b/i;
 const SCRIPTURE=/\b(?:prophet|messenger of allah|sallallahu|qur['’]?an|surah|ayah|hadith|nabi|rasulullah)\b/i;
 const NONSUBJECT=/^(?:i|you|we|they|he|she|it|what|how|why|who|where|when|which|something|anything|nothing|everything|some|these|those|the|this|that|there|here|please|help|information|facts|things|stuff|photo|image|pictures|videos|movies|names|examples|several|best|latest|today)$/i;
-const QUESTION_ROOT=/^(?:(?:hey[, ]+)?(?:hud[\s-]?hud|hood[\s-]?hood)[,:]?\s*)?(?:(?:please)\s+)?(?:(?:tell|teach)(?:\s+(?:me|us))?\s+about|explain(?:\s+(?:to\s+me|to\s+us|the))?|show(?:\s+(?:me|us))?(?:\s+(?:pictures?|images?|photos?))?\s+(?:of|about)?|what(?:'s|\s+(?:is|are|was|were))|how\s+(?:does|do|did)|why\s+(?:does|do|did)|what\s+does|compare|describe|search\s+(?:for|about)|give\s+(?:me|us)\s+(?:information\s+on|facts\s+about))\s+/i;
+const QUESTION_ROOT=/^(?:(?:hey[, ]+)?(?:hud[\s-]?hud|hood[\s-]?hood)[,:]?\s*)?(?:(?:please)\s+)?(?:(?:tell|teach)(?:\s+(?:me|us))?\s+about|explain(?:\s+(?:to\s+me|to\s+us|the))?|show(?:\s+(?:me|us))?(?:\s+(?:pictures?|images?|photos?))?\s+(?:of|about)?|what(?:'s|\s+(?:is|are|was|were|about))|how\s+(?:does|do|did)|why\s+(?:does|do|did)|what\s+does|compare|describe|search\s+(?:for|about)|give\s+(?:me|us)\s+(?:information\s+on|facts\s+about))\s+/i;
 const TAIL=/\s+(?:do|does|work|works|function|functions|operate|operates|eat|live|move|breathe|communicate|happen|grow|form|originate|mean|means|start|begin|look|behave|survive|differ|change|evolve|produce|help|matter)\b.*$/i;
 const MODIFIER=/\s+(?:in\s+simple\s+terms|for\s+beginners|step\s+by\s+step|in\s+detail|chronologically|in\s+order|with\s+(?:photos?|pictures?|images?)|and\s+(?:show|include|find)\s+(?:photos?|pictures?|images?))$/i;
 const NON_VISUAL_HEADING=/\b(?:introduction|conclusion|summary|overview|key\s+takeaways?|final\s+thoughts?|important|why\s+it\s+matters?|who|what|where|when|how|here|there|example|examples|next|first|last|note|notes|steps?|tips?)\b/i;
@@ -40,7 +40,7 @@ export function hudHudOpenPublicPhotoSubject(question:string):string|null{
  if(!subject){
   // A submitted 1–3 word topic ("octopuses", "microscopes") is a public
   // search subject. Do not treat a sentence as an anonymous public entity.
-  if(q.split(/\s+/).length>3)return null;
+  if(q.split(/\s+/).length>3||/^what\s+about$/i.test(q))return null;
   return readable(q);
  }
  const raw=q.slice(subject.length).replace(/^(?:about|of|on|for)\s+/i,"")

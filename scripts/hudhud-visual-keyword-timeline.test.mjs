@@ -440,3 +440,23 @@ test("Mixed known and open headings retain each distinct narration scene",()=>{
  assert.deepEqual(hudHudVisualKeywordCues("No images please",answer),[]);
  assert.deepEqual(hudHudVisualKeywordCues("My private account",answer),[]);
 });
+
+test("Public what-about followups derive the actual subject without leaking private or unresolved references",async()=>{
+ const {hudHudOpenPublicPhotoSubject,hudHudOpenNarrationPhotoCues,hudHudOpenPhotoTopics}=await import("../app/lib/hudhud-open-visual-intent.ts");
+ const question="what about octopuses";
+ const answer="## Camouflage\nHide.\n## Ink defense\nEscape.\n## Camouflage\nHide again.";
+ const expected=["octopuses Camouflage","octopuses Ink defense","octopuses Camouflage"];
+ assert.equal(hudHudOpenPublicPhotoSubject("what about Muslim family road trip car"),"Muslim family road trip car");
+ assert.equal(hudHudOpenPublicPhotoSubject("HudHud, what about sea turtles?"),"sea turtles");
+ assert.deepEqual(hudHudOpenNarrationPhotoCues(question,answer).map(c=>c.query),expected);
+ assert.deepEqual(hudHudVisualKeywordCues(question,answer).map(c=>c.query),expected);
+ assert.ok(hudHudOpenNarrationPhotoCues(question,answer).every(c=>answer.slice(c.start,c.end)===c.spoken));
+ assert.deepEqual(hudHudOpenPhotoTopics(question,answer),["octopuses",...expected.slice(0,2)]);
+ assert.deepEqual(hudHudOpenNarrationPhotoCues(question,answer,2).map(c=>c.query),expected.slice(0,2));
+ for(const q of ["what about","what about that","what about my family","what about account passwords","what about no images","what about prophet Moses"]){
+  assert.equal(hudHudOpenPublicPhotoSubject(q),null,q);
+  assert.deepEqual(hudHudOpenNarrationPhotoCues(q,answer),[],q);
+ }
+ assert.equal(hudHudOpenPublicPhotoSubject("what is a microscope?"),"microscope");
+ assert.equal(hudHudOpenPublicPhotoSubject("octopuses"),"octopuses");
+});
