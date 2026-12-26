@@ -25,17 +25,32 @@ const specialPlaces=new Set(["new-york-landmark","california-landmark","texas-ma
 // Multiple-topic headings remain unlocked; exact person/model/landmark
 // lanes below still independently enforce their established evidence rules.
 function hudHudPublicHeadingWindows(source:string){
- return [...source.matchAll(/^[ \t]*(?:(?:\d{1,2}[.)]|[-•])[ \t]+)?(?:\*\*)?([^:\r\n]{3,75}?)(?:\*\*)?:[^\r\n]*/gm)].flatMap(match=>{
-  const heading=match[1].replace(/\*/g,"").trim();
-  if(heading.split(/\s+/).length>8)return [];
+ const lines=[...source.matchAll(/^[^\r\n]+/gm)].map(match=>{
+  const line=match[0],start=match.index??0,end=start+line.length;
+  const inline=line.match(/^[ \t]*(?:#{1,4}[ \t]+)?(?:(?:\d{1,2}[.)]|[-•])[ \t]+)?(?:\*\*)?([^:\r\n]{3,75}?)(?:\*\*)?:[^\r\n]*$/);
+  const standalone=line.match(/^[ \t]*(?:#{1,4}[ \t]+(.{3,75})|(?:(?:\d{1,2}[.)]|[-•])[ \t]+)?\*\*(.{3,75})\*\*)[ \t]*$/);
+  const heading=(inline?.[1]||standalone?.[1]||standalone?.[2]||"").replace(/\*/g,"").trim();
+  const marked=Boolean(standalone||/^[ \t]*(?:#{1,4}[ \t]+|(?:\d{1,2}[.)]|[-•])[ \t]+|\*\*)/.test(line));
+  return {start,end,heading,marked,hasBody:Boolean(inline&&line.slice(line.indexOf(":")+1).replace(/\*/g,"").trim())};
+ });
+ return lines.flatMap((entry,index)=>{
+  const {heading,start}=entry;
+  if(!heading||heading.split(/\s+/).length>8)return [];
   const topics=HUDHUD_PUBLIC_PHOTO_TOPICS.filter(topic=>topic.spoken.test(heading));
   if(topics.length!==1)return [];
-  // A conjunction inside a recognized label (e.g. Entertainment and Learning)
-  // is not a comparison. Only an additional subject outside that label unlocks it.
+  // A conjunction inside a recognized label is not a comparison.
   const remainder=heading.replace(topics[0].spoken,"");
   if(/\b(?:and|or|versus|vs)\b|&/i.test(remainder))return [];
-  const start=match.index??0;
-  return [{start,end:start+match[0].length,query:topics[0].query}];
+  let end=entry.end,hasBody=entry.hasBody;
+  // Explicit Markdown/numbered headings can own a wrapped paragraph too.
+  // Stop at any next heading (even an unknown/comparison topic), a new
+  // paragraph after the body, or the existing bounded beat length.
+  if(entry.marked)for(const next of lines.slice(index+1)){
+   if(next.heading||next.end-start>1250||
+    (hasBody&&/\r?\n[ \t]*\r?\n/.test(source.slice(end,next.start))))break;
+   end=next.end;hasBody=true;
+  }
+  return [{start,end,query:topics[0].query}];
  });
 }
 

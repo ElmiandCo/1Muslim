@@ -1250,7 +1250,7 @@ export default function HudHudLayeredPresentation({
      </div>:
     mediaKind==="generated"&&closingIllustration?
     <div className="hldGeneratedArtwork">
-      <img src={closingIllustration.src} alt={closingIllustration.title||"HudHud's generated closing illustration"} loading="eager"/>
+      <img src={closingIllustration.src} alt={"AI-generated illustration, not a documentary photograph. "+(closingIllustration.title||"HudHud illustration")} loading="eager"/>
       
     </div>:
     renderPhoto&&hasLoadedPicture?<><div className="hldPhotoCrossfade" data-transition={hudHudCinematicTransitionFor(renderPhoto.src,visualIndex)} data-rapid-transition={rapidCueTransition||undefined}>
@@ -1270,7 +1270,10 @@ export default function HudHudLayeredPresentation({
     alwaysVisualStage?<div className="hldBirdCanvas hldSourceUnavailable" role="group"
      aria-label="HudHud 3D orb while a verified photograph is unavailable"/>:
     null /* Explicit text-only answer: no artificial source photo. */}
-   <HudHudImageCredits host={creditHost} book={creditHistory||localHistory} photos={galleryPhotos.length?galleryPhotos:
+   <HudHudImageCredits host={creditHost} book={creditHistory||localHistory} photos={mediaKind==="generated"&&closingIllustration?
+    [{src:closingIllustration.src,title:closingIllustration.title||"HudHud illustration",
+      source:"AI-generated illustration · HudHud · not a documentary photograph"}]:
+    galleryPhotos.length?galleryPhotos:
     mediaKind==="photo"&&shownPhoto&&hasLoadedPicture?[creditedPhoto||shownPhoto]:[]}>
     {mediaKind==="photo"&&!galleryPhotos.length&&creditedPhoto?.photographerUrl&&
      <UnsplashPhotoCredit photo={creditedPhoto} overlay/>}

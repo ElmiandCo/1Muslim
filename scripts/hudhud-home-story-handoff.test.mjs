@@ -38,7 +38,18 @@ test("500 ms photo debounce retains HudHud stage after speech until user chooses
  assert.match(card,/shcStableRoot/);
  assert.match(card,/data-presenting=\{presentationVisible\?"true":"false"\}/);
  assert.match(card,/const showingMembership=hasReply&&membershipChoice\.open&&membershipChoice\.line===line/);
- assert.match(card,/const presentationVisible=hasReply&&!showingMembership/);
+ // Evaluate the actual visibility guard; ordering must not weaken exclusions.
+ const visibility=card.match(/const presentationVisible=([^;]+);/)?.[1];
+ assert.ok(visibility);
+ const gates=["conversationVisualActive","hasReply","showingMembership","quickPersonActive","pendingPhoto","rapidPhotoSubject","heldColorCue","quickReaction"];
+ const evaluate=Function(...gates,"line","return ("+visibility+");");
+ const baseline=gates.map(name=>name==="hasReply");
+ assert.equal(evaluate(...baseline,{homeVisual:"photo"}),true);
+ for(const gate of gates.filter(name=>name!=="quickReaction"||visibility.includes(name))){
+  const values=baseline.map((value,i)=>gates[i]===gate?!value:value);
+  assert.equal(evaluate(...values,{homeVisual:"photo"}),false,gate+" must block the presentation");
+ }
+ assert.equal(evaluate(...baseline,{homeVisual:"unavailable"}),false);
  assert.match(card,/setMembershipChoice\(\{line,open:true\}\)/);
  assert.match(card,/setMembershipChoice\(\{line,open:false\}\)/);
  assert.match(card,/View memberships/);
@@ -77,6 +88,12 @@ test("Generated conclusion is a clearly labeled optional consented illustration,
  assert.match(home,/fetch\("\/api\/hudhud\/image-generate"/);
  assert.match(home,/controller\.abort\(\)/);
  assert.match(home,/setClosingIllustration/);
- assert.match(layered,/AI-generated illustration · HudHud by One Muslim · not a documentary photograph/);
+ // The canvas stays clean; accessible alt and user-opened image information
+ // distinguish generated media even when its title is supplied.
+ const generated=layered.match(/mediaKind==="generated"&&closingIllustration\?\s*<div className="hldGeneratedArtwork">([\s\S]*?)<\/div>:/)?.[1];
+ assert.ok(generated);
+ assert.match(generated,/alt=\{"AI-generated illustration, not a documentary photograph\. "\+\(closingIllustration\.title/);
+ assert.doesNotMatch(generated,/<span|<p|<small/);
+ assert.match(layered,/photos=\{mediaKind==="generated"&&closingIllustration\?\s*\[\{src:closingIllustration\.src,title:closingIllustration\.title\|\|"HudHud illustration",\s*source:"AI-generated illustration · HudHud · not a documentary photograph"\}\]:/);
  assert.match(layered,/mediaKind==="generated"/);
 });

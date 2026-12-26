@@ -98,3 +98,19 @@ test("Compound topic labels own the beat; actual comparisons stay unlocked",()=>
  const unrecognized="Mountains and skiing: See the glaciers.";
  assert.ok(hudHudVisualKeywordCues("Explain outdoor activities",unrecognized).some(c=>c.query==="glacier ice nature"));
 });
+
+test("Marked scene headings own their wrapped paragraph, not the next heading or paragraph",()=>{
+ const answer="## Planning Salah\n\nStop during a family road trip.\nContinue past mountains.\n\n"+
+  "2. **Halal Food**\nPack food before crossing deserts.\n"+
+  "3. Entertainment and Learning: Read books.\nTravel past forests.\n"+
+  "4. **Family Bonding**\nSpend time together near oceans.\n\n"+
+  "Glaciers are another subject.";
+ const question="Explain family travel and outdoor activities";
+ const cues=hudHudVisualKeywordCues(question,answer);
+ assert.deepEqual(cues.map(c=>c.query),["Muslim salah prayer mosque","halal food meals picnic",
+  "family children educational activities books games","family bonding together outdoor picnic activities","glacier ice nature"]);
+ assert.ok(cues.every(c=>answer.slice(c.start,c.end)===c.spoken));
+ const comparison="## Mountains and forests\nCompare the landscapes near deserts.";
+ assert.ok(hudHudVisualKeywordCues("Explain landscapes",comparison).some(c=>c.query==="desert dunes landscape"));
+ assert.deepEqual(hudHudVisualKeywordCues("No images please",answer),[]);
+});
