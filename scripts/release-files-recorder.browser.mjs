@@ -29,6 +29,15 @@ try{
     await ctx.routeWebSocket("**/*",ws=>ws.close());
     const forbidden=[],errors=[];
     let wrongOwner=false;
+    // Synthetic owner-only metadata and signing; all Storage traffic is intercepted.
+    const owner="11111111-1111-4111-8111-111111111111";
+    const entries=[
+     {id:"fixture-doc",name:"Fixture.txt",byte_size:12,storage_path:owner+"/fixture/doc.txt",kind:"Documents",mime_type:"text/plain"},
+     {id:"fixture-photo",name:"Fixture.png",byte_size:300*1024,storage_path:owner+"/fixture/photo.png",kind:"Photos",mime_type:"image/png"}
+    ];
+    const signs=[],reads=[];
+    let holdSign=false,pendingSign=null;
+    const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC","base64");
     await ctx.route("**/*",async route=>{
      const req=route.request(),u=new URL(req.url()),method=req.method(),p=u.pathname;
      if(u.origin!==origin&&u.origin!==auth.url)return route.abort();
@@ -36,10 +45,36 @@ try{
       "access-control-allow-headers":req.headers()["access-control-request-headers"]||"*",
       "access-control-allow-methods":"GET, OPTIONS","cache-control":"no-store"};
      if(u.origin===auth.url){
-      if(method==="OPTIONS")return route.fulfill({status:204,headers});
+      const entry=entries.find(item=>p==="/storage/v1/object/sign/one-files-private/"+item.storage_path);
+      if(method==="OPTIONS")return route.fulfill({status:204,headers:{...headers,"access-control-allow-methods":entry?"GET, POST, OPTIONS":"GET, OPTIONS"}});
+      if(method==="POST"&&entry){
+       if(wrongOwner||req.headers().authorization!=="Bearer "+auth.token||req.postDataJSON()?.expiresIn!==60){
+        forbidden.push("unexpected synthetic signing authorization or expiry");return route.abort();
+       }
+       const index=signs.filter(v=>v.id===entry.id).length+1,token=entry.id+"-"+index;
+       signs.push({id:entry.id,token});
+       if(holdSign){holdSign=false;await new Promise(resolve=>{
+        const timer=setTimeout(()=>{pendingSign=null;resolve()},10000);
+        pendingSign=()=>{clearTimeout(timer);pendingSign=null;resolve()};
+       });}
+       return route.fulfill({json:{signedURL:"/object/sign/one-files-private/"+entry.storage_path+"?token="+token},headers});
+      }
+      if(method==="GET"&&entry){
+       const token=u.searchParams.get("token"),download=u.searchParams.get("download");
+       reads.push({id:entry.id,token,download});
+       if(!signs.some(v=>v.id===entry.id&&v.token===token)||token===entry.id+"-1")return route.fulfill({status:403,body:"Expired or unknown fixture token",headers});
+       if(entry.kind==="Documents"&&download===entry.name)return route.fulfill({body:"fixture text",headers:{...headers,"content-type":"text/plain","content-disposition":'attachment; filename="Fixture.txt"'}});
+       if(entry.kind==="Photos"&&!download)return route.fulfill({body:png,headers:{...headers,"content-type":"image/png"}});
+       forbidden.push("unexpected synthetic signed read");return route.abort();
+      }
       if(method==="GET"&&p==="/auth/v1/user"&&wrongOwner)return route.fulfill({json:{id:"22222222-2222-4222-8222-222222222222",aud:"authenticated",role:"authenticated",app_metadata:{provider:"email"},user_metadata:{},created_at:"2026-12-01T00:00:00Z"},headers});
       if(method==="GET"&&["/auth/v1/user","/rest/v1/profiles"].includes(p))return route.continue();
-      if(method==="GET"&&p==="/rest/v1/one_files")return route.fulfill({json:[],headers});
+      if(method==="GET"&&p==="/rest/v1/one_files"){
+       if(wrongOwner||req.headers().authorization!=="Bearer "+auth.token||u.searchParams.get("owner_id")!=="eq."+owner){
+        forbidden.push("unexpected synthetic gallery owner");return route.abort();
+       }
+       return route.fulfill({json:entries,headers});
+      }
       if(method==="GET")return route.fulfill({json:[],headers});
       if(/one_files|storage\/v1/.test(p))forbidden.push(method+" "+p);
       return route.abort();
@@ -86,6 +121,35 @@ try{
     const button=name=>page.getByRole("button",{name,exact:true});
     const tap=async name=>mobile?button(name).tap():button(name).click();
     const status=async name=>page.getByRole("status").filter({hasText:name}).first().waitFor({state:"visible"});
+    const detail=page.getByRole("region",{name:"Selected device file"});
+    const signResponse=path=>page.waitForResponse(res=>res.request().method()==="POST"&&res.url().includes("/storage/v1/object/sign/")&&res.url().endsWith(path));
+    const until=async(predicate,message)=>{for(let i=0;i<150&&!predicate();i++)await page.waitForTimeout(100);assert.ok(predicate(),tag+" "+message)};
+    // Model expiry with an invalid first token, without real time or remote calls.
+    // The actual mounted Download must sign again and request the fresh attachment.
+    const docOpen=signResponse("/fixture/doc.txt");
+    await tap("Open Fixture.txt");await docOpen;await detail.waitFor();
+    await tap("Download");
+    await until(()=>reads.some(v=>v.id==="fixture-doc"),"document download requested");
+    assert.deepEqual(signs.filter(v=>v.id==="fixture-doc").map(v=>v.token),["fixture-doc-1","fixture-doc-2"],tag+" fresh signed download");
+    assert.deepEqual(reads.filter(v=>v.id==="fixture-doc"),[{id:"fixture-doc",token:"fixture-doc-2",download:"Fixture.txt"}],tag+" no expired document read");
+    await tap("Close file preview");
+    // First actual image load returns 403. The renewed second URL must decode.
+    await tap("Open Fixture.png");
+    await page.waitForFunction(()=>{const el=document.querySelector('section[aria-label="Selected device file"] img');return el?.complete&&el.naturalWidth>0});
+    assert.deepEqual(reads.filter(v=>v.id==="fixture-photo").map(v=>v.token),["fixture-photo-1","fixture-photo-2"],tag+" bounded mounted image renewal");
+    await tap("Close file preview");
+    // Complete a delayed signer after closing the actual selected-file panel.
+    const reopen=signResponse("/fixture/doc.txt");
+    await tap("Open Fixture.txt");await reopen;
+    const countBefore=reads.length;
+    holdSign=true;
+    await tap("Download");
+    await until(()=>!!pendingSign,"deferred signer intercepted");
+    await tap("Close file preview");await detail.waitFor({state:"hidden"});
+    const late=signResponse("/fixture/doc.txt");pendingSign();await late;
+    await page.waitForTimeout(250);
+    assert.equal(reads.length,countBefore,tag+" no stale signed read after close");
+    console.log("PASS mounted synthetic file expiry, download and close lease",tag);
     await tap("Voice recorder");
     assert.equal(await page.evaluate(()=>window.releaseRecorderProbe.calls),0,tag+" no automatic capture");
     await tap("Record");await status("Waiting for microphone permission");
