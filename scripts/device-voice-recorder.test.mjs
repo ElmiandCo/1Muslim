@@ -1,7 +1,7 @@
 import {readFileSync} from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createDeviceFilesOwnerGuard} from "../app/drive/device-files-owner.mjs";
+import {createDeviceFilesOwnerGuard,createFilesViewLease} from "../app/drive/device-files-owner.mjs";
 import {createDeviceVoiceRecorder,voiceFileExtension,VOICE_MAX_MS,VOICE_MAX_BYTES} from "../app/drive/device-voice-recorder.mjs";
 function fixture({deferred=false,failPermission=false,mime="audio/mp4"}={}){
  let time=0,nextTimer=0,timers=new Map(),resolve;
@@ -64,7 +64,7 @@ test("Files denies guests and anonymous users, retains member-only local tools",
  assert.match(proxy,/if \(!guestAllowed\)[\s\S]*?supabase\.auth\.getUser/);
  assert.match(route,/await db\.auth\.getUser\(\)/);
  assert.match(route,/if\(error\|\|!user\|\|user\.is_anonymous\)redirect\("\/auth\?next=%2Fdrive"\)/);
- assert.match(route,/<FilesWorkspace key=\{user\.id\}\/>/);
+ assert.match(route,/<FilesWorkspace key=\{user\.id\} ownerId=\{user\.id\}\/>/);
  assert.doesNotMatch(route,/DriveFolderBrowser/);
  assert.doesNotMatch(workspace,/\/api\/drive\/|DriveFolderBrowser|localStorage|sessionStorage/);
 });
@@ -101,4 +101,28 @@ test("mounted Files boundary verifies owner and stops recorder on revocation",()
  assert.match(boundary,/access\.phase==="revoked"\)return/);assert.match(boundary,/hidden=\{access.phase!=="ready"\}/);
  assert.match(recorder,/addEventListener\(DEVICE_FILES_REVOKED_EVENT,hide\)/);
  assert.match(recorder,/removeEventListener\(DEVICE_FILES_REVOKED_EVENT,hide\)/);
+});
+
+test("cloud view lease rejects out-of-order preview, logout and stale remount completions",()=>{
+ const lease=createFilesViewLease("owner");
+ assert.equal(lease.begin(),null);lease.activate();
+ const a=lease.begin(),first=lease.startPreview(),second=lease.startPreview();
+ assert.equal(lease.current(a),true);assert.equal(lease.previewCurrent(first),false);assert.equal(lease.previewCurrent(second),true);
+ lease.clearPreview();assert.equal(lease.previewCurrent(second),false);
+ const third=lease.startPreview();lease.revoke();
+ assert.equal(lease.current(a),false);assert.equal(lease.previewCurrent(third),false);
+ lease.activate();assert.equal(lease.current(a),false);assert.equal(lease.previewCurrent(third),false);
+ assert.equal(lease.owns({id:"owner"}),true);assert.equal(lease.owns({id:"other"}),false);assert.equal(lease.owns({id:"owner",is_anonymous:true}),false);
+});
+test("mounted cloud workspace keeps existing storage separate from device-only recording",()=>{
+ const workspace=readFileSync(new URL("../app/drive/FilesWorkspace.tsx",import.meta.url),"utf8");
+ assert.match(workspace,/\.eq\("owner_id",ownerId\)/);
+ assert.match(workspace,/createSignedUrl\(item\.storage_path,60\)/);
+ assert.match(workspace,/if\(!lease\.previewCurrent\(ticket\)\)return/);
+ assert.match(workspace,/addEventListener\(DEVICE_FILES_REVOKED_EVENT,clearPrivateView\)/);
+ assert.match(workspace,/DeviceVoiceRecorder onAdd=\{addRecording\}/);
+ const local=workspace.match(/function addRecording\([\s\S]*?\n }/)?.[0]??"";
+ assert.match(local,/URL\.createObjectURL/);assert.doesNotMatch(local,/\.upload\(|\.insert\(|addFiles\(/);
+ assert.match(workspace,/aria-label="Recordings on this device"/);
+ assert.match(workspace,/\{preview&&<a href=\{preview\}/);
 });

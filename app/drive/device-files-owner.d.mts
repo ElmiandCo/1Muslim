@@ -7,3 +7,15 @@ export function createDeviceFilesOwnerGuard(ownerId:string,onState:(state:Device
  observe(event:string,user:Member):void;
  dispose():void;
 };
+
+type FilesPreviewTicket={generation:number;preview:number};
+export function createFilesViewLease(ownerId:string):{
+ owns(user:Member):boolean;
+ activate():void;
+ revoke():void;
+ begin():number|null;
+ current(ticket:number|null):boolean;
+ startPreview():FilesPreviewTicket|null;
+ previewCurrent(ticket:FilesPreviewTicket|null):boolean;
+ clearPreview():void;
+};

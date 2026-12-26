@@ -22,3 +22,17 @@ export function createDeviceFilesOwnerGuard(ownerId,onState,onRevoked){
  function dispose(){disposed=true;generation++}
  return {begin,resolve,observe,dispose};
 }
+
+/** Owner-bound lease for the mounted cloud view; never grants server access. */
+export function createFilesViewLease(ownerId){
+ let generation=0,preview=0,active=false;
+ const owns=user=>Boolean(user&&user.id===ownerId&&!user.is_anonymous);
+ function activate(){generation++;preview++;active=true}
+ function revoke(){generation++;preview++;active=false}
+ function begin(){return active?generation:null}
+ function current(ticket){return active&&ticket!==null&&ticket===generation}
+ function startPreview(){const ticket=begin();return ticket===null?null:{generation:ticket,preview:++preview}}
+ function previewCurrent(ticket){return Boolean(ticket&&current(ticket.generation)&&ticket.preview===preview)}
+ function clearPreview(){preview++}
+ return {owns,activate,revoke,begin,current,startPreview,previewCurrent,clearPreview}
+}
