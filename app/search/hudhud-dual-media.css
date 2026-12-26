@@ -138,3 +138,35 @@
   .hhPanes:not([data-media-pane=bottom])>.hhCaptionSky{grid-area:1/3/2/4!important}
  }
 }
+
+@layer homePanes {
+ /* The intro preview uses temporary depth only; the actual layout and pointer
+    targets are never switched. User input cancels the excursion immediately. */
+ .hhPanes[data-intro-preview]>.hhMediaControls{visibility:hidden!important}
+ .hhPanes[data-intro-preview]>[data-pane-depth=back]{z-index:8!important}
+ .hhPanes[data-intro-preview]>[data-pane-depth=back-overlay]{z-index:9!important}
+ .hhPanes[data-intro-preview]>[data-pane-depth=front]{z-index:11!important}
+ .hhPanes[data-intro-preview]>[data-pane-depth=front-overlay]{z-index:12!important}
+}
+
+/* Desktop visual detail drawer: touch/mobile and existing horizontal media gestures unaffected. */
+.hhDesktopVisualDetails{display:none}
+@media (min-width:1024px) and (pointer:fine) and (orientation:landscape){
+ .hhPanes .hhDesktopVisualDetails{
+  display:block;position:absolute;z-index:18;left:12px;top:calc(var(--split,50%) - 16px);
+  width:min(36%,420px);height:24px;pointer-events:none;
+  transition:height .3s ease,top .3s ease;
+ }
+ .hhPanes .hhDesktopVisualGrip{display:grid;place-items:center;position:absolute;top:0;left:0;
+  width:100%;height:24px;cursor:ns-resize;pointer-events:auto;touch-action:none;
+  border:0;background:transparent}
+ .hhDesktopVisualGrip span{width:54px;height:5px;border-radius:8px;background:#aeb8c6;
+  box-shadow:0 1px 5px #14233833}
+ .hhPanes .hhDesktopVisualDetails[data-open=true]{height:min(36vh,310px);top:calc(var(--split,50%) - min(36vh,310px))}
+ .hhPanes .hhDesktopVisualDetailCard{position:absolute;inset:26px 0 0;background:#fff;
+  color:#172638;border-radius:16px;box-shadow:0 12px 32px #10203030;
+  padding:12px;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:auto}
+ .hhDesktopVisualDetailCard img{width:100%;min-height:0;flex:1;object-fit:contain;border-radius:9px}
+ .hhDesktopVisualDetailCard p{font:500 12px/1.3 system-ui;margin:0}
+}
+@media(prefers-reduced-motion:reduce){.hhPanes .hhDesktopVisualDetails{transition:none!important}}

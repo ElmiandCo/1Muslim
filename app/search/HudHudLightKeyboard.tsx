@@ -29,6 +29,24 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
  const finishDraft=()=>{stopDraftDictation();setDrafting(false)};
  const setDraft=(next:string|((old:string)=>string))=>setWriting(old=>editWritingDraft(old,typeof next==="function"?next(old.text):next));
  const flash=(key:string)=>{if(popTimer.current)clearTimeout(popTimer.current);setKeyPop({key,seq:++popSeq.current});popTimer.current=setTimeout(()=>setKeyPop(null),230)};
+ const [desktopEcho,setDesktopEcho]=useState<{key:string;row:number;column:number;seq:number}|null>(null);
+ const echoTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+ useEffect(()=>{
+  const onKey=(event:KeyboardEvent)=>{
+   if(event.ctrlKey||event.metaKey||event.altKey||event.repeat||event.key.length!==1||document.hidden)return;
+   const key=event.key.toLowerCase();
+   const row=LETTERS.findIndex(line=>line.includes(key));
+   if(row<0)return;
+   const target=event.target;
+   if(target instanceof HTMLElement&&(target.isContentEditable||target.closest('[role="dialog"]')))return;
+   if(!window.matchMedia("(min-width: 1024px) and (pointer: fine)").matches)return;
+   if(echoTimer.current)clearTimeout(echoTimer.current);
+   setDesktopEcho({key:event.key,row,column:LETTERS[row].indexOf(key),seq:Date.now()});
+   echoTimer.current=setTimeout(()=>setDesktopEcho(null),380);
+  };
+  window.addEventListener("keydown",onKey);
+  return()=>{window.removeEventListener("keydown",onKey);if(echoTimer.current)clearTimeout(echoTimer.current)};
+ },[]);
  const [native,setNative]=useState(false);
  const [shift,setShift]=useState(false);
  const [symbols,setSymbols]=useState(false);
@@ -121,6 +139,7 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
    </div>
    <span className="hhLightSweep" aria-hidden="true"/>
   </div>
+  {desktopEcho&&<div className="hhDesktopKeyEcho" aria-hidden="true" key={desktopEcho.seq} style={{left:`${(desktopEcho.column+0.5)*100/LETTERS[desktopEcho.row].length}%`,top:`${(desktopEcho.row+0.5)*100/3}%`}}>{desktopEcho.key}</div>}
   <form className="hhOpenChatBar hhLightChatBar" data-voice-mode={voiceMode?"true":"false"} data-compact={compact?"true":"false"} data-speaking={speaking?"true":"false"} data-drafting={drafting?"true":"false"}
    onSubmit={send} onClick={event=>event.stopPropagation()}>
    {available&&<><button type="button" className="hhLightPhotoAdd" aria-label="Add a photo" onClick={()=>fileInput.current?.click()}>＋</button>
