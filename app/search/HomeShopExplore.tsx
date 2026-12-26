@@ -8,6 +8,7 @@ import {DecodedPublicPhoto} from "../components/DecodedPublicPhoto";
 import {AMAZON_AFFILIATE_DISCLOSURE} from "../lib/one-shop-amazon";
 import {HOME_GALLERY_PHOTOS,safeGalleryUrl} from "./search-home-gallery-data";
 import {useHudHudShopResults} from "./useHudHudShopResults";
+import {ShopSaveButtons,ShopSavedBoundary,ShopSaveNotice} from "../shop/ShopSavedLists";
 import "./home-shop-explore.css";
 
 type Listing=HudHudShopProduct&{href:string;image:string|null};
@@ -87,10 +88,10 @@ function CategoryCard({item,onChoose,paused}:{item:ShopHomeCategory;onChoose:(it
 }
 function ProductCard({product}:{product:Listing}){
  const amount=homeShopUsdPrice(product);
- return <Link className="homeShopTile" href={product.href} prefetch={false} aria-label={"View "+product.title+" from "+product.merchant+" in 1Shop"}>
+ return <article className="homeShopTile homeShopProductCard"><Link className="homeShopProductLink" href={product.href} prefetch={false} aria-label={"View "+product.title+" from "+product.merchant+" in 1Shop"}>
   <span className="homeShopProductPhoto">{product.image?<DecodedPublicPhoto key={product.image} src={product.image} alt={product.title} loading="lazy"/>:<span>Photo unavailable</span>}</span>
   <span className="homeShopTileCopy"><strong>{product.title}</strong><b>{amount===null?"See store price":new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(amount)}</b><small>{product.merchant}</small></span>
- </Link>;
+ </Link><ShopSaveButtons product={product}/></article>;
 }
 function Carousel({title,description,children}:{title:string;description:string;children:ReactNode}){
  return <section className="homeShopLane" aria-label={title+" on 1Shop"}>
@@ -124,9 +125,9 @@ export default function HomeShopExplore(){
   <header className="homeShopBrand"><div><OneShopLogo size={82}/><div><h2>Find your next favorite.</h2><p>Worship, modest style, learning &amp; gifts.</p></div></div><Link href="/shop" prefetch={false} aria-label="Open 1Shop storefront">Shop ↗</Link></header>
   <nav className="homeShopCategories" aria-label="1Shop product categories"><button type="button" aria-pressed={!category} onClick={()=>setCategory(null)}>All</button>{SHOP_HOME_CATEGORIES.map(item=><button key={item.query} type="button" aria-pressed={category?.query===item.query} onClick={()=>choose(item)}>{item.label}</button>)}</nav>
   <button className="homeShopPause" type="button" aria-pressed={paused} onClick={()=>setPaused(v=>!v)}>{paused?"Resume slides":"Pause slides"}</button>
-  {category?<Carousel title={category.label} description={status==="loading"?"Finding retailer listings…":listings.length?"Recently checked retailer listings":"No verified listings available. Explore another category."}>
+  {category?<ShopSavedBoundary><ShopSaveNotice/><Carousel title={category.label} description={status==="loading"?"Finding retailer listings…":listings.length?"Recently checked retailer listings":"No verified listings available. Explore another category."}>
    {listings.map(product=><ProductCard key={product.productUrl} product={product}/>)}
-  </Carousel>:<Carousel title="Newest" description="Discover retailer collections">
+  </Carousel></ShopSavedBoundary>:<Carousel title="Newest" description="Discover retailer collections">
    {newestCategories.map(item=><CategoryCard key={item.query} item={item} onChoose={choose} paused={paused}/>)}
   </Carousel>}
   <FullStore paused={paused}/>

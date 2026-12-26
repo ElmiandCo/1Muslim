@@ -229,3 +229,24 @@ test("Home 1Shop uses real category photo slides and the existing To-Buy route",
  assert.ok(wall.includes('className="hhEntryLensCredits"')&&wall.includes('aria-label="Image credits"'));
  assert.ok(wall.includes("displayed.photo.licenseUrl")&&wall.includes("displayed.photo.attribution"));
 });
+
+test("1Shop uses accessible icon-only saves across actual product cards",()=>{
+ const provider=read("app/shop/ShopSavedLists.tsx"),css=read("app/shop/shop-save-actions.css"),storeCss=read("app/shop/shop.css");
+ const actions=provider.slice(provider.indexOf("export function ShopSaveButtons("));
+ assert.equal((actions.match(/<SaveIcon /g)||[]).length,2);
+ assert.ok(actions.includes('kind="liked" active={liked}')&&actions.includes('kind="toBuy" active={toBuy}'));
+ assert.ok(actions.includes('aria-pressed={liked}')&&actions.includes('aria-pressed={toBuy}'));
+ assert.ok(actions.includes('aria-label={"Like "+product.title}')&&actions.includes('aria-label={"Add to To-Buy List: "+product.title}'));
+ assert.ok(!actions.includes("Add to List</")&&!actions.includes('>Like</')&&!actions.includes('>Liked</'));
+ assert.ok(provider.includes('fill={active?"currentColor":"none"}')&&provider.includes('focusable="false"'));
+ assert.ok(css.includes('min-width:44px')&&css.includes('min-height:44px')&&css.includes('[aria-pressed=true]')&&css.includes('prefers-reduced-motion'));
+ assert.ok(!storeCss.includes('.oneShopPage .oneShopSaveActions button{flex:1'));
+ assert.ok(provider.includes('<ShopSavedProvider includeAvatar={false}>')&&provider.includes('if(!includeAvatar)return'));
+ assert.ok(provider.includes('storageFor(current.scope).getItem(current.scope.key)')&&provider.includes('window.dispatchEvent(new Event(SAVED_CHANGED))'));
+ const home=read("app/search/HomeShopExplore.tsx"),shop=read("app/search/HudHudShopHome.tsx"),hero=read("app/search/HudHudShopHero.tsx");
+ assert.ok(home.includes('</Link><ShopSaveButtons product={product}/></article>')&&home.includes('<ShopSavedBoundary><ShopSaveNotice/>'));
+ assert.equal((shop.match(/<ShopSaveButtons product={product}\/>/g)||[]).length,3);
+ assert.ok(shop.includes('</button><ShopSaveButtons product={product}/></article>'));
+ assert.ok(hero.includes('</button><ShopSaveButtons product={item}/></article>'));
+ assert.ok(shop.includes('<ShopSavedBoundary><HudHudShopHomeContent')&&hero.includes('<ShopSavedBoundary><HudHudShopHeroContent'));
+});
