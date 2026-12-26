@@ -1,7 +1,8 @@
 "use client";
 import {useEffect,useLayoutEffect,useState,useRef,type CSSProperties} from "react";
 import {createClient} from "../../utils/supabase/client";
-import {ACCOUNT_RECENTS_CHANGED,groupAccountRecents,readAccountRecents,recentStorageKey,type AccountRecent} from "../lib/account-recents.mjs";
+import "./liverecents-3.css";
+import {ACCOUNT_RECENTS_CHANGED,groupAccountRecents,readAccountRecents,recentStorageKey,type AccountRecent,recentTargetView} from "../lib/account-recents.mjs";
 import {RECENTS_PAUSE_SUFFIX,RECENTS_CONSENT_SUFFIX,RECENTS_CONSENT_VALUE,hasDeviceRecentConsent} from "../lib/account-recents-client";
 type RecentGroup=ReturnType<typeof groupAccountRecents>[number];
 /** The preview rotates only real, already-authorized device activity metadata.
@@ -24,6 +25,7 @@ function RecentGroupCard({group,expanded,toggle,onNavigate,index}:{group:RecentG
  </div>
 }
 export default function AccountRecentGroups({ownerId,onNavigate}:{ownerId:string;onNavigate:(href:string)=>void}){
+ const [query,setQuery]=useState("");
  const [rows,setRows]=useState<AccountRecent[]>([]),[phase,setPhase]=useState<"loading"|"ready"|"unavailable">("loading"),[paused,setPaused]=useState(true),[consented,setConsented]=useState(false);
  const live=useRef(false),verified=useRef(false),[open,setOpen]=useState<string[]>([]),[notice,setNotice]=useState("");
  useEffect(()=>{
@@ -64,7 +66,28 @@ export default function AccountRecentGroups({ownerId,onNavigate}:{ownerId:string
    window.dispatchEvent(new CustomEvent(ACCOUNT_RECENTS_CHANGED,{detail:{ownerId}}));
   }catch{setNotice("Could not update device history.")}
  };
- const groups=groupAccountRecents(rows);
+ // One visible entry per destination within the current week; older activity
+ // remains discoverable in its own Prior Week section.
+ const now=Date.now(),weekStart=new Date(now);
+ weekStart.setHours(0,0,0,0);
+ weekStart.setDate(weekStart.getDate()-((weekStart.getDay()+6)%7));
+ const cutoff=weekStart.getTime();
+ const seen=new Set<string>();
+ const unique=rows.filter(row=>{
+  const view=recentTargetView(row.target);
+  if(!view)return false;
+  const key=(row.at<cutoff?"prior:":"current:")+view.key;
+  if(seen.has(key))return false;
+  seen.add(key);return true;
+ });
+ const needle=query.trim().toLocaleLowerCase();
+ const matching=unique.filter(row=>{
+  const view=recentTargetView(row.target);
+  return !needle||Boolean(view&&(view.group+" "+view.label).toLocaleLowerCase().includes(needle));
+ });
+ const current=matching.filter(row=>row.at>=cutoff),prior=matching.filter(row=>row.at<cutoff);
+ const groups=groupAccountRecents(current);
+ const priorGroups=groupAccountRecents(prior);
  const root=useRef<HTMLElement>(null),previous=useRef(new Map<string,number>());
  const order=groups.map(g=>g.group).join("\u001f");
  useLayoutEffect(()=>{
@@ -82,8 +105,12 @@ export default function AccountRecentGroups({ownerId,onNavigate}:{ownerId:string
  if(phase==="loading")return <span className="smhRecentScreenReader" role="status">Checking device activity</span>;
  if(phase==="unavailable")return <details className="smhRecentPrivacy"><summary>Device activity unavailable</summary><p>Try reopening the menu. Current-session HudHud activity remains separate.</p></details>;
  return <section ref={root} className="smhRecentGroups" aria-label="Recent app activity">
-  {groups.length>0&&<div className="smhRecentGroupIntro"><strong>Recent app activity</strong><span>{rows.length} recent</span></div>}
+  <label className="smhLrcSearch"><span className="smhRecentScreenReader">Search recent activity</span><input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Search your activity" autoComplete="off" aria-label="Search recent activity"/></label>
+  {groups.length>0&&<div className="smhRecentGroupIntro"><strong>This Week</strong><span>{current.length} topics</span></div>}
   {groups.map((group,index)=><RecentGroupCard key={group.group} group={group} index={index} expanded={open.includes(group.group)} toggle={()=>setOpen(v=>v.includes(group.group)?v.filter(x=>x!==group.group):[...v,group.group])} onNavigate={onNavigate}/>)}
+  {priorGroups.length>0&&<div className="smhRecentGroupIntro"><strong>Prior Week</strong><span>{prior.length} topics</span></div>}
+  {priorGroups.map((group,index)=><RecentGroupCard key={"prior:"+group.group} group={group} index={index} expanded={open.includes("prior:"+group.group)} toggle={()=>setOpen(v=>v.includes("prior:"+group.group)?v.filter(x=>x!=="prior:"+group.group):[...v,"prior:"+group.group])} onNavigate={onNavigate}/>)}
+  {needle&&!matching.length&&<p role="status">No matching recent activity.</p>}
   <details className="smhRecentPrivacy"><summary>Activity privacy{!consented?" · off":paused?" · paused":""}</summary><p>If enabled, keeps up to 50 supported app activities for up to 30 days on this device, including supported page visits and links to opened profiles, posts and conversations. Separate from AI memory. No passwords, form values, message content or deleted text.</p>{consented?<button type="button" onClick={()=>void update("pause")}>{paused?"Resume activity":"Pause activity"}</button>:<button type="button" onClick={()=>void update("enable")}>Enable device activity</button>}<button type="button" onClick={()=>void update("clear")}>Stop &amp; clear activity</button></details>
   {notice&&<p role="status">{notice}</p>}
  </section>;

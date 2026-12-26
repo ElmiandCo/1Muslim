@@ -447,7 +447,9 @@ test("production checkout pins the correct live merchant catalog and rejects tes
 test("Managed Payments checkout omits unsupported overrides and preserves quote and ledger safeguards",()=>{
  const route=read("app/api/membership/checkout/route.ts");
  const params=route.slice(route.indexOf("const checkoutParams:"),route.indexOf("const idempotencyKey="));
- assert.ok(params.includes("line_items:items,metadata,allow_promotion_codes:false"));
+ assert.ok(params.includes("line_items:items,metadata,"));
+ assert.ok(params.includes("...(couponId?{discounts:[{coupon:couponId}]}:{allow_promotion_codes:false})"));
+ assert.doesNotMatch(params,/line_items:items,metadata,allow_promotion_codes:false/);
  assert.ok(params.includes("billing_address_collection:\"auto\""));
  assert.ok(params.includes("subscription_data:{metadata}"));
  assert.ok(params.includes("payment_intent_data:{metadata}"));

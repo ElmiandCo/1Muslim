@@ -32,6 +32,9 @@ const GENERIC=/\b(artificial intelligence|machine learning|smartphones?|computer
 export function hudHudImageSubject(question:string,answer=""):string|null{
  const q=question.trim().slice(0,320);
  if(!q||PRIVATE.test(q)||BLOCKED.test(q)||/\b\d{6,}\b|@/.test(q))return null;
+ // An eclipse is a distinct astronomical event, not a generic Sun or Moon photo.
+ if(/\b(?:solar eclipses?|eclipse of the sun)\b/i.test(q))return "solar eclipse";
+ if(/\b(?:lunar eclipses?|eclipse of the moon)\b/i.test(q))return "lunar eclipse";
  const floral=hudHudWeddingFlowerTopics(q);if(floral.length)return floral[0];
  const science=hudHudCellScienceQuery(q);
  if(science)return science;

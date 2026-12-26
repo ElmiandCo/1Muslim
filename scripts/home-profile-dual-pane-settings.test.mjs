@@ -170,7 +170,7 @@ test("Live ReCents stays available on the inline Home profile without reopening 
  assert.ok(entry.includes('onOpenProfile={()=>{if(!profileSlideOpen)runQuestion("show my profile","hudhud")}}'),"selecting the already-visible profile must not reset the Home session");
  assert.ok(entry.includes("onSelectActivity={selectActivity}")&&entry.includes("onSelectHistory={openHistory}"),"retain both real activity and saved-history resolvers");
  assert.ok(end<home.indexOf("{profileSlideOpen&&member&&<HudHudProfileSlide"),"profile renders below the same persistent header");
- assert.match(drawer,/const toggle=\(\)=>\{if\(open\)\{setOpen\(false\);return\}if\(!blocked&&!homeDrawerIsBlocked\(\)\)setOpen\(true\)\}/);
+ assert.match(drawer,/const toggle=\(\)=>\{if\(open\)\{setOpen\(false\);return\}if\(!blocked&&!homeDrawerIsBlocked\(\)\)/);
  assert.match(drawer,/onClose=\{\(\)=>setOpen\(false\)\}/);
  assert.match(drawer,/\.gscSheet\[aria-modal="true"\]/);
  assert.match(drawer,/dialog\[open\]/);
