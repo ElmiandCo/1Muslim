@@ -37,3 +37,24 @@ test('member auth version header is allowed by explicit read-only CORS preflight
   assert.equal(response.headers.get('access-control-allow-methods'),'GET,OPTIONS');
  }finally{await f.close()}
 });
+
+test('member profile CORS preflight accepts pinned PostgREST read schema header only on fixture origin',async()=>{
+ const f=await startShopAuthFixture({port:0});
+ try{
+  const path='/rest/v1/profiles';
+  const headers={Origin:'http://127.0.0.1:3210','Access-Control-Request-Method':'GET','Access-Control-Request-Headers':'accept-profile,apikey,authorization,x-client-info'};
+  const preflight=(overrides={})=>fetch(f.url+path,{method:'OPTIONS',headers:{...headers,...overrides}});
+  const response=await preflight();
+  assert.equal(response.status,204);
+  const allowed=response.headers.get('access-control-allow-headers').split(',').map(s=>s.trim().toLowerCase());
+  for(const name of headers['Access-Control-Request-Headers'].split(','))assert.ok(allowed.includes(name),`missing CORS header ${name}`);
+  assert.ok(!allowed.includes('*'));
+  assert.equal((await preflight({'Access-Control-Request-Headers':'accept-profile,x-fixture-unknown'})).status,403);
+  assert.equal((await preflight({Origin:'http://127.0.0.1:9999'})).status,403);
+  assert.equal((await preflight({'Access-Control-Request-Method':'PATCH'})).status,403);
+  assert.equal((await fetch(f.url+path,{headers:{'Accept-Profile':'public'}})).status,401);
+  const read=await fetch(f.url+path,{headers:{'Accept-Profile':'public',Authorization:`Bearer ${f.token}`}});
+  assert.equal(read.status,200);
+  assert.equal((await read.json()).length,1);
+ }finally{await f.close()}
+});
