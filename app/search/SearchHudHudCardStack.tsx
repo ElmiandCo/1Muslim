@@ -27,6 +27,8 @@ import {useHudHudCinema} from "./useHudHudCinema";
 import HudHudLivingQuery from "./HudHudLivingQuery";
 import "./hudhud-living.css";
 import HudHudWelcomeCue from "./HudHudWelcomeCue";
+import HudHudGuidedIntro from "./HudHudGuidedIntro";
+import {guidedIntroCue,guidedIntroSpoken} from "./hudhud-guided-intro";
 import HudHudCanvasMicCue from "./HudHudCanvasMicCue";
 import HudHudArrival from "./HudHudArrival";
 import HudHudIntroShowcase,{useHudHudIntroShowcase} from "./HudHudIntroShowcase";
@@ -1142,6 +1144,8 @@ export default function SearchHudHudCardStack({
  const holdingIdle=Boolean(!nasa.open&&!shopping&&!hasReply&&!preparing&&!question.trim()&&liveTranscript.trim()&&
   idleHistoryReady&&!showingOffer&&!requestedVerseKey&&!cinema.open&&!directionMode&&gamePhase==="off"&&postStoryAdAt===null);
  const idleDeck=(idleMotionActive||holdingIdle)&&dual&&!pinned&&!heldColorCue&&!welcomeActive&&!freeLimitReached;
+ const guidedCue=dual&&!hasReply&&!preparing&&!freeLimitReached&&!liveTranscript.trim()&&!question.trim()&&!privateConversation&&!nasa.open&&!shopping&&!cinema.open&&!pinned?guidedIntroCue(welcomeText,welcomeChars,welcomeActive):null;
+ const guided=Boolean(guidedCue);
  // Keep the decoded DOM node mounted across the swap. The hidden successor
  // is never a visible source, a credited photo, or a visit-history entry.
  const ambientImage=idleDeck&&!quickPersonPhoto&&!fastPhoto.photo&&!rapidPhotoSubject&&!privateConversation&&!quranAnalytics&&!prophetVisual;
@@ -1174,7 +1178,7 @@ export default function SearchHudHudCardStack({
  const showingIdle=visibleArtwork(reel,ambientPhase);
  const idlePhoto=gallerySlides[reel.current];
  const introTour=useHudHudIntroShowcase(panes.root,dual&&!freeLimitReached&&!hasReply&&!preparing&&!question.trim()&&!liveTranscript.trim()&&!privateConversation&&!nasa.open&&!shopping&&!cinema.open&&gamePhase==="off",ambientImage&&showingIdle,idlePhoto,setIntroDiscovered);
- const introTopic=introTour&&ambientImage&&showingIdle&&idlePhoto?introTopicFor(idlePhoto):null;
+ const introTopic=!guided&&introTour&&ambientImage&&showingIdle&&idlePhoto?introTopicFor(idlePhoto):null;
  useLayoutEffect(()=>{
   if(!ambientImage){
    idleDeckExhausted.current=false;
@@ -1915,7 +1919,7 @@ export default function SearchHudHudCardStack({
   !requestedVerseKey&&!quranAnalytics&&!directionMode&&!nasa.open&&!cinema.open&&!videoOwnsAudio&&!inlineComposer?.active&&gamePhase==="off"&&
   !independentNarration&&!reviewingSlide&&!shopping&&!salahRequest&&!salahGuide&&!entryPreview&&!prophetVisual&&!pinned);
  const compactResponse=preparing||voicePending?"":visualConfirmation.trim()?visualPhrase:
-  welcomeActive?welcomeText.slice(0,welcomeChars):
+  welcomeActive?(guidedCue?guidedIntroSpoken(welcomeText,welcomeChars,guidedCue):welcomeText.slice(0,welcomeChars)):
   liveCaption?(silentHudHudText?displayNarration:renderedCaptionPhrase):
   listening&&!speaking?"":visibleCommandText;
  const [visualizerSaved,setVisualizerSaved]=useState(false);
@@ -2330,6 +2334,7 @@ export default function SearchHudHudCardStack({
    data-quick-reaction={quickReaction?"true":undefined} data-flight-session={readerSession} data-mic-live={listening?"true":"false"} data-idle-mic-canvas={canCanvasMic&&!listening?"true":undefined}
    data-ambient-phase={ambientPhase}
    data-intro-tour={introTour?"true":undefined}
+   data-guided-intro={guided?"true":undefined}
    data-act-first={voiceLabel&&!privateConversation&&!requestedVerseKey&&!prophetVisual?"true":undefined}
    data-floating-speech={floatSpeech?"true":"false"}
    data-prices={showPrices?"return":"hidden"}
@@ -2617,7 +2622,8 @@ export default function SearchHudHudCardStack({
       </div></div></>}
  {movementNotice&&<div className="hhOrbMovementNotice" role="status" key={movementNotice.at}>{movementNotice.text}</div>}
  {idleDeck&&ambientPhase!=="handoff"&&<div className="hhAmbientVeil" aria-hidden="true"><span>1Muslim<span>.Live</span></span></div>}
- {introTour&&!night&&showingIdle&&<div className="hhIntroSunRay" aria-hidden="true"/>}
+ {(introTour&&!night&&showingIdle||guided&&!night)&&<div className="hhIntroSunRay" aria-hidden="true"/>}
+ {guidedCue&&<HudHudGuidedIntro cue={guidedCue} night={night}/>}
  {introTopic&&idlePhoto&&<HudHudIntroShowcase key={idlePhoto.assetId} topic={introTopic} photo={idlePhoto} onOpen={id=>{
   if(id==="space")entryLaunch.open("space");
   else if(id==="games")window.dispatchEvent(new Event(HUDHUD_GAME_OPEN_EVENT));
@@ -2630,12 +2636,12 @@ export default function SearchHudHudCardStack({
   ready={!earlyVoice&&actReady}/>}
  {dual&&!shopping&&!cinema.open&&!requestedVerseKey&&!quranAnalytics&&!directionMode&&!prophetVisual&&!pinned&&!freeLimitReached&&
   <HudHudArrival text={welcomeText} offset={welcomeChars}
-   active={welcomeActive&&!/mountain lion|theme button/i.test(welcomeText)&&!liveTranscript.trim()&&!hasReply&&!preparing&&!suspended}
-   start={!introTour&&ambientPhase==="invite"&&techOrbVisible&&!hasReply&&!heldColorCue&&!preparing&&!liveTranscript.trim()&&!suspended&&
+   active={!guided&&welcomeActive&&!/mountain lion|theme button/i.test(welcomeText)&&!liveTranscript.trim()&&!hasReply&&!preparing&&!suspended}
+   start={ambientPhase==="invite"&&techOrbVisible&&!hasReply&&!heldColorCue&&!preparing&&!liveTranscript.trim()&&!suspended&&
     !showingOffer&&!errorMessage&&!visualConfirmation.trim()&&!question.trim()?startWelcome:undefined}
    later={deferWelcome} stop={stopWelcome}/>}
- {dual&&techOrbVisible&&!hasReply&&!heldColorCue&&!preparing&&!liveTranscript.trim()&&!suspended&&stopWelcome&&
-  <HudHudWelcomeCue stop={stopWelcome} active={welcomeActive&&!/mountain lion|theme button/i.test(welcomeText)}
+ {!guided&&dual&&techOrbVisible&&!hasReply&&!heldColorCue&&!preparing&&!liveTranscript.trim()&&!suspended&&stopWelcome&&
+  <HudHudWelcomeCue stop={stopWelcome} active={!guided&&welcomeActive&&!/mountain lion|theme button/i.test(welcomeText)}
     spoken={welcomeText.slice(0,welcomeChars)}/>}
  {pair&&<HudHudPinnedScenes pair={pair} clear={()=>setPinned(null)}/>}
  {interactiveMedia&&<HudHudDualMedia key={pair?"pins":readerSession} host={panes.root} onEditorHost={setEditorHost}

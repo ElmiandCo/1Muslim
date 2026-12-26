@@ -200,7 +200,7 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
   adTimer.current=window.setTimeout(()=>setAdLeaving(false),420);
   if(hudHudVoiceEnabled())requestHomeEntryNarration(gesture);
   // Silent/blocked browser fallback. Real narration progress is preferred.
-  introTimer.current=window.setTimeout(()=>{if(intro.current&&!interacted.current)beginExit(false)},16000);
+  introTimer.current=window.setTimeout(()=>{if(intro.current&&!interacted.current)beginExit(false)},6500);
  };
  const autoExit=useRef(()=>beginExit(false));autoExit.current=()=>beginExit(false);
  useEffect(()=>{
@@ -211,7 +211,7 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
    if(!detail)return;
    if(detail.fraction>0&&!detail.finished)setIntroSpeaking(true);
    if(detail.finished){setIntroSpeaking(false);setIntroEnergy(0)}
-   if(detail.fraction>=.5||detail.finished)autoExit.current();
+   if(detail.fraction>=.07||detail.finished)autoExit.current();
   };
   const energy=(event:Event)=>{
    if(!intro.current||interacted.current||exit.current)return;
