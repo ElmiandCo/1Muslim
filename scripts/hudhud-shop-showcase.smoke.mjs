@@ -1,18 +1,25 @@
 // Manual full-Home browser smoke. Account/session responses are synthetic;
 // HUDHUD_SHOP_FIXTURE must be a captured public /api/hudhud/shop response.
 // Product images are fetched once from that response, then served locally.
+// HUDHUD_RELEASE_FIXTURE=1 uses synthetic listings and PNG, strict loopback
+// routes, no vendor fetch. UI fixture evidence only; not retail proof.
 // No provider, microphone, payment or account writes are made by this test.
 import assert from "node:assert/strict";
 import {readFileSync,mkdirSync,writeFileSync} from "node:fs";
 import {createRequire} from "node:module";
 import {join} from "node:path";
+import {loopbackOrigin,releaseShopFixture,fixturePngBase64,allowedLocalRead} from "./release-browser-fixture.mjs";
+import {startShopAuthFixture} from "./release-shop-auth-fixture.mjs";
+import {hudHudQuota} from "../app/lib/hudhud-access-ladder.mjs";
 
 const require=createRequire(import.meta.url);
 const playwright=require(process.env.HUDHUD_PLAYWRIGHT||"playwright");
-const origin=process.env.HUDHUD_SMOKE_URL||"http://127.0.0.1:3210";
+const isolated=process.env.HUDHUD_RELEASE_FIXTURE==="1";
+const iconSaves=isolated&&process.env.HUDHUD_RELEASE_ICON_SAVES==="1";
+const origin=isolated?loopbackOrigin(process.env.HUDHUD_SMOKE_URL||"http://127.0.0.1:3210"):(process.env.HUDHUD_SMOKE_URL||"http://127.0.0.1:3210");
 const fixturePath=process.env.HUDHUD_SHOP_FIXTURE;
-assert.ok(fixturePath,"Set HUDHUD_SHOP_FIXTURE to a real public shop response snapshot.");
-const fixture=JSON.parse(readFileSync(fixturePath,"utf8"));
+assert.ok(isolated||fixturePath,"Set HUDHUD_SHOP_FIXTURE to a real public shop response snapshot.");
+const fixture=isolated?releaseShopFixture():JSON.parse(readFileSync(fixturePath,"utf8"));
 assert.ok(fixture.products?.length>=3,"At least three retrieved products are needed.");
 const output=process.env.HUDHUD_SMOKE_OUTPUT;
 if(output)mkdirSync(output,{recursive:true});
@@ -24,6 +31,7 @@ const cookie="base64-"+Buffer.from(JSON.stringify(session)).toString("base64url"
 const images=new Map();
 await Promise.all(fixture.products.map(async product=>{
  if(!product.imageUrl||images.has(product.imageUrl))return;
+ if(isolated){images.set(product.imageUrl,{body:Buffer.from(fixturePngBase64,"base64"),contentType:"image/png"});return}
  const response=await fetch(product.imageUrl,{signal:AbortSignal.timeout(20000)});
  assert.ok(response.ok,"Retrieved product image must be accessible: "+product.imageUrl);
  images.set(product.imageUrl,{body:Buffer.from(await response.arrayBuffer()),
@@ -39,29 +47,39 @@ const cases=[
 ];
 const selected=process.env.HUDHUD_SMOKE_CASE;
 const report=[];
+const auth=isolated?await startShopAuthFixture({appOrigin:origin}):null;
+try{
 for(const config of cases.filter(test=>!selected||test.name===selected)){
  const engine=process.env.HUDHUD_SMOKE_ENGINE||config.engine;
  const browser=await playwright[engine].launch(engine==="chromium"?{
   ...(process.env.HUDHUD_CHROME?{executablePath:process.env.HUDHUD_CHROME}:{}),args:["--disable-gpu"]}:{});
  const context=await browser.newContext({viewport:{width:config.width,height:config.height},
-  isMobile:config.mobile,hasTouch:config.mobile,reducedMotion:config.reduce?"reduce":"no-preference"});
+  isMobile:config.mobile,hasTouch:config.mobile,reducedMotion:config.reduce?"reduce":"no-preference",serviceWorkers:"block"});
+ if(config.member&&auth)await context.addCookies([auth.cookie]);
+ if(isolated)await context.routeWebSocket("**/*",ws=>ws.close());
  const page=await context.newPage(),errors=[],shopRequests=[],unexpected=[];
+ let statusReads=0;
  page.setDefaultTimeout(20000);
  page.on("pageerror",error=>errors.push(error.message));
- await page.addInitScript(({member,cookie})=>{
+ await page.addInitScript(({member,cookie,isolated})=>{
   if(!location.hostname)return;
   localStorage.setItem("1muslim:hudhud:voice-read-aloud","off");
   localStorage.setItem("1muslim:hudhud:auto-listen","off");
-  if(member)document.cookie="sb-example-auth-token="+cookie+"; path=/";
- },{member:config.member,cookie});
- await page.route("**/*",async route=>{
+  if(member&&!isolated)document.cookie="sb-example-auth-token="+cookie+"; path=/";
+ },{member:config.member,cookie,isolated});
+ await context.route("**/*",async route=>{
   const req=route.request(),target=new URL(req.url()),path=target.pathname;
   const json=data=>route.fulfill({json:data,headers:{"access-control-allow-origin":origin,
    "access-control-allow-credentials":"true","access-control-allow-headers":req.headers()["access-control-request-headers"]||"*",
    "access-control-allow-methods":"GET, POST, OPTIONS"}});
   if(config.broken&&req.url()===fixture.products[0].imageUrl)return route.abort();
   if(images.has(req.url()))return route.fulfill(images.get(req.url()));
-  if(target.host==="example.supabase.co"){
+  if(auth&&target.origin===auth.url){
+   if(["GET","OPTIONS"].includes(req.method())&&["/auth/v1/user","/rest/v1/profiles"].includes(path))return route.continue();
+   if(req.method()==="GET")return json([]);
+   return route.abort();
+  }
+  if(!isolated&&target.host==="example.supabase.co"){
    if(req.method()==="OPTIONS")return json({});
    if(path==="/auth/v1/user")return json(account);
    if(path.includes("/profiles"))return json([{id:account.id,display_name:"Shop Smoke",first_name:"Shop"}]);
@@ -69,24 +87,46 @@ for(const config of cases.filter(test=>!selected||test.name===selected)){
   }
   if(target.origin!==origin)return route.abort();
   if(path==="/api/hudhud/shop"){shopRequests.push(target.searchParams.get("q"));return json(fixture)}
+  if(path==="/api/discover/ask"&&req.method()==="GET"){
+   // The mounted composer reads its allowance on entry. Match the canonical
+   // Home fixture without allowing a conversation POST or any provider call.
+   statusReads++;
+   return json({...hudHudQuota(config.member?"member":"guest",0),unlocked:false,signedIn:config.member,securityAccess:false});
+  }
   if(path.startsWith("/api/")){
-   if(/discover\/ask|voice|checkout/.test(path))unexpected.push(path);
+   if(/discover\/ask|voice|checkout/.test(path))unexpected.push(req.method()+" "+path);
    if(path==="/api/stripe/status")return json({unlocked:true});
    return json({results:[],images:[],items:[]});
   }
+  if(isolated&&!allowedLocalRead(origin,req.url(),req.method()))return route.abort();
   return route.continue();
  });
  try{
   await page.goto(origin+"/search",{waitUntil:"domcontentloaded",timeout:120000});
-  const input=page.locator(".smhSearchForm textarea:not([disabled])").first();
-  await input.waitFor({timeout:90000});
-  const enter=page.getByRole("button",{name:"Enter Home",exact:true});
-  if(await enter.count()){
-   await enter.click();
-   await page.locator(".hhEntryOverlay").waitFor({state:"detached",timeout:7000});
+  // Follow the mounted Home entry and real editable composer, not the legacy
+  // readonly search field. Match the existing Home acceptance path.
+  const host=page.locator(".hhEntryHost");
+  await host.waitFor({state:"attached",timeout:90000});
+  if(await host.getAttribute("data-ready")!=="true"){
+   await page.locator(".hhEntryOverlay button.hhEntryContinue:visible").first().click();
   }
-  await input.fill("shop for black hijabs under $50");
-  await input.evaluate(element=>element.form.requestSubmit());
+  await page.locator(".hhEntryHost[data-ready=true]").waitFor({state:"attached"});
+  await page.locator(config.member?".hhrOpen":".smhGuestListenControl").first().waitFor({state:"attached"});
+  if(!config.member){
+   const later=page.getByRole("button",{name:"Not now, continue without microphone",exact:true});
+   if(await later.isVisible()){
+    if(config.mobile)await later.tap();else await later.click();
+    await later.waitFor({state:"detached"});
+   }
+  }
+  const input=page.getByRole("textbox",{name:"Ask HudHud using your device keyboard",exact:true});
+  await input.waitFor();
+  const send=async text=>{
+   await input.fill(text);
+   const button=page.getByRole("button",{name:"Send message to HudHud",exact:true});
+   if(config.mobile)await button.tap();else await button.click();
+  };
+  await send("shop for black hijabs under $50");
   const hero=page.locator(".shcShopHero");
   await hero.locator("h2").waitFor();
   if(config.broken)await hero.locator(".shcShopPhotoHero .shcShopPhotoMissing").waitFor();
@@ -117,6 +157,46 @@ for(const config of cases.filter(test=>!selected||test.name===selected)){
   }
   if(output)await page.screenshot({path:join(output,config.name+".png"),fullPage:false});
   const choices=hero.locator(".shcShopOther");
+  if(iconSaves){
+   const cards=hero.locator(".shcShopOtherCard");
+   assert.equal(await cards.count(),fixture.products.length);
+   const controls=(scope,title)=>({
+    like:scope.getByRole("button",{name:"Like "+title,exact:true}),
+    list:scope.getByRole("button",{name:"Add to To-Buy List: "+title,exact:true})
+   });
+   const title=fixture.products[0].title,other=fixture.products[1].title;
+   const first=controls(cards.nth(0),title),second=controls(cards.nth(1),other);
+   const main=controls(hero.locator(".oneShopSaveActions:not(.shcShopOtherCard .oneShopSaveActions)"),title);
+   for(const b of [first.like,first.list,second.like,second.list,main.like,main.list]){
+    await b.waitFor();
+    assert.equal(await b.innerText(),"");
+    assert.equal(await b.locator("svg[aria-hidden=true]").count(),1);
+    const size=await b.boundingBox();
+    assert.ok(size&&size.width>=44&&size.height>=44,"Icon touch target >=44px");
+   }
+   const currentUrl=page.url();
+   await second.like.click();
+   assert.equal(await second.like.getAttribute("aria-pressed"),"true");
+   assert.equal(await second.list.getAttribute("aria-pressed"),"false");
+   assert.equal(await first.like.getAttribute("aria-pressed"),"false");
+   assert.equal(await hero.locator("h2").innerText(),title,"Saving another card does not select it");
+   assert.equal(page.url(),currentUrl,"Saving does not navigate");
+   await first.list.click();
+   assert.equal(await first.list.getAttribute("aria-pressed"),"true");
+   assert.equal(await main.list.getAttribute("aria-pressed"),"true","Same product action syncs");
+   assert.equal(await first.like.getAttribute("aria-pressed"),"false");
+   await first.list.click();await second.like.click();
+   assert.equal(await first.list.getAttribute("aria-pressed"),"false");
+   assert.equal(await second.like.getAttribute("aria-pressed"),"false");
+   assert.equal(shopRequests.length,1,"Save actions use local state");
+   const persisted=await page.evaluate(()=>{
+    const matching=storage=>Object.keys(storage).filter(k=>k.startsWith("1muslim:shop:saved:"));
+    return {member:matching(localStorage),guest:matching(sessionStorage)};
+   });
+   assert.equal(persisted.member.length,config.member?1:0);
+   assert.equal(persisted.guest.length,config.member?0:1);
+   console.log("PASS",config.name,"icon-only independent saves, selection preservation and scope");
+  }
   await choices.nth(1).click();
   await page.waitForFunction(title=>document.querySelector(".shcShopHero h2")?.textContent===title,fixture.products[1].title);
   assert.equal(await hero.locator(".shcShopPrice").getAttribute("aria-label"),fixture.products[1].price||"See store price");
@@ -129,8 +209,7 @@ for(const config of cases.filter(test=>!selected||test.name===selected)){
   await page.waitForFunction(title=>document.querySelector(".shcShopHero h2")?.textContent===title,fixture.products[2].title);
   assert.equal(await hero.locator(".shcShopPrice").getAttribute("aria-label"),fixture.products[2].price||"See store price");
   await page.waitForFunction(()=>!document.querySelector(".shcShopPriorPhoto"));
-  await input.fill("How much is this?");
-  await input.evaluate(element=>element.form.requestSubmit());
+  await send("How much is this?");
   const contextual=page.locator(".shcVisualConfirmation[data-static=true] p").first();
   await contextual.waitFor();
   const answer=await contextual.getAttribute("aria-label");
@@ -151,8 +230,7 @@ for(const config of cases.filter(test=>!selected||test.name===selected)){
    },fixture.products[1].imageUrl);
    await choices.nth(1).click();
    await hero.locator('.shcShopOther[aria-busy="true"]').waitFor();
-   await input.fill("How much is this?");
-   await input.evaluate(element=>element.form.requestSubmit());
+   await send("How much is this?");
    await contextual.waitFor();
    assert.ok((await contextual.getAttribute("aria-label")).includes(fixture.products[2].price));
    await page.waitForFunction(()=>typeof window.releaseShopDecode==="function");
@@ -185,8 +263,10 @@ for(const config of cases.filter(test=>!selected||test.name===selected)){
   console.log("PASS",config.name,engine,JSON.stringify(geometry));
  }catch(error){
   if(output)await page.screenshot({path:join(output,config.name+"-failure.png"),fullPage:true}).catch(()=>{});
-  console.error(config.name,{errors,shopRequests,unexpected,body:(await page.locator("body").innerText()).slice(0,1200)});
+  console.error(config.name,{errors,shopRequests,statusReads,unexpected,body:(await page.locator("body").innerText()).slice(0,1200)});
   throw error;
  }finally{await context.close();await browser.close()}
 }
 if(output)writeFileSync(join(output,"report.json"),JSON.stringify(report,null,2));
+
+}finally{await auth?.close()}

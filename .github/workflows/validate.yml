@@ -73,3 +73,67 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://example.supabase.co' }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'ci-placeholder-anon-key' }}
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'ci-placeholder-publishable-key' }}
+
+  # Review candidate only. Distinct, nondeployable fixture artifact:
+  # never reuse a build compiled with real public service configuration.
+  isolated-browser-acceptance:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.head_ref == 'bot/v39-issue-1593-45171964688' ||
+       github.head_ref == 'feat/revenue-agents-pilot-20261220' ||
+       github.head_ref == 'ui/1shop-icon-only-save-actions-dec23' ||
+       github.head_ref == 'fix/home-night-calm-brand-polish-dec21' ||
+       github.head_ref == 'release/hudhud-visual-tray-dec23' ||
+       github.head_ref == 'feat/files-device-voice-recorder-dec22' ||
+       github.head_ref == 'feat/recents-incoming-previews-dec22' ||
+       github.head_ref == 'fix/stories-one-prompt-canon-dec15' ||
+       github.head_ref == 'feat/hudhud-shahada-on-demand-guidance-20261201')
+    # Playwright 1.56.1 supports Noble; ubuntu-latest can advance to an unsupported OS.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install fixture dependencies and browser engines
+        run: |
+          npm install --no-audit --no-fund
+          npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps chromium webkit
+      - name: Build and exercise isolated fixture (never deploy)
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          scoped=none
+          case "$HEAD_REF" in
+            feat/revenue-agents-pilot-20261220) campaigns=1; icons=0; night=0 ;;
+            ui/1shop-icon-only-save-actions-dec23) campaigns=0; icons=1; night=0 ;;
+            fix/home-night-calm-brand-polish-dec21) campaigns=0; icons=0; night=1 ;;
+            release/hudhud-visual-tray-dec23|bot/v39-issue-1593-45171964688) campaigns=0; icons=0; night=0 ;;
+            feat/files-device-voice-recorder-dec22) campaigns=0; icons=0; night=0; scoped=recorder ;;
+            feat/recents-incoming-previews-dec22) campaigns=0; icons=0; night=0; scoped=recents ;;
+            fix/stories-one-prompt-canon-dec15) campaigns=0; icons=0; night=0; scoped=stories ;;
+            feat/hudhud-shahada-on-demand-guidance-20261201) campaigns=0; icons=0; night=0; scoped=shahada ;;
+            *) exit 1 ;;
+          esac
+          sudo unshare --net -- bash -c '
+            set -euo pipefail
+            ip link set lo up
+            exec runuser -u "$1" -- env -i HOME="$2" PATH="$3" \
+              NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:3211 \
+              NEXT_PUBLIC_SUPABASE_ANON_KEY=ci-placeholder-anon-key \
+              NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=ci-placeholder-publishable-key \
+              NEXT_PUBLIC_HUDHUD_GUEST_MAINTENANCE=off NEXT_TELEMETRY_DISABLED=1 \
+              HUDHUD_RELEASE_CAMPAIGNS="$4" HUDHUD_RELEASE_ICON_SAVES="$5" HUDHUD_RELEASE_NIGHT_SKY="$6" HUDHUD_RELEASE_SCOPED_CASE="$7" \
+              bash -c "set -euo pipefail; ./node_modules/.bin/next build; bash scripts/run-release-browser-smoke.sh"
+          ' -- "$(id -un)" "$HOME" "$PATH" "$campaigns" "$icons" "$night" "$scoped"
