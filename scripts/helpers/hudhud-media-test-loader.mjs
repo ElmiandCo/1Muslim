@@ -65,7 +65,9 @@ function load(path){
    "./hudhud-pandas-sense":"app/lib/hudhud-pandas-sense.ts",
    "./hudhud-cell-science-media":"app/lib/hudhud-cell-science-media.ts"
   },
+  "app/lib/hudhud-smart-photo-filmstrip.ts":{},
   "app/lib/hudhud-narrated-scene-photo.ts":{
+   "./hudhud-smart-photo-filmstrip":"app/lib/hudhud-smart-photo-filmstrip.ts",
    "./hudhud-public-scene-topics":"app/lib/hudhud-public-scene-topics.ts",
    "./hudhud-media-relevance":"app/lib/hudhud-media-relevance.ts",
    "./hudhud-scene-topics":"app/lib/hudhud-scene-topics.ts"
@@ -119,10 +121,17 @@ function load(path){
  const mod={exports:{}};
  modules.set(path,mod.exports);
  const deps=known[path];
- new Function("module","exports","require",compiled)(mod,mod.exports,name=>{
-  const next=deps[name];if(!next)throw Error("Unapproved TypeScript test import: "+name);
-  return load(next);
- });
+ try{
+  new Function("module","exports","require",compiled)(mod,mod.exports,name=>{
+   const next=deps[name];if(!next)throw Error("Unapproved TypeScript test import: "+name);
+   return load(next);
+  });
+ }catch(error){
+  // A failed dependency can leave partially initialized exports in the graph.
+  // Never let a later test reuse those exports as a successful module.
+  modules.clear();
+  throw error;
+ }
  return mod.exports;
 }
 export const hudHudMediaTestModules=()=>({
