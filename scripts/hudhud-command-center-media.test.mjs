@@ -12,7 +12,18 @@ test("After first submitted query the original membership speech card becomes a 
  assert.match(home,/const commandText=\(preparing/);
  assert.match(home,/status=commandCenter\?"HudHud":/);
  assert.match(home,/shcTierChooser/,"membership buttons remain in original location");
- assert.match(home,/const presentationVisible=hasReply&&!showingMembership/);
+ // Validate the actual eligibility expression rather than its operand order.
+ const visibility=home.match(/const presentationVisible=([^;]+);/)?.[1];
+ assert.ok(visibility,"presentation visibility must have an explicit guard");
+ const gates=["conversationVisualActive","hasReply","showingMembership","quickPersonActive","pendingPhoto","rapidPhotoSubject","heldColorCue","quickReaction"];
+ const evaluate=Function(...gates,"line","return ("+visibility+");");
+ const baseline=gates.map(name=>name==="hasReply");
+ assert.equal(evaluate(...baseline,{homeVisual:"photo"}),true);
+ for(const gate of gates.filter(name=>name!=="quickReaction"||visibility.includes(name))){
+  const values=baseline.map((value,i)=>gates[i]===gate?!value:value);
+  assert.equal(evaluate(...values,{homeVisual:"photo"}),false,gate+" must independently block the presentation");
+ }
+ assert.equal(evaluate(...baseline,{homeVisual:"unavailable"}),false);
  const speech=read("app/components/HudHudLayeredPresentation.tsx");
  assert.match(speech,/const displayText=cleanHudHudPresentationText/);
  assert.match(speech,/const spokenChars=activeChar\?/);
