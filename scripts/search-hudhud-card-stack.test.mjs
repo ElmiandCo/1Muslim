@@ -21,9 +21,36 @@ test("guest and member Home both get floating cards immediately under existing s
  assert.match(guest,/import "\.\/search-hudhud-cards\.css";/);
  assert.match(member,/import SearchHudHudCardStack from "\.\/SearchHudHudCardStack";/);
  assert.match(member,/<div className="smhResponseSpace" data-has-request=/);
- assert.match(member,/<SearchHudHudCardStack line=\{cardReply\} privateConversation=\{request\?\.mode==="chat"\} dragStorageKey=\{member\?\.id\?/);
+ const mounted=member.match(/<SearchHudHudCardStack line=\{cardReply\}[^\n]*/)?.[0];
+ assert.ok(mounted);
+ assert.match(mounted,/privateConversation=\{request\?\.mode==="chat"\}/);
+ assert.match(mounted,/dragStorageKey=\{member\?\.id\?"member:"\+member\.id:"member-loading"\}/);
+ // The public visual subject is forwarded only for the matching owner,
+ // request generation and actual reply, never an earlier private chat.
+ const subject=mounted.match(/conversationVisualSubject=\{([^}]+)\}/)?.[1];
+ assert.ok(subject);
+ const evaluateSubject=Function("request","member","conversationVisual","cardReply","return ("+subject+");");
+ const reply={content:"answer"},request={mode:"chat",token:4},owner={id:"owner-a"};
+ const visual={current:{line:reply,session:"member-owner-a-4",subject:"public topic"}};
+ assert.equal(evaluateSubject(request,owner,visual,reply),"public topic");
+ assert.equal(evaluateSubject({...request,token:5},owner,visual,reply),"");
+ assert.equal(evaluateSubject({...request,mode:"hudhud"},owner,visual,reply),"");
+ assert.equal(evaluateSubject(request,{id:"owner-b"},visual,reply),"");
+ assert.equal(evaluateSubject(request,null,visual,reply),"");
+ assert.equal(evaluateSubject(request,owner,visual,{...reply}),"");
+ assert.equal(evaluateSubject(request,owner,{current:null},reply),"");
  assert.match(member,/welcomeText=\{welcomeText\} welcomeChars=\{welcomeChars\} welcomeActive=\{welcomeActive\}/);
- assert.match(member,/closingIllustration=\{closingIllustration\} storyboard=\{homeStoryboard\} completedPresentation=\{completedPresentation\} speaking=\{speaking\}/);
+ const illustration=mounted.match(/closingIllustration=\{([^}]+)\}/)?.[1];
+ assert.ok(illustration);
+ const evaluateIllustration=Function("closingIllustration","member","request","cardReply","return ("+illustration+");");
+ const generated={src:"fixture",origin:{owner:owner.id,request,line:reply}};
+ assert.equal(evaluateIllustration(generated,owner,request,reply),generated);
+ assert.equal(evaluateIllustration(generated,{id:"owner-b"},request,reply),null);
+ assert.equal(evaluateIllustration(generated,null,request,reply),null);
+ assert.equal(evaluateIllustration(generated,owner,{...request},reply),null);
+ assert.equal(evaluateIllustration(generated,owner,request,{...reply}),null);
+ assert.equal(evaluateIllustration(null,owner,request,reply),null);
+ assert.match(mounted,/storyboard=\{homeStoryboard\} completedPresentation=\{completedPresentation\} speaking=\{speaking\}/);
  assert.ok(member.indexOf("<SearchHudHudCardStack line=")<member.indexOf("<ProfileImmersiveStage request="));
  assert.match(member,/setCardReply\(line\)/);
  assert.match(member,/setCardReply\(null\)/);
