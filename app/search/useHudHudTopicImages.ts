@@ -50,6 +50,7 @@ type Lookup={promise:Promise<HudHudImage[]>;controller:AbortController;users:num
 const inflight=new Map<string,Lookup>();
 function subscribe(lookup:Lookup,signal?:AbortSignal){
  lookup.users++;
+ const issued=generation;
  let done=false;
  const leave=()=>{
   if(done)return;
@@ -58,7 +59,12 @@ function subscribe(lookup:Lookup,signal?:AbortSignal){
   queueMicrotask(()=>{if(!lookup.users)lookup.controller.abort()});
  };
  signal?.addEventListener("abort",leave,{once:true});
- return lookup.promise.finally(leave);
+ // A shared request can finish after a consumer switches turns or after
+ // cache invalidation even if its transport ignores abort. Live consumers
+ // retain the shared request; cancelled consumers never receive its images.
+ return lookup.promise.then(images=>
+  signal?.aborted||lookup.controller.signal.aborted||issued!==generation?[]:images
+ ).finally(leave);
 }
 const TTL=180_000;
 

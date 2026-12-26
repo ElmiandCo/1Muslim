@@ -417,3 +417,34 @@ test("public segment intents distinguish family travel, prayer, meals, learning 
  assert.equal(queries.size,fixtures.length);
  assert.equal(visual.subjectOf("what about Muslim family road trip car"),"");
 });
+
+
+test("shared topic requests never deliver late images to cancelled or invalidated subscribers",async()=>{
+ const pending=[];
+ const hook=compile("app/search/useHudHudTopicImages.ts",new Proxy({
+  "hudhud-visual-training":visual,
+  "hudhud-image-rank":{rankHudHudImageResults:items=>items},
+  "hudhud-home-sourced-photos":{clearHomeSourcedPhotos:()=>{}}
+ },{get:(object,k)=>object[k]||{}}),(url,opts)=>new Promise(resolve=>pending.push({resolve,signal:opts.signal})));
+ const response=imageUrl=>({ok:true,json:async()=>({results:[{title:"cat",imageUrl}],visualRevision:"baseline"})});
+ const oldTurn=new AbortController(),newTurn=new AbortController();
+ const cancelled=hook.prefetchHudHudTopicPhotos("cat",oldTurn.signal);
+ const current=hook.prefetchHudHudTopicPhotos("cat",newTurn.signal);
+ assert.equal(pending.length,1);
+ oldTurn.abort();
+ await Promise.resolve();
+ assert.equal(pending[0].signal.aborted,false,"live consumer retains shared fetch");
+ pending[0].resolve(response("current-cat"));
+ assert.deepEqual(await cancelled,[]);
+ assert.equal((await current)[0].imageUrl,"current-cat");
+ const stale=hook.prefetchHudHudTopicPhotos("cat running animal");
+ hook.clearVisualCache();
+ assert.equal(pending[1].signal.aborted,true);
+ const fresh=hook.prefetchHudHudTopicPhotos("cat running animal");
+ assert.equal(pending.length,3);
+ pending[2].resolve(response("fresh-cat"));
+ assert.equal((await fresh)[0].imageUrl,"fresh-cat");
+ // An out-of-order transport resolves even after abort.
+ pending[1].resolve(response("stale-cat"));
+ assert.deepEqual(await stale,[]);
+});
