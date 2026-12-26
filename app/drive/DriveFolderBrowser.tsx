@@ -10,9 +10,9 @@ import styles from "./DriveFolderBrowser.module.css";
  * authenticated integration. The caller must supply its current verified owner
  * session key, or null at logout; no private state survives a key change. */
 export default function DriveFolderBrowser({ownerSessionKey}:{ownerSessionKey:string|null}){
- return ownerSessionKey?<OwnerBrowser key={ownerSessionKey}/>:null;
+ return ownerSessionKey?<OwnerBrowser key={ownerSessionKey} ownerId={ownerSessionKey}/>:null;
 }
-function OwnerBrowser(){
+function OwnerBrowser({ownerId}:{ownerId:string}){
  const [trail,setTrail]=useState<DriveFolder[]>([]);
  const folderId=trail[trail.length-1]?.id??null;
  const [snapshot,setSnapshot]=useState<DriveSnapshot|null>(null);
@@ -76,7 +76,7 @@ function OwnerBrowser(){
   const params=new URLSearchParams({offset:String(offset)});if(folderId)params.set("folder",folderId);
   const query="?"+params.toString();
   void (async()=>{try{
-   const response=await fetch("/api/drive/snapshot"+query,{credentials:"same-origin",cache:"no-store",signal:controller.signal});
+   const response=await fetch("/api/drive/snapshot"+query,{credentials:"same-origin",cache:"no-store",headers:{"x-drive-owner":ownerId},signal:controller.signal});
    if(!response.ok)throw new Error("Unavailable");
    const body=await response.json(),data=parseDriveSnapshot(body.snapshot,folderId,offset);
    if(!data)throw new Error("Invalid snapshot");
@@ -94,7 +94,7 @@ function OwnerBrowser(){
   inFlight.current=true;setPreviewId(null);cancelPointer();dragging.current=null;setBusy(true);setError("");setNotice("");
   const controller=new AbortController();request.current=controller;
   try{
-   const result=await fetch("/api/drive/metadata",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify(command),signal:controller.signal});
+   const result=await fetch("/api/drive/metadata",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json","x-drive-owner":ownerId},body:JSON.stringify(command),signal:controller.signal});
    if(controller.signal.aborted)return;
    const payload=await result.json();
    if(!result.ok||payload.ok!==true||typeof payload.id!=="string"){setNotice(result.status===409?"Drive changed. Review the refreshed order and try again.":"Change was not confirmed. Refreshing your private files.");}
@@ -134,14 +134,14 @@ function OwnerBrowser(){
     {moving&&<button type="button" disabled={busy} onClick={()=>void mutate({kind:"place",item:moving,folder:f.id,before:null,revision:current.revision})}>Move file here</button>}</div>}
    </article>)}</div>
    <h3>Files <small>{current.totalItems}</small></h3>
-   {previewItem&&<PrivateDrivePreview key={previewItem.id} item={previewItem} onClose={()=>setPreviewId(null)}/> }
+   {previewItem&&<PrivateDrivePreview key={previewItem.id} item={previewItem} ownerId={ownerId} onClose={()=>setPreviewId(null)}/> }
    {folderId===null&&current.items.some(item=>item.position===null)&&<p>New files appear after your custom order. Add them to the order, or drag them before an already ordered file. Ordering is saved to your private library.</p>}
    {moving&&<div className={styles.actions}><span role="status">Choose a folder for the selected file.</span>{folderId&&<button disabled={busy} type="button" onClick={()=>void mutate({kind:"place",item:moving,folder:trail[trail.length-2]?.id??null,before:null,revision:current.revision})}>Move to parent</button>}<button type="button" disabled={busy} onClick={()=>setMoving(null)}>Cancel move</button></div>}
    {!current.items.length&&<p>No files here.</p>}
    {(offset>0||current.nextOffset!==null)&&<p>Showing {offset+1}–{offset+current.items.length} of {current.totalItems} files. Pages reflect the latest available files; refresh after changes. File ordering requires a single complete page.</p>}
    {(offset>0||current.nextOffset!==null)&&<nav className={styles.actions} aria-label="File pages"><button type="button" disabled={busy||offset===0} onClick={()=>page(offset-100)}>Previous</button><button type="button" disabled={busy||current.nextOffset===null||current.nextOffset>1000000} onClick={()=>{if(current.nextOffset!==null)page(current.nextOffset);}}>Next</button></nav>}
    <div key={(folderId??"root")+":files"} className={`${styles.grid} ${styles.fileRows}`}>{current.items.map(item=><article key={item.id} data-drive-drop-kind="file" data-drive-drop-id={item.id} className={styles.card} draggable={organizing&&!busy} onDragStart={e=>desktopStart(e,"file",item.id)} onDragEnd={()=>{dragging.current=null;}} onDragOver={e=>desktopOver(e,"file",item.id)} onDrop={e=>desktopDrop(e,"file",item.id)}>
-    <button type="button" className={styles.file} disabled={busy||!drivePreviewExtension(item.mediaType)} onClick={()=>setPreviewId(item.id)} aria-label={"Open "+item.mediaType+" private file"}><span aria-hidden="true">{item.mediaType.startsWith("image/")?"▧":item.mediaType.startsWith("video/")?"▷":"▤"}</span><strong>{item.mediaType}</strong><small>{item.bytes.toLocaleString()} bytes · {new Date(item.createdAt).toLocaleDateString()}</small><span className={styles.disclosure} aria-hidden="true">›</span></button>
+    <button type="button" className={styles.file} disabled={busy||!drivePreviewExtension(item.mediaType)} onClick={()=>setPreviewId(item.id)} aria-label={"Open "+item.mediaType+" private file"}><span aria-hidden="true">{item.mediaType.startsWith("image/")?"▧":item.mediaType.startsWith("video/")?"▷":"▤"}</span><strong>{item.displayName||item.mediaType}</strong><small>{item.bytes.toLocaleString()} bytes · {new Date(item.createdAt).toLocaleDateString()}</small><span className={styles.disclosure} aria-hidden="true">›</span></button>
     {organizing&&<div className={styles.actions}>{touchHandle("file",item.id)}<button type="button" disabled={busy} aria-pressed={moving===item.id} onClick={()=>{setMovingFolder(null);setMoving(item.id);}}>Move</button>
     {item.position===null&&folderId===null&&<button type="button" disabled={busy||!initialRootPlacement(current,item.id)} onClick={()=>void mutate(initialRootPlacement(current,item.id))}>Add to order</button>}
     <button type="button" aria-label="Move file up" disabled={busy||!fileReorder(current,item.id,-1)} onClick={()=>void mutate(fileReorder(current,item.id,-1))}>↑</button>
@@ -155,12 +155,12 @@ function OwnerBrowser(){
     <h3>Browse by category</h3>
     <div className={styles.galleryRail} role="group" aria-label="Current page categories">{DRIVE_GALLERY_CATEGORIES.map(c=><button key={c} type="button" aria-pressed={category===c} onClick={()=>changeCategory(c)}><strong>{categoryLabels[c]}</strong><small>{gallery.counts[c]} on this page</small></button>)}</div>
     <p className={styles.note}>Categories describe this loaded page, not the entire library. Switch to Files to move or reorder items.</p>
-    {previewItem&&<PrivateDrivePreview key={previewItem.id} item={previewItem} onClose={()=>setPreviewId(null)}/>}
-    <div className={`${styles.grid} ${styles.galleryGrid}`}>{gallery.items.map(item=><article key={item.id} className={styles.card}><div className={styles.galleryTile}><span aria-hidden="true">{item.mediaType.startsWith("image/")?"▧":item.mediaType==="video/mp4"?"▷":"▤"}</span><strong>{item.mediaType}</strong><small>{item.bytes.toLocaleString()} bytes · {new Date(item.createdAt).toLocaleDateString()}</small></div>{drivePreviewExtension(item.mediaType)&&<button type="button" aria-pressed={previewId===item.id} onClick={()=>setPreviewId(v=>v===item.id?null:item.id)}>Open private preview</button>}</article>)}</div>
+    {previewItem&&<PrivateDrivePreview key={previewItem.id} item={previewItem} ownerId={ownerId} onClose={()=>setPreviewId(null)}/>}
+    <div className={`${styles.grid} ${styles.galleryGrid}`}>{gallery.items.map(item=><article key={item.id} className={styles.card}><div className={styles.galleryTile}><span aria-hidden="true">{item.mediaType.startsWith("image/")?"▧":item.mediaType==="video/mp4"?"▷":"▤"}</span><strong>{item.displayName||item.mediaType}</strong><small>{item.bytes.toLocaleString()} bytes · {new Date(item.createdAt).toLocaleDateString()}</small></div>{drivePreviewExtension(item.mediaType)&&<button type="button" aria-pressed={previewId===item.id} onClick={()=>setPreviewId(v=>v===item.id?null:item.id)}>Open private preview</button>}</article>)}</div>
     {!gallery.items.length&&<p>No matching files on this page.</p>}
     {(offset>0||current.nextOffset!==null)&&<nav className={styles.actions} aria-label="Gallery pages"><button type="button" disabled={offset===0} onClick={()=>page(offset-100)}>Previous</button><span>{offset+1}–{offset+current.items.length} of {current.totalItems} files</span><button type="button" disabled={current.nextOffset===null||current.nextOffset>1000000} onClick={()=>{if(current.nextOffset!==null)page(current.nextOffset);}}>Next</button></nav>}
    </>}
-   <p className={styles.note}>Private PNG, JPEG and MP4 previews use the shared signer when integrated. Automatic thumbnails, uploads, additional file types and recovery are not enabled in this candidate.</p>
+   <p className={styles.note}>Private previews use a short-lived owner-authorized link. Documents download to your device; no cloud file is public.</p>
   </>}
  </section>;
 }
@@ -168,7 +168,7 @@ function OwnerBrowser(){
 /** Unmounted review candidate: a selected item receives one short-lived link.
  * Close, scope change, mutation, tab hide and expiry clear the media element.
  * No background signing, persistent URLs, autoplay, or automatic renewal. */
-function PrivateDrivePreview({item,onClose}:{item:DriveItem;onClose:()=>void}){
+function PrivateDrivePreview({item,ownerId,onClose}:{item:DriveItem;ownerId:string;onClose:()=>void}){
  const [link,setLink]=useState<string|null>(null);
  const [status,setStatus]=useState("Opening private preview…");
  const dialog=useRef<HTMLDialogElement|null>(null);
@@ -191,16 +191,16 @@ function PrivateDrivePreview({item,onClose}:{item:DriveItem;onClose:()=>void}){
   document.addEventListener("visibilitychange",visibility);
   if(document.visibilityState!=="visible")expire();
   else void (async()=>{try{
-   const response=await fetch("/api/drive/media/"+encodeURIComponent(item.id),{credentials:"same-origin",cache:"no-store",referrerPolicy:"no-referrer",signal:controller.signal});
+   const response=await fetch("/api/drive/media/"+encodeURIComponent(item.id),{credentials:"same-origin",cache:"no-store",headers:{"x-drive-owner":ownerId},referrerPolicy:"no-referrer",signal:controller.signal});
    if(!response.ok)throw Error("Unavailable");
-   const url=parseDrivePreviewLink(await response.json(),item,process.env.NEXT_PUBLIC_SUPABASE_URL);
+   const url=parseDrivePreviewLink(await response.json(),item,process.env.NEXT_PUBLIC_SUPABASE_URL,ownerId);
    const remaining=55000-(Date.now()-started);
    if(controller.signal.aborted)return;
    if(!url||remaining<=0)throw Error("Unavailable");
    setLink(url);setStatus("");timer=setTimeout(expire,remaining);
   }catch{if(!controller.signal.aborted){setLink(null);setStatus("Private preview is unavailable. Close and reopen to try again.");}}})();
   return ()=>{controller.abort();clearDownload();if(timer!==undefined)clearTimeout(timer);document.removeEventListener("visibilitychange",visibility);};
- },[item]);
+ },[item,ownerId]);
  const failed=()=>{clearDownload();setDownload(null);setDownloading(false);setLink(null);setStatus("Private preview could not load. Close and reopen to try again.");};
  async function prepareDownload(){
   if(!link||request.current||item.bytes<1||item.bytes>67108863)return;
@@ -221,8 +221,8 @@ function PrivateDrivePreview({item,onClose}:{item:DriveItem;onClose:()=>void}){
  return <dialog ref={dialog} className={styles.preview} aria-label="Private file preview" onCancel={event=>{event.preventDefault();event.stopPropagation();onClose()}} onKeyDown={event=>{if(event.key==="Escape")event.stopPropagation()}} onClick={event=>{if(event.target===event.currentTarget)onClose()}}><div className={styles.previewInner}>
   <div className={styles.header}><strong>Private preview</strong><button type="button" onClick={onClose}>Close preview</button></div>
   {status&&<p role="status">{status}</p>}
-  {link&&(item.mediaType==="video/mp4"?<video src={link} controls playsInline preload="metadata" disablePictureInPicture disableRemotePlayback onError={failed}/>:<img src={link} alt="Selected private file" referrerPolicy="no-referrer" onError={failed}/>)}
-  {link&&<div className={styles.downloadActions}>{download?<a href={download} download={"1Muslim-"+item.id+(drivePreviewExtension(item.mediaType)??"")} className={styles.saveFile}>Save to device</a>:<button type="button" onClick={()=>void prepareDownload()} disabled={downloading}>{downloading?"Preparing…":"Download"}</button>}{downloadStatus&&<p role="status">{downloadStatus}</p>}</div>}
+  {link&&(item.mediaType==="video/mp4"?<video src={link} controls playsInline preload="metadata" disablePictureInPicture disableRemotePlayback onError={failed}/>:item.mediaType.startsWith("audio/")?<audio src={link} controls preload="metadata" onError={failed}/>:item.mediaType.startsWith("image/")?<img src={link} alt="Selected private file" referrerPolicy="no-referrer" onError={failed}/>:<p>{item.displayName||"Private document"} · Download to open on your device.</p>)}
+  {link&&<div className={styles.downloadActions}>{download?<a href={download} download={item.displayName||"1Muslim-"+item.id+(drivePreviewExtension(item.mediaType)??"")} className={styles.saveFile}>Save to device</a>:<button type="button" onClick={()=>void prepareDownload()} disabled={downloading}>{downloading?"Preparing…":"Download"}</button>}{downloadStatus&&<p role="status">{downloadStatus}</p>}</div>}
   <p className={styles.note}>Access expires shortly. Close and reopen for a new link. Your browser controls where downloaded files are saved.</p>
  </div></dialog>;
 }
