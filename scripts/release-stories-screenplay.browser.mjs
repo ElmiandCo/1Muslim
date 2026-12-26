@@ -22,7 +22,7 @@ try {
    const guest=await browser.newContext({serviceWorkers:"block"});
    try {
     // Real local route handlers, no browser response interception here.
-    for(const path of [library,portraits]){
+    for(const path of [library,portraits,portraits+"?character=fixture-character&version=33333333-3333-4333-8333-333333333333"]){
      const response=await guest.request.get(origin+path,{maxRedirects:0});
      assert.equal(response.status(),401,path+" guest denial");
      assert.match(response.headers()["cache-control"]??"",/private.*no-store/);
@@ -80,6 +80,17 @@ try {
     const response=await context.request.get(origin+"/stories",{maxRedirects:0});
     assert.equal(response.status(),200);
     assert.ok(auth.calls.slice(before).some(c=>c.path==="/auth/v1/user"&&c.authorized),"Actual server accepted fixture identity");
+    // APIRequestContext is not intercepted by page/context.route. These are
+    // actual local server auth/account-switch guards; no hosted data or writes.
+    for(const path of [library,portraits]){
+     for(const headers of [{},{"x-stories-member":"22222222-2222-4222-8222-222222222222"}]){
+      const beforeDenial=auth.calls.length;
+      const denied=await context.request.get(origin+path,{headers,maxRedirects:0});
+      assert.equal(denied.status(),403,path+" signed-in account mismatch");
+      assert.match(denied.headers()["cache-control"]??"",/private.*no-store/);
+      assert.ok(auth.calls.slice(beforeDenial).some(c=>c.path==="/auth/v1/user"&&c.authorized),"Denial followed actual signed-in fixture verification");
+     }
+    }
     const page=await context.newPage();
     await page.goto(origin+"/stories",{waitUntil:"domcontentloaded"});
     const studio=page.getByRole("region",{name:"Production and creation controls"});
