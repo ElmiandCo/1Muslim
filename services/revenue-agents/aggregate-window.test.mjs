@@ -18,3 +18,15 @@ test("unexpected personal field rejected",()=>{const a=fixture();a.snapshots[0].
 test("bounties not product commissions",()=>{const a=fixture();a.snapshots[1].values.bountyCents=500;if(summarizePilotWindow(a).netProfitCents!==0)throw Error("bounty")});
 test("mismatched expense window rejected",()=>{const a=fixture();a.cost.start="2025-01-21";let rejected=false;try{summarizePilotWindow(a)}catch{rejected=true}if(!rejected)throw Error("expense window")});
 test("conflict in older revisions rejected even if latest arrived first",()=>{const a=fixture();const old=a.snapshots[0];a.snapshots.unshift({...old,asOf:"2025-01-22T07:00:00Z"});a.snapshots.push({...old,values:{clicks:4,orderedItems:0}});let rejected=false;try{summarizePilotWindow(a)}catch{rejected=true}if(!rejected)throw Error("old revision conflict")});
+test("impossible calendar timestamp cannot replace a genuine revision",()=>{
+ const a=fixture();a.snapshots.push({...a.snapshots[0],asOf:"2025-02-30T20:39:00-08:00",values:{clicks:100,orderedItems:25}});
+ let rejected=false;try{summarizePilotWindow(a)}catch{rejected=true}if(!rejected)throw Error("normalized invalid timestamp");
+});
+test("noncanonical midnight rollover is rejected",()=>{
+ const a=fixture();a.snapshots[0].asOf="2025-01-21T24:00:00Z";
+ let rejected=false;try{summarizePilotWindow(a)}catch{rejected=true}if(!rejected)throw Error("normalized hour");
+});
+test("valid leap day and equivalent offset timestamps remain accepted",()=>{
+ const a=fixture();a.snapshots[0].asOf="2028-02-29T20:00:00-08:00";a.snapshots.push({...a.snapshots[0],asOf:"2028-03-01T04:00:00Z"});
+ if(summarizePilotWindow(a).orders.clicks!==2)throw Error("offset deduplication");
+});
