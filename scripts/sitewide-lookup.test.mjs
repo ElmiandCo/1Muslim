@@ -11,7 +11,7 @@ test("tapping real Shop search opens a focused cross-site route, not a duplicate
  assert.match(searchPill,/router\.push\("\/lookup\?from=shop"/);
  assert.match(lookup,/role="search"/);
  assert.match(lookup,/Search all of 1Muslim/);
- assert.match(lookup,/Recent searches/);
+ assert.match(lookup,/Searches this visit/);
  assert.match(lookup,/removeSearch\(/);
 });
 test("typed results reuse live directory and real moderated retailer listing links",()=>{
