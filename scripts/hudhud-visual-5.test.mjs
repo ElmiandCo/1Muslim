@@ -448,3 +448,29 @@ test("shared topic requests never deliver late images to cancelled or invalidate
  pending[1].resolve(response("stale-cat"));
  assert.deepEqual(await stale,[]);
 });
+
+
+test("narrated photo selection shares canonical image identity across presentation beats",()=>{
+ const filmstrip=compile("app/lib/hudhud-smart-photo-filmstrip.ts",{});
+ const selector=compile("app/lib/hudhud-narrated-scene-photo.ts",{
+  "hudhud-media-relevance":{hudHudPhotoIsRelevant:()=>true,hudHudSourceMatchesSubject:()=>true},
+  "hudhud-public-scene-topics":topics,
+  "hudhud-scene-topics":{hudHudNamedSceneSubject:p=>p==="Named place"?"Named place":null},
+  "hudhud-smart-photo-filmstrip":filmstrip
+ });
+ const original="https://upload.wikimedia.org/wikipedia/commons/a/ab/Prayer.jpg";
+ const variant="https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Prayer.jpg/320px-Prayer.jpg";
+ const different="https://example.org/another.jpg";
+ const photo=(imageUrl,title)=>({imageUrl,pageUrl:"https://example.org/source",title});
+ const images=[photo(variant,"Muslim prayer mat"),photo(different,"Muslim prayer mat")];
+ const used=new Set([original]);
+ const pick=selector.selectHudHudNarratedPhoto;
+ assert.equal(filmstrip.hudHudPhotoAssetKey(original),filmstrip.hudHudPhotoAssetKey(variant));
+ assert.equal(pick(images,"Planning Salah","family road trip",used)?.imageUrl,different);
+ assert.equal(pick(images.slice(0,1),"Planning Salah","family road trip",used),null);
+ assert.equal(pick(images,"Named place","history",used)?.imageUrl,different);
+ assert.equal(pick(images,"prayer mat","religion",used)?.imageUrl,different);
+ assert.equal(pick([photo(variant,"rocket"),photo(different,"rocket")],"rocket","rocket",used)?.imageUrl,different);
+ // Existing named-subject hold behavior remains valid when no alternate exists.
+ assert.equal(pick(images.slice(0,1),"Named place","history",used)?.imageUrl,variant);
+});

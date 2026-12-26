@@ -2,6 +2,7 @@ import type {HudHudImage} from "../hudhud/HudHudFocusStage";
 import {hudHudPhotoIsRelevant,hudHudSourceMatchesSubject} from "./hudhud-media-relevance";
 import {hudHudPublicBeatFocus} from "./hudhud-public-scene-topics";
 import {hudHudNamedSceneSubject} from "./hudhud-scene-topics";
+import {hudHudPhotoAssetKey} from "./hudhud-smart-photo-filmstrip";
 
 /** A deliberately bounded, public-domain vocabulary: never send a user's
  * answer, conversation or personal details to the image provider. Image
@@ -61,25 +62,27 @@ export function selectHudHudNarratedPhoto(
  const eligible=images.filter(image=>Boolean(image.imageUrl&&image.pageUrl&&
   hudHudPhotoIsRelevant(image.title,question,passage)));
  if(!eligible.length)return null;
+ // Reuse the filmstrip identity for every selection lane: CDN resize and
+ // Wikimedia thumbnail variants must not consume a second narration beat.
+ const used=new Set(Array.from(usedImages,hudHudPhotoAssetKey));
+ const unused=(item:HudHudImage)=>!used.has(hudHudPhotoAssetKey(item.imageUrl));
  const activity=hudHudPublicBeatFocus(passage);
  if(activity&&["family-road-trip","halal-meals","family-learning","family-bonding","salah-prayer"].includes(activity.id)){
-  const identity=(url:string)=>url.split(/[?#]/)[0].toLowerCase();
-  const used=new Set(Array.from(usedImages,identity));
-  return eligible.find(item=>activity.caption.test(item.title)&&!used.has(identity(item.imageUrl)))||null;
+  return eligible.find(item=>activity.caption.test(item.title)&&unused(item))||null;
  }
  const named=hudHudNamedSceneSubject(passage);
  if(named){
   const exact=eligible.filter(item=>hudHudSourceMatchesSubject(item.title,named));
-  return exact.find(item=>!usedImages.has(item.imageUrl))||exact[0]||null;
+  return exact.find(unused)||exact[0]||null;
  }
  if(ROCKET.test(question)){
   const rockets=eligible.filter(item=>ROCKET_PHOTO.test(item.title));
   if(!rockets.length)return null; // Never put a Mustang, city or wildlife here.
   const focus=rocketFocus(passage);
   const specific=focus?rockets.filter(item=>focus.title.test(item.title)):[];
-  if(specific.length)return specific.find(item=>!usedImages.has(item.imageUrl))||specific[0];
+  if(specific.length)return specific.find(unused)||specific[0];
   // Reuse only an on-topic rocket photo, not a stale generic carousel photo.
-  return rockets.find(item=>!usedImages.has(item.imageUrl))||rockets[0];
+  return rockets.find(unused)||rockets[0];
  }
  // For other topics, prefer genuine caption overlap with the CURRENT
  // numbered point (not just the question). A new beat can use a different
@@ -95,5 +98,5 @@ export function selectHudHudNarratedPhoto(
   }).length;
   return score(b)-score(a);
  });
- return ranked.find(image=>!usedImages.has(image.imageUrl))||ranked[0];
+ return ranked.find(unused)||ranked[0];
 }
