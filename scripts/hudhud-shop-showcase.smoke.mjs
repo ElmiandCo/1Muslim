@@ -95,15 +95,30 @@ for(const config of cases.filter(test=>!selected||test.name===selected)){
  });
  try{
   await page.goto(origin+"/search",{waitUntil:"domcontentloaded",timeout:120000});
-  const input=page.locator(".smhSearchForm textarea:not([disabled])").first();
-  await input.waitFor({timeout:90000});
-  const enter=page.getByRole("button",{name:"Enter Home",exact:true});
-  if(await enter.count()){
-   await enter.click();
-   await page.locator(".hhEntryOverlay").waitFor({state:"detached",timeout:7000});
+  // Follow the mounted Home entry and real editable composer, not the legacy
+  // readonly search field. Match the existing Home acceptance path.
+  const host=page.locator(".hhEntryHost");
+  await host.waitFor({state:"attached",timeout:90000});
+  if(await host.getAttribute("data-ready")!=="true"){
+   await page.locator(".hhEntryOverlay button.hhEntryContinue:visible").first().click();
   }
-  await input.fill("shop for black hijabs under $50");
-  await input.evaluate(element=>element.form.requestSubmit());
+  await page.locator(".hhEntryHost[data-ready=true]").waitFor({state:"attached"});
+  await page.locator(config.member?".hhrOpen":".smhGuestListenControl").first().waitFor({state:"attached"});
+  if(!config.member){
+   const later=page.getByRole("button",{name:"Not now, continue without microphone",exact:true});
+   if(await later.isVisible()){
+    if(config.mobile)await later.tap();else await later.click();
+    await later.waitFor({state:"detached"});
+   }
+  }
+  const input=page.getByRole("textbox",{name:"Ask HudHud using your device keyboard",exact:true});
+  await input.waitFor();
+  const send=async text=>{
+   await input.fill(text);
+   const button=page.getByRole("button",{name:"Send message to HudHud",exact:true});
+   if(config.mobile)await button.tap();else await button.click();
+  };
+  await send("shop for black hijabs under $50");
   const hero=page.locator(".shcShopHero");
   await hero.locator("h2").waitFor();
   if(config.broken)await hero.locator(".shcShopPhotoHero .shcShopPhotoMissing").waitFor();
@@ -186,8 +201,7 @@ for(const config of cases.filter(test=>!selected||test.name===selected)){
   await page.waitForFunction(title=>document.querySelector(".shcShopHero h2")?.textContent===title,fixture.products[2].title);
   assert.equal(await hero.locator(".shcShopPrice").getAttribute("aria-label"),fixture.products[2].price||"See store price");
   await page.waitForFunction(()=>!document.querySelector(".shcShopPriorPhoto"));
-  await input.fill("How much is this?");
-  await input.evaluate(element=>element.form.requestSubmit());
+  await send("How much is this?");
   const contextual=page.locator(".shcVisualConfirmation[data-static=true] p").first();
   await contextual.waitFor();
   const answer=await contextual.getAttribute("aria-label");
@@ -208,8 +222,7 @@ for(const config of cases.filter(test=>!selected||test.name===selected)){
    },fixture.products[1].imageUrl);
    await choices.nth(1).click();
    await hero.locator('.shcShopOther[aria-busy="true"]').waitFor();
-   await input.fill("How much is this?");
-   await input.evaluate(element=>element.form.requestSubmit());
+   await send("How much is this?");
    await contextual.waitFor();
    assert.ok((await contextual.getAttribute("aria-label")).includes(fixture.products[2].price));
    await page.waitForFunction(()=>typeof window.releaseShopDecode==="function");
