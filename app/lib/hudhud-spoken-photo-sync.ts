@@ -33,6 +33,16 @@ export function hudHudRecordPhotoFailure<T extends object>(
  return {scope:eventScope,urls:[...urls,url].slice(-limit)};
 }
 
+/** Automatic visuals follow the current narration in the same render. Only
+ * manual browsing may retain a debounced slide, and only within its own turn. */
+export function hudHudVisualIndexForPresentation(
+ selection:{presentationKey:string;index:number}|null,presentationKey:string,
+ chosen:number,browsing:boolean,sceneCount:number
+):number{
+ const index=browsing&&selection?.presentationKey===presentationKey?selection.index:chosen;
+ return Math.min(Math.max(0,index),Math.max(0,sceneCount-1));
+}
+
 const strictWildlife=new Set([
  "cheetahs","leopards","jaguars","lions","tigers","hyenas","elephants",
  "giraffes","zebras","wolves","horses","greyhounds","dogs","cats"

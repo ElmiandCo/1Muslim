@@ -795,3 +795,22 @@ test("Capped reservation preserves alternate matches for overlapping narrated su
  assert.deepEqual(reserve([shared,alias],cues,2,key),[shared]);
  assert.deepEqual(reserve([shared,alias,filler,food],cues,1,key),[food]);
 });
+
+
+test("Automatic visual index follows narration immediately; manual debounce belongs to its turn",()=>{
+ const {spokenPhotos}=hudHudMediaTestModules();
+ const select=spokenPhotos.hudHudVisualIndexForPresentation;
+ const old={presentationKey:"a",index:4};
+ assert.equal(select(old,"a",1,false,5),1);
+ assert.equal(select(old,"a",2,false,5),2);
+ assert.equal(select(old,"a",1,true,5),4);
+ assert.equal(select(old,"b",0,true,5),0);
+ assert.equal(select(old,"b",1,false,2),1);
+ assert.equal(select(old,"a",1,true,2),1);
+ assert.equal(select(old,"a",1,true,0),0);
+ assert.equal(select(null,"a",3,true,5),3);
+ const component=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
+ assert.ok(component.includes("const browsing=browsingKey===presentationKey"));
+ assert.ok(component.includes("const visualIndex=hudHudVisualIndexForPresentation(visualSelection,presentationKey,chosen,browsing,scenes.length)"));
+ assert.ok(component.includes("},[presentationKey,chosen,browsing]);"));
+});

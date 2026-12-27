@@ -41,7 +41,7 @@ import {hudHudImageTopics} from "../lib/hudhud-image-subject";
 import {hudHudPublicTopicsInAnswer,hudHudPublicBeatFocus} from "../lib/hudhud-public-scene-topics";
 import {visualEvidence,visualLock} from "../lib/hudhud-open-visual-intent";
 import {hudHudVisualKeywordCues} from "../lib/hudhud-visual-keyword-timeline";
-import {hudHudAssignSpokenPhotos,hudHudPhotoMatchesSpokenCue,hudHudPhotoForPresentation,hudHudRecordPhotoFailure,hudHudReserveSpokenPhotos,hudHudSpokenCueAtChar} from "../lib/hudhud-spoken-photo-sync";
+import {hudHudAssignSpokenPhotos,hudHudPhotoMatchesSpokenCue,hudHudPhotoForPresentation,hudHudRecordPhotoFailure,hudHudReserveSpokenPhotos,hudHudSpokenCueAtChar,hudHudVisualIndexForPresentation} from "../lib/hudhud-spoken-photo-sync";
 import {hudHudFamilyPhotoMetadataAllowed,hudHudConversationNeedsNoWebPhotos,hudHudPhotoIsSuitableDisplayFormat} from "../lib/hudhud-family-visual-safety.ts";
 import {hudHudDiversePhotoSequence} from "../lib/hudhud-photo-variety.ts";
 import {hudHudPhotoIsRelevant,hudHudVideoIsRelevant,hudHudSourceMatchesSubject,hudHudCarBrandMatches} from "../lib/hudhud-media-relevance";
@@ -278,7 +278,9 @@ export default function HudHudLayeredPresentation({
  onPauseNow.current=onPause;
  const [viewIndex,setViewIndex]=useState(0);
  const [front,setFront]=useState<"text"|"media">("text");
- const [browsing,setBrowsing]=useState(false);
+ const [browsingKey,setBrowsingKey]=useState<string|null>(null);
+ const browsing=browsingKey===presentationKey;
+ const setBrowsing=(value:boolean)=>setBrowsingKey(value?presentationKey:null);
  // Full-size images are user-controlled, not the default presentation.
  const [mediaExpanded,setMediaExpanded]=useState(false);
  // A chosen thumbnail takes over the hero photo, with no remount or URL
@@ -374,12 +376,13 @@ export default function HudHudLayeredPresentation({
  const spokenBeat=scene?hudHudSpokenListCue(scene.narration,scene.kind):null;
  // Swipe gestures may arrive faster than the photographs can settle.
  // Debounce PHOTO replacement for 500 ms; voice text remains immediate.
- const [visualIndex,setVisualIndex]=useState(0);
- useEffect(()=>{
-  if(!browsing){setVisualIndex(chosen);return}
-  const timer=window.setTimeout(()=>setVisualIndex(chosen),500);
+ const [visualSelection,setVisualSelection]=useState<{presentationKey:string;index:number}|null>(null);
+ const visualIndex=hudHudVisualIndexForPresentation(visualSelection,presentationKey,chosen,browsing,scenes.length);
+ useLayoutEffect(()=>{
+  if(!browsing){setVisualSelection({presentationKey,index:chosen});return}
+  const timer=window.setTimeout(()=>setVisualSelection({presentationKey,index:chosen}),500);
   return()=>window.clearTimeout(timer);
- },[chosen,browsing]);
+ },[presentationKey,chosen,browsing]);
  const map=useMemo(()=>line.matches?.find(match=>/\b(?:map|location|regions?)\b/i.test(match.kind)),[line.matches]);
  // Prefer the verified DeepWatch biography over generic web/video links. In
  // a Prophet’s story, a video about political news must never be substituted.
