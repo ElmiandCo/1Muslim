@@ -484,3 +484,19 @@ test("Long public scene keys retain distinguishing suffixes without clipping or 
  assert.equal(hudHudOpenPublicPhotoSubject("What about octopuses?"),"octopuses");
  assert.deepEqual(hudHudOpenNarrationPhotoCues("No images please",answer),[]);
 });
+
+test("One open heading and one known heading retain both exact scene cues",()=>{
+ const question="Tell me about octopuses";
+ const answer="## Camouflage\nUnlike birds and cats, patterns hide the animal.\n## Oceans\nDolphins are nearby.";
+ const expected=["octopuses Camouflage","ocean marine nature"];
+ const cues=hudHudVisualKeywordCues(question,answer);
+ assert.deepEqual(cues.map(c=>c.query),expected);
+ assert.ok(cues.every(c=>answer.slice(c.start,c.end)===c.spoken));
+ assert.deepEqual(hudHudKeywordImageTopics(question,answer),expected);
+ assert.deepEqual(hudHudVisualKeywordCues(question,answer,1).map(c=>c.query),expected.slice(0,1));
+ // A standalone unknown heading is not sufficient to suppress genuine
+ // independently narrated catalogue subjects.
+ const ordinary="## Camouflage\nBirds fly. Cats walk.";
+ assert.deepEqual(hudHudVisualKeywordCues(question,ordinary).map(c=>c.query),["birds wildlife photography","domestic cat animal"]);
+ assert.deepEqual(hudHudVisualKeywordCues("No images please",answer),[]);
+});

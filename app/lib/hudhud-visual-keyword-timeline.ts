@@ -93,7 +93,11 @@ export function hudHudVisualKeywordCues(
  const openHeadingWindows=!compound&&
   new Set(openBeats.map(beat=>beat.query.toLowerCase())).size>=2
   ?hudHudPublicHeadingWindows(source,openBeats).filter(window=>openBeats.some(beat=>beat.query===window.query&&beat.start>=window.start&&beat.start<window.end)):[];
- const useOpenWindows=openHeadingWindows.length>=2;
+ // Count the distinct explicit scenes across BOTH lanes. A single open
+ // heading alongside a known heading is still a real scene transition;
+ // requiring two open windows lets incidental catalogue nouns hijack it.
+ const useOpenWindows=openHeadingWindows.length>0&&
+  new Set([...knownHeadingWindows,...openHeadingWindows].map(window=>window.query.toLowerCase())).size>=2;
  const headingWindows=useOpenWindows?[...knownHeadingWindows,...openHeadingWindows]:knownHeadingWindows;
  for(const topic of HUDHUD_PUBLIC_PHOTO_TOPICS){
   const flags=topic.spoken.flags.includes("g")?topic.spoken.flags:topic.spoken.flags+"g";
