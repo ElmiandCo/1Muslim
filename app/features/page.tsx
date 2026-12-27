@@ -38,6 +38,6 @@ export default function FeaturesPage(){
    <p>Ask HudHud about a topic, explore what members have shared, then join the conversation in the Ummah feed.</p>
    <Link href="/platform">See the full 1Muslim overview ↗</Link>
   </section>
-  <footer className={styles.footer}><Link href="/">1Muslim Home</Link><Link href="/growth">Public analytics</Link><Link href="/unlocked">1Muslim Unlocked</Link></footer>
+  <footer className={styles.footer}><Link href="/">1Muslim Home</Link><Link href="/features/shop">1Shop buying guides</Link><Link href="/growth">Public analytics</Link><Link href="/unlocked">1Muslim Unlocked</Link></footer>
  </div></main>;
 }
