@@ -121,12 +121,14 @@ export function hudHudReserveSpokenPhotos<T extends HudHudCueImage>(
  // Retain overview precedence only when it cannot crowd out an actual beat.
  const opening=cap>subjects.length?photos[0]:undefined;
  if(opening)add(opening);
- const openingCue=opening?subjects.find(cue=>hudHudPhotoMatchesSpokenCue(opening.title,cue)):undefined;
+ // Use the same distinct-asset matching as live narration. Greedy
+ // reservation can consume the only photo for a later subject even when
+ // the earlier subject has another match. Keep the opening only when the
+ // cap has room for every narrated subject plus that opening.
+ const assignments=hudHudAssignSpokenPhotos(subjects,photos,assetKey);
  for(const cue of subjects){
   if(chosen.length>=cap)break;
-  if(cue===openingCue)continue;
-  const candidate=photos.find(photo=>!seen.has(assetKey(photo.imageUrl))&&
-   hudHudPhotoMatchesSpokenCue(photo.title,cue));
+  const candidate=assignments.get(cue.query.trim().toLowerCase());
   if(candidate)add(candidate);
  }
  for(const photo of photos){
@@ -142,7 +144,8 @@ export function hudHudReserveSpokenPhotos<T extends HudHudCueImage>(
  * subject without losing the earlier subject. Never match by URL alone.
  */
 export function hudHudAssignSpokenPhotos<T extends HudHudCueImage>(
- cues:readonly HudHudKeywordCue[],photos:readonly T[]
+ cues:readonly HudHudKeywordCue[],photos:readonly T[],
+ assetKey:(url:string)=>string=hudHudPhotoAssetKey
 ):Map<string,T>{
  const assignments=new Map<string,T>();
  const owners=new Map<string,string>();
@@ -152,7 +155,7 @@ export function hudHudAssignSpokenPhotos<T extends HudHudCueImage>(
   if(!subject||candidates.has(subject))continue;
   const seen=new Set<string>();
   candidates.set(subject,photos.flatMap(photo=>{
-   const key=hudHudPhotoAssetKey(photo.imageUrl);
+   const key=assetKey(photo.imageUrl);
    if(!key||seen.has(key)||!hudHudPhotoMatchesSpokenCue(photo.title,cue))return [];
    seen.add(key);return [{key,photo}];
   }));

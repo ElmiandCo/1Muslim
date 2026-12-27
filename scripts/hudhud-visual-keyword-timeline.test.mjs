@@ -773,3 +773,25 @@ test("Image failures are transient and cannot poison a different committed prese
  assert.ok(component.includes("hudHudRecordPhotoFailure(previous,activeFailureScope.current,failureScope,url,feedbackLimit)"));
  assert.ok(component.includes("...rejectedPhotoUrls,...failedPhotoUrls,...(rejectedByOwner||[])"));
 });
+
+
+test("Capped reservation preserves alternate matches for overlapping narrated subjects",()=>{
+ const {spokenPhotos}=hudHudMediaTestModules();
+ const q="Explain Muslim family travel";
+ const answer="1. Halal Food: Bring meals.\n2. Family Bonding: Spend time together.";
+ const cues=hudHudVisualKeywordCues(q,answer);
+ assert.equal(cues.length,2);
+ const shared={title:"Family together at halal food picnic",imageUrl:"https://fixture.invalid/shared.jpg"};
+ const alias={...shared,imageUrl:shared.imageUrl+"?width=800"};
+ const filler={title:"Family minivan with luggage",imageUrl:"https://fixture.invalid/van.jpg"};
+ const food={title:"Halal food meals",imageUrl:"https://fixture.invalid/food.jpg"};
+ const key=url=>url.split("?")[0];
+ const reserve=spokenPhotos.hudHudReserveSpokenPhotos;
+ const selected=reserve([shared,alias,filler,food],cues,2,key);
+ assert.deepEqual(selected,[food,shared]);
+ const assigned=spokenPhotos.hudHudAssignSpokenPhotos(cues,selected,key);
+ assert.equal(assigned.size,2);
+ assert.deepEqual(reserve([filler,shared,alias,food],cues,3,key),[filler,food,shared]);
+ assert.deepEqual(reserve([shared,alias],cues,2,key),[shared]);
+ assert.deepEqual(reserve([shared,alias,filler,food],cues,1,key),[food]);
+});
