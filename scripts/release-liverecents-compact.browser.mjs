@@ -1,0 +1,136 @@
+// Scoped suite for the existing #1593 loopback-only release runner.
+// Uses synthetic owner-bound device metadata; no real member records or paid requests.
+import assert from "node:assert/strict";
+import {createRequire} from "node:module";
+import {loopbackOrigin,allowedLocalRead} from "./release-browser-fixture.mjs";
+import {startShopAuthFixture} from "./release-shop-auth-fixture.mjs";
+import {recentStorageKey,ACCOUNT_RECENTS_CHANGED} from "../app/lib/account-recents.mjs";
+assert.equal(process.env.HUDHUD_RELEASE_FIXTURE,"1");
+assert.equal(process.env.NEXT_PUBLIC_SUPABASE_URL,"http://127.0.0.1:3211");
+assert.equal(process.env.NEXT_PUBLIC_HUDHUD_GUEST_MAINTENANCE,"off");
+const origin=loopbackOrigin(process.env.HUDHUD_SMOKE_URL);
+const {webkit,chromium}=createRequire(import.meta.url)("playwright");
+const owner="11111111-1111-4111-8111-111111111111";
+const key=recentStorageKey(owner);
+const auth=await startShopAuthFixture({appOrigin:origin});
+const errors=[];
+try{
+ for(const [engine,mobile] of [[webkit,true],[chromium,false]]){
+  const browser=await engine.launch();
+  const tag=mobile?"WebKit phone":"Chromium desktop";
+  try{
+   for(const member of [false,true]){
+    const ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:900},isMobile:mobile,hasTouch:mobile,reducedMotion:"reduce",serviceWorkers:"block"});
+    try{
+     if(member)await ctx.addCookies([auth.cookie]);
+     await ctx.routeWebSocket("**/*",ws=>ws.close());
+     const forbidden=[],pageErrors=[];
+     await ctx.route("**/*",async route=>{
+      const req=route.request(),u=new URL(req.url()),method=req.method(),p=u.pathname;
+      const json=(data,status=200)=>route.fulfill({status,json:data,headers:{"access-control-allow-origin":origin,"access-control-allow-credentials":"true","access-control-allow-headers":req.headers()["access-control-request-headers"]||"*","access-control-allow-methods":"GET, OPTIONS","cache-control":"no-store"}});
+      if(u.origin===auth.url){
+       if(["GET","OPTIONS"].includes(method)&&["/auth/v1/user","/rest/v1/profiles"].includes(p))return route.continue();
+       if(method==="GET"||method==="OPTIONS")return json([]);
+       return route.abort();
+      }
+      if(u.origin!==origin)return route.abort();
+      if(p.startsWith("/api/")){
+       if(method!=="GET"){
+        if(/discover\/ask|voice|transcrib|stories|hudhud\/memory|recents|messages|notifications/i.test(p))forbidden.push(method+" "+p);
+        return route.abort();
+       }
+       return json({results:[],items:[],images:[],sessions:[],enabled:false});
+      }
+      if(allowedLocalRead(origin,req.url(),method))return route.continue();
+      return route.abort();
+     });
+     const page=await ctx.newPage();page.setDefaultTimeout(15000);
+     page.on("pageerror",e=>pageErrors.push(e.message));
+     await page.addInitScript(()=>{
+      localStorage.setItem("1muslim:hudhud:voice-read-aloud","off");
+      localStorage.setItem("1muslim:hudhud:auto-listen","off");
+     });
+     const tap=loc=>mobile?loc.tap():loc.click();
+     await page.goto(origin+"/search",{waitUntil:"domcontentloaded"});
+     const host=page.locator(".hhEntryHost");await host.waitFor({state:"attached"});
+     if(await host.getAttribute("data-ready")!=="true")await tap(page.locator(".hhEntryOverlay button.hhEntryContinue:visible").first());
+     await page.locator(".hhEntryHost[data-ready=true]").waitFor({state:"attached"});
+     if(!member){
+      const later=page.getByRole("button",{name:"Not now, continue without microphone",exact:true});
+      if(await later.isVisible()){await tap(later);await later.waitFor({state:"detached"})}
+     }
+     // Seed only versioned synthetic device metadata. Even the guest gets the
+     // same seed so the actual private mount has to reject it.
+     await page.evaluate(({key,owner,event})=>{
+      const now=Date.now(),week=new Date(now);week.setHours(0,0,0,0);week.setDate(week.getDate()-((week.getDay()+6)%7));
+      const at=now;
+      const row=(n,time,page)=>({id:"00000000-0000-4000-8000-"+String(n).padStart(12,"0"),at:time,target:{kind:"page",page}});
+      localStorage.setItem(key,JSON.stringify([row(1,at,"hudhud"),row(2,at,"hudhud"),row(3,at,"messages"),row(4,week.getTime()-60000,"hudhud")]));
+      localStorage.setItem(key+":consent:2026-12-22","accepted");
+      localStorage.setItem(key+":paused","0");
+      window.dispatchEvent(new CustomEvent(event,{detail:{ownerId:owner}}));
+     },{key,owner,event:ACCOUNT_RECENTS_CHANGED});
+     const open=()=>tap(page.getByRole("button",{name:"Open Home drawer",exact:true}));
+     const close=()=>tap(page.getByRole("button",{name:"Close account menu",exact:true}));
+     const drawer=page.getByRole("complementary",{name:"Live ReCents menu",exact:true});
+     const groups=page.getByRole("region",{name:"Recent app activity",exact:true});
+     await open();await drawer.waitFor();
+     assert.equal(await drawer.count(),1,tag+" one mounted drawer");
+     const pinned=drawer.getByRole("navigation",{name:"Pinned",exact:true});
+     await pinned.waitFor();
+     const heights=await pinned.locator(".smhDrawerRow").evaluateAll(rows=>rows.map(r=>r.getBoundingClientRect().height));
+     assert.ok(heights.length>=4&&heights.every(h=>h>=43.5),tag+" pinned touch targets "+JSON.stringify(heights));
+     if(!member){
+      assert.equal(await groups.count(),0,tag+" guest cannot read the seeded private activity");
+      assert.equal(await drawer.getByText("Conversation studio",{exact:true}).count(),0);
+     }else{
+      await groups.waitFor();
+      assert.equal(await groups.count(),1);
+      assert.equal(await groups.getByText("This Week",{exact:true}).count(),1);
+      assert.equal(await groups.getByText("Prior Week",{exact:true}).count(),1);
+      const current=groups.locator('[data-recent-group="current:HudHud"]');
+      const prior=groups.locator('[data-recent-group="prior:HudHud"]');
+      await current.waitFor();await prior.waitFor();
+      assert.equal(await current.count(),1);assert.equal(await prior.count(),1);
+      const currentToggle=current.locator(".smhRecentGroupToggle"),priorToggle=prior.locator(".smhRecentGroupToggle");
+      await tap(currentToggle);
+      assert.equal(await currentToggle.getAttribute("aria-expanded"),"true");
+      assert.equal(await priorToggle.getAttribute("aria-expanded"),"false");
+      assert.equal(await current.locator(".smhRecentGroupRows button").count(),1,tag+" same-week duplicate deduped");
+      await tap(priorToggle);
+      assert.equal(await currentToggle.getAttribute("aria-expanded"),"true");
+      assert.equal(await priorToggle.getAttribute("aria-expanded"),"true");
+      assert.equal(await prior.locator(".smhRecentGroupRows button").count(),1);
+      await tap(currentToggle);
+      assert.equal(await currentToggle.getAttribute("aria-expanded"),"false");
+      assert.equal(await priorToggle.getAttribute("aria-expanded"),"true");
+      const search=groups.getByRole("searchbox",{name:"Search recent activity",exact:true});
+      assert.equal(await search.count(),1);
+      await search.fill("Conversation studio");
+      await groups.locator('[data-recent-group="current:Messages"]').waitFor({state:"detached"});
+      assert.equal(await current.count(),1);assert.equal(await prior.count(),1);
+      await search.fill("No such fixture topic");
+      await groups.getByText("No matching recent activity.",{exact:true}).waitFor();
+      assert.equal(await groups.getByText("This Week",{exact:true}).count(),0);
+      assert.equal(await groups.getByText("Prior Week",{exact:true}).count(),0);
+     }
+     await close();await page.locator(".smhDrawerHost").waitFor({state:"detached"});
+     await open();await drawer.waitFor();
+     assert.equal(await drawer.count(),1);
+     if(member){
+      await groups.waitFor();
+      assert.equal(await groups.getByText("This Week",{exact:true}).count(),1);
+      assert.equal(await groups.getByText("Prior Week",{exact:true}).count(),1);
+      assert.equal(await groups.getByRole("searchbox",{name:"Search recent activity",exact:true}).inputValue(),"");
+     }else assert.equal(await groups.count(),0);
+     await close();await page.locator(".smhDrawerHost").waitFor({state:"detached"});
+     assert.deepEqual(forbidden,[],tag+" no private write or paid requests");
+     assert.deepEqual(pageErrors,[],tag+" no uncaught page errors");
+     console.log("PASS compact LiveReCents",tag,member?"member":"guest","synthetic device history, actual mounted UI");
+    }catch(e){errors.push(e);console.error("FAIL compact LiveReCents",tag,member?"member":"guest",e)}
+    finally{await ctx.close()}
+   }
+  }finally{await browser.close()}
+ }
+}finally{await auth.close()}
+if(errors.length)throw new AggregateError(errors,"Compact drawer acceptance failed");
