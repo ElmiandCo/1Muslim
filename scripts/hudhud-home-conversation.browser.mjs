@@ -287,9 +287,10 @@ async function exerciseAccounts(run, report) {
 // Auth and decisions are synthetic reads. Only pending-position cases tap consent against a held, synthetic geolocation callback; all writes and external requests remain blocked.
 async function exerciseNightConsent(browser,mobile,mode){
  const ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:900},isMobile:mobile,hasTouch:mobile,serviceWorkers:"block"});
- const reads=[],writes=[];
+ const reads=[],writes=[],declines=[];
  let signedOut=false;
- const pendingPosition=mode==="signout-pending-position"||mode==="switch-pending-position";
+ const cancelling=mode==="cancel-pending-position";
+ const pendingPosition=cancelling||mode==="signout-pending-position"||mode==="switch-pending-position";
  // All account transitions are synthetic SDK notifications; never use hosted auth.
  // A distinct signed-in fixture identity is deliberately ineligible (declined).
  const initialSession=JSON.parse(Buffer.from(auth.cookie.value.slice("base64-".length),"base64url").toString("utf8"));
@@ -320,7 +321,16 @@ async function exerciseNightConsent(browser,mobile,mode){
    const json=data=>route.fulfill({json:data,headers:{"access-control-allow-origin":url,"access-control-allow-credentials":"true","cache-control":"no-store"}});
    if(target.origin===auth.url){
     if(method==="OPTIONS")return route.continue();
-    if(method!=="GET"){if(["/rest/v1/profiles","/rest/v1/profile_location_prompts"].includes(path))writes.push(path);return route.abort()}
+    if(method!=="GET"){
+      // Only the exact synthetic decline is acknowledged locally; all real writes remain impossible.
+      if(cancelling&&method==="POST"&&path==="/rest/v1/profile_location_prompts"&&req.headers().authorization==="Bearer "+currentSession.access_token&&target.searchParams.get("on_conflict")==="user_id"){
+       let body;try{body=req.postDataJSON()}catch{body=null}
+       if(body&&body.user_id===currentSession.user.id&&body.decision==="declined"&&typeof body.decided_at==="string"&&Number.isFinite(Date.parse(body.decided_at))&&Object.keys(body).sort().join(",")==="decided_at,decision,user_id"){
+        declines.push(body.decision);return route.fulfill({status:201,headers:{"access-control-allow-origin":url,"access-control-allow-credentials":"true","cache-control":"no-store"},body:""});
+       }
+      }
+      if(["/rest/v1/profiles","/rest/v1/profile_location_prompts"].includes(path))writes.push(path);return route.abort()
+     }
     if(signedOut){if(path==="/auth/v1/user")return route.fulfill({status:401,headers:{"access-control-allow-origin":url,"access-control-allow-credentials":"true","cache-control":"no-store"},json:{code:"bad_jwt",message:"fixture signed out"}});return route.abort()}
     if(path==="/rest/v1/profiles"&&target.searchParams.get("select")==="shahada_verified_at"){
      if(req.headers().authorization!=="Bearer "+currentSession.access_token||target.searchParams.get("id")!=="eq."+currentSession.user.id)return route.abort();
@@ -366,7 +376,16 @@ async function exerciseNightConsent(browser,mobile,mode){
    await page.locator(".locationConsentStatus").waitFor({state:"detached",timeout:5000});
    await page.evaluate(()=>{const complete=window.releaseConsentPendingPosition;if(typeof complete!=="function")throw Error("Missing held position callback");delete window.releaseConsentPendingPosition;complete()});
   };
-  if(["switch-visible","switch-deferred","refresh-visible","switch-pending-position"].includes(mode)){
+  if(cancelling){
+    const declineResponse=page.waitForResponse(r=>{const u=new URL(r.url());return u.origin===auth.url&&u.pathname==="/rest/v1/profile_location_prompts"&&r.request().method()==="POST"&&r.ok()});
+    const cancel=page.locator(".locationConsentStatus").getByRole("button",{name:"Not now",exact:true});
+    if(mobile)await cancel.tap();else await cancel.click();
+    const declined=await declineResponse;await declined.finished();
+    assert.deepEqual(declines,["declined"],"exactly one fixture-only decline acknowledged");
+    await deliverStalePosition();
+    await page.waitForTimeout(10500);
+    assert.equal(await cue.count(),0,"cancelled invitation must not reappear after stale coordinates");
+   }else if(["switch-visible","switch-deferred","refresh-visible","switch-pending-position"].includes(mode)){
    const refresh=mode==="refresh-visible";
    if(mode==="switch-deferred")assert.equal(await cue.count(),0,"first account invitation must still be deferred");
    currentSession=makeSession(refresh?initialSession.user:secondUser,refresh?"refresh":"switch");
@@ -405,14 +424,15 @@ async function exerciseNightConsent(browser,mobile,mode){
    assert.equal(await cue.count(),0,"deferred location cue must stay absent: "+mode);
   }
   assert.equal(await page.evaluate(()=>window.releaseConsentPositionCalls),pendingPosition?1:0,"no unconsented or duplicate geolocation request");
-  assert.deepEqual(writes,[],"no location or profile write attempted");
+  assert.deepEqual(declines,cancelling?["declined"]:[],"no unexpected fixture decline");
+  assert.deepEqual(writes,[],"no coordinate, accepted decision, profile write or unexpected decline attempted");
   console.log("PASS scoped location invitation",mobile?"WebKit":"Chromium",mode);
  }finally{await ctx.close()}
 }
 try{
  browser=mobile?await webkit.launch():await chromium.launch({executablePath:process.env.HUDHUD_CHROME,args:["--disable-gpu"]});
  const failures=[];
- if(nightSky)for(const mode of ["fresh","declined","onboarding-route","signout-visible","signout-deferred","switch-visible","switch-deferred","refresh-visible","signout-pending-position","switch-pending-position"]){
+ if(nightSky)for(const mode of ["fresh","declined","onboarding-route","signout-visible","signout-deferred","switch-visible","switch-deferred","refresh-visible","signout-pending-position","switch-pending-position","cancel-pending-position"]){
   try{await exerciseNightConsent(browser,mobile,mode)}
   catch(error){failures.push(error);console.error("FAIL scoped location invitation:",mode,error)}
  }
