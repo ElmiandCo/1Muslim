@@ -165,6 +165,10 @@ try{
     await tap("Open Fixture.png");
     await page.waitForFunction(()=>{const el=document.querySelector('section[aria-label="Selected device file"] img');return el?.complete&&el.naturalWidth>0});
     assert.deepEqual(reads.filter(v=>v.id==="fixture-photo").map(v=>v.token),["fixture-photo-1","fixture-photo-2"],tag+" bounded mounted image renewal");
+    let avatarWarning="";
+    page.once("dialog",dialog=>{avatarWarning=dialog.message();void dialog.dismiss()});
+    await tap("Make avatar");
+    assert.match(avatarWarning,/PUBLIC profile avatar/i,tag+" private-to-public avatar confirmation");
     await tap("✦ Edit image");
     const imageStudio=page.getByRole("region",{name:"Edit selected photo"});
     await imageStudio.waitFor();
