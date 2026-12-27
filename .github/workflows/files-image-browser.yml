@@ -64,19 +64,5 @@ jobs:
               NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=ci-placeholder-publishable-key \
               NEXT_PUBLIC_HUDHUD_GUEST_MAINTENANCE=off NEXT_TELEMETRY_DISABLED=1 \
               HUDHUD_RELEASE_FIXTURE=1 HUDHUD_SMOKE_URL=http://127.0.0.1:3210 \
-              bash -c "
-                set -euo pipefail
-                ./node_modules/.bin/next build
-                ./node_modules/.bin/next start --hostname 127.0.0.1 --port 3210 >/tmp/files-browser-next.log 2>&1 &
-                pid=\$!
-                trap '\''kill \$pid 2>/dev/null || true'\'' EXIT
-                ready=false
-                for i in \$(seq 1 60); do
-                  if curl --noproxy '*'\''\'' --max-time 2 -fsS http://127.0.0.1:3210/search >/dev/null 2>&1; then ready=true; break; fi
-                  kill -0 \$pid || exit 1
-                  sleep 1
-                done
-                test \$ready = true
-                timeout 300s node scripts/release-files-recorder.browser.mjs
-              "
+              bash scripts/run-files-image-browser.sh
           ' -- "$(id -un)" "$HOME" "$PATH"
