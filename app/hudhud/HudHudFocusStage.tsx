@@ -233,9 +233,9 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
    if(scenePhotoCache.has(query))continue;
    const controller=new AbortController();
    controllers.push(controller);
-   const timeout=window.setTimeout(()=>controller.abort(),6500);
+   const timeout=window.setTimeout(()=>controller.abort(),20000);
    void fetch("/api/web-search/images?q="+encodeURIComponent(query),{
-    signal:controller.signal,cache:"force-cache"
+    signal:controller.signal,cache:"no-store"
    }).then(async response=>{
     if(!response.ok)return [];
     const data=await response.json() as {results?:unknown[]};

@@ -146,8 +146,10 @@ export async function POST(req:Request){
   const recurring=isRecurring(plan);
   const checkoutParams:Stripe.Checkout.SessionCreateParams={
    mode:recurring?"subscription":"payment",customer,client_reference_id:user.id,
-   line_items:items,metadata,allow_promotion_codes:false,
-   ...(couponId?{discounts:[{coupon:couponId}]}:{}),
+   line_items:items,metadata,
+   // Stripe rejects allow_promotion_codes alongside discounts, even when false.
+   // A first-month coupon is server-selected; never enable customer-entered codes.
+   ...(couponId?{discounts:[{coupon:couponId}]}:{allow_promotion_codes:false}),
    // Stripe Managed Payments uses dynamic payment methods. A static card
    // list and custom submit message are both rejected by its Checkout API.
    // Preserve the merchant's existing Managed Payments settings; no

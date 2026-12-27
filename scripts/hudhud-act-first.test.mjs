@@ -246,3 +246,17 @@ test("returning to a retained Act First image cancels its obsolete successor",()
  const samePending=stage(waiting,{...next,id:4});
  assert.equal(samePending.length,2);assert.equal(samePending[1].id,2);
 });
+
+test("ordinary public eclipse conversation activates verified live photo pipeline without a show command",()=>{
+ for(const [spoken,subject] of [["Tell me about solar eclipses","solar eclipse"],["solar eclipse","solar eclipse"],["Explain a lunar eclipse","lunar eclipse"]]){
+  assert.equal(actTopic(spoken),subject);
+ }
+ const hook=read("useHudHudLiveVoicePhotos.ts");
+ assert.match(hook,/actTopic\(liveTranscript\)\|\|hudHudLivePhotoSubject\(liveTranscript\)/);
+ assert.match(hook,/actTopic\(question\)\|\|hudHudLivePhotoSubject\(question\)/);
+ assert.match(hook,/prefetchHudHudTopicPhotos\(subject,controller.signal\)/);
+ assert.match(hook,/hudHudPhotoIsRelevant/);
+ assert.match(hook,/controller.abort\(\)/);
+ assert.equal(actTopic("no images of solar eclipses"),"");
+ assert.equal(actTopic("my private medical eclipse report"),"");
+});

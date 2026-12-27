@@ -22,8 +22,10 @@ import {hudHudRequestedVerseKey} from "../lib/hudhud-quran-request";
 export function useHudHudLiveVoicePhotos({
  liveTranscript,question,enabled,publicLabel=""
 }:{liveTranscript:string;question:string;enabled:boolean;publicLabel?:string}){
- const interim=publicLabel?actTopic(publicLabel):hudHudLivePhotoSubject(liveTranscript);
- const requested=hudHudLivePhotoSubject(question);
+ // Ordinary spoken public subjects should enter the same verified, cached photo lane
+ // as explicit image commands; never forward the full transcript to providers.
+ const interim=publicLabel?actTopic(publicLabel):actTopic(liveTranscript)||hudHudLivePhotoSubject(liveTranscript);
+ const requested=actTopic(question)||hudHudLivePhotoSubject(question);
  const committed=requested?(visualLock(question)||requested):null;
  const [carry,setCarry]=useState<string|null>(null);
  const previousQuestion=useRef(question);

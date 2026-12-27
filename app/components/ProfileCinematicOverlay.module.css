@@ -195,3 +195,73 @@
 .memberVerification{min-width:0;text-align:left;display:grid;gap:8px;padding:14px;border-radius:15px;background:#162536dc;border:1px solid #ffffff30;align-content:center;overflow-wrap:anywhere}.memberVerification>strong,.memberSince>span{color:#d3dce6;font-size:11px;text-transform:uppercase;letter-spacing:.08em}.memberVerification>b,.memberSince>strong{color:#fff;font-size:14px}.memberVerification>small,.memberSince>small{color:#cad6df;font-size:11px;line-height:1.45}.memberSince{margin-top:12px;border-top:1px solid #ffffff25;padding:14px 8px 2px;display:grid;gap:4px;text-align:center}
 .contactArea{width:100%;min-width:0}.contactRow{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;width:100%}.contactRow .followAction{flex:1 1 115px;min-width:0;max-width:220px}.contactRow .followAction :global(.profileMemberFollowWrap){margin:0!important;display:block!important}.contactRow .followAction :global(.profileMemberFollowButton){min-width:0!important;width:100%!important;min-height:44px;padding:10px 8px!important}.messageAction{display:inline-flex;align-items:center;justify-content:center;flex:1 1 94px;max-width:180px;min-height:44px;box-sizing:border-box;border:1px solid #ffffff66;border-radius:14px;background:#ffffff14;color:#fff!important;text-decoration:none;font-size:14px;font-weight:750}.contactStatus{font-size:12px;flex:1;min-width:100px;color:#d5e2ed}.contactArea>p{font-size:12px;color:#f7e5be}.contactMenu{position:relative;flex:0 0 auto;text-align:left;z-index:9}.contactMenu summary{list-style:none;display:grid;place-items:center;width:44px;height:44px;border-radius:14px;border:1px solid #ffffff52;background:#ffffff12;cursor:pointer;letter-spacing:2px;font-weight:800}.contactMenu summary::-webkit-details-marker{display:none}.contactMenu>div{position:absolute;top:50px;right:0;width:min(210px,70vw);box-sizing:border-box;padding:9px;border:1px solid #ffffff3d;border-radius:12px;background:#102233;box-shadow:0 8px 28px #0007}.contactMenu button{width:100%;min-height:44px;border:0;border-radius:8px;color:#ffcece;background:#ffffff10;font-weight:750;cursor:pointer}.contactMenu small{display:block;margin:7px 2px 2px;color:#c6d1df;font-size:11px;line-height:1.45}
 @media(max-width:400px){.topbar{gap:6px}.topbar .round{width:39px;min-width:39px;height:39px}.topActions{gap:5px}.badgeCollection{grid-template-columns:repeat(2,minmax(0,1fr))}.memberVerification{padding:10px}}
+
+
+/* #2310: same white/black mode as Home, not the former blue profile canvas. */
+.backdrop[data-theme="day"] .screen{background:#fff;color:#1c292c;border-color:#e5e4df;color-scheme:light}
+.backdrop[data-theme="night"] .screen{background:#000;color:#fafafa;border-color:#242424;color-scheme:dark}
+.backdrop[data-theme="day"] .vignette{
+ background:linear-gradient(180deg,#06101e48 0%,#09132205 28%,#14232b24 57%,#fff9 86%,#fff 100%),
+ radial-gradient(circle at 50% 55%,transparent 20%,#09121a3d 100%);
+}
+.backdrop[data-theme="night"] .vignette{
+ background:linear-gradient(180deg,#0506095c 0%,#0708090a 28%,#08080940 57%,#000e 86%,#000 100%),
+ radial-gradient(circle at 50% 55%,transparent 20%,#0006 100%);
+}
+/* The four orbit tracks are driven by Home's own 3-D ring geometry.
+   Decorative only; never intercepts avatar drag or profile actions. */
+.ambientOrbit{
+ position:absolute;z-index:1;inset-inline:0;top:clamp(255px,34svh,370px);
+ height:clamp(410px,68svh,660px);display:grid;place-items:center;
+ pointer-events:none;overflow:hidden;opacity:.75;
+ mask-image:linear-gradient(180deg,transparent 0%,#000 16%,#000 78%,transparent 100%);
+ -webkit-mask-image:linear-gradient(180deg,transparent 0%,#000 16%,#000 78%,transparent 100%);
+}
+.ambientOrbit svg{display:block;width:min(105vw,530px);height:auto;max-height:100%}
+.ambientOrbit :global(.profileOrbitBack){stroke:#b49761;opacity:.19}
+.ambientOrbit :global(.profileOrbitFront){stroke:#dbb679;opacity:.43}
+.ambientOrbit :global(.profileOrbitSatellite){fill:#e9ba6e;filter:drop-shadow(0 0 4px #e6b36e)}
+.backdrop[data-theme="day"] .ambientOrbit{opacity:.53}
+.backdrop[data-theme="day"] .ambientOrbit :global(.profileOrbitBack){stroke:#8c7b58}
+.backdrop[data-theme="day"] .ambientOrbit :global(.profileOrbitFront){stroke:#90774b}
+.backdrop[data-theme="day"] .ambientOrbit :global(.profileOrbitSatellite){fill:#a88a49}
+.backdrop[data-theme="night"] .ambientOrbit{opacity:.65}
+.backdrop[data-theme="day"] .identity h1{color:#181e22!important;text-shadow:none}
+.backdrop[data-theme="day"] .handle{color:#515960!important}
+.backdrop[data-theme="day"] .verifiedLabel{color:#324a45;border-color:#b4c9c3;background:#f4f8f6}
+.backdrop[data-theme="day"] .bio{color:#263332!important;text-shadow:none}
+.backdrop[data-theme="day"] .location{color:#505b59!important}
+.backdrop[data-theme="day"] .stats b,
+.backdrop[data-theme="day"] .stats>button b{color:#1c2428}
+.backdrop[data-theme="day"] .stats span,
+.backdrop[data-theme="day"] .stats>button span{color:#556169}
+.backdrop[data-theme="day"] .stats div,
+.backdrop[data-theme="day"] .stats>button{border-color:#d9dad6}
+.backdrop[data-theme="day"] .badgeVault{border-color:#dededb}
+.backdrop[data-theme="day"] .badgeHeading>strong,
+.backdrop[data-theme="day"] .memberVerification>strong,
+.backdrop[data-theme="day"] .memberSince>span{color:#535c60}
+.backdrop[data-theme="day"] .badgeCollection .featured,
+.backdrop[data-theme="day"] .memberVerification{background:#fff;border-color:#d5d7d4}
+.backdrop[data-theme="day"] .memberVerification>b,
+.backdrop[data-theme="day"] .memberSince>strong{color:#1c262a}
+.backdrop[data-theme="day"] .memberVerification>small,
+.backdrop[data-theme="day"] .memberSince>small{color:#526064}
+.backdrop[data-theme="day"] .memberSince{border-color:#dededb}
+.backdrop[data-theme="day"] .messageAction{
+ color:#26332f!important;background:#fafaf8;border-color:#b9c4bf;
+}
+.backdrop[data-theme="day"] .contactMenu summary{color:#27342d;background:#f8faf8;border-color:#cbd3cf}
+.backdrop[data-theme="day"] .contactMenu>div{background:#fff;border-color:#dadfdb;box-shadow:0 8px 24px #0002}
+.backdrop[data-theme="day"] .contactMenu button{background:#fff5f5;color:#9b2828}
+.backdrop[data-theme="day"] .contactMenu small{color:#4b5b60}
+.backdrop[data-theme="day"] .contactStatus{color:#38494a}
+.backdrop[data-theme="night"] .badgeCollection .featured,
+.backdrop[data-theme="night"] .memberVerification,
+.backdrop[data-theme="night"] .contactMenu>div{background:#090909;border-color:#373737}
+.backdrop[data-theme="night"] .verifiedLabel{background:#101010;border-color:#424242}
+.backdrop[data-theme="night"] .contactMenu summary{background:#131313}
+.backdrop[data-theme="night"] .followAction :global(.profileMemberFollowButton.isFollowing){background:#161616!important}
+.avatarTrack .avatarRing{user-select:none;-webkit-user-select:none}
+.avatarTrack .avatarRing:focus-visible{outline:3px solid var(--cm-accent,#d6b572);outline-offset:6px}
+@media(prefers-reduced-motion:reduce){.ambientOrbit svg{filter:none}}
