@@ -10,15 +10,18 @@ type Msg={id:string;conversation_id:string;sender_id:string;body:string;created_
 type Profile={id:string;display_name:string|null;username:string|null;gender?:string|null;avatar_gender?:string|null;avatar_config?:Record<string,unknown>|null;avatar_url?:string|null};
 // Query only the same authorized profile IDs; optional columns cannot erase
 // the identity or a separately readable stored photo.
-async function enrichHomeAvatarProfiles(db:ReturnType<typeof createClient>,rows:Profile[]){
+async function enrichHomeAvatarProfiles(db:ReturnType<typeof createClient>,rows:Profile[],valid:()=>boolean=()=>true){
+ if(!valid())return rows;
  const ids=rows.map(p=>p.id);
  if(!ids.length)return rows;
  const combined=await db.from("profiles").select("id,gender,avatar_gender,avatar_config,avatar_url").in("id",ids);
+ if(!valid())return rows;
  const pieces=combined.error?await Promise.all([
   db.from("profiles").select("id,avatar_config").in("id",ids),
   db.from("profiles").select("id,avatar_url").in("id",ids),
   db.from("profiles").select("id,gender,avatar_gender").in("id",ids)
  ]):[combined];
+ if(!valid())return rows;
  const extras=new Map<string,Partial<Profile>>();
  for(const piece of pieces)if(!piece.error)for(const row of piece.data??[]){
   const value=row as Partial<Profile>&{id:string};
@@ -65,8 +68,13 @@ function HomeMessagesForViewer({uid}:{uid:string|null}){
   setSelected(id);
  };
  const visibleMessages=useMemo(()=>homeVisibleMessages(messages,selected),[messages,selected]);
- const loadThreads=useCallback(async()=>{if(!uid)return;
+ const loadThreads=useCallback(async()=>{
+  const valid=()=>viewerActive.current;
+  if(!uid||!valid())return;
+  const {data:{user},error:authError}=await db.auth.getUser();
+  if(authError||user?.id!==uid||!valid())return;
   const {data,error:err}=await db.from("dm_participants").select("conversation_id,user_id").order("joined_at",{ascending:false});
+  if(!valid())return;
   if(err){setError(err.message);return}
   const rows=(data||[]) as Participant[];const own=new Set(rows.filter(x=>x.user_id===uid).map(x=>x.conversation_id));
   const peers=rows.filter(x=>own.has(x.conversation_id)&&x.user_id!==uid);
@@ -74,14 +82,18 @@ function HomeMessagesForViewer({uid}:{uid:string|null}){
   const ids=[...new Set(peers.map(x=>x.user_id))];
   if(ids.length){
    const {data:p,error:profileError}=await db.from("profiles").select("id,display_name,username,gender,avatar_gender,avatar_config,avatar_url").in("id",ids);
+   if(!valid())return;
    if(profileError){
     const basic=await db.from("profiles").select("id,display_name,username").in("id",ids);
+    if(!valid())return;
     if(basic.error)setError("Unable to load member profiles: "+basic.error.message);
-    else{const rows=await enrichHomeAvatarProfiles(db,(basic.data??[]) as Profile[]);setProfiles(Object.fromEntries(rows.map(x=>[x.id,x])))}
+    else{const rows=await enrichHomeAvatarProfiles(db,(basic.data??[]) as Profile[],valid);if(!valid())return;setProfiles(Object.fromEntries(rows.map(x=>[x.id,x])))}
    }else setProfiles(Object.fromEntries(((p||[]) as Profile[]).map(x=>[x.id,x])));
   }
   if(own.size){const {data:reads}=await db.from("dm_participants").select("conversation_id,last_read_at").eq("user_id",uid).in("conversation_id",[...own]);
+   if(!valid())return;
    const {data:recent}=await db.from("dm_messages").select("conversation_id,sender_id,created_at,body").in("conversation_id",[...own]).order("created_at",{ascending:false}).limit(500);
+   if(!valid())return;
    const last=new Map((reads||[]).map(x=>[x.conversation_id,x.last_read_at]));const counts:Record<string,number>={};
    for(const m of recent||[]){if(m.sender_id!==uid&&(!last.get(m.conversation_id)||new Date(m.created_at)>new Date(last.get(m.conversation_id)!)))counts[m.conversation_id]=(counts[m.conversation_id]||0)+1}
    if(selected)counts[selected]=0;setUnread(counts);

@@ -69,3 +69,13 @@ test("Home Messenger drops stale thread responses, including A-B-A, and filters 
  assert.ok(!source.includes("selected?messages.map"));
  assert.ok(source.includes("isCurrentHomeThreadScope(scope.current,request)"));
 });
+
+
+test("Home Messenger stops chained inbox reads when the owner-scoped chooser unmounts",()=>{
+ const source=readFileSync(new URL("../app/components/HomeMessagesChooser.tsx",import.meta.url),"utf8");
+ const inbox=source.slice(source.indexOf("const loadThreads=useCallback"),source.indexOf("const loadMessages=useCallback"));
+ assert.ok(inbox.includes("user?.id!==uid||!valid()"));
+ for(const checkpoint of ["if(!valid())return;\n  if(err)","if(!valid())return;\n   if(profileError)","if(!valid())return;\n    if(basic.error)","as Profile[],valid);if(!valid())return;","if(!valid())return;\n   const {data:recent}","if(!valid())return;\n   const last="])assert.ok(inbox.includes(checkpoint),checkpoint);
+ const enrichment=source.slice(source.indexOf("async function enrichHomeAvatarProfiles"),source.indexOf("export default function HomeMessagesChooser"));
+ assert.equal(enrichment.split("if(!valid())return rows;").length-1,3);
+});

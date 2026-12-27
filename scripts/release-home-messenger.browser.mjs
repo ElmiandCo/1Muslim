@@ -25,7 +25,7 @@ try{
   try{
    for(const member of [false,true]){
     const ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:900},isMobile:mobile,hasTouch:mobile,reducedMotion:"reduce",serviceWorkers:"block"});
-    let releaseHeld,held=false;
+    let releaseHeld,held=false,holdInbox=false,releaseInbox;
     try{
      if(member)await ctx.addCookies([auth.cookie]);
      await ctx.routeWebSocket("**/*",ws=>ws.close());
@@ -58,7 +58,12 @@ try{
         }
         if(p==="/storage/v1/object/sign/dm-attachments/"+photo&&method==="POST")return json({signedURL:"/object/sign/dm-attachments/"+photo+"?token=fixture-only"});
         if(method!=="GET"){unexpectedWrites.push(method+" "+p);return route.abort()}
-        if(p==="/rest/v1/dm_participants")return json(u.searchParams.get("select")?.includes("last_read_at")?[{conversation_id:a,last_read_at:null},{conversation_id:b,last_read_at:null}]:participants);
+        if(p==="/rest/v1/dm_participants"){
+         if(holdInbox&&u.searchParams.get("select")==="conversation_id,user_id"){
+          holdInbox=false;await new Promise(resolve=>{releaseInbox=resolve});return json(participants).catch(()=>{});
+         }
+         return json(u.searchParams.get("select")?.includes("last_read_at")?[{conversation_id:a,last_read_at:null},{conversation_id:b,last_read_at:null}]:participants);
+        }
         if(p==="/rest/v1/dm_messages"){
          const thread=u.searchParams.get("conversation_id");
          if(thread==="eq."+a){
@@ -179,11 +184,27 @@ try{
       await img.waitFor({state:"visible"});
       assert.equal(await draft.inputValue(),"",tag+" fresh draft after reopening");
       assert.ok(privateCalls.some(x=>x.p==="/rest/v1/dm_messages"&&x.method==="GET"));
+      // Closing during a pending inbox membership read must not initiate a new
+      // profile/read-marker/message request when the old response finally arrives.
+      await tap(drawer.getByRole("button",{name:"Close account menu",exact:true}));
+      await heading.waitFor({state:"detached"});
+      holdInbox=true;
+      await open();await drawer.waitFor({state:"visible"});
+      await tap(drawer.getByRole("button",{name:"Messages",exact:true}));
+      for(let i=0;i<100&&!releaseInbox;i++)await page.waitForTimeout(100);
+      assert.equal(typeof releaseInbox,"function",tag+" held membership read");
+      await tap(drawer.getByRole("button",{name:"Close account menu",exact:true}));
+      await heading.waitFor({state:"detached"});
+      await page.waitForTimeout(500);
+      const beforeLateInbox=privateCalls.length;
+      releaseInbox();releaseInbox=undefined;
+      await page.waitForTimeout(750);
+      assert.equal(privateCalls.length,beforeLateInbox,tag+" no follow-up private reads after delayed closed inbox");
      }
      assert.deepEqual(unexpectedWrites,[],tag+" only synthetic read markers and signed reads");
      assert.deepEqual(errors,[],tag+" no uncaught page errors");
      console.log("PASS mounted Home Messenger",tag,member?"member":"guest","synthetic fixture");
-    }finally{releaseHeld?.();await ctx.close()}
+    }finally{releaseHeld?.();releaseInbox?.();await ctx.close()}
    }
   }finally{await browser.close()}
  }
