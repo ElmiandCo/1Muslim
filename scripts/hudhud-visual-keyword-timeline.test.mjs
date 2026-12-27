@@ -629,7 +629,11 @@ test("Exact public narration queries reject lexical lookalikes before the first 
   pageUrl:"https://fixture.invalid/"+id,source:"fixture.invalid",width:1200,height:800});
  for(const [query,wrong,right] of fixtures){
   const bad=photo(wrong,"wrong"),good=photo(right,"right");
-  assert.deepEqual(rank.rankHudHudImageResults([bad,good],query).map(p=>p.title),[right],query);
-  assert.deepEqual(rank.rankHudHudImageResults([bad],query),[],query);
+  // The server cache and in-flight map share all case variants. Each
+  // variant must enforce the same exact source-caption evidence.
+  for(const variant of new Set([query,query.toLowerCase(),query.toUpperCase()])){
+   assert.deepEqual(rank.rankHudHudImageResults([bad,good],variant).map(p=>p.title),[right],variant);
+   assert.deepEqual(rank.rankHudHudImageResults([bad],variant),[],variant);
+  }
  }
 });

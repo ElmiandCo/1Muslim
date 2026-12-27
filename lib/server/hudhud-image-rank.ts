@@ -119,7 +119,9 @@ export function rankHudHudImageResults(items:ImageSearchResult[],query:string):I
  const batAnimal=/\bbats?\b/i.test(query)&&!/\b(?:baseball|cricket|softball|batting)\b/i.test(query);
  // Only exact, in-source PUBLIC allowlisted queries can use the specific
  // caption alias instead of vague multi-token overlap requirements.
- const publicTopic=HUDHUD_PUBLIC_PHOTO_TOPICS.find(topic=>topic.query===query);
+ // Cache and inflight identities already case-fold public queries. Apply
+ // the same equality here so casing cannot bypass exact caption evidence.
+ const publicTopic=HUDHUD_PUBLIC_PHOTO_TOPICS.find(topic=>topic.query.toLowerCase()===query.toLowerCase());
  if(!terms.length)return items.slice(0,15);
  const specific=terms.some(t=>/^\d{4}$/.test(t))||terms.length>=3;
  // A precise public model or unusual multi-object composition must not
