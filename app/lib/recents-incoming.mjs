@@ -70,7 +70,9 @@ export function projectIncomingMessages(rows,scopes,profiles,origin){
  }
  return out;
 }
-export const isIncomingDmNotification=row=>["dm_message","message"].includes(row?.entity_type)||["dm_message","dm_reply"].includes(row?.type);
+// Legacy system notifications may use entity_type="dm" without a live message ID.
+// They must pass the same reference check; never count or display an unverified copy.
+export const isIncomingDmNotification=row=>["dm","dm_message","message"].includes(row?.entity_type)||["dm_message","dm_reply"].includes(row?.type);
 /** Validate actual live references; DM trigger copies may have no actor. */
 export function eligibleIncomingNotifications(rows,profiles,owner,evidence={}){
  if(!validIncomingId(owner))return [];

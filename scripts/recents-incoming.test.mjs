@@ -106,3 +106,18 @@ test("unread preview and SQL filter preserve PostgreSQL microsecond precision",(
  }
  assert.equal(incomingMessageScopes(owner,[{conversation_id:cid,user_id:owner,last_read_at:"2026-12-22T17:00:00Z),or("}],[cid],peers,profiles).length,0);
 });
+
+
+test("legacy system DM copies require a verified live message reference for preview and badge",()=>{
+ const n={id,recipient_id:owner,actor_id:peer,type:"system",title:"Legacy notice",body:"Unverified copy",entity_type:"dm",entity_id:null,read_at:null,created_at:at};
+ const evidence={messages:[message],accepted:[cid],memberships:[{conversation_id:cid,user_id:owner}],senders:[{conversation_id:cid,user_id:peer}]};
+ const eligible=(rows,e=evidence)=>eligibleIncomingNotifications(rows,profiles,owner,e);
+ assert.equal(eligible([n]).length,0);
+ assert.equal(projectIncomingNotifications([n],profiles,owner,origin,evidence).length,0);
+ const referenced={...n,entity_id:id};
+ assert.equal(eligible([referenced]).length,1);
+ assert.equal(projectIncomingNotifications([referenced],profiles,owner,origin,evidence)[0].body,"Real message");
+ assert.equal(eligible([referenced],{...evidence,messages:[{...message,deleted_at:at}]}).length,0);
+ assert.equal(eligible([referenced],{...evidence,memberships:[]}).length,0);
+ assert.equal(eligible([{...n,entity_type:"xp_level"}]).length,1);
+});
