@@ -148,3 +148,25 @@ test("DeepWatch cinema auto-hides obstructive chrome but keeps video playing",()
  assert.match(css,/\.dwHomeInspiredPlayer \.dwTheaterWake/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
 });
+
+test("DeepWatch daylight and night are page-wide with a single accessible tap",()=>{
+ const page=source("app/deepwatch/page.tsx");
+ const palette=source("app/deepwatch/deepwatch-platform.css");
+ const css=source("app/deepwatch/deepwatch-cinematic.css");
+ const settings=source("app/deepwatch/DeepWatchAppearanceSettings.tsx");
+ assert.match(page,/className="dwPlatformTool dwAppearanceToggle"/);
+ assert.match(page,/onClick=\{\(\)=>setDeepWatchThemeMode\(deepWatchNight\?"day":"night"\)\}/);
+ assert.match(page,/aria-pressed=\{deepWatchNight\}/);
+ assert.match(page,/Switch DeepWatch to daylight appearance/);
+ assert.match(page,/Switch DeepWatch to night appearance/);
+ assert.doesNotMatch(page,/topSettingsOpen|setTopSettingsOpen|dwSearchFilterButton/);
+ assert.match(palette,/--dw-bg:#fff/);
+ assert.match(palette,/\.deepwatch\.dwPlatformNight\{--dw-bg:#000/);
+ assert.match(css,/\.deepwatch\.dwPlatform\.dwCinematicRebuild\{[\s\S]*?background:#fff!important/);
+ assert.match(css,/\.deepwatch\.dwPlatform\.dwCinematicRebuild\.dwPlatformNight\{[\s\S]*?background:#000!important/);
+ for(const selector of [".dwHomeContinue",".dwHomeDiscover",".dwHomeQuickActions",".dwHomeTransport button",".dwHomeCategoryCard",".deepwatchSurahChapter",".dwHomeInspiredPlayer.dwRedesigned"]){
+  assert.ok(css.includes(selector), "Missing appearance scope: "+selector);
+ }
+ assert.match(settings,/setDeepWatchThemeMode\(value\)/);
+ assert.match(css,/\.dwAppearanceToggle:focus-visible/);
+});
