@@ -6,7 +6,7 @@ import styles from "./FilesWorkspace.module.css";
 import FilesImageEditor from "./FilesImageEditor";
 import {equipStoriesAvatar} from "../search/stories-avatar";
 type Kind="Photos"|"Videos"|"Audio"|"Documents";
-type Entry={id:string;name:string;byte_size:number;storage_path:string;kind:Kind;mime_type:string};
+type Entry={id:string;name:string;byte_size:number;storage_path:string;kind:Kind;mime_type:string;created_at:string};
 const CATEGORIES=["All","Photos","Videos","Audio","Documents"] as const;
 type Category=typeof CATEGORIES[number];
 const safeImage=new Set(["image/png","image/jpeg","image/webp","image/gif","image/avif"]);
@@ -33,7 +33,7 @@ export default function FilesWorkspace(){
    if(request!==refreshId.current)return;
    if(!user||user.is_anonymous){setSignedIn(false);setFiles([]);setThumbs({});return;}
    setSignedIn(true);
-   const {data,error}=await client.from("one_files").select("id,name,byte_size,storage_path,kind,mime_type").order("created_at",{ascending:false}).limit(500);
+   const {data,error}=await client.from("one_files").select("id,name,byte_size,storage_path,kind,mime_type,created_at").order("created_at",{ascending:false}).limit(500);
    if(request!==refreshId.current)return;
    if(error){setNotice("Unable to load saved files. Retry.");return;}
    const entries=(data??[]) as Entry[];
@@ -121,22 +121,40 @@ export default function FilesWorkspace(){
    setEditing(false);setNotice("Edited image saved as a new private file.");
    return;
   }
+  // The live one_files table has owner INSERT and DELETE policies, but no
+  // owner UPDATE policy. Commit a new private object/row first, then retire
+  // the original; never delete the only working copy on a failed edit.
   setBusy(true);
-  const path=user.id+"/"+crypto.randomUUID()+"/"+name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(0,100);
+  const nextId=crypto.randomUUID();
+  const path=user.id+"/"+nextId+"/"+name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(0,100);
+  let created=false;
   try{
    const upload=await client.storage.from("one-files-private").upload(path,blob,{contentType:"image/png",upsert:false});
    if(upload.error)throw Error("Edited image upload failed. Your original is unchanged.");
-   const updated=await client.from("one_files").update({storage_path:path,name,byte_size:blob.size,mime_type:"image/png",kind:"Photos"})
-    .eq("id",entry.id).eq("owner_id",user.id).eq("storage_path",entry.storage_path).select("id").maybeSingle();
-   if(updated.error||!updated.data){
+   const inserted=await client.from("one_files").insert({
+    id:nextId,owner_id:user.id,storage_path:path,name,kind:"Photos",
+    mime_type:"image/png",byte_size:blob.size,created_at:entry.created_at
+   });
+   if(inserted.error){
     await client.storage.from("one-files-private").remove([path]);
-    throw Error("Could not replace the image. Your original is unchanged.");
+    throw Error("Could not save the new photo. Your original is unchanged.");
    }
+   created=true;
+   const deleted=await client.from("one_files").delete().eq("id",entry.id).eq("owner_id",user.id).select("id").maybeSingle();
+   if(deleted.error||!deleted.data){
+    // Roll back newly committed row; the old row/object remain untouched.
+    await client.from("one_files").delete().eq("id",nextId).eq("owner_id",user.id);
+    await client.storage.from("one-files-private").remove([path]);
+    throw Error("Could not replace the previous photo. Your original is unchanged.");
+   }
+   const old=await client.storage.from("one-files-private").remove([entry.storage_path]);
    const signed=await client.storage.from("one-files-private").createSignedUrl(path,3600);
    if(signed.data?.signedUrl)setPreview(signed.data.signedUrl);
-   setEditing(false);await refresh();
-   const old=await client.storage.from("one-files-private").remove([entry.storage_path]);
-   setNotice(old.error?"New image saved. Prior version cleanup is pending.":"Image replaced in your private gallery.");
+   setSelected(nextId);setEditing(false);await refresh();
+   setNotice(old.error?"Image replaced. Old private storage cleanup is pending.":"Image replaced in its gallery position.");
+  }catch(error){
+   if(!created)await client.storage.from("one-files-private").remove([path]).catch(()=>{});
+   throw error;
   }finally{setBusy(false)}
  }
  async function makeEditedAvatar(blob:Blob){
