@@ -8,6 +8,7 @@ import {createClient} from "../../utils/supabase/client";
 import {memberSince,ownMembershipLabels,type MemberConnectionFilter} from "../lib/member-profile-view";
 import {announceMemberBlockChange,memberBlockCapability,MEMBER_BLOCK_CHANGED,type MemberBlockChange} from "../lib/member-blocking";
 import ProfileSpotlightHero from "./ProfileSpotlightHero";
+import ProfileHomeOrbitBackdrop from "./ProfileHomeOrbitBackdrop";
 import {avatarDragPosition,snapAvatarPosition,type AvatarPosition} from "./profileAvatarPosition";
 import styles from "./ProfileCinematicOverlay.module.css";
 
@@ -40,14 +41,16 @@ export default function ProfileCinematicOverlay({profile,mainImage,avatar,accent
  const [avatarPosition,setAvatarPosition]=useState<AvatarPosition>(0);
  const [avatarPreview,setAvatarPreview]=useState<number|null>(null);
  const [avatarTravel,setAvatarTravel]=useState(0);
+ const avatarStorageKey="1muslim:cinematic-avatar-position:"+profile.id;
  const moveAvatar=(position:AvatarPosition)=>{
   if(position!==avatarPosition){
    setAvatarPosition(position);
+   try{localStorage.setItem(avatarStorageKey,String(position))}catch{}
    try{navigator.vibrate?.(8)}catch{}
   }
  };
  const startAvatarDrag=(event:PointerEvent<HTMLDivElement>)=>{
-  if(!isOwner||!event.isPrimary||event.button!==0||avatarDrag.current)return;
+  if(!event.isPrimary||event.button!==0||avatarDrag.current)return;
   const track=avatarTrack.current;
   if(!track)return;
   const travel=Math.max(0,(track.clientWidth-event.currentTarget.offsetWidth)/2);
@@ -69,7 +72,15 @@ export default function ProfileCinematicOverlay({profile,mainImage,avatar,accent
   setAvatarPreview(null);
   if(!cancelled)moveAvatar(snapAvatarPosition(drag.position));
  };
- useEffect(()=>{avatarDrag.current=null;setAvatarPosition(0);setAvatarPreview(null)},[profile.id]);
+ useEffect(()=>{
+  avatarDrag.current=null;setAvatarPreview(null);
+  let saved:AvatarPosition=0;
+  try{
+   const value=localStorage.getItem(avatarStorageKey);
+   if(value==="-1"||value==="0"||value==="1")saved=Number(value) as AvatarPosition;
+  }catch{}
+  setAvatarPosition(saved);
+ },[avatarStorageKey]);
  useEffect(()=>{
   const track=avatarTrack.current,avatar=avatarElement.current;
   if(!mounted||!track||!avatar)return;
@@ -79,6 +90,23 @@ export default function ProfileCinematicOverlay({profile,mainImage,avatar,accent
   observer?.observe(track);observer?.observe(avatar);
   window.addEventListener("resize",measure);
   return()=>{observer?.disconnect();window.removeEventListener("resize",measure)};
+ },[mounted]);
+ const [night,setNight]=useState(false);
+ useEffect(()=>{
+  if(!mounted)return;
+  // Use the same route appearance state as Home and the Safari/PWA chrome.
+  const root=document.documentElement;
+  const sync=()=>setNight(root.dataset.oneChrome==="night");
+  const observer=new MutationObserver(sync);
+  observer.observe(root,{attributes:true,attributeFilter:["data-one-chrome"]});
+  window.addEventListener("1muslim:appearance-updated",sync);
+  window.addEventListener("1muslim:theme-changed",sync);
+  sync();
+  return()=>{
+   observer.disconnect();
+   window.removeEventListener("1muslim:appearance-updated",sync);
+   window.removeEventListener("1muslim:theme-changed",sync);
+  };
  },[mounted]);
  const [hint,setHint]=useState<"close"|"scroll"|null>(null);
  const hintTimers=useRef<Array<ReturnType<typeof setTimeout>>>([]);
@@ -175,12 +203,13 @@ export default function ProfileCinematicOverlay({profile,mainImage,avatar,accent
  };
  if(!mounted)return null;
  return createPortal(
-  <div className={styles.backdrop} role="presentation" style={{"--cm-accent":accent} as CSSProperties}>
+  <div className={styles.backdrop} role="presentation" data-theme={night?"night":"day"} style={{"--cm-accent":accent} as CSSProperties}>
    <div ref={scroller} className={styles.screen} role="dialog" aria-modal="true" aria-label={dialogTitle} onScroll={onScroll}>
     <div className={styles.scene} aria-hidden="true">
      <div ref={art} className={styles.art} style={{backgroundImage:`url(${JSON.stringify(mainImage)})`}}/>
      <div className={styles.vignette}/>
     </div>
+    <div className={styles.ambientOrbit} aria-hidden="true"><ProfileHomeOrbitBackdrop/></div>
     <button ref={closeButton} type="button" className={styles.sceneExit} aria-label="Close full profile by tapping the background" title="Close full profile" onClick={closeView}/>
     {!isOwner&&hint&&<span className={`${styles.sceneHint} ${hint==="scroll"?styles.scrollHint:""}`} aria-hidden="true" key={hint}>{hint==="close"?"Tap Here To Close":"Scroll Down ↓"}</span>}
     <nav className={styles.topbar} aria-label="Full profile controls">
@@ -192,13 +221,10 @@ export default function ProfileCinematicOverlay({profile,mainImage,avatar,accent
     </nav>
     <main className={styles.body}>
      <div ref={avatarTrack} className={styles.avatarTrack}>
-      <div ref={avatarElement} className={styles.avatarRing} data-dragging={avatarPreview!==null} style={{transform:`translateX(calc(-50% + ${(avatarPreview??avatarPosition)*avatarTravel}px))`}} onPointerDown={startAvatarDrag} onPointerMove={updateAvatarDrag} onPointerUp={finishAvatarDrag} onPointerCancel={event=>finishAvatarDrag(event,true)} onLostPointerCapture={event=>finishAvatarDrag(event,true)}>
+      <div ref={avatarElement} className={styles.avatarRing} role="slider" tabIndex={0} aria-label="Avatar horizontal position" aria-valuemin={-1} aria-valuemax={1} aria-valuenow={avatarPosition} aria-valuetext={avatarPosition===-1?"Left":avatarPosition===1?"Right":"Center"} title="Drag the avatar left or right" data-dragging={avatarPreview!==null} style={{transform:`translateX(calc(-50% + ${(avatarPreview??avatarPosition)*avatarTravel}px))`}} onPointerDown={startAvatarDrag} onPointerMove={updateAvatarDrag} onPointerUp={finishAvatarDrag} onPointerCancel={event=>finishAvatarDrag(event,true)} onLostPointerCapture={event=>finishAvatarDrag(event,true)} onKeyDown={event=>{if(event.key==="ArrowLeft"||event.key==="ArrowRight"){event.preventDefault();moveAvatar(Math.max(-1,Math.min(1,avatarPosition+(event.key==="ArrowLeft"?-1:1))) as AvatarPosition)}else if(event.key==="Home"){event.preventDefault();moveAvatar(-1)}else if(event.key==="End"){event.preventDefault();moveAvatar(1)}}}>
        <img src={avatar} draggable={false} alt={profile.display_name?profile.display_name+"'s avatar":"Member avatar"} />
       </div>
      </div>
-     {isOwner&&<div className={styles.avatarPositions} role="group" aria-label="Avatar position">
-      {([{position:-1,label:"Left"},{position:0,label:"Center"},{position:1,label:"Right"}] as const).map(({position,label})=><button key={position} type="button" aria-label={`Move avatar ${label.toLowerCase()}`} aria-pressed={avatarPosition===position} onClick={()=>moveAvatar(position)}>{label}</button>)}
-     </div>}
      <div className={styles.identity}>
       <h1>{profile.display_name||"1Muslim member"}</h1>
       {profile.shahada_verified_at&&<span className={styles.verified} title="Shahada verified" aria-label="Shahada verified">✓</span>}
