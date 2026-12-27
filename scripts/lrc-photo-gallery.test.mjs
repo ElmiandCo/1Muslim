@@ -57,3 +57,20 @@ test("consented future Home saves retain up to six real sourced photos",()=>{
  assert.match(api,/eq\("user_id",user\.id\)/);
  assert.match(history,/line\.images\.slice\(0,6\)/);
 });
+
+test("a topic photo tap retains the image-bearing saved turn after a later text reply",()=>{
+ const ui=readFileSync("app/search/HomeRecentVisuals.tsx","utf8");
+ const drawer=readFileSync("app/search/HomeAccountDrawer.tsx","utf8");
+ const dialog=readFileSync("app/search/HomeRecentVisualOverlay.tsx","utf8");
+ const parent=readFileSync("app/search/HomeSavedChats.tsx","utf8");
+ assert.match(ui,/uniqueSavedTopics\(\[\.\.\.found,\{\.\.\.candidate,photos\}\],6\)/);
+ assert.match(ui,/found\.splice\(0,found\.length,\.\.\.next\)/);
+ assert.match(ui,/if\(opened\)onOpenVisuals\?\.\(topic\)/);
+ assert.match(parent,/onOpenVisuals=\{onOpenVisuals\}/);
+ assert.match(drawer,/onOpenVisuals=\{setRecentVisual\}/);
+ assert.match(drawer,/<HomeRecentVisualOverlay key=\{recentVisual\.id\}/);
+ assert.match(dialog,/createPortal/);
+ assert.match(dialog,/node\.showModal\(\)/);
+ assert.match(dialog,/topic\.photos\[index\]/);
+ assert.doesNotMatch(dialog,/\/api\/web-search|\/api\/discover\/ask|localStorage/);
+});

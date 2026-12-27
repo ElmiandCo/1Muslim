@@ -3,13 +3,15 @@ import {useEffect,useMemo,useState} from "react";
 import {createClient} from "../../utils/supabase/client";
 import {hudHudFamilyPhotoMetadataAllowed,hudHudPhotoIsSuitableDisplayFormat} from "../lib/hudhud-family-visual-safety";
 import {selectSavedTopicVisual,uniqueSavedTopics} from "./home-recent-visuals.mjs";
+import type {RecentSavedTopicVisual} from "./home-recent-visuals.mjs";
 type Title={id:string;title:string};
 type Photo={imageUrl:string;thumbnailUrl:string;pageUrl:string;title:string;source:string};
 type Topic={id:string;title:string;photos:Photo[]};
 /** Read original saved image metadata only from existing private HudHud sessions.
  * The caller restores the canonical Home conversation; this is not a new player. */
-export default function HomeRecentVisuals({ownerId,sessions,onSelect}:{
+export default function HomeRecentVisuals({ownerId,sessions,onSelect,onOpenVisuals}:{
  ownerId:string;sessions:Title[];onSelect:(id:string)=>Promise<boolean>;
+ onOpenVisuals?:(topic:RecentSavedTopicVisual)=>void;
 }){
  const [topics,setTopics]=useState<Topic[]>([]);
  const [unavailable,setUnavailable]=useState<string[]>([]);
@@ -46,7 +48,11 @@ export default function HomeRecentVisuals({ownerId,sessions,onSelect}:{
      if(!candidate)continue;
      const photos=candidate.photos.filter(photo=>
       hudHudFamilyPhotoMetadataAllowed(photo)&&hudHudPhotoIsSuitableDisplayFormat(photo,candidate.title));
-     if(photos.length)found.push({...candidate,photos});
+     if(photos.length){
+      // Count DISTINCT topics before taking the six-tile cutoff.
+      const next=uniqueSavedTopics([...found,{...candidate,photos}],6) as Topic[];
+      found.splice(0,found.length,...next);
+     }
     }
     const last=await db.auth.getUser();
     if(!disposed&&!controller.signal.aborted&&!document.hidden&&!last.error&&
@@ -66,7 +72,7 @@ export default function HomeRecentVisuals({ownerId,sessions,onSelect}:{
    <button key={topic.id} type="button" disabled={Boolean(opening)}
     aria-label={"Open saved topic and original visuals: "+topic.title}
     onClick={()=>{setOpening(topic.id);setNotice("");
-     void onSelect(topic.id).then(opened=>{if(!opened)setNotice("Could not restore that saved topic.")})
+     void onSelect(topic.id).then(opened=>{if(opened)onOpenVisuals?.(topic);else setNotice("Could not restore that saved topic.")})
       .catch(()=>setNotice("Could not restore that saved topic."))
       .finally(()=>setOpening(""))}}>
     <img src={topic.photos[0].thumbnailUrl} alt="" loading="lazy" decoding="async"
