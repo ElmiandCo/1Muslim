@@ -4,6 +4,7 @@ import {createClient} from "../../utils/supabase/client";
 import {decodeSavedChatTitles,type SavedChatView} from "./home-saved-chat-titles.mjs";
 import {HUDHUD_HISTORY_CHANGED} from "../lib/hudhud-account-history";
 import HomeRecentVisuals from "./HomeRecentVisuals";
+import {favoriteStorageKey,readSavedFavorites,writeSavedFavorites} from "../lib/hudhud-saved-favorites.mjs";
 import type {RecentSavedTopicVisual} from "./home-recent-visuals.mjs";
 
 /** Account memory is explicitly opt-in. Favorites are device-local IDs,
@@ -18,11 +19,9 @@ export default function HomeSavedChats({ownerId,onSelect,onOpenVisuals}:{
  const [favorites,setFavorites]=useState<string[]>([]),[visuals,setVisuals]=useState<RecentSavedTopicVisual[]>([]);
  const [glowing,setGlowing]=useState(""),[notice,setNotice]=useState("");
  const glowTimer=useRef<number|null>(null);
- const favoriteKey=/^[0-9a-f-]{36}$/i.test(ownerId)?"1muslim:hudhud:favorite-ids:v1:"+ownerId:null;
+ const favoriteKey=favoriteStorageKey(ownerId);
  useEffect(()=>{
-  const load=()=>{try{const raw=favoriteKey?JSON.parse(localStorage.getItem(favoriteKey)||"[]"):[];setFavorites(
-   Array.isArray(raw)?raw.filter((id):id is string=>typeof id==="string"&&/^[a-zA-Z0-9-]{1,64}$/.test(id)).slice(0,100):[]
-  )}catch{setFavorites([])}};
+  const load=()=>setFavorites(readSavedFavorites(ownerId));
   load();const storage=(e:StorageEvent)=>{if(e.key===favoriteKey||e.key===null)load()};
   window.addEventListener("storage",storage);
   return()=>{window.removeEventListener("storage",storage);if(glowTimer.current!==null)clearTimeout(glowTimer.current)};
@@ -76,7 +75,7 @@ export default function HomeSavedChats({ownerId,onSelect,onOpenVisuals}:{
  const favorite=(id:string)=>{
   if(!favoriteKey)return;
   const next=favorites.includes(id)?favorites.filter(x=>x!==id):[id,...favorites].slice(0,100);
-  try{localStorage.setItem(favoriteKey,JSON.stringify(next));setFavorites(next);
+  try{if(!writeSavedFavorites(ownerId,next))throw Error("Favorite persistence unavailable");setFavorites(next);
    setNotice(next.includes(id)?"Added to Favorites on this device.":"Removed from Favorites on this device.");
    if(glowTimer.current!==null)clearTimeout(glowTimer.current);
    setGlowing(id);glowTimer.current=window.setTimeout(()=>setGlowing(""),1100);
@@ -99,7 +98,7 @@ export default function HomeSavedChats({ownerId,onSelect,onOpenVisuals}:{
    setView(old=>old.status==="ready"?{...old,rows:old.rows.filter(row=>row.id!==id)}:old);
    setVisuals(old=>old.filter(topic=>topic.id!==id));
    const next=favorites.filter(x=>x!==id);
-   if(favoriteKey)try{localStorage.setItem(favoriteKey,JSON.stringify(next))}catch{}
+   if(favoriteKey)writeSavedFavorites(ownerId,next);
    setFavorites(next);setNotice("Saved conversation deleted.");
    window.dispatchEvent(new Event(HUDHUD_HISTORY_CHANGED));
   }catch{setNotice("Could not delete this saved conversation.")}
