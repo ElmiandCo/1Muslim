@@ -460,3 +460,27 @@ test("Public what-about followups derive the actual subject without leaking priv
  assert.equal(hudHudOpenPublicPhotoSubject("what is a microscope?"),"microscope");
  assert.equal(hudHudOpenPublicPhotoSubject("octopuses"),"octopuses");
 });
+
+test("Long public scene keys retain distinguishing suffixes without clipping or bypassing opt-outs",async()=>{
+ const {hudHudOpenPublicPhotoSubject,hudHudOpenNarrationPhotoCues,hudHudOpenPhotoTopics}=await import("../app/lib/hudhud-open-visual-intent.ts");
+ const subject="renewable energy manufacturing infrastructure systems";
+ const headings=["International industrial technology planning","International industrial technology installation","International industrial technology planning"];
+ const question="Tell me about "+subject;
+ const answer=headings.map(h=>"## "+h+"\nDetails.").join("\n");
+ const queries=headings.map(h=>subject+" "+h);
+ const cues=hudHudOpenNarrationPhotoCues(question,answer);
+ assert.deepEqual(cues.map(c=>c.query),queries);
+ assert.ok(cues.every(c=>answer.slice(c.start,c.end)===c.spoken));
+ assert.deepEqual(hudHudOpenPhotoTopics(question,answer),[subject,...queries.slice(0,2)]);
+ const longSubject="international renewable manufacturing infrastructure technology";
+ const longHeading="Intercontinental industrial transportation infrastructure planning";
+ assert.ok(longSubject.length<=67&&longHeading.length<=67&&longSubject.length+longHeading.length+1>120);
+ assert.deepEqual(hudHudOpenNarrationPhotoCues("Tell me about "+longSubject,"## "+longHeading+"\nDetails."),[]);
+ for(const suffix of ["no images","my private account"]){
+  const longQuestion="Tell me about octopuses"+" ".repeat(250)+suffix;
+  assert.equal(hudHudOpenPublicPhotoSubject(longQuestion),null);
+  assert.deepEqual(hudHudOpenNarrationPhotoCues(longQuestion,answer),[]);
+ }
+ assert.equal(hudHudOpenPublicPhotoSubject("What about octopuses?"),"octopuses");
+ assert.deepEqual(hudHudOpenNarrationPhotoCues("No images please",answer),[]);
+});

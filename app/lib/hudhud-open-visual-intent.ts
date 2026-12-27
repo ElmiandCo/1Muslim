@@ -34,7 +34,10 @@ function readable(value:string):string|null{
  return clean;
 }
 export function hudHudOpenPublicPhotoSubject(question:string):string|null{
- const q=question.slice(0,240).trim().replace(/[?!.,]+$/,"");
+ // Fail closed rather than dropping a late privacy or no-image instruction.
+ const full=question.trim();
+ if(full.length>240)return null;
+ const q=full.replace(/[?!.,]+$/,"");
  if(!q||PRIVATE.test(q)||NO_IMAGES.test(q)||SCRIPTURE.test(q)||q.includes("\n"))return null;
  let subject=q.match(QUESTION_ROOT)?.[0];
  if(!subject){
@@ -70,7 +73,12 @@ export function hudHudOpenNarrationPhotoCues(
   const heading=readable(spoken);
   if(!heading||NON_VISUAL_HEADING.test(heading)||
    heading.toLowerCase()===subject.toLowerCase())continue;
-  const query=(subject+" "+heading).slice(0,89),key=query.toLowerCase();
+  // Keep the complete distinguishing heading in the provider/cache key.
+  // The image route normalizes to 120 characters; never send a clipped
+  // phrase that can alias a different beat or lose its caption evidence.
+  const query=subject+" "+heading;
+  if(query.length>120)continue;
+  const key=query.toLowerCase();
   if(previousKey===key)continue;
   // Prevent accidental headings that are full claims/sentences.
   if(/\b(?:is|are|was|were|has|have|could|would|should|because|if|then)\b/i.test(heading))continue;
