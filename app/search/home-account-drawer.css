@@ -133,3 +133,15 @@ body:has(.hhPanes[data-full],.smhDialogBackdrop,.smhAudioIntroOverlay,.gscBackdr
 .smhDrawerMiniAppGrid button:hover .smhDrawerMiniAppIcon,.smhDrawerMiniAppGrid button:focus-visible .smhDrawerMiniAppIcon{transform:translateY(-2px) scale(1.05);box-shadow:0 7px 13px rgba(23,43,52,.18)}
 .smhDrawerMiniAppLabel{max-width:100%;font:600 11px/1.15 system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
 @media(prefers-reduced-motion:reduce){.smhDrawerMiniAppIcon{transition:none}.smhDrawerMiniAppGrid button:hover .smhDrawerMiniAppIcon,.smhDrawerMiniAppGrid button:focus-visible .smhDrawerMiniAppIcon{transform:none}}
+
+/* Verified owner-saved HudHud photo history; no placeholders or inferred topics. */
+.smhSavedVisuals{min-width:0;margin:8px 0 12px}
+.smhSavedVisuals h3{margin:5px 2px 9px;font:700 13px/1.3 system-ui;color:var(--drawer-ink)}
+.smhSavedVisualGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.smhSavedVisualGrid button{min-width:0;display:flex;flex-direction:column;gap:5px;padding:3px;border:1px solid var(--drawer-line);border-radius:13px;background:var(--drawer-soft);color:var(--drawer-ink);font-family:inherit;cursor:pointer;text-align:left;transition:transform .15s ease}
+.smhSavedVisualGrid button img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:10px;background:var(--drawer-line)}
+.smhSavedVisualGrid button span{font:600 11px/1.25 system-ui;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:27px;overflow-wrap:anywhere}
+.smhSavedVisualGrid button:focus-visible{outline:2px solid var(--drawer-ink);outline-offset:2px}
+.smhSavedVisualGrid button:disabled{opacity:.55}
+.smhSavedVisualGrid button:hover:not(:disabled){transform:translateY(-2px)}
+@media(prefers-reduced-motion:reduce){.smhSavedVisualGrid button{transition:none}.smhSavedVisualGrid button:hover:not(:disabled){transform:none}}

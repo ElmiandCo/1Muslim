@@ -3,6 +3,7 @@ import {useEffect,useState} from "react";
 import {createClient} from "../../utils/supabase/client";
 import {decodeSavedChatTitles,type SavedChatView} from "./home-saved-chat-titles.mjs";
 import {HUDHUD_HISTORY_CHANGED} from "../lib/hudhud-account-history";
+import HomeRecentVisuals from "./HomeRecentVisuals";
 
 /** Mounted only for the open drawer's authenticated owner. Existing account
  * memory, not a second history store. No transcript or provider call. */
@@ -70,6 +71,7 @@ export default function HomeSavedChats({ownerId,onSelect}:{ownerId:string;onSele
  if(view.status!=="ready"||(!view.rows.length&&!hasMore))return null;
  return <section className="smhSavedChats" aria-label="Saved chats">
   <h2>Conversations &amp; presentations</h2>
+  {onSelect&&view.rows.length>0&&<HomeRecentVisuals ownerId={ownerId} sessions={view.rows} onSelect={onSelect}/>}
   {view.rows.length>0&&<ul>{view.rows.map(row=><li key={row.id}>{onSelect?<button type="button" className="smhDrawerRow" disabled={Boolean(opening)} onClick={()=>{setOpening(row.id);void onSelect(row.id).finally(()=>setOpening(""))}}><span>{row.title}</span><i aria-hidden="true">›</i></button>:<a href={"/hudhud?session="+encodeURIComponent(row.id)}>{row.title}</a>}</li>)}</ul>}
   {hasMore&&<button type="button" className="smhDrawerRow" onClick={()=>void more()}>Load older conversations</button>}
   <a href="/settings#hudhud-ai" className="smhSavedChatsManage">Manage history <span aria-hidden="true">›</span></a>
