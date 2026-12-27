@@ -142,6 +142,35 @@ try{
       await page.waitForTimeout(300);
       assert.equal(await panel.getByText("Stale Alpha response",{exact:true}).count(),0);
       assert.equal(await img.count(),0);assert.equal(await draft.inputValue(),"");
+
+      // Closing the actual drawer must destroy private UI, not merely hide it.
+      // Verify that reopening starts with clean thread, filter and draft state.
+      await draft.fill("Private draft before close");
+      if(mobile)await tap(panel.getByRole("button",{name:"Back to conversations"}));
+      await tap(rowB);
+      await img.waitFor({state:"visible"});
+      await draft.fill("Private Beta draft before close");
+      await tap(drawer.getByRole("button",{name:"Close account menu",exact:true}));
+      await heading.waitFor({state:"detached"});
+      assert.equal(await panel.count(),0);
+      assert.equal(await page.getByRole("img",{name:"Shared photo",exact:true}).count(),0);
+      // Both intervals (5s message/12s inbox) must be torn down while closed.
+      // Ignore requests already in flight before unmount, then measure new traffic.
+      await page.waitForTimeout(500);
+      const afterClose=privateCalls.filter(x=>x.p==="/rest/v1/dm_messages"&&x.method==="GET").length;
+      await page.waitForTimeout(12500);
+      assert.equal(privateCalls.filter(x=>x.p==="/rest/v1/dm_messages"&&x.method==="GET").length,afterClose,tag+" no private chooser polling while closed");
+      await open();
+      await drawer.waitFor({state:"visible"});
+      await tap(drawer.getByRole("button",{name:"Messages",exact:true}));
+      await heading.waitFor({state:"visible"});
+      await rowB.waitFor({state:"visible"});
+      assert.equal(await all.getAttribute("aria-pressed"),"true");
+      assert.equal(await img.count(),0);
+      assert.equal(await draft.inputValue(),"");
+      await tap(rowB);
+      await img.waitFor({state:"visible"});
+      assert.equal(await draft.inputValue(),"",tag+" fresh draft after reopening");
       assert.ok(privateCalls.some(x=>x.p==="/rest/v1/dm_messages"&&x.method==="GET"));
      }
      assert.deepEqual(unexpectedWrites,[],tag+" only synthetic read markers and signed reads");
