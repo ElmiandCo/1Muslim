@@ -18,6 +18,7 @@ export default function FilesWorkspace(){
  const [files,setFiles]=useState<Entry[]>([]),[category,setCategory]=useState<Category>("All"),[search,setSearch]=useState(""),[selected,setSelected]=useState<string|null>(null),[note,setNote]=useState(""),[notice,setNotice]=useState("");
  const [tool,setTool]=useState<"files"|"notes"|"drawing">("files");
  const [editing,setEditing]=useState(false),[fileText,setFileText]=useState("");
+ const [failedFiles,setFailedFiles]=useState<File[]>([]);
  const opened=useRef(0);
  const input=useRef<HTMLInputElement>(null);
  const [client]=useState(()=>createClient());
@@ -57,18 +58,29 @@ export default function FilesWorkspace(){
   const {data:{user}}=await client.auth.getUser();
   if(!user||user.is_anonymous){setNotice("Sign in to save files permanently.");return 0;}
   setBusy(true);setUploadProgress({done:0,total:incoming.length});let saved=0,failed=0;
-  for(const file of incoming){
-   if(file.size>50*1024*1024){failed++;setUploadProgress({done:saved+failed,total:incoming.length});continue;}
-   const id=crypto.randomUUID(),path=user.id+"/"+id+"/"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(0,100);
-   const uploaded=await client.storage.from("one-files-private").upload(path,file,{contentType:file.type||"application/octet-stream",upsert:false});
-   if(uploaded.error){failed++;setUploadProgress({done:saved+failed,total:incoming.length});continue;}
-   const inserted=await client.from("one_files").insert({id,owner_id:user.id,name:file.name,kind:kindFor(file),mime_type:file.type||"application/octet-stream",byte_size:file.size,storage_path:path});
-   if(inserted.error){await client.storage.from("one-files-private").remove([path]);failed++;setUploadProgress({done:saved+failed,total:incoming.length});continue;}
-   saved++;setUploadProgress({done:saved+failed,total:incoming.length});
-  }
-  await refresh();setBusy(false);setCategory("All");setSearch("");
-  setNotice(saved+" file(s) saved to your private cloud library."+(failed?" "+failed+" failed; retry upload.":""));
-  return saved;
+  const retry:File[]=[],reasons=new Set<string>();
+  try{
+   for(const file of incoming){
+    try{
+     if(file.size>50*1024*1024)throw Error("Files must be under 50 MB.");
+     if(!file.size)throw Error("Empty files cannot be uploaded.");
+     const id=crypto.randomUUID(),path=user.id+"/"+id+"/"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(0,100);
+     const uploaded=await client.storage.from("one-files-private").upload(path,file,{contentType:file.type||"application/octet-stream",upsert:false});
+     if(uploaded.error)throw Error("Storage: "+uploaded.error.message.slice(0,110));
+     const inserted=await client.from("one_files").insert({id,owner_id:user.id,name:file.name,kind:kindFor(file),mime_type:file.type||"application/octet-stream",byte_size:file.size,storage_path:path});
+     if(inserted.error){await client.storage.from("one-files-private").remove([path]);throw Error("Library: "+inserted.error.message.slice(0,110));}
+     saved++;
+    }catch(error){
+     failed++;retry.push(file);
+     reasons.add(error instanceof Error?error.message:"Network error during upload.");
+    }finally{setUploadProgress({done:saved+failed,total:incoming.length})}
+   }
+   await refresh();setCategory("All");setSearch("");
+   setFailedFiles(retry);
+   const reason=[...reasons].slice(0,2).join(" · ");
+   setNotice(saved+" file(s) saved to your private cloud library."+(failed?" "+failed+" failed. "+reason:""));
+   return saved;
+  }finally{setBusy(false)}
  }
  function choose(event:ChangeEvent<HTMLInputElement>){void addFiles(Array.from(event.target.files??[]));event.target.value=""}
  async function openFile(item:Entry){
@@ -148,7 +160,7 @@ export default function FilesWorkspace(){
    <button aria-pressed={tool==="drawing"} type="button" onClick={()=>setTool("drawing")}>Drawing pad</button>
   </nav>
   <input className={styles.fileInput} ref={input} type="file" multiple aria-label="Select local files" onChange={choose}/>
-  {busy&&<div className={styles.uploadStatus} role="status" aria-live="polite"><span className={styles.loadingOrb} aria-hidden="true"/><span>Securing your files · {uploadProgress.done} of {uploadProgress.total}</span><div className={styles.progressTrack} role="progressbar" aria-label="Upload progress" aria-valuemin={0} aria-valuemax={uploadProgress.total||1} aria-valuenow={uploadProgress.done}><span style={{width:(uploadProgress.total?uploadProgress.done/uploadProgress.total*100:0)+"%"}}/></div></div>}{notice&&<p className={styles.notice} role="status">{notice}</p>}
+  {busy&&<div className={styles.uploadStatus} role="status" aria-live="polite"><span className={styles.loadingOrb} aria-hidden="true"/><span>Securing your files · {uploadProgress.done} of {uploadProgress.total}</span><div className={styles.progressTrack} role="progressbar" aria-label="Upload progress" aria-valuemin={0} aria-valuemax={uploadProgress.total||1} aria-valuenow={uploadProgress.done}><span style={{width:(uploadProgress.total?uploadProgress.done/uploadProgress.total*100:0)+"%"}}/></div></div>}{notice&&<p className={styles.notice} role="status">{notice}</p>}{failedFiles.length>0&&<button type="button" className={styles.retry} disabled={busy} onClick={()=>void addFiles(failedFiles)}>Retry {failedFiles.length} failed upload{failedFiles.length===1?"":"s"}</button>}
   {tool==="files"&&<section aria-label="Device gallery"><div className={styles.sectionTitle}><h2>Gallery</h2><span>{files.length} saved files</span></div>
    <label className={styles.search}><span aria-hidden="true">⌕</span><input type="search" placeholder="Find a file" aria-label="Find a file" value={search} onChange={event=>setSearch(event.target.value)}/></label>
    <nav className={styles.filters} aria-label="File categories">{CATEGORIES.map(value=><button type="button" key={value} aria-pressed={category===value} onClick={()=>setCategory(value)}>{value}</button>)}</nav>
