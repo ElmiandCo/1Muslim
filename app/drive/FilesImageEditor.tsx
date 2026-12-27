@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useState} from "react";
+import {useEffect,useState,type FormEvent} from "react";
 import {createClient} from "../../utils/supabase/client";
 import styles from "./FilesImageEditor.module.css";
 
@@ -46,7 +46,8 @@ export default function FilesImageEditor({file,onSave,onMakeAvatar,onClose}:{
  const [aiImage,setAiImage]=useState(""),[filter,setFilter]=useState<Filter>("Original"),[frame,setFrame]=useState<Frame>("None");
  const [prompt,setPrompt]=useState(""),[suggestions,setSuggestions]=useState<Suggestion|null>(null);
  const [busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState("");
- const [aiOpen,setAiOpen]=useState(false);
+ const [aiOpen,setAiOpen]=useState(false),[consentRequired,setConsentRequired]=useState(false);
+ const [signer,setSigner]=useState(""),[acknowledged,setAcknowledged]=useState(false);
  useEffect(()=>{
   let active=true,object="";
   setLoading(true);setError("");setSource(null);setSrc("");setAiImage("");setSuggestions(null);
@@ -59,6 +60,28 @@ export default function FilesImageEditor({file,onSave,onMakeAvatar,onClose}:{
   }).catch(()=>{if(active)setError("Could not open the original image.")}).finally(()=>{if(active)setLoading(false)});
   return()=>{active=false;if(object)URL.revokeObjectURL(object)};
  },[file.id,file.storage_path]);
+ useEffect(()=>{
+  if(!aiOpen)return;
+  const controller=new AbortController();
+  void fetch("/api/hudhud/image-consent",{cache:"no-store",signal:controller.signal}).then(response=>response.json())
+   .then(data=>{if(controller.signal.aborted)return;setConsentRequired(data.accepted===false);setSigner(data.name||"")})
+   .catch(()=>{});
+  return()=>controller.abort();
+ },[aiOpen]);
+ const acceptAdvisory=async(event:FormEvent)=>{
+  event.preventDefault();if(!acknowledged||signer.trim().length<2)return;
+  setBusy(true);setError("");
+  try{
+   const response=await fetch("/api/hudhud/image-consent",{
+    method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({name:signer.trim(),accepted:true}),cache:"no-store"
+   });
+   const data=await response.json() as {accepted?:boolean;error?:string};
+   if(!response.ok||!data.accepted)throw Error(data.error||"Could not save the advisory.");
+   setConsentRequired(false);
+  }catch(e){setError(e instanceof Error?e.message:"Could not save the advisory.")}
+  finally{setBusy(false)}
+ };
  const current=aiImage||src;
  const makeBlob=async()=>{
   if(!source)throw Error("Image is not ready.");
@@ -69,7 +92,8 @@ export default function FilesImageEditor({file,onSave,onMakeAvatar,onClose}:{
   setBusy(true);setError("");
   try{
    const response=await fetch("/api/drive/image-assist",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:file.id,action:"suggest"}),cache:"no-store"});
-   const data=await response.json() as {prompts?:string[];visibleText?:string;error?:string};
+   const data=await response.json() as {prompts?:string[];visibleText?:string;error?:string;consentRequired?:boolean};
+   if(data.consentRequired)setConsentRequired(true);
    if(!response.ok||!Array.isArray(data.prompts))throw Error(data.error||"Image scan is unavailable.");
    setSuggestions({prompts:data.prompts.slice(0,4),visibleText:data.visibleText||""});
   }catch(e){setError(e instanceof Error?e.message:"Image scan failed.")}
@@ -80,7 +104,8 @@ export default function FilesImageEditor({file,onSave,onMakeAvatar,onClose}:{
   setBusy(true);setError("");
   try{
    const response=await fetch("/api/drive/image-assist",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:file.id,action:"edit",prompt:prompt.trim()}),cache:"no-store"});
-   const data=await response.json() as {image?:string;error?:string};
+   const data=await response.json() as {image?:string;error?:string;consentRequired?:boolean};
+   if(data.consentRequired)setConsentRequired(true);
    if(!response.ok||!data.image?.startsWith("data:image/png;base64,"))throw Error(data.error||"AI edit is unavailable.");
    setAiImage(data.image);setFilter("Original");setFrame("None");
   }catch(e){setError(e instanceof Error?e.message:"AI edit failed.")}
@@ -109,11 +134,20 @@ export default function FilesImageEditor({file,onSave,onMakeAvatar,onClose}:{
   <div className={styles.ai}>
    <button className={styles.aiToggle} type="button" disabled={!source||busy} aria-expanded={aiOpen} onClick={()=>{setAiOpen(value=>!value);setError("")}}>✦ Improve with AI {aiOpen?"−":"+"}</button>
    {aiOpen&&<div className={styles.aiContent}><p>Your private image is sent to the AI provider only when you tap <b>Scan image</b> or <b>Generate edit</b>. AI requests may use image credits.</p>
-    <button type="button" className={styles.scan} disabled={busy} onClick={()=>void scan()}>{busy?"Working…":"Scan image for suggestions"}</button>
+    {consentRequired&&<form className={styles.advisory} onSubmit={event=>void acceptAdvisory(event)}>
+     <strong>Before using AI images</strong>
+     <p>The Prophet ﷺ warned against image-making (<a href="https://sunnah.com/bukhari:5950" target="_blank" rel="noreferrer">Sahih al-Bukhari 5950</a>). Scholars differ on digital imagery. HudHud avoids depictions of Allah and the prophets and encourages respectful artwork.</p>
+     <p>I understand HudHud's Islamic image-making advisory and take responsibility for my request and use of the result. 1Muslim remains responsible for its own safeguards.</p>
+     <label>Your name<input type="text" value={signer} maxLength={90} required autoComplete="name" onChange={e=>setSigner(e.target.value)} placeholder="Enter your name"/></label>
+     <label><input type="checkbox" required checked={acknowledged} onChange={e=>setAcknowledged(e.target.checked)}/> I understand and agree to continue creating AI images.</label>
+     <p className={styles.fine}>One-time acknowledgement saved to your account. No purchase required.</p>
+     <button className={styles.generate} type="submit" disabled={busy||!acknowledged||signer.trim().length<2}>Agree & continue</button>
+    </form>}
+    <button type="button" className={styles.scan} disabled={busy||consentRequired} onClick={()=>void scan()}>{busy?"Working…":"Scan image for suggestions"}</button>
     <div className={styles.choices}>{(suggestions?.prompts?.length?suggestions.prompts:PRESETS).map(text=><button type="button" key={text} disabled={busy} onClick={()=>setPrompt(text)}>{text}</button>)}</div>
     {suggestions?.visibleText&&<p className={styles.ocr}><strong>Text seen in photo:</strong> {suggestions.visibleText}</p>}
     <label className={styles.prompt}>What should change?<textarea maxLength={600} value={prompt} onChange={event=>setPrompt(event.target.value)} placeholder="e.g. Add a hat, keep the person's pose and background the same" rows={3}/></label>
-    <button type="button" className={styles.generate} disabled={busy||prompt.trim().length<8} onClick={()=>void improve()}>{busy?"Working…":"Generate edit ✦"}</button>
+    <button type="button" className={styles.generate} disabled={busy||consentRequired||prompt.trim().length<8} onClick={()=>void improve()}>{busy?"Working…":"Generate edit ✦"}</button>
     {aiImage&&<button type="button" className={styles.reset} onClick={()=>setAiImage("")} disabled={busy}>Return to original photo</button>}
    </div>}
   </div>
