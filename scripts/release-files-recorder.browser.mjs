@@ -87,6 +87,13 @@ try{
        if(entry.kind==="Videos"&&!download)return route.fulfill({status:403,body:"Fixture media unavailable",headers});
        forbidden.push("unexpected synthetic signed read");return route.abort();
       }
+      if(method==="GET"&&p.startsWith("/storage/v1/object/authenticated/one-files-private/")){
+       const item=entries.find(row=>p==="/storage/v1/object/authenticated/one-files-private/"+row.storage_path);
+       if(!item||wrongOwner||req.headers().authorization!=="Bearer "+auth.token){forbidden.push("private original cross-account read");return route.abort();}
+       if(item.kind==="Documents")return route.fulfill({body:"fixture text",headers:{...headers,"content-type":"text/plain"}});
+       if(item.kind==="Photos")return route.fulfill({body:png,headers:{...headers,"content-type":"image/png"}});
+       return route.abort();
+      }
       if(method==="GET"&&p==="/auth/v1/user"&&wrongOwner)return route.fulfill({json:{id:"22222222-2222-4222-8222-222222222222",aud:"authenticated",role:"authenticated",app_metadata:{provider:"email"},user_metadata:{},created_at:"2026-12-01T00:00:00Z"},headers});
       if(method==="GET"&&["/auth/v1/user","/rest/v1/profiles"].includes(p))return route.continue();
       if(method==="GET"&&p==="/rest/v1/one_files"){
@@ -148,6 +155,7 @@ try{
     // The actual mounted Download must sign again and request the fresh attachment.
     const docOpen=signResponse("/fixture/doc.txt");
     await tap("Open Fixture.txt");await docOpen;await detail.waitFor();
+    await page.getByText("fixture text",{exact:true}).waitFor();
     await tap("Download");
     await until(()=>reads.some(v=>v.id==="fixture-doc"),"document download requested");
     assert.deepEqual(signs.filter(v=>v.id==="fixture-doc").map(v=>v.token),["fixture-doc-1","fixture-doc-2"],tag+" fresh signed download");
@@ -157,6 +165,15 @@ try{
     await tap("Open Fixture.png");
     await page.waitForFunction(()=>{const el=document.querySelector('section[aria-label="Selected device file"] img');return el?.complete&&el.naturalWidth>0});
     assert.deepEqual(reads.filter(v=>v.id==="fixture-photo").map(v=>v.token),["fixture-photo-1","fixture-photo-2"],tag+" bounded mounted image renewal");
+    await tap("✦ Edit image");
+    const imageStudio=page.getByRole("region",{name:"Edit selected photo"});
+    await imageStudio.waitFor();
+    await imageStudio.getByRole("button",{name:"Glow",exact:true}).click();
+    assert.equal(await imageStudio.getByRole("button",{name:"Glow",exact:true}).getAttribute("aria-pressed"),"true",tag+" working browser image filter");
+    await imageStudio.getByRole("button",{name:"Gallery",exact:true}).click();
+    assert.equal(await imageStudio.getByRole("button",{name:"Gallery",exact:true}).getAttribute("aria-pressed"),"true",tag+" working image frame selection");
+    await imageStudio.getByRole("button",{name:"Cancel",exact:true}).click();
+    await imageStudio.waitFor({state:"hidden"});
     await tap("Close file preview");
     // Native audio metadata must load after the first signed read fails.
     await tap("Open Fixture.wav");
