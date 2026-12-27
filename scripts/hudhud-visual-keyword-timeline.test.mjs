@@ -546,3 +546,13 @@ test("Incidental exact vehicle models cannot replace catalogue-owned narration s
  const comparison=hudHudVisualKeywordCues("Compare cars","The Porsche 911 and Ferrari F40 are different cars.");
  assert.deepEqual(comparison.filter(c=>c.kind==="vehicle").map(c=>c.query),["Porsche 911","Ferrari F40"]);
 });
+
+
+test("Explicit natural-language image opt-out blocks every narration cue lane",()=>{
+ const answer="1. Family road trip: Pack a Toyota Camry.\n2. Planning Salah: Stop for prayer.\n3. Halal Food: Pack halal meals.\n4. Entertainment & Learning: Read books.";
+ for(const question of ["Don't show images","Don’t show me any photos","Do not include pictures","Never fetch images","Explain family travel without any images","No images please","text-only","without photos"]){
+  assert.deepEqual(hudHudVisualKeywordCues(question,answer),[],question);
+  assert.deepEqual(hudHudKeywordImageTopics(question,answer),[],question);
+ }
+ assert.ok(hudHudVisualKeywordCues("what about Muslim family road trip car",answer).length>=3);
+});
