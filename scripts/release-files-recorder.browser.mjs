@@ -121,6 +121,8 @@ try{
     const page=await ctx.newPage();
     page.setDefaultTimeout(15000);
     page.on("pageerror",e=>errors.push(e.message));
+    const fixtureRequests=[];
+    page.on("request",req=>{const u=new URL(req.url());if(u.pathname.startsWith("/storage/")||u.pathname.startsWith("/auth/"))fixtureRequests.push(req.method()+" "+u.pathname)});
     await page.addInitScript(()=>{
      if(location.hostname!=="127.0.0.1")return;
      const probe={mode:"defer",calls:0,pending:null,tracks:[],contexts:[]};
@@ -154,7 +156,17 @@ try{
     // Model expiry with an invalid first token, without real time or remote calls.
     // The actual mounted Download must sign again and request the fresh attachment.
     const docOpen=signResponse("/fixture/doc.txt");
-    await tap("Open Fixture.txt");await docOpen;await detail.waitFor();
+    await tap("Open Fixture.txt");
+    try{await docOpen}catch(error){
+     const state=await page.evaluate(()=>({
+      hidden:document.hidden,
+      currentView:document.querySelector('[aria-label="Selected device file"]')?.textContent?.slice(0,550),
+      body:document.body.innerText.slice(0,750)
+     }));
+     console.error("FILES SIGN DEBUG",JSON.stringify({tag,state,signs,reads,forbidden,errors,authCalls:auth.calls.slice(-8),requests:fixtureRequests.slice(-30)}));
+     throw error;
+    }
+    await detail.waitFor();
     await page.getByText("fixture text",{exact:true}).waitFor();
     await tap("Download");
     await until(()=>reads.some(v=>v.id==="fixture-doc"),"document download requested");
