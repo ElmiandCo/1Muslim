@@ -56,7 +56,11 @@ test("clean 1LiveReCents shell does not turn owner verification into fake activi
  assert.match(groups,/setInterval\(.*1000\)/);
  assert.match(groups,/reduced\|\|expanded\|\|hovered\|\|focused/);
  assert.match(groups,/slice\(0,10\)/);
- assert.match(groups,/key=\{group.group\}/);
+ assert.equal((groups.match(/key=\{groupKey\} groupKey=\{groupKey\}/g)||[]).length,2);
+ assert.match(groups,/const groupKey="current:"\+group\.group/);
+ assert.match(groups,/const groupKey="prior:"\+group\.group/);
+ assert.match(groups,/data-recent-group=\{groupKey\}/);
+ assert.doesNotMatch(groups,/key=\{group\.group\}/);
  assert.match(drawer,/smhPinnedHome" onClick=\{onClose\}/);
  assert.match(drawer,/src="\/images\/1liverecents-wordmark.png"/);
  assert.match(drawer,/onClick=\{\(\)=>navigate\("\/drive"\)\}/);
