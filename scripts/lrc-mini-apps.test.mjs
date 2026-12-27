@@ -16,7 +16,7 @@ test("one quick-launch grid shares the single LiveRecents drawer",()=>{
 test("mini apps launch only existing first-party pages or the Home game event",()=>{
  for(const [label,path] of [
   ["1Shop","/shop"],["DeepWatch","/deepwatch"],["Stories","/stories"],
-  ["1News","/qibla"],["Qur’an","/quran-library"],
+  ["1News","/qibla/newsroom"],["Qur’an","/quran-library"],
  ]){
   assert.ok(launcher.includes('label:"'+label+'"'),label);
   assert.ok(launcher.includes('href:"'+path+'"'),path);

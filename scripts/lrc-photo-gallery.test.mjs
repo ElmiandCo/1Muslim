@@ -38,7 +38,7 @@ test("visuals use private saved-session reads and the existing Home restore only
  assert.match(ui,/x-hudhud-owner/);
  assert.match(ui,/onSelect\(topic\.id\)/);
  assert.doesNotMatch(ui,/\/api\/web-search|\/api\/discover\/ask|localStorage|sessionStorage/);
- assert.match(parent,/<HomeRecentVisuals ownerId=\{ownerId\} sessions=\{view\.rows\} onSelect=\{onSelect\}\/>/);
+ assert.match(parent,/<HomeRecentVisuals ownerId=\{ownerId\} sessions=\{view\.rows\} onSelect=\{onSelect\} onOpenVisuals=\{onOpenVisuals\}\/>/);
 });
 
 import {sanitizeSavedPhotoManifest} from "../app/lib/hudhud-saved-photo-manifest.mjs";

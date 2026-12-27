@@ -9,7 +9,7 @@ const APPS:readonly MiniApp[]=[
  {label:"Games",kind:"games",event:HUDHUD_GAME_OPEN_EVENT},
  {label:"DeepWatch",kind:"watch",href:"/deepwatch"},
  {label:"Stories",kind:"stories",href:"/stories"},
- {label:"1News",kind:"news",href:"/qibla"},
+ {label:"1News",kind:"news",href:"/qibla/newsroom"},
  {label:"Qur’an",kind:"quran",href:"/quran-library"},
 ];
 
