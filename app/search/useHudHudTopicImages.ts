@@ -18,6 +18,7 @@ import {rankHudHudImageResults} from "../../lib/server/hudhud-image-rank";
 import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "../lib/hudhud-public-scene-topics";
 import {hudHudVisualFacetQueries} from "../lib/hudhud-visual-facets.mjs";
 import {hudHudPhotoAssetKey} from "../lib/hudhud-smart-photo-filmstrip";
+import {hudHudReserveSpokenPhotos} from "../lib/hudhud-spoken-photo-sync";
 import type {ImageSearchResponse} from "../../lib/server/one-muslim-image-search";
 
 import {constraints,matchesContext,searchTerm,subjectOf,visualVersion} from "../lib/hudhud-visual-training";
@@ -259,11 +260,14 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
   combined.sort((a,b)=>Number(priority.has(b))-Number(priority.has(a)));
  }
  const seen=new Set<string>();
- return combined.filter(photo=>{
+ const eligible=combined.filter(photo=>{
   const identity=hudHudPhotoAssetKey(photo.imageUrl);
   if(screenSubject&&!hudHudScreenPosterCaptionMatches(photo.title,screenSubject))return false;
    if(spaceDiscovery&&!hudHudBroadSpaceCaptionMatches(photo.title))return false;
   if(!matchesContext(photo.title,screenQuery||question)||!topicalTitle(photo.title,question)||!visualEvidence(photo.title,screenSubject?null:compound)||noWebPhotos||blockedMedia||historicalImageEvidence(photo.title,question)===false||!safeGalleryUrl(photo.pageUrl)||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,screenQuery||question)||seen.has(identity))return false;
   seen.add(identity);return true;
- }).slice(0,Math.max(1,imageLimit));
+ });
+ // Overview/Explore images must not exhaust the shared presentation pool
+ // before the independently retrieved narration subjects can be displayed.
+ return hudHudReserveSpokenPhotos(eligible,decision.keywordCues,Math.max(1,imageLimit),hudHudPhotoAssetKey);
 }

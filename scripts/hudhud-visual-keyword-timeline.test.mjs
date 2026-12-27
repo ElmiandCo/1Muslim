@@ -637,3 +637,29 @@ test("Exact public narration queries reject lexical lookalikes before the first 
   }
  }
 });
+
+test("Eligible overview photos cannot exhaust the final presentation pool before distinct spoken subjects",()=>{
+ const {spokenPhotos}=hudHudMediaTestModules();
+ const q="what about Muslim family road trip car";
+ const answer="1. Choosing a family car: Pack luggage.\n2. Planning Salah: Stop for prayer.\n3. Halal Food: Eat.\n4. Entertainment and Learning: Read books.\n5. Family Bonding: Spend time together.";
+ const cues=hudHudVisualKeywordCues(q,answer);
+ assert.equal(new Set(cues.map(cue=>cue.query)).size,5);
+ const photo=(title,id)=>({title,imageUrl:"https://fixture.invalid/"+id+".jpg"});
+ const overview=Array.from({length:12},(_,i)=>photo("Family minivan with luggage","van"+i));
+ const scenes=[photo("Muslim prayer in mosque","salah"),photo("Halal food picnic","food"),
+  photo("Children reading educational books","learning"),photo("Family together outdoor picnic","bonding")];
+ const key=url=>url.split("?")[0];
+ const photos=[...overview,...scenes];
+ const result=spokenPhotos.hudHudReserveSpokenPhotos(photos,cues,5,key);
+ assert.deepEqual(result.map(p=>p.title),[overview[0].title,...scenes.map(p=>p.title)]);
+ const roomy=spokenPhotos.hudHudReserveSpokenPhotos(photos,cues,8,key);
+ assert.equal(roomy[0],overview[0]);
+ assert.ok(scenes.every(scene=>roomy.includes(scene)));
+ const missing=spokenPhotos.hudHudReserveSpokenPhotos(overview,cues,5,key);
+ assert.ok(missing.every(p=>overview.includes(p)));
+ const duplicate={...scenes[0],imageUrl:scenes[0].imageUrl+"?width=800"};
+ const dedup=spokenPhotos.hudHudReserveSpokenPhotos([...overview,duplicate,...scenes],cues,8,key);
+ assert.equal(new Set(dedup.map(p=>key(p.imageUrl))).size,dedup.length);
+ assert.deepEqual(spokenPhotos.hudHudReserveSpokenPhotos(photos,[],3,key),photos.slice(0,3));
+ assert.deepEqual(spokenPhotos.hudHudReserveSpokenPhotos(photos,cues,0,key),[]);
+});

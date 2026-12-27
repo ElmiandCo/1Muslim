@@ -72,6 +72,49 @@ export function hudHudPhotoMatchesSpokenCue(title:string,cue:HudHudKeywordCue):b
  return hudHudSourceMatchesSubject(title,cue.query);
 }
 
+/** Preserve the opening photo when there is room, then reserve one distinct
+ * eligible asset per spoken subject before overview alternatives fill the cap.
+ * All input photos have already passed the caller's source/safety gates.
+ * Missing subjects stay missing; never fabricate a match or duplicate an asset.
+ */
+export function hudHudReserveSpokenPhotos<T extends HudHudCueImage>(
+ photos:readonly T[],cues:readonly HudHudKeywordCue[],limit:number,
+ assetKey:(url:string)=>string
+):T[]{
+ const cap=Math.max(0,Math.floor(limit));
+ if(!cap)return [];
+ const unique=new Map<string,HudHudKeywordCue>();
+ for(const cue of cues){
+  const key=cue.query.trim().toLowerCase();
+  if(key&&!unique.has(key))unique.set(key,cue);
+ }
+ const subjects=[...unique.values()];
+ if(subjects.length<2)return photos.slice(0,cap);
+ const chosen:T[]=[];
+ const seen=new Set<string>();
+ const add=(photo:T)=>{
+  const key=assetKey(photo.imageUrl);
+  if(!key||seen.has(key)||chosen.length>=cap)return false;
+  seen.add(key);chosen.push(photo);return true;
+ };
+ // Retain overview precedence only when it cannot crowd out an actual beat.
+ const opening=cap>subjects.length?photos[0]:undefined;
+ if(opening)add(opening);
+ const openingCue=opening?subjects.find(cue=>hudHudPhotoMatchesSpokenCue(opening.title,cue)):undefined;
+ for(const cue of subjects){
+  if(chosen.length>=cap)break;
+  if(cue===openingCue)continue;
+  const candidate=photos.find(photo=>!seen.has(assetKey(photo.imageUrl))&&
+   hudHudPhotoMatchesSpokenCue(photo.title,cue));
+  if(candidate)add(candidate);
+ }
+ for(const photo of photos){
+  if(chosen.length>=cap)break;
+  add(photo);
+ }
+ return chosen;
+}
+
 /** Find which meaningful phrase is being said, NOT which word elapsed from a
  * wall-clock interval. Hold the last meaningful cue across connector words.
  * No cue is emitted before speech reaches its first referenced word. */
