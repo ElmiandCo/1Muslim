@@ -54,3 +54,24 @@
 .avatar{position:relative;box-sizing:border-box;aspect-ratio:1/1;overflow:hidden}
 .avatar img{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;border-radius:50%}
 @media(prefers-reduced-motion:reduce){.tabs button{transition:none}}
+
+/* A Home drawer is narrow even in a desktop viewport. Use the actual
+   Messenger width so a mounted drawer does not clip the conversation pane. */
+.root{container-name:home-messenger;container-type:inline-size;min-width:0}
+@container home-messenger (max-width:600px){
+ .heading{padding:12px 13px 16px;font-size:11px;gap:6px}
+ .panel{grid-template-columns:minmax(0,1fr);height:min(74dvh,720px);min-height:0;margin:0 8px 12px}
+ .sidebar,.thread{grid-column:1;grid-row:1}
+ .mobileHidden,.mobileHiddenThread{display:none}
+ .back{display:block;flex-shrink:0}
+ .thread{height:100%}
+ .threadHeader{min-height:65px;gap:6px;padding:8px}
+ .threadHeader>span:last-child{overflow-wrap:anywhere}
+ .threadHeader>a{flex-shrink:0}
+ .messages{flex:1 1 0;min-height:0}
+ .title{font-size:15px;padding:12px 8px;gap:4px}
+ .titleActions{gap:4px;flex-shrink:0}
+ .titleActions .expand{padding:0 7px;font-size:10px}
+ .composer{gap:6px;padding:8px}
+ .composer button{flex-shrink:0;width:36px}
+}

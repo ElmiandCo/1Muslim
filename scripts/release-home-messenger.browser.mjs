@@ -115,6 +115,13 @@ try{
       await heading.waitFor({state:"visible"});
       assert.ok(["/","/search"].includes(new URL(page.url()).pathname),tag+" still on Home");
       const panel=heading.locator("xpath=../..");
+      const width=await panel.evaluate(el=>el.getBoundingClientRect().width);
+      const compact=mobile||width<=600;
+      if(compact){
+       const grid=heading.locator("xpath=../following-sibling::*[1]");
+       const columns=await grid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/));
+       assert.equal(columns.length,1,tag+" narrow mounted Messenger uses one pane");
+      }
       const rowA=panel.getByRole("button",{name:/Fixture Alpha/}),rowB=panel.getByRole("button",{name:/Fixture Beta/});
       await rowA.waitFor({state:"visible"});await rowB.waitFor({state:"visible"});
       const portrait=rowA.locator("img");
@@ -131,11 +138,11 @@ try{
       for(let i=0;i<100&&!releaseHeld;i++)await page.waitForTimeout(100);
       assert.equal(typeof releaseHeld,"function",tag+" held Alpha read");
       await draft.fill("Alpha unsent draft");
-      if(mobile)await tap(panel.getByRole("button",{name:"Back to conversations"}));
+      if(compact)await tap(panel.getByRole("button",{name:"Back to conversations"}));
       await tap(rowB);assert.equal(await draft.inputValue(),"");
       const img=panel.getByRole("img",{name:"Shared photo",exact:true});
       await img.waitFor({state:"visible"});await img.evaluate(el=>el.decode());
-      if(mobile)await tap(panel.getByRole("button",{name:"Back to conversations"}));
+      if(compact)await tap(panel.getByRole("button",{name:"Back to conversations"}));
       await tap(rowA);
       await panel.getByText("Fresh Alpha conversation",{exact:true}).waitFor({state:"visible"});
       releaseHeld();releaseHeld=undefined;
@@ -146,7 +153,7 @@ try{
       // Closing the actual drawer must destroy private UI, not merely hide it.
       // Verify that reopening starts with clean thread, filter and draft state.
       await draft.fill("Private draft before close");
-      if(mobile)await tap(panel.getByRole("button",{name:"Back to conversations"}));
+      if(compact)await tap(panel.getByRole("button",{name:"Back to conversations"}));
       await tap(rowB);
       await img.waitFor({state:"visible"});
       await draft.fill("Private Beta draft before close");
@@ -167,7 +174,7 @@ try{
       await rowB.waitFor({state:"visible"});
       assert.equal(await all.getAttribute("aria-pressed"),"true");
       assert.equal(await img.count(),0);
-      if(!mobile)assert.equal(await draft.inputValue(),"");
+      if(!compact)assert.equal(await draft.inputValue(),"");
       await tap(rowB);
       await img.waitFor({state:"visible"});
       assert.equal(await draft.inputValue(),"",tag+" fresh draft after reopening");
