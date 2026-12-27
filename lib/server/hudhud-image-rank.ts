@@ -146,7 +146,9 @@ export function rankHudHudImageResults(items:ImageSearchResult[],query:string):I
   // Match ALL named characters in a source caption. An illustration of
   // one "Tom" cannot replace a source image of the full "Tom and Jerry".
   const exactNamedTitle=!namedPublicTitle||hudHudMediaTitleMatchesCaption(item.title,namedPublicTitle);
-  const relevant=exactNamedTitle&&yearMatch&&accurateColor&&
+  // An exact allowlisted narration query requires its own caption evidence.
+  // Shared lexical tokens (e.g. nature/landscape) cannot substitute another beat.
+  const relevant=(!publicTopic||aliasMatches)&&exactNamedTitle&&yearMatch&&accurateColor&&
    (!historical||historicalTitle.test(item.title))&&(
    // A truthful "Bee close-up" title must not require provider filler like
    // "flower pollination nature" to become valid; similarly butterfly plurals.

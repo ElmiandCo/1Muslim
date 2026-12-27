@@ -612,3 +612,24 @@ test("Explicit image opt-out also closes the actual media plan and Home network 
  assert.match(hook,/const noWebPhotos=hudHudImageOptOut\(question\)\|\|hudHudConversationNeedsNoWebPhotos\(question\)/);
  assert.match(hook,/const subjects=blockedMedia\|\|noWebPhotos\|\|skipWeb\?\[\]/);
 });
+
+
+test("Exact public narration queries reject lexical lookalikes before the first image or shared cache",()=>{
+ const {rank}=hudHudMediaTestModules();
+ const fixtures=[
+  ["Hollywood Sign California","Hollywood California studio","Hollywood Sign above Los Angeles"],
+  ["Texas state map","Texas state football","Texas state outline map"],
+  ["forest trees nature landscape","desert nature landscape","Forest"],
+  ["mountain nature landscape","ocean nature landscape","Mountain range"],
+  ["bee flower pollination nature","flower pollination nature illustration","Bee close-up"],
+  ["halal food meals picnic","food meals picnic","Halal food"],
+  ["family road trip minivan SUV luggage","sports car road trip luggage","Family minivan with luggage"]
+ ];
+ const photo=(title,id)=>({title,imageUrl:"https://fixture.invalid/"+id+".jpg",
+  pageUrl:"https://fixture.invalid/"+id,source:"fixture.invalid",width:1200,height:800});
+ for(const [query,wrong,right] of fixtures){
+  const bad=photo(wrong,"wrong"),good=photo(right,"right");
+  assert.deepEqual(rank.rankHudHudImageResults([bad,good],query).map(p=>p.title),[right],query);
+  assert.deepEqual(rank.rankHudHudImageResults([bad],query),[],query);
+ }
+});
