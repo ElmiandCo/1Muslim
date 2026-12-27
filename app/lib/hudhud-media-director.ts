@@ -17,6 +17,24 @@ export type HudHudMediaPlan={
  videoSubject?:string|null;
 };
 
+/** Preserve distinct narrated retrieval identities under the existing cap.
+ * Keep the opening subject first; only when the ordinary pool overflows,
+ * reserve space for explicit speech cues before incidental source topics.
+ * Provider/cache labels are case-insensitive; preserve first spelling. */
+export function hudHudBoundedPresentationTopics(original:string[],openTopics:string[],keywordTopics:string[],publicTopics:string[]):string[]{
+ const unique=(topics:string[])=>{
+  const seen=new Set<string>();
+  return topics.filter(topic=>{
+   const key=topic.trim().replace(/\s+/g," ").toLowerCase();
+   if(!key||seen.has(key))return false;
+   seen.add(key);return true;
+  });
+ };
+ const ordinary=unique([...original,...openTopics.slice(0,1),...keywordTopics,...openTopics.slice(1),...publicTopics]);
+ if(ordinary.length<=12)return ordinary;
+ return unique([...original.slice(0,1),...openTopics.slice(0,1),...keywordTopics,...original.slice(1),...openTopics.slice(1),...publicTopics]).slice(0,12);
+}
+
 /** HudHud makes an editorial media decision per answer, not a fixed image count.
  * Source availability and relevance override these targets: never pad with
  * unrelated media or claim a video exists before it's been checked.
@@ -54,7 +72,7 @@ export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
  const identified=noImages||privateInfo||exactVerse?null:hudHudResolvedScreenTitle(question,answer);
  const broadSpace=!noImages&&!exactVerse&&!privateInfo&&isBroadSpaceExploration(question);
  const topics=broadSpace?["astronaut spacewalk Earth","solar system planets","galaxies nebula",...original].slice(0,10):identified?original:canonical?[...new Set([canonical,...keywordTopics])].slice(0,10):singlePhotoTurn?[original[0]]:
-  [...new Set([...original,...openTopics.slice(0,1),...keywordTopics,...openTopics.slice(1),...publicTopics])].slice(0,12);
+  hudHudBoundedPresentationTopics(original,openTopics,keywordTopics,publicTopics);
  const subject=topics[0]||null;
  const wordCount=answer.trim().split(/\s+/).filter(Boolean).length;
  const narrative=(question+" "+answer).slice(0,1800);

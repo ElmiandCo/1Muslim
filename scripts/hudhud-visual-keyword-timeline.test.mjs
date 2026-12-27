@@ -516,3 +516,19 @@ test("A single open heading is protected when the known heading is excluded by t
  assert.deepEqual(hudHudVisualKeywordCues(question,"## Camouflage\nBirds fly. Cats walk.").map(c=>c.query),["birds wildlife photography","domestic cat animal"]);
  assert.deepEqual(hudHudVisualKeywordCues("No images please",answer),[]);
 });
+
+
+test("Bounded presentation retrieval reserves explicit cues before incidental models and dedupes cache identities",()=>{
+ const {director}=hudHudMediaTestModules();
+ const opening="family road trip minivan SUV luggage";
+ const cues=["Muslim salah prayer mosque","halal food meals picnic","family children educational activities books games","family bonding together outdoor picnic activities"];
+ const incidental=Array.from({length:11},(_,i)=>"Incidental model "+i);
+ const pick=director.hudHudBoundedPresentationTopics;
+ const crowded=pick([opening,...incidental],[],[opening.toUpperCase(),...cues],[" HALAL  FOOD MEALS PICNIC ","other scene"]);
+ assert.equal(crowded.length,12);
+ assert.deepEqual(crowded.slice(0,5),[opening,...cues]);
+ assert.equal(new Set(crowded.map(x=>x.trim().replace(/\s+/g," ").toLowerCase())).size,12);
+ assert.deepEqual(pick([opening,"Toyota Sienna"],[],[...cues],[]),[opening,"Toyota Sienna",...cues]);
+ assert.deepEqual(pick([],["Octopuses","octopuses Camouflage"],["OCTOPUSES CAMOUFLAGE"],[]),["Octopuses","OCTOPUSES CAMOUFLAGE"]);
+ assert.deepEqual(pick([],[],[],[]),[]);
+});
