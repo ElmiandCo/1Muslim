@@ -40,3 +40,20 @@ test("visuals use private saved-session reads and the existing Home restore only
  assert.doesNotMatch(ui,/\/api\/web-search|\/api\/discover\/ask|localStorage|sessionStorage/);
  assert.match(parent,/<HomeRecentVisuals ownerId=\{ownerId\} sessions=\{view\.rows\} onSelect=\{onSelect\}\/>/);
 });
+
+import {sanitizeSavedPhotoManifest} from "../app/lib/hudhud-saved-photo-manifest.mjs";
+test("consented future Home saves retain up to six real sourced photos",()=>{
+ const source=Array.from({length:8},(_,i)=>image("scene-"+i));
+ const sanitized=sanitizeSavedPhotoManifest([...source,source[0]]);
+ assert.equal(sanitized.length,6);
+ assert.equal(sanitized[0].imageUrl,source[0].imageUrl);
+ assert.equal(sanitizeSavedPhotoManifest([{...image("bad"),imageUrl:"https://10.0.0.1/a"}]).length,0);
+ assert.equal(sanitizeSavedPhotoManifest([{...image("bad"),thumbnailUrl:"https://example.com/photo?token=secret"}]).length,0);
+ const api=readFileSync("app/api/hudhud/memory/route.ts","utf8");
+ const history=readFileSync("app/search/useHomeAccountHistory.ts","utf8");
+ assert.match(api,/if\(!pref\?\.enabled\)return reply/);
+ assert.match(api,/sanitizeSavedPhotoManifest\(value\.images\)\.filter\(image=>hudHudFamilyPhotoMetadataAllowed\(image\)\)/);
+ assert.match(api,/payload\.length>45000/);
+ assert.match(api,/eq\("user_id",user\.id\)/);
+ assert.match(history,/line\.images\.slice\(0,6\)/);
+});
