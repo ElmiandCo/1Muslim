@@ -170,7 +170,7 @@ test("actual mounted stage restarts safely, uses private live words and offers t
 
 test("Shahada account changes invalidate pending capture, private text and late completion",()=>{
  const source=readFileSync(new URL("../app/components/HudHudShahadaV2.tsx",import.meta.url),"utf8");
- for(const marker of ["db.auth.onAuthStateChange((event,session)=>","event===\"SIGNED_OUT\"||(userId.current&&next!==userId.current)","identityEpoch.current++;userId.current=\"\";stop(false)","setAuthBlocked(true);setTranscript(\"\");setTypedDeclaration(\"\");setHelpQuestion(\"\");setHelpAnswer(\"\")","if(!current())return;\n   if(userError||!user||user.id!==owner||user.is_anonymous===true)throw Error(","update(record).eq(\"id\",owner)\n    .select(\"id,shahada_verified_at\").maybeSingle();\n   if(!current())return;","reminders.current.push(setTimeout(()=>{","subscription.unsubscribe()","authBlocked?<p role=\"alert\">{message}"])assert.ok(source.includes(marker),marker);
+ for(const marker of ["db.auth.onAuthStateChange((event,session)=>","event===\"SIGNED_OUT\"||(userId.current&&next!==userId.current)","identityEpoch.current++;userId.current=\"\";stop(false)","setAuthBlocked(true);setTranscript(\"\");setTypedDeclaration(\"\");setHelpQuestion(\"\");setHelpAnswer(\"\")","if(!current())return;\n   if(userError||!user||user.id!==owner||user.is_anonymous===true)throw Error(","update(record).eq(\"id\",owner).is(\"shahada_verified_at\",null)\n    .select(\"id,shahada_verified_at\").maybeSingle();\n   if(!current())return;","reminders.current.push(setTimeout(()=>{","subscription.unsubscribe()","authBlocked?<p role=\"alert\">{message}"])assert.ok(source.includes(marker),marker);
 });
 
 test("Shahada completion requires confirmation of the saved owner profile",()=>{
@@ -178,7 +178,7 @@ test("Shahada completion requires confirmation of the saved owner profile",()=>{
  const start=source.indexOf("const finalize=useCallback");
  const end=source.indexOf("const finalizeRef=",start);
  const save=source.slice(start,end);
- assert.match(save,/update\(record\)\.eq\("id",owner\)\s*\.select\("id,shahada_verified_at"\)\.maybeSingle\(\)/);
+ assert.match(save,/update\(record\)\.eq\("id",owner\)\.is\("shahada_verified_at",null\)\s*\.select\("id,shahada_verified_at"\)\.maybeSingle\(\)/);
  assert.match(save,/if\(updateError\)throw Error\(/);
  assert.match(save,/if\(!confirmed\|\|confirmed\.id!==owner\|\|!confirmed\.shahada_verified_at\)/);
  assert.match(save,/if\(!confirmed&&path\)await db\.storage/);
@@ -357,4 +357,36 @@ test('explicit canonical profile return overrides stale prior-work storage witho
  assert.equal(choose('/onboarding','?method=audio','/auth/callback'),'/search');
  assert.equal(choose('/onboarding','?method=audio',null,'/profile'),'/profile');
  assert.equal(choose('/onboarding','?method=audio',null,'//evil.example'),'/search');
+});
+
+test("uncertain Shahada completion closes capture until fresh entry and concurrent verification is never overwritten",async()=>{
+ const source=readFileSync(new URL("../app/components/HudHudShahadaV2.tsx",import.meta.url),"utf8");
+ const section=source.slice(source.indexOf("const finalize=useCallback"),source.indexOf("const finalizeRef=")).trim();
+ const body=section.slice(section.indexOf("=>{")+3,section.lastIndexOf(" },[")).replace("let path:string|null=null","let path=null").replace("const record:Record<string,string|null>=","const record=");
+ async function run(scenario){
+  const owner={current:"member-a"},epoch={current:1},saved={current:false};
+  let blocked=false,history=0,uploads=0,updates=0,verified=scenario==="preverified",removes=0,cas=false,state="";
+  const readQuery={eq(key,value){assert.equal(key,"id");assert.equal(value,"member-a");return this},async maybeSingle(){return {data:{id:"member-a",shahada_verified_at:verified?"saved":null},error:scenario==="precheck-error"?{}:null}}};
+  const writeQuery={eq(key,value){assert.equal(key,"id");assert.equal(value,"member-a");return this},is(key,value){assert.equal(key,"shahada_verified_at");assert.equal(value,null);cas=true;return this},select(){return this},async maybeSingle(){
+   if(scenario==="race")verified=true;
+   if(cas&&verified)return {data:null,error:null};
+   verified=true;
+   if(scenario==="throw-after-commit")throw Error("lost");
+   if(scenario==="transport-lost-after-commit")return {data:null,error:{}};
+   return {data:{id:"member-a",shahada_verified_at:"saved"},error:null};
+  }};
+  const db={auth:{getUser:async()=>({data:{user:{id:"member-a"}}})},storage:{from:()=>({upload:async()=>{uploads++;return {error:scenario==="upload-error"?{}:null}},remove:async()=>{removes++;return {error:null}}})},from:()=>({select:()=>readQuery,update:()=>{updates++;return writeQuery}}),rpc:async()=>({})};
+  const vars={userId:owner,identityEpoch:epoch,previewEpoch:{current:0},mounted:{current:true},saved,createClient:()=>db,terms:true,historyEnabled:false,recordOnboardingHistory:async()=>{history++},language:"en",setState:x=>state=x,setMessage:()=>{},setAuthBlocked:x=>blocked=x,setTerms:()=>{},setHistoryEnabled:()=>{},setTranscript:()=>{},setTypedDeclaration:()=>{},setHelpQuestion:()=>{},setHelpAnswer:()=>{},setManual:()=>{},sessionStorage:{setItem:()=>{}},window:{dispatchEvent:()=>{}},Event:class{},setReviewPending:()=>{},document:{hidden:true},previewRef:{current:null},setPreviewUrl:()=>{},reminders:{current:[]},setTimeout:()=>0,onComplete:null,router:{replace:()=>{}},readShahadaReturn:()=>"/search",URL:{createObjectURL:()=>""}};
+  const fn=new Function(...Object.keys(vars),"method","clip","return (async()=>{"+body+"})()");
+  await fn(...Object.values(vars),"speech-recognition-semantic-match",{size:10,type:"audio/webm"});
+  return {scenario,blocked,saved:saved.current,owner:owner.current,history,uploads,updates,verified,cas,removes,state};
+ }
+ const results=[];
+ for(const scenario of ["success","transport-lost-after-commit","throw-after-commit","preverified","precheck-error","race","upload-error"])results.push(await run(scenario));
+ assert.equal(results[0].state,"complete");assert.equal(results[0].cas,true);assert.equal(results[0].uploads,1);assert.equal(results[0].blocked,false);
+ for(const x of results.slice(1,6)){assert.equal(x.blocked,true,x.scenario);assert.equal(x.saved,true,x.scenario);assert.equal(x.owner,"",x.scenario)}
+ for(const x of results.slice(3,5)){assert.equal(x.uploads,0);assert.equal(x.history,0);assert.equal(x.updates,0)}
+ assert.equal(results[5].removes,1);assert.equal(results[5].cas,true);
+ assert.equal(results[1].removes,0);assert.equal(results[2].removes,0);
+ assert.equal(results[6].blocked,false);assert.equal(results[6].saved,false);
 });

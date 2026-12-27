@@ -130,11 +130,19 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
   const current=()=>mounted.current&&Boolean(owner)&&userId.current===owner&&identityEpoch.current===epoch;
   if(saved.current||!current())return;saved.current=true;setState("saving");setMessage("Saving your Shahada securely…");
   const db=createClient();
+  let requiresReopen=false;
   try{
    const {data:{user},error:userError}=await db.auth.getUser();
    if(!current())return;
    if(userError||!user||user.id!==owner||user.is_anonymous===true)throw Error("Your session needs to be refreshed. Sign in and try again.");
    if(!terms)throw Error("Review and accept the account terms before continuing.");
+   // A different tab may have completed this step since entry. Check before
+   // uploading another recording or updating the user's history preference.
+   requiresReopen=true;
+   const {data:before,error:beforeError}=await db.from("profiles").select("id,shahada_verified_at").eq("id",owner).maybeSingle();
+   if(!current())return;
+   if(beforeError||!before||before.id!==owner||before.shahada_verified_at!==null)throw Error("Reopen Shahada to check your current verification before trying again.");
+   requiresReopen=false;
    await recordOnboardingHistory(user.id,historyEnabled);
    if(!current())return;
    let path:string|null=null;
@@ -152,7 +160,9 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
    };
    if(path){record.shahada_audio_path=path;record.shahada_audio_recorded_at=new Date().toISOString()}
    if(!current())return;
-   const {data:confirmed,error:updateError}=await db.from("profiles").update(record).eq("id",owner)
+   // Compare-and-set protects a concurrent completion after the fresh read.
+   requiresReopen=true;
+   const {data:confirmed,error:updateError}=await db.from("profiles").update(record).eq("id",owner).is("shahada_verified_at",null)
     .select("id,shahada_verified_at").maybeSingle();
    if(!current())return;
    // An empty update can succeed at the transport layer without saving a profile.
@@ -184,6 +194,13 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
    },600));
   }catch(e){
    if(!current())return;
+   if(requiresReopen){
+    // The write may already be committed. Require a fresh authenticated entry
+    // rather than offering another recording or written affirmation.
+    identityEpoch.current++;userId.current="";setAuthBlocked(true);setTerms(false);setHistoryEnabled(false);
+    setTranscript("");setTypedDeclaration("");setHelpQuestion("");setHelpAnswer("");setManual(false);
+    setMessage("Reopen Shahada to check your current verification before trying again.");setState("unavailable");return;
+   }
    saved.current=false;setMessage(e instanceof Error?e.message:"Couldn't save your Shahada. Please retry.");
    setState("unavailable");
   }
