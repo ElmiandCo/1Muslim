@@ -90,8 +90,7 @@ export function hudHudVisualKeywordCues(
  // Repeated incidental catalogue words must not suppress subject-specific
  // headings. Retain established public headings and separate exact lanes.
  // Known and open public scene headings can coexist in the same answer.
- const openHeadingWindows=!compound&&
-  new Set(openBeats.map(beat=>beat.query.toLowerCase())).size>=2
+ const openHeadingWindows=!compound&&openBeats.length>0
   ?hudHudPublicHeadingWindows(source,openBeats).filter(window=>openBeats.some(beat=>beat.query===window.query&&beat.start>=window.start&&beat.start<window.end)):[];
  // Count the distinct explicit scenes across BOTH lanes. A single open
  // heading alongside a known heading is still a real scene transition;

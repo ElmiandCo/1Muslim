@@ -500,3 +500,19 @@ test("One open heading and one known heading retain both exact scene cues",()=>{
  assert.deepEqual(hudHudVisualKeywordCues(question,ordinary).map(c=>c.query),["birds wildlife photography","domestic cat animal"]);
  assert.deepEqual(hudHudVisualKeywordCues("No images please",answer),[]);
 });
+
+
+test("A single open heading is protected when the known heading is excluded by the open parser",async()=>{
+ const {hudHudOpenNarrationPhotoCues}=await import("../app/lib/hudhud-open-visual-intent.ts");
+ const question="Tell me about octopuses";
+ const answer="## Camouflage\nUnlike birds and cats, patterns hide the animal.\n## How oceans work\nDolphins are nearby.";
+ const expected=["octopuses Camouflage","ocean marine nature"];
+ assert.deepEqual(hudHudOpenNarrationPhotoCues(question,answer).map(c=>c.query),expected.slice(0,1));
+ const cues=hudHudVisualKeywordCues(question,answer);
+ assert.deepEqual(cues.map(c=>c.query),expected);
+ assert.ok(cues.every(c=>answer.slice(c.start,c.end)===c.spoken));
+ assert.deepEqual(hudHudKeywordImageTopics(question,answer),expected);
+ assert.deepEqual(hudHudVisualKeywordCues(question,answer,1).map(c=>c.query),expected.slice(0,1));
+ assert.deepEqual(hudHudVisualKeywordCues(question,"## Camouflage\nBirds fly. Cats walk.").map(c=>c.query),["birds wildlife photography","domestic cat animal"]);
+ assert.deepEqual(hudHudVisualKeywordCues("No images please",answer),[]);
+});
