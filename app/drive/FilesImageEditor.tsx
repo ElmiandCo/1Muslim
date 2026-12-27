@@ -17,7 +17,7 @@ const FILTERS:Record<Filter,string>={
 const FRAMES:Frame[]=["None","Gallery","Polaroid","Aurora","Midnight"];
 const PRESETS=["Improve lighting and clarity","Add an elegant hat","Replace the sky with a colorful sunset","Make the background more cinematic"];
 
-async function renderPng(blob:Blob,filter:Filter,frame:Frame):Promise<Blob>{
+export async function renderPng(blob:Blob,filter:Filter,frame:Frame):Promise<Blob>{
  const url=URL.createObjectURL(blob);
  try{
   const img=new Image();img.src=url;await img.decode();
