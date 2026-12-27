@@ -113,3 +113,23 @@ body:has(.hhPanes[data-full],.smhDialogBackdrop,.smhAudioIntroOverlay,.gscBackdr
 @keyframes smhRecentCardArrive{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}
 @keyframes smhRecentPreviewIn{from{opacity:.2;translate:0 3px}to{opacity:1;translate:0 0}}
 @media(prefers-reduced-motion:reduce){.smhRecentCard,.smhRecentPreview{animation:none!important;translate:none!important}}
+
+
+/* TikTok-Minis-inspired icon launcher, using only real 1Muslim destinations. */
+.smhDrawerMiniApps{margin:10px 0 12px;padding:13px 11px 11px;border:1px solid var(--drawer-line);border-radius:18px;background:var(--drawer-soft)}
+.smhDrawerMiniApps h2{margin:0 0 11px 3px;color:var(--drawer-ink);font:700 14px/1.25 system-ui}
+.smhDrawerMiniAppGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 5px}
+.smhDrawerMiniAppGrid button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-width:0;min-height:77px;margin:0;padding:5px 2px;border:0;border-radius:12px;background:transparent;color:var(--drawer-ink);cursor:pointer;font-family:inherit}
+.smhDrawerMiniAppGrid button:hover{background:var(--drawer-soft)}
+.smhDrawerMiniAppGrid button:focus-visible{outline:2px solid var(--drawer-ink);outline-offset:1px}
+.smhDrawerMiniAppIcon{display:grid;place-items:center;width:46px;height:46px;border-radius:14px;color:white;box-shadow:0 4px 10px rgba(23,43,52,.12);transition:transform .18s ease,box-shadow .18s ease}
+.smhDrawerMiniAppIcon svg{width:27px;height:27px}
+.smhDrawerMiniAppIcon[data-kind="shop"]{background:linear-gradient(145deg,#ffbf63,#f06645)}
+.smhDrawerMiniAppIcon[data-kind="games"]{background:linear-gradient(145deg,#76bdff,#4d66e0)}
+.smhDrawerMiniAppIcon[data-kind="watch"]{background:linear-gradient(145deg,#fa6bb0,#b83fd2)}
+.smhDrawerMiniAppIcon[data-kind="stories"]{background:linear-gradient(145deg,#ab92ff,#674cde)}
+.smhDrawerMiniAppIcon[data-kind="news"]{background:linear-gradient(145deg,#70d7e2,#1f8dbe)}
+.smhDrawerMiniAppIcon[data-kind="quran"]{background:linear-gradient(145deg,#5bd1a4,#087d68)}
+.smhDrawerMiniAppGrid button:hover .smhDrawerMiniAppIcon,.smhDrawerMiniAppGrid button:focus-visible .smhDrawerMiniAppIcon{transform:translateY(-2px) scale(1.05);box-shadow:0 7px 13px rgba(23,43,52,.18)}
+.smhDrawerMiniAppLabel{max-width:100%;font:600 11px/1.15 system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+@media(prefers-reduced-motion:reduce){.smhDrawerMiniAppIcon{transition:none}.smhDrawerMiniAppGrid button:hover .smhDrawerMiniAppIcon,.smhDrawerMiniAppGrid button:focus-visible .smhDrawerMiniAppIcon{transform:none}}
