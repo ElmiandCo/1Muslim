@@ -121,3 +121,52 @@ test("legacy system DM copies require a verified live message reference for prev
  assert.equal(eligible([referenced],{...evidence,memberships:[]}).length,0);
  assert.equal(eligible([{...n,entity_type:"xp_level"}]).length,1);
 });
+
+
+// Exercise the exact effect logic with controlled Auth and response delivery.
+async function probeIncomingAuthRecheck(source,mode){
+ const start=source.indexOf("  const db=createClient();let disposed="),end=source.indexOf("\n },[ownerId]);",start);
+ if(start<0||end<0)throw Error("effect source missing");
+ const body=source.slice(start,end).replace("request:AbortController|null=null","request=null").replace("authTimer:number|undefined","authTimer");
+ const users=[],responses=[],timers=[],handlers={},groups=[],live={current:0};
+ let authListener;
+ const pending=queue=>new Promise(resolve=>queue.push(resolve));
+ const db={auth:{getUser:()=>pending(users),onAuthStateChange:cb=>{authListener=cb;return {data:{subscription:{unsubscribe(){}}}}}}};
+ const win={addEventListener:(n,fn)=>{handlers[n]=fn},removeEventListener(){},setInterval:()=>1,clearInterval(){},setTimeout:fn=>{timers.push(fn);return timers.length},clearTimeout(){}};
+ const doc={hidden:false,addEventListener(){},removeEventListener(){}};
+ const flush=async()=>{for(let i=0;i<12;i++)await Promise.resolve()};
+ const owned={data:{user:{id:"owner",is_anonymous:false}},error:null};
+ const other={data:{user:{id:"other",is_anonymous:false}},error:null};
+ const payload={owner:"owner",groups:[{kind:"messages",rows:[{title:"synthetic private row"}]}]};
+ class FakeAbort {signal={aborted:false};abort(){this.signal.aborted=true}}
+ const mount=new Function("createClient","window","document","fetch","decodeIncomingView","ownerId","live","setGroups","setUnavailable","process","AbortController",body);
+ const cleanup=mount(()=>db,win,doc,()=>pending(responses),value=>value.groups,"owner",live,value=>groups.push(value),()=>{},{env:{}},FakeAbort);
+ const delivered=()=>groups.filter(g=>g.length).length;
+ try{
+  users.shift()(owned);await flush();
+  if(responses.length!==1)throw Error("initial request missing");
+  if(mode==="focus-held"){
+   handlers.focus();await flush();
+   const beforeLate=delivered();
+   responses.shift()({ok:true,json:async()=>payload});await flush();
+   const late=delivered()-beforeLate;
+   users.shift()(other);await flush();
+   return {late,cleared:groups.at(-1)?.length===0};
+  }
+  responses.shift()({ok:true,json:async()=>payload});await flush();
+  if(delivered()!==1)throw Error("initial private projection missing");
+  authListener("TOKEN_REFRESHED",{user:{id:"owner",is_anonymous:false}});
+  const clearedImmediately=groups.at(-1)?.length===0;
+  timers.shift()();await flush();
+  users.shift()(owned);await flush();
+  const refreshed=responses.length===1;
+  responses.shift()?.({ok:true,json:async()=>payload});await flush();
+  return {clearedImmediately,refreshed,restored:groups.at(-1)?.length===1};
+ }finally{cleanup()}
+}
+
+test("incoming authorization recheck retires late responses and clears old private rows",async()=>{
+ const source=readFileSync(new URL("../app/search/AccountIncomingRecents.tsx",import.meta.url),"utf8");
+ assert.deepEqual(await probeIncomingAuthRecheck(source,"focus-held"),{late:0,cleared:true});
+ assert.deepEqual(await probeIncomingAuthRecheck(source,"auth"),{clearedImmediately:true,refreshed:true,restored:true});
+});

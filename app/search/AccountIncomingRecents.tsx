@@ -45,7 +45,8 @@ export default function AccountIncomingRecents({ownerId,onNavigate}:{ownerId:str
    }catch{if(!disposed&&!controller.signal.aborted&&epoch===live.current&&request===controller){setGroups([]);setUnavailable(true)}}
    finally{if(request===controller)request=null}
   };
-  const verify=async()=>{const ticket=++verifyEpoch;try{
+  // Retire prior authorization before awaiting Auth; late results cannot refill private rows.
+  const verify=async()=>{const ticket=++verifyEpoch;authorized=false;clear();try{
    const {data:{user},error}=await db.auth.getUser();
    if(disposed||ticket!==verifyEpoch||document.hidden)return;
    authorized=Boolean(!error&&user?.id===ownerId&&!user.is_anonymous);
@@ -58,6 +59,7 @@ export default function AccountIncomingRecents({ownerId,onNavigate}:{ownerId:str
    if(disposed)return;
    window.clearTimeout(authTimer);
    if(event==="SIGNED_OUT"||session?.user?.id!==ownerId||session?.user?.is_anonymous){hide();return}
+   hide(); // retire synchronously, including same-owner token/session changes
    authTimer=window.setTimeout(()=>void verify(),0);
   });
   const interval=window.setInterval(()=>void refresh(),15000);
