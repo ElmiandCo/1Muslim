@@ -35,6 +35,27 @@ export function hudHudBoundedPresentationTopics(original:string[],openTopics:str
  return unique([...original.slice(0,1),...openTopics.slice(0,1),...keywordTopics,...original.slice(1),...openTopics.slice(1),...publicTopics]).slice(0,12);
 }
 
+/** Keep the existing ten-query network cap without letting overview facets
+ * crowd out planned narration subjects. Only already-approved plan topics
+ * can be promoted; a spoken cue is not itself permission for a new search. */
+export function hudHudBoundedTopicSearch(exact:string,base:string[],facets:string[],cues:string[]):string[]{
+ const identity=(value:string)=>value.trim().replace(/\s+/g," ").toLowerCase();
+ const unique=(topics:(string|undefined)[])=>{
+  const seen=new Set<string>();
+  return topics.filter((topic):topic is string=>{
+   if(!topic)return false;
+   const key=identity(topic);
+   if(!key||seen.has(key))return false;
+   seen.add(key);return true;
+  });
+ };
+ const ordinary=unique([exact,base[0],...facets,...base.slice(1)]);
+ if(ordinary.length<=10)return ordinary;
+ const eligible=new Map(base.map(topic=>[identity(topic),topic]));
+ const narrated=cues.map(cue=>eligible.get(identity(cue))).filter((topic):topic is string=>Boolean(topic));
+ return unique([exact,base[0],...narrated,...facets,...base.slice(1)]).slice(0,10);
+}
+
 /** HudHud makes an editorial media decision per answer, not a fixed image count.
  * Source availability and relevance override these targets: never pad with
  * unrelated media or claim a video exists before it's been checked.

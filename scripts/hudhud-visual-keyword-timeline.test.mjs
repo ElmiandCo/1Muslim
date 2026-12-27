@@ -571,3 +571,25 @@ test("Explicit opt-out is shared by overview, locked subjects and segment retrie
  assert.deepEqual(hudHudOpenPhotoTopics("Tell me about octopuses",answer),["octopuses","octopuses Camouflage","octopuses Ink defense"]);
  assert.equal(visualLock("Tell me about mountain lions"),"mountain lion");
 });
+
+
+test("Actual ten-query hook budget reserves planned narration before overview facets",()=>{
+ const {director}=hudHudMediaTestModules();
+ const pick=director.hudHudBoundedTopicSearch;
+ const opening="family road trip minivan SUV luggage";
+ const cues=["Muslim salah prayer mosque","halal food meals picnic","family children educational activities books games","family bonding together outdoor picnic activities"];
+ const facets=Array.from({length:8},(_,i)=>"overview facet "+i);
+ const incidental=Array.from({length:7},(_,i)=>"incidental "+i);
+ const approved=[opening,...incidental,...cues];
+ const result=pick("",approved,facets,[opening,...cues,"unapproved query"]);
+ assert.equal(result.length,10);
+ assert.deepEqual(result.slice(0,5),[opening,...cues]);
+ assert.ok(!result.includes("unapproved query"));
+ assert.equal(new Set(result.map(q=>q.trim().replace(/\s+/g," ").toLowerCase())).size,10);
+ const withoutShared=pick("",approved.slice(1),facets,[opening,...cues]);
+ assert.ok(!withoutShared.includes(opening),"already-shared opening not requested again");
+ assert.ok(cues.every(cue=>withoutShared.includes(cue)));
+ assert.deepEqual(pick("exact",[opening,...cues],["facet"],cues),["exact",opening,"facet",...cues]);
+ assert.deepEqual(pick("",[],[],["unapproved"]),[]);
+ assert.deepEqual(pick("",[opening,...cues],[" HALAL  FOOD MEALS PICNIC "],cues),[opening," HALAL  FOOD MEALS PICNIC ",cues[0],cues[2],cues[3]]);
+});

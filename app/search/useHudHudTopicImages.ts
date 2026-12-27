@@ -6,7 +6,7 @@ import {africaRequest,africaQueries,topicalTitle} from "../lib/hudhud-continuity
 import {historicalTopic,historicalImageEvidence} from "../lib/hudhud-home-media";
 import {hudHudFootwearTopics,hudHudHeelSubject} from "../lib/hudhud-footwear-visuals";
 import {visualLock,visualEvidence} from "../lib/hudhud-open-visual-intent";
-import {planHudHudMedia} from "../lib/hudhud-media-director";
+import {planHudHudMedia,hudHudBoundedTopicSearch} from "../lib/hudhud-media-director";
 import {hudHudResolvedScreenTitle,hudHudIdentifiedScreenStillQuery,hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches} from "../lib/hudhud-screen-media";
 import {hudHudApprovedPlaceVisual,hudHudCuratedPlacePhotos} from "../lib/hudhud-visual-places";
 import {hudHudPhotoIsRelevant,hudHudSourceMatchesSubject} from "../lib/hudhud-media-relevance";
@@ -177,7 +177,7 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  // still pass the existing title relevance and child-safe pixel moderation.
  const facets=useMemo(()=>hudHudVisualFacetQueries(question),[question]);
  const base=shared.length>=3&&decision.topics.length>1?
-  decision.topics.slice(1,10):decision.topics.slice(0,10);
+  decision.topics.slice(1):decision.topics;
  const heelQueries=hudHudHeelSubject(question)?hudHudFootwearTopics(question,""):[];
  const compound=visualLock(question);
  const focus=constraints(question);
@@ -186,8 +186,7 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  const subjects=blockedMedia||noWebPhotos||skipWeb?[]:screenSubject?decision.topics.slice(0,2):compound?decision.topics.slice(0,6):
   africaRequest(question)?africaQueries:heelQueries.length?heelQueries:
   historicalTopic(question)?["Industrial Revolution","Industrial Revolution 19th century textile mill","Industrial Revolution steam engine"]:
-  [...new Set([exact,base[0],...facets.map(item=>item.query),...base.slice(1)]
-   .filter((item):item is string=>Boolean(item)))].slice(0,10);
+  hudHudBoundedTopicSearch(exact,base,facets.map(item=>item.query),decision.keywordCues.map(cue=>cue.query));
  const imageLimit=Math.min(30,Math.max(decision.photoTarget,minimumImageTarget,shared.length,
   africaRequest(question)?10:facets.length?10:1));
  // Shared network requests stay deduplicated by public label. Published
