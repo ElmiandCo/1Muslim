@@ -41,7 +41,7 @@ import {hudHudImageTopics} from "../lib/hudhud-image-subject";
 import {hudHudPublicTopicsInAnswer,hudHudPublicBeatFocus} from "../lib/hudhud-public-scene-topics";
 import {visualEvidence,visualLock} from "../lib/hudhud-open-visual-intent";
 import {hudHudVisualKeywordCues} from "../lib/hudhud-visual-keyword-timeline";
-import {hudHudPhotoMatchesSpokenCue,hudHudSpokenCueAtChar} from "../lib/hudhud-spoken-photo-sync";
+import {hudHudAssignSpokenPhotos,hudHudPhotoMatchesSpokenCue,hudHudSpokenCueAtChar} from "../lib/hudhud-spoken-photo-sync";
 import {hudHudFamilyPhotoMetadataAllowed,hudHudConversationNeedsNoWebPhotos,hudHudPhotoIsSuitableDisplayFormat} from "../lib/hudhud-family-visual-safety.ts";
 import {hudHudDiversePhotoSequence} from "../lib/hudhud-photo-variety.ts";
 import {hudHudPhotoIsRelevant,hudHudVideoIsRelevant,hudHudSourceMatchesSubject,hudHudCarBrandMatches} from "../lib/hudhud-media-relevance";
@@ -484,8 +484,17 @@ export default function HudHudLayeredPresentation({
  const syncedCue=keywordSync?
   hudHudSpokenCueAtChar(spokenVisualCues,storyboard?.activeChar??-1):null;
  const rapidCueTransition=hudHudRapidCueTransition(spokenVisualCues,syncedCue);
- const syncedCandidate=syncedCue?mediaPhotos.find(item=>
-  hudHudPhotoMatchesSpokenCue(item.title,syncedCue))||null:null;
+ // Allocate across the entire presentation, not independently per scene or
+ // per playback boundary. Use the actual safe display URL as the asset key.
+ const spokenAssignments=useMemo(()=>hudHudAssignSpokenPhotos(
+  scenes.flatMap(part=>hudHudVisualKeywordCues(question,part.narration||"",20)),
+  mediaPhotos.flatMap(item=>{
+   const src=safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl);
+   return src?[{...item,imageUrl:src}]:[];
+  })
+ ),[question,scenes,mediaPhotos]);
+ const syncedCandidate=syncedCue?
+  spokenAssignments.get(syncedCue.query.trim().toLowerCase())||null:null;
  const syncedPhoto=syncedCandidate?{
   src:safeGalleryUrl(syncedCandidate.imageUrl)||safeGalleryUrl(syncedCandidate.thumbnailUrl)||"",
   title:syncedCandidate.title,source:syncedCandidate.source
@@ -501,13 +510,13 @@ export default function HudHudLayeredPresentation({
   const next=spokenVisualCues.find(cue=>cue.start>storyboard.activeChar&&
    cue.start-storyboard.activeChar<=180);
   if(!next)return;
-  const found=mediaPhotos.find(item=>hudHudPhotoMatchesSpokenCue(item.title,next));
+  const found=spokenAssignments.get(next.query.trim().toLowerCase());
   const nextSrc=found&&(safeGalleryUrl(found.imageUrl)||safeGalleryUrl(found.thumbnailUrl));
   if(!nextSrc||blockedPhotos.has(nextSrc))return;
   const preloader=new Image();
   preloader.referrerPolicy="no-referrer";preloader.src=nextSrc;
   if(preloader.decode)void preloader.decode().catch(()=>{});
- },[keywordSync,storyboard?.activeChar,spokenVisualCues,mediaPhotos,rejectedPhotoUrls,failedPhotoUrls]);
+ },[keywordSync,storyboard?.activeChar,spokenVisualCues,spokenAssignments,rejectedPhotoUrls,failedPhotoUrls,rejectedByOwner]);
  const exactBeat=sentenceSubject(question,scenes[visualIndex]?.narration||"",storyboard?.activeChar??0);
  const photoContenders=useMemo(()=>{
   const next:HudHudQueuedPhoto[]=[];
@@ -522,10 +531,8 @@ export default function HudHudLayeredPresentation({
   // opening image stays on-screen while subsequent candidates are scored.
   if(syncedCue){
    if(syncedPhoto?.src)offer(syncedPhoto,"spoken");
-   for(const item of mediaPhotos){
-    const src=safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl);
-    if(src)offer({src,title:item.title,source:item.source},"spoken");
-   }
+   // Do not reintroduce a photo reserved for a different subject through
+   // the generic contender queue. Decode failure re-runs the allocation.
    return next;
   }
   if(compound){
@@ -553,7 +560,7 @@ export default function HudHudLayeredPresentation({
  const portraitMode=portraitFrame!==undefined&&!pinnedPhoto&&!prophetSubject&&!browsing&&
   (!syncedCue||Boolean(portraitFrame&&hudHudPhotoMatchesSpokenCue(portraitFrame.title||"",syncedCue)));
  const photo:Photo|null=pinnedPhoto&&!blockedPhotos.has(pinnedPhoto.src)?{...pinnedPhoto,pinned:true}:
-  portraitMode?(portraitFrame&&!blockedPhotos.has(portraitFrame.src)?portraitFrame:null):directedPhoto&&(syncedCue?hudHudPhotoMatchesSpokenCue(directedPhoto.title||"",syncedCue):matchesContext(directedPhoto.title||"",exactBeat))&&!blockedPhotos.has(directedPhoto.src)?directedPhoto:null;
+  portraitMode?(portraitFrame&&!blockedPhotos.has(portraitFrame.src)?portraitFrame:null):directedPhoto&&(syncedCue?Boolean(syncedPhoto?.src&&hudHudPhotoAssetKey(directedPhoto.src)===hudHudPhotoAssetKey(syncedPhoto.src)&&hudHudPhotoMatchesSpokenCue(directedPhoto.title||"",syncedCue)):matchesContext(directedPhoto.title||"",exactBeat))&&!blockedPhotos.has(directedPhoto.src)?directedPhoto:null;
  // Signed-in and guest Search Home display this SAME accepted frame in their
  // fixed top media stage. Only this director decides when it changes.
  useEffect(()=>{

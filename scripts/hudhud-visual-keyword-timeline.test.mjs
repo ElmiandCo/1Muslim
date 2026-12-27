@@ -688,3 +688,17 @@ test("Live and prefetched narration photos cannot reuse one asset for different 
  assert.equal(repeated.get(cues[0].query.toLowerCase()),shared);
  assert.equal(spokenPhotos.hudHudAssignSpokenPhotos(cues,[]).size,0);
 });
+
+
+test("Mounted presentation selects and prefetches from one cross-scene allocation",()=>{
+ const component=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
+ assert.ok(component.includes("scenes.flatMap(part=>hudHudVisualKeywordCues(question,part.narration||\"\",20))"));
+ assert.ok(component.includes("return src?[{...item,imageUrl:src}]:[]"));
+ assert.ok(component.includes("spokenAssignments.get(syncedCue.query.trim().toLowerCase())"));
+ assert.ok(component.includes("spokenAssignments.get(next.query.trim().toLowerCase())"));
+ const contenders=component.slice(component.indexOf("if(syncedCue){\n   if(syncedPhoto?.src)offer"),component.indexOf("  if(compound){",component.indexOf("if(syncedCue){\n   if(syncedPhoto?.src)offer")));
+ assert.ok(contenders.includes('offer(syncedPhoto,"spoken")'));
+ assert.ok(!contenders.includes("for(const item of mediaPhotos)"));
+ assert.ok(component.includes("hudHudPhotoAssetKey(directedPhoto.src)===hudHudPhotoAssetKey(syncedPhoto.src)"));
+ assert.ok(component.includes("pinnedPhoto&&!blockedPhotos.has(pinnedPhoto.src)?{...pinnedPhoto,pinned:true}"));
+});
