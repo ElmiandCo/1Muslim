@@ -19,3 +19,18 @@ export function allowedLocalRead(origin,raw,method){
  return u.origin===origin&&["GET","HEAD"].includes(method)&&!u.username&&!u.password&&
   (u.pathname==="/"||u.pathname==="/search"||u.pathname.startsWith("/_next/static/"));
 }
+
+// The submitted budgeted query is distinct from the canonical HomeShopExplore
+// Newest/Hottest category requests. Keep the allowlist bounded to those lanes.
+export const releaseShopRequestedQuery="shop for black hijab under $50";
+const releaseShopBackgroundQueries=new Set([
+ "shop for prayer mat","shop for Quran","shop for hijab","shop for Quran stand",
+ "shop for prayer beads","shop for prayer clothing","shop for abaya",
+ "shop for Islamic learning","shop for Islamic decor","shop for Islamic book",
+ "shop for Islamic gift","shop for niqab"
+]);
+export function releaseShopRequestKind(method,query){
+ if(method!=="GET")return "unexpected";
+ if(query===releaseShopRequestedQuery)return "requested";
+ return releaseShopBackgroundQueries.has(query)?"background":"unexpected";
+}

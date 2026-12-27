@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync} from "node:fs";
-import {loopbackOrigin,releaseShopFixture,allowedLocalRead,fixturePngBase64} from "./release-browser-fixture.mjs";
+import {loopbackOrigin,releaseShopFixture,allowedLocalRead,fixturePngBase64,releaseShopRequestedQuery,releaseShopRequestKind} from "./release-browser-fixture.mjs";
 import {changeSavedList} from "../app/shop/saved-list.mjs";
 test("release fixture origin and network reads fail closed",()=>{
  const origin=loopbackOrigin("http://127.0.0.1:3210");
@@ -32,4 +32,23 @@ test("isolated fixture has distinct saved references and no vendor image downloa
   assert.match(source,/routeWebSocket/);
   assert.match(source,/allowedLocalRead/);
  }
+});
+
+test("only the explicit budgeted query can receive the showcase fixture",()=>{
+ assert.equal(releaseShopRequestedQuery,"shop for black hijab under $50");
+ assert.equal(releaseShopRequestKind("GET",releaseShopRequestedQuery),"requested");
+ for(const query of ["shop for prayer mat","shop for Quran","shop for hijab","shop for Quran stand","shop for prayer beads","shop for prayer clothing","shop for abaya","shop for Islamic learning","shop for Islamic decor","shop for Islamic book","shop for Islamic gift","shop for niqab"]){
+  assert.equal(releaseShopRequestKind("GET",query),"background");
+  assert.equal(releaseShopRequestKind("POST",query),"unexpected");
+ }
+ for(const query of [null,"","shop for black hijabs under $50","shop for black hijab under $500","shop for black hijab","shop for Quran private address","shop for unknown","SHOP FOR QURAN","shop for thobe"]){
+  assert.equal(releaseShopRequestKind("GET",query),"unexpected");
+ }
+ for(const method of ["POST","PUT","HEAD","OPTIONS"])assert.equal(releaseShopRequestKind(method,releaseShopRequestedQuery),"unexpected");
+ const shop=readFileSync(new URL("./hudhud-shop-showcase.smoke.mjs",import.meta.url),"utf8");
+ assert.ok(shop.includes('if(kind==="requested"){shopRequests.push(query);return json(fixture)}'));
+ assert.ok(shop.includes('if(kind==="background"){backgroundShopRequests.push(query);return json({products:[]})}'));
+ assert.ok(shop.includes('assert.equal(shopRequests.length,0,"No budgeted product request before submission")'));
+ assert.ok(shop.includes('assert.equal(shopRequests[0],releaseShopRequestedQuery)'));
+ assert.ok(shop.includes('assert.deepEqual(unexpected,[]'));
 });

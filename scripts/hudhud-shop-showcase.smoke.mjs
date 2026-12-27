@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import {readFileSync,mkdirSync,writeFileSync} from "node:fs";
 import {createRequire} from "node:module";
 import {join} from "node:path";
-import {loopbackOrigin,releaseShopFixture,fixturePngBase64,allowedLocalRead} from "./release-browser-fixture.mjs";
+import {loopbackOrigin,releaseShopFixture,fixturePngBase64,allowedLocalRead,releaseShopRequestedQuery,releaseShopRequestKind} from "./release-browser-fixture.mjs";
 import {startShopAuthFixture} from "./release-shop-auth-fixture.mjs";
 import {hudHudQuota} from "../app/lib/hudhud-access-ladder.mjs";
 
@@ -57,7 +57,7 @@ for(const config of cases.filter(test=>!selected||test.name===selected)){
   isMobile:config.mobile,hasTouch:config.mobile,reducedMotion:config.reduce?"reduce":"no-preference",serviceWorkers:"block"});
  if(config.member&&auth)await context.addCookies([auth.cookie]);
  if(isolated)await context.routeWebSocket("**/*",ws=>ws.close());
- const page=await context.newPage(),errors=[],shopRequests=[],unexpected=[];
+ const page=await context.newPage(),errors=[],shopRequests=[],backgroundShopRequests=[],unexpected=[];
  let statusReads=0;
  page.setDefaultTimeout(20000);
  page.on("pageerror",error=>errors.push(error.message));
@@ -86,7 +86,12 @@ for(const config of cases.filter(test=>!selected||test.name===selected)){
    return json([]);
   }
   if(target.origin!==origin)return route.abort();
-  if(path==="/api/hudhud/shop"){shopRequests.push(target.searchParams.get("q"));return json(fixture)}
+  if(path==="/api/hudhud/shop"){
+   const query=target.searchParams.get("q"),kind=releaseShopRequestKind(req.method(),query);
+   if(kind==="requested"){shopRequests.push(query);return json(fixture)}
+   if(kind==="background"){backgroundShopRequests.push(query);return json({products:[]})}
+   unexpected.push(req.method()+" "+path+" (unexpected query)");return route.abort();
+  }
   if(path==="/api/discover/ask"&&req.method()==="GET"){
    // The mounted composer reads its allowance on entry. Match the canonical
    // Home fixture without allowing a conversation POST or any provider call.
@@ -126,6 +131,7 @@ for(const config of cases.filter(test=>!selected||test.name===selected)){
    const button=page.getByRole("button",{name:"Send message to HudHud",exact:true});
    if(config.mobile)await button.tap();else await button.click();
   };
+  assert.equal(shopRequests.length,0,"No budgeted product request before submission");
   await send("shop for black hijabs under $50");
   const hero=page.locator(".shcShopHero");
   await hero.locator("h2").waitFor();
@@ -137,7 +143,7 @@ for(const config of cases.filter(test=>!selected||test.name===selected)){
   await page.waitForTimeout(config.reduce?50:950);
   assert.match(await hero.locator("h2").innerText(),new RegExp(fixture.products[0].title.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")));
   assert.equal(shopRequests.length,1,"One canonical product request");
-  assert.match(shopRequests[0],/under \$50/);
+  assert.equal(shopRequests[0],releaseShopRequestedQuery);
   const geometry=await hero.evaluate(element=>{
    const rect=element.getBoundingClientRect();
    const image=element.querySelector(".shcShopPhotoHero").getBoundingClientRect();
@@ -259,11 +265,11 @@ for(const config of cases.filter(test=>!selected||test.name===selected)){
   assert.ok(await page.locator(".shcRestoredCommandDock").count(),"Closing restores Home");
   assert.deepEqual(errors,[],"No uncaught browser errors");
   assert.deepEqual(unexpected,[],"Muted shopping makes no voice, answer or checkout requests");
-  report.push({name:config.name,engine,pass:true,geometry,shopRequests:shopRequests.length});
+  report.push({name:config.name,engine,pass:true,geometry,shopRequests:shopRequests.length,backgroundShopRequests:backgroundShopRequests.length});
   console.log("PASS",config.name,engine,JSON.stringify(geometry));
  }catch(error){
   if(output)await page.screenshot({path:join(output,config.name+"-failure.png"),fullPage:true}).catch(()=>{});
-  console.error(config.name,{errors,shopRequests,statusReads,unexpected,body:(await page.locator("body").innerText()).slice(0,1200)});
+  console.error(config.name,{errors,shopRequests,backgroundShopRequests,statusReads,unexpected,body:(await page.locator("body").innerText()).slice(0,1200)});
   throw error;
  }finally{await context.close();await browser.close()}
 }
