@@ -65,13 +65,13 @@ export default function HomeSavedChats({ownerId,onSelect}:{ownerId:string;onSele
    setLimit(limit+50);setHasMore(Number.isInteger(data.nextOffset));
   }catch{}
  };
+ // Empty or non-authorized history is not a visible drawer section.
+ // Saved chats remain accessible through Settings when history is disabled.
+ if(view.status!=="ready"||(!view.rows.length&&!hasMore))return null;
  return <section className="smhSavedChats" aria-label="Saved chats">
   <h2>Conversations &amp; presentations</h2>
-  {view.status==="loading"&&<p role="status">Checking saved chats…</p>}
-  {view.status==="unavailable"&&<p role="status">Saved chats are unavailable.</p>}
-  {view.status==="off"&&<p role="status">No recent saved conversations.</p>}
-  {view.status==="ready"&&(view.rows.length?<ul>{view.rows.map(row=><li key={row.id}>{onSelect?<button type="button" className="smhDrawerRow" disabled={Boolean(opening)} onClick={()=>{setOpening(row.id);void onSelect(row.id).finally(()=>setOpening(""))}}><span>{row.title}</span><i aria-hidden="true">›</i></button>:<a href={"/hudhud?session="+encodeURIComponent(row.id)}>{row.title}</a>}</li>)}</ul>:<p role="status">Your conversations will appear here.</p>)}
-  {view.status==="ready"&&hasMore&&<button type="button" className="smhDrawerRow" onClick={()=>void more()}>Load older conversations</button>}
-  {view.status==="ready"&&<a href="/settings#hudhud-ai" className="smhSavedChatsManage">Manage history <span aria-hidden="true">›</span></a>}
+  {view.rows.length>0&&<ul>{view.rows.map(row=><li key={row.id}>{onSelect?<button type="button" className="smhDrawerRow" disabled={Boolean(opening)} onClick={()=>{setOpening(row.id);void onSelect(row.id).finally(()=>setOpening(""))}}><span>{row.title}</span><i aria-hidden="true">›</i></button>:<a href={"/hudhud?session="+encodeURIComponent(row.id)}>{row.title}</a>}</li>)}</ul>}
+  {hasMore&&<button type="button" className="smhDrawerRow" onClick={()=>void more()}>Load older conversations</button>}
+  <a href="/settings#hudhud-ai" className="smhSavedChatsManage">Manage history <span aria-hidden="true">›</span></a>
  </section>;
 }

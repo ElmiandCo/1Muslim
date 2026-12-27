@@ -12,3 +12,15 @@ test("closed LiveReCents drawers do not mount duplicate activity sections",()=>{
  assert.equal((drawer.match(/<AccountRecentGroups/g)||[]).length,1);
  assert.equal((groups.match(/<label className="smhLrcSearch"/g)||[]).length,1);
 });
+
+test("empty activity categories and saved-chat headings stay hidden without records",()=>{
+ const saved=readFileSync("app/search/HomeSavedChats.tsx","utf8");
+ assert.match(groups,/rows\.length>0&&<label className="smhLrcSearch"/);
+ assert.match(groups,/groups\.length>0&&<div className="smhRecentGroupIntro"><strong>This Week<\/strong>/);
+ assert.match(groups,/priorGroups\.length>0&&<div className="smhRecentGroupIntro"><strong>Prior Week<\/strong>/);
+ assert.equal((groups.match(/<strong>This Week<\/strong>/g)||[]).length,1);
+ assert.equal((groups.match(/<strong>Prior Week<\/strong>/g)||[]).length,1);
+ assert.match(saved,/if\(view\.status!=="ready"\|\|\(!view\.rows\.length&&!hasMore\)\)return null/);
+ assert.doesNotMatch(saved,/(No recent saved conversations|Your conversations will appear here)/);
+ assert.match(saved,/\/settings#hudhud-ai/);
+});
