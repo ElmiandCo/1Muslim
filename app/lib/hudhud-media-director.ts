@@ -2,7 +2,7 @@ import {isBroadSpaceExploration} from "./hudhud-nasa";
 import {hudHudImageTopics} from "./hudhud-image-subject";
 import {hudHudResolvedScreenTitle} from "./hudhud-screen-media";
 import {hudHudConversationNeedsNoWebPhotos} from "./hudhud-family-visual-safety.ts";
-import {hudHudOpenPhotoTopics,visualLock} from "./hudhud-open-visual-intent";
+import {hudHudOpenPhotoTopics,hudHudImageOptOut,visualLock} from "./hudhud-open-visual-intent";
 import {hudHudPublicMediaSubject} from "./hudhud-scene-topics";
 import {hudHudVerifiedPlaceSubject,HIRA_VISUAL_SUBJECT} from "./hudhud-visual-places";
 import {hudHudPublicTopicsInAnswer} from "./hudhud-public-scene-topics";
@@ -61,7 +61,7 @@ export function hudHudBoundedTopicSearch(exact:string,base:string[],facets:strin
  * unrelated media or claim a video exists before it's been checked.
  */
 export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
- const noImages=hudHudConversationNeedsNoWebPhotos(question)||
+ const noImages=hudHudImageOptOut(question)||hudHudConversationNeedsNoWebPhotos(question)||
   /\b(?:no\s+(?:images?|photos?|pictures?)|text[- ]only|without\s+(?:images?|photos?|pictures?))\b/i.test(question);
  const exactVerse=/\b(?:recite|quote)\b.*\b(?:verse|ayah|surah|qur.?an)\b/i.test(question);
  const privateInfo=/\b(?:private|confidential|password|account\s+(?:number|details)|medical\s+records?)\b/i.test(question);

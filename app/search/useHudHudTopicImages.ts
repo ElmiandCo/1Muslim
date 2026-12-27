@@ -5,7 +5,7 @@ import type {HudHudImage} from "../hudhud/HudHudFocusStage";
 import {africaRequest,africaQueries,topicalTitle} from "../lib/hudhud-continuity";
 import {historicalTopic,historicalImageEvidence} from "../lib/hudhud-home-media";
 import {hudHudFootwearTopics,hudHudHeelSubject} from "../lib/hudhud-footwear-visuals";
-import {visualLock,visualEvidence} from "../lib/hudhud-open-visual-intent";
+import {visualLock,visualEvidence,hudHudImageOptOut} from "../lib/hudhud-open-visual-intent";
 import {planHudHudMedia,hudHudBoundedTopicSearch} from "../lib/hudhud-media-director";
 import {hudHudResolvedScreenTitle,hudHudIdentifiedScreenStillQuery,hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches} from "../lib/hudhud-screen-media";
 import {hudHudApprovedPlaceVisual,hudHudCuratedPlacePhotos} from "../lib/hudhud-visual-places";
@@ -135,7 +135,7 @@ export function prefetchHudHudTopicPhotos(publicSubject:string,signal?:AbortSign
 export function useHudHudTopicImages(question:string,answer:string,hasVerifiedImages:boolean,minimumImageTarget=0,
  pending?:{current:boolean},session?:string):HudHudImage[]{
  const decision=useMemo(()=>planHudHudMedia(question,answer),[question,answer]);
- const noWebPhotos=hudHudConversationNeedsNoWebPhotos(question);
+ const noWebPhotos=hudHudImageOptOut(question)||hudHudConversationNeedsNoWebPhotos(question);
  const spaceDiscovery=isBroadSpaceExploration(question);
  const identified=hudHudResolvedScreenTitle(question,answer);
  const screenQuery=identified?hudHudIdentifiedScreenStillQuery(identified.title):"";

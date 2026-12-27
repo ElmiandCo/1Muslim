@@ -593,3 +593,22 @@ test("Actual ten-query hook budget reserves planned narration before overview fa
  assert.deepEqual(pick("",[],[],["unapproved"]),[]);
  assert.deepEqual(pick("",[opening,...cues],[" HALAL  FOOD MEALS PICNIC "],cues),[opening," HALAL  FOOD MEALS PICNIC ",cues[0],cues[2],cues[3]]);
 });
+
+
+test("Explicit image opt-out also closes the actual media plan and Home network gate",()=>{
+ const {director}=hudHudMediaTestModules();
+ const answer="1. Planning Salah: Stop to pray.\n2. Halal Food: Bring halal meals.\n3. Family Bonding: Spend time together.";
+ for(const question of ["Tell me about Muslim family road trip car, do not include pictures","Explain family travel without any images","Tell me about mountains, never fetch images","Explain solar panels, don’t show me any photos","Tell me about octopuses, no images please"]){
+  const plan=director.planHudHudMedia(question,answer);
+  assert.deepEqual(plan.topics,[],question);
+  assert.deepEqual(plan.keywordCues,[],question);
+  assert.equal(plan.photoTarget,0,question);
+  assert.equal(plan.showGallery,false,question);
+ }
+ const allowed=director.planHudHudMedia("what about Muslim family road trip car",answer);
+ assert.ok(allowed.topics.length>0);
+ assert.ok(allowed.keywordCues.length>0);
+ const hook=readFileSync(new URL("../app/search/useHudHudTopicImages.ts",import.meta.url),"utf8");
+ assert.match(hook,/const noWebPhotos=hudHudImageOptOut\(question\)\|\|hudHudConversationNeedsNoWebPhotos\(question\)/);
+ assert.match(hook,/const subjects=blockedMedia\|\|noWebPhotos\|\|skipWeb\?\[\]/);
+});
