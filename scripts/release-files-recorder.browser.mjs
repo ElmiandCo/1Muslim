@@ -33,11 +33,28 @@ try{
     const owner="11111111-1111-4111-8111-111111111111";
     const entries=[
      {id:"fixture-doc",name:"Fixture.txt",byte_size:12,storage_path:owner+"/fixture/doc.txt",kind:"Documents",mime_type:"text/plain"},
-     {id:"fixture-photo",name:"Fixture.png",byte_size:300*1024,storage_path:owner+"/fixture/photo.png",kind:"Photos",mime_type:"image/png"}
+     {id:"fixture-photo",name:"Fixture.png",byte_size:300*1024,storage_path:owner+"/fixture/photo.png",kind:"Photos",mime_type:"image/png"},
+     {id:"fixture-audio",name:"Fixture.wav",byte_size:16044,storage_path:owner+"/fixture/audio.wav",kind:"Audio",mime_type:"audio/wav"},
+     {id:"fixture-video",name:"Fixture.mp4",byte_size:1511,storage_path:owner+"/fixture/video.mp4",kind:"Videos",mime_type:"video/mp4"}
     ];
     const signs=[],reads=[];
     let holdSign=false,pendingSign=null;
     const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC","base64");
+    // Generated silent PCM, no external asset or microphone.
+    const wav=Buffer.alloc(16044);
+    wav.write("RIFF",0);wav.writeUInt32LE(wav.length-8,4);wav.write("WAVEfmt ",8);
+    wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);
+    wav.writeUInt32LE(8000,24);wav.writeUInt32LE(16000,28);wav.writeUInt16LE(2,32);
+    wav.writeUInt16LE(16,34);wav.write("data",36);wav.writeUInt32LE(wav.length-44,40);
+    const mediaResponse=(route,req,bytes,type,headers)=>{
+     const range=req.headers().range;
+     if(!range)return route.fulfill({body:bytes,headers:{...headers,"content-type":type,"accept-ranges":"bytes","content-length":String(bytes.length)}});
+     const match=/^bytes=(\d+)-(\d*)$/.exec(range);
+     const start=match?Number(match[1]):-1,end=match&&match[2]?Math.min(Number(match[2]),bytes.length-1):bytes.length-1;
+     if(start<0||start>=bytes.length||end<start)return route.fulfill({status:416,headers:{...headers,"content-range":"bytes */"+bytes.length}});
+     const body=bytes.subarray(start,end+1);
+     return route.fulfill({status:206,body,headers:{...headers,"content-type":type,"accept-ranges":"bytes","content-length":String(body.length),"content-range":"bytes "+start+"-"+end+"/"+bytes.length}});
+    };
     await ctx.route("**/*",async route=>{
      const req=route.request(),u=new URL(req.url()),method=req.method(),p=u.pathname;
      if(u.origin!==origin&&u.origin!==auth.url)return route.abort();
@@ -65,6 +82,9 @@ try{
        if(!signs.some(v=>v.id===entry.id&&v.token===token)||token===entry.id+"-1")return route.fulfill({status:403,body:"Expired or unknown fixture token",headers});
        if(entry.kind==="Documents"&&download===entry.name)return route.fulfill({body:"fixture text",headers:{...headers,"content-type":"text/plain","content-disposition":'attachment; filename="Fixture.txt"'}});
        if(entry.kind==="Photos"&&!download)return route.fulfill({body:png,headers:{...headers,"content-type":"image/png"}});
+       if(entry.kind==="Audio"&&!download)return mediaResponse(route,req,wav,"audio/wav",headers);
+       // Deliberately fail both video reads to verify bounded recovery.
+       if(entry.kind==="Videos"&&!download)return route.fulfill({status:403,body:"Fixture media unavailable",headers});
        forbidden.push("unexpected synthetic signed read");return route.abort();
       }
       if(method==="GET"&&p==="/auth/v1/user"&&wrongOwner)return route.fulfill({json:{id:"22222222-2222-4222-8222-222222222222",aud:"authenticated",role:"authenticated",app_metadata:{provider:"email"},user_metadata:{},created_at:"2026-12-01T00:00:00Z"},headers});
@@ -138,6 +158,19 @@ try{
     await page.waitForFunction(()=>{const el=document.querySelector('section[aria-label="Selected device file"] img');return el?.complete&&el.naturalWidth>0});
     assert.deepEqual(reads.filter(v=>v.id==="fixture-photo").map(v=>v.token),["fixture-photo-1","fixture-photo-2"],tag+" bounded mounted image renewal");
     await tap("Close file preview");
+    // Native audio metadata must load after the first signed read fails.
+    await tap("Open Fixture.wav");
+    await page.waitForFunction(()=>{const el=document.querySelector('section[aria-label="Selected device file"] audio');return el?.readyState>=1&&Number.isFinite(el.duration)&&el.duration>0});
+    assert.deepEqual(signs.filter(v=>v.id==="fixture-audio").map(v=>v.token),["fixture-audio-1","fixture-audio-2"],tag+" audio renewal signed once");
+    assert.deepEqual([...new Set(reads.filter(v=>v.id==="fixture-audio").map(v=>v.token))],["fixture-audio-1","fixture-audio-2"],tag+" audio renewed metadata read");
+    await tap("Close file preview");
+    // No successful video decoding claimed: stop after second failure.
+    await tap("Open Fixture.mp4");
+    await page.getByText("Unable to play or display this file. Reopen it to try again.",{exact:true}).waitFor();
+    await page.waitForTimeout(250);
+    assert.deepEqual(signs.filter(v=>v.id==="fixture-video").map(v=>v.token),["fixture-video-1","fixture-video-2"],tag+" video renewal stops after second failure");
+    assert.deepEqual([...new Set(reads.filter(v=>v.id==="fixture-video").map(v=>v.token))],["fixture-video-1","fixture-video-2"],tag+" video attempted both signed reads");
+    await tap("Close file preview");
     // Complete a delayed signer after closing the actual selected-file panel.
     const reopen=signResponse("/fixture/doc.txt");
     await tap("Open Fixture.txt");await reopen;
@@ -149,7 +182,7 @@ try{
     const late=signResponse("/fixture/doc.txt");pendingSign();await late;
     await page.waitForTimeout(250);
     assert.equal(reads.length,countBefore,tag+" no stale signed read after close");
-    console.log("PASS mounted synthetic file expiry, download and close lease",tag);
+    console.log("PASS mounted synthetic file expiry, audio metadata, bounded video failure, download and close lease",tag);
     await tap("Voice recorder");
     assert.equal(await page.evaluate(()=>window.releaseRecorderProbe.calls),0,tag+" no automatic capture");
     await tap("Record");await status("Waiting for microphone permission");
