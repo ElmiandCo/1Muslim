@@ -532,3 +532,17 @@ test("Bounded presentation retrieval reserves explicit cues before incidental mo
  assert.deepEqual(pick([],["Octopuses","octopuses Camouflage"],["OCTOPUSES CAMOUFLAGE"],[]),["Octopuses","OCTOPUSES CAMOUFLAGE"]);
  assert.deepEqual(pick([],[],[],[]),[]);
 });
+
+
+test("Incidental exact vehicle models cannot replace catalogue-owned narration scenes",()=>{
+ const question="what about Muslim family road trip car";
+ const answer="1. Family road trip: A Porsche 911 is not a practical choice.\n2. Planning Salah: Stop even when driving a Ferrari F40.\n3. Halal Food: Pack snacks in a Toyota Camry.\n4. Entertainment & Learning: Read books in a Ford Mustang.\n5. Family Bonding: Spend time together, not shopping for a Tesla Model 3.";
+ const expected=["family road trip minivan SUV luggage","Muslim salah prayer mosque","halal food meals picnic","family children educational activities books games","family bonding together outdoor picnic activities"];
+ const cues=hudHudVisualKeywordCues(question,answer);
+ assert.deepEqual(cues.map(c=>c.query),expected);
+ assert.ok(cues.every(c=>answer.slice(c.start,c.end)===c.spoken));
+ assert.deepEqual(hudHudKeywordImageTopics(question,answer),expected);
+ assert.deepEqual(hudHudVisualKeywordCues("No images please",answer),[]);
+ const comparison=hudHudVisualKeywordCues("Compare cars","The Porsche 911 and Ferrari F40 are different cars.");
+ assert.deepEqual(comparison.filter(c=>c.kind==="vehicle").map(c=>c.query),["Porsche 911","Ferrari F40"]);
+});

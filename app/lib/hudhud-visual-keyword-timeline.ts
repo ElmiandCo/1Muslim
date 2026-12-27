@@ -120,8 +120,15 @@ export function hudHudVisualKeywordCues(
    spoken:person.name,query:hudHudScreenActorQuery(person.name),kind:"topic"});
  }
  // Public names and models are tied to real speech offsets, not invented TTS timecodes.
- for(const entity of hudHudExactPublicEntityCues(question,source,20))
+ for(const entity of hudHudExactPublicEntityCues(question,source,20)){
+  // A catalogue-owned scene already has a specific public visual subject.
+  // Incidental car makes/models must not override it (including generic
+  // family-travel scenes, whose caption rules reject sports cars). Keep
+  // exact model comparisons in unstructured and open vehicle scenes.
+  if(entity.kind==="vehicle"&&headingWindows.some(window=>entity.start>=window.start&&entity.start<window.end&&
+   HUDHUD_PUBLIC_PHOTO_TOPICS.some(topic=>topic.query===window.query)))continue;
   cues.push(entity);
+ }
  for(const landmark of hudHudNamedSceneTopics(source,20)){
   const expression=new RegExp("(?<![A-Za-z])"+escapeRegExp(landmark)+"(?![A-Za-z])","gi");
   for(const match of source.matchAll(expression)){
