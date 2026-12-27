@@ -24,3 +24,10 @@
 .studio :is(button,textarea):focus-visible{outline:3px solid #147a7c;outline-offset:2px}
 @media(max-width:460px){.studio{padding:11px}.actions{display:grid;grid-template-columns:1fr 1fr}.actions button{white-space:normal}.frame img{max-height:42vh}}
 @media(prefers-reduced-motion:reduce){.frame{transition:none}}
+
+.advisory{border:1px solid #d2e2e0;background:#fff;border-radius:12px;padding:13px;margin:12px 0}
+.advisory strong{font-size:14px}.advisory label{display:flex;gap:7px;align-items:center;font-size:12px;margin-top:10px}
+.advisory label:has(input[type=text]){display:block;font-weight:700}
+.advisory input[type=text]{display:block;width:100%;box-sizing:border-box;border:1px solid #c9dcdb;border-radius:9px;background:#fff;color:#19313a;font:14px system-ui;padding:10px;margin-top:5px}
+.advisory input[type=checkbox]{width:17px;height:17px;accent-color:#176d77}
+.advisory .fine{font-size:11px;color:#587079}
