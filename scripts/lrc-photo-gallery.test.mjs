@@ -38,7 +38,7 @@ test("visuals use private saved-session reads and the existing Home restore only
  assert.match(ui,/x-hudhud-owner/);
  assert.match(ui,/onSelect\(topic\.id\)/);
  assert.doesNotMatch(ui,/\/api\/web-search|\/api\/discover\/ask|localStorage|sessionStorage/);
- assert.match(parent,/<HomeRecentVisuals ownerId=\{ownerId\} sessions=\{view\.rows\} onSelect=\{onSelect\} onOpenVisuals=\{onOpenVisuals\}\/>/);
+ assert.match(parent,/onTopics=\{setVisuals\} inline\/>/);
 });
 
 import {sanitizeSavedPhotoManifest} from "../app/lib/hudhud-saved-photo-manifest.mjs";
@@ -73,4 +73,16 @@ test("a topic photo tap retains the image-bearing saved turn after a later text 
  assert.match(dialog,/node\.showModal\(\)/);
  assert.match(dialog,/topic\.photos\[index\]/);
  assert.doesNotMatch(dialog,/\/api\/web-search|\/api\/discover\/ask|localStorage/);
+});
+
+test("saved topic action cards use authorized deletion and inline slim photographs",()=>{
+ const p=readFileSync("app/search/HomeSavedChats.tsx","utf8"),css=readFileSync("app/search/home-account-drawer.css","utf8");
+ assert.match(p,/className="smhSavedChatMore"/);
+ assert.match(p,/Add to Favorites/);
+ assert.match(p,/window.confirm\(/);
+ assert.match(p,/action:"delete",id/);
+ assert.match(p,/x-hudhud-owner/);
+ assert.match(p,/smhSavedChatPhotoStrip/);
+ assert.match(css,/max-height:52px/);
+ assert.match(css,/smhSavedFavoriteGlow 1100ms/);
 });

@@ -9,9 +9,10 @@ type Photo={imageUrl:string;thumbnailUrl:string;pageUrl:string;title:string;sour
 type Topic={id:string;title:string;photos:Photo[]};
 /** Read original saved image metadata only from existing private HudHud sessions.
  * The caller restores the canonical Home conversation; this is not a new player. */
-export default function HomeRecentVisuals({ownerId,sessions,onSelect,onOpenVisuals}:{
+export default function HomeRecentVisuals({ownerId,sessions,onSelect,onOpenVisuals,onTopics,inline=false}:{
  ownerId:string;sessions:Title[];onSelect:(id:string)=>Promise<boolean>;
  onOpenVisuals?:(topic:RecentSavedTopicVisual)=>void;
+ onTopics?:(topics:RecentSavedTopicVisual[])=>void;inline?:boolean;
 }){
  const [topics,setTopics]=useState<Topic[]>([]);
  const [unavailable,setUnavailable]=useState<string[]>([]);
@@ -22,8 +23,8 @@ export default function HomeRecentVisuals({ownerId,sessions,onSelect,onOpenVisua
  useEffect(()=>{
   let disposed=false;
   const controller=new AbortController(),db=createClient();
-  setTopics([]);setUnavailable([]);setNotice("");
-  const clear=()=>{controller.abort();if(!disposed){setTopics([]);setUnavailable([]);setNotice("");setOpening("")}};
+  setTopics([]);onTopics?.([]);setUnavailable([]);setNotice("");
+  const clear=()=>{controller.abort();if(!disposed){setTopics([]);onTopics?.([]);setUnavailable([]);setNotice("");setOpening("")}};
   const {data:{subscription}}=db.auth.onAuthStateChange((event,session)=>{
    if(event==="SIGNED_OUT"||(session?.user&&(session.user.id!==ownerId||session.user.is_anonymous)))clear();
   });
@@ -57,7 +58,7 @@ export default function HomeRecentVisuals({ownerId,sessions,onSelect,onOpenVisua
     const last=await db.auth.getUser();
     if(!disposed&&!controller.signal.aborted&&!document.hidden&&!last.error&&
      last.data.user?.id===ownerId&&!last.data.user.is_anonymous)
-     setTopics(uniqueSavedTopics(found,6) as Topic[]);
+     {const foundTopics=uniqueSavedTopics(found,6) as Topic[];setTopics(foundTopics);onTopics?.(foundTopics)}
    }catch{/* No imaginary photos or replacement image searches. */}
   })();
   return()=>{disposed=true;controller.abort();subscription.unsubscribe();
@@ -65,7 +66,7 @@ export default function HomeRecentVisuals({ownerId,sessions,onSelect,onOpenVisua
    document.removeEventListener("visibilitychange",visibility)};
  },[ownerId,ids]);
  const visible=topics.filter(topic=>!unavailable.includes(topic.id));
- if(!visible.length)return null;
+ if(inline||!visible.length)return null;
  return <section className="smhSavedVisuals" aria-label="Recent saved topic images">
   <h3>Recent visuals</h3>
   <div className="smhSavedVisualGrid">{visible.map(topic=>
