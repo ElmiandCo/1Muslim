@@ -7,7 +7,7 @@ test("Files uses private signed thumbnails and does not expose public bucket URL
  assert.match(src,/createSignedUrl\(item\.storage_path,60\)/);
  assert.match(src,/lease\.current\(ticket\)/);
  assert.match(src,/ownedPath\(item\.storage_path\)/);
- assert.match(src,/MAX_THUMB_BYTES=256\*1024/);
+ assert.match(src,/MAX_THUMB_BYTES=4\*1024\*1024/);
  assert.match(src,/item\.byte_size<=MAX_THUMB_BYTES/);
  assert.match(src,/new IntersectionObserver/);
  assert.match(src,/alive&&visible&&request===sequence/);

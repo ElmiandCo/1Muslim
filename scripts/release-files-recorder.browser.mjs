@@ -33,7 +33,7 @@ try{
     const owner="11111111-1111-4111-8111-111111111111";
     const entries=[
      {id:"fixture-doc",name:"Fixture.txt",byte_size:12,storage_path:owner+"/fixture/doc.txt",kind:"Documents",mime_type:"text/plain"},
-     {id:"fixture-photo",name:"Fixture.png",byte_size:300*1024,storage_path:owner+"/fixture/photo.png",kind:"Photos",mime_type:"image/png"},
+     {id:"fixture-photo",name:"Fixture.png",byte_size:6*1024*1024,storage_path:owner+"/fixture/photo.png",kind:"Photos",mime_type:"image/png"},
      {id:"fixture-audio",name:"Fixture.wav",byte_size:16044,storage_path:owner+"/fixture/audio.wav",kind:"Audio",mime_type:"audio/wav"},
      {id:"fixture-video",name:"Fixture.mp4",byte_size:1511,storage_path:owner+"/fixture/video.mp4",kind:"Videos",mime_type:"video/mp4"}
     ];

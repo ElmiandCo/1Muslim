@@ -14,7 +14,7 @@ type LocalRecording={id:string;file:File;url:string};
 type PreviewView={ticket:NonNullable<ReturnType<ReturnType<typeof createFilesViewLease>["startPreview"]>>;item:Entry;url:string;renewed:boolean;downloading:boolean};
 const CATEGORIES=["All","Photos","Videos","Audio","Documents"] as const;
 type Category=typeof CATEGORIES[number];
-const MAX_THUMB_BYTES=256*1024;
+const MAX_THUMB_BYTES=4*1024*1024;
 const safeImage=new Set(["image/png","image/jpeg","image/webp","image/gif","image/avif"]);
 function thumbnailEligible(item:Entry){return item.kind==="Photos"&&safeImage.has(item.mime_type)&&Number.isSafeInteger(item.byte_size)&&item.byte_size>0&&item.byte_size<=MAX_THUMB_BYTES;}
 /** Only visible small private originals are fetched; larger images retain a glyph until opened. */
