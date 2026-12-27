@@ -180,6 +180,22 @@ function exerciseDirectorHook(loadHook,choose,namedBird,hold,max){
  check("corrected caption cannot keep invalid selected image",correctedFrame.after,null);
  const recovery=render({...base,spokenContext:"Blue jay",contenders:[corrected,item("jay2","Blue jay in flight")]});
  check("corrected source does not prevent later valid recovery",recovery.after,item("jay2","Blue jay in flight"));
+ // Documentary hero first, one approved supporting visual during a long
+ // explanation, and the hero again for its summary. No timer or new media.
+ render=makeRunner();
+ const schoolHero=item("water-cycle","Water cycle"),support={
+  ...item("evaporation","Water cycle evaporation"),lane:"rotation",order:1
+ };
+ const school={...base,presentationKey:"school",sceneKey:"water",playing:true,
+  narrationLength:240,spokenContext:"Water cycle evaporation",contenders:[schoolHero,support]};
+ check("documentary opens on key image",render({...school,narrationChar:0}).after,schoolHero);
+ check("documentary uses related visual mid-explanation",render({...school,narrationChar:140}).after,support);
+ check("documentary returns key visual for summary",render({...school,narrationChar:215}).after,schoolHero);
+ check("paused documentary keeps chosen frame",render({...school,narrationChar:140,playing:false}).after,schoolHero);
+ check("short narration stays on key visual",render({...school,playing:true,
+  narrationLength:70,narrationChar:50}).after,schoolHero);
+ check("new session never inherits previous visual",render({...school,presentationKey:"next-school",
+  narrationChar:0,contenders:[]}).after,null);
  render=makeRunner();render({...base,contenders:[a]});
  const credit={...a,photo:{...a.photo,title:"Cat resting",source:"Updated verified source"}};
  const updated=render({...base,contenders:[credit]});

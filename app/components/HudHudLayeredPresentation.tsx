@@ -544,6 +544,9 @@ export default function HudHudLayeredPresentation({
   presentationKey,sceneKey:JSON.stringify([compound||"",syncedCue?.query||visualIndex]),
   contenders:photoContenders,spokenContext:syncedCue?.query||scenes[visualIndex]?.narration||"",manualScene:browsing,
   playing:Boolean(!compound&&(speaking||storyboard?.playing)&&!playbackPaused&&!browsing&&!mediaExpanded&&!videoPlaying),
+  narrationChar:storyboard&&chosen===liveIndex&&visualIndex===liveIndex&&!browsing&&!syncedCue?
+   storyboard.activeChar:-1,
+  narrationLength:!syncedCue?scenes[visualIndex]?.narration.length||0:0,
   pinned:pinnedPhoto&&!blockedPhotos.has(pinnedPhoto.src)?pinnedPhoto:null,
   blocked:[...rejectedPhotoUrls,...failedPhotoUrls,...(rejectedByOwner||[])]
  });
