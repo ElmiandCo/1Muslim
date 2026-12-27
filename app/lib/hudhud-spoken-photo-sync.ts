@@ -4,6 +4,7 @@ import {hudHudVisualKeywordCues,type HudHudKeywordCue} from "./hudhud-visual-key
 import {hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches,hudHudScreenPortraitSubject,hudHudScreenPortraitCaptionMatches} from "./hudhud-screen-media.ts";
 import {hudHudExactPublicEntityCaptionMatches} from "./hudhud-exact-public-entities.ts";
 import {hudHudMediaTitleMatchesCaption} from "./hudhud-scene-topics.ts";
+import {hudHudPhotoAssetKey} from "./hudhud-smart-photo-filmstrip.ts";
 
 /** This is only an in-memory visual decision. The first-party storyboard's
  * activeChar is a real browser speech boundary where supported, otherwise its
@@ -115,6 +116,46 @@ export function hudHudReserveSpokenPhotos<T extends HudHudCueImage>(
  return chosen;
 }
 
+/** Allocate distinct source assets across different narration subjects.
+ * A repeated subject may reuse its own photo. Prefer the first available
+ * match; move an earlier assignment only if that frees a match for another
+ * subject without losing the earlier subject. Never match by URL alone.
+ */
+export function hudHudAssignSpokenPhotos<T extends HudHudCueImage>(
+ cues:readonly HudHudKeywordCue[],photos:readonly T[]
+):Map<string,T>{
+ const assignments=new Map<string,T>();
+ const owners=new Map<string,string>();
+ const candidates=new Map<string,{key:string;photo:T}[]>();
+ for(const cue of cues){
+  const subject=cue.query.trim().toLowerCase();
+  if(!subject||candidates.has(subject))continue;
+  const seen=new Set<string>();
+  candidates.set(subject,photos.flatMap(photo=>{
+   const key=hudHudPhotoAssetKey(photo.imageUrl);
+   if(!key||seen.has(key)||!hudHudPhotoMatchesSpokenCue(photo.title,cue))return [];
+   seen.add(key);return [{key,photo}];
+  }));
+ }
+ const assign=(subject:string,visited:Set<string>):boolean=>{
+  if(visited.has(subject))return false;
+  visited.add(subject);
+  const options=candidates.get(subject)||[];
+  const use=(option:{key:string;photo:T})=>{
+   assignments.set(subject,option.photo);owners.set(option.key,subject);return true;
+  };
+  // Keep earlier selections when an unused matching asset is available.
+  for(const option of options)if(!owners.has(option.key))return use(option);
+  for(const option of options){
+   const previous=owners.get(option.key);
+   if(previous&&assign(previous,visited))return use(option);
+  }
+  return false;
+ };
+ for(const subject of candidates.keys())assign(subject,new Set<string>());
+ return assignments;
+}
+
 /** Find which meaningful phrase is being said, NOT which word elapsed from a
  * wall-clock interval. Hold the last meaningful cue across connector words.
  * No cue is emitted before speech reaches its first referenced word. */
@@ -138,9 +179,10 @@ export function hudHudSpokenCueAtChar(
 export function hudHudPhotoForSpokenChar<T extends HudHudCueImage>(
  question:string,narration:string,activeChar:number,photos:readonly T[]
 ):HudHudSpokenPhoto<T>|null{
- const cue=hudHudSpokenCueAtChar(hudHudVisualKeywordCues(question,narration,20),activeChar);
+ const cues=hudHudVisualKeywordCues(question,narration,20);
+ const cue=hudHudSpokenCueAtChar(cues,activeChar);
  if(!cue)return null;
- const photo=photos.find(item=>hudHudPhotoMatchesSpokenCue(item.title,cue));
+ const photo=hudHudAssignSpokenPhotos(cues,photos).get(cue.query.trim().toLowerCase());
  return photo?{cue,photo}:null;
 }
 
@@ -151,6 +193,6 @@ export function hudHudNextSpokenPhoto<T extends HudHudCueImage>(
  const cues=hudHudVisualKeywordCues(question,narration,20);
  const next=cues.find(cue=>cue.start>activeChar);
  if(!next)return null;
- const photo=photos.find(item=>hudHudPhotoMatchesSpokenCue(item.title,next));
+ const photo=hudHudAssignSpokenPhotos(cues,photos).get(next.query.trim().toLowerCase());
  return photo?{cue:next,photo}:null;
 }

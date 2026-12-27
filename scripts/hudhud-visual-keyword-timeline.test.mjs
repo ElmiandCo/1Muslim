@@ -663,3 +663,28 @@ test("Eligible overview photos cannot exhaust the final presentation pool before
  assert.deepEqual(spokenPhotos.hudHudReserveSpokenPhotos(photos,[],3,key),photos.slice(0,3));
  assert.deepEqual(spokenPhotos.hudHudReserveSpokenPhotos(photos,cues,0,key),[]);
 });
+
+test("Live and prefetched narration photos cannot reuse one asset for different subjects",()=>{
+ const {spokenPhotos}=hudHudMediaTestModules();
+ const q="Explain Muslim family travel";
+ const answer="1. Halal Food: Bring meals.\n2. Family Bonding: Spend time together.";
+ const cues=hudHudVisualKeywordCues(q,answer);
+ assert.equal(cues.length,2);
+ const shared={title:"Family together at halal food picnic",imageUrl:"https://fixture.invalid/shared.jpg"};
+ const alias={...shared,imageUrl:shared.imageUrl+"?width=800"};
+ const food={title:"Halal food meals",imageUrl:"https://fixture.invalid/food.jpg"};
+ const bonding={title:"Family together outdoors",imageUrl:"https://fixture.invalid/bonding.jpg"};
+ const photoAt=(index,photos)=>spokenPhotos.hudHudPhotoForSpokenChar(q,answer,cues[index].start,photos)?.photo;
+ assert.equal(photoAt(0,[shared,alias,bonding]),shared);
+ assert.equal(photoAt(1,[shared,alias,bonding]),bonding);
+ // If the later subject can only use the shared asset, preserve both beats.
+ assert.equal(photoAt(0,[shared,alias,food]),food);
+ assert.equal(photoAt(1,[shared,alias,food]),shared);
+ assert.equal(spokenPhotos.hudHudNextSpokenPhoto(q,answer,cues[0].start,[shared,alias,food])?.photo,shared);
+ // A second URL for the same asset cannot fill a different subject.
+ assert.equal(photoAt(1,[shared,alias]),undefined);
+ const repeated=spokenPhotos.hudHudAssignSpokenPhotos([cues[0],cues[0]], [shared]);
+ assert.equal(repeated.size,1);
+ assert.equal(repeated.get(cues[0].query.toLowerCase()),shared);
+ assert.equal(spokenPhotos.hudHudAssignSpokenPhotos(cues,[]).size,0);
+});

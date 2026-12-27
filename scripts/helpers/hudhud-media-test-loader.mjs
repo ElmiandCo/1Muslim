@@ -44,6 +44,7 @@ function load(path){
    "./hudhud-exact-public-entities.ts":"app/lib/hudhud-exact-public-entities.ts"
   },
   "app/lib/hudhud-spoken-photo-sync.ts":{
+   "./hudhud-smart-photo-filmstrip.ts":"app/lib/hudhud-smart-photo-filmstrip.ts",
    "./hudhud-screen-media.ts":"app/lib/hudhud-screen-media.ts",
    "./hudhud-public-scene-topics.ts":"app/lib/hudhud-public-scene-topics.ts",
    "./hudhud-media-relevance.ts":"app/lib/hudhud-media-relevance.ts",
