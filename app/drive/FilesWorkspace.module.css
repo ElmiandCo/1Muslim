@@ -63,3 +63,12 @@
  .previewButton img,.fileGlyph{background:#e9f1ef}
  .notice{background:#e6f5ee;color:#234b43}
 }
+
+/* Image detail tools: compact safe actions with Delete aligned to the far right. */
+.detail .actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.detail .actions>a[aria-disabled=true]{pointer-events:none;opacity:.45}
+.deleteAction{margin-left:auto;color:#8d2636!important;border-color:#f0d1d8!important;background:#fff8f9!important}
+.textWrap{margin-top:12px;font-size:12px}
+.textWrap>strong{display:block;margin:0 0 7px;font-size:13px}
+.textPreview{white-space:pre-wrap;word-break:break-word;max-height:350px;overflow:auto;font:13px/1.5 ui-monospace,SFMono-Regular,monospace;background:#f3f7f6;color:#183039;padding:12px;border-radius:11px}
+@media(max-width:480px){.detail .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.detail .actions>*{text-align:center;white-space:normal}.deleteAction{margin-left:0;justify-self:end}}
