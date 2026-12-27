@@ -22,7 +22,7 @@ export async function POST(req:NextRequest){
   const id=typeof body?.id==="string"?body.id:"";
   const action=body?.action as Action;
   const prompt=typeof body?.prompt==="string"?body.prompt.replace(/\s+/g," ").trim():"";
-  if(!/^[0-9a-f]{8}-[0-9a-f-]{27,40}$/i.test(id)||!["suggest","edit"].includes(action))
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)||!["suggest","edit"].includes(action))
    return json({error:"Select a valid photo and action."},400);
   if(action==="edit"&&(prompt.length<8||prompt.length>600))
    return json({error:"Describe the edit in 8–600 characters."},400);
