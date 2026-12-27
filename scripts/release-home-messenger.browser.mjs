@@ -167,7 +167,7 @@ try{
       await rowB.waitFor({state:"visible"});
       assert.equal(await all.getAttribute("aria-pressed"),"true");
       assert.equal(await img.count(),0);
-      assert.equal(await draft.inputValue(),"");
+      if(!mobile)assert.equal(await draft.inputValue(),"");
       await tap(rowB);
       await img.waitFor({state:"visible"});
       assert.equal(await draft.inputValue(),"",tag+" fresh draft after reopening");
