@@ -28,9 +28,10 @@ function MiniGlyph({kind}:{kind:MiniAppKind}){
 /** Discoverable first-party entry points; not account-specific rewards or orders. */
 export default function LiveRecentsMiniApps({onNavigate,onClose}:{onNavigate:(href:string)=>void;onClose:()=>void}){
  const open=(app:MiniApp)=>{
-  if(app.event){
+  const event=app.event;
+  if(event){
    onClose();
-   requestAnimationFrame(()=>window.dispatchEvent(new Event(app.event)));
+   requestAnimationFrame(()=>window.dispatchEvent(new Event(event)));
   }else if(app.href)onNavigate(app.href);
  };
  return <nav className="smhDrawerMiniApps" aria-label="Explore 1Muslim">
