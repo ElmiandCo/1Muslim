@@ -556,3 +556,18 @@ test("Explicit natural-language image opt-out blocks every narration cue lane",(
  }
  assert.ok(hudHudVisualKeywordCues("what about Muslim family road trip car",answer).length>=3);
 });
+
+
+test("Explicit opt-out is shared by overview, locked subjects and segment retrieval",async()=>{
+ const {hudHudOpenPublicPhotoSubject,hudHudOpenPhotoTopics,hudHudOpenNarrationPhotoCues,visualLock}=await import("../app/lib/hudhud-open-visual-intent.ts");
+ const answer="## Camouflage\nHide.\n## Ink defense\nEscape.";
+ for(const question of ["Don't show images","Don’t show me any photos","Do not include pictures","Never fetch images","Explain family travel without any images","No images please","text-only","without photos","Tell me about octopuses without any images","Tell me about mountain lions, do not include pictures","Explain sea turtles, never fetch images"]){
+  assert.equal(hudHudOpenPublicPhotoSubject(question),null,question);
+  assert.equal(visualLock(question),null,question);
+  assert.deepEqual(hudHudOpenPhotoTopics(question,answer),[],question);
+  assert.deepEqual(hudHudOpenNarrationPhotoCues(question,answer),[],question);
+  assert.deepEqual(hudHudVisualKeywordCues(question,answer),[],question);
+ }
+ assert.deepEqual(hudHudOpenPhotoTopics("Tell me about octopuses",answer),["octopuses","octopuses Camouflage","octopuses Ink defense"]);
+ assert.equal(visualLock("Tell me about mountain lions"),"mountain lion");
+});

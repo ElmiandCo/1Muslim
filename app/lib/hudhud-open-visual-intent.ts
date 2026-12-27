@@ -12,7 +12,9 @@ import {hudHudScreenIdentificationQuestion} from "./hudhud-screen-media.ts";
  */
 export type HudHudOpenVisualCue={start:number;end:number;spoken:string;query:string;openHeading:{subject:string;heading:string}};
 const PRIVATE=/\b(?:my|mine|our|ours|your|yours|their|his|her|its|private|confidential|secret|password|passcode|account|profile|address|email|phone|medical|diagnosis|banking details|bank account|credit card|ssn|social security|patient|salary|coworker|manager|employee|personal|file|document|upload|inbox|contacts?|location history)\b|@|https?:\/\//i;
-const NO_IMAGES=/\b(?:no\s+(?:images?|pictures?|photos?)|without\s+(?:images?|pictures?|photos?)|text[- ]only|don't\s+show\s+(?:images?|photos?))\b/i;
+const NO_IMAGES=/\b(?:no\s+(?:images?|photos?|pictures?)|text[- ]only|without\s+(?:any\s+)?(?:images?|photos?|pictures?)|(?:don['’]t|do\s+not|never)\s+(?:show|display|include|fetch|use)\s+(?:me\s+)?(?:any\s+)?(?:images?|photos?|pictures?))\b/i;
+// Keep overview retrieval, locked subjects and narration cues on one explicit opt-out rule.
+export function hudHudImageOptOut(question:string):boolean{return NO_IMAGES.test(question);}
 const SCRIPTURE=/\b(?:prophet|messenger of allah|sallallahu|qur['’]?an|surah|ayah|hadith|nabi|rasulullah)\b/i;
 const NONSUBJECT=/^(?:i|you|we|they|he|she|it|what|how|why|who|where|when|which|something|anything|nothing|everything|some|these|those|the|this|that|there|here|please|help|information|facts|things|stuff|photo|image|pictures|videos|movies|names|examples|several|best|latest|today)$/i;
 const QUESTION_ROOT=/^(?:(?:hey[, ]+)?(?:hud[\s-]?hud|hood[\s-]?hood)[,:]?\s*)?(?:(?:please)\s+)?(?:(?:tell|teach)(?:\s+(?:me|us))?\s+about|explain(?:\s+(?:to\s+me|to\s+us|the))?|show(?:\s+(?:me|us))?(?:\s+(?:pictures?|images?|photos?))?\s+(?:of|about)?|what(?:'s|\s+(?:is|are|was|were|about))|how\s+(?:does|do|did)|why\s+(?:does|do|did)|what\s+does|compare|describe|search\s+(?:for|about)|give\s+(?:me|us)\s+(?:information\s+on|facts\s+about))\s+/i;
@@ -38,7 +40,7 @@ export function hudHudOpenPublicPhotoSubject(question:string):string|null{
  const full=question.trim();
  if(full.length>240)return null;
  const q=full.replace(/[?!.,]+$/,"");
- if(!q||PRIVATE.test(q)||NO_IMAGES.test(q)||SCRIPTURE.test(q)||q.includes("\n"))return null;
+ if(!q||PRIVATE.test(q)||hudHudImageOptOut(q)||SCRIPTURE.test(q)||q.includes("\n"))return null;
  let subject=q.match(QUESTION_ROOT)?.[0];
  if(!subject){
   // A submitted 1–3 word topic ("octopuses", "microscopes") is a public
@@ -117,7 +119,7 @@ export function visualLock(question:string):string|null{
  // An identification clue is not the actual visual subject. Let the answer
  // resolve the public screen title instead of locking "that cartoon".
  if(hudHudScreenIdentificationQuestion(question))return null;
- if(!question||PRIVATE.test(question)||SCRIPTURE.test(question)||NO_IMAGES.test(question)||question.length>360)return null;
+ if(!question||PRIVATE.test(question)||SCRIPTURE.test(question)||hudHudImageOptOut(question)||question.length>360)return null;
  const revised=question.split(/\b(?:actually|i meant?|make that|rather than that|correction|scratch that|no[, ]+instead)\b[:, ]*/i).at(-1)!
   .replace(/\s+and (?:please )?(?:show|give|find|include)(?: me)?(?: some)? (?:images?|pictures?|photos?)[.!?]*$/i,"")
   .replace(/,?\s+not\s+(?:a |the )?.*$/i,"").trim();

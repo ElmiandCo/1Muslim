@@ -1,7 +1,7 @@
 import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "./hudhud-public-scene-topics.ts";
 import {hudHudNamedSceneTopics} from "./hudhud-scene-topics.ts";
 import {hudHudScreenTitles,hudHudScreenPosterQuery,hudHudScreenCastActors,hudHudScreenActorQuery,hudHudResolvedScreenTitle,hudHudIdentifiedScreenStillQuery} from "./hudhud-screen-media.ts";
-import {hudHudOpenNarrationPhotoCues,visualLock,visualEvidence} from "./hudhud-open-visual-intent.ts";
+import {hudHudOpenNarrationPhotoCues,hudHudImageOptOut,visualLock,visualEvidence} from "./hudhud-open-visual-intent.ts";
 import {hudHudExactPublicEntityCues} from "./hudhud-exact-public-entities.ts";
 
 /** Exact-character anchors for editorial media changes. These are NOT audio
@@ -15,7 +15,6 @@ export type HudHudKeywordCue={
 };
 const PRIVATE_PERSONAL=/\b(?:my|our|your)\s+(?:child|children|daughter|son|spouse|family|friend|relative|patient|account|profile|address|email|phone|pictures?|photos?)\b/i;
 const PRIVATE=/\b(?:private|confidential|password|passphrase|secret|account|address|email|phone\s+number|medical|diagnosis|patient|bank\s+account|credit\s+card|ssn|social\s+security|checkout|billing|personal\s+data)\b/i;
-const NO_MEDIA=/\b(?:no\s+(?:images?|photos?|pictures?)|text[- ]only|without\s+(?:any\s+)?(?:images?|photos?|pictures?)|(?:don['’]t|do\s+not|never)\s+(?:show|display|include|fetch|use)\s+(?:me\s+)?(?:any\s+)?(?:images?|photos?|pictures?))\b/i;
 const VERSE_ONLY=/\b(?:recite|quote)\b[^.!?]{0,80}\b(?:qur['’]?an|quran|surah|sura|ayah|verse)\b/i;
 const GENERIC_NONVISUAL=/^(?:and|or|but|the|a|an|because|therefore|then|also|however)$/i;
 const escapeRegExp=(value:string)=>value.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
@@ -75,7 +74,7 @@ export function hudHudVisualKeywordCues(
  question:string,answer:string,limit=20
 ):HudHudKeywordCue[]{
  if(typeof question!=="string"||typeof answer!=="string"||
-  !answer.trim()||NO_MEDIA.test(question)||PRIVATE.test(question)||PRIVATE_PERSONAL.test(question)||VERSE_ONLY.test(question)||
+  !answer.trim()||hudHudImageOptOut(question)||PRIVATE.test(question)||PRIVATE_PERSONAL.test(question)||VERSE_ONLY.test(question)||
   !Number.isFinite(limit)||limit<1)return [];
  const compound=visualLock(question);
  const source=answer.slice(0,7000),cues:HudHudKeywordCue[]=[];
