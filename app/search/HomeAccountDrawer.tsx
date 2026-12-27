@@ -4,6 +4,7 @@ import {createPortal} from "react-dom";
 import SocialConnectionsWidget from "../components/SocialConnectionsWidget";
 import HomeSavedChats from "./HomeSavedChats";
 import AccountRecentGroups from "./AccountRecentGroups";
+import LiveRecentsMiniApps from "./LiveRecentsMiniApps";
 import {visibleHomeRequestActivity,type HomeRequestActivityState} from "./home-request-activity.mjs";
 import {syncHomeDrawerMotion,drawerPrivateScope,drawerBoundaryFocus,drawerDragOffset,drawerShouldClose,type HomeDrawerMotion,type DrawerFocusPosition} from "./home-drawer-motion.mjs";
 function LrcIcon({kind}:{kind:"home"|"bell"|"messages"|"files"|"settings"|"plugins"|"connections"|"privacy"}){
@@ -254,6 +255,7 @@ export default function HomeAccountDrawer({audio,open,night,avatarUrl,name,opene
     <button type="button" className="smhDrawerRow" onClick={()=>navigate("/drive")}><span className="smhDrawerIcon" aria-hidden="true"><LrcIcon kind="files"/></span><span>Files<small>Open your Files workspace</small></span><i aria-hidden="true" className="smhFilesPlus">+</i></button>
     <button type="button" className="smhDrawerRow" onClick={()=>settings("home")}><span className="smhDrawerIcon" aria-hidden="true"><LrcIcon kind="settings"/></span><span>Settings</span><i aria-hidden="true">›</i></button>
    </nav>
+   <LiveRecentsMiniApps onNavigate={navigate} onClose={onClose}/>
    <h2 className="smhDrawerRecentsHeading"><img className="smhRecentsWordmark" src="/images/1liverecents-wordmark.png" width={138} height={26} alt="1LiveReCents"/></h2>
    {open&&(guest||privateScope)&&<HomeRequestActivity state={requestActivity} ownerId={guest?null:privateScope} sessionId={requestSessionId} onSelect={onSelectActivity?async id=>{const selected=await onSelectActivity(id);if(selected)onClose();return selected}:undefined}/>}
    {!privateScope&&<p className="smhDrawerEmpty">Sign in for your recent app activity.</p>}
