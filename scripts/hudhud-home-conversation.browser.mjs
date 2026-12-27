@@ -123,6 +123,29 @@ async function exercise(browser,member,mobile){
   const input=page.getByRole("textbox",{name:"Ask HudHud using your device keyboard",exact:true});
   await input.waitFor();
   const send=async s=>{
+   if(isolated)await page.evaluate(expected=>{
+    // Observe real events only; never prevent, synthesize or retarget interaction.
+    window.releaseSendTrace?.dispose();
+    const events=[],types=["focusin","focusout","pointerdown","pointerup","touchstart","touchend","click","submit"];
+    const label=node=>node?.closest?.('button[aria-label="Send message to HudHud"]')?"send":
+     node?.matches?.('textarea[aria-label="Ask HudHud using your device keyboard"]')?"input":
+     node?.matches?.("form.hhOpenChatBar")?"composer":node?.closest?.("form.hhOpenChatBar")?"composer-child":"other";
+    const observe=event=>{
+     if(events.length>=48)return;
+     const form=document.querySelector("form.hhOpenChatBar");
+     const button=form?.querySelector('button[aria-label="Send message to HudHud"]');
+     const field=form?.querySelector('textarea[aria-label="Ask HudHud using your device keyboard"]');
+     const box=button?.getBoundingClientRect();
+     const sample={type:event.type,target:label(event.target),active:label(document.activeElement),
+      trusted:event.isTrusted,defaultPrevented:event.defaultPrevented,
+      fieldMatchesFixture:field?.value===expected,formCount:document.querySelectorAll("form.hhOpenChatBar").length,
+      sendBox:box?[Math.round(box.x),Math.round(box.y),Math.round(box.width),Math.round(box.height)]:null};
+     events.push(sample);
+     queueMicrotask(()=>{sample.defaultPreventedAfter=event.defaultPrevented});
+    };
+    for(const type of types)document.addEventListener(type,observe,true);
+    window.releaseSendTrace={events,dispose(){for(const type of types)document.removeEventListener(type,observe,true)}};
+   },s);
    await input.fill(s);
    const button=page.getByRole("button",{name:"Send message to HudHud",exact:true});
    try{
@@ -269,6 +292,8 @@ async function exercise(browser,member,mobile){
   assert.deepEqual(errors,[]);
   console.log("PASS",tag,calls.length,"committed requests");
  } catch(error){
+  const sendTrace=isolated?await page.evaluate(()=>window.releaseSendTrace?.events??[]).catch(()=>[]):[];
+  console.error(tag,"last real Send event trace (fixture equality only)",JSON.stringify(sendTrace));
   console.error(tag,{errors,calls,searches:outside.slice(-8),visible:(await page.locator("body").innerText()).slice(0,380)});
   throw error;
  }finally{await ctx.close()}
