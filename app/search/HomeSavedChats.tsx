@@ -48,16 +48,17 @@ export default function HomeSavedChats({ownerId,onSelect,onOpenVisuals}:{
   };
   const db=createClient(),{data:{subscription}}=db.auth.onAuthStateChange((event,session)=>{
    if(disposed)return;
-   authorized=event!=="SIGNED_OUT"&&session?.user?.id===ownerId&&!session.user.is_anonymous;
+   authorized=event!=="SIGNED_OUT"&&session?.user?.id===ownerId&&session.user.is_anonymous!==true;
    if(!authorized){clear("unavailable");setFavorites([]);return}
    refresh();
   });
   const visible=()=>{if(document.hidden)clear("loading");else refresh()};
-  window.addEventListener("pagehide",()=>clear("loading"));
+  const pagehide=()=>clear("loading");
+  window.addEventListener("pagehide",pagehide);
   window.addEventListener("focus",refresh);window.addEventListener("pageshow",refresh);
   window.addEventListener(HUDHUD_HISTORY_CHANGED,refresh);document.addEventListener("visibilitychange",visible);
   return()=>{disposed=true;authorized=false;pending?.abort();subscription.unsubscribe();
-   window.removeEventListener("focus",refresh);window.removeEventListener("pageshow",refresh);
+   window.removeEventListener("focus",refresh);window.removeEventListener("pagehide",pagehide);window.removeEventListener("pageshow",refresh);
    window.removeEventListener(HUDHUD_HISTORY_CHANGED,refresh);document.removeEventListener("visibilitychange",visible)};
  },[ownerId]);
  useEffect(()=>{if(view.rows.length<50)setLimit(50)},[view.rows.length]);
