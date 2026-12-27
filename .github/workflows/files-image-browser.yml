@@ -1,0 +1,82 @@
+name: Files image editor - isolated browser acceptance
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'app/drive/**'
+      - 'app/api/drive/image-assist/**'
+      - 'scripts/release-files-recorder.browser.mjs'
+      - '.github/workflows/files-image-browser.yml'
+permissions:
+  contents: read
+jobs:
+  files-image-browser:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.head_ref == 'feature/files-image-editing-20261226'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Checkout reviewed exact PR head
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Checkout pinned shared loopback fixture (test helper only)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 480ea59f8ca92b805143d89371d2e702c96e96b4
+          path: .files-test-support
+      - name: Copy only two audited test helpers, not application code
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in release-browser-fixture.mjs release-shop-auth-fixture.mjs; do
+            test -s ".files-test-support/scripts/$f"
+            test ! -e "scripts/$f"
+            cp ".files-test-support/scripts/$f" "scripts/$f"
+          done
+          rm -rf .files-test-support
+          test ! -e .env.local && test ! -e .env.production.local && test ! -e .env.production && test ! -e .env
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install app and pinned browser engines outside isolated network
+        run: |
+          npm install --no-audit --no-fund
+          npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps chromium webkit
+      - name: Build and exercise only Files in disconnected loopback namespace
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          sudo unshare --net -- bash -c '
+            set -euo pipefail
+            ip link set lo up
+            exec runuser -u "$1" -- env -i HOME="$2" PATH="$3" \
+              NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:3211 \
+              NEXT_PUBLIC_SUPABASE_ANON_KEY=ci-placeholder-anon-key \
+              NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=ci-placeholder-publishable-key \
+              NEXT_PUBLIC_HUDHUD_GUEST_MAINTENANCE=off NEXT_TELEMETRY_DISABLED=1 \
+              HUDHUD_RELEASE_FIXTURE=1 HUDHUD_SMOKE_URL=http://127.0.0.1:3210 \
+              bash -c "
+                set -euo pipefail
+                ./node_modules/.bin/next build
+                ./node_modules/.bin/next start --hostname 127.0.0.1 --port 3210 >/tmp/files-browser-next.log 2>&1 &
+                pid=\$!
+                trap '\''kill \$pid 2>/dev/null || true'\'' EXIT
+                ready=false
+                for i in \$(seq 1 60); do
+                  if curl --noproxy '*'\''\'' --max-time 2 -fsS http://127.0.0.1:3210/search >/dev/null 2>&1; then ready=true; break; fi
+                  kill -0 \$pid || exit 1
+                  sleep 1
+                done
+                test \$ready = true
+                timeout 300s node scripts/release-files-recorder.browser.mjs
+              "
+          ' -- "$(id -un)" "$HOME" "$PATH"
