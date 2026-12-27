@@ -6,6 +6,7 @@ import "./hudhud-light-keyboard.css";
 import {applyWritingSpeech,editWritingDraft,undoWritingDraft,tidyWritingDraft,emptyWritingDraft,WRITING_SPEECH_EVENT,claimWritingSpeech,endWritingDictation} from "../lib/hudhud-writing-draft";
 import "./hudhud-writing-keyboard.css";
 
+const DESKTOP_KEYBOARD_QUERY="(min-width: 1024px) and (pointer: fine)";
 const LETTERS=["qwertyuiop","asdfghjkl","zxcvbnm"];
 const SYMBOLS=["1234567890","@#$%&*()-","!?.,:;/'"];
 const EMOJI=["😊","❤️","😂","👍","✨","🤔","🤲","☝️","🌙","📚","💚","👋","🙏","🌍","✅"];
@@ -39,13 +40,23 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
    if(row<0)return;
    const target=event.target;
    if(target instanceof HTMLElement&&(target.isContentEditable||target.closest('[role="dialog"]')))return;
-   if(!window.matchMedia("(min-width: 1024px) and (pointer: fine)").matches)return;
+   if(!window.matchMedia(DESKTOP_KEYBOARD_QUERY).matches)return;
    if(echoTimer.current)clearTimeout(echoTimer.current);
    setDesktopEcho({key:event.key,row,column:LETTERS[row].indexOf(key),seq:Date.now()});
    echoTimer.current=setTimeout(()=>setDesktopEcho(null),380);
   };
   window.addEventListener("keydown",onKey);
   return()=>{window.removeEventListener("keydown",onKey);if(echoTimer.current)clearTimeout(echoTimer.current)};
+ },[]);
+ // CSS hiding the key deck alone still activates the ancestor :has() layout
+ // reservation. Keep the DOM visibility contract in sync with the device.
+ const [desktopKeyboard,setDesktopKeyboard]=useState(true);
+ useEffect(()=>{
+  const media=window.matchMedia(DESKTOP_KEYBOARD_QUERY);
+  const sync=()=>setDesktopKeyboard(media.matches);
+  media.addEventListener("change",sync);
+  sync();
+  return()=>media.removeEventListener("change",sync);
  },[]);
  const [native,setNative]=useState(false);
  const [shift,setShift]=useState(false);
@@ -56,8 +67,9 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
  const [preview,setPreview]=useState("");
  const [notice,setNotice]=useState("");
  const input=useRef<HTMLTextAreaElement>(null),fileInput=useRef<HTMLInputElement>(null);
- const visible=available&&compact&&!native&&(mode==="keys"||(mode==="auto"&&(idle||compact&&!listening&&!preparing)));
- const voiceMode=compact&&!native&&!drafting&&(mode==="voice"||mode==="auto"&&listening&&!visible);
+ const wantsKeys=available&&compact&&!native&&(mode==="keys"||(mode==="auto"&&(idle||compact&&!listening&&!preparing)));
+ const visible=!desktopKeyboard&&wantsKeys;
+ const voiceMode=compact&&!native&&!drafting&&(mode==="voice"||mode==="auto"&&listening&&!wantsKeys);
  useEffect(()=>{
   if(!available||!compact)return;
   const receive=(event:Event)=>{

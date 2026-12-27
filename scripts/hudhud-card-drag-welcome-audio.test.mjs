@@ -82,3 +82,35 @@ test("A single greeting uses real streamed voice timing and fading end, not mult
  assert.match(player,/output\.gain\.linearRampToValueAtTime\(\.0001,nextAt\)/);
  assert.match(player,/retiring\.gain\.linearRampToValueAtTime\(0,now\+\.028\)/);
 });
+
+test("Desktop physical keyboard never reserves the hidden virtual deck on focus or blur",()=>{
+ const keyboard=read("app/search/HudHudLightKeyboard.tsx");
+ const query=keyboard.match(/const DESKTOP_KEYBOARD_QUERY="([^"]+)";/)[1];
+ assert.equal(query,"(min-width: 1024px) and (pointer: fine)");
+ assert.match(keyboard,/\[desktopKeyboard,setDesktopKeyboard\]=useState\(true\)/);
+ const begin=keyboard.indexOf("  const media=window.matchMedia(DESKTOP_KEYBOARD_QUERY);");
+ const end=keyboard.indexOf("\n },[]);",begin);
+ assert.ok(begin>=0&&end>begin);
+ const listeners=new Set();let state;
+ const media={matches:true,addEventListener:(kind,fn)=>{assert.equal(kind,"change");listeners.add(fn)},removeEventListener:(kind,fn)=>{assert.equal(kind,"change");listeners.delete(fn)}};
+ const subscribe=new Function("window","DESKTOP_KEYBOARD_QUERY","setDesktopKeyboard",keyboard.slice(begin,end));
+ const dispose=subscribe({matchMedia:q=>{assert.equal(q,query);return media}},query,value=>{state=value});
+ assert.equal(state,true);
+ media.matches=false;for(const change of listeners)change();
+ assert.equal(state,false);
+ media.matches=true;for(const change of listeners)change();
+ assert.equal(state,true);
+ dispose();assert.equal(listeners.size,0);
+ const predicate=keyboard.match(/ const wantsKeys=([^;]+);\n const visible=([^;]+);/);
+ const visible=new Function("desktopKeyboard","available","compact","native","mode","idle","listening","preparing","const wantsKeys="+predicate[1]+";return "+predicate[2]);
+ for(const native of [false,true])for(const mode of ["keys","auto","voice"])
+  assert.equal(visible(true,true,true,native,mode,true,false,false),false);
+ assert.equal(visible(false,true,true,false,"keys",true,false,false),true);
+ assert.equal(visible(false,true,true,true,"keys",true,false,false),false);
+ assert.equal(visible(false,true,true,false,"auto",false,false,false),true);
+ assert.equal(visible(false,true,true,false,"voice",true,false,false),false);
+ assert.equal(visible(false,false,true,false,"keys",true,false,false),false);
+ assert.match(keyboard,/data-visible=\{visible\?"true":"false"\}/);
+ assert.match(keyboard,/inert=\{!visible\} aria-hidden=\{!visible\}/);
+ assert.match(keyboard,/window.matchMedia\(DESKTOP_KEYBOARD_QUERY\).matches/);
+});
