@@ -264,7 +264,23 @@ test("P0 #2223: clean lower canvas retains native composer without floating voic
  assert.doesNotMatch(keyboard,/className="hhLightModeToggle"/);
  assert.doesNotMatch(ribbon,/className="hhConversationTalk"/);
  assert.doesNotMatch(keyboard,/inert=\{voiceMode\}/);
- assert.ok(keyboard.includes("const visible=available&&compact&&!native&&"));
+ // Preserve original keyboard intent and voice semantics; gate only the rendered
+ // deck to prevent invisible desktop layout reservation during focus transfers.
+ const predicates=keyboard.match(/const wantsKeys=([^;]+);\s*const visible=([^;]+);\s*const voiceMode=([^;]+);/);
+ assert.ok(predicates,"keyboard request, effective visibility and voice predicates");
+ const evaluate=new Function("available","compact","native","mode","idle","listening","preparing","desktopKeyboard","drafting",
+  "const wantsKeys="+predicates[1]+";const visible="+predicates[2]+";const voiceMode="+predicates[3]+";return {wantsKeys,visible,voiceMode}");
+ for(let flags=0;flags<256;flags++){
+  const [available,compact,native,idle,listening,preparing,desktopKeyboard,drafting]=Array.from({length:8},(_,i)=>Boolean(flags&(1<<i)));
+  for(const mode of ["keys","auto","voice"]){
+   const requested=available&&compact&&!native&&(mode==="keys"||(mode==="auto"&&(idle||!listening&&!preparing)));
+   const originalVoice=compact&&!native&&!drafting&&(mode==="voice"||(mode==="auto"&&listening&&!requested));
+   assert.deepEqual(evaluate(available,compact,native,mode,idle,listening,preparing,desktopKeyboard,drafting),
+    {wantsKeys:requested,visible:requested&&!desktopKeyboard,voiceMode:originalVoice});
+  }
+ }
+ assert.match(keyboard,/data-visible=\{visible\?"true":"false"\}/);
+ assert.match(keyboard,/inert=\{!visible\} aria-hidden=\{!visible\}/);
  assert.ok(css.includes(".shcRestoredCommandDock .shcVoiceFloat .hhChatExpand{display:none!important}"));
  assert.ok(css.includes("inset:10px 10px auto"));
  assert.ok(css.includes("border:0;border-radius:0;background:transparent"));
