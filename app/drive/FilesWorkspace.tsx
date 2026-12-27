@@ -3,6 +3,8 @@ import {useEffect,useRef,useState,type ChangeEvent,type PointerEvent as ReactPoi
 import Link from "next/link";
 import {createClient} from "../../utils/supabase/client";
 import styles from "./FilesWorkspace.module.css";
+import FilesImageEditor from "./FilesImageEditor";
+import {equipStoriesAvatar} from "../search/stories-avatar";
 type Kind="Photos"|"Videos"|"Audio"|"Documents";
 type Entry={id:string;name:string;byte_size:number;storage_path:string;kind:Kind;mime_type:string};
 const CATEGORIES=["All","Photos","Videos","Audio","Documents"] as const;
@@ -15,6 +17,8 @@ function fileSize(bytes:number){return bytes<1024?bytes+" B":bytes<1048576?Math.
 export default function FilesWorkspace(){
  const [files,setFiles]=useState<Entry[]>([]),[category,setCategory]=useState<Category>("All"),[search,setSearch]=useState(""),[selected,setSelected]=useState<string|null>(null),[note,setNote]=useState(""),[notice,setNotice]=useState("");
  const [tool,setTool]=useState<"files"|"notes"|"drawing">("files");
+ const [editing,setEditing]=useState(false),[fileText,setFileText]=useState("");
+ const opened=useRef(0);
  const input=useRef<HTMLInputElement>(null);
  const [client]=useState(()=>createClient());
  const [signedIn,setSignedIn]=useState(false),[busy,setBusy]=useState(false),[preview,setPreview]=useState("");
@@ -51,7 +55,7 @@ export default function FilesWorkspace(){
  useEffect(()=>{void refresh();const {data:{subscription}}=client.auth.onAuthStateChange(()=>{void refresh()});return()=>{refreshId.current++;subscription.unsubscribe()}},[client]);
  async function addFiles(incoming:File[]){
   const {data:{user}}=await client.auth.getUser();
-  if(!user||user.is_anonymous){setNotice("Sign in to save files permanently.");return;}
+  if(!user||user.is_anonymous){setNotice("Sign in to save files permanently.");return 0;}
   setBusy(true);setUploadProgress({done:0,total:incoming.length});let saved=0,failed=0;
   for(const file of incoming){
    if(file.size>50*1024*1024){failed++;setUploadProgress({done:saved+failed,total:incoming.length});continue;}
@@ -64,9 +68,25 @@ export default function FilesWorkspace(){
   }
   await refresh();setBusy(false);setCategory("All");setSearch("");
   setNotice(saved+" file(s) saved to your private cloud library."+(failed?" "+failed+" failed; retry upload.":""));
+  return saved;
  }
  function choose(event:ChangeEvent<HTMLInputElement>){void addFiles(Array.from(event.target.files??[]));event.target.value=""}
- async function openFile(item:Entry){setSelected(item.id);setPreview("");const {data,error}=await client.storage.from("one-files-private").createSignedUrl(item.storage_path,3600);if(error||!data?.signedUrl)setNotice("Unable to open file.");else setPreview(data.signedUrl);}
+ async function openFile(item:Entry){
+  const request=++opened.current;
+  setSelected(item.id);setPreview("");setFileText("");setEditing(false);
+  const isText=item.kind==="Documents"&&item.byte_size<=512000&&(item.mime_type.startsWith("text/")||item.mime_type==="application/json"||/\.(txt|md|csv|json)$/i.test(item.name));
+  const signed=await client.storage.from("one-files-private").createSignedUrl(item.storage_path,3600);
+  if(request!==opened.current)return;
+  if(signed.error||!signed.data?.signedUrl){setNotice("Unable to open file.");return}
+  setPreview(signed.data.signedUrl);
+  if(isText){
+   const {data,error}=await client.storage.from("one-files-private").download(item.storage_path);
+   if(request!==opened.current)return;
+   if(error||!data){setNotice("Unable to read the file text.");return}
+   const value=(await data.text()).slice(0,30000);
+   if(request===opened.current)setFileText(value+(data.size>30000?"\n\n[Preview truncated]":""));
+  }
+ }
  async function remove(id:string){
   const entry=files.find(item=>item.id===id);if(!entry||!window.confirm("Permanently delete this file?"))return;
   setBusy(true);
@@ -75,6 +95,45 @@ export default function FilesWorkspace(){
   const metadata=await client.from("one_files").delete().eq("id",id);
   setNotice(metadata.error?"File removed but its listing needs repair.":"File deleted.");
   setSelected(null);setPreview("");await refresh();setBusy(false);
+ }
+ async function saveEditedImage(blob:Blob,replace:boolean){
+  const entry=files.find(item=>item.id===selected);
+  if(!entry||entry.kind!=="Photos")throw Error("Reopen the photo before saving.");
+  const {data:{user}}=await client.auth.getUser();
+  if(!user||user.is_anonymous)throw Error("Sign in before saving.");
+  if(blob.type!=="image/png"||!blob.size||blob.size>50*1024*1024)throw Error("Edited PNG exceeds the file limit.");
+  const name=entry.name.replace(/\.[^.]+$/,"")+(replace?"":"-edited-"+Date.now())+".png";
+  if(!replace){
+   const saved=await addFiles([new File([blob],name,{type:"image/png"})]);
+   if(saved!==1)throw Error("New image upload failed. Your original is unchanged.");
+   setEditing(false);setNotice("Edited image saved as a new private file.");
+   return;
+  }
+  setBusy(true);
+  const path=user.id+"/"+crypto.randomUUID()+"/"+name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(0,100);
+  try{
+   const upload=await client.storage.from("one-files-private").upload(path,blob,{contentType:"image/png",upsert:false});
+   if(upload.error)throw Error("Edited image upload failed. Your original is unchanged.");
+   const updated=await client.from("one_files").update({storage_path:path,name,byte_size:blob.size,mime_type:"image/png",kind:"Photos"})
+    .eq("id",entry.id).eq("owner_id",user.id).eq("storage_path",entry.storage_path).select("id").maybeSingle();
+   if(updated.error||!updated.data){
+    await client.storage.from("one-files-private").remove([path]);
+    throw Error("Could not replace the image. Your original is unchanged.");
+   }
+   const signed=await client.storage.from("one-files-private").createSignedUrl(path,3600);
+   if(signed.data?.signedUrl)setPreview(signed.data.signedUrl);
+   setEditing(false);await refresh();
+   const old=await client.storage.from("one-files-private").remove([entry.storage_path]);
+   setNotice(old.error?"New image saved. Prior version cleanup is pending.":"Image replaced in your private gallery.");
+  }finally{setBusy(false)}
+ }
+ async function makeEditedAvatar(blob:Blob){
+  const {data:{user}}=await client.auth.getUser();
+  if(!user||user.is_anonymous)throw Error("Sign in before changing your avatar.");
+  if(blob.type!=="image/png"||blob.size>15*1024*1024)throw Error("Avatar PNG is too large.");
+  const url=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(Error("Could not prepare avatar."));reader.readAsDataURL(blob)});
+  await equipStoriesAvatar(user.id,url,new AbortController().signal);
+  setEditing(false);setNotice("Your public profile avatar has been updated.");
  }
  const shown=files.filter(item=>(category==="All"||item.kind===category)&&item.name.toLowerCase().includes(search.trim().toLowerCase()));
  const active=files.find(entry=>entry.id===selected);
@@ -94,9 +153,16 @@ export default function FilesWorkspace(){
    <label className={styles.search}><span aria-hidden="true">⌕</span><input type="search" placeholder="Find a file" aria-label="Find a file" value={search} onChange={event=>setSearch(event.target.value)}/></label>
    <nav className={styles.filters} aria-label="File categories">{CATEGORIES.map(value=><button type="button" key={value} aria-pressed={category===value} onClick={()=>setCategory(value)}>{value}</button>)}</nav>
    {loading?<div className={styles.loadingGallery} role="status" aria-label="Loading private gallery"><div className={styles.loadingTitle}><span className={styles.loadingOrb} aria-hidden="true"/>Gathering your collection…</div><div className={styles.skeletonGrid}>{Array.from({length:6},(_,i)=><span key={i} className={styles.skeletonTile}/>)}</div></div>:!files.length?<button type="button" className={styles.empty} disabled={busy||!signedIn} onClick={()=>input.current?.click()}><span className={styles.emptyPlus}>+</span><strong>Upload files</strong><small>Photos, video, audio or documents</small></button>:shown.length===0?<p className={styles.scope}>No files match this filter.</p>:<div className={styles.grid}>{shown.map((item,index)=><article key={item.id} className={styles.card}><button type="button" className={styles.previewButton} onClick={()=>void openFile(item)} aria-label={"Open "+item.name}>{item.kind==="Photos"&&thumbs[item.id]?<img src={thumbs[item.id]} alt={item.name} loading={index<6?"eager":"lazy"} decoding="async"/>:<span className={styles.fileGlyph} aria-hidden="true">{item.kind==="Photos"?"▧":item.kind==="Videos"?"▶":item.kind==="Audio"?"♫":"▤"}</span>}<span className={styles.cardCaption}><strong>{item.name}</strong><small>{item.kind} · {fileSize(item.byte_size)}</small></span></button></article>)}</div>}
-   {active&&<section className={styles.detail} aria-label="Selected device file"><div className={styles.sectionTitle}><h2>{active.name}</h2><button type="button" onClick={()=>setSelected(null)} aria-label="Close file preview">×</button></div>
+   {active&&<section className={styles.detail} aria-label="Selected device file"><div className={styles.sectionTitle}><h2>{active.name}</h2><button type="button" onClick={()=>{opened.current++;setSelected(null);setEditing(false);setFileText("")}} aria-label="Close file preview">×</button></div>
     {active.kind==="Photos"&&preview?<img src={preview} alt={active.name}/>:active.kind==="Videos"?<video src={preview} controls playsInline preload="metadata"/>:active.kind==="Audio"?<audio src={preview} controls preload="metadata"/>:<p>{active.mime_type||"Document"} · {fileSize(active.byte_size)}</p>}
-    <div className={styles.actions}><a href={preview} download={active.name}>Download</a><button type="button" onClick={()=>void remove(active.id)}>Delete permanently</button></div>
+    {active.kind==="Documents"&&fileText&&<div className={styles.textWrap}><strong>File text</strong><pre className={styles.textPreview}>{fileText}</pre></div>}
+    <div className={styles.actions}><a href={preview||undefined} download={active.name} aria-disabled={!preview}>Download</a>
+     {active.kind==="Photos"&&<button type="button" disabled={busy||!preview} onClick={()=>setEditing(value=>!value)}>{editing?"Close editor":"✦ Edit image"}</button>}
+     {active.kind==="Photos"&&<button type="button" disabled={busy||!preview} onClick={()=>setEditing(true)}>Make avatar →</button>}
+     <button className={styles.deleteAction} type="button" disabled={busy} onClick={()=>void remove(active.id)}>Delete</button>
+    </div>
+    {active.kind==="Photos"&&editing&&<FilesImageEditor key={active.id} file={active} onSave={saveEditedImage} onMakeAvatar={makeEditedAvatar} onClose={()=>setEditing(false)}/>}
+
    </section>}
   </section>}
   {tool==="notes"&&<section aria-label="Notepad" className={styles.editor}><div className={styles.sectionTitle}><h2>Notepad</h2><span>{note.length.toLocaleString()} characters</span></div><textarea value={note} onChange={e=>setNote(e.target.value)} placeholder="Write an idea, plan or note…" aria-label="Your note" maxLength={200000}/><div className={styles.actions}><button type="button" disabled={!note.trim()||busy||!signedIn} onClick={makeNote}>Save TXT to Files</button><button type="button" onClick={()=>{if(!note||window.confirm("Clear this note?"))setNote("")}}>Clear</button></div><p className={styles.scope}>Save your note to Files to preserve it.</p></section>}
