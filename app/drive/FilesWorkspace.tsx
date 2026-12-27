@@ -3,7 +3,7 @@ import {useEffect,useRef,useState,type ChangeEvent,type PointerEvent as ReactPoi
 import Link from "next/link";
 import {createClient} from "../../utils/supabase/client";
 import styles from "./FilesWorkspace.module.css";
-import FilesImageEditor from "./FilesImageEditor";
+import FilesImageEditor,{renderPng} from "./FilesImageEditor";
 import {equipStoriesAvatar} from "../search/stories-avatar";
 type Kind="Photos"|"Videos"|"Audio"|"Documents";
 type Entry={id:string;name:string;byte_size:number;storage_path:string;kind:Kind;mime_type:string;created_at:string};
@@ -165,6 +165,16 @@ export default function FilesWorkspace(){
   await equipStoriesAvatar(user.id,url,new AbortController().signal);
   setEditing(false);setNotice("Your public profile avatar has been updated.");
  }
+ async function makeOriginalAvatar(entry:Entry){
+  if(!window.confirm("Make this private photo your PUBLIC profile avatar? Everyone can see it."))return;
+  setBusy(true);
+  try{
+   const {data,error}=await client.storage.from("one-files-private").download(entry.storage_path);
+   if(error||!data)throw Error("Could not open the photo for avatar use.");
+   await makeEditedAvatar(await renderPng(data,"Original","None"));
+  }catch(error){setNotice(error instanceof Error?error.message:"Avatar could not be updated.")}
+  finally{setBusy(false)}
+ }
  const shown=files.filter(item=>(category==="All"||item.kind===category)&&item.name.toLowerCase().includes(search.trim().toLowerCase()));
  const active=files.find(entry=>entry.id===selected);
  const makeNote=()=>{if(!note.trim())return;addFiles([new File([note],"Note-"+Date.now()+".txt",{type:"text/plain"})]);setTool("files")};
@@ -188,7 +198,7 @@ export default function FilesWorkspace(){
     {active.kind==="Documents"&&fileText&&<div className={styles.textWrap}><strong>File text</strong><pre className={styles.textPreview}>{fileText}</pre></div>}
     <div className={styles.actions}><a href={preview||undefined} download={active.name} aria-disabled={!preview}>Download</a>
      {active.kind==="Photos"&&<button type="button" disabled={busy||!preview} onClick={()=>setEditing(value=>!value)}>{editing?"Close editor":"✦ Edit image"}</button>}
-     {active.kind==="Photos"&&<button type="button" disabled={busy||!preview} onClick={()=>setEditing(true)}>Make avatar →</button>}
+     {active.kind==="Photos"&&<button type="button" disabled={busy||!preview} onClick={()=>void makeOriginalAvatar(active)}>Make avatar</button>}
      <button className={styles.deleteAction} type="button" disabled={busy} onClick={()=>void remove(active.id)}>Delete</button>
     </div>
     {active.kind==="Photos"&&editing&&<FilesImageEditor key={active.id} file={active} onSave={saveEditedImage} onMakeAvatar={makeEditedAvatar} onClose={()=>setEditing(false)}/>}
