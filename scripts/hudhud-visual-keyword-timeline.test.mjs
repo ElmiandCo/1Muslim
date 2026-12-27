@@ -747,3 +747,29 @@ test("Manual image pins are scoped before a new presentation can publish its fra
  assert.ok(component.includes("pinnedPhoto&&!blockedPhotos.has(pinnedPhoto.src)?{...pinnedPhoto,pinned:true}"));
  assert.ok(component.includes("[presentationKey,photo?.src,photo?.title,photo?.source,photo?.pinned,staticHomeMedia,onDirectedPhotoChange,chosen,visualIndex]"));
 });
+
+test("Image failures are transient and cannot poison a different committed presentation",()=>{
+ const {spokenPhotos}=hudHudMediaTestModules();
+ const record=spokenPhotos.hudHudRecordPhotoFailure;
+ const a={presentationKey:"owner:turn-a"},b={presentationKey:"owner:turn-b"};
+ const aAgain={presentationKey:a.presentationKey};
+ const car="https://fixture.invalid/car.jpg",prayer="https://fixture.invalid/prayer.jpg";
+ const first=record(null,a,a,car,2);
+ assert.deepEqual(first,{scope:a,urls:[car]});
+ assert.equal(record(first,a,a,car,2),first);
+ assert.equal(record(first,b,a,prayer,2),first);
+ assert.equal(record(first,null,a,prayer,2),first);
+ const next=record(first,b,b,car,2);
+ assert.deepEqual(next,{scope:b,urls:[car]});
+ assert.equal(record(next,b,a,prayer,2),next);
+ assert.equal(record(next,aAgain,a,prayer,2),next);
+ assert.deepEqual(record(next,aAgain,aAgain,prayer,2),{scope:aAgain,urls:[prayer]});
+ assert.deepEqual(record(record(next,b,b,prayer,2),b,b,"third",2).urls,[prayer,"third"]);
+ assert.equal(record(next,b,b,"",2),next);
+ const component=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
+ assert.ok(component.includes("failureState?.scope===failureScope?failureState.urls:NO_FAILED_PHOTOS"));
+ assert.ok(component.includes("activeFailureScope.current!==failureScope"));
+ assert.ok(component.includes("activeFailureScope.current=null"));
+ assert.ok(component.includes("hudHudRecordPhotoFailure(previous,activeFailureScope.current,failureScope,url,feedbackLimit)"));
+ assert.ok(component.includes("...rejectedPhotoUrls,...failedPhotoUrls,...(rejectedByOwner||[])"));
+});

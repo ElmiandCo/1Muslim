@@ -21,6 +21,18 @@ export function hudHudPhotoForPresentation<T>(
  return selection?.presentationKey===presentationKey?selection.photo:null;
 }
 
+/** Failure feedback belongs to the active presentation instance, not its
+ * URL or title. Ignore obsolete callbacks and allow a fresh turn to retry.
+ * This never modifies the separate explicit user-rejection list. */
+export function hudHudRecordPhotoFailure<T extends object>(
+ previous:{scope:T;urls:string[]}|null,activeScope:T|null,eventScope:T,url:string,limit:number
+):{scope:T;urls:string[]}|null{
+ if(activeScope!==eventScope||!url||limit<1)return previous;
+ const urls=previous?.scope===eventScope?previous.urls:[];
+ if(urls.includes(url))return previous;
+ return {scope:eventScope,urls:[...urls,url].slice(-limit)};
+}
+
 const strictWildlife=new Set([
  "cheetahs","leopards","jaguars","lions","tigers","hyenas","elephants",
  "giraffes","zebras","wolves","horses","greyhounds","dogs","cats"

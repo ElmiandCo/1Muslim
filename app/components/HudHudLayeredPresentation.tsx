@@ -41,7 +41,7 @@ import {hudHudImageTopics} from "../lib/hudhud-image-subject";
 import {hudHudPublicTopicsInAnswer,hudHudPublicBeatFocus} from "../lib/hudhud-public-scene-topics";
 import {visualEvidence,visualLock} from "../lib/hudhud-open-visual-intent";
 import {hudHudVisualKeywordCues} from "../lib/hudhud-visual-keyword-timeline";
-import {hudHudAssignSpokenPhotos,hudHudPhotoMatchesSpokenCue,hudHudPhotoForPresentation,hudHudReserveSpokenPhotos,hudHudSpokenCueAtChar} from "../lib/hudhud-spoken-photo-sync";
+import {hudHudAssignSpokenPhotos,hudHudPhotoMatchesSpokenCue,hudHudPhotoForPresentation,hudHudRecordPhotoFailure,hudHudReserveSpokenPhotos,hudHudSpokenCueAtChar} from "../lib/hudhud-spoken-photo-sync";
 import {hudHudFamilyPhotoMetadataAllowed,hudHudConversationNeedsNoWebPhotos,hudHudPhotoIsSuitableDisplayFormat} from "../lib/hudhud-family-visual-safety.ts";
 import {hudHudDiversePhotoSequence} from "../lib/hudhud-photo-variety.ts";
 import {hudHudPhotoIsRelevant,hudHudVideoIsRelevant,hudHudSourceMatchesSubject,hudHudCarBrandMatches} from "../lib/hudhud-media-relevance";
@@ -115,6 +115,7 @@ const verifiedQuoteCache=new Map<string,VerifiedVerse>();
 const recentPresentedPhotos:string[]=[]; // transient tab-local rotation, no personal data
 const PHOTO_FEEDBACK_KEY="1muslim:hudhud:incorrect-photo-urls:v1";
 const feedbackLimit=60;
+const NO_FAILED_PHOTOS:string[]=[];
 // Autoplay dwell is centrally owned by useHudHudSinglePhotoDirector.
 const HUDHUD_IMAGE_DISSOLVE_MS=HUDHUD_CINEMATIC_IMAGE_FADE_MS;
 const youtubeId=(value:string|null):string|null=>{
@@ -158,7 +159,18 @@ export default function HudHudLayeredPresentation({
  // Personal, local-only "not relevant" feedback; do not upload a user's
  // browsing history or send an unreviewed photo back to image search.
  const [rejectedPhotoUrls,setRejectedPhotoUrls]=useState<string[]>([]);
- const [failedPhotoUrls,setFailedPhotoUrls]=useState<string[]>([]);
+ // Network/decode failures are transient to this committed presentation, not
+ // permanent user feedback. A delayed callback from a previous turn must
+ // not poison this turn's image pool, even if a source URL is reused.
+ const presentationKey=presentationSession||JSON.stringify([question,line.content]);
+ const failureScope=useMemo(()=>({presentationKey}),[presentationKey]);
+ const activeFailureScope=useRef<typeof failureScope|null>(null);
+ const [failureState,setFailureState]=useState<{scope:typeof failureScope;urls:string[]}|null>(null);
+ const failedPhotoUrls=failureState?.scope===failureScope?failureState.urls:NO_FAILED_PHOTOS;
+ useLayoutEffect(()=>{
+  activeFailureScope.current=failureScope;
+  return()=>{if(activeFailureScope.current===failureScope)activeFailureScope.current=null};
+ },[failureScope]);
  useEffect(()=>{
   try{
    const stored=JSON.parse(window.localStorage.getItem(PHOTO_FEEDBACK_KEY)||"[]");
@@ -175,8 +187,10 @@ export default function HudHudLayeredPresentation({
   });
   setPhotoPage(0);
  };
- const imageLoadFailed=(url:string)=>setFailedPhotoUrls(previous=>
-  previous.includes(url)?previous:[...previous,url].slice(-feedbackLimit));
+ const imageLoadFailed=(url:string)=>{
+  if(activeFailureScope.current!==failureScope)return;
+  setFailureState(previous=>hudHudRecordPhotoFailure(previous,activeFailureScope.current,failureScope,url,feedbackLimit));
+ };
  const blockedPhotos=new Set([...rejectedPhotoUrls,...failedPhotoUrls,...(rejectedByOwner||[])]);
  const approvedVideos=useHudHudApprovedVideos(mediaPlan);
  const relevantVideos=useMemo(()=>approvedVideos.filter(clip=>
@@ -269,7 +283,6 @@ export default function HudHudLayeredPresentation({
  const [mediaExpanded,setMediaExpanded]=useState(false);
  // A chosen thumbnail takes over the hero photo, with no remount or URL
  // navigation. It stays pinned until the user explicitly resumes Auto.
- const presentationKey=presentationSession||JSON.stringify([question,line.content]);
  // Manual selection belongs to its originating turn, including the render
  // before passive reset effects run. Never publish a previous turn's pin.
  const [pinnedSelection,setPinnedSelection]=useState<{presentationKey:string;photo:Photo}|null>(null);
