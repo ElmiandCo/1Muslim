@@ -23,6 +23,8 @@ test("mini apps launch only existing first-party pages or the Home game event",(
  }
  assert.match(launcher,/event:HUDHUD_GAME_OPEN_EVENT/);
  assert.match(launcher,/onClose\(\);\s*requestAnimationFrame/);
+ assert.match(launcher,/document\.querySelector\("\.hhPanes\[data-orb-mode\],\.hhPassThrough\[data-orb-mode\]"\)/);
+ assert.match(launcher,/onNavigate\("\/onekid\/games"\);return/);
  assert.doesNotMatch(launcher,/(?:Your rewards|Your orders|\$0)/i);
 });
 

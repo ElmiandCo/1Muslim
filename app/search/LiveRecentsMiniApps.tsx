@@ -30,6 +30,12 @@ export default function LiveRecentsMiniApps({onNavigate,onClose}:{onNavigate:(hr
  const open=(app:MiniApp)=>{
   const event=app.event;
   if(event){
+   // The Home game controller lives in SearchHudHudCardStack. Image Studio
+   // can unmount that controller; do not dispatch a game event into the void.
+   // Use the existing real Game Labs page only while that host is absent.
+   if(!document.querySelector(".hhPanes[data-orb-mode],.hhPassThrough[data-orb-mode]")){
+    onNavigate("/onekid/games");return;
+   }
    onClose();
    requestAnimationFrame(()=>window.dispatchEvent(new Event(event)));
   }else if(app.href)onNavigate(app.href);
