@@ -702,3 +702,29 @@ test("Mounted presentation selects and prefetches from one cross-scene allocatio
  assert.ok(component.includes("hudHudPhotoAssetKey(directedPhoto.src)===hudHudPhotoAssetKey(syncedPhoto.src)"));
  assert.ok(component.includes("pinnedPhoto&&!blockedPhotos.has(pinnedPhoto.src)?{...pinnedPhoto,pinned:true}"));
 });
+
+
+test("Presenter reserves segment photos again after prepending answer images and safety filtering",()=>{
+ const {spokenPhotos}=hudHudMediaTestModules();
+ const q="what about Muslim family road trip car";
+ const narration="1. Choosing a family car: Pack luggage.\n2. Planning Salah: Stop for prayer.\n3. Halal Food: Eat.\n4. Entertainment and Learning: Read books.\n5. Family Bonding: Spend time together.";
+ const cues=hudHudVisualKeywordCues(q,narration);
+ const photo=(title,id)=>({title,imageUrl:"https://fixture.invalid/"+id+".jpg",source:"fixture"});
+ const provided=Array.from({length:15},(_,i)=>photo("Family minivan with luggage","van"+i));
+ const retrieved=[photo("Muslim prayer in mosque","salah"),photo("Halal food picnic","food"),
+  photo("Children reading educational books","learning"),photo("Family together outdoor picnic","bonding")];
+ const candidates=[...provided,...retrieved];
+ const capped=spokenPhotos.hudHudReserveSpokenPhotos(candidates.map(original=>({...original,original})),cues,15,url=>url).map(photo=>photo.original);
+ assert.equal(capped.length,15);
+ assert.equal(capped[0],provided[0]);
+ assert.ok(retrieved.every(photo=>capped.includes(photo)));
+ assert.ok(retrieved.every(photo=>!candidates.slice(0,15).includes(photo)));
+ const component=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
+ const pool=component.slice(component.indexOf(" const mediaPhotos=useMemo"),component.indexOf(" const [photoPage,"));
+ assert.ok(pool.includes("[...(line.images||[]),...searchedPhotos]"));
+ assert.ok(pool.includes("const eligible="));
+ assert.ok(pool.includes("hudHudReserveSpokenPhotos(eligible.map(photo=>("));
+ assert.ok(pool.includes('imageUrl:safeGalleryUrl(photo.imageUrl)||safeGalleryUrl(photo.thumbnailUrl)||"",original:photo'));
+ assert.ok(pool.includes("spokenCues,cap,hudHudPhotoAssetKey).map(photo=>photo.original)"));
+ assert.ok(!pool.includes("}).slice(0,"));
+});

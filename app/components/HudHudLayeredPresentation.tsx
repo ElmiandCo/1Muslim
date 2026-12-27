@@ -41,7 +41,7 @@ import {hudHudImageTopics} from "../lib/hudhud-image-subject";
 import {hudHudPublicTopicsInAnswer,hudHudPublicBeatFocus} from "../lib/hudhud-public-scene-topics";
 import {visualEvidence,visualLock} from "../lib/hudhud-open-visual-intent";
 import {hudHudVisualKeywordCues} from "../lib/hudhud-visual-keyword-timeline";
-import {hudHudAssignSpokenPhotos,hudHudPhotoMatchesSpokenCue,hudHudSpokenCueAtChar} from "../lib/hudhud-spoken-photo-sync";
+import {hudHudAssignSpokenPhotos,hudHudPhotoMatchesSpokenCue,hudHudReserveSpokenPhotos,hudHudSpokenCueAtChar} from "../lib/hudhud-spoken-photo-sync";
 import {hudHudFamilyPhotoMetadataAllowed,hudHudConversationNeedsNoWebPhotos,hudHudPhotoIsSuitableDisplayFormat} from "../lib/hudhud-family-visual-safety.ts";
 import {hudHudDiversePhotoSequence} from "../lib/hudhud-photo-variety.ts";
 import {hudHudPhotoIsRelevant,hudHudVideoIsRelevant,hudHudSourceMatchesSubject,hudHudCarBrandMatches} from "../lib/hudhud-media-relevance";
@@ -188,7 +188,7 @@ export default function HudHudLayeredPresentation({
  ])].slice(0,12),[question,line.content]);
  const mediaPhotos=useMemo(()=>{
   const seen=new Set<string>();
-  return hudHudConversationNeedsNoWebPhotos(question)?[]:[...(line.images||[]),...searchedPhotos]
+  const eligible=hudHudConversationNeedsNoWebPhotos(question)?[]:[...(line.images||[]),...searchedPhotos]
    .filter(photo=>{
     const src=safeGalleryUrl(photo.imageUrl)||safeGalleryUrl(photo.thumbnailUrl);
     if(!topicalTitle(photo.title,question)||!visualEvidence(photo.title,compound)||!src||hudHudHeelEvidence(photo.title,question)===false||historicalImageEvidence(photo.title,question)===false||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,question)||
@@ -199,9 +199,19 @@ export default function HudHudLayeredPresentation({
        scenes.some(part=>hudHudPhotoIsRelevant(photo.title,visualQuestion,part.narration)))||
      !hudHudApprovedPlaceVisual(src,visualQuestion,line.content,photo.pageUrl))return false;
     seen.add(hudHudPhotoAssetKey(src));return true;
-   }).slice(0,Math.min(30,Math.max(staticHomeMedia?10:3,mediaPlan.photoTarget||3,
-     Math.min(15,line.images?.length||0))));
- },[line.images,searchedPhotos,mediaPlan.photoTarget,mediaPlan.keywordCues,visualQuestion,line.content,sceneTopics,scenes,rejectedPhotoUrls,failedPhotoUrls,rejectedByOwner]);
+   });
+  const cap=Math.min(30,Math.max(staticHomeMedia?10:3,mediaPlan.photoTarget||3,
+   Math.min(15,line.images?.length||0)));
+  // The incoming answer's overview images can fill this second cap even
+  // when the retrieval hook already reserved one image per spoken subject.
+  // Reserve again after the actual presenter safety gates; keep original
+  // source metadata while deduplicating on the exact safe display URL.
+  const spokenCues=[...scenes.flatMap(part=>hudHudVisualKeywordCues(question,part.narration||"",20)),
+   ...mediaPlan.keywordCues];
+  return hudHudReserveSpokenPhotos(eligible.map(photo=>({
+   ...photo,imageUrl:safeGalleryUrl(photo.imageUrl)||safeGalleryUrl(photo.thumbnailUrl)||"",original:photo
+  })),spokenCues,cap,hudHudPhotoAssetKey).map(photo=>photo.original);
+ },[line.images,searchedPhotos,mediaPlan.photoTarget,mediaPlan.keywordCues,question,compound,staticHomeMedia,visualQuestion,line.content,sceneTopics,scenes,rejectedPhotoUrls,failedPhotoUrls,rejectedByOwner]);
  const [photoPage,setPhotoPage]=useState(0);
  const [showMediaInfo,setShowMediaInfo]=useState(false);
  const [showVideo,setShowVideo]=useState(false);
