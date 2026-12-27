@@ -13,6 +13,14 @@ import {hudHudPhotoAssetKey} from "./hudhud-smart-photo-filmstrip.ts";
  */
 export type HudHudCueImage={title:string;imageUrl:string;thumbnailUrl?:string;source?:string;pageUrl?:string};
 export type HudHudSpokenPhoto<T extends HudHudCueImage>={cue:HudHudKeywordCue;photo:T};
+/** Render-time ownership guard for user-selected visual frames. A turn
+ * switch must not wait for a passive React reset to hide the old pin. */
+export function hudHudPhotoForPresentation<T>(
+ selection:{presentationKey:string;photo:T}|null,presentationKey:string
+):T|null{
+ return selection?.presentationKey===presentationKey?selection.photo:null;
+}
+
 const strictWildlife=new Set([
  "cheetahs","leopards","jaguars","lions","tigers","hyenas","elephants",
  "giraffes","zebras","wolves","horses","greyhounds","dogs","cats"

@@ -41,7 +41,7 @@ import {hudHudImageTopics} from "../lib/hudhud-image-subject";
 import {hudHudPublicTopicsInAnswer,hudHudPublicBeatFocus} from "../lib/hudhud-public-scene-topics";
 import {visualEvidence,visualLock} from "../lib/hudhud-open-visual-intent";
 import {hudHudVisualKeywordCues} from "../lib/hudhud-visual-keyword-timeline";
-import {hudHudAssignSpokenPhotos,hudHudPhotoMatchesSpokenCue,hudHudReserveSpokenPhotos,hudHudSpokenCueAtChar} from "../lib/hudhud-spoken-photo-sync";
+import {hudHudAssignSpokenPhotos,hudHudPhotoMatchesSpokenCue,hudHudPhotoForPresentation,hudHudReserveSpokenPhotos,hudHudSpokenCueAtChar} from "../lib/hudhud-spoken-photo-sync";
 import {hudHudFamilyPhotoMetadataAllowed,hudHudConversationNeedsNoWebPhotos,hudHudPhotoIsSuitableDisplayFormat} from "../lib/hudhud-family-visual-safety.ts";
 import {hudHudDiversePhotoSequence} from "../lib/hudhud-photo-variety.ts";
 import {hudHudPhotoIsRelevant,hudHudVideoIsRelevant,hudHudSourceMatchesSubject,hudHudCarBrandMatches} from "../lib/hudhud-media-relevance";
@@ -269,7 +269,12 @@ export default function HudHudLayeredPresentation({
  const [mediaExpanded,setMediaExpanded]=useState(false);
  // A chosen thumbnail takes over the hero photo, with no remount or URL
  // navigation. It stays pinned until the user explicitly resumes Auto.
- const [pinnedPhoto,setPinnedPhoto]=useState<Photo|null>(null);
+ const presentationKey=presentationSession||JSON.stringify([question,line.content]);
+ // Manual selection belongs to its originating turn, including the render
+ // before passive reset effects run. Never publish a previous turn's pin.
+ const [pinnedSelection,setPinnedSelection]=useState<{presentationKey:string;photo:Photo}|null>(null);
+ const pinnedPhoto=hudHudPhotoForPresentation(pinnedSelection,presentationKey);
+ const setPinnedPhoto=(photo:Photo|null)=>setPinnedSelection(photo?{presentationKey,photo}:null);
  const [interactionKey,setInteractionKey]=useState(0);
  const touchStart=useRef<{x:number;y:number}|null>(null);
  const ignoreSwipeTap=useRef(false);
@@ -287,7 +292,6 @@ export default function HudHudLayeredPresentation({
  useEffect(()=>()=>{if(canvasSignalTimer.current!==null)window.clearTimeout(canvasSignalTimer.current)},[]);
 
  // A photo resolving or narration text filling in does not start a new Home turn.
- const presentationKey=presentationSession||JSON.stringify([question,line.content]);
  const localHistory=useMemo(creditBook,[presentationKey]);
  // The existing Home movie controls appear with one tap and quietly retreat
  // after one second. This is UI-only: neither tap nor fading changes audio.
@@ -575,7 +579,7 @@ export default function HudHudLayeredPresentation({
  // fixed top media stage. Only this director decides when it changes.
  useEffect(()=>{
   if(staticHomeMedia&&chosen===visualIndex)onDirectedPhotoChange?.(photo);
- },[photo?.src,photo?.title,photo?.source,photo?.pinned,staticHomeMedia,onDirectedPhotoChange,chosen,visualIndex]);
+ },[presentationKey,photo?.src,photo?.title,photo?.source,photo?.pinned,staticHomeMedia,onDirectedPhotoChange,chosen,visualIndex]);
  // Never flash to white while a new remote image loads.
  // Keep the old image underneath until the next is confirmed decoded/onLoad.
  const lastPicture=useRef<Photo|null>(null);

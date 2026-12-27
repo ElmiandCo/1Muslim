@@ -728,3 +728,22 @@ test("Presenter reserves segment photos again after prepending answer images and
  assert.ok(pool.includes("spokenCues,cap,hudHudPhotoAssetKey).map(photo=>photo.original)"));
  assert.ok(!pool.includes("}).slice(0,"));
 });
+
+
+test("Manual image pins are scoped before a new presentation can publish its frame",()=>{
+ const {spokenPhotos}=hudHudMediaTestModules();
+ const photo={src:"https://fixture.invalid/old-car.jpg",title:"Family car"};
+ const pin={presentationKey:"owner:request-a:turn-1",photo};
+ assert.equal(spokenPhotos.hudHudPhotoForPresentation(pin,pin.presentationKey),photo);
+ assert.equal(spokenPhotos.hudHudPhotoForPresentation(pin,"owner:request-b:turn-1"),null);
+ assert.equal(spokenPhotos.hudHudPhotoForPresentation(pin,"owner:request-a:turn-2"),null);
+ assert.equal(spokenPhotos.hudHudPhotoForPresentation(null,pin.presentationKey),null);
+ const next={presentationKey:"owner:request-b:turn-1",photo:{src:"https://fixture.invalid/prayer.jpg"}};
+ assert.equal(spokenPhotos.hudHudPhotoForPresentation(next,next.presentationKey),next.photo);
+ assert.equal(spokenPhotos.hudHudPhotoForPresentation(next,pin.presentationKey),null);
+ const component=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
+ assert.ok(component.includes("const pinnedPhoto=hudHudPhotoForPresentation(pinnedSelection,presentationKey)"));
+ assert.ok(component.includes("setPinnedSelection(photo?{presentationKey,photo}:null)"));
+ assert.ok(component.includes("pinnedPhoto&&!blockedPhotos.has(pinnedPhoto.src)?{...pinnedPhoto,pinned:true}"));
+ assert.ok(component.includes("[presentationKey,photo?.src,photo?.title,photo?.source,photo?.pinned,staticHomeMedia,onDirectedPhotoChange,chosen,visualIndex]"));
+});
