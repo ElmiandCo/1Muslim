@@ -27,27 +27,30 @@ function RecentGroupCard({group,groupKey,expanded,toggle,onNavigate,index}:{grou
 export default function AccountRecentGroups({ownerId,onNavigate}:{ownerId:string;onNavigate:(href:string)=>void}){
  const [query,setQuery]=useState("");
  const [rows,setRows]=useState<AccountRecent[]>([]),[phase,setPhase]=useState<"loading"|"ready"|"unavailable">("loading"),[paused,setPaused]=useState(true),[consented,setConsented]=useState(false);
- const live=useRef(false),verified=useRef(false),[open,setOpen]=useState<string[]>([]),[notice,setNotice]=useState("");
+ const live=useRef(false),verified=useRef(false),actionEpoch=useRef(0),[open,setOpen]=useState<string[]>([]),[notice,setNotice]=useState("");
  useEffect(()=>{
   live.current=true;verified.current=false;setRows([]);setConsented(false);setPaused(true);setPhase("loading");setOpen([]);
-  let disposed=false,epoch=0;const key=recentStorageKey(ownerId),db=createClient();
-  const clear=()=>{verified.current=false;setRows([]);setConsented(false);setPaused(true);setPhase("loading")};
-  const load=()=>{if(disposed||!verified.current||!key||document.visibilityState==="hidden")return;
+  let disposed=false,epoch=0,pageSuspended=false;const key=recentStorageKey(ownerId),db=createClient();
+  const clear=()=>{actionEpoch.current++;verified.current=false;setRows([]);setConsented(false);setPaused(true);setPhase("loading")};
+  const load=()=>{if(disposed||pageSuspended||!verified.current||!key||document.visibilityState==="hidden")return;
    try{const allowed=hasDeviceRecentConsent(key);setConsented(allowed);setRows(allowed?readAccountRecents(localStorage.getItem(key)):[]);setPaused(!allowed||localStorage.getItem(key+RECENTS_PAUSE_SUFFIX)!=="0");setPhase("ready")}catch{setRows([]);setConsented(false);setPaused(true);setPhase("unavailable")}};
-  const verify=async()=>{const ticket=++epoch;try{const {data:{user},error}=await db.auth.getUser();if(disposed||ticket!==epoch)return;
+  const verify=async()=>{if(disposed||pageSuspended||document.hidden)return;const ticket=++epoch;try{const {data:{user},error}=await db.auth.getUser();if(disposed||pageSuspended||document.hidden||ticket!==epoch)return;
    verified.current=Boolean(key&&!error&&user?.id===ownerId&&!user.is_anonymous);if(verified.current)load();else{clear();setPhase("unavailable")}
   }catch{if(!disposed&&ticket===epoch){clear();setPhase("unavailable")}}};
   const change=(event:Event)=>{if((event as CustomEvent).detail?.ownerId===ownerId)load()};
   const storage=(event:StorageEvent)=>{if(event.key===null||event.key===key||event.key===key+RECENTS_PAUSE_SUFFIX||event.key===key+RECENTS_CONSENT_SUFFIX)load()};
+  // pagehide can precede visibilitychange; auth events must not reopen the cached drawer.
   const hide=()=>{epoch++;clear()},visibility=()=>{if(document.hidden)hide();else void verify()};
+  const pagehide=()=>{pageSuspended=true;hide()},pageshow=()=>{pageSuspended=false;visibility()};
   const {data:{subscription}}=db.auth.onAuthStateChange((event,session)=>{if(disposed)return;if(event==="SIGNED_OUT"||session?.user?.id!==ownerId||session?.user?.is_anonymous){epoch++;clear();return}void Promise.resolve().then(verify)});
-  window.addEventListener(ACCOUNT_RECENTS_CHANGED,change);window.addEventListener("storage",storage);window.addEventListener("pagehide",hide);window.addEventListener("pageshow",visibility);document.addEventListener("visibilitychange",visibility);void verify();
-  return()=>{disposed=true;live.current=false;verified.current=false;epoch++;subscription.unsubscribe();window.removeEventListener(ACCOUNT_RECENTS_CHANGED,change);window.removeEventListener("storage",storage);window.removeEventListener("pagehide",hide);window.removeEventListener("pageshow",visibility);document.removeEventListener("visibilitychange",visibility)};
+  window.addEventListener(ACCOUNT_RECENTS_CHANGED,change);window.addEventListener("storage",storage);window.addEventListener("pagehide",pagehide);window.addEventListener("pageshow",pageshow);document.addEventListener("visibilitychange",visibility);void verify();
+  return()=>{disposed=true;live.current=false;verified.current=false;actionEpoch.current++;epoch++;subscription.unsubscribe();window.removeEventListener(ACCOUNT_RECENTS_CHANGED,change);window.removeEventListener("storage",storage);window.removeEventListener("pagehide",pagehide);window.removeEventListener("pageshow",pageshow);document.removeEventListener("visibilitychange",visibility)};
  },[ownerId]);
  const update=async(action:"clear"|"pause"|"enable")=>{
   const db=createClient(),key=recentStorageKey(ownerId);
-  if(!key||!verified.current)return;
-  try{const {data:{user},error}=await db.auth.getUser();if(error||user?.id!==ownerId||user.is_anonymous||!live.current||!verified.current)return;
+  if(!key||!verified.current||document.hidden)return;
+  const lease=actionEpoch.current;
+  try{const {data:{user},error}=await db.auth.getUser();if(error||user?.id!==ownerId||user.is_anonymous||!live.current||!verified.current||document.hidden||actionEpoch.current!==lease)return;
    if(action==="clear"){
     if(!window.confirm("Stop and clear this device's recent activity? Your messages, posts and saved conversations will not be deleted."))return;
     localStorage.setItem(key+RECENTS_PAUSE_SUFFIX,"1");localStorage.removeItem(key+RECENTS_CONSENT_SUFFIX);localStorage.removeItem(key);
@@ -64,7 +67,7 @@ export default function AccountRecentGroups({ownerId,onNavigate}:{ownerId:string
     localStorage.setItem(key+RECENTS_PAUSE_SUFFIX,next?"1":"0");setPaused(next);setNotice(next?"Device activity paused.":"Device activity resumed.");
    }
    window.dispatchEvent(new CustomEvent(ACCOUNT_RECENTS_CHANGED,{detail:{ownerId}}));
-  }catch{setNotice("Could not update device history.")}
+  }catch{if(live.current&&actionEpoch.current===lease&&!document.hidden)setNotice("Could not update device history.")}
  };
  // One visible entry per destination within the current week; older activity
  // remains discoverable in its own Prior Week section.

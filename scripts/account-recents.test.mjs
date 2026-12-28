@@ -66,3 +66,47 @@ test("clean 1LiveReCents shell does not turn owner verification into fake activi
  assert.match(drawer,/onClick=\{\(\)=>navigate\("\/drive"\)\}/);
  assert.match(css,/prefers-reduced-motion:reduce/);
 });
+
+
+// Execute the actual drawer lifecycle and mutation callbacks with synthetic
+// browser/auth adapters. This is not a mounted browser or live account test.
+function drawerLifecycleFixture(source){
+ const effect=source.slice(source.indexOf(" useEffect(()=>{\n  live.current=true"),source.indexOf("\n const update=async"))
+  .replace(/^ useEffect\(\(\)=>\{/,"").replace(/\},\[ownerId\]\);$/,"").replace(/:Event\b|:StorageEvent\b| as CustomEvent/g,"");
+ const update=source.slice(source.indexOf(" const update=async"),source.indexOf("\n // One visible entry per destination"))
+  .replace('action:"clear"|"pause"|"enable"',"action");
+ const events=new Map(),ref=()=>({current:false});let auth,calls=0,rows=[],writes=0,holdNext=false,release;
+ const doc={hidden:false,visibilityState:"visible",addEventListener:(k,f)=>events.set(k,f),removeEventListener:k=>events.delete(k)};
+ const win={addEventListener:(k,f)=>events.set(k,f),removeEventListener:k=>events.delete(k),confirm:()=>true,dispatchEvent:()=>true};
+ const user={id:"synthetic-owner",is_anonymous:false};
+ const reply={data:{user},error:null};
+ const db={auth:{getUser:()=>{calls++;if(holdNext){holdNext=false;return new Promise(resolve=>{release=()=>resolve(reply)})}return Promise.resolve(reply)},
+  onAuthStateChange:f=>{auth=f;return {data:{subscription:{unsubscribe(){}}}}}}};
+ const args={live:ref(),verified:ref(),actionEpoch:{current:0},setRows:v=>rows=v,setConsented:()=>{},setPaused:()=>{},setPhase:()=>{},setOpen:()=>{},setNotice:()=>{},
+  recentStorageKey:()=>"fixture-key",ownerId:user.id,createClient:()=>db,document:doc,window:win,
+  localStorage:{getItem:()=>"0",setItem:()=>writes++,removeItem:()=>writes++},hasDeviceRecentConsent:()=>true,
+  readAccountRecents:()=>["synthetic-private-row"],RECENTS_PAUSE_SUFFIX:":pause",RECENTS_CONSENT_SUFFIX:":consent",RECENTS_CONSENT_VALUE:"yes",
+  ACCOUNT_RECENTS_CHANGED:"changed",CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail}}};
+ const cleanup=new Function(...Object.keys(args),effect)(...Object.values(args));
+ const mutate=new Function(...Object.keys(args),update+"\nreturn update;")(...Object.values(args));
+ return {snapshot:()=>({calls,rows:rows.length,writes}),event:k=>events.get(k)(),refresh:()=>auth("TOKEN_REFRESHED",{user}),
+  hold:()=>{holdNext=true},release:()=>release(),mutate,cleanup};
+}
+const flushDrawer=async()=>{for(let i=0;i<8;i++)await Promise.resolve()};
+test("pagehide retires private device rows even before document visibility changes",async()=>{
+ const f=drawerLifecycleFixture(readFileSync(new URL("../app/search/AccountRecentGroups.tsx",import.meta.url),"utf8"));
+ await flushDrawer();assert.deepEqual(f.snapshot(),{calls:1,rows:1,writes:0});
+ f.event("pagehide");assert.equal(f.snapshot().rows,0);
+ f.refresh();f.event("visibilitychange");await flushDrawer();
+ assert.deepEqual(f.snapshot(),{calls:1,rows:0,writes:0});
+ f.event("pageshow");await flushDrawer();assert.deepEqual(f.snapshot(),{calls:2,rows:1,writes:0});
+ f.cleanup();
+});
+test("a pending device history mutation cannot survive pagehide and same-owner revalidation",async()=>{
+ const f=drawerLifecycleFixture(readFileSync(new URL("../app/search/AccountRecentGroups.tsx",import.meta.url),"utf8"));
+ await flushDrawer();f.hold();const pending=f.mutate("clear");
+ f.event("pagehide");f.event("pageshow");await flushDrawer();assert.equal(f.snapshot().rows,1);
+ f.release();await pending;assert.equal(f.snapshot().writes,0);assert.equal(f.snapshot().rows,1);
+ await f.mutate("clear");assert.equal(f.snapshot().writes,3);assert.equal(f.snapshot().rows,0);
+ f.cleanup();
+});
