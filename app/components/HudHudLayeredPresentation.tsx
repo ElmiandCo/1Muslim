@@ -191,7 +191,12 @@ export default function HudHudLayeredPresentation({
   if(activeFailureScope.current!==failureScope)return;
   setFailureState(previous=>hudHudRecordPhotoFailure(previous,activeFailureScope.current,failureScope,url,feedbackLimit));
  };
- const blockedPhotos=new Set([...rejectedPhotoUrls,...failedPhotoUrls,...(rejectedByOwner||[])]);
+ // Explicit feedback is about the photograph, not its CDN dimensions.
+ // A transient decode failure is still URL-specific: a viable alternate
+ // rendition can be tried without resurrecting a user-rejected asset.
+ const rejectedAssetKeys=new Set([...rejectedPhotoUrls,...(rejectedByOwner||[])].map(hudHudPhotoAssetKey).filter(Boolean));
+ const failedSourceUrls=new Set(failedPhotoUrls);
+ const isBlockedPhoto=(src:string)=>failedSourceUrls.has(src)||rejectedAssetKeys.has(hudHudPhotoAssetKey(src));
  const approvedVideos=useHudHudApprovedVideos(mediaPlan);
  const relevantVideos=useMemo(()=>approvedVideos.filter(clip=>
   hudHudVideoIsRelevant(clip.title,question,mediaPlan.videoSubject)),[approvedVideos,question,mediaPlan.videoSubject]);
@@ -207,7 +212,7 @@ export default function HudHudLayeredPresentation({
     const src=safeGalleryUrl(photo.imageUrl)||safeGalleryUrl(photo.thumbnailUrl);
     const candidateKey=JSON.stringify([hudHudPhotoAssetKey(src||""),(photo.title||"").trim().toLowerCase()]);
     if(!topicalTitle(photo.title,question)||!visualEvidence(photo.title,compound)||!src||hudHudHeelEvidence(photo.title,question)===false||historicalImageEvidence(photo.title,question)===false||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,question)||
-     seen.has(candidateKey)||blockedPhotos.has(src)||
+     seen.has(candidateKey)||isBlockedPhoto(src)||
      !(compound||africaRequest(question)||hudHudPhotoIsRelevant(photo.title,visualQuestion,line.content)||
        mediaPlan.keywordCues.some(cue=>hudHudPhotoMatchesSpokenCue(photo.title,cue))||
        sceneTopics.some(topic=>hudHudSourceMatchesSubject(photo.title,topic))||
@@ -419,13 +424,13 @@ export default function HudHudLayeredPresentation({
    const fresh=candidates.filter(item=>{
     if(!item)return false;
     const src=safeGalleryUrl(item.imageUrl)||safeGalleryUrl("thumbnailUrl" in item?item.thumbnailUrl:null);
-    return Boolean(src&&!blockedPhotos.has(src)&&
+    return Boolean(src&&!isBlockedPhoto(src)&&
      hudHudApprovedPlaceVisual(src,visualQuestion,line.content)&&!recentlyShown.has(hudHudPhotoAssetKey(src)));
    });
    for(const item of [...fresh,...candidates]){
     if(!item||!matchesContext(item.title,scopedSubject)||!visualEvidence(item.title,compound))continue;
     const src=safeGalleryUrl(item.imageUrl)||safeGalleryUrl("thumbnailUrl" in item?item.thumbnailUrl:null);
-    if(!src||seen.has(hudHudPhotoAssetKey(src))||blockedPhotos.has(src)||
+    if(!src||seen.has(hudHudPhotoAssetKey(src))||isBlockedPhoto(src)||
      !hudHudApprovedPlaceVisual(src,visualQuestion,line.content))continue;
     seen.add(hudHudPhotoAssetKey(src));
     choices.push({src,title:item.title||"Relevant sourced photograph",source:item.source});
@@ -435,7 +440,7 @@ export default function HudHudLayeredPresentation({
    // Editorial illustration only when a known, relevant sourced photo exists.
    const curated=topical?.photo;
    const url=curated&&safeGalleryUrl(curated.imageUrl);
-   if(url&&matchesContext(curated.title,scopedSubject)&&visualEvidence(curated.title,compound)&&!seen.has(hudHudPhotoAssetKey(url))&&!blockedPhotos.has(url)&&
+   if(url&&matchesContext(curated.title,scopedSubject)&&visualEvidence(curated.title,compound)&&!seen.has(hudHudPhotoAssetKey(url))&&!isBlockedPhoto(url)&&
     (screenPosterStory||hudHudPhotoMatchesBeatCategory(curated.title,topical?.topic||"unmatched"))&&
     (!named||hudHudSourceMatchesSubject(curated.title,named))&&
     hudHudPhotoIsRelevant(curated.title,visualQuestion,beat)&&
@@ -466,7 +471,7 @@ export default function HudHudLayeredPresentation({
  const activeVisualBeat=scenes[visualIndex]?.narration||"";
  const activeVisualSubject=sentenceSubject(question,activeVisualBeat,0);
  const approvedFallback=(candidate:Photo)=>Boolean(candidate.src&&
-   !blockedPhotos.has(candidate.src)&&
+   !isBlockedPhoto(candidate.src)&&
    visualEvidence(candidate.title||"",compound)&&
    matchesContext(candidate.title||"",activeVisualSubject)&&
    (screenPosterStory||hudHudPhotoMatchesBeatCategory(candidate.title||"",activeBeatCategory))&&
@@ -499,7 +504,7 @@ export default function HudHudLayeredPresentation({
   const seen=new Set<string>();
   const all:Array<Photo|null>=[primary,...candidates];
   const approved=all.filter((item):item is Photo=>{
-   if(!item?.src||blockedPhotos.has(item.src)||seen.has(hudHudPhotoAssetKey(item.src))||
+   if(!item?.src||isBlockedPhoto(item.src)||seen.has(hudHudPhotoAssetKey(item.src))||
      hudHudPhotoReservedForOtherScene(item.src,perScenePhotos,visualIndex)||
      !hudHudApprovedPlaceVisual(item.src,visualQuestion,line.content))return false;
    seen.add(hudHudPhotoAssetKey(item.src));
@@ -548,7 +553,7 @@ export default function HudHudLayeredPresentation({
   spokenVisualCues,storyboard.activeChar,next=>{
    const found=spokenAssignments.get(next.query.trim().toLowerCase());
    const src=found&&(safeGalleryUrl(found.imageUrl)||safeGalleryUrl(found.thumbnailUrl));
-   return src&&!blockedPhotos.has(src)?src:null;
+   return src&&!isBlockedPhoto(src)?src:null;
   }
  ):null;
  useEffect(()=>{
@@ -563,7 +568,7 @@ export default function HudHudLayeredPresentation({
   const present=new Set<string>();
   const offer=(candidate:Photo|null|undefined,lane:HudHudPhotoLane)=>{
    if(syncedCue?!hudHudPhotoMatchesSpokenCue(candidate?.title||"",syncedCue):!matchesContext(candidate?.title||"",exactBeat))return;
-   if(!candidate?.src||!visualEvidence(candidate.title||"",compound)||blockedPhotos.has(candidate.src)||present.has(hudHudPhotoAssetKey(candidate.src)))return;
+   if(!candidate?.src||!visualEvidence(candidate.title||"",compound)||isBlockedPhoto(candidate.src)||present.has(hudHudPhotoAssetKey(candidate.src)))return;
    present.add(hudHudPhotoAssetKey(candidate.src));
    next.push({photo:candidate,lane,order:next.length});
   };
@@ -597,13 +602,13 @@ export default function HudHudLayeredPresentation({
   narrationChar:storyboard&&chosen===liveIndex&&visualIndex===liveIndex&&!browsing&&!syncedCue?
    storyboard.activeChar:-1,
   narrationLength:!syncedCue?scenes[visualIndex]?.narration.length||0:0,
-  pinned:pinnedPhoto&&!blockedPhotos.has(pinnedPhoto.src)?pinnedPhoto:null,
+  pinned:pinnedPhoto&&!isBlockedPhoto(pinnedPhoto.src)?pinnedPhoto:null,
   blocked:[...rejectedPhotoUrls,...failedPhotoUrls,...(rejectedByOwner||[])]
  });
  const portraitMode=portraitFrame!==undefined&&!pinnedPhoto&&!prophetSubject&&!browsing&&
   (!syncedCue||Boolean(portraitFrame&&hudHudPhotoMatchesSpokenCue(portraitFrame.title||"",syncedCue)));
- const photo:Photo|null=pinnedPhoto&&!blockedPhotos.has(pinnedPhoto.src)?{...pinnedPhoto,pinned:true}:
-  portraitMode?(portraitFrame&&!blockedPhotos.has(portraitFrame.src)?portraitFrame:null):directedPhoto&&(syncedCue?Boolean(syncedPhoto?.src&&hudHudPhotoAssetKey(directedPhoto.src)===hudHudPhotoAssetKey(syncedPhoto.src)&&hudHudPhotoMatchesSpokenCue(directedPhoto.title||"",syncedCue)):matchesContext(directedPhoto.title||"",exactBeat))&&!blockedPhotos.has(directedPhoto.src)?directedPhoto:null;
+ const photo:Photo|null=pinnedPhoto&&!isBlockedPhoto(pinnedPhoto.src)?{...pinnedPhoto,pinned:true}:
+  portraitMode?(portraitFrame&&!isBlockedPhoto(portraitFrame.src)?portraitFrame:null):directedPhoto&&(syncedCue?Boolean(syncedPhoto?.src&&hudHudPhotoAssetKey(directedPhoto.src)===hudHudPhotoAssetKey(syncedPhoto.src)&&hudHudPhotoMatchesSpokenCue(directedPhoto.title||"",syncedCue)):matchesContext(directedPhoto.title||"",exactBeat))&&!isBlockedPhoto(directedPhoto.src)?directedPhoto:null;
  // Signed-in and guest Search Home display this SAME accepted frame in their
  // fixed top media stage. Only this director decides when it changes.
  useEffect(()=>{
@@ -626,7 +631,7 @@ export default function HudHudLayeredPresentation({
  // Every retained automatic frame, including an animation-only outgoing
  // image, must still qualify for the currently displayed narration.
  const approvedRetainedPicture=(candidate:Photo|null|undefined)=>Boolean(candidate?.src&&!candidate.pinned&&
-  !portraitMode&&!privateConversation&&!blockedPhotos.has(candidate.src)&&
+  !portraitMode&&!privateConversation&&!isBlockedPhoto(candidate.src)&&
   visualEvidence(candidate.title||"",compound)&&
   hudHudApprovedPlaceVisual(candidate.src,visualQuestion,line.content)&&
   (syncedCue?hudHudPhotoMatchesSpokenCue(candidate.title||"",syncedCue):
@@ -850,7 +855,7 @@ export default function HudHudLayeredPresentation({
      title:image.title,source:image.source}))];
    let added=0;
    for(const item of candidates){
-    if(!item?.src||blockedPhotos.has(item.src)||used.has(hudHudPhotoAssetKey(item.src)))continue;
+    if(!item?.src||isBlockedPhoto(item.src)||used.has(hudHudPhotoAssetKey(item.src)))continue;
     if(!matchesContext(item.title||"",gridSubject)||!visualEvidence(item.title||"",compound))continue;
     used.add(hudHudPhotoAssetKey(item.src));
     list.push({sceneIndex:index,src:item.src,title:item.title||"Sourced image",
@@ -874,7 +879,7 @@ export default function HudHudLayeredPresentation({
      rejectedPhotoUrls,failedPhotoUrls,hasVideo,embeddedId,videoBeat,videoPoster,videoCandidate?.title,video?.title]);
  const chooseGridEntry=(entry:(typeof gridEntries)[number])=>{
   // The still-image grid is a visual picker, not a narration transport.
-  if(entry.kind!=="image"||!entry.src||blockedPhotos.has(entry.src))return;
+  if(entry.kind!=="image"||!entry.src||isBlockedPhoto(entry.src))return;
   const full=mediaPhotos.find(item=>item.imageUrl===entry.src||item.thumbnailUrl===entry.src);
   setGridOpen(false);setPhotoPage(0);setMediaExpanded(false);
   setPinnedPhoto(full?{...full,src:entry.src}:{src:entry.src,title:entry.title,source:entry.source});
@@ -1067,7 +1072,7 @@ export default function HudHudLayeredPresentation({
   const seen=new Set<string>();
   return ordered.filter(item=>{
    const url=safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl);
-   if(!url||blockedPhotos.has(url)||seen.has(hudHudPhotoAssetKey(url)))return false;
+   if(!url||isBlockedPhoto(url)||seen.has(hudHudPhotoAssetKey(url)))return false;
    seen.add(hudHudPhotoAssetKey(url));return true;
   }).slice(0,3);
  },[mediaPhotos,scenes,chosen,visualQuestion,rejectedPhotoUrls,failedPhotoUrls,sceneVisualTopics]);
@@ -1084,7 +1089,7 @@ export default function HudHudLayeredPresentation({
    const named=hudHudNamedSceneSubject(beat);
    const candidates=mediaPhotos.filter(item=>{
     const src=safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl);
-    return Boolean(src&&!blockedPhotos.has(src)&&matchesContext(item.title,gridSubject)&&
+    return Boolean(src&&!isBlockedPhoto(src)&&matchesContext(item.title,gridSubject)&&
      (screenPosterStory||hudHudPhotoMatchesBeatCategory(item.title,category))&&
      (!named||hudHudSourceMatchesSubject(item.title,named))&&
      hudHudPhotoIsRelevant(item.title,visualQuestion,beat)&&
@@ -1111,7 +1116,7 @@ export default function HudHudLayeredPresentation({
    mediaPhotos.filter(item=>(screenPosterStory||hudHudPhotoMatchesBeatCategory(item.title,sceneVisualTopics[chosen]?.topic||"unmatched"))&&
     hudHudPhotoIsRelevant(item.title,visualQuestion,scene?.narration||""))
     .map(item=>({src:safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl)||"",title:item.title,source:item.source}))
-    .filter(item=>Boolean(item.src)&&!blockedPhotos.has(item.src));
+    .filter(item=>Boolean(item.src)&&!isBlockedPhoto(item.src));
   if(!pool.length)return; // Image swipes never seek or pause the spoken presentation.
   const index=pool.findIndex(item=>item.src===(showGenerated?closingIllustration?.src:pinnedPhoto?.src||photo?.src));
   if(pool.length===1&&index===0)return;
@@ -1357,7 +1362,7 @@ export default function HudHudLayeredPresentation({
    {scenes.length>0&&<div id="hudhud-media-grid" className="hldMovieGrid" data-open={gridOpen?"true":"false"}
     aria-hidden={!gridOpen} role="region" aria-label="Presentation photographs">
     <div className="hldMovieGridScroller">
-     {gridEntries.filter(entry=>entry.kind==="image"&&entry.src&&!blockedPhotos.has(entry.src)).map((entry,index)=><button key={entry.sceneIndex+"|"+entry.kind+"|"+entry.src+"|"+index}
+     {gridEntries.filter(entry=>entry.kind==="image"&&entry.src&&!isBlockedPhoto(entry.src)).map((entry,index)=><button key={entry.sceneIndex+"|"+entry.kind+"|"+entry.src+"|"+index}
        type="button" tabIndex={gridOpen?0:-1}
        className="hldMovieGridItem" data-current={(pinnedPhoto?.src||shownPhotoSrc)===entry.src?"true":"false"}
        aria-label={"Show "+entry.title+" as presentation image"}

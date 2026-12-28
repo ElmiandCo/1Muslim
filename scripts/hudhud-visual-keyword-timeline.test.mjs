@@ -1202,3 +1202,25 @@ test("Repeated spoken photo topic cannot inherit another numbered beat's decode 
  assert.notEqual(scope("turn-a",0,null,false,null)[0],scope("turn-a",1,null,false,null)[0]);
  assert.ok(source.includes("syncedPhoto?.src,syncedPhoto?.title,syncedPhoto?.source,syncedCue"));
 });
+
+test("Presentation rejects all renditions of explicitly rejected photos but retries distinct decode URLs",async()=>{
+ const {hudHudPhotoAssetKey}=await import("../app/lib/hudhud-smart-photo-filmstrip.ts");
+ const source=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
+ const block=source.match(/const rejectedAssetKeys=new Set[^;]+;\s*const failedSourceUrls=new Set[^;]+;\s*const isBlockedPhoto=[^;]+;/)?.[0];
+ assert.ok(block);
+ const make=new Function("rejectedPhotoUrls","failedPhotoUrls","rejectedByOwner","hudHudPhotoAssetKey",block.replace("(src:string)","(src)")+"return isBlockedPhoto;");
+ const p="https://fixture.invalid/";
+ const blocked=make([p+"car.jpg?width=320"],[p+"meal.jpg?width=320"],[p+"prayer.jpg?width=320"],hudHudPhotoAssetKey);
+ assert.equal(blocked(p+"car.jpg?width=1280"),true);
+ assert.equal(blocked(p+"prayer.jpg?width=640"),true);
+ assert.equal(blocked(p+"meal.jpg?width=320"),true);
+ assert.equal(blocked(p+"meal.jpg?width=640"),false);
+ assert.equal(blocked(p+"Car.jpg?width=1280"),false);
+ assert.equal(blocked(p+"family.jpg"),false);
+ assert.equal(make([],[],[],hudHudPhotoAssetKey)(p+"meal.jpg?width=320"),false);
+ const selectors=make([p+"image?id=car&width=320"],[],[],hudHudPhotoAssetKey);
+ assert.equal(selectors(p+"image?id=car&width=1280"),true);
+ assert.equal(selectors(p+"image?id=meal&width=320"),false);
+ assert.ok(source.includes("seen.has(candidateKey)||isBlockedPhoto(src)"));
+ assert.ok(source.includes("!isBlockedPhoto(directedPhoto.src)"));
+});
