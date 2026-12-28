@@ -708,7 +708,7 @@ test("Mounted presentation selects and prefetches from one cross-scene allocatio
  assert.ok(contenders.includes('offer(syncedPhoto,"spoken")'));
  assert.ok(!contenders.includes("for(const item of mediaPhotos)"));
  assert.ok(component.includes("hudHudPhotoAssetKey(directedPhoto.src)===hudHudPhotoAssetKey(syncedPhoto.src)"));
- assert.ok(component.includes("pinnedPhoto&&!blockedPhotos.has(pinnedPhoto.src)?{...pinnedPhoto,pinned:true}"));
+ assert.ok(component.includes("pinnedPhoto&&!isBlockedPhoto(pinnedPhoto.src)?{...pinnedPhoto,pinned:true}"));
 });
 
 
@@ -752,7 +752,7 @@ test("Manual image pins are scoped before a new presentation can publish its fra
  const component=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
  assert.ok(component.includes("const pinnedPhoto=hudHudPhotoForPresentation(pinnedSelection,presentationKey)"));
  assert.ok(component.includes("setPinnedSelection(photo?{presentationKey,photo}:null)"));
- assert.ok(component.includes("pinnedPhoto&&!blockedPhotos.has(pinnedPhoto.src)?{...pinnedPhoto,pinned:true}"));
+ assert.ok(component.includes("pinnedPhoto&&!isBlockedPhoto(pinnedPhoto.src)?{...pinnedPhoto,pinned:true}"));
  assert.ok(component.includes("[presentationKey,photo?.src,photo?.title,photo?.source,photo?.pinned,staticHomeMedia,onDirectedPhotoChange,chosen,visualIndex]"));
 });
 
@@ -867,17 +867,21 @@ test("Scene carry requires current relevance and fallback cannot borrow a future
 });
 
 
-test("Retained and rapid outgoing frames require active visual relevance",()=>{
+test("Retained and rapid outgoing frames require active visual relevance and assignment",()=>{
  const component=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
- const expression=component.match(/ const approvedRetainedPicture=\\(candidate:Photo\\|null\\|undefined\\)=>([\\s\\S]*?);\\n const previousPicture=/)?.[1];
+ const expression=component.match(/ const approvedRetainedPicture=\(candidate:Photo\|null\|undefined\)=>([\s\S]*?);\n const previousPicture=/)?.[1];
  assert.ok(expression);
- const qualify=new Function("candidate","portraitMode","privateConversation","blockedPhotos","visualEvidence","compound","hudHudApprovedPlaceVisual","visualQuestion","line","syncedCue","hudHudPhotoMatchesSpokenCue","approvedFallback","matchesContext","exactBeat","return "+expression);
+ const qualify=new Function("candidate","portraitMode","privateConversation","isBlockedPhoto","visualEvidence","compound","hudHudApprovedPlaceVisual","visualQuestion","line","syncedCue","syncedPhoto","hudHudPhotoAssetKey","hudHudPhotoMatchesSpokenCue","hudHudPhotoReservedForOtherScene","perScenePhotos","visualIndex","approvedFallback","matchesContext","exactBeat","return "+expression);
  const meal={src:"meal",title:"Halal meal"},car={src:"car",title:"Sports car"};
- const check=(candidate,{cue=null,blocked=[],privateMode=false,portrait=false,place=true,evidence=true}={})=>qualify(candidate,portrait,privateMode,new Set(blocked),()=>evidence,null,()=>place,"road trip",{content:"travel"},cue,(title,term)=>title.includes(term),photo=>photo.title==="Halal meal",(title,term)=>title.includes(term),"Halal");
+ const check=(candidate,{cue=null,assigned=null,blocked=[],privateMode=false,portrait=false,place=true,evidence=true,reserved=false}={})=>qualify(candidate,portrait,privateMode,src=>blocked.includes(src),()=>evidence,null,()=>place,"road trip",{content:"travel"},cue,assigned?{src:assigned}:null,src=>src.split("?")[0],(title,term)=>title.includes(term),()=>reserved,[],0,photo=>photo.title==="Halal meal",(title,term)=>title.includes(term),"Halal");
  assert.equal(check(meal),true);
  assert.equal(check(car),false);
- assert.equal(check(meal,{cue:"Sports"}),false);
- assert.equal(check(car,{cue:"Sports"}),true);
+ assert.equal(check(meal,{cue:"Sports",assigned:"meal"}),false);
+ assert.equal(check(car,{cue:"Sports",assigned:"car"}),true);
+ assert.equal(check(meal,{cue:"Halal",assigned:"meal?width=1280"}),true);
+ assert.equal(check(meal,{cue:"Halal",assigned:"different"}),false);
+ assert.equal(check(meal,{cue:"Halal"}),false);
+ assert.equal(check(meal,{reserved:true}),false);
  assert.equal(check(meal,{blocked:["meal"]}),false);
  assert.equal(check(meal,{privateMode:true}),false);
  assert.equal(check(meal,{portrait:true}),false);
@@ -887,6 +891,7 @@ test("Retained and rapid outgoing frames require active visual relevance",()=>{
  assert.equal(check(null),false);
  for(const call of ["approvedRetainedPicture(previousPictureState.photo)","approvedRetainedPicture(outgoing)","approvedRetainedPicture(lastSettledPicture.current)","approvedRetainedPicture(rapidDeparting.photo)","approvedRetainedPicture(gapCandidate)"])assert.ok(component.includes(call),call);
 });
+
 
 test("Retrieved beat candidates survive the display cap until final safety and reservation",()=>{
  const hook=readFileSync(new URL("../app/search/useHudHudTopicImages.ts",import.meta.url),"utf8");
@@ -1014,7 +1019,7 @@ test("Segment-specific caption survives an earlier overview alias of the same as
  assert.equal(collect([[meal],[{...meal,imageUrl:meal.imageUrl+"&size=2"}]],3,key).length,1);
  assert.ok(hook.includes("seen.add(candidateKey);return true;"));
  const stage=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
- assert.ok(stage.includes("seen.has(candidateKey)||blockedPhotos.has(src)"));
+ assert.ok(stage.includes("seen.has(candidateKey)||isBlockedPhoto(src)"));
 });
 
 test("Shared Explore cache keeps distinct captions and refreshes source provenance",async()=>{
@@ -1077,7 +1082,7 @@ test("Prefetch skips missing or rejected future beats without warming every spee
  assert.equal(next(cues,NaN,resolve),null);
  const component=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
  assert.ok(component.includes("hudHudNextAssignedPhotoSrc("));
- assert.ok(component.includes("return src&&!blockedPhotos.has(src)?src:null;"));
+ assert.ok(component.includes("return src&&!isBlockedPhoto(src)?src:null;"));
  assert.ok(component.includes("},[presentationKey,nextSpokenPhotoSrc]);"));
 });
 

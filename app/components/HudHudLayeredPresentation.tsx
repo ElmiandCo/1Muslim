@@ -645,7 +645,10 @@ export default function HudHudLayeredPresentation({
   !portraitMode&&!privateConversation&&!isBlockedPhoto(candidate.src)&&
   visualEvidence(candidate.title||"",compound)&&
   hudHudApprovedPlaceVisual(candidate.src,visualQuestion,line.content)&&
-  (syncedCue?hudHudPhotoMatchesSpokenCue(candidate.title||"",syncedCue):
+  (syncedCue?Boolean(syncedPhoto?.src&&
+    hudHudPhotoAssetKey(candidate.src)===hudHudPhotoAssetKey(syncedPhoto.src)&&
+    hudHudPhotoMatchesSpokenCue(candidate.title||"",syncedCue)):
+   !hudHudPhotoReservedForOtherScene(candidate.src,perScenePhotos,visualIndex)&&
    approvedFallback(candidate)&&matchesContext(candidate.title||"",exactBeat)));
  const previousPicture=previousPictureState?.key===pictureKey&&
   approvedRetainedPicture(previousPictureState.photo)?previousPictureState.photo:null;
