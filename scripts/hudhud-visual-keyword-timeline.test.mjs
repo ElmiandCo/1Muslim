@@ -1130,3 +1130,22 @@ test("Query-backed photos preserve original identity across narration cues",asyn
  assert.equal(assigned.get("muslim salah prayer mosque"),prayer);
  assert.equal(assigned.get("halal food meals picnic"),meal);
 });
+
+
+test("Upcoming narration rail reserves a distinct visual per beat before extras",async()=>{
+ const {buildHudHudFilmstrip:build,hudHudPhotoAssetKey:key}=await import("../app/lib/hudhud-smart-photo-filmstrip.ts");
+ const p=(id,title=id)=>({src:"https://fixture.invalid/"+id,title});
+ const car=p("car.jpg","Family travel car"),carSmall=p("car.jpg?width=640","Family travel car");
+ const prayer=p("prayer.jpg","Planning Salah"),meal=p("meal.jpg","Halal meals");
+ const extra=p("prayer2.jpg","Prayer mat"),learn=p("learn.jpg","Family learning"),last=p("last.jpg","Family bonding");
+ assert.ok(!build([car,carSmall,meal],[[],[prayer],[]],0,4,car.src).some(x=>key(x.photo.src)===key(car.src)));
+ const missing=build([car,prayer,null,last],[[],[extra],[prayer,meal],[]],0,3,car.src);
+ assert.deepEqual(missing.map(x=>x.sceneIndex),[1,2,3]);
+ assert.equal(missing.find(x=>x.sceneIndex===2)?.photo,meal);
+ assert.deepEqual(build([car,prayer],[[],[prayer,extra]],1,3,prayer.src).map(x=>x.photo),[extra]);
+ assert.deepEqual(build([car,carSmall],[[],[car]],0,3,car.src),[]);
+ assert.deepEqual(build([car,null,meal],[[],[meal,prayer],[]],0,2,car.src).map(x=>x.photo),[prayer,meal]);
+ assert.deepEqual(build([car,prayer,meal,learn,last],[[],[],[],[],[]],0,10,car.src).map(x=>x.photo),[prayer,meal,learn,last]);
+ assert.deepEqual(build([],[],0,10,car.src),[]);
+ assert.deepEqual(build([car,prayer,meal],[[],[],[]],0,2).map(x=>x.photo),[prayer,meal]);
+});

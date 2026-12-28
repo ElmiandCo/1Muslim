@@ -76,7 +76,7 @@ const key=hudHudPhotoAssetKey;
  * No synthetic padding, duplicates or unrelated older slides. */
 export function buildHudHudFilmstrip<T extends HudHudPhotoChoice>(
  primary:readonly (T|null)[],alternatives:readonly (readonly T[])[],
- currentIndex:number,max=10):HudHudFilmstripEntry<T>[]{
+ currentIndex:number,max=10,currentSrc?:string):HudHudFilmstripEntry<T>[]{
  const cap=Math.max(0,Math.min(10,Math.floor(max)));
  if(!cap||!primary.length)return [];
  const start=Math.max(0,Math.min(primary.length-1,currentIndex+1));
@@ -84,16 +84,31 @@ export function buildHudHudFilmstrip<T extends HudHudPhotoChoice>(
  // If at the final beat, offer other verified angles for that beat.
  if(!target.length)target.push(Math.max(0,Math.min(primary.length-1,currentIndex)));
  const seen=new Set<string>(),result:HudHudFilmstripEntry<T>[]=[];
+ // Exclude the actual current frame, including CDN-size variants.
+ if(currentSrc?.trim())seen.add(key(currentSrc));
+ const represented=new Set<number>();
  const add=(image:T|null|undefined,sceneIndex:number)=>{
   if(!image?.src||!image.title?.trim())return false;
   const id=key(image.src);if(!id||seen.has(id))return false;
   seen.add(id);
+  represented.add(sceneIndex);
   result.push({photo:image,sceneIndex,
    option:result.filter(item=>item.sceneIndex===sceneIndex).length+1});
   return true;
  };
  // Guarantee breadth before extra variants crowd out later scenes.
  for(const index of target){add(primary[index],index);if(result.length===cap)return result}
+ // Reserve one valid alternative for every uncovered beat before filling
+ // extra slots. A duplicate or failed first alternative cannot starve it.
+ for(const index of target){
+  if(represented.has(index))continue;
+  for(const candidate of alternatives[index]||[]){
+   if(add(candidate,index))break;
+  }
+  if(result.length===cap)break;
+ }
+ result.sort((a,b)=>a.sceneIndex-b.sceneIndex);
+ if(result.length===cap)return result;
  const rounds=Math.max(1,...target.map(index=>alternatives[index]?.length||0));
  for(let round=0;round<rounds;round++){
   for(const index of target){

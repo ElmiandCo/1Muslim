@@ -1091,9 +1091,9 @@ export default function HudHudLayeredPresentation({
     .map(item=>({src:safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl)||"",
      title:item.title,source:item.source}));
   });
-  return buildHudHudFilmstrip<Photo>(perScenePhotos,alternates,chosen,10);
+  return buildHudHudFilmstrip<Photo>(perScenePhotos,alternates,chosen,10,shownPhotoSrc||photo?.src);
  },[perScenePhotos,scenes,chosen,sceneVisualTopics,mediaPhotos,visualQuestion,
-    question,rejectedByOwner,rejectedPhotoUrls,failedPhotoUrls,screenPosterStory,line.content]);
+    question,rejectedByOwner,rejectedPhotoUrls,failedPhotoUrls,screenPosterStory,line.content,shownPhotoSrc,photo?.src]);
  // Glass card describes the image, never repeats narration or overlays Arabic.
  const imageDescription=photo?.title?.trim()||"";
  const contextText=verseData?(scene?.kind==="verse"?"":plain(verseData.english)):shownPhoto?"":(currentNamedPlace||mediaPlan.subject)?
