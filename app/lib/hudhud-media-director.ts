@@ -50,10 +50,17 @@ export function hudHudBoundedTopicSearch(exact:string,base:string[],facets:strin
   });
  };
  const ordinary=unique([exact,base[0],...facets,...base.slice(1)]);
- if(ordinary.length<=10)return ordinary;
+ // Preserve the same set of normalized requests for a short queue, including
+ // the original spelling selected by deduplication. Prioritize narration even
+ // below the cap: only three workers run, and facets can delay the next slide.
  const eligible=new Map(base.map(topic=>[identity(topic),topic]));
  const narrated=cues.map(cue=>eligible.get(identity(cue))).filter((topic):topic is string=>Boolean(topic));
- return unique([exact,base[0],...narrated,...facets,...base.slice(1)]).slice(0,10);
+ const ranked=unique([exact,base[0],...narrated,...facets,...base.slice(1)]);
+ if(ordinary.length<=10){
+  const original=new Map(ordinary.map(topic=>[identity(topic),topic]));
+  return ranked.map(topic=>original.get(identity(topic))||topic);
+ }
+ return ranked.slice(0,10);
 }
 
 /** HudHud makes an editorial media decision per answer, not a fixed image count.

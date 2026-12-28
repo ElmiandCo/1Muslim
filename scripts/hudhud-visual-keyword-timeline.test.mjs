@@ -589,9 +589,17 @@ test("Actual ten-query hook budget reserves planned narration before overview fa
  const withoutShared=pick("",approved.slice(1),facets,[opening,...cues]);
  assert.ok(!withoutShared.includes(opening),"already-shared opening not requested again");
  assert.ok(cues.every(cue=>withoutShared.includes(cue)));
- assert.deepEqual(pick("exact",[opening,...cues],["facet"],cues),["exact",opening,"facet",...cues]);
+ assert.deepEqual(pick("exact",[opening,...cues],["facet"],cues),["exact",opening,...cues,"facet"]);
  assert.deepEqual(pick("",[],[],["unapproved"]),[]);
- assert.deepEqual(pick("",[opening,...cues],[" HALAL  FOOD MEALS PICNIC "],cues),[opening," HALAL  FOOD MEALS PICNIC ",cues[0],cues[2],cues[3]]);
+ // The three real workers should start overview, prayer and food even
+ // when the total queue is below the ten-request cap.
+ const shortFacets=facets.slice(0,3);
+ const short=pick("",[opening,...cues],shortFacets,cues);
+ assert.deepEqual(short,[opening,...cues,...shortFacets]);
+ assert.deepEqual(short.slice(0,3),[opening,cues[0],cues[1]]);
+ assert.equal(short.length,8);
+ assert.deepEqual(pick("",[opening,"other"],["facet"],[]),[opening,"facet","other"]);
+ assert.deepEqual(pick("",[opening,...cues],[" HALAL  FOOD MEALS PICNIC "],cues),[opening,cues[0]," HALAL  FOOD MEALS PICNIC ",cues[2],cues[3]]);
 });
 
 
