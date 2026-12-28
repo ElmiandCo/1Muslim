@@ -1,0 +1,33 @@
+name: HudHud Home Command Center scroll containment
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
+    paths:
+      - app/layout.tsx
+      - app/search/hudhud-command-scroll-viewport.css
+      - scripts/hudhud-command-scroll-boundary.test.mjs
+      - .github/workflows/hudhud-command-scroll-boundary.yml
+permissions:
+  contents: read
+jobs:
+  boundary-typecheck-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - name: Command Center bounds + exact-word inner scrolling source contracts
+        run: node --test scripts/hudhud-command-scroll-boundary.test.mjs
+      - name: Existing key-passage narration tests
+        run: node --experimental-strip-types --test scripts/hudhud-command-passage.test.mjs
+      - name: TypeScript validation
+        run: npx tsc --noEmit
+      - name: Next production build + integrated regressions
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://example.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'ci-placeholder-anon-key' }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'ci-placeholder-publishable-key' }}
