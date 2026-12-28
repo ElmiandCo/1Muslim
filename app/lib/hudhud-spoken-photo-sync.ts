@@ -36,6 +36,24 @@ export function hudHudSharedOpeningCovered(
 }
 
 
+/** Shared Explore coverage may remove the overview lookup. Enforce the
+ * narrated caption predicate at every queue position, including the first. */
+export function hudHudLookupPhotoMatches(
+ title:string,subject:string,cues:readonly HudHudKeywordCue[],
+ opening:boolean,facet?:RegExp
+):boolean{
+ const identity=(value:string)=>value.trim().replace(/\s+/g," ").toLowerCase();
+ const key=identity(subject);
+ if(!key||!title.trim())return false;
+ const narrated=cues.filter(cue=>identity(cue.query)===key);
+ if(narrated.length&&!narrated.some(cue=>hudHudPhotoMatchesSpokenCue(title,cue)))return false;
+ if(facet)return facet.test(title);
+ const topic=HUDHUD_PUBLIC_PHOTO_TOPICS.find(entry=>identity(entry.query)===key);
+ if(topic)return topic.caption.test(title);
+ if(narrated.length)return true;
+ return opening||hudHudSourceMatchesSubject(title,subject);
+}
+
 /** Render-time ownership guard for user-selected visual frames. A turn
  * switch must not wait for a passive React reset to hide the old pin. */
 export function hudHudPhotoForPresentation<T>(

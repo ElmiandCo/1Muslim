@@ -944,3 +944,28 @@ test("Shared Explore photos only replace a covered opening lookup",()=>{
  const hook=readFileSync(new URL("../app/search/useHudHudTopicImages.ts",import.meta.url),"utf8");
  assert.ok(hook.includes("decision.topics.length>1&&hudHudSharedOpeningCovered(shared,decision.topics[0])"));
 });
+
+test("Narrated lookup captions remain strict when the overview is already covered",()=>{
+ const {spokenPhotos}=hudHudMediaTestModules();
+ const q="Explain Muslim family road trip activities";
+ const a="1. Planning Salah: Stop for prayers.\n2. Halal Food: Pack meals.\n3. Entertainment and Learning: Read books.";
+ const cues=hudHudVisualKeywordCues(q,a);
+ const match=spokenPhotos.hudHudLookupPhotoMatches;
+ const prayer=cues.find(c=>c.query==="Muslim salah prayer mosque");
+ const food=cues.find(c=>c.query==="halal food meals picnic");
+ assert.ok(prayer&&food);
+ for(const first of [true,false]){
+  assert.equal(match("Family road trip SUV with luggage",prayer.query,cues,first),false);
+  assert.equal(match("Muslims praying in mosque",prayer.query,cues,first),true);
+  assert.equal(match("Family road trip SUV with luggage",food.query,cues,first),false);
+  assert.equal(match("Halal food picnic",food.query,cues,first),true);
+ }
+ assert.equal(match("Sports car on road","family road trip minivan SUV luggage",[],true),false);
+ assert.equal(match("Halal food picnic",food.query.toUpperCase().replaceAll(" ","  "),cues,true),true);
+ assert.equal(match("Halal food picnic",food.query,cues,true,/^never matches$/),false);
+ assert.equal(match("Family road trip SUV with luggage","unclassified opening",[],true),true);
+ assert.equal(match("","unclassified opening",[],true),false);
+ const hook=readFileSync(new URL("../app/search/useHudHudTopicImages.ts",import.meta.url),"utf8");
+ assert.ok(hook.includes("photo.title,subject,decision.keywordCues,index===0,facet?.caption"));
+ assert.ok(hook.includes("question,subjects,imageLimit,cuePolicy"));
+});

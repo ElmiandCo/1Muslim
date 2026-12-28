@@ -9,16 +9,15 @@ import {visualLock,visualEvidence,hudHudImageOptOut} from "../lib/hudhud-open-vi
 import {planHudHudMedia,hudHudBoundedTopicSearch} from "../lib/hudhud-media-director";
 import {hudHudResolvedScreenTitle,hudHudIdentifiedScreenStillQuery,hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches} from "../lib/hudhud-screen-media";
 import {hudHudApprovedPlaceVisual,hudHudCuratedPlacePhotos} from "../lib/hudhud-visual-places";
-import {hudHudPhotoIsRelevant,hudHudSourceMatchesSubject} from "../lib/hudhud-media-relevance";
+import {hudHudPhotoIsRelevant} from "../lib/hudhud-media-relevance";
 import {safeGalleryUrl} from "./search-home-gallery-data";
 import {isBroadSpaceExploration,hudHudBroadSpaceCaptionMatches} from "../lib/hudhud-nasa";
 import {hudHudConversationNeedsNoWebPhotos,hudHudFamilyPhotoMetadataAllowed,hudHudPhotoIsSuitableDisplayFormat} from "../lib/hudhud-family-visual-safety.ts";
 import {useHomeSourcedPhotos,clearHomeSourcedPhotos} from "./hudhud-home-sourced-photos";
 import {rankHudHudImageResults} from "../../lib/server/hudhud-image-rank";
-import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "../lib/hudhud-public-scene-topics";
 import {hudHudVisualFacetQueries} from "../lib/hudhud-visual-facets.mjs";
 import {hudHudPhotoAssetKey} from "../lib/hudhud-smart-photo-filmstrip";
-import {hudHudReserveSpokenPhotos,hudHudSharedOpeningCovered} from "../lib/hudhud-spoken-photo-sync";
+import {hudHudReserveSpokenPhotos,hudHudSharedOpeningCovered,hudHudLookupPhotoMatches} from "../lib/hudhud-spoken-photo-sync";
 import type {ImageSearchResponse} from "../../lib/server/one-muslim-image-search";
 
 import {constraints,matchesContext,searchTerm,subjectOf,visualVersion} from "../lib/hudhud-visual-training";
@@ -193,7 +192,8 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  // Shared network requests stay deduplicated by public label. Published
  // results belong to the exact local turn, including an empty/error result.
  const policyGeneration=useSyncExternalStore(subscribeRelease,()=>generation,()=>0);
- const key=JSON.stringify([session||"",question,subjects,imageLimit])+":"+policyGeneration;
+ const cuePolicy=decision.keywordCues.map(({query,kind,spoken,openHeading})=>[query,kind,spoken,openHeading]);
+ const key=JSON.stringify([session||"",question,subjects,imageLimit,cuePolicy])+":"+policyGeneration;
  const [data,setData]=useState<{key:string;images:HudHudImage[]}>({key:"",images:[]});
  useEffect(()=>{
   if(!subjects.length){setData({key:"",images:[]});return}
@@ -235,12 +235,10 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
      // Later beats still require source-caption evidence for that keyword.
      if(africaRequest(question))images=images.filter(photo=>topicalTitle(photo.title,question));
      else if(heelQueries.length)images=images.filter(photo=>hudHudPhotoIsRelevant(photo.title,question,""));
-     else if(index>0){
+     else{
       const facet=facets.find(item=>item.query===subject);
-      const publicTopic=HUDHUD_PUBLIC_PHOTO_TOPICS.find(topic=>topic.query===subject);
-      images=images.filter(photo=>facet?facet.caption.test(photo.title):
-       publicTopic?publicTopic.caption.test(photo.title):
-       hudHudSourceMatchesSubject(photo.title,subject));
+      images=images.filter(photo=>hudHudLookupPhotoMatches(
+       photo.title,subject,decision.keywordCues,index===0,facet?.caption));
      }
      results[index]=images;publish();
     }catch{
