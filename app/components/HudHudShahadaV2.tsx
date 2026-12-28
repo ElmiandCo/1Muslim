@@ -243,6 +243,9 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
     setTranscript("");setTypedDeclaration("");setHelpQuestion("");setHelpAnswer("");setManual(false);
     setMessage("Reopen Shahada to check your current verification before trying again.");setState("unavailable");return;
    }
+   // An already authorized save may settle after suspension, but a failed save
+   // must not restore a pre-suspension history choice into the next attempt.
+   if(previewEpoch.current!==previewGeneration||document.hidden){setHistoryEnabled(false);setHistoryChoice("unknown")}
    saved.current=false;setMessage(e instanceof Error?e.message:"Couldn't save your Shahada. Please retry.");
    setState("unavailable");
   }
