@@ -12,23 +12,25 @@ export default function AccountRecentCapture(){
  const route=recentTargetForLocation(pathname||"/",search?.toString()||"");current.current=route;
  const key=route?JSON.stringify(route):"";
  useEffect(()=>{
-  let disposed=false,epoch=0;const db=createClient();
-  const record=()=>{const target=current.current,id=owner.current;if(!id||!target||document.visibilityState==="hidden")return;
+  let disposed=false,epoch=0,pageSuspended=false;const db=createClient();
+  const record=()=>{const target=current.current,id=owner.current;if(disposed||pageSuspended||!id||!target||document.visibilityState==="hidden")return;
    const signature=JSON.stringify(target);if(signature===last.current)return;last.current=signature;writeDeviceRecent(id,target)};
-  const verify=async()=>{const ticket=++epoch;try{const {data:{user},error}=await db.auth.getUser();if(disposed||ticket!==epoch)return;
+  const verify=async()=>{if(disposed||pageSuspended||document.visibilityState==="hidden")return;const ticket=++epoch;try{const {data:{user},error}=await db.auth.getUser();if(disposed||pageSuspended||document.visibilityState==="hidden"||ticket!==epoch)return;
     const next=!error&&user&&!user.is_anonymous&&validRecentId(user.id)?user.id:null;if(next!==owner.current){owner.current=next;last.current=null}record();
    }catch{if(!disposed&&ticket===epoch){owner.current=null;last.current=null}}};
   const action=(event:Event)=>{const detail=(event as CustomEvent<{ownerId?:unknown;target?:unknown}>).detail;
-   if(disposed||!owner.current||detail?.ownerId!==owner.current||document.visibilityState==="hidden")return;
+   if(disposed||pageSuspended||!owner.current||detail?.ownerId!==owner.current||document.visibilityState==="hidden")return;
    const target=decodeRecentTarget(detail.target);if(target)writeDeviceRecent(owner.current,target)};
-  const onFocus=()=>{void verify()},pagehide=()=>{epoch++;owner.current=null;last.current=null};
+  const onFocus=()=>{void verify()},retire=()=>{epoch++;owner.current=null;last.current=null};
+  const pagehide=()=>{pageSuspended=true;retire()},pageshow=()=>{pageSuspended=false;void verify()};
+  const visibility=()=>{if(document.visibilityState==="hidden")retire();else void verify()};
   const {data:{subscription}}=db.auth.onAuthStateChange((event,session)=>{
    if(disposed)return;
    if(event==="SIGNED_OUT"||!session||session.user.is_anonymous||session.user.id!==owner.current){epoch++;owner.current=null;last.current=null}
    if(session&&!session.user.is_anonymous)void Promise.resolve().then(verify);
   });
-  window.addEventListener(ACCOUNT_RECENTS_ACTION,action);window.addEventListener("focus",onFocus);window.addEventListener("pagehide",pagehide);window.addEventListener("pageshow",onFocus);void verify();
-  return()=>{disposed=true;epoch++;owner.current=null;last.current=null;subscription.unsubscribe();window.removeEventListener(ACCOUNT_RECENTS_ACTION,action);window.removeEventListener("focus",onFocus);window.removeEventListener("pagehide",pagehide);window.removeEventListener("pageshow",onFocus)};
+  window.addEventListener(ACCOUNT_RECENTS_ACTION,action);window.addEventListener("focus",onFocus);window.addEventListener("pagehide",pagehide);window.addEventListener("pageshow",pageshow);document.addEventListener("visibilitychange",visibility);void verify();
+  return()=>{disposed=true;epoch++;owner.current=null;last.current=null;subscription.unsubscribe();window.removeEventListener(ACCOUNT_RECENTS_ACTION,action);window.removeEventListener("focus",onFocus);window.removeEventListener("pagehide",pagehide);window.removeEventListener("pageshow",pageshow);document.removeEventListener("visibilitychange",visibility)};
  },[]);
  useEffect(()=>{
   const id=owner.current,target=current.current;if(!target){last.current=null;return}

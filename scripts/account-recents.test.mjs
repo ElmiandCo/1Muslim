@@ -110,3 +110,37 @@ test("a pending device history mutation cannot survive pagehide and same-owner r
  await f.mutate("clear");assert.equal(f.snapshot().writes,3);assert.equal(f.snapshot().rows,0);
  f.cleanup();
 });
+
+
+// Execute the real capture effects with synthetic auth/browser adapters; no
+// actual member data, browser permission grant or hosted storage is involved.
+function captureLifecycleFixture(src){
+ const effects=[],events=new Map();let auth,hold=false,release,calls=0,writes=[];
+ const user={id:"synthetic-owner",is_anonymous:false};
+ const doc={visibilityState:"visible",addEventListener:(k,f)=>events.set(k,f),removeEventListener:k=>events.delete(k)};
+ const win={addEventListener:(k,f)=>events.set(k,f),removeEventListener:k=>events.delete(k)};
+ const db={auth:{getUser(){calls++;if(hold){hold=false;return new Promise(resolve=>{release=()=>resolve({data:{user},error:null})})}return Promise.resolve({data:{user},error:null})},onAuthStateChange(f){auth=f;return {data:{subscription:{unsubscribe(){}}}}}}};
+ const body=src.slice(src.indexOf("export default function AccountRecentCapture")).replace("export default ","").replace(/useRef<[^>]+>/g,"useRef").replace("(event:Event)","(event)").replace(/ as CustomEvent<\{ownerId\?:unknown;target\?:unknown\}>/g,"");
+ const args={useEffect:f=>effects.push(f),useRef:v=>({current:v}),usePathname:()=>"/shop",useSearchParams:()=>"",createClient:()=>db,recentTargetForLocation:()=>({kind:"page",page:"shop"}),validRecentId:()=>true,decodeRecentTarget:t=>t,writeDeviceRecent:(id,t)=>writes.push([id,t]),ACCOUNT_RECENTS_ACTION:"action",document:doc,window:win};
+ new Function(...Object.keys(args),body+"\nAccountRecentCapture();")(...Object.values(args));
+ const cleanup=effects[0]();effects[1]();
+ return {snapshot:()=>({calls,writes:writes.length}),fire:(k,e)=>events.get(k)?.(e),refresh:()=>auth("TOKEN_REFRESHED",{user}),action:()=>events.get("action")({detail:{ownerId:user.id,target:{kind:"page",page:"drive"}}}),hold:()=>hold=true,release:()=>release(),doc,cleanup};
+}
+test("device capture cannot reauthorize or write between pagehide and pageshow",async()=>{
+ const f=captureLifecycleFixture(readFileSync(new URL("../app/components/AccountRecentCapture.tsx",import.meta.url),"utf8"));
+ try{
+  await flushDrawer();assert.deepEqual(f.snapshot(),{calls:1,writes:1});
+  f.fire("pagehide");f.refresh();f.fire("focus");f.fire("visibilitychange");await flushDrawer();f.action();
+  assert.deepEqual(f.snapshot(),{calls:1,writes:1});
+  f.fire("pageshow");await flushDrawer();f.action();assert.deepEqual(f.snapshot(),{calls:2,writes:3});
+ }finally{f.cleanup()}
+});
+test("hidden capture invalidates a pending auth result before returning to visibility",async()=>{
+ const f=captureLifecycleFixture(readFileSync(new URL("../app/components/AccountRecentCapture.tsx",import.meta.url),"utf8"));
+ try{
+  await flushDrawer();f.hold();f.fire("focus");f.doc.visibilityState="hidden";f.fire("visibilitychange");
+  f.doc.visibilityState="visible";f.release();await flushDrawer();f.action();
+  assert.deepEqual(f.snapshot(),{calls:2,writes:1});
+  f.fire("visibilitychange");await flushDrawer();f.action();assert.deepEqual(f.snapshot(),{calls:3,writes:3});
+ }finally{f.cleanup()}
+});
