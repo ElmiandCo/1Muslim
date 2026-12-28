@@ -41,7 +41,7 @@ import {hudHudImageTopics} from "../lib/hudhud-image-subject";
 import {hudHudPublicTopicsInAnswer,hudHudPublicBeatFocus} from "../lib/hudhud-public-scene-topics";
 import {visualEvidence,visualLock} from "../lib/hudhud-open-visual-intent";
 import {hudHudVisualKeywordCues} from "../lib/hudhud-visual-keyword-timeline";
-import {hudHudAssignSpokenPhotos,hudHudPhotoMatchesSpokenCue,hudHudPhotoForPresentation,hudHudRecordPhotoFailure,hudHudReserveSpokenPhotos,hudHudSpokenCueAtChar,hudHudVisualIndexForPresentation} from "../lib/hudhud-spoken-photo-sync";
+import {hudHudAssignSpokenPhotos,hudHudPhotoMatchesSpokenCue,hudHudPhotoForPresentation,hudHudPhotoReservedForOtherScene,hudHudRecordPhotoFailure,hudHudReserveSpokenPhotos,hudHudSpokenCueAtChar,hudHudVisualIndexForPresentation} from "../lib/hudhud-spoken-photo-sync";
 import {hudHudFamilyPhotoMetadataAllowed,hudHudConversationNeedsNoWebPhotos,hudHudPhotoIsSuitableDisplayFormat} from "../lib/hudhud-family-visual-safety.ts";
 import {hudHudDiversePhotoSequence} from "../lib/hudhud-photo-variety.ts";
 import {hudHudPhotoIsRelevant,hudHudVideoIsRelevant,hudHudSourceMatchesSubject,hudHudCarBrandMatches} from "../lib/hudhud-media-relevance";
@@ -492,14 +492,16 @@ export default function HudHudLayeredPresentation({
   const seen=new Set<string>();
   const all:Array<Photo|null>=[primary,...candidates];
   const approved=all.filter((item):item is Photo=>{
-   if(!item?.src||blockedPhotos.has(item.src)||seen.has(hudHudPhotoAssetKey(item.src)))return false;
+   if(!item?.src||blockedPhotos.has(item.src)||seen.has(hudHudPhotoAssetKey(item.src))||
+     hudHudPhotoReservedForOtherScene(item.src,perScenePhotos,visualIndex)||
+     !hudHudApprovedPlaceVisual(item.src,visualQuestion,line.content))return false;
    seen.add(hudHudPhotoAssetKey(item.src));
    return true;
   });
   // Six-to-eight truly distinct subjects rather than eight near-identical
   // thumbnails. The first chosen narrated photo keeps its priority.
   return hudHudDiversePhotoSequence(approved,visualQuestion,8);
- },[mediaPhotos,scenes,visualIndex,perScenePhotos,visualQuestion,rejectedPhotoUrls,failedPhotoUrls,sceneVisualTopics]);
+ },[mediaPhotos,scenes,visualIndex,perScenePhotos,visualQuestion,rejectedPhotoUrls,failedPhotoUrls,sceneVisualTopics,rejectedByOwner,screenPosterStory,line.content]);
  // The first-party TTS/storyboard owns exact spoken-character progress.
  // Browser speech-boundary events drive this when available; its existing
  // fallback is only an approximation (never claim a synthetic timestamp).

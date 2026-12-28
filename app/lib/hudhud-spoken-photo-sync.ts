@@ -43,6 +43,17 @@ export function hudHudVisualIndexForPresentation(
  return Math.min(Math.max(0,index),Math.max(0,sceneCount-1));
 }
 
+/** Rotation must not borrow an asset allocated to another numbered scene.
+ * Compare canonical asset identity, not the provider's resized URL. */
+export function hudHudPhotoReservedForOtherScene(
+ url:string,photos:readonly ({src:string}|null)[],activeIndex:number,
+ assetKey:(url:string)=>string=hudHudPhotoAssetKey
+):boolean{
+ const key=assetKey(url);
+ return Boolean(key&&photos.some((item,index)=>
+  index!==activeIndex&&item&&assetKey(item.src)===key));
+}
+
 const strictWildlife=new Set([
  "cheetahs","leopards","jaguars","lions","tigers","hyenas","elephants",
  "giraffes","zebras","wolves","horses","greyhounds","dogs","cats"

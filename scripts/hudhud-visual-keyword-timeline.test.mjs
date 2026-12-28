@@ -814,3 +814,21 @@ test("Automatic visual index follows narration immediately; manual debounce belo
  assert.ok(component.includes("const visualIndex=hudHudVisualIndexForPresentation(visualSelection,presentationKey,chosen,browsing,scenes.length)"));
  assert.ok(component.includes("},[presentationKey,chosen,browsing]);"));
 });
+
+
+test("Generic rotation cannot steal the canonical asset allocated to another scene",()=>{
+ const {spokenPhotos}=hudHudMediaTestModules();
+ const reserved=spokenPhotos.hudHudPhotoReservedForOtherScene;
+ const key=url=>url.split("?")[0];
+ const car="https://fixture.invalid/car.jpg",meal="https://fixture.invalid/meal.jpg";
+ const scenes=[{src:car},null,{src:meal}];
+ assert.equal(reserved(car,scenes,0,key),false);
+ assert.equal(reserved(car+"?width=800",scenes,1,key),true);
+ assert.equal(reserved(meal,scenes,0,key),true);
+ assert.equal(reserved(meal,scenes,2,key),false);
+ assert.equal(reserved("https://fixture.invalid/prayer.jpg",scenes,1,key),false);
+ assert.equal(reserved(car,[],0,key),false);
+ const component=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
+ assert.ok(component.includes("hudHudPhotoReservedForOtherScene(item.src,perScenePhotos,visualIndex)"));
+ assert.ok(component.includes("!hudHudApprovedPlaceVisual(item.src,visualQuestion,line.content))return false"));
+});
