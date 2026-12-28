@@ -1149,3 +1149,21 @@ test("Upcoming narration rail reserves a distinct visual per beat before extras"
  assert.deepEqual(build([],[],0,10,car.src),[]);
  assert.deepEqual(build([car,prayer,meal],[[],[],[]],0,2).map(x=>x.photo),[prayer,meal]);
 });
+
+test("Upcoming visual alternatives maximize distinct beat coverage before extras",async()=>{
+ const {buildHudHudFilmstrip:build,hudHudPhotoAssetKey:key}=await import("../app/lib/hudhud-smart-photo-filmstrip.ts");
+ const p=(name,title=name)=>({src:"https://fixture.invalid/"+name,title});
+ const car=p("car.jpg","Family car"),a=p("shared.jpg","Prayer at family picnic"),aSmall=p("shared.jpg?width=640","Family picnic with prayer"),b=p("prayer.jpg","Prayer mat"),c=p("food.jpg","Halal meal"),d=p("books.jpg","Learning books"),e=p("family.jpg","Family bonding");
+ const rows=arr=>arr.map(x=>[x.sceneIndex,key(x.photo.src)]);
+ const expects=pairs=>pairs.map(([i,img])=>[i,key(img.src)]);
+ assert.deepEqual(rows(build([car,null,null],[[],[a,b],[aSmall]],0,2,car.src)),expects([[1,b],[2,aSmall]]));
+ assert.deepEqual(rows(build([car,null,null,null],[[],[a,b],[b,c],[aSmall]],0,3,car.src)),expects([[1,b],[2,c],[3,aSmall]]));
+ assert.deepEqual(rows(build([car,b,null],[[],[a],[b,c]],0,3,car.src)).slice(0,2),expects([[1,b],[2,c]]));
+ assert.deepEqual(rows(build([car,null,null],[[],[p("car.jpg?width=640"),b],[a]],0,2,car.src)),expects([[1,b],[2,a]]));
+ assert.deepEqual(rows(build([car,null,null],[[],[a,b],[aSmall]],0,1,car.src)),expects([[1,a]]));
+ assert.deepEqual(rows(build([car,null],[[],[p("bad.jpg",""),b]],0,2,car.src)),expects([[1,b]]));
+ assert.deepEqual(rows(build([car,null,null],[[],[a],[aSmall]],0,2,car.src)),expects([[1,a]]));
+ assert.deepEqual(rows(build([car,b,c,d,e],[[],[],[],[],[]],0,10,car.src)),expects([[1,b],[2,c],[3,d],[4,e]]));
+ assert.deepEqual(rows(build([car,null,null],[[],[a,b,c],[aSmall]],0,3,car.src)),expects([[1,b],[2,aSmall],[1,c]]));
+ assert.deepEqual(rows(build([car,b],[[],[b,a]],1,3,b.src)),expects([[1,a]]));
+});

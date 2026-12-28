@@ -98,15 +98,32 @@ export function buildHudHudFilmstrip<T extends HudHudPhotoChoice>(
  };
  // Guarantee breadth before extra variants crowd out later scenes.
  for(const index of target){add(primary[index],index);if(result.length===cap)return result}
- // Reserve one valid alternative for every uncovered beat before filling
- // extra slots. A duplicate or failed first alternative cannot starve it.
+ // Match uncovered beats to distinct alternatives before adding extras.
+ // A shared alternative must not starve a later beat if an earlier beat
+ // has another vetted choice. Keep primary assignments and current frame
+ // reserved; only move provisional alternatives along an augmenting path.
+ const pending=new Map<number,T>(),owners=new Map<string,number>();
+ const assign=(index:number,visited:Set<number>):boolean=>{
+  if(visited.has(index))return false;
+  visited.add(index);
+  const options=(alternatives[index]||[]).filter(image=>
+   image?.src&&image.title?.trim()&&!seen.has(key(image.src))&&Boolean(key(image.src)));
+  const use=(image:T)=>{
+   pending.set(index,image);owners.set(key(image.src),index);return true;
+  };
+  for(const image of options)if(!owners.has(key(image.src)))return use(image);
+  for(const image of options){
+   const previous=owners.get(key(image.src));
+   if(previous!==undefined&&assign(previous,visited))return use(image);
+  }
+  return false;
+ };
  for(const index of target){
   if(represented.has(index))continue;
-  for(const candidate of alternatives[index]||[]){
-   if(add(candidate,index))break;
-  }
-  if(result.length===cap)break;
+  if(result.length+pending.size>=cap)break;
+  assign(index,new Set<number>());
  }
+ for(const index of target)add(pending.get(index),index);
  result.sort((a,b)=>a.sceneIndex-b.sceneIndex);
  if(result.length===cap)return result;
  const rounds=Math.max(1,...target.map(index=>alternatives[index]?.length||0));
