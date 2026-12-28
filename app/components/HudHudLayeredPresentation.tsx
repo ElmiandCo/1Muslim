@@ -617,9 +617,16 @@ export default function HudHudLayeredPresentation({
  // Scope readiness at render time, before effects run. A portrait or
  // repeated URL in a new scene must not inherit an earlier decode.
  const loadedPhotoSrc=loadedPicture?.key===pictureKey?loadedPicture.src:"";
+ // Every retained automatic frame, including an animation-only outgoing
+ // image, must still qualify for the currently displayed narration.
+ const approvedRetainedPicture=(candidate:Photo|null|undefined)=>Boolean(candidate?.src&&!candidate.pinned&&
+  !portraitMode&&!privateConversation&&!blockedPhotos.has(candidate.src)&&
+  visualEvidence(candidate.title||"",compound)&&
+  hudHudApprovedPlaceVisual(candidate.src,visualQuestion,line.content)&&
+  (syncedCue?hudHudPhotoMatchesSpokenCue(candidate.title||"",syncedCue):
+   approvedFallback(candidate)&&matchesContext(candidate.title||"",exactBeat)));
  const previousPicture=previousPictureState?.key===pictureKey&&
-  (syncedCue?hudHudPhotoMatchesSpokenCue(previousPictureState.photo.title||"",syncedCue):matchesContext(previousPictureState.photo.title||"",exactBeat))&&
-  !blockedPhotos.has(previousPictureState.photo.src)?previousPictureState.photo:null;
+  approvedRetainedPicture(previousPictureState.photo)?previousPictureState.photo:null;
  useLayoutEffect(()=>{
   const sameAnswer=lastPictureKey.current===pictureKey;
   // A metadata/owner-rejection update must not clear a still-current decode.
@@ -630,7 +637,7 @@ export default function HudHudLayeredPresentation({
   const outgoing=lastSettledPicture.current;
   const samePresentation=lastPicturePresentation.current===presentationKey;
   setRapidDeparting(rapidCueTransition&&samePresentation&&photo?.src&&outgoing?.src&&
-   outgoing.src!==photo.src&&!blockedPhotos.has(outgoing.src)&&mediaPhotos.some(item=>
+   outgoing.src!==photo.src&&approvedRetainedPicture(outgoing)&&mediaPhotos.some(item=>
     item.imageUrl===outgoing.src||item.thumbnailUrl===outgoing.src)?{key:pictureKey,incoming:photo.src,photo:outgoing}:null);
   lastPicturePresentation.current=presentationKey;
   // A partially loaded candidate never displaces the last settled photo.
@@ -640,8 +647,7 @@ export default function HudHudLayeredPresentation({
    lastSettledPicture.current=null;
   }
   const old=sameAnswer&&lastSettledPicture.current?.src!==photo?.src&&
-   (syncedCue?hudHudPhotoMatchesSpokenCue(lastSettledPicture.current?.title||"",syncedCue):matchesContext(lastSettledPicture.current?.title||"",exactBeat))&&
-   !blockedPhotos.has(lastSettledPicture.current?.src||"")?
+   approvedRetainedPicture(lastSettledPicture.current)?
    lastSettledPicture.current:null;
   if(old?.src===photo?.src)return;
   setPreviousPicture(old&&old.src!==photo?.src?{key:pictureKey,photo:old}:null);
@@ -650,7 +656,7 @@ export default function HudHudLayeredPresentation({
  },[photo?.src,pictureKey,exactBeat,rejectedByOwner,rapidCueTransition,presentationKey]);
  const rapidOutgoingPhoto=rapidCueTransition&&photo?.src&&loadedPhotoSrc===photo.src&&
   rapidDeparting?.key===pictureKey&&rapidDeparting.incoming===photo.src&&
-  !blockedPhotos.has(rapidDeparting.photo.src)&&mediaPhotos.some(item=>
+  approvedRetainedPicture(rapidDeparting.photo)&&mediaPhotos.some(item=>
    item.imageUrl===rapidDeparting.photo.src||item.thumbnailUrl===rapidDeparting.photo.src)?rapidDeparting.photo:null;
  useEffect(()=>{
   if(!rapidOutgoingPhoto)return;
@@ -976,12 +982,9 @@ export default function HudHudLayeredPresentation({
   !hudHudConversationNeedsNoWebPhotos(question)?
   (loadedPhotoSrc&&lastSettledPicture.current?.src===loadedPhotoSrc?
    lastSettledPicture.current:previousPicture):null;
- const heldPicture=gapCandidate&&!gapCandidate.pinned&&
-  !blockedPhotos.has(gapCandidate.src)&&(syncedCue?hudHudPhotoMatchesSpokenCue(gapCandidate.title||"",syncedCue):matchesContext(gapCandidate.title||"",exactBeat))&&
-  visualEvidence(gapCandidate.title||"",compound)&&
-  hudHudPhotoIsRelevant(gapCandidate.title||"",visualQuestion,scenes[visualIndex]?.narration||"")&&
-  hudHudCarBrandMatches(gapCandidate.title||"",scenes[visualIndex]?.narration||"")&&
-  hudHudApprovedPlaceVisual(gapCandidate.src,visualQuestion,line.content)?gapCandidate:null;
+ const heldPicture=gapCandidate&&approvedRetainedPicture(gapCandidate)&&
+  hudHudPhotoIsRelevant(gapCandidate.title||"",visualQuestion,activeVisualBeat)&&
+  hudHudCarBrandMatches(gapCandidate.title||"",activeVisualBeat)?gapCandidate:null;
  const renderPhoto=photo||heldPicture;
  const shownPhotoSrc=photo&&loadedPhotoSrc===photo.src?photo.src:photo?previousPicture?.src:heldPicture?.src;
  const hasLoadedPicture=Boolean(shownPhotoSrc);

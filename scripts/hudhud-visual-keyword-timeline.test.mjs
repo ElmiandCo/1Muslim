@@ -857,3 +857,25 @@ test("Scene carry requires current relevance and fallback cannot borrow a future
  assert.ok(component.includes("matchesContext(candidate.title||\"\",activeVisualSubject)"));
  assert.ok(component.includes("visualIndex===liveIndex&&!browsing?storyboard?.activeChar??0:0"));
 });
+
+
+test("Retained and rapid outgoing frames require active visual relevance",()=>{
+ const component=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
+ const expression=component.match(/ const approvedRetainedPicture=\\(candidate:Photo\\|null\\|undefined\\)=>([\\s\\S]*?);\\n const previousPicture=/)?.[1];
+ assert.ok(expression);
+ const qualify=new Function("candidate","portraitMode","privateConversation","blockedPhotos","visualEvidence","compound","hudHudApprovedPlaceVisual","visualQuestion","line","syncedCue","hudHudPhotoMatchesSpokenCue","approvedFallback","matchesContext","exactBeat","return "+expression);
+ const meal={src:"meal",title:"Halal meal"},car={src:"car",title:"Sports car"};
+ const check=(candidate,{cue=null,blocked=[],privateMode=false,portrait=false,place=true,evidence=true}={})=>qualify(candidate,portrait,privateMode,new Set(blocked),()=>evidence,null,()=>place,"road trip",{content:"travel"},cue,(title,term)=>title.includes(term),photo=>photo.title==="Halal meal",(title,term)=>title.includes(term),"Halal");
+ assert.equal(check(meal),true);
+ assert.equal(check(car),false);
+ assert.equal(check(meal,{cue:"Sports"}),false);
+ assert.equal(check(car,{cue:"Sports"}),true);
+ assert.equal(check(meal,{blocked:["meal"]}),false);
+ assert.equal(check(meal,{privateMode:true}),false);
+ assert.equal(check(meal,{portrait:true}),false);
+ assert.equal(check(meal,{place:false}),false);
+ assert.equal(check(meal,{evidence:false}),false);
+ assert.equal(check({...meal,pinned:true}),false);
+ assert.equal(check(null),false);
+ for(const call of ["approvedRetainedPicture(previousPictureState.photo)","approvedRetainedPicture(outgoing)","approvedRetainedPicture(lastSettledPicture.current)","approvedRetainedPicture(rapidDeparting.photo)","approvedRetainedPicture(gapCandidate)"])assert.ok(component.includes(call),call);
+});
