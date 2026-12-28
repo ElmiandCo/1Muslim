@@ -33,7 +33,7 @@ import {hudHudPillarCard} from "../lib/hudhud-pillar-card";
 import {historicalImageEvidence,historicalTopic} from "../lib/hudhud-home-media";
 import {planHudHudMedia,describeHudHudMedia} from "../lib/hudhud-media-director";
 import {selectHudHudScenePhoto} from "../lib/hudhud-scene-photo";
-import {rankHudHudBeatPhotos,buildHudHudFilmstrip,hudHudPhotoAssetKey} from "../lib/hudhud-smart-photo-filmstrip";
+import {rankHudHudBeatPhotos,buildHudHudFilmstrip,hudHudPhotoAssetKey,allocateHudHudBeatPhotos} from "../lib/hudhud-smart-photo-filmstrip";
 import {buildHudHudSceneVisuals,hudHudPhotoMatchesBeatCategory} from "../lib/hudhud-scene-visual";
 import {hudHudNamedSceneSubject,hudHudNamedSceneTopics,hudHudPublicMediaSubject} from "../lib/hudhud-scene-topics";
 import {hudHudScreenMediaSeries,hudHudResolvedScreenTitle} from "../lib/hudhud-screen-media";
@@ -394,10 +394,11 @@ export default function HudHudLayeredPresentation({
  // Assign each slide a distinct, credited image where possible. Do not
  // repeatedly reuse the first mosque image across the narrated storyline.
  const perScenePhotos=useMemo(()=>{
-  const used=new Set<string>();
   const recentlyShown=new Set(recentPresentedPhotos.map(hudHudPhotoAssetKey));
-  return scenes.map((part,index)=>{
-   if(part.kind==="verse")return null; // Scripture has a verified visual.
+  const choices=scenes.map((part,index):Photo[]=>{
+   if(part.kind==="verse")return []; // Scripture has a verified visual.
+   const seen=new Set<string>();
+   const choices:Photo[]=[];
    const beat=part.narration;
    const scopedSubject=sentenceSubject(question,beat,0);
    const topical=sceneVisualTopics[index];
@@ -424,26 +425,26 @@ export default function HudHudLayeredPresentation({
    for(const item of [...fresh,...candidates]){
     if(!item||!matchesContext(item.title,scopedSubject)||!visualEvidence(item.title,compound))continue;
     const src=safeGalleryUrl(item.imageUrl)||safeGalleryUrl("thumbnailUrl" in item?item.thumbnailUrl:null);
-    if(!src||used.has(hudHudPhotoAssetKey(src))||blockedPhotos.has(src)||
+    if(!src||seen.has(hudHudPhotoAssetKey(src))||blockedPhotos.has(src)||
      !hudHudApprovedPlaceVisual(src,visualQuestion,line.content))continue;
-    used.add(hudHudPhotoAssetKey(src));
-    return {src,title:item.title||"Relevant sourced photograph",source:item.source};
+    seen.add(hudHudPhotoAssetKey(src));
+    choices.push({src,title:item.title||"Relevant sourced photograph",source:item.source});
    }
    // Never recycle the same image into another numbered slide. When there
    // are fewer approved pictures, show fewer distinct pictures instead.
    // Editorial illustration only when a known, relevant sourced photo exists.
    const curated=topical?.photo;
    const url=curated&&safeGalleryUrl(curated.imageUrl);
-   if(url&&matchesContext(curated.title,scopedSubject)&&visualEvidence(curated.title,compound)&&!used.has(hudHudPhotoAssetKey(url))&&!blockedPhotos.has(url)&&
+   if(url&&matchesContext(curated.title,scopedSubject)&&visualEvidence(curated.title,compound)&&!seen.has(hudHudPhotoAssetKey(url))&&!blockedPhotos.has(url)&&
     (screenPosterStory||hudHudPhotoMatchesBeatCategory(curated.title,topical?.topic||"unmatched"))&&
     (!named||hudHudSourceMatchesSubject(curated.title,named))&&
     hudHudPhotoIsRelevant(curated.title,visualQuestion,beat)&&
     hudHudCarBrandMatches(curated.title,beat)){
-    used.add(hudHudPhotoAssetKey(url));
-    return {src:url,title:curated.title,source:curated.source};
+    choices.push({src:url,title:curated.title,source:curated.source});
    }
-   return null; // An honest missing visual beats a misleading one.
+   return choices; // An honest missing visual beats a misleading one.
   });
+  return allocateHudHudBeatPhotos(choices);
  },[scenes,mediaPhotos,visualQuestion,question,compound,rejectedByOwner,rejectedPhotoUrls,failedPhotoUrls,line.content,sceneVisualTopics]);
  useEffect(()=>{
   for(const photo of perScenePhotos){

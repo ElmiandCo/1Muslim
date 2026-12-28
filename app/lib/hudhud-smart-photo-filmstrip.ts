@@ -71,6 +71,31 @@ export function hudHudPhotoAssetKey(raw:string):string{
  }catch{return raw.trim().split(/[?#]/,1)[0].toLowerCase()}
 }
 const key=hudHudPhotoAssetKey;
+/** Allocate only caller-vetted photos, retaining preference order unless moving an
+ * earlier assignment gives another narration beat its own distinct image. */
+export function allocateHudHudBeatPhotos<T extends HudHudPhotoChoice>(choices:readonly (readonly T[])[],assetKey:(src:string)=>string=key): (T|null)[]{
+ const selected:(T|null)[]=Array.from({length:choices.length},()=>null);
+ const owners=new Map<string,number>();
+ const assign=(index:number,visited:Set<number>):boolean=>{
+  if(visited.has(index))return false;
+  visited.add(index);
+  const options=choices[index].filter(photo=>photo?.src&&photo.title?.trim()&&assetKey(photo.src));
+  const claim=(photo:T)=>{
+   selected[index]=photo;
+   owners.set(assetKey(photo.src),index);
+   return true;
+  };
+  for(const photo of options)if(!owners.has(assetKey(photo.src)))return claim(photo);
+  for(const photo of options){
+   const other=owners.get(assetKey(photo.src));
+   if(other!==undefined&&assign(other,visited))return claim(photo);
+  }
+  return false;
+ };
+ for(let index=0;index<choices.length;index++)assign(index,new Set<number>());
+ return selected;
+}
+
 /** First show one verified picture for EACH upcoming narration beat, then
  * fill unused spaces round-robin with distinct relevant alternative angles.
  * No synthetic padding, duplicates or unrelated older slides. */

@@ -1167,3 +1167,19 @@ test("Upcoming visual alternatives maximize distinct beat coverage before extras
  assert.deepEqual(rows(build([car,null,null],[[],[a,b,c],[aSmall]],0,3,car.src)),expects([[1,b],[2,aSmall],[1,c]]));
  assert.deepEqual(rows(build([car,b],[[],[b,a]],1,3,b.src)),expects([[1,a]]));
 });
+
+test("Primary presentation photos cover distinct vetted narration beats before reusing a frame",async()=>{
+ const {allocateHudHudBeatPhotos:allocate}=await import("../app/lib/hudhud-smart-photo-filmstrip.ts");
+ const p=(name,title=name)=>({src:"https://fixture.invalid/"+name,title});
+ const a=p("picnic.jpg","Prayer at family picnic"),aSmall=p("picnic.jpg?width=640","Family picnic"),b=p("prayer.jpg","Prayer mat"),c=p("food.jpg","Halal meal"),d=p("car.jpg","Family travel"),e=p("books.jpg","Family learning");
+ assert.deepEqual(allocate([[a,b],[aSmall]]),[b,aSmall]);
+ assert.deepEqual(allocate([[a,b],[b,c],[aSmall]]),[b,c,aSmall]);
+ assert.deepEqual(allocate([[a,b],[c]]),[a,c]);
+ assert.deepEqual(allocate([[a],[aSmall]]),[a,null]);
+ assert.deepEqual(allocate([[],[b]]),[null,b]);
+ assert.deepEqual(allocate([[p("bad.jpg",""),b],[c]]),[b,c]);
+ assert.deepEqual(allocate([[a,aSmall,b],[aSmall]]),[b,aSmall]);
+ assert.deepEqual(allocate([[d],[a,b],[c],[e],[aSmall]]),[d,b,c,e,aSmall]);
+ assert.deepEqual(allocate([[a,b],[b]]),[a,b]);
+ assert.deepEqual(allocate([]),[]);
+});
