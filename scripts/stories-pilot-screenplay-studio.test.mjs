@@ -67,3 +67,20 @@ test("repeated screenplay reviews reject redundant accepted beats and self-links
  assert.equal(applied.project.script,base.script);
  assert.deepEqual(undoStudioScreenplay(applied.project,applied,true),base);
 });
+
+test("persisted supporting scenes reject cyclic continuity while allowing legitimate chains",()=>{
+ const base=fixture(),snapshot=prepareStudioScreenplay(base,context),review=parseStudioScreenplay(snapshot,proposal),applied=applyStudioScreenplay(base,snapshot,review,true);
+ const next=prepareStudioScreenplay(applied.project,{...context,revision:7});
+ const bridgeId="support-r5-1";
+ const chain={...addition,after:bridgeId,supports:"b",purpose:"reaction",action:"Smile",dialogue:"",rationale:"Show relief",frames:12};
+ const second=parseStudioScreenplay(next,JSON.stringify({notes:"",additions:[chain]}));
+ const chained=applyStudioScreenplay(applied.project,next,second,true).project;
+ // Use short text and a compact fixture to isolate continuity from prompt limits.
+ const compact={...chained,scenes:chained.scenes.map(s=>s.support?{...s,description:s.id===bridgeId?"Bridge":"Smile",support:{...s.support,rationale:"Link",dialogue:""}}:s)};
+ assert.ok(prepareStudioScreenplay(compact,{...context,revision:10}));
+ const secondId="support-r8-1";
+ for(const key of ["after","supports"]){
+  const cyclic={...compact,scenes:compact.scenes.map(s=>s.id===bridgeId?{...s,support:{...s.support,[key]:secondId}}:s)};
+  assert.throws(()=>prepareStudioScreenplay(cyclic,{...context,revision:10}),/cyclic continuity/);
+ }
+});
