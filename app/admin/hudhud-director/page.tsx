@@ -74,7 +74,7 @@ export default function HudHudDirector(){
   <header className="hdpTop"><Link href="/search">← 1Muslim</Link><b>HudHud Director</b><Link href="/hudhud">My HudHud ↗</Link></header>
   <div className="hdpIntro"><small>HUDHUD · AUTHORITY AND PERSONALITY</small>
    <h1>Private HudHud<br/><em>Director controls.</em></h1>
-   <p>Only the two verified owner-approved administrator accounts may open these controls. Password re-verification and confirmation are required before global changes.</p></div>
+   <p>Only the two verified owner-approved administrator accounts may open these controls. Two relationships remain separate: your private companion and your designated Director, who must verify a password before publishing.</p></div>
   {!status?<section className="hdpPanel">Checking account identity…</section>:
    <div className="hdpGrid">
     <section className="hdpPanel"><h2>🐦 Personal companion</h2>
@@ -102,7 +102,7 @@ export default function HudHudDirector(){
       <button type="submit" disabled={!password||busy}>{verified?"Reverify":"Unlock changes"}</button>
       {verified&&<span>✓ Verified for 10 minutes</span>}
      </form>:<p>Only verified owner and Director accounts can use this page.</p>}
-     {status.canAccessDirector&&<div className="hdpEditor">
+     {status.mode==="director"&&<div className="hdpEditor">
       <label>What should HudHud improve?<select value={category} onChange={e=>categorySelect(e.target.value)}>
        {kinds.map(kind=><option value={kind} key={kind}>{kind}</option>)}</select></label>
       <label>Speak to HudHud as the Director<textarea rows={6} maxLength={900} value={instruction}
@@ -121,9 +121,9 @@ export default function HudHudDirector(){
      <h3>Published guidance</h3>
      {status.guidance?.length?status.guidance.map(item=><article className="hdpEntry" key={item.category}>
       <b>{item.category} · v{item.revision}</b><p>{item.instruction}</p>
-      {status.canAccessDirector&&<button className="hdpAlt" onClick={()=>categorySelect(item.category)}>Edit</button>}
+      {status.mode==="director"&&<button className="hdpAlt" onClick={()=>categorySelect(item.category)}>Edit</button>}
      </article>):<p>No global guidance published yet.</p>}
-     {status.canAccessDirector&&Boolean(status.history?.length)&&<details><summary>Guidance history and rollback</summary>
+     {status.mode==="director"&&Boolean(status.history?.length)&&<details><summary>Guidance history and rollback</summary>
       {status.history?.map((entry,index)=><article className="hdpEntry" key={index}>
        <b>{entry.category} · v{entry.revision}</b><p>{entry.instruction}</p>
        <button className="hdpAlt" onClick={()=>{setCategory(entry.category);setInstruction(entry.instruction);setPreview("")}}>Prepare previous version</button>
