@@ -969,3 +969,26 @@ test("Narrated lookup captions remain strict when the overview is already covere
  assert.ok(hook.includes("photo.title,subject,decision.keywordCues,index===0,facet?.caption"));
  assert.ok(hook.includes("question,subjects,imageLimit,cuePolicy"));
 });
+
+test("Shared Explore cache does not alias long questions with different narration topics",()=>{
+ const store=readFileSync(new URL("../app/search/hudhud-home-sourced-photos.ts",import.meta.url),"utf8");
+ const expression=store.match(/^const keyFor=\(value:string\)=>(.+);$/m)?.[1];
+ assert.ok(expression);
+ const keyFor=new Function("value","return "+expression);
+ const prefix="Explain the following public travel topics in detail. ".repeat(4);
+ const prayer=prefix+"Planning Salah";
+ const food=prefix+"Halal meals";
+ const learning=prefix+"Entertainment and learning";
+ assert.ok(prefix.length>160);
+ assert.notEqual(keyFor(prayer),keyFor(food));
+ assert.notEqual(keyFor(food),keyFor(learning));
+ assert.notEqual(keyFor(prayer),keyFor(learning));
+ assert.equal(keyFor("  FAMILY   travel  "),keyFor("family travel"));
+ assert.equal(keyFor("   "),"");
+ const cache=new Map([[keyFor(prayer),"prayer"],[keyFor(food),"food"]]);
+ assert.equal(cache.get(keyFor(prayer)),"prayer");
+ assert.equal(cache.get(keyFor(food)),"food");
+ assert.equal(cache.get(keyFor(learning)),undefined);
+ assert.ok(store.includes("const key=keyFor(question);"));
+ assert.equal(store.split("const key=keyFor(question);").length-1,2);
+});

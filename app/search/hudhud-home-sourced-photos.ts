@@ -15,7 +15,9 @@ const TTL_MS=180_000;
 const EMPTY:HudHudImage[]=[];
 const inTab=new Map<string,{time:number;images:HudHudImage[]}>();
 const listeners=new Set<()=>void>();
-const keyFor=(value:string)=>value.trim().replace(/\s+/g," ").slice(0,160).toLowerCase();
+// Use the full normalized query: truncation aliases distinct long questions
+// and can publish a previous topic’s photos into the current presentation.
+const keyFor=(value:string)=>value.trim().replace(/\s+/g," ").toLowerCase();
 const notify=()=>listeners.forEach(listener=>listener());
 export function clearHomeSourcedPhotos(){inTab.clear();notify()}
 const subscribe=(listener:()=>void)=>{listeners.add(listener);return()=>{listeners.delete(listener)}};
