@@ -12,13 +12,13 @@ export default function AccountRecentCapture(){
  const route=recentTargetForLocation(pathname||"/",search?.toString()||"");current.current=route;
  const key=route?JSON.stringify(route):"";
  useEffect(()=>{
-  let disposed=false,epoch=0,pageSuspended=false;const db=createClient();
+  let disposed=false,epoch=0,pageSuspended=false;let expectedOwner:string|null|undefined;const db=createClient();
   const record=()=>{const target=current.current,id=owner.current;if(disposed||pageSuspended||!id||!target||document.visibilityState==="hidden")return;
    const signature=JSON.stringify(target);if(signature===last.current)return;last.current=signature;writeDeviceRecent(id,target)};
   // Read current visibility through a function: it can change while auth is pending.
   const isHidden=()=>document.visibilityState==="hidden";
-  const verify=async()=>{if(disposed||pageSuspended||isHidden())return;const ticket=++epoch;try{const {data:{user},error}=await db.auth.getUser();if(disposed||pageSuspended||isHidden()||ticket!==epoch)return;
-    const next=!error&&user&&!user.is_anonymous&&validRecentId(user.id)?user.id:null;if(next!==owner.current){owner.current=next;last.current=null}record();
+  const verify=async()=>{if(disposed||pageSuspended||isHidden()||expectedOwner===null)return;const ticket=++epoch;try{const {data:{user},error}=await db.auth.getUser();if(disposed||pageSuspended||isHidden()||ticket!==epoch)return;
+    const next=!error&&user&&!user.is_anonymous&&validRecentId(user.id)&&(expectedOwner===undefined||expectedOwner===user.id)?user.id:null;if(next!==owner.current){owner.current=next;last.current=null}record();
    }catch{if(!disposed&&ticket===epoch){owner.current=null;last.current=null}}};
   const action=(event:Event)=>{const detail=(event as CustomEvent<{ownerId?:unknown;target?:unknown}>).detail;
    if(disposed||pageSuspended||!owner.current||detail?.ownerId!==owner.current||document.visibilityState==="hidden")return;
@@ -28,8 +28,12 @@ export default function AccountRecentCapture(){
   const visibility=()=>{if(document.visibilityState==="hidden")retire();else void verify()};
   const {data:{subscription}}=db.auth.onAuthStateChange((event,session)=>{
    if(disposed)return;
-   if(event==="SIGNED_OUT"||!session||session.user.is_anonymous||session.user.id!==owner.current){epoch++;owner.current=null;last.current=null}
-   if(session&&!session.user.is_anonymous)void Promise.resolve().then(verify);
+   // Bind fresh verification to the announced account and retire queued work on sign-out.
+   const announced=event!=="SIGNED_OUT"&&session&&!session.user.is_anonymous&&validRecentId(session.user.id)?session.user.id:null;
+   expectedOwner=announced;
+   if(!announced||announced!==owner.current){epoch++;owner.current=null;last.current=null}
+   const ticket=epoch;
+   if(announced)void Promise.resolve().then(()=>{if(!disposed&&ticket===epoch&&expectedOwner===announced)void verify()});
   });
   window.addEventListener(ACCOUNT_RECENTS_ACTION,action);window.addEventListener("focus",onFocus);window.addEventListener("pagehide",pagehide);window.addEventListener("pageshow",pageshow);document.addEventListener("visibilitychange",visibility);void verify();
   return()=>{disposed=true;epoch++;owner.current=null;last.current=null;subscription.unsubscribe();window.removeEventListener(ACCOUNT_RECENTS_ACTION,action);window.removeEventListener("focus",onFocus);window.removeEventListener("pagehide",pagehide);window.removeEventListener("pageshow",pageshow);document.removeEventListener("visibilitychange",visibility)};
