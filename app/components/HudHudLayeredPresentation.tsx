@@ -585,10 +585,13 @@ export default function HudHudLayeredPresentation({
   offer(automaticPhoto,"scene");
   if(!syncedCue)for(const entry of scenePhotoPool)offer(entry,"rotation");
   return next;
- },[compound,mediaPhotos,automaticPhoto?.src,automaticPhoto?.title,automaticPhoto?.source,syncedPhoto?.src,syncedCue,
+ },[compound,mediaPhotos,automaticPhoto?.src,automaticPhoto?.title,automaticPhoto?.source,syncedPhoto?.src,syncedPhoto?.title,syncedPhoto?.source,syncedCue,
     scenePhotoPool,rejectedPhotoUrls,failedPhotoUrls,rejectedByOwner,exactBeat]);
+ // A repeated spoken topic can occur in separate numbered beats. Decode
+ // and director identity must include the beat, not just the search phrase.
+ const visualBeatKey=JSON.stringify([visualIndex,syncedCue?.query.trim().toLowerCase()||null]);
  const directedPhoto=useHudHudSinglePhotoDirector({
-  presentationKey,sceneKey:JSON.stringify([compound||"",syncedCue?.query||visualIndex]),
+  presentationKey,sceneKey:JSON.stringify([compound||"",visualBeatKey]),
   contenders:photoContenders,spokenContext:syncedCue?.query||scenes[visualIndex]?.narration||"",manualScene:browsing,
   playing:Boolean(!compound&&(speaking||storyboard?.playing)&&!playbackPaused&&!browsing&&!mediaExpanded&&!videoPlaying),
   narrationChar:storyboard&&chosen===liveIndex&&visualIndex===liveIndex&&!browsing&&!syncedCue?
@@ -611,7 +614,7 @@ export default function HudHudLayeredPresentation({
  const lastPicture=useRef<Photo|null>(null);
  // Keep the previous decoded frame through even rapid slide changes.
  const lastSettledPicture=useRef<Photo|null>(null);
- const pictureKey=JSON.stringify([presentationKey,syncedCue?.query||visualIndex,portraitMode]);
+ const pictureKey=JSON.stringify([presentationKey,visualBeatKey,portraitMode]);
  const lastPicturePresentation=useRef(presentationKey);
  const [rapidDeparting,setRapidDeparting]=useState<{key:string;incoming:string;photo:Photo}|null>(null);
  const lastPictureKey=useRef(pictureKey);

@@ -1183,3 +1183,22 @@ test("Primary presentation photos cover distinct vetted narration beats before r
  assert.deepEqual(allocate([[a,b],[b]]),[a,b]);
  assert.deepEqual(allocate([]),[]);
 });
+
+test("Repeated spoken photo topic cannot inherit another numbered beat's decode lease",()=>{
+ const source=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
+ const beatExpr=source.match(/const visualBeatKey=(.*);/)[1];
+ const pictureExpr=source.match(/const pictureKey=(.*);/)[1];
+ const directorExpr=source.match(/presentationKey,sceneKey:(.*),/)[1];
+ const scope=new Function("presentationKey","visualIndex","syncedCue","portraitMode","compound",
+  "const visualBeatKey="+beatExpr+";return ["+pictureExpr+","+directorExpr+"];");
+ const a=scope("turn-a",0,{query:"Family prayer"},false,null);
+ const b=scope("turn-a",1,{query:"Family prayer"},false,null);
+ assert.notEqual(a[0],b[0]);
+ assert.notEqual(a[1],b[1]);
+ assert.deepEqual(a,scope("turn-a",0,{query:" family PRAYER "},false,null));
+ assert.notEqual(a[0],scope("turn-b",0,{query:"Family prayer"},false,null)[0]);
+ assert.notEqual(a[0],scope("turn-a",0,{query:"Family prayer"},true,null)[0]);
+ assert.notEqual(a[0],scope("turn-a",0,{query:"Halal meals"},false,null)[0]);
+ assert.notEqual(scope("turn-a",0,null,false,null)[0],scope("turn-a",1,null,false,null)[0]);
+ assert.ok(source.includes("syncedPhoto?.src,syncedPhoto?.title,syncedPhoto?.source,syncedCue"));
+});
