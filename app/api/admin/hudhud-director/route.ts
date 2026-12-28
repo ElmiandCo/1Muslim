@@ -30,15 +30,15 @@ export async function GET(){
  try{
   const a=await actor();
   if(!a)return fail("Sign in to continue",401);
-  const {isOwner,mode}=a.authority;
-  if(!isOwner)return fail("Director access is restricted",403);
-  const result:Record<string,unknown>={mode,isOwner};
-  if(isOwner||mode==="director"){
+  const {isOwner,mode,canAccessDirector}=a.authority;
+  if(!canAccessDirector)return fail("Director access is restricted",403);
+  const result:Record<string,unknown>={mode,isOwner,canAccessDirector};
+  if(canAccessDirector){
    const {data,error}=await adminDb().from("hudhud_global_guidance")
     .select("category,instruction,revision,updated_at").order("category");
    if(error)throw error;
    result.guidance=data||[];
-   if(isOwner){
+   if(canAccessDirector){
     const {data:history}=await adminDb().from("hudhud_global_guidance_audit")
      .select("category,instruction,revision,changed_at").order("changed_at",{ascending:false}).limit(16);
     result.history=history||[];
@@ -62,8 +62,8 @@ export async function POST(req:NextRequest){
  let a:Awaited<ReturnType<typeof actor>>;
  try{a=await actor()}catch{return fail("Account authorization unavailable",503)}
  if(!a)return fail("Sign in required",401);
- const {isOwner}=a.authority;
- if(!isOwner)return fail("Director access is restricted",403);
+ const {isOwner,canAccessDirector}=a.authority;
+ if(!canAccessDirector)return fail("Director access is restricted",403);
  if(!validAdminGate(req.cookies.get(ADMIN_GATE_COOKIE)?.value,a.user.id))
   return fail("Confirm your account password in the Director panel before changing global settings",403);
  const body=await req.json().catch(()=>null);
@@ -104,7 +104,7 @@ export async function POST(req:NextRequest){
  if(action==="publish"){
   // The companion account is NEVER a hidden superprompt publisher,
   // even if its user is the admin account holder.
-  if(!isOwner)return fail("Only an approved HudHud Director may publish global instructions",403);
+  if(!canAccessDirector)return fail("Only an approved HudHud Director may publish global instructions",403);
   if(!allowed(body.category))return fail("Unknown guidance category",400);
   const category=body.category;
   const instruction=cleanInstruction(body.instruction);
