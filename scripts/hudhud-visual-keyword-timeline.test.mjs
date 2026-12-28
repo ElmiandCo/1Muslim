@@ -1016,3 +1016,45 @@ test("Segment-specific caption survives an earlier overview alias of the same as
  const stage=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
  assert.ok(stage.includes("seen.has(candidateKey)||blockedPhotos.has(src)"));
 });
+
+test("Shared Explore cache keeps distinct captions and refreshes source provenance",async()=>{
+ const ts=(await import("typescript")).default;
+ const source=readFileSync(new URL("../app/search/hudhud-home-sourced-photos.ts",import.meta.url),"utf8");
+ const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ const mod={exports:{}};
+ new Function("module","exports","require",js)(mod,mod.exports,name=>{
+  if(name==="react")return {useSyncExternalStore:(_subscribe,getSnapshot)=>getSnapshot()};
+  if(name==="./search-home-gallery-data")return {safeGalleryUrl:value=>typeof value==="string"&&value.startsWith("https://")?value:""};
+  throw Error("Unexpected fixture import: "+name);
+ });
+ const {publishHomeSourcedPhotos:publish,useHomeSourcedPhotos:get,clearHomeSourcedPhotos:clear}=mod.exports;
+ const base={imageUrl:"https://fixture.invalid/meal.jpg",pageUrl:"https://fixture.invalid/a",title:"Family road trip",source:"Fixture",attribution:"Original credit"};
+ const meal={...base,title:"Halal food picnic"};
+ const photos=[base,meal,{...meal,title:" HALAL FOOD PICNIC "}];
+ publish("family trip",photos);
+ const first=get("family trip");
+ assert.deepEqual(first.map(photo=>photo.title),[base.title,meal.title]);
+ publish("family trip",photos);
+ assert.equal(get("family trip"),first);
+ assert.deepEqual(get("other"),[]);
+ const {spokenPhotos}=hudHudMediaTestModules();
+ const cues=hudHudVisualKeywordCues("Explain Muslim family travel","1. Halal Food: Bring meals.");
+ const foodCue=cues.find(cue=>spokenPhotos.hudHudPhotoMatchesSpokenCue(meal.title,cue));
+ assert.ok(foodCue);
+ const selected=spokenPhotos.hudHudReserveSpokenPhotos(first,[foodCue],3,url=>url);
+ assert.equal(selected.length,1);
+ assert.equal(selected[0].title,meal.title);
+ publish("family trip",[{...base,pageUrl:"https://fixture.invalid/new",attribution:"New credit"}]);
+ const previous=get("family trip");
+ publish("family trip",[{...base,pageUrl:"https://fixture.invalid/latest",attribution:"Latest credit"}]);
+ const current=get("family trip");
+ assert.notEqual(current,previous);
+ assert.equal(current[0].pageUrl,"https://fixture.invalid/latest");
+ assert.equal(current[0].attribution,"Latest credit");
+ publish("bounds",Array.from({length:25},(_,i)=>({...base,imageUrl:"https://fixture.invalid/"+i,title:"Photo "+i})));
+ assert.equal(get("bounds").length,18);
+ publish("invalid",[{...base,imageUrl:"javascript:bad"},{...base,title:"  "},{...base,pageUrl:"javascript:bad"}]);
+ assert.deepEqual(get("invalid"),[]);
+ clear();
+ assert.deepEqual(get("family trip"),[]);
+});

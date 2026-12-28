@@ -32,10 +32,14 @@ export function publishHomeSourcedPhotos(question:string,photos:readonly Gallery
  for(const photo of photos){
   const imageUrl=safeGalleryUrl(photo.imageUrl);
   const pageUrl=safeGalleryUrl(photo.pageUrl);
-  if(!imageUrl||!pageUrl||!photo.title?.trim()||unique.has(imageUrl))continue;
-  unique.add(imageUrl);
+  const title=photo.title?.trim().slice(0,160);
+  // A second source caption may be the only evidence for a narrated beat.
+  // Keep distinct captions until the downstream canonical asset reservation.
+  const candidateKey=JSON.stringify([imageUrl,title?.toLowerCase()]);
+  if(!imageUrl||!pageUrl||!title||unique.has(candidateKey))continue;
+  unique.add(candidateKey);
   images.push({
-   imageUrl,thumbnailUrl:imageUrl,pageUrl,title:photo.title.trim().slice(0,160),
+   imageUrl,thumbnailUrl:imageUrl,pageUrl,title,
    source:photo.source.trim().slice(0,85)||new URL(pageUrl).hostname,
    ...(photo.attribution?{attribution:photo.attribution.slice(0,160)}:{}),
    ...(photo.photographerUrl?{photographerUrl:safeGalleryUrl(photo.photographerUrl)||undefined}:{}),
@@ -45,8 +49,10 @@ export function publishHomeSourcedPhotos(question:string,photos:readonly Gallery
  }
  if(!images.length)return;
  const before=getImages(key);
+ // Preserve snapshot identity only when all bounded source metadata agrees.
+ // A changed page, credit or download reference must replace old provenance.
  if(before.length===images.length&&before.every((photo,i)=>
-  photo.imageUrl===images[i].imageUrl&&photo.title===images[i].title))return;
+  JSON.stringify(photo)===JSON.stringify(images[i])))return;
  inTab.delete(key);inTab.set(key,{time:Date.now(),images});
  while(inTab.size>MAX_QUERIES){
   const first=inTab.keys().next().value;
