@@ -31,41 +31,44 @@ export default function AccountIncomingRecents({ownerId,onNavigate}:{ownerId:str
  const [groups,setGroups]=useState<IncomingGroup[]>([]),[unavailable,setUnavailable]=useState(false);
  const live=useRef(0);
  useEffect(()=>{
-  const db=createClient();let disposed=false,authorized=false,request:AbortController|null=null,verifyEpoch=0,authTimer:number|undefined;
+  const db=createClient();let disposed=false,authorized=false,pageSuspended=false,request:AbortController|null=null,verifyEpoch=0,authTimer:number|undefined;
   const clear=()=>{live.current++;request?.abort();request=null;setGroups([]);setUnavailable(false)};
   const refresh=async()=>{
-   if(disposed||!authorized||document.hidden||request)return;
+   if(disposed||pageSuspended||!authorized||document.hidden||request)return;
    const epoch=live.current,controller=new AbortController();request=controller;
    try{
     const res=await fetch("/api/recents/incoming",{credentials:"same-origin",cache:"no-store",headers:{"x-recents-owner":ownerId},signal:controller.signal});
     if(!res.ok)throw Error("Unavailable");
     const value=await res.json(),next=decodeIncomingView(value,ownerId,process.env.NEXT_PUBLIC_SUPABASE_URL);
     if(!next)throw Error("Invalid response");
-    if(!disposed&&authorized&&!document.hidden&&epoch===live.current&&request===controller){setGroups(next);setUnavailable(value.partial===true)}
+    if(!disposed&&!pageSuspended&&authorized&&!document.hidden&&epoch===live.current&&request===controller){setGroups(next);setUnavailable(value.partial===true)}
    }catch{if(!disposed&&!controller.signal.aborted&&epoch===live.current&&request===controller){setGroups([]);setUnavailable(true)}}
    finally{if(request===controller)request=null}
   };
   // Retire prior authorization before awaiting Auth; late results cannot refill private rows.
-  const verify=async()=>{const ticket=++verifyEpoch;authorized=false;clear();try{
+  const verify=async()=>{if(disposed||pageSuspended||document.hidden)return;const ticket=++verifyEpoch;authorized=false;clear();try{
    const {data:{user},error}=await db.auth.getUser();
-   if(disposed||ticket!==verifyEpoch||document.hidden)return;
+   if(disposed||pageSuspended||ticket!==verifyEpoch||document.hidden)return;
    authorized=Boolean(!error&&user?.id===ownerId&&!user.is_anonymous);
    if(!authorized){clear();return}
    void refresh();
   }catch{if(!disposed&&ticket===verifyEpoch){authorized=false;clear();setUnavailable(true)}}};
-  const hide=()=>{authorized=false;verifyEpoch++;clear()};
-  const visible=()=>{if(document.hidden)hide();else void verify()};
+  const hide=()=>{authorized=false;verifyEpoch++;window.clearTimeout(authTimer);clear()};
+  // pagehide can precede visibilitychange; only pageshow releases this latch.
+  const suspend=()=>{pageSuspended=true;hide()};
+  const visible=()=>{if(document.hidden)hide();else if(!pageSuspended)void verify()};
+  const resume=()=>{pageSuspended=false;visible()};
   const {data:{subscription}}=db.auth.onAuthStateChange((event,session)=>{
-   if(disposed)return;
+   if(disposed||pageSuspended)return;
    window.clearTimeout(authTimer);
    if(event==="SIGNED_OUT"||session?.user?.id!==ownerId||session?.user?.is_anonymous){hide();return}
    hide(); // retire synchronously, including same-owner token/session changes
    authTimer=window.setTimeout(()=>void verify(),0);
   });
   const interval=window.setInterval(()=>void refresh(),15000);
-  window.addEventListener("pagehide",hide);window.addEventListener("pageshow",visible);window.addEventListener("focus",visible);document.addEventListener("visibilitychange",visible);
+  window.addEventListener("pagehide",suspend);window.addEventListener("pageshow",resume);window.addEventListener("focus",visible);document.addEventListener("visibilitychange",visible);
   void verify();
-  return()=>{disposed=true;authorized=false;verifyEpoch++;live.current++;request?.abort();window.clearInterval(interval);window.clearTimeout(authTimer);subscription.unsubscribe();window.removeEventListener("pagehide",hide);window.removeEventListener("pageshow",visible);window.removeEventListener("focus",visible);document.removeEventListener("visibilitychange",visible)};
+  return()=>{disposed=true;authorized=false;verifyEpoch++;live.current++;request?.abort();window.clearInterval(interval);window.clearTimeout(authTimer);subscription.unsubscribe();window.removeEventListener("pagehide",suspend);window.removeEventListener("pageshow",resume);window.removeEventListener("focus",visible);document.removeEventListener("visibilitychange",visible)};
  },[ownerId]);
  return <section className="smhIncomingGroups" aria-label="Incoming activity">
   {groups.map(group=><IncomingCard key={group.kind} group={group} onNavigate={onNavigate}/>)}

@@ -155,6 +155,31 @@ async function probeIncomingAuthRecheck(source,mode){
   }
   responses.shift()({ok:true,json:async()=>payload});await flush();
   if(delivered()!==1)throw Error("initial private projection missing");
+  if(mode==="pagehide"){
+   // Keep document.hidden false deliberately: pagehide alone must revoke access.
+   authListener("TOKEN_REFRESHED",{user:{id:"owner",is_anonymous:false}});
+   handlers.pagehide();
+   handlers.focus();
+   authListener("TOKEN_REFRESHED",{user:{id:"owner",is_anonymous:false}});
+   while(timers.length)timers.shift()();
+   await flush();
+   const suspendedAuthRequests=users.length;
+   // Resolve any incorrectly started auth reads so a late fetch cannot hide the failure.
+   while(users.length)users.shift()(owned);
+   await flush();
+   const suspendedFetches=responses.length;
+   while(responses.length)responses.shift()({ok:true,json:async()=>payload});
+   await flush();
+   const privateWhileSuspended=groups.at(-1)?.length!==0;
+   handlers.pageshow();await flush();
+   const resumedAuthRequests=users.length;
+   while(users.length)users.shift()(owned);
+   await flush();
+   const resumedFetches=responses.length;
+   while(responses.length)responses.shift()({ok:true,json:async()=>payload});
+   await flush();
+   return {suspendedAuthRequests,suspendedFetches,privateWhileSuspended,resumedAuthRequests,resumedFetches,restored:groups.at(-1)?.length===1};
+  }
   authListener("TOKEN_REFRESHED",{user:{id:"owner",is_anonymous:false}});
   const clearedImmediately=groups.at(-1)?.length===0;
   timers.shift()();await flush();
@@ -169,4 +194,5 @@ test("incoming authorization recheck retires late responses and clears old priva
  const source=readFileSync(new URL("../app/search/AccountIncomingRecents.tsx",import.meta.url),"utf8");
  assert.deepEqual(await probeIncomingAuthRecheck(source,"focus-held"),{late:0,cleared:true});
  assert.deepEqual(await probeIncomingAuthRecheck(source,"auth"),{clearedImmediately:true,refreshed:true,restored:true});
+ assert.deepEqual(await probeIncomingAuthRecheck(source,"pagehide"),{suspendedAuthRequests:0,suspendedFetches:0,privateWhileSuspended:false,resumedAuthRequests:1,resumedFetches:1,restored:true});
 });
