@@ -12,9 +12,9 @@ const {webkit,chromium}=createRequire(import.meta.url)("playwright");
 const owner="11111111-1111-4111-8111-111111111111";
 const peerA="22222222-2222-4222-8222-222222222222",peerB="33333333-3333-4333-8333-333333333333";
 const a="44444444-4444-4444-8444-444444444444",b="55555555-5555-4555-8555-555555555555";
-const at="2026-12-25T00:00:00Z",avatar="/assets/avatars/messenger-release-fixture.png";
+const at="2026-12-25T00:00:00Z",avatarA="/assets/avatars/messenger-release-alpha.png",avatarB="/assets/avatars/messenger-release-beta.png";
 const photo=b+"/"+peerB+"/fixture.png";
-const peers=[{id:peerA,display_name:"Fixture Alpha",username:"fixture-alpha",avatar_url:avatar},{id:peerB,display_name:"Fixture Beta",username:"fixture-beta",avatar_url:avatar}];
+const peers=[{id:peerA,display_name:"Fixture Alpha",username:"fixture-alpha",avatar_url:avatarA},{id:peerB,display_name:"Fixture Beta",username:"fixture-beta",avatar_url:avatarB}];
 const participants=[{conversation_id:a,user_id:owner},{conversation_id:a,user_id:peerA},{conversation_id:b,user_id:owner},{conversation_id:b,user_id:peerB}];
 const message=(thread,body,attachment=false)=>({id:thread===a?"66666666-6666-4666-8666-666666666666":"77777777-7777-4777-8777-777777777777",conversation_id:thread,sender_id:thread===a?peerA:peerB,body,created_at:at,attachment_path:attachment?photo:null,attachment_type:attachment?"image":null});
 const auth=await startShopAuthFixture({appOrigin:origin});
@@ -29,8 +29,9 @@ try{
     try{
      if(member)await ctx.addCookies([auth.cookie]);
      await ctx.routeWebSocket("**/*",ws=>ws.close());
-     const privateCalls=[],unexpectedWrites=[],errors=[];
+     const privateCalls=[],unexpectedWrites=[],errors=[],inboxNavigations=[];
      const png=Buffer.from(fixturePngBase64,"base64");
+     const betaPng=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAFElEQVR4nGOUzT3JAANMDEgANwcAQo4BW/exEiQAAAAASUVORK5CYII=","base64");
      await ctx.route("**/*",async route=>{
       const req=route.request(),u=new URL(req.url()),method=req.method(),p=u.pathname;
       const headers={"access-control-allow-origin":origin,"access-control-allow-credentials":"true","access-control-allow-headers":req.headers()["access-control-request-headers"]||"*","access-control-allow-methods":"GET, HEAD, OPTIONS, PATCH, POST","cache-control":"no-store"};
@@ -80,8 +81,11 @@ try{
        return route.abort();
       }
       if(u.origin!==origin)return route.abort();
-      if(p===avatar&&method==="GET")return route.fulfill({status:200,contentType:"image/png",body:png});
-      if(p==="/messages")return route.fulfill({status:409,contentType:"text/plain",body:"Home acceptance must not navigate to the full inbox"});
+      if([avatarA,avatarB].includes(p)&&method==="GET")return route.fulfill({status:200,contentType:"image/png",body:p===avatarA?png:betaPng});
+      if(p==="/messages"||p.startsWith("/messages/")){
+       if(req.isNavigationRequest())inboxNavigations.push(p);
+       return route.fulfill({status:409,contentType:"text/plain",body:"Home acceptance must not navigate to the full inbox"});
+      }
       if(p.startsWith("/api/"))return method==="GET"?json({results:[],items:[],images:[]}):route.abort();
       if(allowedLocalRead(origin,req.url(),method))return route.continue();
       return route.abort();
@@ -108,7 +112,16 @@ try{
      const drawer=page.getByRole("complementary",{name:"Live ReCents menu"});
      await drawer.waitFor();
      await tap(drawer.getByRole("button",{name:"Messages",exact:true}));
+     // Both guest and member must mount the actual Home surface.
+     const heading=page.getByText("CONNECT WITH THE UMMAH",{exact:true});
+     await heading.waitFor({state:"visible"});
+     assert.ok(["/","/search"].includes(new URL(page.url()).pathname),tag+" still on Home");
+     const panel=heading.locator("xpath=../..");
      if(!member){
+      await panel.getByText("Sign in to view and send messages.",{exact:true}).waitFor({state:"visible"});
+      // In the compact view the composer is hidden, but must still be disabled.
+      assert.equal(await panel.locator('input[aria-label="Write a message"]').isDisabled(),true,tag+" guest cannot compose");
+      assert.equal(await panel.locator('button[aria-label="Send message"]').isDisabled(),true,tag+" guest cannot send");
       await page.waitForTimeout(500);
       assert.deepEqual(privateCalls,[],tag+" guest private traffic");
       assert.equal(await page.getByText("Fixture Alpha",{exact:true}).count(),0);
@@ -116,10 +129,6 @@ try{
      }else{
       // Fail closed on the currently missing mounted Home entry. No isolated
       // component, forced clicks or /messages navigation can pass this test.
-      const heading=page.getByText("CONNECT WITH THE UMMAH",{exact:true});
-      await heading.waitFor({state:"visible"});
-      assert.ok(["/","/search"].includes(new URL(page.url()).pathname),tag+" still on Home");
-      const panel=heading.locator("xpath=../..");
       const width=await panel.evaluate(el=>el.getBoundingClientRect().width);
       const compact=mobile||width<=600;
       if(compact){
@@ -129,11 +138,13 @@ try{
       }
       const rowA=panel.getByRole("button",{name:/Fixture Alpha/}),rowB=panel.getByRole("button",{name:/Fixture Beta/});
       await rowA.waitFor({state:"visible"});await rowB.waitFor({state:"visible"});
-      const portrait=rowA.locator("img");
-      await portrait.waitFor({state:"visible"});
-      await portrait.evaluate(img=>img.decode());
-      const crop=await portrait.evaluate(img=>({src:img.getAttribute("src"),fit:getComputedStyle(img).objectFit,radius:getComputedStyle(img.parentElement).borderRadius,loaded:img.naturalWidth>0}));
-      assert.equal(crop.src,avatar);assert.equal(crop.fit,"cover");assert.equal(crop.radius,"50%");assert.equal(crop.loaded,true);
+      for(const [row,expectedAvatar] of [[rowA,avatarA],[rowB,avatarB]]){
+       const portrait=row.locator("img");
+       await portrait.waitFor({state:"visible"});
+       await portrait.evaluate(img=>img.decode());
+       const crop=await portrait.evaluate(img=>({src:img.getAttribute("src"),fit:getComputedStyle(img).objectFit,radius:getComputedStyle(img.parentElement).borderRadius,loaded:img.naturalWidth>0}));
+       assert.equal(crop.src,expectedAvatar,tag+" stored avatar belongs to its own row");assert.equal(crop.fit,"cover");assert.equal(crop.radius,"50%");assert.equal(crop.loaded,true);
+      }
       const all=panel.getByRole("button",{name:"All",exact:true}),unread=panel.getByRole("button",{name:"Unread",exact:true});
       assert.equal(await all.getAttribute("aria-pressed"),"true");
       await tap(unread);assert.equal(await unread.getAttribute("aria-pressed"),"true");
@@ -201,6 +212,8 @@ try{
       await page.waitForTimeout(750);
       assert.equal(privateCalls.length,beforeLateInbox,tag+" no follow-up private reads after delayed closed inbox");
      }
+     assert.deepEqual(inboxNavigations,[],tag+" must never navigate to the full inbox");
+     assert.ok(["/","/search"].includes(new URL(page.url()).pathname),tag+" remains on Home");
      assert.deepEqual(unexpectedWrites,[],tag+" only synthetic read markers and signed reads");
      assert.deepEqual(errors,[],tag+" no uncaught page errors");
      console.log("PASS mounted Home Messenger",tag,member?"member":"guest","synthetic fixture");
