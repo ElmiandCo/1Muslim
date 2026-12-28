@@ -16,7 +16,7 @@ export function prepareStudioScreenplay(project,{ownerId,projectId,revision,cast
  const castIds=cast.map(c=>c.id),sceneIds=new Set(project.scenes.map(s=>s.id));
  const scenes=project.scenes.map(s=>{
   const support=s.support;
-  if(support&&(!readStudioSupport(support)||!sceneIds.has(support.supports)||(support.after!==null&&!sceneIds.has(support.after))))fail("A supporting scene has a missing continuity link; remove or repair it first.");
+  if(support&&(!readStudioSupport(support)||support.supports===s.id||support.after===s.id||!sceneIds.has(support.supports)||(support.after!==null&&!sceneIds.has(support.after))))fail("A supporting scene has a missing continuity link; remove or repair it first.");
   return {id:s.id,action:s.description,dialogue:support?.dialogue??"",camera:support?.camera??"",frames:s.frames,castIds:support?.castIds??castIds,locationId:"location",assetSha256:null};
  });
  const base=buildScreenplayReview({ownerId,projectId,revision,fictional:true,brief:project.story,script:project.script,durationFrames:Number(project.duration)*24,branded:project.branded===true,cast,locations:[{id:"location",description:project.location}],scenes},empty).base;
@@ -30,6 +30,10 @@ export function prepareStudioScreenplay(project,{ownerId,projectId,revision,cast
 export function parseStudioScreenplay(snapshot,response){
  const review=buildScreenplayReview(snapshot.base,response);
  if(review.additions.some(a=>a.scene.action.length>600))fail("Supporting action exceeds the editable scene limit.");
+ // Previously accepted support already occupies its anchor/purpose slot. A
+ // rephrased model suggestion is not a new beat just because its action differs.
+ const existing=snapshot.source.scenes.map(s=>s.support).filter(Boolean);
+ if(review.additions.some(a=>existing.some(s=>s.after===a.after&&s.purpose===a.purpose)))fail("A supporting scene already serves this purpose at that anchor. Edit the existing scene instead.");
  return review;
 }
 export function applyStudioScreenplay(project,snapshot,review,approved){
