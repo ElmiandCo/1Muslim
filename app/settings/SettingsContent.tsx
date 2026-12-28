@@ -11,6 +11,7 @@ import { createClient } from "../../utils/supabase/client";
 import SettingsControlDrawer from "./SettingsControlDrawer";
 import SettingsHudHudCenter from "./SettingsHudHudCenter";
 import MemberBlockedSettings from "./MemberBlockedSettings";
+import MemberPersonalBillingSettings from "./MemberPersonalBillingSettings";
 
 /** Existing working preferences, reused inside the same translucent global sheet. */
 export default function SettingsContent({embedded=false}:{embedded?:boolean}={}) {
@@ -126,6 +127,7 @@ export default function SettingsContent({embedded=false}:{embedded?:boolean}={})
 
       {!embedded&&<SettingsHudHudCenter/>}
       <div id="social-connections"><SocialConnectionsWidget /></div>
+      <MemberPersonalBillingSettings />
       <section id="appearance-settings" className="settingsCard" data-no-tap-shimmer style={{display:"block"}} aria-label="Appearance settings"><div className="settingCopy"><span className="settingIcon">☀</span><div><span className="eyebrow">APPEARANCE · DAY / NIGHT</span><h2>Theme & atmosphere</h2><p>Choose the Canvas lighting. Auto follows your device appearance. Your orb stays a simple day/night toggle.</p></div></div><div role="group" aria-label="Theme mode" style={{display:"flex",flexWrap:"wrap",gap:9,marginTop:16}}>{(["day","night","auto"] as const).map(mode=><button type="button" key={mode} aria-pressed={appearanceMode===mode} onClick={()=>saveAppearance(mode)} style={{minHeight:44,padding:"9px 18px",borderRadius:999,border:appearanceMode===mode?"2px solid #cda65a":"1px solid #698d7b",background:appearanceMode===mode?"#1b6647":"transparent",color:"inherit",cursor:"pointer",fontWeight:700}}>{mode==="day"?"☀ Day":mode==="night"?"☾ Night":"◉ Auto"}</button>)}</div></section>
       <section id="hudhud-mic-settings" className="settingsCard" aria-label="HudHud microphone settings" data-no-tap-shimmer>
         <div className="settingCopy"><span className="settingIcon" aria-hidden="true">◉</span><div><span className="eyebrow">APPEARANCE · MICROPHONE</span><h2>HudHud microphone</h2><p>Allow HudHud to automatically listen when you open voice-enabled pages. Turning this off never disables HudHud spoken replies, and the microphone button still works.</p></div></div>
