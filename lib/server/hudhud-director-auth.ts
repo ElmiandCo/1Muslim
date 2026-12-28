@@ -13,14 +13,17 @@ export async function getHudHudAccountAuthority(userId:string){
  const db=adminDb();
  const {data:{user},error:identityError}=await db.auth.admin.getUserById(userId);
  if(identityError||!user)throw Error("HudHud account identity unavailable");
- if(user.is_anonymous||!user.email_confirmed_at||!isApprovedHudHudDirectorEmail(user.email))
-  return {isOwner:false,mode:null as HudHudAccountMode};
-
- // Keep the previous personal-companion/director preference when configured;
- // it does not grant privilege to any third account.
- const {data:role,error:roleError}=await db.from("hudhud_account_modes")
-  .select("mode").eq("user_id",userId).maybeSingle();
- if(roleError)throw Error("HudHud account authorization unavailable");
- const mode=role?.mode==="director"?"director":role?.mode==="companion"?"companion":null;
- return {isOwner:true,mode:mode as HudHudAccountMode};
+ const canAccessDirector=!user.is_anonymous&&Boolean(user.email_confirmed_at)
+  &&isApprovedHudHudDirectorEmail(user.email);
+ // Preserve the existing admin_users role for other admin features. The
+ // two-email Director allowlist must NOT silently grant unrelated owner powers.
+ const [root,role]=await Promise.all([
+  db.from("admin_users").select("user_id").eq("user_id",userId).maybeSingle(),
+  db.from("hudhud_account_modes").select("mode").eq("user_id",userId).maybeSingle()
+ ]);
+ if(root.error||role.error)throw Error("HudHud account authorization unavailable");
+ const mode=canAccessDirector
+  ?role.data?.mode==="director"?"director":role.data?.mode==="companion"?"companion":null
+  :null;
+ return {isOwner:Boolean(root.data?.user_id),mode:mode as HudHudAccountMode,canAccessDirector};
 }
