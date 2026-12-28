@@ -112,13 +112,13 @@ function HudHudPageInner(){
  const [imageStudioPrompt,setImageStudioPrompt]=useState<string|null>(null);
  const [createdImage,setCreatedImage]=useState<HudHudCreatedImage|null>(null);
  const studioMicPausedBefore=useRef(false);
- const [hudhudAuthority,setHudhudAuthority]=useState<{mode:string|null;isOwner:boolean}>({mode:null,isOwner:false});
+ const [hudhudAuthority,setHudhudAuthority]=useState<{mode:string|null;isOwner:boolean;canAccessDirector:boolean}>({mode:null,isOwner:false,canAccessDirector:false});
  useEffect(()=>{
   let live=true;
   const controller=new AbortController();
   void fetch("/api/admin/hudhud-director",{cache:"no-store",signal:controller.signal})
-   .then(async response=>response.ok?await response.json() as {mode:string|null;isOwner:boolean}:null)
-   .then(data=>{if(live&&data)setHudhudAuthority({mode:data.mode,isOwner:data.isOwner})})
+   .then(async response=>response.ok?await response.json() as {mode:string|null;isOwner:boolean;canAccessDirector:boolean}:null)
+   .then(data=>{if(live&&data)setHudhudAuthority({mode:data.mode,isOwner:data.isOwner,canAccessDirector:data.canAccessDirector===true})})
    .catch(()=>{});
   return()=>{live=false;controller.abort()}
  },[]);
