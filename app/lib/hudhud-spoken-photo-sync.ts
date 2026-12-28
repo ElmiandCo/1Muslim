@@ -199,12 +199,15 @@ export function hudHudReserveSpokenPhotos<T extends HudHudCueImage>(
  };
  // Retain overview precedence only when it cannot crowd out an actual beat.
  const opening=cap>subjects.length?photos[0]:undefined;
- if(opening)add(opening);
  // Use the same distinct-asset matching as live narration. Greedy
  // reservation can consume the only photo for a later subject even when
  // the earlier subject has another match. Keep the opening only when the
  // cap has room for every narrated subject plus that opening.
  const assignments=hudHudAssignSpokenPhotos(subjects,photos,assetKey);
+ // A generic overview alias must not consume the canonical asset before its
+ // segment-specific, vetted caption can be retained. The assignment wins.
+ if(opening&&!Array.from(assignments.values()).some(photo=>
+  assetKey(photo.imageUrl)===assetKey(opening.imageUrl)))add(opening);
  for(const cue of subjects){
   if(chosen.length>=cap)break;
   const candidate=assignments.get(cue.query.trim().toLowerCase());

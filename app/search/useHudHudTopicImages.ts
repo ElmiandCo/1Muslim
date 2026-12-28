@@ -215,8 +215,10 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
      const photo=group[index];
      if(!photo)continue;
      const identity=hudHudPhotoAssetKey(photo.imageUrl);
-     if(!identity||seen.has(identity))continue;
-     seen.add(identity);combined.push(photo);
+     // Keep distinct source captions for the same asset until reservation.
+     const candidateKey=JSON.stringify([identity,(photo.title||"").trim().toLowerCase()]);
+     if(!identity||seen.has(candidateKey))continue;
+     seen.add(candidateKey);combined.push(photo);
     }
    }
    setData({key,images:combined});
@@ -262,10 +264,11 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  const seen=new Set<string>();
  const eligible=combined.filter(photo=>{
   const identity=hudHudPhotoAssetKey(photo.imageUrl);
+  const candidateKey=JSON.stringify([identity,(photo.title||"").trim().toLowerCase()]);
   if(screenSubject&&!hudHudScreenPosterCaptionMatches(photo.title,screenSubject))return false;
    if(spaceDiscovery&&!hudHudBroadSpaceCaptionMatches(photo.title))return false;
-  if(!matchesContext(photo.title,screenQuery||question)||!topicalTitle(photo.title,question)||!visualEvidence(photo.title,screenSubject?null:compound)||noWebPhotos||blockedMedia||historicalImageEvidence(photo.title,question)===false||!safeGalleryUrl(photo.pageUrl)||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,screenQuery||question)||seen.has(identity))return false;
-  seen.add(identity);return true;
+  if(!matchesContext(photo.title,screenQuery||question)||!topicalTitle(photo.title,question)||!visualEvidence(photo.title,screenSubject?null:compound)||noWebPhotos||blockedMedia||historicalImageEvidence(photo.title,question)===false||!safeGalleryUrl(photo.pageUrl)||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,screenQuery||question)||!identity||seen.has(candidateKey))return false;
+  seen.add(candidateKey);return true;
  });
  // Overview/Explore images must not exhaust the shared presentation pool
  // before the independently retrieved narration subjects can be displayed.

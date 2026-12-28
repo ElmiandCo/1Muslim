@@ -992,3 +992,27 @@ test("Shared Explore cache does not alias long questions with different narratio
  assert.ok(store.includes("const key=keyFor(question);"));
  assert.equal(store.split("const key=keyFor(question);").length-1,2);
 });
+
+test("Segment-specific caption survives an earlier overview alias of the same asset",()=>{
+ const {spokenPhotos}=hudHudMediaTestModules();
+ const cues=hudHudVisualKeywordCues("Explain Muslim family travel","1. Halal Food: Bring meals.\n2. Family Bonding: Spend time together.");
+ const foodCue=cues.find(cue=>spokenPhotos.hudHudPhotoMatchesSpokenCue("Halal food picnic",cue));
+ assert.ok(foodCue);
+ const overview={title:"Family road trip",imageUrl:"https://fixture.invalid/meal.jpg"};
+ const meal={title:"Halal food picnic",imageUrl:overview.imageUrl+"?width=800"};
+ const other={title:"Family minivan",imageUrl:"https://fixture.invalid/car.jpg"};
+ const key=url=>url.split("?")[0];
+ const selected=spokenPhotos.hudHudReserveSpokenPhotos([overview,meal,other],[foodCue],3,key);
+ assert.deepEqual(selected,[meal,other]);
+ assert.equal(spokenPhotos.hudHudAssignSpokenPhotos([foodCue],selected,key).get(foodCue.query.toLowerCase()),meal);
+ assert.equal(new Set(selected.map(photo=>key(photo.imageUrl))).size,selected.length);
+ const hook=readFileSync(new URL("../app/search/useHudHudTopicImages.ts",import.meta.url),"utf8");
+ const loop=hook.match(/const seen=new Set<string>\(\);\n   const combined:HudHudImage\[\]=\[\];([\s\S]*?)\n   setData\(\{key,images:combined\}\);/)?.[1];
+ assert.ok(loop);
+ const collect=new Function("results","imageLimit","hudHudPhotoAssetKey","const seen=new Set();const combined=[];"+loop+";return combined;");
+ assert.deepEqual(collect([[overview],[meal]],3,key),[overview,meal]);
+ assert.equal(collect([[meal],[{...meal,imageUrl:meal.imageUrl+"&size=2"}]],3,key).length,1);
+ assert.ok(hook.includes("seen.add(candidateKey);return true;"));
+ const stage=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
+ assert.ok(stage.includes("seen.has(candidateKey)||blockedPhotos.has(src)"));
+});

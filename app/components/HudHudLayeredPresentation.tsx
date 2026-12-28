@@ -205,14 +205,15 @@ export default function HudHudLayeredPresentation({
   const eligible=hudHudConversationNeedsNoWebPhotos(question)?[]:[...(line.images||[]),...searchedPhotos]
    .filter(photo=>{
     const src=safeGalleryUrl(photo.imageUrl)||safeGalleryUrl(photo.thumbnailUrl);
+    const candidateKey=JSON.stringify([hudHudPhotoAssetKey(src||""),(photo.title||"").trim().toLowerCase()]);
     if(!topicalTitle(photo.title,question)||!visualEvidence(photo.title,compound)||!src||hudHudHeelEvidence(photo.title,question)===false||historicalImageEvidence(photo.title,question)===false||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,question)||
-     seen.has(hudHudPhotoAssetKey(src))||blockedPhotos.has(src)||
+     seen.has(candidateKey)||blockedPhotos.has(src)||
      !(compound||africaRequest(question)||hudHudPhotoIsRelevant(photo.title,visualQuestion,line.content)||
        mediaPlan.keywordCues.some(cue=>hudHudPhotoMatchesSpokenCue(photo.title,cue))||
        sceneTopics.some(topic=>hudHudSourceMatchesSubject(photo.title,topic))||
        scenes.some(part=>hudHudPhotoIsRelevant(photo.title,visualQuestion,part.narration)))||
      !hudHudApprovedPlaceVisual(src,visualQuestion,line.content,photo.pageUrl))return false;
-    seen.add(hudHudPhotoAssetKey(src));return true;
+    seen.add(candidateKey);return true;
    });
   const cap=Math.min(30,Math.max(staticHomeMedia?10:3,mediaPlan.photoTarget||3,
    Math.min(15,line.images?.length||0)));
