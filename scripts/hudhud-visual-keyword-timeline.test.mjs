@@ -1103,3 +1103,30 @@ test("Case-sensitive source object paths remain separate narration assets",async
  assert.equal(assigned.get("muslim salah prayer mosque"),prayer);
  assert.equal(assigned.get("halal food meals picnic"),meal);
 });
+
+
+test("Query-backed photos preserve original identity across narration cues",async()=>{
+ const {hudHudPhotoAssetKey:key}=await import("../app/lib/hudhud-smart-photo-filmstrip.ts");
+ const pairs=[
+  ["https://fixture.invalid/image?id=prayer","https://fixture.invalid/image?id=meal",false],
+  ["https://fixture.invalid/image?id=prayer&width=640","https://fixture.invalid/image?width=800&id=prayer",true],
+  ["https://fixture.invalid/image?url=https%3A%2F%2Ffixture.invalid%2Fcar.jpg","https://fixture.invalid/image?url=https%3A%2F%2Ffixture.invalid%2Fmeal.jpg",false],
+  ["https://fixture.invalid/image?asset=1&collection=2","https://fixture.invalid/image?collection=2&asset=1",true],
+  ["https://fixture.invalid/image?id=prayer&id=meal","https://fixture.invalid/image?id=meal&id=prayer",false],
+  ["https://fixture.invalid/image?q=prayer","https://fixture.invalid/image?q=meal",false],
+  ["https://fixture.invalid/Meal.JPG?width=640","https://fixture.invalid/Meal.JPG?width=800",true],
+  ["https://fixture.invalid/Meal.jpg","https://fixture.invalid/meal.jpg",false],
+  ["https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Family_Meal.jpg/640px-Family_Meal.jpg","https://upload.wikimedia.org/wikipedia/commons/a/ab/Family_Meal.jpg",true],
+  ["https://images.unsplash.com/photo-123?w=640&q=80&ixid=a","https://images.unsplash.com/photo-123?w=800&q=90&ixid=b",true]
+ ];
+ for(const [a,b,equal] of pairs)assert.equal(key(a)===key(b),equal,a+" / "+b);
+ const {spokenPhotos}=hudHudMediaTestModules();
+ const cues=hudHudVisualKeywordCues("Explain Muslim family travel","1. Planning Salah: Stop for prayers.\n2. Halal Food: Bring meals.");
+ const prayer={title:"Muslims praying in mosque",imageUrl:"https://fixture.invalid/image?id=prayer"};
+ const meal={title:"Halal food picnic",imageUrl:"https://fixture.invalid/image?id=meal"};
+ const selected=spokenPhotos.hudHudReserveSpokenPhotos([prayer,meal],cues,2,key);
+ assert.equal(selected.length,2);
+ const assigned=spokenPhotos.hudHudAssignSpokenPhotos(cues,selected,key);
+ assert.equal(assigned.get("muslim salah prayer mosque"),prayer);
+ assert.equal(assigned.get("halal food meals picnic"),meal);
+});

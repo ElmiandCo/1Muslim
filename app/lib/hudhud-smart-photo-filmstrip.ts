@@ -60,7 +60,14 @@ export function hudHudPhotoAssetKey(raw:string):string{
   // Strip only trailing image-resize notation, not distinctive image IDs.
   path=path.replace(/_(?:160|320|480|640|720|960|1024|1280|1920)(?=\.(?:jpe?g|png|webp)$)/i,"")
    .replace(/\/\d+px-(?=[^/]+\.(?:jpe?g|png|webp)$)/i,"/");
-  return host+path.replace(/\/{2,}/g,"/");
+  // Query-backed endpoints can share one path across distinct originals.
+  // Keep unknown selectors; remove only known presentation transforms.
+  const identity=new URLSearchParams(url.search);
+  for(const name of ["w","h","width","height","quality","fit","crop","dpr","fm","format","auto"])identity.delete(name);
+  if(host==="images.unsplash.com")for(const name of ["q","ixid","ixlib"])identity.delete(name);
+  identity.sort();
+  const query=identity.toString();
+  return host+path.replace(/\/{2,}/g,"/")+(query?"?"+query:"");
  }catch{return raw.trim().split(/[?#]/,1)[0].toLowerCase()}
 }
 const key=hudHudPhotoAssetKey;
