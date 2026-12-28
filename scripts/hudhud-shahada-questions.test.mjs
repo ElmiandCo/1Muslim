@@ -223,7 +223,7 @@ test("Shahada entry fails closed on unknown profile status or anonymous identity
  const start=source.indexOf("(async()=>{\n   const {data:{user},error}=await db.auth.getUser();");
  const end=source.indexOf("const suspendPrivateCapture",start);
  assert.ok(start>=0&&end>start);
- const initializer=source.slice(start,end).trim().replace(/;$/,"");
+ const initializer=source.slice(start,end).trim().replace(/;$/,"").replace("let initialHistory:HistoryChoice=","let initialHistory=");
  const run=new Function("env","with(env){return "+initializer+"}");
  const member={id:"member-a",is_anonymous:false};
  const cases=[
@@ -240,7 +240,7 @@ test("Shahada entry fails closed on unknown profile status or anonymous identity
  ];
  for(const item of cases){
   let state,blocked=false,read=0,nowCurrent=true;
-  const env={userId:{current:""},observedOwner:item.observedOwner,current:()=>nowCurrent,blockAccount:()=>{blocked=true;env.userId.current=""},setState:v=>{state=v},setMessage:()=>{},readShahadaHistoryChoice:async()=> "initial",setHistoryChoice:()=>{},reminders:{current:[]},setTimeout:()=>1,
+  const env={previewEpoch:{current:1},initialHistoryGeneration:1,document:{hidden:false},userId:{current:""},observedOwner:item.observedOwner,current:()=>nowCurrent,blockAccount:()=>{blocked=true;env.userId.current=""},setState:v=>{state=v},setMessage:()=>{},readShahadaHistoryChoice:async()=> "initial",setHistoryChoice:()=>{},reminders:{current:[]},setTimeout:()=>1,
    db:{auth:{getUser:async()=>({data:{user:item.user},error:item.userError})},from(table){assert.equal(table,"profiles");read++;return{select(columns){assert.equal(columns,"id,shahada_verified_at");return{eq(key,value){assert.equal(key,"id");assert.equal(value,item.user.id);return{async maybeSingle(){if(item.stale)nowCurrent=false;return{data:item.profile,error:item.profileError}}}}}}}}}};
   await run(env);
   assert.equal(blocked,Boolean(item.blocked),item.name);
