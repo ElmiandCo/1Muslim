@@ -62,7 +62,7 @@ export async function POST(req:NextRequest){
  let a:Awaited<ReturnType<typeof actor>>;
  try{a=await actor()}catch{return fail("Account authorization unavailable",503)}
  if(!a)return fail("Sign in required",401);
- const {isOwner,canAccessDirector}=a.authority;
+ const {isOwner,mode,canAccessDirector}=a.authority;
  if(!canAccessDirector)return fail("Director access is restricted",403);
  if(!validAdminGate(req.cookies.get(ADMIN_GATE_COOKIE)?.value,a.user.id))
   return fail("Confirm your account password in the Director panel before changing global settings",403);
@@ -104,7 +104,7 @@ export async function POST(req:NextRequest){
  if(action==="publish"){
   // The companion account is NEVER a hidden superprompt publisher,
   // even if its user is the admin account holder.
-  if(!canAccessDirector)return fail("Only an approved HudHud Director may publish global instructions",403);
+  if(mode!=="director")return fail("Only the separate HudHud Director account may publish global instructions",403);
   if(!allowed(body.category))return fail("Unknown guidance category",400);
   const category=body.category;
   const instruction=cleanInstruction(body.instruction);
