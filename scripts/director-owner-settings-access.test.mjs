@@ -13,7 +13,10 @@ test("Director authority only trusts two confirmed Supabase Auth email identitie
  assert.match(source,/user\.email_confirmed_at/);
  assert.match(source,/user\.is_anonymous/);
  assert.match(source,/isApprovedHudHudDirectorEmail\(user\.email\)/);
- assert.match(source,/isOwner:false,mode:null/);
+ assert.match(source,/canAccessDirector/);
+ assert.match(source,/admin_users/);
+ assert.match(source,/isOwner:Boolean\(root.data\?\.user_id\)/);
+ assert.doesNotMatch(source,/isOwner:true/);
  assert.doesNotMatch(source,/user_metadata\?\.is_admin|app_metadata\?\.role/);
 });
 
@@ -22,8 +25,10 @@ test("Director access fails closed on both server-rendered page and API",()=>{
  const api=read("app/api/admin/hudhud-director/route.ts");
  assert.match(layout,/getHudHudAccountAuthority\(user\.id\)/);
  assert.match(layout,/if\(!authorized\)notFound\(\)/);
+ assert.match(layout,/authorized=authority\.canAccessDirector/);
  assert.match(layout,/if\(error\|\|!user\|\|user\.is_anonymous\)redirect/);
- assert.match(api,/if\(!isOwner\)return fail\("Director access is restricted",403\)/);
+ assert.match(api,/if\(!canAccessDirector\)return fail\("Director access is restricted",403\)/);
+ assert.match(api,/if\(mode!=="director"\)/);
  assert.match(api,/validAdminGate/);
  assert.match(api,/isApprovedHudHudDirectorEmail\(email\)/);
  assert.match(api,/!found\.email_confirmed_at/);
