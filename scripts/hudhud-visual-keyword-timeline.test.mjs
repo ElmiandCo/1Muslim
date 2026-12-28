@@ -1080,3 +1080,26 @@ test("Prefetch skips missing or rejected future beats without warming every spee
  assert.ok(component.includes("return src&&!blockedPhotos.has(src)?src:null;"));
  assert.ok(component.includes("},[presentationKey,nextSpokenPhotoSrc]);"));
 });
+
+
+test("Case-sensitive source object paths remain separate narration assets",async()=>{
+ const {hudHudPhotoAssetKey:key}=await import("../app/lib/hudhud-smart-photo-filmstrip.ts");
+ const pairs=[
+  ["https://fixture.invalid/Meal.jpg","https://fixture.invalid/meal.jpg",false],
+  ["https://fixture.invalid/Prayer/meal.jpg","https://fixture.invalid/prayer/meal.jpg",false],
+  ["https://FIXTURE.invalid/Meal.JPG?width=640","https://fixture.invalid/Meal.JPG?width=800",true],
+  ["https://fixture.invalid/Meal_640.JPG","https://fixture.invalid/Meal.JPG",true],
+  ["https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Family_Meal.jpg/640px-Family_Meal.jpg","https://upload.wikimedia.org/wikipedia/commons/a/ab/Family_Meal.jpg",true],
+  ["https://fixture.invalid/Meal.jpg","https://fixture.invalid/Prayer.jpg",false]
+ ];
+ for(const [a,b,equal] of pairs)assert.equal(key(a)===key(b),equal,a+" / "+b);
+ const {spokenPhotos}=hudHudMediaTestModules();
+ const cues=hudHudVisualKeywordCues("Explain Muslim family travel","1. Planning Salah: Stop for prayers.\n2. Halal Food: Bring meals.");
+ const prayer={title:"Muslims praying in mosque",imageUrl:"https://fixture.invalid/Trip.jpg"};
+ const meal={title:"Halal food picnic",imageUrl:"https://fixture.invalid/trip.jpg"};
+ const selected=spokenPhotos.hudHudReserveSpokenPhotos([prayer,meal],cues,2,key);
+ assert.equal(selected.length,2);
+ const assigned=spokenPhotos.hudHudAssignSpokenPhotos(cues,selected,key);
+ assert.equal(assigned.get("muslim salah prayer mosque"),prayer);
+ assert.equal(assigned.get("halal food meals picnic"),meal);
+});
