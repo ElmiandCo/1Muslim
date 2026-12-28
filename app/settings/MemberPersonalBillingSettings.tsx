@@ -95,9 +95,12 @@ export default function MemberPersonalBillingSettings(){
  };
 
  const cardStyle={display:"grid",gap:12,marginTop:14} as const;
+ const sectionStyle={display:"block",marginTop:14,border:"1px solid var(--line)",background:"var(--panel2)",borderRadius:20,padding:20} as const;
+ const copyStyle={display:"flex",gap:15,alignItems:"flex-start"} as const;
+ const iconStyle={width:42,height:42,border:"1px solid var(--line)",borderRadius:13,display:"grid",placeItems:"center",background:"var(--panel)",fontSize:18} as const;
  return <>
-  <section id="personal-account-information" className="settingsCard" style={{display:"block"}} data-no-tap-shimmer>
-   <div className="settingCopy"><span className="settingIcon">◉</span>
+  <section id="personal-account-information" className="settingsCard" style={sectionStyle} data-no-tap-shimmer>
+   <div className="settingCopy" style={copyStyle}><span className="settingIcon" style={iconStyle}>◉</span>
     <div><span className="eyebrow">ACCOUNT · PERSONAL INFORMATION</span>
      <h2>Personal details</h2>
      <p>Your birthday stays in your private account authentication data. Your gender preference may be changed at any time.</p>
@@ -129,8 +132,8 @@ export default function MemberPersonalBillingSettings(){
    </div>
    {message&&<p role="status" style={{marginTop:10}}>{message}</p>}
   </section>
-  <section id="account-billing" className="settingsCard" style={{display:"block"}} data-no-tap-shimmer>
-   <div className="settingCopy"><span className="settingIcon">▣</span>
+  <section id="account-billing" className="settingsCard" style={sectionStyle} data-no-tap-shimmer>
+   <div className="settingCopy" style={copyStyle}><span className="settingIcon" style={iconStyle}>▣</span>
     <div><span className="eyebrow">ACCOUNT · BILLING</span>
      <h2>Payment methods & billing</h2>
      <p>Manage saved cards, add another card and select your primary payment method through Stripe's secure customer portal. 1Muslim never collects card numbers or CVCs on this page.</p>
