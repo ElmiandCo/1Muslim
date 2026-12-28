@@ -147,7 +147,8 @@ export function hudHudReserveSpokenPhotos<T extends HudHudCueImage>(
   if(key&&!unique.has(key))unique.set(key,cue);
  }
  const subjects=[...unique.values()];
- if(subjects.length<2)return photos.slice(0,cap);
+ // Even a single recognized beat needs reservation before overview photos.
+ // With no cues, retain input order but still canonical-deduplicate.
  const chosen:T[]=[];
  const seen=new Set<string>();
  const add=(photo:T)=>{

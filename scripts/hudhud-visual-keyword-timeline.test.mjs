@@ -896,3 +896,20 @@ test("Retrieved beat candidates survive the display cap until final safety and r
  assert.ok(hook.includes("let images=found.slice(0,30);"));
  assert.ok(hook.includes("return hudHudReserveSpokenPhotos(eligible,decision.keywordCues,Math.max(1,imageLimit),hudHudPhotoAssetKey);"));
 });
+
+test("Single narration beat is reserved ahead of overview-only photos and no-cue pools deduplicate",()=>{
+ const {spokenPhotos}=hudHudMediaTestModules();
+ const cues=hudHudVisualKeywordCues("Explain Muslim family travel","1. Halal Food: Bring meals.\n2. Family Bonding: Spend time together.");
+ const foodCue=cues.find(cue=>spokenPhotos.hudHudPhotoMatchesSpokenCue("Halal food picnic",cue));
+ assert.ok(foodCue);
+ const car={title:"Family minivan with luggage",imageUrl:"https://fixture.invalid/van.jpg"};
+ const carDuplicate={...car,imageUrl:car.imageUrl+"?width=500"};
+ const food={title:"Halal food picnic",imageUrl:"https://fixture.invalid/food.jpg"};
+ const key=url=>url.split("?")[0];
+ const pool=[car,carDuplicate,food];
+ assert.deepEqual(spokenPhotos.hudHudReserveSpokenPhotos(pool,[foodCue],1,key),[food]);
+ assert.deepEqual(spokenPhotos.hudHudReserveSpokenPhotos(pool,[foodCue],2,key),[car,food]);
+ assert.deepEqual(spokenPhotos.hudHudReserveSpokenPhotos(pool,[foodCue],3,key),[car,food]);
+ assert.deepEqual(spokenPhotos.hudHudReserveSpokenPhotos(pool,[],2,key),[car,food]);
+ assert.deepEqual(spokenPhotos.hudHudReserveSpokenPhotos([car],[foodCue],1,key),[car]);
+});
