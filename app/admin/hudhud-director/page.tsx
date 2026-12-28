@@ -73,8 +73,8 @@ export default function HudHudDirector(){
  return <main className="hdpRoot">
   <header className="hdpTop"><Link href="/search">← 1Muslim</Link><b>HudHud Director</b><Link href="/hudhud">My HudHud ↗</Link></header>
   <div className="hdpIntro"><small>HUDHUD · AUTHORITY AND PERSONALITY</small>
-   <h1>Two accounts.<br/><em>Two relationships.</em></h1>
-   <p>Keep a real, private HudHud companion in one account. Use your separate developer account to guide how HudHud behaves for everyone.</p></div>
+   <h1>Private HudHud<br/><em>Director controls.</em></h1>
+   <p>Only the two verified owner-approved administrator accounts may open these controls. Password re-verification and confirmation are required before global changes.</p></div>
   {!status?<section className="hdpPanel">Checking account identity…</section>:
    <div className="hdpGrid">
     <section className="hdpPanel"><h2>🐦 Personal companion</h2>
@@ -102,7 +102,7 @@ export default function HudHudDirector(){
       <button type="submit" disabled={!password||busy}>{verified?"Reverify":"Unlock changes"}</button>
       {verified&&<span>✓ Verified for 10 minutes</span>}
      </form>:<p>Only verified owner and Director accounts can use this page.</p>}
-     {status.mode==="director"&&<div className="hdpEditor">
+     {status.isOwner&&<div className="hdpEditor">
       <label>What should HudHud improve?<select value={category} onChange={e=>categorySelect(e.target.value)}>
        {kinds.map(kind=><option value={kind} key={kind}>{kind}</option>)}</select></label>
       <label>Speak to HudHud as the Director<textarea rows={6} maxLength={900} value={instruction}
@@ -117,13 +117,13 @@ export default function HudHudDirector(){
        <button type="button" disabled={!verified||busy} onClick={()=>void publish()}>Confirm and publish ↗</button>
       </div>}
      </div>}
-     {status.isOwner&&status.mode!=="director"&&<p className="hdpNote">Owner account setup is available here. Global guidance is published only from the separately assigned Director account.</p>}
+     {status.isOwner&&<p className="hdpNote">Only the two approved verified administrator accounts may publish global guidance after password verification.</p>}
      <h3>Published guidance</h3>
      {status.guidance?.length?status.guidance.map(item=><article className="hdpEntry" key={item.category}>
       <b>{item.category} · v{item.revision}</b><p>{item.instruction}</p>
-      {status.mode==="director"&&<button className="hdpAlt" onClick={()=>categorySelect(item.category)}>Edit</button>}
+      {status.isOwner&&<button className="hdpAlt" onClick={()=>categorySelect(item.category)}>Edit</button>}
      </article>):<p>No global guidance published yet.</p>}
-     {status.mode==="director"&&Boolean(status.history?.length)&&<details><summary>Guidance history and rollback</summary>
+     {status.isOwner&&Boolean(status.history?.length)&&<details><summary>Guidance history and rollback</summary>
       {status.history?.map((entry,index)=><article className="hdpEntry" key={index}>
        <b>{entry.category} · v{entry.revision}</b><p>{entry.instruction}</p>
        <button className="hdpAlt" onClick={()=>{setCategory(entry.category);setInstruction(entry.instruction);setPreview("")}}>Prepare previous version</button>
@@ -131,6 +131,6 @@ export default function HudHudDirector(){
     </section>
    </div>}
   {notice&&<p className="hdpNotice" role="status">{notice}</p>}
-  <footer>Nothing spoken in a personal chat automatically becomes a global instruction. The Director must review and confirm it.</footer>
+  <footer>Nothing spoken in a personal chat automatically becomes a global instruction. Only verified administrators can review and confirm changes.</footer>
  </main>;
 }
