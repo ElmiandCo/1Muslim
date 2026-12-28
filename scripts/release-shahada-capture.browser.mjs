@@ -12,10 +12,10 @@ const {webkit,chromium}=createRequire(import.meta.url)("playwright");
 const auth=await startShopAuthFixture({appOrigin:origin});
 const failures=[];
 const owner="11111111-1111-4111-8111-111111111111";
-async function exercise(browser,mobile,path,returnCase=null){
+async function exercise(browser,mobile,path,returnCase=null,historyCase="initial"){
  const ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:900},isMobile:mobile,hasTouch:mobile,reducedMotion:"reduce",serviceWorkers:"block"});
  const tag=(mobile?"WebKit phone":"Chromium desktop")+" "+path+(returnCase?" "+returnCase:"");
- const writes=[],before=auth.calls.length;
+ const writes=[],historyReads=[],before=auth.calls.length;
  try{
   await ctx.addCookies([auth.cookie]);
   await ctx.routeWebSocket("**/*",ws=>ws.close());
@@ -30,6 +30,13 @@ async function exercise(browser,mobile,path,returnCase=null){
      if(req.headers().authorization!=="Bearer "+auth.token)return route.fulfill({status:401,headers,json:{message:"fixture authentication required"}});
      const profile={id:owner,shahada_verified_at:returnCase==="verified-resume"?"2026-12-01T00:00:00.000Z":null,display_name:"Fixture",first_name:"Release",last_name:"Fixture",username:"release-fixture"};
      return route.fulfill({headers,json:req.headers().accept?.includes("vnd.pgrst.object")?profile:[profile]});
+    }
+    if(p==="/rest/v1/hudhud_memory_preferences"){
+     const scoped=req.headers().authorization==="Bearer "+auth.token&&u.searchParams.get("user_id")==="eq."+owner&&u.searchParams.get("select")==="enabled";
+     historyReads.push(scoped);
+     if(!scoped||historyCase==="denied")return route.fulfill({status:403,headers,json:{message:"fixture preference read denied"}});
+     const rows=historyCase==="initial"?[]:[{enabled:historyCase==="enabled"}];
+     return route.fulfill({headers,json:req.headers().accept?.includes("vnd.pgrst.object")?(rows[0]??null):rows});
     }
     return route.fulfill({headers,json:[]});
    }
@@ -95,7 +102,35 @@ async function exercise(browser,mobile,path,returnCase=null){
    return;
   }
   await root.waitFor();
+  if(historyCase==="denied"){
+   await root.getByRole("alert").waitFor();
+   assert.equal(await button(start).count(),0,tag+" no capture when preference read fails");
+   assert.equal(await page.evaluate(()=>window.releaseShahadaProbe.calls),0);
+   assert.ok(historyReads.length>0&&historyReads.every(Boolean),tag+" owner-scoped preference lookup");
+   assert.deepEqual(writes,[],tag+" no application writes");
+   return;
+  }
   await button(start).waitFor();
+  const historyBox=root.getByRole("checkbox",{name:/Save my HudHud history to my account/});
+  if(historyCase==="initial"){
+   await historyBox.waitFor();
+   assert.equal(await historyBox.isChecked(),false,tag+" initial history opt-in defaults off");
+  }else{
+   await root.getByRole("status").filter({hasText:`Last checked: account history ${historyCase==="enabled"?"on":"off"}.`}).waitFor();
+   assert.equal(await historyBox.count(),0,tag+" existing consent cannot be edited on Shahada");
+   await tap("Help");
+   await root.getByRole("heading",{name:"Ask HudHud about this step"}).waitFor();
+   assert.equal(await historyBox.count(),0,tag+" Help cannot override existing consent");
+   await tap("← Back");
+   await button(start).waitFor();
+   assert.equal(await historyBox.count(),0,tag+" returning cannot reset existing consent");
+   assert.equal(await page.evaluate(()=>window.releaseShahadaProbe.calls),0);
+   assert.ok(historyReads.length>0&&historyReads.every(Boolean),tag+" owner-scoped preference lookup");
+   assert.deepEqual(writes,[],tag+" no application writes");
+   console.log("PASS mounted Shahada existing history",tag,historyCase);
+   return;
+  }
+  assert.ok(historyReads.length>0&&historyReads.every(Boolean),tag+" owner-scoped preference lookup");
   assert.equal(await button(start).isEnabled(),false,tag+" explicit terms required");
   assert.equal(await page.evaluate(()=>window.releaseShahadaProbe.calls),0,tag+" no automatic capture");
   await terms.check();
@@ -165,8 +200,8 @@ try{
  for(const [engine,mobile] of [[webkit,true],[chromium,false]]){
   const browser=await engine.launch();
   try{
-   for(const [path,returnCase] of [["/search?auth=shahada",null],["/onboarding",null],["/onboarding?return=profile","exit"],["/onboarding?return=profile","verified-resume"]]){
-    try{await exercise(browser,mobile,path,returnCase)}catch(e){failures.push(e);console.error("FAIL Shahada",mobile?"WebKit":"Chromium",path,returnCase,e.message)}
+   for(const [path,returnCase,historyCase] of [["/search?auth=shahada",null],["/onboarding",null],["/onboarding?return=profile","exit"],["/onboarding?return=profile","verified-resume"],["/onboarding",null,"enabled"],["/onboarding",null,"disabled"],["/onboarding",null,"denied"]]){
+    try{await exercise(browser,mobile,path,returnCase,historyCase)}catch(e){failures.push(e);console.error("FAIL Shahada",mobile?"WebKit":"Chromium",path,returnCase,historyCase,e.message)}
    }
   }finally{await browser.close()}
  }
