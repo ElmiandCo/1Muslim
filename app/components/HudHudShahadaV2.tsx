@@ -251,6 +251,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
  useEffect(()=>{
   mounted.current=true;userId.current="";setAuthBlocked(false);const epoch=++identityEpoch.current;let activeComponent=true;
   let observedOwner:string|null|undefined;
+  const initialHistoryGeneration=previewEpoch.current;
   const current=()=>activeComponent&&identityEpoch.current===epoch;
   const blockAccount=(reason="Your account session changed. Reopen Shahada after signing in to continue.")=>{
    if(!current())return;
@@ -280,12 +281,21 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
     reminders.current.push(setTimeout(()=>{if(!current()||!mounted.current)return;if(onComplete)onComplete();else router.replace(readShahadaReturn(returnTo,false,false))},420));
     return;
    }
-   const initialHistory=await readShahadaHistoryChoice(db,user.id);
+   // An entry read can outlive pagehide before the first recording. Do not
+   // restore a pre-suspension preference after returning to a cached page.
+   const initialHistoryCurrent=()=>current()&&previewEpoch.current===initialHistoryGeneration&&!document.hidden;
+   let initialHistory:HistoryChoice="unknown";
+   if(initialHistoryCurrent()){
+    try{
+     const choice=await readShahadaHistoryChoice(db,user.id);
+     if(initialHistoryCurrent())initialHistory=choice;
+    }catch(error){if(initialHistoryCurrent())throw error}
+   }
    if(!current())return;
    setHistoryChoice(initialHistory);
    setState("ready");
    // A fresh user gesture is required before opening the microphone.
-   setMessage("Tap Start recording when you're ready.");
+   setMessage(initialHistory==="unknown"?"Check your saved history preference before continuing.":"Tap Start recording when you're ready.");
   })().catch(()=>{if(current())blockAccount()});
   const suspendPrivateCapture=()=>{
    // A backgrounded or cached page must not resume an old recording or expose its private words.

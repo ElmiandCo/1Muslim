@@ -439,3 +439,30 @@ test("Shahada rechecks unknown history before another capture or affirmation and
  assert.match(source,/onClick=\{\(\)=>void refreshHistoryChoice\(\)\}>Check history preference/);
  assert.doesNotMatch(body,/recordOnboardingHistory|\.upload\(|\.update\(/);
 });
+
+
+test("Shahada initial history lookup never restores a choice across page suspension",async()=>{
+ const source=readFileSync(new URL("../app/components/HudHudShahadaV2.tsx",import.meta.url),"utf8");
+ assert.ok(source.indexOf("const initialHistoryGeneration=previewEpoch.current;")<source.indexOf("const {data:{subscription}}=db.auth.onAuthStateChange"));
+ const start=source.indexOf("   // An entry read can outlive pagehide");
+ const end=source.indexOf("\n  })().catch",start);
+ assert.ok(start>=0&&end>start);
+ const body=source.slice(start,end).replace("let initialHistory:HistoryChoice=","let initialHistory=");
+ const run=new Function("env","with(env){return (async()=>{"+body+"})()}");
+ for(const scenario of ["normal","hidden-before","suspended-before","suspended-during","stale-denial","account-switch","fresh-denial"]){
+  const state={choice:"unknown",reads:0,ready:false,message:"",ownerCurrent:true};
+  const env={current:()=>state.ownerCurrent,previewEpoch:{current:scenario==="suspended-before"?2:1},initialHistoryGeneration:1,document:{hidden:scenario==="hidden-before"},db:{},user:{id:"member-a"},setHistoryChoice:v=>state.choice=v,setState:v=>state.ready=v==="ready",setMessage:v=>state.message=v,readShahadaHistoryChoice:async(db,id)=>{
+   assert.equal(id,"member-a");state.reads++;
+   if(["suspended-during","stale-denial"].includes(scenario))env.previewEpoch.current++;
+   if(scenario==="account-switch")state.ownerCurrent=false;
+   if(["stale-denial","fresh-denial"].includes(scenario))throw Error("denied");
+   return "enabled";
+  }};
+  if(scenario==="fresh-denial"){await assert.rejects(run(env),/denied/);assert.equal(state.ready,false);continue}
+  await run(env);
+  assert.equal(state.choice,scenario==="normal"?"enabled":"unknown",scenario);
+  assert.equal(state.ready,scenario!=="account-switch",scenario);
+  assert.equal(state.reads,["hidden-before","suspended-before"].includes(scenario)?0:1,scenario);
+  if(state.ready&&scenario!=="normal")assert.match(state.message,/Check your saved history preference/);
+ }
+});
