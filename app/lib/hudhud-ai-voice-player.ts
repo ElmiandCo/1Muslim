@@ -232,7 +232,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
    utterance.lang="en-US";utterance.rate=1;utterance.pitch=1;
    let done=false;
    const cancel=watchPlayback(Math.min(120000,Math.max(20000,text.length*125)),()=>finish(false));
-   const finish=(ok:boolean)=>{if(done)return;done=true;cancel();if(fallback===utterance)fallback=null;settle=null;resolve(ok)};
+   const finish=(ok:boolean)=>{if(done)return;done=true;cancel();if(fallback===utterance)fallback=null;if(settle===finish)settle=null;resolve(ok)};
    settle=finish;
    utterance.onstart=()=>{if(epoch===turn){onStart?.();events?.onOutput?.()}};
    utterance.onboundary=event=>{if(epoch===turn&&Number.isFinite(event.charIndex))events?.onBoundary?.(event.charIndex)};
@@ -274,6 +274,9 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
   resetStall();
   try{
    const response=await postVoice(text,signal.signal,true);
+   // A response may resolve just as a new turn retires this request. Never
+   // attach its output graph or spectrum to the new turn.
+   if(epoch!==turn||signal.signal.aborted)return {played:false,started};
    if(!response.ok||!response.body||!response.headers.get("content-type")?.startsWith("audio/L16"))return {played:false,started:false};
    const reader=response.body.getReader();
    // Give Safari's output route time to settle before the first voiced sample.
@@ -295,7 +298,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
     // Passive tap of the *existing* TTS PCM graph; no new microphone or player.
     attachSpectrum(ctx,output,events?.onOutput);
    const schedule=(bytes:Uint8Array)=>{
-    if(bytes.byteLength<2||epoch!==turn)return;
+    if(bytes.byteLength<2||epoch!==turn||signal.signal.aborted)return;
     const samples=Math.floor(bytes.byteLength/2);
     const buffer=ctx.createBuffer(1,samples,24000),channel=buffer.getChannelData(0);
     const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
@@ -327,6 +330,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
    };
    while(epoch===turn){
     const {value,done}=await reader.read();
+    if(epoch!==turn||signal.signal.aborted)return {played:false,started};
     if(done)break;
     resetStall();
     if(!value?.byteLength)continue;
@@ -357,7 +361,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
     if(!sources.has(finalSource)){resolve(epoch===turn);return}
     let done=false;
     const cancel=watchPlayback(Math.min(120000,Math.max(15000,(nextAt-ctx.currentTime)*1000+5000)),()=>finish(false));
-    const finish=(value:boolean)=>{if(done)return;done=true;cancel();settle=null;resolve(value)};
+    const finish=(value:boolean)=>{if(done)return;done=true;cancel();if(settle===finish)settle=null;resolve(value)};
     settle=finish;
     finalSource.addEventListener("ended",()=>finish(epoch===turn),{once:true});
    });
@@ -409,6 +413,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
      if(progressTimer!==null)clearInterval(progressTimer);
      player.onplaying=null;player.onended=null;player.onerror=null;
      if(!success)player.pause();
+     if(settle===finish)settle=null;
      resolve(success);
     };
     settle=finish;
@@ -437,7 +442,8 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
     player.onended=()=>finish(true);player.onerror=()=>finish(false);
     if(!playbackPaused)void player.play().catch(()=>finish(false));
    });
-   settle=null;
+   // An old promise continuation must not clear the next turn\'s stop hook.
+   if(epoch!==turn||signal.signal.aborted)return false;
    if(played&&heardAudio&&epoch===turn&&!signal.signal.aborted&&events?.onOriginalAudio){
     const durationMs=player.duration*1000;
     const original:HudHudOriginalAudio=bytes.size>ORIGINAL_AUDIO_LIMIT

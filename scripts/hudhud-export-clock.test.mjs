@@ -90,3 +90,37 @@ test("original PCM playback separates EOF from the network watchdog and recogniz
  fire();
  assert.equal(await pending,true);assert.equal(cleans,1);
 });
+
+
+test("retired narration requests cannot attach a PCM graph or erase a newer playback stop hook",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const source=readFileSync(new URL("../app/lib/hudhud-ai-voice-player.ts",import.meta.url),"utf8");
+ const pcmStart=source.indexOf("   const response=await postVoice(text,signal.signal,true);");
+ const pcmEnd=source.indexOf("   if(!response.ok",pcmStart);
+ const readStart=source.indexOf("    const {value,done}=await reader.read();");
+ const readEnd=source.indexOf("    if(done)break;",readStart);
+ const mp3Start=source.indexOf("   });",source.indexOf("    if(!playbackPaused)void player.play()"))+6;
+ const mp3End=source.indexOf("   if(played&&heardAudio",mp3Start);
+ assert.ok(pcmStart>=0&&pcmEnd>pcmStart&&readStart>=0&&readEnd>readStart&&mp3End>mp3Start);
+ const afterFetch=new Function("postVoice","signal","epoch","turn","started","text","return (async()=>{"+source.slice(pcmStart,pcmEnd)+"return 'attach'})()");
+ const afterRead=new Function("reader","signal","epoch","turn","started","return (async()=>{"+source.slice(readStart,readEnd)+"return 'schedule'})()");
+ const signal={signal:{aborted:false}};
+ const aborted={signal:{aborted:true}};
+ for(const [fn,provider,allowed] of [[afterFetch,async()=>({}),"attach"],[afterRead,{read:async()=>({done:false,value:new Uint8Array(2)})},"schedule"]]){
+  assert.equal(await fn(provider,signal,2,2,true,"fixture"),allowed);
+  assert.deepEqual(await fn(provider,signal,3,2,true,"fixture"),{played:false,started:true});
+  assert.deepEqual(await fn(provider,aborted,2,2,true,"fixture"),{played:false,started:true});
+ }
+ const next=()=>{};
+ const afterMp3=new Function("epoch","turn","signal","settle","return (()=>{"+source.slice(mp3Start,mp3End)+"return settle})()");
+ assert.equal(afterMp3(3,2,signal,next),false);
+ assert.equal(afterMp3(2,2,aborted,next),false);
+ assert.equal(afterMp3(2,2,signal,next),next);
+ const begin=source.indexOf("    const finish=(success:boolean)=>{");
+ const end=source.indexOf("    settle=finish;",begin);
+ assert.ok(begin>=0&&end>begin);
+ const finishBody=source.slice(begin,end).replace("(success:boolean)","(success)");
+ const finishMp3=new Function("settle","next","let finished=false,cancelStart=null,progressTimer=null;const player={pause(){}};let result;const resolve=v=>result=v;"+finishBody+"settle=finish;if(next)settle=next;finish(false);return {settle,result}");
+ assert.deepEqual(finishMp3(null,null),{settle:null,result:false});
+ assert.deepEqual(finishMp3(null,next),{settle:next,result:false});
+});
