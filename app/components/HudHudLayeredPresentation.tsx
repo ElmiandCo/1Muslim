@@ -41,7 +41,7 @@ import {hudHudImageTopics} from "../lib/hudhud-image-subject";
 import {hudHudPublicTopicsInAnswer,hudHudPublicBeatFocus} from "../lib/hudhud-public-scene-topics";
 import {visualEvidence,visualLock} from "../lib/hudhud-open-visual-intent";
 import {hudHudVisualKeywordCues} from "../lib/hudhud-visual-keyword-timeline";
-import {hudHudAssignSpokenPhotos,hudHudCarryPhotoForScene,hudHudPhotoMatchesSpokenCue,hudHudPhotoForPresentation,hudHudPhotoReservedForOtherScene,hudHudRecordPhotoFailure,hudHudReserveSpokenPhotos,hudHudSpokenCueAtChar,hudHudVisualIndexForPresentation} from "../lib/hudhud-spoken-photo-sync";
+import {hudHudAssignSpokenPhotos,hudHudCarryPhotoForScene,hudHudPhotoMatchesSpokenCue,hudHudNextAssignedPhotoSrc,hudHudPhotoForPresentation,hudHudPhotoReservedForOtherScene,hudHudRecordPhotoFailure,hudHudReserveSpokenPhotos,hudHudSpokenCueAtChar,hudHudVisualIndexForPresentation} from "../lib/hudhud-spoken-photo-sync";
 import {hudHudFamilyPhotoMetadataAllowed,hudHudConversationNeedsNoWebPhotos,hudHudPhotoIsSuitableDisplayFormat} from "../lib/hudhud-family-visual-safety.ts";
 import {hudHudDiversePhotoSequence} from "../lib/hudhud-photo-variety.ts";
 import {hudHudPhotoIsRelevant,hudHudVideoIsRelevant,hudHudSourceMatchesSubject,hudHudCarBrandMatches} from "../lib/hudhud-media-relevance";
@@ -543,18 +543,19 @@ export default function HudHudLayeredPresentation({
 
  // Only one next phrase asset is warmed. A missing/untrusted source never
  // substitutes an image of a different subject or starts new audio.
+ const nextSpokenPhotoSrc=keywordSync&&storyboard?hudHudNextAssignedPhotoSrc(
+  spokenVisualCues,storyboard.activeChar,next=>{
+   const found=spokenAssignments.get(next.query.trim().toLowerCase());
+   const src=found&&(safeGalleryUrl(found.imageUrl)||safeGalleryUrl(found.thumbnailUrl));
+   return src&&!blockedPhotos.has(src)?src:null;
+  }
+ ):null;
  useEffect(()=>{
-  if(!keywordSync||!storyboard)return;
-  const next=spokenVisualCues.find(cue=>cue.start>storyboard.activeChar&&
-   cue.start-storyboard.activeChar<=180);
-  if(!next)return;
-  const found=spokenAssignments.get(next.query.trim().toLowerCase());
-  const nextSrc=found&&(safeGalleryUrl(found.imageUrl)||safeGalleryUrl(found.thumbnailUrl));
-  if(!nextSrc||blockedPhotos.has(nextSrc))return;
+  if(!nextSpokenPhotoSrc)return;
   const preloader=new Image();
-  preloader.referrerPolicy="no-referrer";preloader.src=nextSrc;
+  preloader.referrerPolicy="no-referrer";preloader.src=nextSpokenPhotoSrc;
   if(preloader.decode)void preloader.decode().catch(()=>{});
- },[keywordSync,storyboard?.activeChar,spokenVisualCues,spokenAssignments,rejectedPhotoUrls,failedPhotoUrls,rejectedByOwner]);
+ },[presentationKey,nextSpokenPhotoSrc]);
  const exactBeat=sentenceSubject(question,activeVisualBeat,visualIndex===liveIndex&&!browsing?storyboard?.activeChar??0:0);
  const photoContenders=useMemo(()=>{
   const next:HudHudQueuedPhoto[]=[];

@@ -1058,3 +1058,25 @@ test("Shared Explore cache keeps distinct captions and refreshes source provenan
  clear();
  assert.deepEqual(get("family trip"),[]);
 });
+
+
+test("Prefetch skips missing or rejected future beats without warming every speech boundary",()=>{
+ const {spokenPhotos}=hudHudMediaTestModules();
+ const cues=hudHudVisualKeywordCues("Explain Muslim family travel","1. Planning Salah: Stop for prayers.\n2. Halal Food: Bring meals.\n3. Entertainment and Learning: Read books.\n4. Family Bonding: Spend time together.");
+ assert.equal(cues.length,4);
+ const photo={title:"Family together outdoors",imageUrl:"https://fixture.invalid/bonding.jpg"};
+ const assignments=spokenPhotos.hudHudAssignSpokenPhotos(cues,[photo]);
+ const resolve=cue=>assignments.get(cue.query.trim().toLowerCase())?.imageUrl||null;
+ const next=spokenPhotos.hudHudNextAssignedPhotoSrc;
+ assert.equal(next(cues,cues[0].start,resolve),photo.imageUrl);
+ assert.equal(next(cues,cues[0].start+1,resolve),photo.imageUrl);
+ assert.equal(next(cues,cues[0].start,()=>null),null);
+ assert.equal(next(cues,cues[0].start,resolve,1),null);
+ assert.equal(next(cues,cues[3].start,resolve),null);
+ assert.equal(next(cues,-1,resolve),null);
+ assert.equal(next(cues,NaN,resolve),null);
+ const component=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
+ assert.ok(component.includes("hudHudNextAssignedPhotoSrc("));
+ assert.ok(component.includes("return src&&!blockedPhotos.has(src)?src:null;"));
+ assert.ok(component.includes("},[presentationKey,nextSpokenPhotoSrc]);"));
+});

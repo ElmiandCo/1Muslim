@@ -301,3 +301,19 @@ export function hudHudNextSpokenPhoto<T extends HudHudCueImage>(
  const photo=hudHudAssignSpokenPhotos(cues,photos).get(next.query.trim().toLowerCase());
  return photo?{cue:next,photo}:null;
 }
+
+/** Warm the first available future assignment, not an unrelated fallback.
+ * Missing or blocked beats do not prevent prefetching the next eligible beat.
+ * The caller supplies the current presentation's already vetted allocation. */
+export function hudHudNextAssignedPhotoSrc(
+ cues:readonly HudHudKeywordCue[],activeChar:number,
+ resolve:(cue:HudHudKeywordCue)=>string|null,maxAhead=180
+):string|null{
+ if(!Number.isFinite(activeChar)||activeChar<0||!Number.isFinite(maxAhead)||maxAhead<=0)return null;
+ for(const cue of cues){
+  if(cue.start<=activeChar||cue.start-activeChar>maxAhead)continue;
+  const src=resolve(cue);
+  if(src)return src;
+ }
+ return null;
+}
