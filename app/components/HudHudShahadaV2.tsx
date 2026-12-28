@@ -57,6 +57,8 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
  const [terms,setTerms]=useState(false);
  const [historyEnabled,setHistoryEnabled]=useState(false);
  const [historyChoice,setHistoryChoice]=useState<HistoryChoice>("unknown");
+ const [historyCheckError,setHistoryCheckError]=useState(false);
+ const historyCheckSerial=useRef(0);
  const [heardError,setHeardError]=useState(false);
  const [speaking,setSpeaking]=useState(false);
  const [previewUrl,setPreviewUrl]=useState<string|null>(null);
@@ -133,6 +135,23 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
   else if(accept)failAccepted();
   s.stream.getTracks().forEach(t=>t.stop());
  },[stopGuidance,clearPreview]);
+ // After backgrounding or an uncertain history save, resolve the preference before another capture.
+ // Never carry an unsaved opt-in across suspension or implicitly write an existing preference.
+ const refreshHistoryChoice=useCallback(async()=>{
+  const owner=userId.current,epoch=identityEpoch.current,generation=previewEpoch.current,serial=++historyCheckSerial.current;
+  const current=()=>mounted.current&&Boolean(owner)&&userId.current===owner&&identityEpoch.current===epoch&&previewEpoch.current===generation&&historyCheckSerial.current===serial&&!document.hidden&&!saved.current;
+  if(!current())return;
+  setHistoryCheckError(false);
+  try{
+   const db=createClient();
+   const {data:{user},error}=await db.auth.getUser();
+   if(!current())return;
+   if(error||!user||user.id!==owner||user.is_anonymous===true)throw Error("Session not confirmed");
+   const choice=await readShahadaHistoryChoice(db,owner);
+   if(!current())return;
+   setHistoryEnabled(false);setHistoryChoice(choice);
+  }catch{if(current())setHistoryCheckError(true)}
+ },[]);
  const finalize=useCallback(async(method:"speech-recognition-semantic-match"|"self-attested-checkbox",clip?:Blob)=>{
   const owner=userId.current,epoch=identityEpoch.current,previewGeneration=previewEpoch.current;
   const current=()=>mounted.current&&Boolean(owner)&&userId.current===owner&&identityEpoch.current===epoch;
@@ -295,7 +314,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
  const begin=useCallback(async()=>{
-  if(!terms||active.current||saved.current||!userId.current||!mounted.current||document.hidden)return;
+  if(!terms||active.current||saved.current||!userId.current||!mounted.current||document.hidden||historyChoice==="unknown")return;
   const token=attempts.current.begin();if(token===null)return;
   stopGuidance();setReviewPending(false);setHeardError(false);setHeardSpeech(false);setTranscript("");setTypedDeclaration("");setRetryMic(false);setSeconds(60);setState("permission");setMessage("");
   const navigatorMedia=navigator.mediaDevices;
@@ -414,7 +433,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
    const permission=e instanceof DOMException&&["NotAllowedError","PermissionDeniedError"].includes(e.name);
    setMessage(permission?"Allow microphone access in your browser, then restart the microphone or type your declaration.":"The microphone isn’t ready. Restart it or type your declaration.");
   }
- },[language,stop,stopGuidance,terms]);
+ },[language,stop,stopGuidance,terms,historyChoice]);
  const openTyping=()=>{
   stop(false);stopGuidance();setTranscript("");setTypedDeclaration("");setManual(false);setMessage("");setState("typing");
  };
@@ -441,7 +460,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
   }catch{setSpeaking(false)}
  };
  const completeManual=()=>{
-  if(!manual||!terms||(state==="typing"&&!hasShahada(typedDeclaration)))return;
+  if(!manual||!terms||(state==="typing"&&!hasShahada(typedDeclaration))||historyChoice==="unknown")return;
   stop(false);stopGuidance();void finalizeRef.current("self-attested-checkbox");
  };
  const exit=()=>{
@@ -455,7 +474,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
   if(onComplete){onComplete();return}
   router.replace(readShahadaReturn(returnTo,true));
  };
- const accountTerms=<div className="hudV2HistoryTerms"><p className="hudV2PrivacyNote">{HUDHUD_HISTORY_NOTICE}</p>{historyChoice==="initial"?<label className="hudV2Check"><input type="checkbox" checked={historyEnabled} onChange={e=>setHistoryEnabled(e.target.checked)}/> Save my HudHud history to my account (optional, initial choice only).</label>:<p className="hudV2PrivacyNote" role="status">{historyChoice==="unknown"?"Your saved history preference will be checked before continuing.":`Last checked: account history ${historyChoice==="enabled"?"on":"off"}.`} Existing choices can be changed in Settings, not by repeating Shahada.</p>}<label className="hudV2Check"><input type="checkbox" checked={terms} onChange={e=>setTerms(e.target.checked)}/> I agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">community terms</a> and <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</label></div>;
+ const accountTerms=<div className="hudV2HistoryTerms"><p className="hudV2PrivacyNote">{HUDHUD_HISTORY_NOTICE}</p>{historyChoice==="initial"?<label className="hudV2Check"><input type="checkbox" checked={historyEnabled} onChange={e=>setHistoryEnabled(e.target.checked)}/> Save my HudHud history to my account (optional, initial choice only).</label>:<p className="hudV2PrivacyNote" role="status">{historyChoice==="unknown"?"Check your saved history preference before continuing.":`Last checked: account history ${historyChoice==="enabled"?"on":"off"}.`} Existing choices can be changed in Settings, not by repeating Shahada.</p>}{historyChoice==="unknown"&&<><button type="button" className="hudV2QuietButton" onClick={()=>void refreshHistoryChoice()}>Check history preference</button>{historyCheckError&&<p role="alert">Could not confirm your history preference. Try again before continuing.</p>}</>}<label className="hudV2Check"><input type="checkbox" checked={terms} onChange={e=>setTerms(e.target.checked)}/> I agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">community terms</a> and <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</label></div>;
  return <section className={"hudV2Shahada "+(embedded?"isEmbedded":"")} aria-label="HudHud Shahada">
   {!embedded&&<header className="hudV2Brand"><button type="button" onClick={exit} aria-label="Back to 1Muslim">1Muslim<span>.live</span></button></header>}
   <div className="hudV2ShahadaBody">
@@ -486,7 +505,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
      <button type="button" className="hudV2HelpListen" onClick={reciteExample}>▶ Hear the Shahada</button>
      <label className="hudV2Check"><input type="checkbox" checked={manual} onChange={e=>setManual(e.target.checked)}/> I sincerely affirm this Shahada myself.</label>
      {accountTerms}
-     <div className="hudV2HelpActions"><button onClick={back} type="button">← Back</button><button className="isPrimary" disabled={!manual||!terms||saved.current} onClick={completeManual} type="button">Continue →</button></div>
+     <div className="hudV2HelpActions"><button onClick={back} type="button">← Back</button><button className="isPrimary" disabled={!manual||!terms||saved.current||historyChoice==="unknown"} onClick={completeManual} type="button">Continue →</button></div>
     </div>:<>
     <HudHudShahadaGuide
       state={state} seconds={seconds} heardSpeech={heardSpeech}
@@ -506,12 +525,12 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
      <details><summary>Read the declaration</summary><p dir="auto" lang={language}>{language==="ar"?SHAHADA_ARABIC:SHAHADA_ENGLISH}</p></details>
      <label className="hudV2Check"><input type="checkbox" checked={manual} onChange={e=>setManual(e.target.checked)}/> I sincerely affirm this Shahada myself.</label>
      {accountTerms}
-     <div className="hudV2HelpActions"><button type="button" onClick={back}>← Back</button><button type="button" className="isPrimary" disabled={!manual||!terms||!hasShahada(typedDeclaration)||saved.current} onClick={completeManual}>Continue →</button></div>
+     <div className="hudV2HelpActions"><button type="button" onClick={back}>← Back</button><button type="button" className="isPrimary" disabled={!manual||!terms||!hasShahada(typedDeclaration)||saved.current||historyChoice==="unknown"} onClick={completeManual}>Continue →</button></div>
     </div>}
     {(state==="ready"||state==="unavailable")&&<p id={privacyNoteId} className="hudV2PrivacyNote">Your browser may use its speech-recognition service to process your voice. If the Shahada is recognized, we save the recording in the private Shahada vault. You can choose a written affirmation in Help without recording.</p>}
     {(state==="ready"||state==="unavailable")&&accountTerms}
     <div className="hudV2ShahadaActions">
-     {(state==="ready"||state==="unavailable")&&<button type="button" className="hudV2Primary" aria-describedby={privacyNoteId} disabled={!terms} onClick={()=>void begin()}>{retryMic?"Restart microphone":"Start recording"}</button>}
+     {(state==="ready"||state==="unavailable")&&<button type="button" className="hudV2Primary" aria-describedby={privacyNoteId} disabled={!terms||historyChoice==="unknown"} onClick={()=>void begin()}>{retryMic?"Restart microphone":"Start recording"}</button>}
      {state==="permission"&&<button type="button" className="hudV2QuietButton" onClick={()=>{stop(false);setState("ready");setMessage("Microphone request cancelled. Tap Start when you're ready.");}}>Cancel microphone request</button>}
      {state==="listening"&&<><button type="button" className="hudV2QuietButton" onClick={()=>{stop(false);stopGuidance();setState("ready");setMessage("Recording paused. Tap Start when you're ready.");}}>Pause</button><button type="button" className="hudV2QuietButton" onClick={()=>{stop(false);stopGuidance();void begin()}}>Restart microphone</button></>}
      {(state==="ready"||state==="unavailable"||state==="listening"||state==="permission")&&<button type="button" className="hudV2QuietButton" onClick={openTyping}>Type declaration</button>}

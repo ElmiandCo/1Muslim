@@ -188,6 +188,13 @@ async function exercise(browser,mobile,path,returnCase=null,historyCase="initial
   await button(start).waitFor();
   assert.equal(await button(start).isEnabled(),false,tag+" no implicit consent after suspension");
   assert.equal(await signal.getAttribute("data-confirmed"),"false");
+  // The initial preference is unknown after pagehide; re-check before any new capture.
+  await terms.check();
+  assert.equal(await button(start).isEnabled(),false,tag+" unknown history cannot start capture");
+  await tap("Check history preference");
+  await historyBox.waitFor();
+  assert.equal(await historyBox.isChecked(),false,tag+" interrupted unsaved opt-in stays off");
+  assert.equal(await page.evaluate(()=>window.releaseShahadaProbe.calls),5,tag+" preference check does not capture");
   await tap("Type declaration");
   await root.getByRole("textbox",{name:/Type your Shahada/}).waitFor();
   assert.equal(await button("Continue →").isEnabled(),false,tag+" incomplete typed fallback cannot submit");

@@ -257,7 +257,7 @@ test("Shahada recovery preserves the existing optional history choice and accoun
  const source=readFileSync(new URL("../app/components/HudHudShahadaV2.tsx",import.meta.url),"utf8");
  assert.match(source,/const \[historyEnabled,setHistoryEnabled\]=useState\(false\)/);
  assert.match(source,/const begin=useCallback\(async\(\)=>\{\s*if\(!terms\|\|active\.current/);
- assert.match(source,/aria-describedby=\{privacyNoteId\} disabled=\{!terms\}/);
+ assert.match(source,/aria-describedby=\{privacyNoteId\} disabled=\{!terms\|\|historyChoice==="unknown"\}/);
  assert.match(source,/if\(!manual\|\|!terms\|\|\(state==="typing"/);
  const finalize=source.slice(source.indexOf("const finalize=useCallback"),source.indexOf("const finalizeRef="));
  assert.match(finalize,/if\(!terms\)throw Error\(/);
@@ -407,4 +407,35 @@ test("Shahada reads only the existing owner-scoped history preference and reject
   const db={from(table){assert.equal(table,"hudhud_memory_preferences");return{select(columns){assert.equal(columns,"enabled");return{eq(key,value){assert.equal(key,"user_id");assert.equal(value,"member-a");return{maybeSingle:async()=>({data,error})}}}}}}};
   if(expected)assert.equal(await read(db,"member-a"),expected);else await assert.rejects(read(db,"member-a"),/Could not confirm/);
  }
+});
+
+test("Shahada rechecks unknown history before another capture or affirmation and drops stale replies",async()=>{
+ const source=readFileSync(new URL("../app/components/HudHudShahadaV2.tsx",import.meta.url),"utf8");
+ const start=source.indexOf("const refreshHistoryChoice=useCallback(async()=>{");
+ const end=source.indexOf(" },[]);",start);
+ assert.ok(start>=0&&end>start);
+ const body=source.slice(source.indexOf("=>{",start)+3,end);
+ const run=new Function("env","with(env){return (async()=>{"+body+"})()}");
+ for(const scenario of ["initial","enabled","disabled","denied","account-switch","pagehide","anonymous","hidden","saving","superseded"]){
+  const state={choice:"unknown",checked:true,error:false,reads:0};
+  const env={userId:{current:"member-a"},identityEpoch:{current:1},previewEpoch:{current:1},historyCheckSerial:{current:0},mounted:{current:true},document:{hidden:scenario==="hidden"},saved:{current:scenario==="saving"},setHistoryCheckError:x=>state.error=x,setHistoryEnabled:x=>state.checked=x,setHistoryChoice:x=>state.choice=x,createClient:()=>({auth:{getUser:async()=>({data:{user:{id:"member-a",is_anonymous:scenario==="anonymous"}}})}}),readShahadaHistoryChoice:async(db,owner)=>{
+   assert.equal(owner,"member-a");state.reads++;
+   if(scenario==="denied")throw Error("denied");
+   if(scenario==="account-switch")env.identityEpoch.current++;
+   if(scenario==="pagehide")env.previewEpoch.current++;
+   if(scenario==="superseded")env.historyCheckSerial.current++;
+   return ["initial","enabled","disabled"].includes(scenario)?scenario:"enabled";
+  }};
+  await run(env);
+  const success=["initial","enabled","disabled"].includes(scenario);
+  assert.equal(state.choice,success?scenario:"unknown",scenario);
+  assert.equal(state.checked,!success,scenario);
+  assert.equal(state.error,["denied","anonymous"].includes(scenario),scenario);
+  assert.equal(state.reads,["anonymous","hidden","saving"].includes(scenario)?0:1,scenario);
+ }
+ const begin=source.slice(source.indexOf("const begin=useCallback"),source.indexOf("const openTyping="));
+ assert.ok(begin.indexOf('historyChoice==="unknown"')>=0&&begin.indexOf('historyChoice==="unknown"')<begin.indexOf("requestShahadaMicrophone("));
+ assert.match(source,/if\(!manual\|\|!terms\|\|\(state==="typing"&&!hasShahada\(typedDeclaration\)\)\|\|historyChoice==="unknown"\)return/);
+ assert.match(source,/onClick=\{\(\)=>void refreshHistoryChoice\(\)\}>Check history preference/);
+ assert.doesNotMatch(body,/recordOnboardingHistory|\.upload\(|\.update\(/);
 });
