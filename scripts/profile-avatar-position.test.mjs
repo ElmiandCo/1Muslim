@@ -41,7 +41,8 @@ test("Home Messenger keeps saved profile photos and accessible compact filters",
  assert.equal(messengerAvatarUrl({avatar_config:{selectedAvatarUrl:"/assets/avatars/GoldenSister-female.jpg"}}),"/assets/avatars/GoldenSister-female.jpg");
  assert.equal(messengerAvatarUrl({avatar_url:"javascript:alert(1)"}),"/assets/avatars/default-male.jpg");
  assert.ok(source.includes('select("id,avatar_url").in("id",ids)'));
- assert.ok(source.includes('setCandidates(await enrichHomeAvatarProfiles(db,rows))'));
+ assert.ok(source.includes('const enriched=await enrichHomeAvatarProfiles(db,rows,valid)'));
+ assert.ok(source.includes('setCandidates(enriched)'));
  assert.ok(source.includes('aria-pressed={filter===x}'));
  assert.ok(source.includes('Sign in to view and send messages.'));
  assert.ok(css.includes("object-position:center;border-radius:50%"));
@@ -78,4 +79,11 @@ test("Home Messenger stops chained inbox reads when the owner-scoped chooser unm
  for(const checkpoint of ["if(!valid())return;\n  if(err)","if(!valid())return;\n   if(profileError)","if(!valid())return;\n    if(basic.error)","as Profile[],valid);if(!valid())return;","if(!valid())return;\n   const {data:recent}","if(!valid())return;\n   const last="])assert.ok(inbox.includes(checkpoint),checkpoint);
  const enrichment=source.slice(source.indexOf("async function enrichHomeAvatarProfiles"),source.indexOf("export default function HomeMessagesChooser"));
  assert.equal(enrichment.split("if(!valid())return rows;").length-1,3);
+});
+
+
+test("Home Messenger member search retires pending requests on query change or owner teardown",()=>{
+ const source=readFileSync(new URL("../app/components/HomeMessagesChooser.tsx",import.meta.url),"utf8");
+ const search=source.slice(source.indexOf("const findPeople=async"),source.indexOf("const start=async"));
+ for(const checkpoint of ["if(!uid||!valid())return","user?.id!==uid","await request;\n  if(!valid())return;","limit(200);\n   if(!valid())return;","enrichHomeAvatarProfiles(db,rows,valid);\n  if(!valid())return;","alive&&viewerActive.current","alive=false;clearTimeout(t)"])assert.ok(search.includes(checkpoint),checkpoint);
 });
