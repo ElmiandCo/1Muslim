@@ -89,7 +89,7 @@ function drawerLifecycleFixture(source){
   ACCOUNT_RECENTS_CHANGED:"changed",CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail}}};
  const cleanup=new Function(...Object.keys(args),effect)(...Object.values(args));
  const mutate=new Function(...Object.keys(args),update+"\nreturn update;")(...Object.values(args));
- return {snapshot:()=>({calls,rows:rows.length,writes}),event:k=>events.get(k)(),refresh:()=>auth("TOKEN_REFRESHED",{user}),
+ return {snapshot:()=>({calls,rows:rows.length,writes}),event:k=>events.get(k)(),refresh:()=>auth("TOKEN_REFRESHED",{user}),signOut:()=>auth("SIGNED_OUT",null),switchOwner:()=>auth("SIGNED_IN",{user:{id:"other-synthetic-owner",is_anonymous:false}}),signIn:()=>auth("SIGNED_IN",{user}),
   hold:()=>{holdNext=true},release:()=>release(),mutate,cleanup};
 }
 const flushDrawer=async()=>{for(let i=0;i<8;i++)await Promise.resolve()};
@@ -162,5 +162,26 @@ test("account switch rejects a stale verified owner until the announced owner is
   f.returnOther();f.fire("focus");await flushDrawer();f.action("other-synthetic-owner");
   assert.deepEqual(f.snapshot(),{calls:3,writes:3});
   assert.deepEqual(f.owners(),["synthetic-owner","other-synthetic-owner","other-synthetic-owner"]);
+ }finally{f.cleanup()}
+});
+
+
+test("queued drawer refresh cannot restore private rows after sign-out",async()=>{
+ const f=drawerLifecycleFixture(readFileSync(new URL("../app/search/AccountRecentGroups.tsx",import.meta.url),"utf8"));
+ try{
+  await flushDrawer();assert.deepEqual(f.snapshot(),{calls:1,rows:1,writes:0});
+  f.refresh();f.signOut();f.event("visibilitychange");await flushDrawer();
+  assert.deepEqual(f.snapshot(),{calls:1,rows:0,writes:0});
+  await f.mutate("clear");assert.equal(f.snapshot().writes,0);
+  f.signIn();await flushDrawer();assert.deepEqual(f.snapshot(),{calls:2,rows:1,writes:0});
+ }finally{f.cleanup()}
+});
+test("old drawer owner stays cleared after account switch even when pageshow returns stale auth",async()=>{
+ const f=drawerLifecycleFixture(readFileSync(new URL("../app/search/AccountRecentGroups.tsx",import.meta.url),"utf8"));
+ try{
+  await flushDrawer();assert.deepEqual(f.snapshot(),{calls:1,rows:1,writes:0});
+  f.switchOwner();f.event("pagehide");f.event("pageshow");await flushDrawer();
+  assert.deepEqual(f.snapshot(),{calls:1,rows:0,writes:0});
+  await f.mutate("clear");assert.equal(f.snapshot().writes,0);
  }finally{f.cleanup()}
 });
