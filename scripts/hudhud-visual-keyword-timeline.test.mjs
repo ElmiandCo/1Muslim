@@ -1250,3 +1250,24 @@ test("Presenter reserves a surviving rendition after a decode failure without re
  assert.ok(source.includes("const src=viablePhotoSrc(photo)"));
  assert.ok(source.includes("seen.add(candidateKey);return [{...photo,imageUrl:src}]"));
 });
+
+test("Raw storyboard image and gallery entries cannot bypass the vetted presentation pool",()=>{
+ const source=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
+ const block=source.match(/const (?:rawFirst|first)=part\.kind==="image"[\s\S]*?(?=\n   const matching=)/)?.[0];
+ assert.ok(block);
+ const select=new Function("part","viablePhotoSrc","mediaPhotos",block+"return first;");
+ const full="https://fixture.invalid/prayer.jpg?width=1280",thumb="https://fixture.invalid/prayer.jpg?width=320";
+ const raw={imageUrl:full,thumbnailUrl:thumb,title:"Family prayer"};
+ const recovered={...raw,imageUrl:thumb};
+ const wrongCaption={...recovered,title:"Sports car"};
+ const img={kind:"image",image:raw},expanded={kind:"image-expanded",image:raw},gallery={kind:"gallery",images:[raw]};
+ assert.equal(select(img,()=>full,[raw]),raw);
+ assert.equal(select(img,()=>thumb,[recovered]),recovered);
+ assert.equal(select(expanded,()=>thumb,[recovered]),recovered);
+ assert.equal(select(gallery,()=>thumb,[recovered]),recovered);
+ assert.equal(select(img,()=>null,[raw]),null);
+ assert.equal(select(img,()=>full,[]),null);
+ assert.equal(select(img,()=>thumb,[wrongCaption]),null);
+ assert.equal(select(gallery,()=>null,[]),null);
+ assert.equal(select({kind:"verse"},()=>full,[raw]),null);
+});

@@ -415,8 +415,12 @@ export default function HudHudLayeredPresentation({
    const scopedSubject=sentenceSubject(question,beat,0);
    const topical=sceneVisualTopics[index];
    const named=hudHudNamedSceneSubject(beat);
-   const first=part.kind==="image"||part.kind==="image-expanded"?part.image:
+   // Storyboard images originate in line.images. Do not reintroduce a raw
+   // storyboard URL after the shared pool has rejected or normalized it.
+   const rawFirst=part.kind==="image"||part.kind==="image-expanded"?part.image:
     part.kind==="gallery"?part.images[0]:null;
+   const firstSrc=rawFirst&&viablePhotoSrc(rawFirst);
+   const first=firstSrc?mediaPhotos.find(item=>item.imageUrl===firstSrc&&item.title===rawFirst?.title)||null:null;
    const matching=selectHudHudScenePhoto(mediaPhotos,beat,visualQuestion);
    // A picture must match THIS explanation beat; source order and unrelated
    // category matches never outrank an exact named-topic caption.
