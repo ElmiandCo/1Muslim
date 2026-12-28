@@ -1224,3 +1224,29 @@ test("Presentation rejects all renditions of explicitly rejected photos but retr
  assert.ok(source.includes("seen.has(candidateKey)||isBlockedPhoto(src)"));
  assert.ok(source.includes("!isBlockedPhoto(directedPhoto.src)"));
 });
+
+
+test("Presenter reserves a surviving rendition after a decode failure without reviving rejected assets",async()=>{
+ const {hudHudPhotoAssetKey}=await import("../app/lib/hudhud-smart-photo-filmstrip.ts");
+ const source=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
+ const helper=source.match(/const viablePhotoSrc=([\s\S]*?\n \};)/)?.[1];
+ assert.ok(helper);
+ const make=new Function("safeGalleryUrl","rejectedAssetKeys","failedSourceUrls","hudHudPhotoAssetKey",
+  "return "+helper.replace("(photo:{imageUrl?:unknown;thumbnailUrl?:unknown})","(photo)").replace("(src):src is string=>","(src)=>"));
+ const p="https://fixture.invalid/";
+ const safe=value=>typeof value==="string"&&value.startsWith(p)?value:null;
+ const choose=(failed=[],rejected=[])=>make(safe,new Set(rejected.map(hudHudPhotoAssetKey)),new Set(failed),hudHudPhotoAssetKey);
+ const full=p+"meal.jpg?width=1280",thumb=p+"meal.jpg?width=320";
+ const photo={imageUrl:full,thumbnailUrl:thumb};
+ assert.equal(choose()(photo),full);
+ assert.equal(choose([full])(photo),thumb);
+ assert.equal(choose([thumb])(photo),full);
+ assert.equal(choose([full,thumb])(photo),null);
+ assert.equal(choose([],[thumb])(photo),null);
+ assert.equal(choose([],[full])({imageUrl:full,thumbnailUrl:p+"alternate.jpg"}),null);
+ assert.equal(choose([],[p+"alternate.jpg"])({imageUrl:full,thumbnailUrl:p+"alternate.jpg"}),null);
+ assert.equal(choose()({imageUrl:"javascript:bad",thumbnailUrl:thumb}),thumb);
+ assert.equal(choose([full])({imageUrl:full,thumbnailUrl:"javascript:bad"}),null);
+ assert.ok(source.includes("const src=viablePhotoSrc(photo)"));
+ assert.ok(source.includes("seen.add(candidateKey);return [{...photo,imageUrl:src}]"));
+});

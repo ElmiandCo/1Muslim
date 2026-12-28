@@ -197,6 +197,13 @@ export default function HudHudLayeredPresentation({
  const rejectedAssetKeys=new Set([...rejectedPhotoUrls,...(rejectedByOwner||[])].map(hudHudPhotoAssetKey).filter(Boolean));
  const failedSourceUrls=new Set(failedPhotoUrls);
  const isBlockedPhoto=(src:string)=>failedSourceUrls.has(src)||rejectedAssetKeys.has(hudHudPhotoAssetKey(src));
+ // Resolve a viable rendition before ranking and reserving candidates. A
+ // failed primary URL must not hide a working thumbnail of the same photo.
+ const viablePhotoSrc=(photo:{imageUrl?:unknown;thumbnailUrl?:unknown})=>{
+  const sources=[safeGalleryUrl(photo.imageUrl),safeGalleryUrl(photo.thumbnailUrl)].filter((src):src is string=>Boolean(src));
+  if(sources.some(src=>rejectedAssetKeys.has(hudHudPhotoAssetKey(src))))return null;
+  return sources.find(src=>!failedSourceUrls.has(src))||null;
+ };
  const approvedVideos=useHudHudApprovedVideos(mediaPlan);
  const relevantVideos=useMemo(()=>approvedVideos.filter(clip=>
   hudHudVideoIsRelevant(clip.title,question,mediaPlan.videoSubject)),[approvedVideos,question,mediaPlan.videoSubject]);
@@ -208,8 +215,8 @@ export default function HudHudLayeredPresentation({
  const mediaPhotos=useMemo(()=>{
   const seen=new Set<string>();
   const eligible=hudHudConversationNeedsNoWebPhotos(question)?[]:[...(line.images||[]),...searchedPhotos]
-   .filter(photo=>{
-    const src=safeGalleryUrl(photo.imageUrl)||safeGalleryUrl(photo.thumbnailUrl);
+   .flatMap(photo=>{
+    const src=viablePhotoSrc(photo);
     const candidateKey=JSON.stringify([hudHudPhotoAssetKey(src||""),(photo.title||"").trim().toLowerCase()]);
     if(!topicalTitle(photo.title,question)||!visualEvidence(photo.title,compound)||!src||hudHudHeelEvidence(photo.title,question)===false||historicalImageEvidence(photo.title,question)===false||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,question)||
      seen.has(candidateKey)||isBlockedPhoto(src)||
@@ -217,8 +224,8 @@ export default function HudHudLayeredPresentation({
        mediaPlan.keywordCues.some(cue=>hudHudPhotoMatchesSpokenCue(photo.title,cue))||
        sceneTopics.some(topic=>hudHudSourceMatchesSubject(photo.title,topic))||
        scenes.some(part=>hudHudPhotoIsRelevant(photo.title,visualQuestion,part.narration)))||
-     !hudHudApprovedPlaceVisual(src,visualQuestion,line.content,photo.pageUrl))return false;
-    seen.add(candidateKey);return true;
+     !hudHudApprovedPlaceVisual(src,visualQuestion,line.content,photo.pageUrl))return [];
+    seen.add(candidateKey);return [{...photo,imageUrl:src}];
    });
   const cap=Math.min(30,Math.max(staticHomeMedia?10:3,mediaPlan.photoTarget||3,
    Math.min(15,line.images?.length||0)));
