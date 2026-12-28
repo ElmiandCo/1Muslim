@@ -205,17 +205,19 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
    if(!active||controller.signal.aborted||generation!==policyGeneration)return;
    const seen=new Set<string>();
    const combined:HudHudImage[]=[];
-   // Interleave exact scene keywords rather than showing 15 identical photos.
-   for(let index=0;index<imageLimit;index++){
+   // Keep the bounded provider candidates until the final safety gates and
+   // narrated-subject reservation. An overview-heavy first result row can
+   // otherwise exhaust the display cap before a later beat's valid photo.
+   // Each group is capped at 30 below; no additional network requests.
+   const candidateDepth=Math.max(0,...results.map(group=>group.length));
+   for(let index=0;index<candidateDepth;index++){
     for(const group of results){
      const photo=group[index];
      if(!photo)continue;
      const identity=hudHudPhotoAssetKey(photo.imageUrl);
-     if(seen.has(identity))continue;
+     if(!identity||seen.has(identity))continue;
      seen.add(identity);combined.push(photo);
-     if(combined.length===imageLimit)break;
     }
-    if(combined.length===imageLimit)break;
    }
    setData({key,images:combined});
   };
@@ -229,7 +231,7 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
      // Only the first requested subject gets an empty-result recovery attempt.
      const found=await (index===0?sourcePhotos(subject,controller.signal):sourcePhotos(subject,controller.signal,false));
      if(!active)return;
-     let images=found.slice(0,imageLimit);
+     let images=found.slice(0,30);
      // Later beats still require source-caption evidence for that keyword.
      if(africaRequest(question))images=images.filter(photo=>topicalTitle(photo.title,question));
      else if(heelQueries.length)images=images.filter(photo=>hudHudPhotoIsRelevant(photo.title,question,""));

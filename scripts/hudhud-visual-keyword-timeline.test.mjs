@@ -879,3 +879,20 @@ test("Retained and rapid outgoing frames require active visual relevance",()=>{
  assert.equal(check(null),false);
  for(const call of ["approvedRetainedPicture(previousPictureState.photo)","approvedRetainedPicture(outgoing)","approvedRetainedPicture(lastSettledPicture.current)","approvedRetainedPicture(rapidDeparting.photo)","approvedRetainedPicture(gapCandidate)"])assert.ok(component.includes(call),call);
 });
+
+test("Retrieved beat candidates survive the display cap until final safety and reservation",()=>{
+ const hook=readFileSync(new URL("../app/search/useHudHudTopicImages.ts",import.meta.url),"utf8");
+ const loop=hook.match(/const seen=new Set<string>\(\);\n   const combined:HudHudImage\[\]=\[\];([\s\S]*?)\n   setData\(\{key,images:combined\}\);/)?.[1];
+ assert.ok(loop);
+ const collect=new Function("results","imageLimit","hudHudPhotoAssetKey","const seen=new Set();const combined=[];"+loop+";return combined;");
+ const photo=(id,title)=>({imageUrl:"https://fixture.invalid/"+id+".jpg",title});
+ const car=photo("car","Family minivan"),wrong=photo("wrong","Sports car"),meal=photo("meal","Halal meal"),prayer=photo("prayer","Prayer mat");
+ const key=url=>url.split("?")[0];
+ const duplicate={...car,imageUrl:car.imageUrl+"?width=500"};
+ assert.deepEqual(collect([[car,wrong],[duplicate,meal],[prayer]],2,key),[car,prayer,wrong,meal]);
+ assert.deepEqual(collect([[],[meal],[]],2,key),[meal]);
+ assert.deepEqual(collect([],2,key),[]);
+ assert.equal(collect([[car],[duplicate]],1,key).length,1);
+ assert.ok(hook.includes("let images=found.slice(0,30);"));
+ assert.ok(hook.includes("return hudHudReserveSpokenPhotos(eligible,decision.keywordCues,Math.max(1,imageLimit),hudHudPhotoAssetKey);"));
+});
