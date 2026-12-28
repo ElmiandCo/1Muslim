@@ -15,7 +15,9 @@ export default function AccountRecentCapture(){
   let disposed=false,epoch=0,pageSuspended=false;const db=createClient();
   const record=()=>{const target=current.current,id=owner.current;if(disposed||pageSuspended||!id||!target||document.visibilityState==="hidden")return;
    const signature=JSON.stringify(target);if(signature===last.current)return;last.current=signature;writeDeviceRecent(id,target)};
-  const verify=async()=>{if(disposed||pageSuspended||document.visibilityState==="hidden")return;const ticket=++epoch;try{const {data:{user},error}=await db.auth.getUser();if(disposed||pageSuspended||document.visibilityState==="hidden"||ticket!==epoch)return;
+  // Read current visibility through a function: it can change while auth is pending.
+  const isHidden=()=>document.visibilityState==="hidden";
+  const verify=async()=>{if(disposed||pageSuspended||isHidden())return;const ticket=++epoch;try{const {data:{user},error}=await db.auth.getUser();if(disposed||pageSuspended||isHidden()||ticket!==epoch)return;
     const next=!error&&user&&!user.is_anonymous&&validRecentId(user.id)?user.id:null;if(next!==owner.current){owner.current=next;last.current=null}record();
    }catch{if(!disposed&&ticket===epoch){owner.current=null;last.current=null}}};
   const action=(event:Event)=>{const detail=(event as CustomEvent<{ownerId?:unknown;target?:unknown}>).detail;
