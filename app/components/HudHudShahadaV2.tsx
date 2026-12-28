@@ -21,6 +21,13 @@ type WebRecognition={
 };
 type Status="checking"|"ready"|"permission"|"listening"|"recognized"|"saving"|"help"|"typing"|"unavailable"|"complete";
 type Props={embedded?:boolean;returnTo?:string;onComplete?:()=>void;onExit?:()=>void};
+type HistoryChoice="unknown"|"initial"|"enabled"|"disabled";
+// Read only the existing owner-RLS preference; do not fetch any saved conversations.
+async function readShahadaHistoryChoice(db:ReturnType<typeof createClient>,owner:string):Promise<HistoryChoice>{
+ const {data,error}=await db.from("hudhud_memory_preferences").select("enabled").eq("user_id",owner).maybeSingle();
+ if(error||(data&&typeof data.enabled!=="boolean"))throw Error("Could not confirm your account history choice. Please try again.");
+ return data?(data.enabled?"enabled":"disabled"):"initial";
+}
 /** Client-only navigation after an explicit exit or an owner-confirmed completion. */
 function readShahadaReturn(returnTo:string,consume=false,useStored=true){
  let stored:string|null=null;
@@ -49,6 +56,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
  const [manual,setManual]=useState(false);
  const [terms,setTerms]=useState(false);
  const [historyEnabled,setHistoryEnabled]=useState(false);
+ const [historyChoice,setHistoryChoice]=useState<HistoryChoice>("unknown");
  const [heardError,setHeardError]=useState(false);
  const [speaking,setSpeaking]=useState(false);
  const [previewUrl,setPreviewUrl]=useState<string|null>(null);
@@ -143,8 +151,23 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
    if(!current())return;
    if(beforeError||!before||before.id!==owner||before.shahada_verified_at!==null)throw Error("Reopen Shahada to check your current verification before trying again.");
    requiresReopen=false;
-   await recordOnboardingHistory(user.id,historyEnabled);
+   // Existing preference is authoritative; onboarding is not a Settings toggle.
+   setHistoryChoice("unknown");
+   const existingHistory=await readShahadaHistoryChoice(db,owner);
    if(!current())return;
+   if(existingHistory==="initial"){
+    if(historyChoice!=="initial"){
+     setHistoryEnabled(false);setHistoryChoice("initial");
+     throw Error("Choose your initial HudHud history preference and try again.");
+    }
+    await recordOnboardingHistory(user.id,historyEnabled);
+    if(!current())return;
+    const recordedHistory=await readShahadaHistoryChoice(db,owner);
+    if(!current())return;
+    if(recordedHistory==="initial")throw Error("Could not confirm your account history choice. Please try again.");
+    setHistoryChoice(recordedHistory);
+   }else{setHistoryChoice(existingHistory)}
+   setHistoryEnabled(false);
    let path:string|null=null;
    if(method==="speech-recognition-semantic-match"){
     if(!clip?.size)throw Error("We couldn't capture your audio. Please try again.");
@@ -197,14 +220,14 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
    if(requiresReopen){
     // The write may already be committed. Require a fresh authenticated entry
     // rather than offering another recording or written affirmation.
-    identityEpoch.current++;userId.current="";setAuthBlocked(true);setTerms(false);setHistoryEnabled(false);
+    identityEpoch.current++;userId.current="";setAuthBlocked(true);setTerms(false);setHistoryEnabled(false);setHistoryChoice("unknown");
     setTranscript("");setTypedDeclaration("");setHelpQuestion("");setHelpAnswer("");setManual(false);
     setMessage("Reopen Shahada to check your current verification before trying again.");setState("unavailable");return;
    }
    saved.current=false;setMessage(e instanceof Error?e.message:"Couldn't save your Shahada. Please retry.");
    setState("unavailable");
   }
- },[language,onComplete,returnTo,router,terms,historyEnabled]);
+ },[language,onComplete,returnTo,router,terms,historyEnabled,historyChoice]);
  const finalizeRef=useRef(finalize);finalizeRef.current=finalize;
  useEffect(()=>{
   mounted.current=true;userId.current="";setAuthBlocked(false);const epoch=++identityEpoch.current;let activeComponent=true;
@@ -213,7 +236,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
   const blockAccount=(reason="Your account session changed. Reopen Shahada after signing in to continue.")=>{
    if(!current())return;
    identityEpoch.current++;userId.current="";stop(false);saved.current=false;
-   setAuthBlocked(true);setTranscript("");setTypedDeclaration("");setHelpQuestion("");setHelpAnswer("");setManual(false);setTerms(false);setHistoryEnabled(false);setHeardError(false);setRetryMic(false);
+   setAuthBlocked(true);setTranscript("");setTypedDeclaration("");setHelpQuestion("");setHelpAnswer("");setManual(false);setTerms(false);setHistoryEnabled(false);setHeardError(false);setHistoryChoice("unknown");setRetryMic(false);
    setState("unavailable");setMessage(reason);
   };
   const db=createClient();
@@ -238,6 +261,9 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
     reminders.current.push(setTimeout(()=>{if(!current()||!mounted.current)return;if(onComplete)onComplete();else router.replace(readShahadaReturn(returnTo,false,false))},420));
     return;
    }
+   const initialHistory=await readShahadaHistoryChoice(db,user.id);
+   if(!current())return;
+   setHistoryChoice(initialHistory);
    setState("ready");
    // A fresh user gesture is required before opening the microphone.
    setMessage("Tap Start recording when you're ready.");
@@ -246,7 +272,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
    // A backgrounded or cached page must not resume an old recording or expose its private words.
    stopGuidance();clearPreview();
    setTranscript("");setTypedDeclaration("");setHelpQuestion("");setHelpAnswer("");
-   setManual(false);setTerms(false);setHistoryEnabled(false);
+   setManual(false);setTerms(false);setHistoryEnabled(false);setHistoryChoice("unknown");
    // An accepted clip may still be waiting for MediaRecorder.onstop. Cancel it as well
    // as permission/capture attempts. Already-started authorized saves are not undone.
    if(!attempts.current.capturing()&&!session.current)return;
@@ -429,7 +455,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
   if(onComplete){onComplete();return}
   router.replace(readShahadaReturn(returnTo,true));
  };
- const accountTerms=<div className="hudV2HistoryTerms"><p className="hudV2PrivacyNote">{HUDHUD_HISTORY_NOTICE}</p><label className="hudV2Check"><input type="checkbox" checked={historyEnabled} onChange={e=>setHistoryEnabled(e.target.checked)}/> Save my HudHud history to my account (optional).</label><label className="hudV2Check"><input type="checkbox" checked={terms} onChange={e=>setTerms(e.target.checked)}/> I agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">community terms</a> and <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</label></div>;
+ const accountTerms=<div className="hudV2HistoryTerms"><p className="hudV2PrivacyNote">{HUDHUD_HISTORY_NOTICE}</p>{historyChoice==="initial"?<label className="hudV2Check"><input type="checkbox" checked={historyEnabled} onChange={e=>setHistoryEnabled(e.target.checked)}/> Save my HudHud history to my account (optional, initial choice only).</label>:<p className="hudV2PrivacyNote" role="status">{historyChoice==="unknown"?"Your saved history preference will be checked before continuing.":`Last checked: account history ${historyChoice==="enabled"?"on":"off"}.`} Existing choices can be changed in Settings, not by repeating Shahada.</p>}<label className="hudV2Check"><input type="checkbox" checked={terms} onChange={e=>setTerms(e.target.checked)}/> I agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">community terms</a> and <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</label></div>;
  return <section className={"hudV2Shahada "+(embedded?"isEmbedded":"")} aria-label="HudHud Shahada">
   {!embedded&&<header className="hudV2Brand"><button type="button" onClick={exit} aria-label="Back to 1Muslim">1Muslim<span>.live</span></button></header>}
   <div className="hudV2ShahadaBody">

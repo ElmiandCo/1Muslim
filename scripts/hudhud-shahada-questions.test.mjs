@@ -197,14 +197,14 @@ test("background and cached Shahada pages clear private words and discard pendin
  for(const phase of ["permission","capture","accepted","idle","saving"]){
   const changes={};let stops=0,guidance=0;
   const env={document:{hidden:false},attempts:{current:{capturing:()=>phase==="permission"||phase==="capture"}},session:{current:phase==="capture"||phase==="accepted"?{}:null},stop:accept=>{assert.equal(accept,false);stops++},stopGuidance:()=>guidance++,clearPreview:()=>{}};
-  for(const name of ["Transcript","TypedDeclaration","HelpQuestion","HelpAnswer","Manual","Terms","HistoryEnabled","RetryMic","State","Message"])env["set"+name]=value=>{changes[name]=value};
+  for(const name of ["Transcript","TypedDeclaration","HelpQuestion","HelpAnswer","Manual","Terms","HistoryEnabled","HistoryChoice","RetryMic","State","Message"])env["set"+name]=value=>{changes[name]=value};
   const callbacks=make(env);
   callbacks.visibility();callbacks.pageshow({persisted:false});
   assert.equal(guidance,0);assert.deepEqual(changes,{});
   callbacks.pagehide();
   assert.equal(guidance,1);
   for(const name of ["Transcript","TypedDeclaration","HelpQuestion","HelpAnswer"])assert.equal(changes[name],"");
-  assert.equal(changes.Manual,false);assert.equal(changes.Terms,false);assert.equal(changes.HistoryEnabled,false);
+  assert.equal(changes.Manual,false);assert.equal(changes.Terms,false);assert.equal(changes.HistoryEnabled,false);assert.equal(changes.HistoryChoice,"unknown");
   const pending=["permission","capture","accepted"].includes(phase);
   assert.equal(stops,pending?1:0);
   assert.equal(changes.State,pending?"ready":undefined);
@@ -240,7 +240,7 @@ test("Shahada entry fails closed on unknown profile status or anonymous identity
  ];
  for(const item of cases){
   let state,blocked=false,read=0,nowCurrent=true;
-  const env={userId:{current:""},observedOwner:item.observedOwner,current:()=>nowCurrent,blockAccount:()=>{blocked=true;env.userId.current=""},setState:v=>{state=v},setMessage:()=>{},reminders:{current:[]},setTimeout:()=>1,
+  const env={userId:{current:""},observedOwner:item.observedOwner,current:()=>nowCurrent,blockAccount:()=>{blocked=true;env.userId.current=""},setState:v=>{state=v},setMessage:()=>{},readShahadaHistoryChoice:async()=> "initial",setHistoryChoice:()=>{},reminders:{current:[]},setTimeout:()=>1,
    db:{auth:{getUser:async()=>({data:{user:item.user},error:item.userError})},from(table){assert.equal(table,"profiles");read++;return{select(columns){assert.equal(columns,"id,shahada_verified_at");return{eq(key,value){assert.equal(key,"id");assert.equal(value,item.user.id);return{async maybeSingle(){if(item.stale)nowCurrent=false;return{data:item.profile,error:item.profileError}}}}}}}}}};
   await run(env);
   assert.equal(blocked,Boolean(item.blocked),item.name);
@@ -268,7 +268,9 @@ test("Shahada recovery preserves the existing optional history choice and accoun
  assert.equal((source.match(/\{accountTerms\}/g)||[]).length,2);
  assert.match(source,/\(state==="ready"\|\|state==="unavailable"\)&&accountTerms/);
  assert.match(source,/checked=\{historyEnabled\}/);
- assert.match(source,/Save my HudHud history to my account \(optional\)/);
+ assert.match(source,/Save my HudHud history to my account \(optional, initial choice only\)/);
+ assert.match(source,/historyChoice==="initial"\?<label/);
+ assert.match(source,/Existing choices can be changed in Settings/);
  assert.match(source,/href="\/privacy"/);
  for(const transition of ["openTyping","openHelp","back"]){const start=source.indexOf("const "+transition+"=");const end=source.indexOf("\n const ",start+1);assert.doesNotMatch(source.slice(start,end),/setTerms\(false\)|setHistoryEnabled\(false\)/);}
 });
@@ -365,7 +367,7 @@ test("uncertain Shahada completion closes capture until fresh entry and concurre
  const body=section.slice(section.indexOf("=>{")+3,section.lastIndexOf(" },[")).replace("let path:string|null=null","let path=null").replace("const record:Record<string,string|null>=","const record=");
  async function run(scenario){
   const owner={current:"member-a"},epoch={current:1},saved={current:false};
-  let blocked=false,history=0,uploads=0,updates=0,verified=scenario==="preverified",removes=0,cas=false,state="";
+  let blocked=false,history=0,uploads=0,updates=0,verified=scenario==="preverified",removes=0,cas=false,state="",effectiveHistory=scenario==="existing-disabled"?"disabled":scenario==="existing-enabled"?"enabled":"initial",historyUi="initial";
   const readQuery={eq(key,value){assert.equal(key,"id");assert.equal(value,"member-a");return this},async maybeSingle(){return {data:{id:"member-a",shahada_verified_at:verified?"saved":null},error:scenario==="precheck-error"?{}:null}}};
   const writeQuery={eq(key,value){assert.equal(key,"id");assert.equal(value,"member-a");return this},is(key,value){assert.equal(key,"shahada_verified_at");assert.equal(value,null);cas=true;return this},select(){return this},async maybeSingle(){
    if(scenario==="race")verified=true;
@@ -376,10 +378,10 @@ test("uncertain Shahada completion closes capture until fresh entry and concurre
    return {data:{id:"member-a",shahada_verified_at:"saved"},error:null};
   }};
   const db={auth:{getUser:async()=>({data:{user:{id:"member-a"}}})},storage:{from:()=>({upload:async()=>{uploads++;return {error:scenario==="upload-error"?{}:null}},remove:async()=>{removes++;return {error:null}}})},from:()=>({select:()=>readQuery,update:()=>{updates++;return writeQuery}}),rpc:async()=>({})};
-  const vars={userId:owner,identityEpoch:epoch,previewEpoch:{current:0},mounted:{current:true},saved,createClient:()=>db,terms:true,historyEnabled:false,recordOnboardingHistory:async()=>{history++},language:"en",setState:x=>state=x,setMessage:()=>{},setAuthBlocked:x=>blocked=x,setTerms:()=>{},setHistoryEnabled:()=>{},setTranscript:()=>{},setTypedDeclaration:()=>{},setHelpQuestion:()=>{},setHelpAnswer:()=>{},setManual:()=>{},sessionStorage:{setItem:()=>{}},window:{dispatchEvent:()=>{}},Event:class{},setReviewPending:()=>{},document:{hidden:true},previewRef:{current:null},setPreviewUrl:()=>{},reminders:{current:[]},setTimeout:()=>0,onComplete:null,router:{replace:()=>{}},readShahadaReturn:()=>"/search",URL:{createObjectURL:()=>""}};
+  const vars={userId:owner,identityEpoch:epoch,previewEpoch:{current:0},mounted:{current:true},saved,createClient:()=>db,terms:true,historyEnabled:scenario==="existing-disabled",historyChoice:["unknown-no-row","existing-disabled"].includes(scenario)?"unknown":"initial",setHistoryChoice:x=>historyUi=x,readShahadaHistoryChoice:async()=>effectiveHistory,recordOnboardingHistory:async()=>{history++;effectiveHistory="disabled";if(scenario==="lost-history-reply")throw Error("lost history reply")},language:"en",setState:x=>state=x,setMessage:()=>{},setAuthBlocked:x=>blocked=x,setTerms:()=>{},setHistoryEnabled:()=>{},setTranscript:()=>{},setTypedDeclaration:()=>{},setHelpQuestion:()=>{},setHelpAnswer:()=>{},setManual:()=>{},sessionStorage:{setItem:()=>{}},window:{dispatchEvent:()=>{}},Event:class{},setReviewPending:()=>{},document:{hidden:true},previewRef:{current:null},setPreviewUrl:()=>{},reminders:{current:[]},setTimeout:()=>0,onComplete:null,router:{replace:()=>{}},readShahadaReturn:()=>"/search",URL:{createObjectURL:()=>""}};
   const fn=new Function(...Object.keys(vars),"method","clip","return (async()=>{"+body+"})()");
   await fn(...Object.values(vars),"speech-recognition-semantic-match",{size:10,type:"audio/webm"});
-  return {scenario,blocked,saved:saved.current,owner:owner.current,history,uploads,updates,verified,cas,removes,state};
+  return {scenario,blocked,saved:saved.current,owner:owner.current,history,uploads,updates,verified,cas,removes,state,historyUi,effectiveHistory};
  }
  const results=[];
  for(const scenario of ["success","transport-lost-after-commit","throw-after-commit","preverified","precheck-error","race","upload-error"])results.push(await run(scenario));
@@ -388,5 +390,21 @@ test("uncertain Shahada completion closes capture until fresh entry and concurre
  for(const x of results.slice(3,5)){assert.equal(x.uploads,0);assert.equal(x.history,0);assert.equal(x.updates,0)}
  assert.equal(results[5].removes,1);assert.equal(results[5].cas,true);
  assert.equal(results[1].removes,0);assert.equal(results[2].removes,0);
- assert.equal(results[6].blocked,false);assert.equal(results[6].saved,false);
+ assert.equal(results[6].blocked,false);assert.equal(results[6].saved,false);assert.equal(results[6].historyUi,"disabled");
+ for(const scenario of ["existing-enabled","existing-disabled"]){const x=await run(scenario);assert.equal(x.history,0,scenario);assert.equal(x.state,"complete");assert.equal(x.historyUi,x.effectiveHistory)}
+ const lost=await run("lost-history-reply");assert.equal(lost.historyUi,"unknown");assert.equal(lost.uploads,0);assert.equal(lost.saved,false);assert.equal(lost.effectiveHistory,"disabled");
+ const unknown=await run("unknown-no-row");assert.equal(unknown.history,0);assert.equal(unknown.uploads,0);assert.equal(unknown.historyUi,"initial");
+});
+
+
+test("Shahada reads only the existing owner-scoped history preference and rejects unknown state",async()=>{
+ const source=readFileSync(new URL("../app/components/HudHudShahadaV2.tsx",import.meta.url),"utf8");
+ const start=source.indexOf("async function readShahadaHistoryChoice(");
+ const end=source.indexOf("\n}",start);
+ const body=source.slice(source.indexOf("{\n",start)+2,end);
+ const read=new Function("db","owner","return (async()=>{"+body+"})()");
+ for(const [data,error,expected] of [[null,null,"initial"],[{enabled:true},null,"enabled"],[{enabled:false},null,"disabled"],[{enabled:"false"},null,null],[null,{},null]]){
+  const db={from(table){assert.equal(table,"hudhud_memory_preferences");return{select(columns){assert.equal(columns,"enabled");return{eq(key,value){assert.equal(key,"user_id");assert.equal(value,"member-a");return{maybeSingle:async()=>({data,error})}}}}}}};
+  if(expected)assert.equal(await read(db,"member-a"),expected);else await assert.rejects(read(db,"member-a"),/Could not confirm/);
+ }
 });
