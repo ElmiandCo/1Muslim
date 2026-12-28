@@ -13,6 +13,29 @@ import {hudHudPhotoAssetKey} from "./hudhud-smart-photo-filmstrip.ts";
  */
 export type HudHudCueImage={title:string;imageUrl:string;thumbnailUrl?:string;source?:string;pageUrl?:string};
 export type HudHudSpokenPhoto<T extends HudHudCueImage>={cue:HudHudKeywordCue;photo:T};
+/** Explore may contain later narration photos or resized copies of one asset.
+ * Skip the first planned lookup only when three distinct, already vetted
+ * shared photos actually cover that opening subject. */
+export function hudHudSharedOpeningCovered(
+ photos:readonly HudHudCueImage[],subject:string,
+ assetKey:(url:string)=>string=hudHudPhotoAssetKey
+):boolean{
+ if(!subject.trim())return false;
+ const normalized=subject.trim().replace(/\s+/g," ").toLowerCase();
+ const topic=HUDHUD_PUBLIC_PHOTO_TOPICS.find(entry=>
+  entry.query.trim().replace(/\s+/g," ").toLowerCase()===normalized);
+ const seen=new Set<string>();
+ for(const photo of photos){
+  const key=assetKey(photo.imageUrl);
+  if(!key||seen.has(key)||!photo.title.trim())continue;
+  if(!(topic?topic.caption.test(photo.title):hudHudSourceMatchesSubject(photo.title,subject)))continue;
+  seen.add(key);
+  if(seen.size>=3)return true;
+ }
+ return false;
+}
+
+
 /** Render-time ownership guard for user-selected visual frames. A turn
  * switch must not wait for a passive React reset to hide the old pin. */
 export function hudHudPhotoForPresentation<T>(

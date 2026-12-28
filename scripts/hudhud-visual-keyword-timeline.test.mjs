@@ -921,3 +921,26 @@ test("Single narration beat is reserved ahead of overview-only photos and no-cue
  assert.deepEqual(spokenPhotos.hudHudReserveSpokenPhotos(pool,[],2,key),[car,food]);
  assert.deepEqual(spokenPhotos.hudHudReserveSpokenPhotos([car],[foodCue],1,key),[car]);
 });
+
+test("Shared Explore photos only replace a covered opening lookup",()=>{
+ const {spokenPhotos}=hudHudMediaTestModules();
+ const topic=HUDHUD_PUBLIC_PHOTO_TOPICS.find(entry=>entry.id==="family-road-trip");
+ assert.ok(topic);
+ const cover=spokenPhotos.hudHudSharedOpeningCovered;
+ const photo=(id,title)=>({imageUrl:"https://fixture.invalid/"+id+".jpg",title});
+ const key=url=>url.split("?")[0];
+ const van=photo("van","Family road trip minivan with luggage");
+ const suv=photo("suv","Family road trip SUV with luggage");
+ const car=photo("car","Family road trip car with luggage");
+ const alias={...van,imageUrl:van.imageUrl+"?width=800"};
+ const meal=photo("meal","Halal meals");
+ const prayer=photo("prayer","Prayer mat");
+ assert.equal(cover([van,meal,prayer],topic.query,key),false);
+ assert.equal(cover([van,alias,suv],topic.query,key),false);
+ assert.equal(cover([van,suv,car],topic.query,key),true);
+ assert.equal(cover([van,suv,car],"",key),false);
+ assert.equal(cover([van,suv,car],topic.query.toUpperCase().replaceAll(" ","  "),key),true);
+ assert.equal(cover([van,suv,car,meal],topic.query,key),true);
+ const hook=readFileSync(new URL("../app/search/useHudHudTopicImages.ts",import.meta.url),"utf8");
+ assert.ok(hook.includes("decision.topics.length>1&&hudHudSharedOpeningCovered(shared,decision.topics[0])"));
+});

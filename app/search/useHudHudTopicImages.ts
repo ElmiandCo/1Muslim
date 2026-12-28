@@ -18,7 +18,7 @@ import {rankHudHudImageResults} from "../../lib/server/hudhud-image-rank";
 import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "../lib/hudhud-public-scene-topics";
 import {hudHudVisualFacetQueries} from "../lib/hudhud-visual-facets.mjs";
 import {hudHudPhotoAssetKey} from "../lib/hudhud-smart-photo-filmstrip";
-import {hudHudReserveSpokenPhotos} from "../lib/hudhud-spoken-photo-sync";
+import {hudHudReserveSpokenPhotos,hudHudSharedOpeningCovered} from "../lib/hudhud-spoken-photo-sync";
 import type {ImageSearchResponse} from "../../lib/server/one-muslim-image-search";
 
 import {constraints,matchesContext,searchTerm,subjectOf,visualVersion} from "../lib/hudhud-visual-training";
@@ -177,7 +177,7 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  // named Marvel characters, landscape types, etc. Every source result must
  // still pass the existing title relevance and child-safe pixel moderation.
  const facets=useMemo(()=>hudHudVisualFacetQueries(question),[question]);
- const base=shared.length>=3&&decision.topics.length>1?
+ const base=decision.topics.length>1&&hudHudSharedOpeningCovered(shared,decision.topics[0])?
   decision.topics.slice(1):decision.topics;
  const heelQueries=hudHudHeelSubject(question)?hudHudFootwearTopics(question,""):[];
  const compound=visualLock(question);
