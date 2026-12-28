@@ -61,3 +61,32 @@ import "./hudhud-export-audio-body.test.mjs";
 import "./hudhud-presentation-narration.test.mjs";
 
 import "./hudhud-presentation-job.test.mjs";
+
+
+test("original PCM playback separates EOF from the network watchdog and recognizes an already ended buffer",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const source=readFileSync(new URL("../app/lib/hudhud-ai-voice-player.ts",import.meta.url),"utf8");
+ const start=source.indexOf("   // EOF ends the network watchdog");
+ const end=source.indexOf("   if(queued.length>=2)schedule",start);
+ assert.ok(start>=0&&end>start);
+ const eof=new Function("stallTimer","clearTimeout","epoch","turn","signal","started",source.slice(start,end)+"return {stallTimer};");
+ const cleared=[];
+ assert.deepEqual(eof(12,id=>cleared.push(id),1,1,{signal:{aborted:false}},true),{stallTimer:null});
+ assert.deepEqual(cleared,[12]);
+ assert.deepEqual(eof(null,()=>assert.fail("no timer"),1,1,{signal:{aborted:true}},true),{played:false,started:true});
+ assert.deepEqual(eof(null,()=>assert.fail("no timer"),2,1,{signal:{aborted:false}},true),{played:false,started:true});
+ const begin=source.indexOf("   const played=await new Promise<boolean>(resolve=>{");
+ const finish=source.indexOf("   if(played&&firstAt!==null)",begin);
+ assert.ok(begin>=0&&finish>begin);
+ const body=source.slice(begin,finish).replace("new Promise<boolean>","new Promise").replace("(value:boolean)","(value)");
+ const run=new Function("sources","finalSource","epoch","turn","nextAt","ctx","watchPlayback","settle","return (async()=>{"+body+"return played})()");
+ const ended={addEventListener:()=>assert.fail("already ended")};
+ const never=()=>assert.fail("already ended must not start watchdog");
+ assert.equal(await run(new Set(),ended,1,1,20,{currentTime:21},never,null),true);
+ assert.equal(await run(new Set(),ended,2,1,20,{currentTime:21},never,null),false);
+ let fire,cleans=0;
+ const active={addEventListener:(name,fn)=>{assert.equal(name,"ended");fire=fn}};
+ const pending=run(new Set([active]),active,1,1,20,{currentTime:5},()=>()=>cleans++,null);
+ fire();
+ assert.equal(await pending,true);assert.equal(cleans,1);
+});

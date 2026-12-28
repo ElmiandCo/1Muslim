@@ -334,7 +334,10 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
     joined.set(queued);joined.set(value,queued.length);queued=joined;
     while(queued.length>=4800){schedule(queued.slice(0,4800));queued=queued.slice(4800)}
    }
-   if(epoch!==turn)return {played:false,started};
+   // EOF ends the network watchdog, not the remaining audible playback.
+   // Otherwise a long buffered response or pause aborts valid original capture.
+   if(stallTimer!==null){clearTimeout(stallTimer);stallTimer=null}
+   if(epoch!==turn||signal.signal.aborted)return {played:false,started};
    if(queued.length>=2)schedule(queued.slice(0,queued.length-queued.length%2));
    streamComplete=true;
    if(!last)return {played:false,started};
@@ -348,6 +351,10 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
    }
    const finalSource:AudioBufferSourceNode=last;
    const played=await new Promise<boolean>(resolve=>{
+    // The final scheduled buffer can finish before the HTTP reader returns EOF.
+    // Its existing onended handler removes it from sources; do not wait for
+    // an event that has already fired or lose the original audio.
+    if(!sources.has(finalSource)){resolve(epoch===turn);return}
     let done=false;
     const cancel=watchPlayback(Math.min(120000,Math.max(15000,(nextAt-ctx.currentTime)*1000+5000)),()=>finish(false));
     const finish=(value:boolean)=>{if(done)return;done=true;cancel();settle=null;resolve(value)};
