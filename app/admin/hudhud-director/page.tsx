@@ -5,7 +5,7 @@ import "./director.css";
 type Mode="companion"|"director";
 type Guidance={category:string;instruction:string;revision:number;updated_at:string};
 type Account={mode:Mode;email:string;assignedAt:string};
-type Status={mode:Mode|null;isOwner:boolean;accounts?:Account[];guidance?:Guidance[];history?:Array<{category:string;instruction:string;revision:number;changed_at:string}>;error?:string};
+type Status={mode:Mode|null;isOwner:boolean;canAccessDirector:boolean;accounts?:Account[];guidance?:Guidance[];history?:Array<{category:string;instruction:string;revision:number;changed_at:string}>;error?:string};
 const kinds=["conversation","voice","presentation","learning"];
 export default function HudHudDirector(){
  const [status,setStatus]=useState<Status|null>(null),[notice,setNotice]=useState("");
@@ -96,13 +96,13 @@ export default function HudHudDirector(){
     </section>
     <section className="hdpPanel"><small>LIVE HUDHUD EXPERIENCE</small><h2>Guide HudHud's behavior</h2>
      <p>Everything you publish affects the experience across 1Muslim. Private memories, security, factual correctness and user autonomy remain protected.</p>
-     {status.isOwner||status.mode==="director"?<form className="hdpVerify" onSubmit={e=>void unlock(e)}>
+     {status.canAccessDirector?<form className="hdpVerify" onSubmit={e=>void unlock(e)}>
       <label>Recheck your account password<input type="password" value={password}
        onChange={e=>setPassword(e.target.value)} autoComplete="current-password" placeholder="Password"/></label>
       <button type="submit" disabled={!password||busy}>{verified?"Reverify":"Unlock changes"}</button>
       {verified&&<span>✓ Verified for 10 minutes</span>}
      </form>:<p>Only verified owner and Director accounts can use this page.</p>}
-     {status.isOwner&&<div className="hdpEditor">
+     {status.canAccessDirector&&<div className="hdpEditor">
       <label>What should HudHud improve?<select value={category} onChange={e=>categorySelect(e.target.value)}>
        {kinds.map(kind=><option value={kind} key={kind}>{kind}</option>)}</select></label>
       <label>Speak to HudHud as the Director<textarea rows={6} maxLength={900} value={instruction}
@@ -117,13 +117,13 @@ export default function HudHudDirector(){
        <button type="button" disabled={!verified||busy} onClick={()=>void publish()}>Confirm and publish ↗</button>
       </div>}
      </div>}
-     {status.isOwner&&<p className="hdpNote">Only the two approved verified administrator accounts may publish global guidance after password verification.</p>}
+     {status.canAccessDirector&&<p className="hdpNote">Only the two approved verified administrator accounts may publish global guidance after password verification.</p>}
      <h3>Published guidance</h3>
      {status.guidance?.length?status.guidance.map(item=><article className="hdpEntry" key={item.category}>
       <b>{item.category} · v{item.revision}</b><p>{item.instruction}</p>
-      {status.isOwner&&<button className="hdpAlt" onClick={()=>categorySelect(item.category)}>Edit</button>}
+      {status.canAccessDirector&&<button className="hdpAlt" onClick={()=>categorySelect(item.category)}>Edit</button>}
      </article>):<p>No global guidance published yet.</p>}
-     {status.isOwner&&Boolean(status.history?.length)&&<details><summary>Guidance history and rollback</summary>
+     {status.canAccessDirector&&Boolean(status.history?.length)&&<details><summary>Guidance history and rollback</summary>
       {status.history?.map((entry,index)=><article className="hdpEntry" key={index}>
        <b>{entry.category} · v{entry.revision}</b><p>{entry.instruction}</p>
        <button className="hdpAlt" onClick={()=>{setCategory(entry.category);setInstruction(entry.instruction);setPreview("")}}>Prepare previous version</button>
