@@ -54,6 +54,22 @@ export function hudHudPhotoReservedForOtherScene(
   index!==activeIndex&&item&&assetKey(item.src)===key));
 }
 
+/** Carry only an actually relevant earlier frame within the same category.
+ * Category alone is not evidence of relevance; blocked or mismatched photos
+ * must be rejected by the active scene's existing approval predicate. */
+export function hudHudCarryPhotoForScene<T extends {src:string}>(
+ photos:readonly (T|null)[],categories:readonly (string|undefined)[],activeIndex:number,
+ isRelevant:(photo:T)=>boolean
+):T|null{
+ const category=categories[activeIndex];
+ if(!category||category==="unmatched")return null;
+ for(let index=activeIndex-1;index>=0;index--){
+  const photo=photos[index];
+  if(photo&&categories[index]===category&&isRelevant(photo))return photo;
+ }
+ return null;
+}
+
 const strictWildlife=new Set([
  "cheetahs","leopards","jaguars","lions","tigers","hyenas","elephants",
  "giraffes","zebras","wolves","horses","greyhounds","dogs","cats"

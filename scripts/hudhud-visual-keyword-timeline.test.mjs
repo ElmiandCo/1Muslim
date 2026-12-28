@@ -832,3 +832,28 @@ test("Generic rotation cannot steal the canonical asset allocated to another sce
  assert.ok(component.includes("hudHudPhotoReservedForOtherScene(item.src,perScenePhotos,visualIndex)"));
  assert.ok(component.includes("!hudHudApprovedPlaceVisual(item.src,visualQuestion,line.content))return false"));
 });
+
+test("Scene carry requires current relevance and fallback cannot borrow a future canonical asset",()=>{
+ const {spokenPhotos}=hudHudMediaTestModules();
+ const carry=spokenPhotos.hudHudCarryPhotoForScene;
+ const car={src:"https://fixture.invalid/car.jpg",title:"Family minivan"};
+ const food={src:"https://fixture.invalid/food.jpg",title:"Halal meal"};
+ const other={src:"https://fixture.invalid/other.jpg",title:"Unrelated restaurant"};
+ const photos=[car,food,other,null,car];
+ const categories=["vehicle","meal","meal","meal","meal"];
+ const allowed=photo=>photo.title==="Halal meal";
+ assert.equal(carry(photos,categories,3,allowed),food);
+ assert.equal(carry(photos,categories,3,()=>false),null);
+ assert.equal(carry(photos,["vehicle","meal","meal","family","meal"],3,allowed),null);
+ assert.equal(carry(photos,["vehicle","meal","meal","unmatched","meal"],3,allowed),null);
+ assert.equal(carry(photos,categories,1,allowed),null);
+ assert.equal(carry(photos,categories,0,allowed),null);
+ assert.equal(carry(photos,categories,9,allowed),null);
+ assert.equal(spokenPhotos.hudHudPhotoReservedForOtherScene(car.src+"?width=800",[null,car],0,url=>url.split("?")[0]),true);
+ const component=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
+ assert.ok(component.includes("hudHudCarryPhotoForScene(perScenePhotos,sceneVisualTopics.map(entry=>entry?.topic),visualIndex,approvedFallback)"));
+ assert.ok(component.includes("!hudHudPhotoReservedForOtherScene(fallbackPhoto.src,perScenePhotos,visualIndex)"));
+ assert.ok(component.includes("chosen===liveIndex&&visualIndex===liveIndex&&fallbackPhoto&&approvedFallback(fallbackPhoto)"));
+ assert.ok(component.includes("matchesContext(candidate.title||\"\",activeVisualSubject)"));
+ assert.ok(component.includes("visualIndex===liveIndex&&!browsing?storyboard?.activeChar??0:0"));
+});

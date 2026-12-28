@@ -41,7 +41,7 @@ import {hudHudImageTopics} from "../lib/hudhud-image-subject";
 import {hudHudPublicTopicsInAnswer,hudHudPublicBeatFocus} from "../lib/hudhud-public-scene-topics";
 import {visualEvidence,visualLock} from "../lib/hudhud-open-visual-intent";
 import {hudHudVisualKeywordCues} from "../lib/hudhud-visual-keyword-timeline";
-import {hudHudAssignSpokenPhotos,hudHudPhotoMatchesSpokenCue,hudHudPhotoForPresentation,hudHudPhotoReservedForOtherScene,hudHudRecordPhotoFailure,hudHudReserveSpokenPhotos,hudHudSpokenCueAtChar,hudHudVisualIndexForPresentation} from "../lib/hudhud-spoken-photo-sync";
+import {hudHudAssignSpokenPhotos,hudHudCarryPhotoForScene,hudHudPhotoMatchesSpokenCue,hudHudPhotoForPresentation,hudHudPhotoReservedForOtherScene,hudHudRecordPhotoFailure,hudHudReserveSpokenPhotos,hudHudSpokenCueAtChar,hudHudVisualIndexForPresentation} from "../lib/hudhud-spoken-photo-sync";
 import {hudHudFamilyPhotoMetadataAllowed,hudHudConversationNeedsNoWebPhotos,hudHudPhotoIsSuitableDisplayFormat} from "../lib/hudhud-family-visual-safety.ts";
 import {hudHudDiversePhotoSequence} from "../lib/hudhud-photo-variety.ts";
 import {hudHudPhotoIsRelevant,hudHudVideoIsRelevant,hudHudSourceMatchesSubject,hudHudCarBrandMatches} from "../lib/hudhud-media-relevance";
@@ -461,18 +461,23 @@ export default function HudHudLayeredPresentation({
  const activeBeatCategory=sceneVisualTopics[visualIndex]?.topic||"unmatched";
  // Only carry the previous image forward within the SAME visual category.
  // Never display the prior cats image when the next bullet discusses banking.
- const lastRelevantPhoto=currentNamedPlace||currentBrand||activeBeatCategory==="unmatched"?null:
-  perScenePhotos.slice(0,visualIndex).map((item,index)=>({item,index})).reverse()
-   .find(entry=>entry.item&&sceneVisualTopics[entry.index]?.topic===activeBeatCategory)?.item||null;
+ const activeVisualBeat=scenes[visualIndex]?.narration||"";
+ const activeVisualSubject=sentenceSubject(question,activeVisualBeat,0);
+ const approvedFallback=(candidate:Photo)=>Boolean(candidate.src&&
+   !blockedPhotos.has(candidate.src)&&
+   visualEvidence(candidate.title||"",compound)&&
+   matchesContext(candidate.title||"",activeVisualSubject)&&
+   (screenPosterStory||hudHudPhotoMatchesBeatCategory(candidate.title||"",activeBeatCategory))&&
+   (!currentNamedPlace||hudHudSourceMatchesSubject(candidate.title||"",currentNamedPlace))&&
+   hudHudPhotoIsRelevant(candidate.title||"",visualQuestion,activeVisualBeat)&&
+   hudHudCarBrandMatches(candidate.title||"",activeVisualBeat)&&
+   hudHudApprovedPlaceVisual(candidate.src,visualQuestion,line.content));
+ const lastRelevantPhoto=currentNamedPlace||currentBrand?null:
+  hudHudCarryPhotoForScene(perScenePhotos,sceneVisualTopics.map(entry=>entry?.topic),visualIndex,approvedFallback);
  const automaticPhoto=perScenePhotos[visualIndex]||lastRelevantPhoto||
-  (chosen===liveIndex&&fallbackPhoto?.src&&
-   (screenPosterStory||hudHudPhotoMatchesBeatCategory(fallbackPhoto.title||"",activeBeatCategory))&&
-   hudHudPhotoIsRelevant(fallbackPhoto.title||"",visualQuestion,scene?.narration||"")&&
-   !blockedPhotos.has(fallbackPhoto.src)&&
-    hudHudCarBrandMatches(fallbackPhoto.title||"",scene?.narration||"")&&
-    hudHudApprovedPlaceVisual(fallbackPhoto.src,visualQuestion,line.content)&&
-    !perScenePhotos.slice(0,chosen).some(item=>item?.src===fallbackPhoto.src)?
-    fallbackPhoto:null);
+  (chosen===liveIndex&&visualIndex===liveIndex&&fallbackPhoto&&approvedFallback(fallbackPhoto)&&
+   !hudHudPhotoReservedForOtherScene(fallbackPhoto.src,perScenePhotos,visualIndex)?
+   fallbackPhoto:null);
  // A narrated TOPIC may have several verified photographs. While HudHud
  // speaks, rotate these roughly every second so a long explanation never
  // freezes on one image. A named landmark/vehicle can ONLY receive matching
@@ -549,7 +554,7 @@ export default function HudHudLayeredPresentation({
   preloader.referrerPolicy="no-referrer";preloader.src=nextSrc;
   if(preloader.decode)void preloader.decode().catch(()=>{});
  },[keywordSync,storyboard?.activeChar,spokenVisualCues,spokenAssignments,rejectedPhotoUrls,failedPhotoUrls,rejectedByOwner]);
- const exactBeat=sentenceSubject(question,scenes[visualIndex]?.narration||"",storyboard?.activeChar??0);
+ const exactBeat=sentenceSubject(question,activeVisualBeat,visualIndex===liveIndex&&!browsing?storyboard?.activeChar??0:0);
  const photoContenders=useMemo(()=>{
   const next:HudHudQueuedPhoto[]=[];
   const present=new Set<string>();
