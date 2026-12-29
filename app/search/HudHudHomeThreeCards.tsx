@@ -1,7 +1,5 @@
 "use client";
 import {useCallback,useEffect,useRef,useState,type CSSProperties,type PointerEvent as ReactPointerEvent} from "react";
-import {ChevronDown,ChevronUp,History,Mic,RefreshCw,RotateCcw,Send} from "lucide-react";
-import type {HudHudLine} from "../hudhud/HudHudFocusStage";
 
 type Card="media"|"speech"|"details";
 const DEFAULT:Card[]=["media","speech","details"];
@@ -116,10 +114,10 @@ export function HudHudHomeThirdCard({question,heardText,liveTranscript,answer,bu
   <header className="hhThirdCardHeader">
    <ThreeCardReorderGrip kind="details" layout={layout}/>
    <span className="hhThirdCardSpacer" aria-hidden="true"/>
-   <button type="button" title="Clear conversation in this card" aria-label="Reset conversation card" onClick={()=>{setCleared(true);setDraft("");setHistoryOpen(false)}}><RotateCcw size={18}/></button>
-   <button type="button" title="Refresh latest question" aria-label="Refresh latest question" onClick={()=>ask(questionText)} disabled={!questionText||busy||!onAsk}><RefreshCw size={18}/></button>
-   <button type="button" title="Recent topics" aria-label="Recent topics" aria-expanded={historyOpen} onClick={()=>{layout.setDetailsCollapsed(false);setHistoryOpen(v=>!v)}}><History size={18}/></button>
-   <button type="button" aria-label={layout.detailsCollapsed?"Expand conversation card":"Collapse conversation card"} aria-expanded={!layout.detailsCollapsed} onClick={()=>layout.setDetailsCollapsed(x=>!x)}>{layout.detailsCollapsed?<ChevronUp size={20}/>:<ChevronDown size={20}/>}</button>
+   <button type="button" title="Clear conversation in this card" aria-label="Reset conversation card" onClick={()=>{setCleared(true);setDraft("");setHistoryOpen(false)}}><span aria-hidden="true">↶</span></button>
+   <button type="button" title="Refresh latest question" aria-label="Refresh latest question" onClick={()=>ask(questionText)} disabled={!questionText||busy||!onAsk}><span aria-hidden="true">↻</span></button>
+   <button type="button" title="Recent topics" aria-label="Recent topics" aria-expanded={historyOpen} onClick={()=>{layout.setDetailsCollapsed(false);setHistoryOpen(v=>!v)}}><span aria-hidden="true">◷</span></button>
+   <button type="button" aria-label={layout.detailsCollapsed?"Expand conversation card":"Collapse conversation card"} aria-expanded={!layout.detailsCollapsed} onClick={()=>layout.setDetailsCollapsed(x=>!x)}>{layout.detailsCollapsed?<span aria-hidden="true">⌃</span>:<span aria-hidden="true">⌄</span>}</button>
   </header>
   {!layout.detailsCollapsed&&<div className="hhThirdCardContent">
    {historyOpen&&<nav className="hhThirdCardHistory" aria-label="Recent questions">{history.map(item=><button key={item} type="button" onClick={()=>ask(item)} disabled={busy||!onAsk}>{item}</button>)}{!history.length&&<span>No recent questions yet</span>}</nav>}
@@ -130,9 +128,9 @@ export function HudHudHomeThirdCard({question,heardText,liveTranscript,answer,bu
     {(cleared||(!userText&&!answer))&&!busy&&<p className="hhThirdEmpty">Your conversation will appear here. Speak or ask a question below.</p>}
    </div>
    <form className="hhThirdComposer" onSubmit={event=>{event.preventDefault();ask(draft)}}>
-    {onMicrophone&&<button type="button" onClick={onMicrophone} aria-label="Speak your question"><Mic size={18}/></button>}
+    {onMicrophone&&<button type="button" onClick={onMicrophone} aria-label="Speak your question"><span aria-hidden="true">♩</span></button>}
     <input aria-label="Ask a question" placeholder="Ask anything…" value={draft} maxLength={900} onChange={event=>setDraft(event.target.value)}/>
-    <button type="submit" disabled={!draft.trim()||busy||!onAsk} aria-label="Send question"><Send size={18}/></button>
+    <button type="submit" disabled={!draft.trim()||busy||!onAsk} aria-label="Send question"><span aria-hidden="true">➤</span></button>
    </form>
   </div>}
  </section>;
