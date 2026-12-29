@@ -1085,8 +1085,9 @@ export default function HudHudLayeredPresentation({
  const galleryPage=Math.max(0,Math.min(groupCount-1,photoPage));
  const galleryPhotos=mediaExpanded&&galleryCandidates.length>=1
   ?galleryCandidates.slice(galleryPage*3,galleryPage*3+3):[];
+ // Gallery navigation changes only the visible photo page, not the narration cursor.
  const nextPhotoPage=(direction:number)=>{
-  setBrowsing(true);setInteractionKey(key=>key+1);
+  setInteractionKey(key=>key+1);
   setPhotoPage(old=>Math.max(0,Math.min(groupCount-1,old+direction)));
  };
  const mediaSummary=describeHudHudMedia(mediaPlan.subject,mediaPhotos,
@@ -1180,11 +1181,11 @@ export default function HudHudLayeredPresentation({
     else if(storyboard?.playing&&!playbackPaused)onPause?.();
     return;
    }
-   setBrowsing(true);setInteractionKey(key=>key+1);
-   if(scenes.length<2){
+   if(mediaExpanded||scenes.length<2){
     if(galleryCandidates.length>1)nextPhotoPage(direction);
     return;
    }
+   setBrowsing(true);setInteractionKey(key=>key+1);
    setViewIndex(old=>Math.max(0,Math.min(scenes.length-1,old+direction)));
  };
  const keyNav=(event:KeyboardEvent<HTMLElement>)=>{
@@ -1423,7 +1424,7 @@ export default function HudHudLayeredPresentation({
   {staticHomeMedia&&movieTransport}
   {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}
   {!staticHomeMedia&&(mediaExpanded||mediaKind==="photo"&&galleryCandidates.length>1)&&<button type="button" className="hldExpandGallery" aria-expanded={mediaExpanded}
-    onClick={()=>{setMediaExpanded(value=>!value);setPhotoPage(0);setBrowsing(true)}}>
+    onClick={()=>{setMediaExpanded(value=>!value);setPhotoPage(0)}}>
     {mediaExpanded?"↙ Back":"▦ Photos"}
    </button>}
   <button type="button" className="hldCornerBird"

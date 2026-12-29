@@ -1453,3 +1453,33 @@ test("Expanded standalone gallery cannot leak unrelated, blocked, duplicate or p
  assert.deepEqual(run(["prayer","meal","book","family"],1).galleryPhotos.map(x=>x.title),["family"]);
  assert.equal(run(["prayer","meal","book","family"],1).groupCount,2);
 });
+
+test("Gallery expand and page navigation preserve the live narration cursor",()=>{
+ const source=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
+ const pageStart=source.indexOf(" const nextPhotoPage=(direction:number)=>{");
+ const pageEnd=source.indexOf(" const mediaSummary=",pageStart);
+ const goStart=source.indexOf(" const go=(direction:number)=>{");
+ const goEnd=source.indexOf(" const keyNav=",goStart);
+ assert.ok(pageStart>=0&&pageEnd>pageStart&&goStart>=0&&goEnd>goStart);
+ const handler=source.match(/className="hldExpandGallery"[^\n]*\n\s*onClick=\{\(\)=>\{([^\n]+)\}\}/)?.[1];
+ assert.ok(handler);
+ const run=new Function("expanded","sceneCount","candidateCount","actions",
+  "let page=0,interaction=0,browsing=false,viewIndex=1,pauses=0,seeks=0;"+
+  "const groupCount=2,scenes=Array(sceneCount),galleryCandidates=Array(candidateCount),staticHomeMedia=false;"+
+  "const chosen=1,storyboard={playing:true},playbackPaused=false;"+
+  "const setPhotoPage=f=>page=typeof f==='function'?f(page):f;"+
+  "const setInteractionKey=f=>interaction=f(interaction);"+
+  "const setBrowsing=v=>browsing=v,setViewIndex=f=>viewIndex=typeof f==='function'?f(viewIndex):f;"+
+  "const setMediaExpanded=f=>expanded=f(expanded);const onPause=()=>pauses++,onSelectSlide=()=>seeks++,setPinnedPhoto=()=>{};"+
+  "const toggle=()=>{"+handler+"};"+
+  source.slice(pageStart,pageEnd).replace("direction:number","direction")+
+  source.slice(goStart,goEnd).replace("direction:number","direction").replaceAll("mediaExpanded","expanded")+
+  "for(const action of actions){if(action==='toggle')toggle();else if(action==='next')nextPhotoPage(1);else go(action);if(browsing&&expanded)throw Error('gallery changed narration cursor');}"+
+  "return {page,interaction,browsing,viewIndex,pauses,seeks,expanded};");
+ assert.deepEqual(run(false,4,4,["toggle","next",1,-1]),{page:0,interaction:3,browsing:false,viewIndex:1,pauses:0,seeks:0,expanded:true});
+ assert.deepEqual(run(false,1,4,[1]),{page:1,interaction:1,browsing:false,viewIndex:1,pauses:0,seeks:0,expanded:false});
+ assert.equal(run(true,4,4,["toggle"]).browsing,false);
+ assert.equal(run(false,4,4,[1]).viewIndex,2);
+ assert.equal(run(false,4,4,[1]).browsing,true);
+ assert.equal(run(true,4,1,[1]).interaction,0);
+});
