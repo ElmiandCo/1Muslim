@@ -2332,6 +2332,41 @@ export default function SearchHudHudCardStack({
  const triple=dual&&!cinema.open&&!nasa.open&&!shopping&&!directionMode&&!quranAnalytics&&!requestedVerseKey&&!entryPreview&&!pair;
  const latestSpeech=(liveTranscript||heardText||question).trim();
  const latestAnswer=(line?.content||visualConfirmation||"").trim();
+ useEffect(()=>{
+  const root=panes.root.current;
+  const media=triple?root?.querySelector<HTMLElement>(".shcStableRoot"):null;
+  if(!media)return;
+  let pinchStart:number|null=null;
+  let lastTap=0;
+  const distance=(a:Touch,b:Touch)=>Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
+  const touchStart=(event:TouchEvent)=>{
+   if(event.touches.length===2){pinchStart=distance(event.touches[0],event.touches[1]);lastTap=0}
+  };
+  const touchEnd=(event:TouchEvent)=>{
+   if(pinchStart!==null&&event.touches.length===1&&event.changedTouches.length===1){
+    const finish=distance(event.touches[0],event.changedTouches[0]);
+    if(Math.abs(finish-pinchStart)>35)threeCards.setMediaExpanded(finish>pinchStart);
+    pinchStart=null;lastTap=0;return;
+   }
+   if(event.touches.length!==0||event.changedTouches.length!==1)return;
+   if(event.target instanceof Element&&event.target.closest("button,a,input,textarea,select,video,iframe"))return;
+   const now=Date.now();
+   if(now-lastTap<340){lastTap=0;threeCards.setMediaExpanded(previous=>!previous)}
+   else lastTap=now;
+  };
+  const doubleClick=(event:MouseEvent)=>{
+   if(event.target instanceof Element&&event.target.closest("button,a,input,textarea,select,video,iframe"))return;
+   threeCards.setMediaExpanded(previous=>!previous);
+  };
+  media.addEventListener("touchstart",touchStart,{passive:true});
+  media.addEventListener("touchend",touchEnd,{passive:true});
+  media.addEventListener("dblclick",doubleClick);
+  return()=>{
+   media.removeEventListener("touchstart",touchStart);
+   media.removeEventListener("touchend",touchEnd);
+   media.removeEventListener("dblclick",doubleClick);
+  };
+ },[triple,panes.root,threeCards.setMediaExpanded]);
  return <div data-three-cards={triple?"true":undefined} data-three-media-expanded={triple&&threeCards.mediaExpanded?"true":undefined} data-nasa={nasa.open?"true":undefined} data-nasa-expanded={nasa.expanded?"true":undefined} data-entry-kaaba={entryPreview?"true":undefined} data-pinned={pair?"true":undefined} data-idle-deck={idleDeck?"true":undefined} data-cinema={cinema.open?(cinema.closing?"closing":"open"):undefined} data-orb-mode={techOrbVisible&&!entryPreview&&!shopping&&!cinema.open&&!nasa.open?orb.mode:"free"} ref={panes.root} className={dual?"hhPanes":"hhPassThrough"}
    data-quick-reaction={quickReaction?"true":undefined} data-flight-session={readerSession} data-mic-live={listening?"true":"false"} data-idle-mic-canvas={canCanvasMic&&!listening?"true":undefined}
    data-ambient-phase={ambientPhase}
