@@ -55,8 +55,7 @@ export function prepareStudioScreenplay(project,{ownerId,projectId,revision,cast
  if(message.length>1800||(message.match(/\S+/gu)?.length||0)>260)fail("This complete screenplay exceeds the current writing route limit. No text was sent; use a shorter complete draft.");
  return {source:project,base,message};
 }
-export function parseStudioScreenplay(snapshot,response){
- const review=buildScreenplayReview(snapshot.base,response);
+function validateStudioAdditions(snapshot,review){
  if(review.additions.some(a=>a.scene.action.length>600))fail("Supporting action exceeds the editable scene limit.");
  // Previously accepted support already occupies its anchor/purpose slot. A
  // rephrased model suggestion is not a new beat just because its action differs.
@@ -64,9 +63,15 @@ export function parseStudioScreenplay(snapshot,response){
  if(review.additions.some(a=>existing.some(s=>s.after===a.after&&s.purpose===a.purpose)))fail("A supporting scene already serves this purpose at that anchor. Edit the existing scene instead.");
  return review;
 }
+export function parseStudioScreenplay(snapshot,response){
+ return validateStudioAdditions(snapshot,buildScreenplayReview(snapshot.base,response));
+}
 export function applyStudioScreenplay(project,snapshot,review,approved){
  if(project!==snapshot.source)fail("stale-studio-screenplay");
  const next=applyScreenplayReview(snapshot.base,review,approved);
+ // Recheck Studio-specific constraints at the actual apply boundary. A review
+ // built by the generic validator alone must not bypass prior accepted beats.
+ validateStudioAdditions(snapshot,review);
  const originals=new Map(project.scenes.map(s=>[s.id,s])),additions=new Map(review.additions.map(a=>[a.scene.id,a]));
  const scenes=next.scenes.map(s=>{
   if(originals.has(s.id))return originals.get(s.id);

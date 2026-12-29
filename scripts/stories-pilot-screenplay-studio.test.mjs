@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {prepareStudioScreenplay,parseStudioScreenplay,applyStudioScreenplay,undoStudioScreenplay,canUndoStudioScreenplay,readStudioSupport} from '../app/search/stories-screenplay-draft.mjs';
+import {buildScreenplayReview} from '../lib/server/stories-pilot-screenplay.mjs';
 const fixture=()=>({mode:"video",fictional:true,branded:true,story:"Return a book",script:"Locked dialogue",location:"Library",duration:"15",wardrobe:"Blue coat",props:"Book",style:"Auto",pacing:"Standard",aspect:"16:9",scenes:[{id:"a",description:"Arrive",frames:96},{id:"b",description:"Return book",frames:96}]});
 const context={ownerId:"owner",projectId:"film",revision:4,cast:[{id:"hero",canon:"Blue coat"}]};
 const addition={after:"a",supports:"b",purpose:"bridge",action:"Find the librarian",dialogue:"Here is the book.",camera:"Medium",frames:24,castIds:["hero"],locationId:"location",rationale:"Connect arrival and return"};
@@ -112,4 +113,14 @@ test("reordered supporting scenes must still agree with their timeline anchors",
  const setup={...bridge,support:{...bridge.support,after:null,supports:"a",purpose:"setup"}};
  assert.ok(prepareStudioScreenplay({...applied.project,scenes:[setup,a,b]},{...context,revision:7}));
  assert.throws(()=>prepareStudioScreenplay({...applied.project,scenes:[a,setup,b]},{...context,revision:7}),/out of timeline order/);
+});
+
+test("applying a generic review cannot bypass previously accepted studio beats",()=>{
+ const base=fixture(),snapshot=prepareStudioScreenplay(base,context),review=parseStudioScreenplay(snapshot,proposal),applied=applyStudioScreenplay(base,snapshot,review,true);
+ const next=prepareStudioScreenplay(applied.project,{...context,revision:7});
+ const repeat={...addition,supports:"support-r5-1",action:"Walk to the librarian",rationale:"Connect arrival again"};
+ const generic=buildScreenplayReview(next.base,JSON.stringify({notes:"",additions:[repeat]}));
+ assert.throws(()=>applyStudioScreenplay(applied.project,next,generic,true),/already serves this purpose/);
+ const distinct=buildScreenplayReview(next.base,JSON.stringify({notes:"",additions:[{...repeat,purpose:"reaction",action:"Smile at the greeting"}]}));
+ assert.equal(applyStudioScreenplay(applied.project,next,distinct,true).project.scenes.length,4);
 });
