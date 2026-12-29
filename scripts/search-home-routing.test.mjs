@@ -105,18 +105,18 @@ test("retired maintenance preserves full Home, sign-in and protected member rout
  // Maintenance was deliberately retired. The old test expected a route
  // that no longer exists and blocked an otherwise safe Home regression CI.
  assert.match(maintenance,/export const GUEST_MAINTENANCE = false;/);
- assert.doesNotMatch(layout,/if\\(GUEST_MAINTENANCE\\)return/);
- assert.match(layout,/return <html lang="en"><body><AppShellLifecycle\\s*\\/>\\s*<Suspense fallback=\\{null\\}><AccountRecentCapture\\/>/);
- assert.match(layout,/<GlobalNavigation \\/>/);
- assert.match(page,/if\\(account==="guest"&&!showAuth&&homeMode\\)return <HomeIntroBoundary bypassIntro=\\{GUEST_MAINTENANCE\\}[\\s\\S]*?<SearchGuestLanding/);
- assert.match(page,/onSignIn=\\{\\(\\)=>openAuth\\("signin"\\)\\}/);
- assert.match(page,/onSignUp=\\{\\(\\)=>openAuth\\("signup"\\)\\}/);
- assert.match(proxy,/if \\(!guestAllowed\\) \\{/);
- assert.match(proxy,/supabase\\.auth\\.getUser\\(\\)/);
+ assert.doesNotMatch(layout,/if\(GUEST_MAINTENANCE\)return/);
+ assert.match(layout,/return <html lang="en"><body><AppShellLifecycle\s*\/>\s*<Suspense fallback=\{null\}><AccountRecentCapture\/>/);
+ assert.match(layout,/<GlobalNavigation \/>/);
+ assert.match(page,/if\(account==="guest"&&!showAuth&&homeMode\)return <HomeIntroBoundary bypassIntro=\{GUEST_MAINTENANCE\}[\s\S]*?<SearchGuestLanding/);
+ assert.match(page,/onSignIn=\{\(\)=>openAuth\("signin"\)\}/);
+ assert.match(page,/onSignUp=\{\(\)=>openAuth\("signup"\)\}/);
+ assert.match(proxy,/if \(!guestAllowed\) \{/);
+ assert.match(proxy,/supabase\.auth\.getUser\(\)/);
  assert.match(card,/Dismiss HudHud service update/);
- assert.match(css,/html:not\\(\\[data-one-shell-ready="true"\\]\\) body::after\\{opacity:1\\}/);
- assert.match(shell,/root\\.dataset\\.oneShellReady="true"/);
- assert.match(shell,/frame=requestAnimationFrame\\(\\(\\)=>\\{frame=requestAnimationFrame\\(reveal\\)\\}\\)/);
+ assert.match(css,/html:not\(\[data-one-shell-ready="true"\]\) body::after\{opacity:1\}/);
+ assert.match(shell,/root\.dataset\.oneShellReady="true"/);
+ assert.match(shell,/frame=requestAnimationFrame\(\(\)=>\{frame=requestAnimationFrame\(reveal\)\}\)/);
 });
 
 test("personalized Search Profile keeps immersive search but relegates own posts to full profile",()=>{
