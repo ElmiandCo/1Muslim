@@ -1284,7 +1284,7 @@ test("Raw compound and retained director candidates cannot borrow another number
  const source=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
  const block=source.match(/const offer=\(candidate:Photo\|null\|undefined,lane:HudHudPhotoLane\)=>\{([\s\S]*?)\n  \};/)?.[1];
  assert.ok(block);
- const make=new Function("hudHudPhotoAssetKey","hudHudPhotoReservedForOtherScene","perScenePhotos","visualIndex","syncedCue","isBlockedPhoto","matchesContext","hudHudPhotoMatchesSpokenCue","visualEvidence","compound","exactBeat",
+ const make=new Function("hudHudPhotoAssetKey","hudHudPhotoReservedForOtherScene","perScenePhotos","visualIndex","syncedCue","isBlockedPhoto","matchesContext","hudHudPhotoMatchesSpokenCue","visualEvidence","compound","exactBeat","approvedFallback",
   "const next=[],present=new Set();const offer=(candidate,lane)=>{"+block+"};return (photo)=>{offer(photo,'scene');return next.length;};");
  const base="https://fixture.invalid/";
  const car={src:base+"car.jpg",title:"Family travel"};
@@ -1293,7 +1293,7 @@ test("Raw compound and retained director candidates cannot borrow another number
  const learn={src:base+"books.jpg",title:"Family learning"};
  const family={src:base+"bond.jpg",title:"Family bonding"};
  const assignments=[car,prayer,meal,learn,family];
- const offer=(index,cue=null,blocked=()=>false)=>make(hudHudPhotoAssetKey,hudHudPhotoReservedForOtherScene,assignments,index,cue,blocked,()=>true,()=>true,()=>true,"family travel","family");
+ const offer=(index,cue=null,blocked=()=>false,relevant=()=>true)=>make(hudHudPhotoAssetKey,hudHudPhotoReservedForOtherScene,assignments,index,cue,blocked,()=>true,()=>true,()=>true,"family travel","family",relevant);
  assert.equal(offer(1)({...car,src:car.src+"?width=320"}),0);
  assert.equal(offer(2)(car),0);
  assert.equal(offer(3)(meal),0);
@@ -1303,6 +1303,13 @@ test("Raw compound and retained director candidates cannot borrow another number
  assert.equal(offer(2,null,()=>true)(meal),0);
  // Spoken assignments own a separate, already vetted cue allocation.
  assert.equal(offer(2,{query:"family prayer"})(prayer),1);
- assert.ok(source.includes("rejectedByOwner,exactBeat,perScenePhotos,visualIndex]"));
+ // Unreserved overview photos must still match the current scene, not just the compound question.
+ const extraCar={src:base+"unreserved-sports-car.jpg",title:"Family road trip sports car"};
+ assert.equal(offer(1,null,()=>false,photo=>photo.title.includes("prayer"))(extraCar),0);
+ assert.equal(offer(1,null,()=>false,photo=>photo.title.includes("prayer"))(prayer),1);
+ assert.equal(offer(1,{query:"family prayer"},()=>false,()=>false)(prayer),1);
+ assert.ok(source.includes("rejectedByOwner,exactBeat,perScenePhotos,visualIndex,"));
+ assert.ok(source.includes("(!compound||approvedFallback(directedPhoto))"));
+ assert.ok(source.includes('offer(automaticPhoto,"scene");\n   for(const item of mediaPhotos)'));
  assert.ok(source.includes("!hudHudPhotoReservedForOtherScene(directedPhoto.src,perScenePhotos,visualIndex)"));
 });
