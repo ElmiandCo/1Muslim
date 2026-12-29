@@ -742,11 +742,6 @@ export default function HudHudLayeredPresentation({
   if(img.complete&&img.naturalWidth>0)void loaded();
   return()=>{stop()};
  },[photo?.src,pictureKey]);
- useEffect(()=>{
-  const next=perScenePhotos[visualIndex+1];
-  if(!next?.src)return;
-  const preloader=new Image();preloader.src=next.src;
- },[visualIndex,perScenePhotos]);
  const mapLink=map?safeDestination(map.href):null;
  const videoCandidate=relevantVideos[videoIndex]||null;
  const videoLink=videoCandidate?.url||(video?safeDestination(video.href):null);

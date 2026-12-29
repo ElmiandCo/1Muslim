@@ -1352,3 +1352,24 @@ test("Both look-ahead lanes require the current active automatic presentation",(
  assert.equal(pick({hudHudPhotoReservedForOtherScene:()=>true,spokenVisualCues:[]}),null);
  assert.ok(source.includes("},[presentationKey,nextSpokenPhotoSrc]);"));
 });
+
+
+test("Presentation uses exactly one guarded look-ahead effect, with no legacy scene preloader",()=>{
+ const source=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
+ const effects=[...source.matchAll(/useEffect\(\(\)=>\{([\s\S]*?)\n \},\[([^\n]*)\]\);/g)].filter(match=>match[1].includes("const preloader=new Image();"));
+ assert.equal(effects.length,1);
+ assert.equal(effects[0][2],"presentationKey,nextSpokenPhotoSrc");
+ const urls=[];
+ class FakeImage {
+  referrerPolicy="";
+  set src(value){urls.push([value,this.referrerPolicy])}
+  decode(){return Promise.resolve()}
+ }
+ const execute=new Function("nextSpokenPhotoSrc","Image",effects[0][1]);
+ execute(null,FakeImage);
+ assert.deepEqual(urls,[]);
+ execute("https://fixture.invalid/cue.jpg",FakeImage);
+ assert.deepEqual(urls,[["https://fixture.invalid/cue.jpg","no-referrer"]]);
+ execute("https://fixture.invalid/scene.jpg",FakeImage);
+ assert.deepEqual(urls,[["https://fixture.invalid/cue.jpg","no-referrer"],["https://fixture.invalid/scene.jpg","no-referrer"]]);
+});
