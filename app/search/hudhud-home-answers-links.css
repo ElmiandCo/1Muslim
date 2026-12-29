@@ -1,0 +1,139 @@
+/* The canonical Search Home keeps its existing photo/voice presentation.
+ * This is the lower supporting answer-and-source lane, not a second renderer.
+ * A single real Brave-ranked source appears with a visible visit action.
+ */
+.smhInlineAnswerAndLinks{
+ display:flex;flex-direction:column;gap:12px;
+ isolation:isolate;max-width:var(--smh-fit-width,920px);
+}
+.smhInlineHudHudResponse{
+ position:relative;overflow:hidden;
+ padding:clamp(16px,2.8vw,27px);
+ border:1px solid rgba(157,185,177,.33);
+ border-radius:24px;background:linear-gradient(135deg,rgba(244,250,246,.94),rgba(249,251,252,.97));
+ box-shadow:0 10px 34px rgba(25,64,52,.065);
+ animation:smhSupportRise .53s cubic-bezier(.19,.77,.21,1) both;
+}
+.smhInlineHudHudLabel{display:flex;align-items:center;gap:9px;
+ font-weight:750;font-size:12px;letter-spacing:.055em;
+ text-transform:uppercase;color:#327760;margin-bottom:9px}
+.smhInlineHudHudMark{display:grid;place-items:center;width:29px;height:29px;
+ border-radius:50%;background:#def1e8;color:#277c64;font-size:19px}
+.smhInlineHudHudText{
+ margin:0;color:#233d37;
+ font-size:clamp(16px,2.4vw,22px);font-weight:550;
+ line-height:1.52;letter-spacing:-.025em;white-space:pre-wrap;overflow-wrap:anywhere;
+ display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;
+}
+.smhInlineHudHudText.isExpanded{
+ display:block;max-height:min(50dvh,520px);overflow:auto;
+ overscroll-behavior:contain;
+}
+.smhInlineReadMore{border:0;background:transparent;display:inline-flex;align-items:center;
+ gap:9px;margin-top:11px;padding:7px 0;font-size:12px;font-weight:740;color:#276b58;cursor:pointer}
+.smhRelatedLinksHeader{margin-top:1px;align-items:center}
+.smhRelatedLinksHeader>div{display:flex;flex-direction:column;gap:4px}
+.smhRelatedLinksEyebrow{font-weight:780;letter-spacing:.15em;
+ color:#688c80;font-size:10px}
+.smhRelatedLinksHeader h2{letter-spacing:-.035em}
+.smhViewAllLinks{display:inline-flex;align-items:center;gap:8px;
+ min-height:40px!important;padding:10px 15px!important;
+ font-size:12px!important;font-weight:780!important;
+ border:1px solid #cddfd8!important;border-radius:999px!important;
+ background:rgba(255,255,255,.92)!important;color:#2e6957!important;
+ box-shadow:0 3px 13px rgba(24,68,50,.07);cursor:pointer;
+ transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease;
+}
+.smhViewAllLinks:hover{transform:translateY(-2px);border-color:#99b8a9!important;
+ box-shadow:0 6px 17px rgba(20,66,53,.11)}
+.smhRelatedLinksList{display:flex!important;flex-direction:column;gap:10px}
+.smhPage.smhEditorialFit .smhRelatedLinkCard,.smhRelatedLinkCard{
+ display:grid!important;grid-template-columns:minmax(92px,23%) minmax(0,1fr) auto!important;
+ gap:clamp(12px,2.1vw,22px)!important;align-items:center!important;
+ background:rgba(255,255,255,.95)!important;
+ border:1px solid #e0eae5!important;
+ box-shadow:0 7px 26px rgba(28,65,55,.055)!important;
+ border-radius:21px!important;min-height:108px!important;
+ padding:12px!important;
+ transition:transform .24s ease,box-shadow .24s ease,border-color .24s ease;
+ animation:smhSupportRise .58s cubic-bezier(.16,.75,.25,1) both;
+}
+.smhRelatedLinkCard:hover{transform:translateY(-2px);
+ box-shadow:0 10px 35px rgba(28,65,55,.11)!important;
+ border-color:#b5d1c5!important}
+.smhRelatedLinkThumb{
+ display:grid!important;place-items:center;
+ height:clamp(80px,12vw,113px)!important;width:100%!important;
+ border-radius:14px!important;
+ background:linear-gradient(140deg,#e0f1e9,#e9eff5)!important;
+ overflow:hidden;
+}
+.smhRelatedLinkThumb img{display:block;width:100%;height:100%;object-fit:cover}
+.smhRelatedLinkFallback{font-size:37px;font-weight:300;opacity:.65;color:#3f8972}
+.smhRelatedLinkBody{display:flex;flex-direction:column;gap:5px;min-width:0}
+.smhRelatedLinkBody .smhRelatedLinkDomain{
+ font-size:10px;font-weight:770;letter-spacing:.02em;
+ color:#568573!important;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;
+}
+.smhPage.smhEditorialFit .smhRelatedLinkBody strong,.smhRelatedLinkBody strong{
+ display:block!important;font-size:clamp(15px,2.2vw,20px)!important;
+ font-weight:740!important;line-height:1.25!important;
+ letter-spacing:-.027em!important;color:#234438!important;
+ -webkit-line-clamp:2;overflow:hidden;
+}
+.smhPage.smhEditorialFit .smhRelatedLinkBody .smhEditorialSnippet,.smhRelatedLinkBody .smhEditorialSnippet{
+ font-size:clamp(11px,1.5vw,13px)!important;line-height:1.45!important;color:#637770!important;
+ -webkit-line-clamp:2;overflow:hidden;
+}
+.smhVisitSite{
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;
+ align-self:center;min-height:43px;padding:9px 13px;white-space:nowrap;
+ border-radius:999px;background:#256c55;color:#fff!important;
+ font-size:12px;font-weight:780;text-decoration:none!important;
+ transition:background-color .2s ease,transform .2s ease;
+}
+.smhVisitSite:hover{background:#174e3d;transform:translateY(-1px)}
+.smhVisitInternal{background:#e2f0e9;color:#236d56!important}
+.smhRelatedLinksNote{display:block;color:#69817a;font-size:10px;
+ line-height:1.45;letter-spacing:.005em;padding:2px 3px 8px}
+@keyframes smhSupportRise{
+ from{opacity:0;transform:translateY(20px);filter:blur(2px)}
+ to{opacity:1;transform:translateY(0);filter:blur(0)}
+}
+.smhPage.smhNight .smhInlineHudHudResponse,.smhPage.smhCinematicNight .smhInlineHudHudResponse{
+ background:linear-gradient(125deg,rgba(20,39,42,.92),rgba(12,29,37,.95));
+ border-color:rgba(134,202,207,.22);box-shadow:0 9px 28px rgba(0,0,0,.18);
+}
+.smhPage.smhNight .smhInlineHudHudText,.smhPage.smhCinematicNight .smhInlineHudHudText{color:#f3f9f7}
+.smhPage.smhNight .smhInlineHudHudLabel,.smhPage.smhCinematicNight .smhInlineHudHudLabel{color:#92dbc0}
+.smhPage.smhNight .smhInlineHudHudMark,.smhPage.smhCinematicNight .smhInlineHudHudMark{background:#23463f;color:#b8f1d8}
+.smhPage.smhNight .smhRelatedLinkCard,.smhPage.smhCinematicNight .smhRelatedLinkCard{
+ background:rgba(15,31,38,.96)!important;border-color:#3b5457!important;
+ box-shadow:0 7px 27px rgba(0,0,0,.2)!important;
+}
+.smhPage.smhNight .smhRelatedLinkBody strong,.smhPage.smhCinematicNight .smhRelatedLinkBody strong{color:#eff6f8!important}
+.smhPage.smhNight .smhRelatedLinkBody .smhEditorialSnippet,.smhPage.smhCinematicNight .smhRelatedLinkBody .smhEditorialSnippet{color:#bccfd0!important}
+.smhPage.smhNight .smhRelatedLinkDomain,.smhPage.smhCinematicNight .smhRelatedLinkDomain{color:#94d4c0!important}
+.smhPage.smhNight .smhRelatedLinksNote,.smhPage.smhCinematicNight .smhRelatedLinksNote{color:#b0c7c8}
+.smhPage.smhNight .smhViewAllLinks,.smhPage.smhCinematicNight .smhViewAllLinks{
+ color:#dcf7ef!important;background:#193b36!important;border-color:#456f66!important}
+@media(max-width:650px){
+ .smhInlineAnswerAndLinks{gap:8px}
+ .smhInlineHudHudResponse{padding:16px;border-radius:19px}
+ .smhInlineHudHudText{font-size:clamp(15px,4vw,19px)}
+ .smhRelatedLinksHeader{padding-inline:4px;gap:7px}
+ .smhRelatedLinksEyebrow{font-size:9px}
+ .smhViewAllLinks{min-height:38px!important;padding:8px 11px!important}
+ .smhPage.smhEditorialFit .smhRelatedLinkCard,.smhRelatedLinkCard{
+  grid-template-columns:92px minmax(0,1fr)!important;
+  grid-template-rows:auto auto;gap:9px 12px!important;padding:10px!important}
+ .smhRelatedLinkThumb{height:88px!important;grid-row:1/3}
+ .smhRelatedLinkBody strong{font-size:15px!important}
+ .smhRelatedLinkBody .smhEditorialSnippet{font-size:11px!important}
+ .smhVisitSite{grid-column:2;grid-row:2;justify-self:start;align-self:end;
+  min-height:33px;font-size:11px;padding:7px 13px}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhInlineHudHudResponse,.smhRelatedLinkCard{animation:none!important;filter:none!important}
+ .smhRelatedLinkCard,.smhVisitSite,.smhViewAllLinks{transition:none!important}
+}

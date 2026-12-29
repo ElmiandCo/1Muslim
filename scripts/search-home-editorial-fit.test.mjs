@@ -25,7 +25,7 @@ test("source-backed Top Results reuses existing provider request, never fabricat
  const handoff=read("app/lib/member-search-handoff.ts");
  assert.match(home,/getPrefetchedMemberResults\(query\)\|\|prefetchMemberResults\(query\)/);
  assert.match(home,/<SearchHomeTopResults query=\{request\.query\} data=\{homeWebResults\}/);
- assert.match(results,/data\.results\.filter/);
+ assert.match(results,/\(data\?\.results\|\|\[\]\)\.filter/);
  assert.match(results,/safeSource\(item\.url\)/);
  assert.match(results,/rel="noopener noreferrer"/);
  assert.match(results,/thumbnailUrl/);

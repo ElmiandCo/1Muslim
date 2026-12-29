@@ -55,7 +55,7 @@ test("guest voice works in the same HudHud Command Center without a second text 
  assert.ok(home.includes("onClick={activateCommandMic}"));
  assert.match(card,/hudHudGuestSecondWaitParts\(inlineVoiceText\)/);
  assert.doesNotMatch(home,/dsGuestLiveWords/);
- assert.match(home,/activeQuestion&&!isPersonalChat&&webData\?\.results\?\.length/);
+ assert.match(home,/activeQuestion&&!isPersonalChat&&\(webData\?\.results\?\.length\|\|\(!thinking&&line\?\.content\)\)/);
  assert.match(home,/fetch\("\/api\/discover\/ask"/);
  assert.match(home,/void play\(next\)/);
  assert.doesNotMatch(home,/localStorage|MediaRecorder|captureStream|window\.location/);
