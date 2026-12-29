@@ -54,6 +54,8 @@ try{
         await new Promise(resolve=>{releasePending=resolve});
         return json(fixture(owner,"Stale closed drawer")).catch(()=>{});
        }
+       if(mode==="temporary")return json({error:"Unavailable"},503);
+       if(mode==="denied")return json({error:"Unauthorized"},401);
        return json(mode==="wrong"?fixture(other,"Wrong owner secret"):fixture());
       }
       if(p==="/messages"){
@@ -111,6 +113,29 @@ try{
       assert.equal(await page.getByText("Stale closed drawer",{exact:true}).count(),0);
       assert.equal(await incoming.getByLabel("1 unread",{exact:true}).count(),0);
       await close();mode="normal";await open();
+      await incoming.getByLabel("1 unread",{exact:true}).waitFor();
+      // Transient endpoint failures clear previews, but the existing poll recovers.
+      const unavailable=incoming.getByRole("status").filter({hasText:"Some incoming activity is unavailable"});
+      mode="temporary";
+      await unavailable.waitFor({timeout:22000});
+      assert.equal(await incoming.getByLabel("1 unread",{exact:true}).count(),0,tag+" no stale badge during 503");
+      assert.equal(await incoming.getByText("Fixture sender",{exact:true}).count(),0,tag+" no stale sender during 503");
+      mode="normal";
+      await incoming.getByLabel("1 unread",{exact:true}).waitFor({timeout:22000});
+      await unavailable.waitFor({state:"detached"});
+      // A definitive denial must not be undone merely by a successful later endpoint.
+      mode="denied";
+      await unavailable.waitFor({timeout:22000});
+      assert.equal(await incoming.getByLabel("1 unread",{exact:true}).count(),0,tag+" no stale badge during 401");
+      const deniedCalls=calls.length;
+      mode="normal";
+      await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+      // Observe a complete production polling period without injecting an Auth event.
+      await page.waitForTimeout(16000);
+      assert.equal(calls.length,deniedCalls,tag+" revoked lease cannot fetch on focus or poll");
+      assert.equal(await incoming.getByText("Fixture sender",{exact:true}).count(),0,tag+" revoked lease cannot restore rows");
+      await close();await incoming.waitFor({state:"detached"});
+      await open();
       await incoming.getByLabel("1 unread",{exact:true}).waitFor();
       await tap(incoming.getByRole("button",{name:"Messages 1 unread"}));
       await tap(incoming.getByRole("button",{name:/Fixture sender.*Fixture allowed message/}));
