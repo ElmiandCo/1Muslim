@@ -1044,6 +1044,17 @@ test("Shared Explore cache keeps distinct captions and refreshes source provenan
  publish("family trip",photos);
  assert.equal(get("family trip"),first);
  assert.deepEqual(get("other"),[]);
+ // Different provenance for the same display asset must survive the
+ // handoff until downstream safety/rights approval, without extra lookups.
+ const unapproved={...meal,pageUrl:"https://fixture.invalid/unapproved",source:"stock preview"};
+ const approved={...meal,pageUrl:"https://fixture.invalid/approved",source:"Verified"};
+ publish("source variants",[unapproved,approved,{...approved,title:" HALAL FOOD PICNIC "}]);
+ assert.deepEqual(get("source variants").map(photo=>photo.pageUrl),[unapproved.pageUrl,approved.pageUrl]);
+ assert.deepEqual(get("source variants").map(photo=>photo.source),["stock preview","Verified"]);
+ publish("credit variants",[approved,{...approved,attribution:"Different credit"}]);
+ assert.equal(get("credit variants").length,2);
+ publish("provider variants",[approved,{...approved,source:"Another provider"}]);
+ assert.equal(get("provider variants").length,2);
  const {spokenPhotos}=hudHudMediaTestModules();
  const cues=hudHudVisualKeywordCues("Explain Muslim family travel","1. Halal Food: Bring meals.");
  const foodCue=cues.find(cue=>spokenPhotos.hudHudPhotoMatchesSpokenCue(meal.title,cue));

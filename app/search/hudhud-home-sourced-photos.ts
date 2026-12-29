@@ -33,18 +33,20 @@ export function publishHomeSourcedPhotos(question:string,photos:readonly Gallery
   const imageUrl=safeGalleryUrl(photo.imageUrl);
   const pageUrl=safeGalleryUrl(photo.pageUrl);
   const title=photo.title?.trim().slice(0,160);
-  // A second source caption may be the only evidence for a narrated beat.
-  // Keep distinct captions until the downstream canonical asset reservation.
-  const candidateKey=JSON.stringify([imageUrl,title?.toLowerCase()]);
-  if(!imageUrl||!pageUrl||!title||unique.has(candidateKey))continue;
-  unique.add(candidateKey);
-  images.push({
+  if(!imageUrl||!pageUrl||!title)continue;
+  const candidate={
    imageUrl,thumbnailUrl:imageUrl,pageUrl,title,
    source:photo.source.trim().slice(0,85)||new URL(pageUrl).hostname,
    ...(photo.attribution?{attribution:photo.attribution.slice(0,160)}:{}),
    ...(photo.photographerUrl?{photographerUrl:safeGalleryUrl(photo.photographerUrl)||undefined}:{}),
    ...(photo.downloadLocation?{downloadLocation:photo.downloadLocation.slice(0,1100)}:{})
-  });
+  };
+  // Preserve distinct source evidence until downstream approval and
+  // canonical asset reservation; the first source may be ineligible.
+  const candidateKey=JSON.stringify({...candidate,title:title.toLowerCase()});
+  if(unique.has(candidateKey))continue;
+  unique.add(candidateKey);
+  images.push(candidate);
   if(images.length>=MAX_IMAGES)break;
  }
  if(!images.length)return;
