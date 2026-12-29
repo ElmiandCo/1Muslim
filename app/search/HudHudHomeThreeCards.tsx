@@ -10,7 +10,7 @@ const rowSize=(kind:Card,detailExpanded:boolean,detailsCollapsed:boolean)=>{
  if(kind==="speech")return "142px";
  return detailsCollapsed?"58px":detailExpanded?"minmax(330px, 1.2fr)":"minmax(215px, .86fr)";
 };
-type BeforeMove={rects:Map<Card,DOMRect>;kind:Card;root:HTMLElement;oldIndex:number};
+type BeforeMove={rects:Map<Card,DOMRect>;kind:Card;root:HTMLElement};
 function threePanelRoot(scope:string){
  return Array.from(document.querySelectorAll<HTMLElement>('.hhPanes[data-three-cards="true"]'))
   .find(root=>root.dataset.threeScope===scope);
@@ -38,7 +38,7 @@ export function useThreeHomeCards(scope:string){
   if(root){
    const rects=new Map<Card,DOMRect>();
    panels(root).forEach(node=>rects.set(node.dataset.threePanel as Card,node.getBoundingClientRect()));
-   pending.current={rects,kind,root,oldIndex:order.indexOf(kind)};
+   pending.current={rects,kind,root};
    root.dataset.reordering="true";
   }
   setOrder(next);
@@ -49,7 +49,7 @@ export function useThreeHomeCards(scope:string){
   const work=pending.current;
   if(!work)return;
   pending.current=null;
-  const {root,rects,kind,oldIndex}=work;
+  const {root,rects,kind}=work;
   const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   for(const node of panels(root)){
    const previous=rects.get(node.dataset.threePanel as Card);
