@@ -72,7 +72,7 @@ export function bindHudHudFlight(layer:HTMLElement){
   // authoritative empty media pane or its verified-image departure.
   lastMeasuredMediaGeometry=emptyMediaGeometryKey(root,upper,lower);
   lastFallbackDockPriority=Boolean(emptyPane()||centerLeg||exit);
-  const marker=selectEmptyMediaAwareDock(root,lastFallbackDockPriority);
+  const marker=root.querySelector('[data-guided-dock="true"]')||selectEmptyMediaAwareDock(root,lastFallbackDockPriority);
   if(marker){
    const box=rect(marker);
    dock={x:(box.left+box.right)/2,y:(box.top+box.bottom)/2};

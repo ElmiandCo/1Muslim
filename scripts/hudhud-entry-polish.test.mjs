@@ -71,7 +71,7 @@ test("one welcome orb, no completed-answer overlays, and normal transport remain
  assert.ok(gate.includes("data-single-orb={introActive&&!adLeaving}"));
  assert.ok(gate.includes("{(!introActive||adLeaving)&&<figure"));
  assert.ok(gate.includes("speaking={introSpeaking} soundLevel={introEnergy}"));
- assert.ok(gate.includes("detail.fraction>=.5||detail.finished"));
+ assert.ok(gate.includes("detail.fraction>=.07||detail.finished"));
  assert.ok(gate.includes("onEnded={commercialEnded}"));
  assert.ok(gate.includes("onClick={activateDirection}"));
  assert.ok(css.includes("grid-template-rows:minmax(0,0fr) minmax(0,1fr)"));

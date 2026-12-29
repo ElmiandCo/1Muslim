@@ -58,12 +58,12 @@ export function normalizeQuery(input: unknown): string {
   return typeof input==="string"?input.trim().replace(/\s+/g," ").slice(0,120):"";
 }
 export type WebVertical = "all" | "web" | "news" | "video";
-export async function searchWholeWeb(query: string, vertical: WebVertical = "all"): Promise<WebSearchResponse> {
+export async function searchWholeWeb(query: string, vertical: WebVertical = "all", strict=false): Promise<WebSearchResponse> {
   const normalized=normalizeQuery(query);
   if(normalized.length<2)throw new SearchProviderError("Enter at least 2 characters.",400);
   const key=process.env.BRAVE_SEARCH_API_KEY;
   if(!key)throw new SearchProviderError("Global web search is awaiting its Brave Search API key. 1Muslim directory search remains available.",503);
-  const cacheKey=vertical+":"+normalized.toLowerCase();
+  const cacheKey=(strict?"strict:":"moderate:")+vertical+":"+normalized.toLowerCase();
   const saved=memory.get(cacheKey);
   if(saved && saved.expires>Date.now())return saved.payload;
   const endpoint=vertical==="news"?"news":vertical==="video"?"videos":"web";
@@ -71,7 +71,7 @@ export async function searchWholeWeb(query: string, vertical: WebVertical = "all
   url.searchParams.set("q",normalized);
   url.searchParams.set("count","20");
   if(endpoint==="web")url.searchParams.set("extra_snippets","false");
-  url.searchParams.set("safesearch","moderate");
+  url.searchParams.set("safesearch",strict?"strict":"moderate");
   let response:Response;
   try {
     response=await fetch(url.toString(),{
