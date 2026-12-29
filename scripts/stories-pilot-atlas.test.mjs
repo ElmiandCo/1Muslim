@@ -323,3 +323,13 @@ test('entire journal rejects malformed rows, duplicate attempt identities and re
   const f=erasureFixture();f.rows.push(row);assert.deepEqual(await f.run(),{kind:'unresolved'});assert.equal(f.fetchCalls,0);
  }
 });
+
+
+test('nonterminal Atlas receipts must not advertise output descriptors',()=>{
+ for(const status of ['created','queued','processing']){
+  const {outputs,...data}=result(status).data;
+  assert.equal(atlasStatus(job,ctx,{data}).kind,'pending');
+  assert.equal(atlasStatus(job,ctx,{data:{...data,outputs:[]}}).kind,'pending');
+  for(const invalid of [null,{},'https://media.example.com/clip.mp4',['https://media.example.com/clip.mp4']])assert.equal(atlasStatus(job,ctx,{data:{...data,outputs:invalid}}).kind,'unknown');
+ }
+});
