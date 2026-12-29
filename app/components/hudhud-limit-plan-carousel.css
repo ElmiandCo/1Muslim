@@ -1,0 +1,67 @@
+/* Quota-completion invitation: a native swipe carousel, NOT a second checkout. */
+.hplBackdrop{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:flex-end;justify-content:center;
+ padding:0;background:rgba(6,13,24,.57);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);
+ animation:hplFade .34s ease both;color:#1f3032}
+.hplSheet{width:100%;max-width:580px;max-height:min(89dvh,850px);min-height:0;overflow-y:auto;overscroll-behavior:contain;
+ background:linear-gradient(160deg,#fbfdfb,#f3f8f7);border-radius:29px 29px 0 0;
+ box-shadow:0 -22px 70px #06101655;box-sizing:border-box;
+ padding:17px clamp(14px,4vw,27px) calc(19px + env(safe-area-inset-bottom,0px));
+ animation:hplRise .45s cubic-bezier(.16,.88,.24,1) both}
+.hplHeader{display:flex;align-items:flex-start;justify-content:space-between;gap:13px}
+.hplBrand{display:flex;align-items:center;gap:9px;color:#254139;font:800 12px/1.2 system-ui;letter-spacing:.11em;text-transform:uppercase}
+.hplOrb{display:grid;place-items:center;width:27px;height:27px;border-radius:50%;color:#fff;
+ background:radial-gradient(circle at 25% 20%,#bad3ff,#427d8f 55%,#275346);
+ box-shadow:0 0 0 4px #beddd744;animation:hplPulse 2.8s ease-in-out 2}
+.hplClose{width:40px;height:40px;min-width:40px;border-radius:14px;border:1px solid #d3e1dd;
+ background:#fff;color:#2b4941;display:grid;place-items:center;font:750 24px/1 system-ui;cursor:pointer}
+.hplClose:focus-visible,.hplActions :focus-visible,.hplControls button:focus-visible,.hplCard a:focus-visible{outline:3px solid #2f896a;outline-offset:3px}
+.hplTitle{font:820 clamp(24px,6vw,35px)/1.12 system-ui;letter-spacing:-.055em;margin:11px 0 8px;color:#193b34}
+.hplIntro{font:500 14px/1.48 system-ui;color:#527067;max-width:480px;margin:0 0 14px}
+.hplRail{display:flex;gap:0;width:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;
+ overscroll-behavior-x:contain;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}
+.hplRail::-webkit-scrollbar{display:none}
+.hplCard{flex:0 0 100%;width:100%;scroll-snap-align:center;scroll-snap-stop:always;
+ border:1px solid #d5e5da;border-radius:23px;padding:18px 19px 17px;box-sizing:border-box;min-width:0;
+ background:linear-gradient(145deg,#eaf8ef,#fcfffb);min-height:298px;display:flex;flex-direction:column;
+ box-shadow:inset 0 1px #fff8}
+.hplCard[data-plan="free"]{background:linear-gradient(145deg,#f5f9fd,#e8f4fb)}
+.hplCard[data-plan="unlocked"]{background:linear-gradient(145deg,#e5f1ff,#f3f4ff 60%,#fffbfc);border-color:#c8d6ed}
+.hplCard[data-plan="pro"]{background:linear-gradient(145deg,#fff4dc,#fffaf1 60%,#f9f7ec);border-color:#e9dcc5}
+.hplBadge{align-self:flex-start;border-radius:999px;padding:5px 10px;font:790 10px/1 system-ui;
+ letter-spacing:.085em;text-transform:uppercase;background:#ffffffaf;color:#385c50}
+.hplCard h3{margin:13px 0 5px;font:820 22px/1.16 system-ui;letter-spacing:-.035em;color:#1b3a35}
+.hplPrice{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;color:#183b39}
+.hplPrice strong{font:850 clamp(30px,8vw,43px)/1.12 system-ui;letter-spacing:-.06em}
+.hplPrice small{font:620 11px/1.4 system-ui;color:#48645d;max-width:210px}
+.hplCard p{font:500 13px/1.45 system-ui;color:#39574f;margin:9px 0}
+.hplFeatures{list-style:none;padding:0;margin:4px 0 13px;display:grid;gap:6px;color:#2f5148}
+.hplFeatures li{display:flex;align-items:flex-start;gap:7px;font:560 12px/1.35 system-ui}
+.hplFeatures li::before{content:"✓";font-weight:900;color:#1e8663}
+.hplCardLink{display:flex;align-items:center;justify-content:center;min-height:43px;padding:10px 13px;
+ border-radius:14px;background:#1c6a51;color:#fff!important;font:780 13px/1.2 system-ui;
+ text-decoration:none!important;margin-top:auto;text-align:center}
+.hplCard[data-plan="unlocked"] .hplCardLink{background:#304e95}
+.hplCard[data-plan="pro"] .hplCardLink{background:#675127}
+.hplControls{display:flex;align-items:center;justify-content:center;gap:15px;margin:12px 0 8px}
+.hplControls button{width:36px;height:36px;border:1px solid #d8e2df;border-radius:50%;
+ background:#fff;color:#264e43;font:750 23px/1 system-ui;cursor:pointer}
+.hplDots{display:flex;align-items:center;gap:6px}
+.hplDots button{width:9px;height:9px;border:0;border-radius:100px;background:#bccfc6;
+ padding:0;cursor:pointer;transition:width .25s ease,background .25s ease}
+.hplDots button[aria-current="true"]{width:22px;background:#327f69}
+.hplActions{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:9px}
+.hplActions button,.hplActions a{min-height:40px;border-radius:12px;border:1px solid #d7e6df;background:#fff;
+ color:#285245;padding:9px 13px;font:720 12px/1.25 system-ui;text-decoration:none!important;cursor:pointer;text-align:center}
+.hplActions button:disabled{opacity:.45;cursor:not-allowed}
+.hplFine{font:480 11px/1.4 system-ui;color:#60756c;margin:12px 0 0;text-align:center}
+.hplReturn{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:calc(88px + env(safe-area-inset-bottom));
+ z-index:2147482999;min-height:43px;border:1px solid #bad9cc;border-radius:999px;
+ background:#e9f8f1;color:#174e3c;padding:10px 17px;box-shadow:0 7px 32px #05231b38;
+ font:750 12px/1 system-ui;cursor:pointer}
+@media(min-width:760px){.hplBackdrop{align-items:center;padding:20px}.hplSheet{border-radius:30px;max-height:min(91dvh,880px);box-shadow:0 25px 90px #0006}}
+@media(max-height:680px){.hplSheet{max-height:94dvh}.hplCard{min-height:240px;padding:13px 16px}.hplTitle{font-size:25px}}
+@media(prefers-reduced-motion:reduce){.hplBackdrop,.hplSheet,.hplOrb{animation:none!important}.hplDots button{transition:none}}
+@media(forced-colors:active){.hplBackdrop{background:Canvas}.hplSheet,.hplCard{background:Canvas;color:CanvasText;border:1px solid CanvasText}}
+@keyframes hplFade{from{opacity:0}to{opacity:1}}
+@keyframes hplRise{from{transform:translateY(30px);opacity:.8}to{transform:translateY(0);opacity:1}}
+@keyframes hplPulse{50%{box-shadow:0 0 0 10px #beddd711;transform:scale(1.07)}}

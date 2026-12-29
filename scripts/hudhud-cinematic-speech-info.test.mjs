@@ -54,14 +54,16 @@ test("cinematic TTS is only in the existing HudHud green Command Center, not the
  assert.match(home,/aria-label=\{liveUserWordsText\}/);
  assert.match(home,/const liveUserSpeaking=commandCenter&&Boolean\(interimWords\)/);
 });
-test("sourced-image detail never overrides the three plans after verified limit exhaustion",()=>{
+test("sourced-image details never displace the verified-limit swipeable plan sheet",()=>{
  const home=read("app/search/SearchHudHudCardStack.tsx");
  const css=read("app/search/hudhud-cinematic-speech-info.css");
  assert.equal((home.match(/<nav className="shcTierChooser"/g)||[]).length,1);
  assert.doesNotMatch(home,/<nav className="shcEditorialOffers"/);
  assert.match(home,/const mediaInfoMode=Boolean\(!freeLimitReached&&!requestedVerseKey&&!directionMode&&hasReply&&presentationVisible&&!preparing&&!resetFading&&/); // Compass requires the existing offer cells to be navigation actions, not photo information.
  assert.match(home,/imageUrl&&mediaInfoTitle&&!showingMembership/);
- assert.match(home,/const showPrices=dual&&!requestedVerseKey&&freeLimitReached;/);
+ assert.match(home,/const showPrices=false;/);
+ assert.match(home,/<HudHudLimitPlanCarousel active=\{freeLimitReached\}/);
+ assert.match(home,/className="shcFreeLimitUpgrade"/);
  assert.match(home,/\{showPrices&&tiers\}/);
  assert.match(home,/data-media-connected=\{mediaInfoMode\?"true":"false"\}/);
  assert.match(home,/className="shcMediaInfoStrip"/);

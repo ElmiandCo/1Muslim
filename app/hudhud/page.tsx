@@ -1,6 +1,8 @@
 "use client";
 import {hudHudLiveColorCue} from "../lib/hudhud-live-color-intent";
 import HudHudLiveColorStage from "../components/HudHudLiveColorStage";
+import HudHudLimitPlanCarousel from "../components/HudHudLimitPlanCarousel";
+import {verifiedHudHudQuota,type HudHudAccessTier} from "../lib/hudhud-access-ladder.mjs";
 import "./hudhud.css";
 import "./hudhud-voice-cascade.css";
 import "./hudhud-immersive.css";
@@ -129,6 +131,7 @@ function HudHudPageInner(){
   return()=>window.clearTimeout(timer);
  },[error]);
  const [remaining,setRemaining]=useState<number|null>(null);
+ const [verifiedTier,setVerifiedTier]=useState<HudHudAccessTier|null>(null);
  const [unlocked,setUnlocked]=useState(false);
  const [listening,setListening]=useState(false);
  // Listening starts after microphone permission, as in the Shahada flow.
@@ -254,7 +257,7 @@ function HudHudPageInner(){
  const safeReturn=hudHudSafeExitHref;
  const current=sessions.find(x=>x.id===activeId)||sessions[0];
  const lines=current.lines;
- const exhausted=remaining===0;
+ const exhausted=remaining===0&&verifiedTier!==null&&verifiedTier!=="unlimited";
  const [tabHistoryReady,setTabHistoryReady]=useState(false);
  const tabOwnerRef=useRef("");
  // Per-tab return history is separate from opt-in, server-backed account memory.
@@ -539,7 +542,7 @@ function HudHudPageInner(){
   originRef.current=safeReturn(source);
   void fetch("/api/discover/ask",{cache:"no-store",signal:controller.signal})
    .then(async res=>{const data=await res.json();if(!res.ok)throw Error(data.error||"HudHud is unavailable");return data})
-   .then(data=>{if(!controller.signal.aborted){setRemaining(typeof data.remaining==="number"?data.remaining:null);setUnlocked(Boolean(data.unlocked))}})
+   .then(data=>{if(!controller.signal.aborted){const quota=verifiedHudHudQuota(data);if(quota){setRemaining(quota.remaining);setVerifiedTier(quota.accessTier)}setUnlocked(Boolean(data.unlocked))}})
    .catch(()=>{if(!controller.signal.aborted)setError("Could not check HudHud availability. You can try again.")});
   return()=>controller.abort();
  },[]);
@@ -727,8 +730,13 @@ function HudHudPageInner(){
   try{
    const response=await fetch("/api/discover/ask",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query:queryContext,message,history})});
    const data=await response.json();
-   if(typeof data.remaining==="number")setRemaining(data.remaining);
-   if(data.unlocked)setUnlocked(true);
+   // A provider or network failure must not impersonate a personal quota.
+   const reached=response.status===429&&data.code==="HUDHUD_FREE_LIMIT_REACHED"&&data.limitReached===true;
+   if(response.ok||reached){
+    const quota=verifiedHudHudQuota(data);
+    if(quota){setRemaining(quota.remaining);setVerifiedTier(quota.accessTier)}
+   }
+   if(response.ok&&data.unlocked)setUnlocked(true);
    if(!response.ok)throw Error(data.error||"HudHud could not reply.");
    const reply=String(data.reply||"").trim();
    if(!reply)throw Error("HudHud sent an empty reply.");
@@ -1075,7 +1083,7 @@ function HudHudPageInner(){
   {voiceNeedsTap&&readAloud&&<button type="button" className="hudVoiceReplay" aria-label="Hear HudHud's reply" title="Hear HudHud's reply" onClick={retryLastVoice}><span aria-hidden="true">▶</span></button>}
   {error&&!exhausted&&!voiceNeedsTap&&!((micAccess==="denied"||micAccess==="needs-tap"||micAccess==="unavailable")&&/microphone|speech recognition|voice recognition/i.test(error))&&<p className={"hudError"+(!error.startsWith("HudHud voice muted.")?" hudErrorNeutral":"")} role="status">{error}</p>}
   <div className="hudComposerArea">
-   {exhausted&&<div className="hudRequestNotice" role="status">HudHud replies are currently unavailable. Navigation still works.</div>}
+   {exhausted&&<div className="hudRequestNotice" role="status">You can explore plans anytime. Your current conversation stays on screen.</div>}
    {listening&&<span className="hudListeningStatus" role="status" aria-label="Microphone listening"><i aria-hidden="true"/></span>}
    {bargeInActive&&<span className="hudListeningStatus" role="status" aria-label="Listening for interruptions while HudHud speaks"><i aria-hidden="true"/></span>}
    {busy&&revisionPending&&<span className="hudThinkingAck" role="status">Adding that factor to our research…</span>}
@@ -1133,6 +1141,13 @@ function HudHudPageInner(){
      <p>{memoryEnabled?"Saved privately to your account. Clear them in settings.":"New chats are temporary while saving is paused."}</p>
     </aside>
    </div>}
+   <HudHudLimitPlanCarousel active={exhausted} accessTier={verifiedTier}
+    speakerOn={readAloud} speaking={speaking||speechPending} listening={listening||bargeInActive}
+    onHear={script=>{
+     if(!readAloud||!hudHudVoiceEnabled())return;
+     const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
+     player.prime();void player.play(script.slice(0,360));
+    }}/>
  </main>;
 }
 
