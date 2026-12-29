@@ -329,3 +329,53 @@ test("temporary client Auth rechecks recover on polling but absent or denied ses
  for(const mode of ["verify-503","verify-429"])assert.deepEqual(await probeIncomingAuthRecheck(source,mode),{cleared:true,retryAuth:1,preAuthFetches:0,retryFetch:1,restored:true});
  for(const mode of ["verify-401","verify-no-user"])assert.deepEqual(await probeIncomingAuthRecheck(source,mode),{cleared:true,retryAuth:0,preAuthFetches:0,retryFetch:0,restored:false,staleAuth:0,staleFetch:0,recoveryAuth:1,recoveryFetch:1,recovered:true});
 });
+
+
+// Controlled query fixture: even if profile visibility is temporarily stale,
+// both the message preview and the exact badge must exclude outgoing blocks.
+async function probeMessageBlockProjection(source,blockMode){
+ const start=source.indexOf("async function messages(db:DB,owner:string):Promise<Group|null>"),end=source.indexOf("export async function GET",start);
+ if(start<0||end<0)throw Error("messages source missing");
+ const body=source.slice(start,end).replace("async function messages(db:DB,owner:string):Promise<Group|null>","async function messages(db,owner)");
+ const queries=[];
+ const fakeRows=[message,{...message,id:blocked,sender_id:blocked,body:"Synthetic blocked message"}];
+ const db={from(table){
+  const q={table};queries.push(q);
+  const chain={
+   select(fields,opts){q.fields=fields;q.opts=opts;return chain},
+   eq(field,value){q[field]=value;return chain},
+   neq(){return chain},in(field,value){q[field]=value;return chain},
+   order(){return chain},limit(){return chain},is(){return chain},
+   or(filter){q.filter=filter;return chain},
+   then(resolve){
+    let result;
+    if(table==="dm_participants")result=q.user_id===owner?{data:[memberships[0]],count:1,error:null}:{data:peers.slice(0,2),count:2,error:null};
+    else if(table==="dm_conversations")result={data:[{id:cid}],error:null};
+    else if(table==="profiles")result={data:[...profiles,{id:blocked,display_name:"Synthetic blocked sender"}],error:null};
+    else if(table==="dm_blocks")result=blockMode==="error"?{data:null,error:{message:"Unavailable"}}:{data:blockMode==="blocked"?[{blocked_id:blocked}]:[],error:null};
+    else if(table==="dm_messages"){
+     const rows=fakeRows.filter(row=>q.filter.includes(row.sender_id));
+     result={data:q.opts?.head?null:rows,count:rows.length,error:null};
+    }else throw Error("Unexpected table");
+    return Promise.resolve(resolve(result));
+   }
+  };return chain;
+ }};
+ const run=new Function("list","validIncomingId","profileFields","incomingMessageScopes","incomingMessageFilter","projectIncomingMessages","origin",body+"\nreturn messages;")(v=>Array.isArray(v)?v:[],v=>typeof v==="string"&&/^[0-9a-f-]{36}$/.test(v),"id,display_name,avatar_url",incomingMessageScopes,incomingMessageFilter,projectIncomingMessages,origin);
+ const result=await run(db,owner),blockQuery=queries.find(q=>q.table==="dm_blocks");
+ return {result,blockQuery,reads:queries.filter(q=>q.table==="dm_messages").length};
+}
+test("outgoing blocks independently suppress both message preview and exact count; lookup failure fails closed",async()=>{
+ const source=readFileSync(new URL("../app/api/recents/incoming/route.ts",import.meta.url),"utf8");
+ const denied=await probeMessageBlockProjection(source,"blocked");
+ assert.equal(denied.result.unread,1);
+ assert.deepEqual(denied.result.rows.map(row=>row.id),[id]);
+ assert.equal(denied.blockQuery.blocker_id,owner);
+ assert.deepEqual(denied.blockQuery.blocked_id,[peer,blocked]);
+ const allowed=await probeMessageBlockProjection(source,"allowed");
+ assert.equal(allowed.result.unread,2);
+ assert.equal(allowed.result.rows.length,2);
+ const failed=await probeMessageBlockProjection(source,"error");
+ assert.equal(failed.result,null);
+ assert.equal(failed.reads,0);
+});

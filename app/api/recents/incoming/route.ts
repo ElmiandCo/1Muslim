@@ -53,10 +53,15 @@ async function messages(db:DB,owner:string):Promise<Group|null>{
  ]);
  if(threads.error||peers.error)return null;
  const rawPeers=list(peers.data),peerIds=[...new Set(rawPeers.map(row=>row.user_id).filter(validIncomingId))];
- const profiles=peerIds.length?await db.from("profiles").select(profileFields).in("id",peerIds):{data:[],error:null};
- if(profiles.error)return null;
- // Restrictive hosted profile SELECT policy omits blocked pairs.
- const profileRows=list(profiles.data);
+ const [profiles,blocks]=await Promise.all([
+  peerIds.length?db.from("profiles").select(profileFields).in("id",peerIds):{data:[],error:null},
+  peerIds.length?db.from("dm_blocks").select("blocked_id").eq("blocker_id",owner).in("blocked_id",peerIds):{data:[],error:null}
+ ]);
+ if(profiles.error||blocks.error)return null;
+ // Explicit outgoing block exclusion as in notifications; restrictive profile
+ // and message RLS remain authoritative for reverse blocks and membership.
+ const hidden=new Set(list(blocks.data).map(row=>row.blocked_id));
+ const profileRows=list(profiles.data).filter(row=>!hidden.has(row.id));
  const scopes=incomingMessageScopes(owner,memberships,list(threads.data).map(row=>row.id),rawPeers,profileRows);
  const filter=incomingMessageFilter(scopes),unreadFilter=incomingMessageFilter(scopes,true);
  const complete=own.count===memberships.length&&peers.count===rawPeers.length;
