@@ -4,7 +4,7 @@ import {createClient} from "../../utils/supabase/client";
 import Link from "next/link";
 import styles from "./home-messenger.module.css";
 import {messengerAvatarUrl} from "../lib/messenger-avatar";
-import {createHomeThreadScope,isCurrentHomeThreadScope,homeVisibleMessages} from "../lib/home-messenger-thread-scope";
+import {createHomeThreadScope,isCurrentHomeThreadScope,homeVisibleMessages,homeMemberId,advanceHomeViewerScope,isCurrentHomeViewerScope,type HomeViewerScope} from "../lib/home-messenger-thread-scope";
 type Participant={conversation_id:string;user_id:string};
 type Msg={id:string;conversation_id:string;sender_id:string;body:string;created_at:string;attachment_path:string|null;attachment_type:string|null};
 type Profile={id:string;display_name:string|null;username:string|null;gender?:string|null;avatar_gender?:string|null;avatar_config?:Record<string,unknown>|null;avatar_url?:string|null};
@@ -31,16 +31,23 @@ async function enrichHomeAvatarProfiles(db:ReturnType<typeof createClient>,rows:
 }
 export default function HomeMessagesChooser(){
  const db=useMemo(()=>createClient(),[]);
- const [uid,setUid]=useState<string|null>(null);
+ const [viewer,setViewer]=useState<HomeViewerScope>({uid:null,epoch:0});
+ const current=useRef(viewer);
  useEffect(()=>{let active=true,changed=false;
-  const {data:{subscription}}=db.auth.onAuthStateChange((_event,session)=>{changed=true;if(active)setUid(session?.user.id??null)});
-  void db.auth.getUser().then(({data})=>{if(active&&!changed)setUid(data.user?.id??null)});
+  const retire=(uid:string|null)=>{
+   if(!active)return;
+   const next=advanceHomeViewerScope(current.current,uid);
+   if(next!==current.current){current.current=next;setViewer(next)}
+  };
+  const {data:{subscription}}=db.auth.onAuthStateChange((event,session)=>{changed=true;retire(event==="SIGNED_OUT"?null:homeMemberId(session?.user))});
+  void db.auth.getUser().then(({data,error})=>{if(active&&!changed)retire(error?null:homeMemberId(data.user))}).catch(()=>{if(active&&!changed)retire(null)});
   return()=>{active=false;subscription.unsubscribe()}
  },[db]);
- // Reuse the integrated Messenger identity boundary: private state never crosses viewers.
- return <HomeMessagesForViewer key={uid??"guest"} uid={uid}/>;
+ // Retire old async work before React commits, and remount even on batched A→B→A.
+ const isViewerCurrent=useCallback(()=>isCurrentHomeViewerScope(current.current,viewer),[viewer]);
+ return <HomeMessagesForViewer key={viewer.epoch} uid={viewer.uid} isViewerCurrent={isViewerCurrent}/>;
 }
-function HomeMessagesForViewer({uid}:{uid:string|null}){
+function HomeMessagesForViewer({uid,isViewerCurrent}:{uid:string|null;isViewerCurrent:()=>boolean}){
  const db=useMemo(()=>createClient(),[]);
  const [threads,setThreads]=useState<Participant[]>([]);
  const [profiles,setProfiles]=useState<Record<string,Profile>>({});
@@ -62,6 +69,7 @@ function HomeMessagesForViewer({uid}:{uid:string|null}){
  const [mobileThread,setMobileThread]=useState(false);
  const viewerActive=useRef(true);
  useEffect(()=>{viewerActive.current=true;return()=>{viewerActive.current=false}},[]);
+ const viewerValid=useCallback(()=>viewerActive.current&&isViewerCurrent(),[isViewerCurrent]);
  const scope=useRef(createHomeThreadScope(null));
  const switchThread=(id:string|null)=>{
   if(scope.current.conversationId!==id){scope.current=createHomeThreadScope(id);setMessages([]);setDraft("");setPhotoUrls({});if(photoInput.current)photoInput.current.value=""}
@@ -69,10 +77,10 @@ function HomeMessagesForViewer({uid}:{uid:string|null}){
  };
  const visibleMessages=useMemo(()=>homeVisibleMessages(messages,selected),[messages,selected]);
  const loadThreads=useCallback(async()=>{
-  const valid=()=>viewerActive.current;
+  const valid=()=>viewerValid();
   if(!uid||!valid())return;
   const {data:{user},error:authError}=await db.auth.getUser();
-  if(authError||user?.id!==uid||!valid())return;
+  if(authError||user?.id!==uid||user?.is_anonymous||!valid())return;
   const {data,error:err}=await db.from("dm_participants").select("conversation_id,user_id").order("joined_at",{ascending:false});
   if(!valid())return;
   if(err){setError(err.message);return}
@@ -99,48 +107,48 @@ function HomeMessagesForViewer({uid}:{uid:string|null}){
    if(selected)counts[selected]=0;setUnread(counts);
    const latest:Record<string,string>={};const times:Record<string,string>={};for(const m of recent||[]){if(!(m.conversation_id in latest)){latest[m.conversation_id]=m.body||"";times[m.conversation_id]=m.created_at}}
    setPreviews(latest);setLastActivity(times)}else{setUnread({});setPreviews({});setLastActivity({})}
- },[db,uid,selected]);
+ },[db,uid,selected,viewerValid]);
  useEffect(()=>{void loadThreads();const t=setInterval(()=>void loadThreads(),12000);return()=>clearInterval(t)},[loadThreads]);
  const loadMessages=useCallback(async()=>{
   if(!selected||!uid)return;
   const request=scope.current;
-  const valid=()=>viewerActive.current&&request.conversationId===selected&&isCurrentHomeThreadScope(scope.current,request);
+  const valid=()=>viewerValid()&&request.conversationId===selected&&isCurrentHomeThreadScope(scope.current,request);
   if(!valid())return;
   const {data:{user},error:authError}=await db.auth.getUser();
-  if(authError||user?.id!==uid||!valid())return;
+  if(authError||user?.id!==uid||user?.is_anonymous||!valid())return;
   const {data,error:err}=await db.from("dm_messages").select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_type").eq("conversation_id",selected).order("created_at",{ascending:true}).limit(200);
   if(!valid())return;
   if(err){setMessages([]);setPhotoUrls({});setError(err.message);return}
   setMessages(homeVisibleMessages((data||[]) as Msg[],selected));
   const {error:readError}=await db.from("dm_participants").update({last_read_at:new Date().toISOString()}).eq("conversation_id",selected).eq("user_id",uid);
   if(valid()&&!readError)setUnread(prev=>({...prev,[selected]:0}));
- },[db,selected,uid]);
- useEffect(()=>{let alive=true;const request=scope.current;
+ },[db,selected,uid,viewerValid]);
+ useEffect(()=>{if(!uid||!viewerValid())return;let alive=true;const request=scope.current;
   const paths=[...new Set(visibleMessages.filter(m=>m.attachment_type==="image"&&m.attachment_path).map(m=>m.attachment_path!))].filter(p=>!photoUrls[p]);
-  if(paths.length)void Promise.all(paths.map(async p=>{const {data}=await db.storage.from("dm-attachments").createSignedUrl(p,3600);return [p,data?.signedUrl] as const})).then(rows=>{if(alive&&viewerActive.current&&isCurrentHomeThreadScope(scope.current,request))setPhotoUrls(v=>({...v,...Object.fromEntries(rows.filter((x): x is readonly [string,string]=>typeof x[1]==="string"))}))});
+  if(paths.length)void Promise.all(paths.map(async p=>{const {data}=await db.storage.from("dm-attachments").createSignedUrl(p,3600);return [p,data?.signedUrl] as const})).then(rows=>{if(alive&&viewerValid()&&isCurrentHomeThreadScope(scope.current,request))setPhotoUrls(v=>({...v,...Object.fromEntries(rows.filter((x): x is readonly [string,string]=>typeof x[1]==="string"))}))});
   return()=>{alive=false}
- },[db,visibleMessages,photoUrls]);
+ },[db,visibleMessages,photoUrls,uid,viewerValid]);
  useEffect(()=>{void loadMessages();const t=setInterval(()=>void loadMessages(),5000);return()=>clearInterval(t)},[loadMessages]);
- const open=(id:string)=>{if(!uid||!viewerActive.current)return;switchThread(id);const request=scope.current;setMobileThread(true);setNewChat(false);setError("");setUnread(prev=>({...prev,[id]:0}));void db.from("dm_participants").update({last_read_at:new Date().toISOString()}).eq("conversation_id",id).eq("user_id",uid).then(({error:readError})=>{if(readError&&viewerActive.current&&isCurrentHomeThreadScope(scope.current,request)){setError(readError.message);void loadThreads()}})};
- const send=async()=>{if(!uid||!selected||!draft.trim()||busy)return;const request=scope.current;const valid=()=>viewerActive.current&&request.conversationId===selected&&isCurrentHomeThreadScope(scope.current,request);if(!valid())return;setBusy(true);setError("");const {error:err}=await db.from("dm_messages").insert({conversation_id:selected,sender_id:uid,body:draft.trim()});if(valid()){if(err)setError(err.message);else{setDraft("");await loadMessages()}}if(viewerActive.current)setBusy(false)};
+ const open=(id:string)=>{if(!uid||!viewerValid())return;switchThread(id);const request=scope.current;setMobileThread(true);setNewChat(false);setError("");setUnread(prev=>({...prev,[id]:0}));void db.from("dm_participants").update({last_read_at:new Date().toISOString()}).eq("conversation_id",id).eq("user_id",uid).then(({error:readError})=>{if(readError&&viewerValid()&&isCurrentHomeThreadScope(scope.current,request)){setError(readError.message);void loadThreads()}})};
+ const send=async()=>{if(!uid||!selected||!draft.trim()||busy)return;const request=scope.current;const valid=()=>viewerValid()&&request.conversationId===selected&&isCurrentHomeThreadScope(scope.current,request);if(!valid())return;setBusy(true);setError("");const {error:err}=await db.from("dm_messages").insert({conversation_id:selected,sender_id:uid,body:draft.trim()});if(valid()){if(err)setError(err.message);else{setDraft("");await loadMessages()}}if(viewerValid())setBusy(false)};
  const sendPhoto=async(file:File)=>{if(!uid||!selected||busy)return;
-  const request=scope.current;const valid=()=>viewerActive.current&&request.conversationId===selected&&isCurrentHomeThreadScope(scope.current,request);if(!valid())return;
+  const request=scope.current;const valid=()=>viewerValid()&&request.conversationId===selected&&isCurrentHomeThreadScope(scope.current,request);if(!valid())return;
   if(!["image/jpeg","image/png","image/webp","image/gif"].includes(file.type)){setError("Choose a JPG, PNG, WebP, or GIF image.");return}
   if(file.size>25*1024*1024){setError("Images must be 25 MB or smaller.");return}
   setBusy(true);setError("");const extension=file.type.split("/")[1]==="jpeg"?"jpg":file.type.split("/")[1];
   const path=selected+"/"+uid+"/"+crypto.randomUUID()+"."+extension;
   const {error:upError}=await db.storage.from("dm-attachments").upload(path,file,{contentType:file.type,upsert:false});
-  if(upError){if(valid())setError(upError.message);if(viewerActive.current)setBusy(false);return}
+  if(upError){if(valid())setError(upError.message);if(viewerValid())setBusy(false);return}
   // A photo already submitted belongs to its original recipient, never a new viewer.
   const {data:{user},error:authError}=await db.auth.getUser();
-  if(!viewerActive.current||authError||user?.id!==uid){if(valid())setError("Please sign in again to send photos.");if(viewerActive.current)setBusy(false);return}
+  if(!viewerValid()||authError||user?.id!==uid||user?.is_anonymous){if(valid())setError("Please sign in again to send photos.");if(viewerValid())setBusy(false);return}
   const {error:msgError}=await db.from("dm_messages").insert({conversation_id:selected,sender_id:uid,body:"📷 Photo",attachment_path:path,attachment_type:"image"});
-  if(valid()){if(msgError)setError(msgError.message);else await loadMessages()}if(viewerActive.current)setBusy(false);
+  if(valid()){if(msgError)setError(msgError.message);else await loadMessages()}if(viewerValid())setBusy(false);
  };
  const findPeople=async(valid:()=>boolean)=>{if(!uid||!valid())return;setPeopleLoading(true);setError("");
   const {data:{user},error:authError}=await db.auth.getUser();
   if(!valid())return;
-  if(authError||user?.id!==uid){setPeopleLoading(false);return}
+  if(authError||user?.id!==uid||user?.is_anonymous){setPeopleLoading(false);return}
   // Search only guaranteed public identity columns first. Avatar metadata is
   // fetched separately so a schema mismatch cannot break member discovery.
   const q=search.trim().replace(/[%_,().]/g,"").slice(0,80);
@@ -161,8 +169,8 @@ function HomeMessagesForViewer({uid}:{uid:string|null}){
   setCandidates(enriched);
   setPeopleLoading(false);
  };
- useEffect(()=>{if(!newChat)return;let alive=true;const valid=()=>alive&&viewerActive.current;const t=setTimeout(()=>void findPeople(valid),250);return()=>{alive=false;clearTimeout(t)}},[newChat,search,uid]);
- const start=async(id:string)=>{if(!uid||!viewerActive.current)return;setBusy(true);const {data,error:err}=await db.rpc("dm_start_conversation",{other_user:id});if(!viewerActive.current)return;if(err)setError(err.message);else if(typeof data==="string"){await loadThreads();if(viewerActive.current)open(data)}if(viewerActive.current)setBusy(false)};
+ useEffect(()=>{if(!newChat)return;let alive=true;const valid=()=>alive&&viewerValid();const t=setTimeout(()=>void findPeople(valid),250);return()=>{alive=false;clearTimeout(t)}},[newChat,search,uid]);
+ const start=async(id:string)=>{if(!uid||!viewerValid())return;setBusy(true);const {data,error:err}=await db.rpc("dm_start_conversation",{other_user:id});if(!viewerValid())return;if(err)setError(err.message);else if(typeof data==="string"){await loadThreads();if(viewerValid())open(data)}if(viewerValid())setBusy(false)};
  const name=(id:string)=>profiles[id]?.display_name?.trim()||profiles[id]?.username?.trim()||"Member";
  const avatar=(p?:Profile)=>messengerAvatarUrl(p??{});
  const portrait=(p?:Profile)=> <span className={styles.avatar}>{avatar(p)?<img src={avatar(p)} alt="" loading="lazy" onError={e=>{if(!e.currentTarget.src.endsWith("/assets/avatars/default-male.jpg"))e.currentTarget.src="/assets/avatars/default-male.jpg"}}/>:(p?.display_name||p?.username||"M").charAt(0).toUpperCase()}</span>;

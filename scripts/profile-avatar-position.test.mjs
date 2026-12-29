@@ -50,7 +50,7 @@ test("Home Messenger keeps saved profile photos and accessible compact filters",
  assert.ok(css.includes(".tabs button{flex:1 0 auto;min-width:40px;min-height:40px;padding:8px 6px;"));
 });
 
-import {createHomeThreadScope,isCurrentHomeThreadScope,homeVisibleMessages} from "../app/lib/home-messenger-thread-scope.ts";
+import {createHomeThreadScope,isCurrentHomeThreadScope,homeVisibleMessages,homeMemberId,advanceHomeViewerScope,isCurrentHomeViewerScope} from "../app/lib/home-messenger-thread-scope.ts";
 test("Home Messenger drops stale thread responses, including A-B-A, and filters rows to the selected thread",()=>{
  const a=createHomeThreadScope("a"),b=createHomeThreadScope("b"),reopened=createHomeThreadScope("a"),closed=createHomeThreadScope(null);
  assert.equal(isCurrentHomeThreadScope(a,a),true);
@@ -62,7 +62,7 @@ test("Home Messenger drops stale thread responses, including A-B-A, and filters 
  assert.deepEqual(homeVisibleMessages(rows,"b"),[rows[1]]);
  assert.deepEqual(homeVisibleMessages(rows,null),[]);
  const source=readFileSync(new URL("../app/components/HomeMessagesChooser.tsx",import.meta.url),"utf8");
- assert.ok(source.includes('HomeMessagesForViewer key={uid??"guest"}'));
+ assert.ok(source.includes('HomeMessagesForViewer key={viewer.epoch}'));
  assert.ok(source.includes("db.auth.onAuthStateChange"));
  assert.ok(source.includes('scope.current=createHomeThreadScope(id);setMessages([]);setDraft("");setPhotoUrls({})'));
  assert.ok(source.includes("if(!valid())return;"));
@@ -75,7 +75,7 @@ test("Home Messenger drops stale thread responses, including A-B-A, and filters 
 test("Home Messenger stops chained inbox reads when the owner-scoped chooser unmounts",()=>{
  const source=readFileSync(new URL("../app/components/HomeMessagesChooser.tsx",import.meta.url),"utf8");
  const inbox=source.slice(source.indexOf("const loadThreads=useCallback"),source.indexOf("const loadMessages=useCallback"));
- assert.ok(inbox.includes("user?.id!==uid||!valid()"));
+ assert.ok(inbox.includes("user?.id!==uid||user?.is_anonymous||!valid()"));
  for(const checkpoint of ["if(!valid())return;\n  if(err)","if(!valid())return;\n   if(profileError)","if(!valid())return;\n    if(basic.error)","as Profile[],valid);if(!valid())return;","if(!valid())return;\n   const {data:recent}","if(!valid())return;\n   const last="])assert.ok(inbox.includes(checkpoint),checkpoint);
  const enrichment=source.slice(source.indexOf("async function enrichHomeAvatarProfiles"),source.indexOf("export default function HomeMessagesChooser"));
  assert.equal(enrichment.split("if(!valid())return rows;").length-1,3);
@@ -85,5 +85,27 @@ test("Home Messenger stops chained inbox reads when the owner-scoped chooser unm
 test("Home Messenger member search retires pending requests on query change or owner teardown",()=>{
  const source=readFileSync(new URL("../app/components/HomeMessagesChooser.tsx",import.meta.url),"utf8");
  const search=source.slice(source.indexOf("const findPeople=async"),source.indexOf("const start=async"));
- for(const checkpoint of ["if(!uid||!valid())return","user?.id!==uid","await request;\n  if(!valid())return;","limit(200);\n   if(!valid())return;","enrichHomeAvatarProfiles(db,rows,valid);\n  if(!valid())return;","alive&&viewerActive.current","alive=false;clearTimeout(t)"])assert.ok(search.includes(checkpoint),checkpoint);
+ for(const checkpoint of ["if(!uid||!valid())return","user?.id!==uid","await request;\n  if(!valid())return;","limit(200);\n   if(!valid())return;","enrichHomeAvatarProfiles(db,rows,valid);\n  if(!valid())return;","alive&&viewerValid()","alive=false;clearTimeout(t)"])assert.ok(search.includes(checkpoint),checkpoint);
+});
+
+
+test("Home Messenger retires viewer scope synchronously across sign-out, anonymous auth and batched A-B-A",()=>{
+ const guest={uid:null,epoch:0},a=advanceHomeViewerScope(guest,homeMemberId({id:"a"}));
+ assert.equal(homeMemberId({id:"anonymous",is_anonymous:true}),null);
+ assert.equal(homeMemberId(null),null);
+ assert.equal(advanceHomeViewerScope(a,"a"),a);
+ const b=advanceHomeViewerScope(a,"b"),again=advanceHomeViewerScope(b,"a"),out=advanceHomeViewerScope(again,null);
+ assert.equal(isCurrentHomeViewerScope(a,a),true);
+ assert.equal(isCurrentHomeViewerScope(b,a),false);
+ assert.equal(isCurrentHomeViewerScope(again,a),false);
+ assert.equal(isCurrentHomeViewerScope(again,again),true);
+ assert.equal(isCurrentHomeViewerScope(out,again),false);
+ assert.equal(isCurrentHomeViewerScope(out,out),false);
+ assert.equal(again.epoch,3);
+ const source=readFileSync(new URL("../app/components/HomeMessagesChooser.tsx",import.meta.url),"utf8");
+ assert.ok(source.includes("current.current=next;setViewer(next)"));
+ assert.ok(source.includes('event==="SIGNED_OUT"?null:homeMemberId(session?.user)'));
+ assert.ok(source.includes("viewerActive.current&&isViewerCurrent()"));
+ assert.ok(source.includes("if(!uid||!viewerValid())return;let alive=true;"));
+ assert.ok(!source.includes("const valid=()=>viewerActive.current;"));
 });
