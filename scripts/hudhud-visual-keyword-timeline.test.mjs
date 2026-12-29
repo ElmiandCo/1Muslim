@@ -1,3 +1,5 @@
+import {hudHudPhotoReservedForOtherScene} from "../app/lib/hudhud-spoken-photo-sync.ts";
+import {hudHudPhotoAssetKey} from "../app/lib/hudhud-smart-photo-filmstrip.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -1372,4 +1374,21 @@ test("Presentation uses exactly one guarded look-ahead effect, with no legacy sc
  assert.deepEqual(urls,[["https://fixture.invalid/cue.jpg","no-referrer"]]);
  execute("https://fixture.invalid/scene.jpg",FakeImage);
  assert.deepEqual(urls,[["https://fixture.invalid/cue.jpg","no-referrer"],["https://fixture.invalid/scene.jpg","no-referrer"]]);
+});
+
+
+test("Expanded image grid cannot consume another scene's reserved primary as an alternate",()=>{
+ const source=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
+ const grid=source.slice(source.indexOf("const gridEntries=useMemo"),source.indexOf("const chooseGridEntry="));
+ const predicate=grid.match(/if\((!item\?\.src\|\|isBlockedPhoto\(item\.src\)[\s\S]*?)\)continue;/);
+ assert.ok(predicate);
+ const reject=new Function("item","isBlockedPhoto","used","hudHudPhotoAssetKey","hudHudPhotoReservedForOtherScene","perScenePhotos","index","return Boolean("+predicate[1]+")");
+ const trip={src:"https://images.unsplash.com/trip?w=500"};
+ const prayer={src:"https://images.unsplash.com/prayer?w=800"};
+ const alias={src:"https://images.unsplash.com/prayer?w=250"};
+ const meal={src:"https://images.unsplash.com/meal?w=800"};
+ const alternate={src:"https://images.unsplash.com/alternate?w=500"};
+ const primary=[trip,prayer,meal];
+ const check=(item,index,blocked=[],used=[])=>reject(item,s=>blocked.includes(s),new Set(used.map(hudHudPhotoAssetKey)),hudHudPhotoAssetKey,hudHudPhotoReservedForOtherScene,primary,index);
+ assert.deepEqual([check(alias,0),check(prayer,1),check(meal,0),check(trip,2),check(alternate,0),check(null,0),check(alternate,0,[alternate.src]),check(prayer,1,[],[alias.src])],[true,false,true,true,false,true,true,true]);
 });

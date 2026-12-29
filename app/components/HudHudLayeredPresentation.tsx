@@ -880,7 +880,8 @@ export default function HudHudLayeredPresentation({
      title:image.title,source:image.source}))];
    let added=0;
    for(const item of candidates){
-    if(!item?.src||isBlockedPhoto(item.src)||used.has(hudHudPhotoAssetKey(item.src)))continue;
+    if(!item?.src||isBlockedPhoto(item.src)||used.has(hudHudPhotoAssetKey(item.src))||
+       hudHudPhotoReservedForOtherScene(item.src,perScenePhotos,index))continue;
     if(!matchesContext(item.title||"",gridSubject)||!visualEvidence(item.title||"",compound))continue;
     used.add(hudHudPhotoAssetKey(item.src));
     list.push({sceneIndex:index,src:item.src,title:item.title||"Sourced image",
