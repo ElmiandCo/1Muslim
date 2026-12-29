@@ -1431,3 +1431,25 @@ test("Sparse scene swipe never falls back to a less-vetted photo or modifies nar
  assert.ok(inline.includes("hudHudPhotoReservedForOtherScene(url,perScenePhotos,chosen)"));
  assert.ok(inline.includes("hudHudApprovedPlaceVisual(url,visualQuestion,line.content,item.pageUrl)"));
 });
+
+
+test("Expanded standalone gallery cannot leak unrelated, blocked, duplicate or private photos",()=>{
+ const source=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
+ const start=source.indexOf(" const galleryCandidates=(()=>{");
+ const end=source.indexOf(" const nextPhotoPage=",start);
+ assert.ok(start>=0&&end>start);
+ const select=new Function("scenePhotoPool","mediaPhotos","privateConversation","explicitTextOnly","isBlockedPhoto","hudHudPhotoAssetKey","safeGalleryUrl","mediaExpanded","photoPage",source.slice(start,end).replace("new Set<string>()","new Set()")+"\nreturn {galleryCandidates,groupCount,galleryPage,galleryPhotos};");
+ const items=["car","prayer","meal","prayer?width=200","book","family"].map(name=>({imageUrl:name,title:name,photographerUrl:"credit-"+name}));
+ const pool=names=>names.map(src=>({src}));
+ const run=(names,page=0,priv=false,textOnly=false,blocked=[],expanded=true)=>select(pool(names),items,priv,textOnly,url=>blocked.includes(url),url=>url.split("?")[0],url=>url,expanded,page);
+ assert.deepEqual(run(["prayer","prayer?width=200","meal"]).galleryPhotos.map(x=>x.title),["prayer","meal"]);
+ assert.equal(run(["prayer"]).galleryPhotos[0].photographerUrl,"credit-prayer");
+ assert.deepEqual(run(["prayer","meal"],0,false,false,["prayer"]).galleryPhotos.map(x=>x.title),["meal"]);
+ assert.equal(run(["car"],0,true).galleryCandidates.length,0);
+ assert.equal(run(["car"],0,false,true).galleryCandidates.length,0);
+ assert.equal(run(["prayer"],0,false,false,[],false).galleryPhotos.length,0);
+ assert.equal(run(["missing"],0).galleryPhotos.length,0);
+ assert.equal(run(["prayer"],4).galleryPage,0);
+ assert.deepEqual(run(["prayer","meal","book","family"],1).galleryPhotos.map(x=>x.title),["family"]);
+ assert.equal(run(["prayer","meal","book","family"],1).groupCount,2);
+});

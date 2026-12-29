@@ -1066,9 +1066,25 @@ export default function HudHudLayeredPresentation({
   speaking:expressionActive,
   userInteracting:expressionInteracting
  });
- const groupCount=Math.max(1,Math.ceil(mediaPhotos.length/3));
- const galleryPhotos=mediaExpanded&&mediaPhotos.length>=2
-  ?mediaPhotos.slice(photoPage*3,photoPage*3+3):[];
+ // The standalone expanded gallery must use the same approved scene pool as
+ // swipes. Preserve original source metadata by resolving each exact URL.
+ const galleryCandidates=(()=>{
+  if(privateConversation||explicitTextOnly)return [];
+  const seen=new Set<string>();
+  return scenePhotoPool.flatMap(photo=>{
+   const src=photo.src;
+   if(!src||isBlockedPhoto(src)||seen.has(hudHudPhotoAssetKey(src)))return [];
+   const item=mediaPhotos.find(item=>
+    (safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl))===src);
+   if(!item)return [];
+   seen.add(hudHudPhotoAssetKey(src));
+   return [item];
+  });
+ })();
+ const groupCount=Math.max(1,Math.ceil(galleryCandidates.length/3));
+ const galleryPage=Math.max(0,Math.min(groupCount-1,photoPage));
+ const galleryPhotos=mediaExpanded&&galleryCandidates.length>=1
+  ?galleryCandidates.slice(galleryPage*3,galleryPage*3+3):[];
  const nextPhotoPage=(direction:number)=>{
   setBrowsing(true);setInteractionKey(key=>key+1);
   setPhotoPage(old=>Math.max(0,Math.min(groupCount-1,old+direction)));
@@ -1166,7 +1182,7 @@ export default function HudHudLayeredPresentation({
    }
    setBrowsing(true);setInteractionKey(key=>key+1);
    if(scenes.length<2){
-    if(mediaPhotos.length>1)nextPhotoPage(direction);
+    if(galleryCandidates.length>1)nextPhotoPage(direction);
     return;
    }
    setViewIndex(old=>Math.max(0,Math.min(scenes.length-1,old+direction)));
@@ -1320,14 +1336,14 @@ export default function HudHudLayeredPresentation({
           aria-label={"Play "+(videoCandidate?.title||video?.title||"video")+" in HudHud"}>▶ Play source video</button></>}
       {videoLink&&!videoPlaying&&<a href={videoLink} target="_blank" rel="noopener noreferrer">Original source ↗</a>}
      </div>:
-    galleryPhotos.length>0?<div className={"hldTripleGallery"+(photoPage%2===0?" tallRight":"")}>
+    galleryPhotos.length>0?<div className={"hldTripleGallery"+(galleryPage%2===0?" tallRight":"")}>
       {galleryPhotos.map((item,index)=>{
        const thumb=safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl)||"";
        const source=safeGalleryUrl(item.imageUrl)||thumb;
        return <button type="button" className="hldGalleryChoice" key={item.imageUrl+index}
         title={item.title} aria-label={"Make "+item.title+" the main HudHud photo"}
-        onClick={event=>{event.stopPropagation();trackUnsplashPhotoSelection(item);setPinnedPhoto({src:source,title:item.title,source:item.source});
-         setMediaExpanded(false);setPhotoPage(0);setBrowsing(true);setInteractionKey(key=>key+1)}}>
+        onClick={event=>{event.stopPropagation();trackUnsplashPhotoSelection(item);setPinnedPhoto({...item,src:source});
+         setMediaExpanded(false);setPhotoPage(0);setBrowsing(false);setInteractionKey(key=>key+1)}}>
          <img src={thumb} alt={item.title} loading="lazy" referrerPolicy="no-referrer"
           onError={()=>imageLoadFailed(thumb)}/>
         </button>;
@@ -1406,7 +1422,7 @@ export default function HudHudLayeredPresentation({
   </div>
   {staticHomeMedia&&movieTransport}
   {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}
-  {!staticHomeMedia&&mediaKind==="photo"&&mediaPhotos.length>1&&<button type="button" className="hldExpandGallery" aria-expanded={mediaExpanded}
+  {!staticHomeMedia&&(mediaExpanded||mediaKind==="photo"&&galleryCandidates.length>1)&&<button type="button" className="hldExpandGallery" aria-expanded={mediaExpanded}
     onClick={()=>{setMediaExpanded(value=>!value);setPhotoPage(0);setBrowsing(true)}}>
     {mediaExpanded?"↙ Back":"▦ Photos"}
    </button>}
