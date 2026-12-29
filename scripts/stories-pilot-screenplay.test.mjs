@@ -40,3 +40,14 @@ function checks(a,test){
  });
 }
 checks(assert,test);
+test("format-only action variants are not additional story beats",()=>{
+ const {base,rows}=fixture(),plan=additions=>JSON.stringify({notes:"Review",additions});
+ base.scenes[0].action="Arrives at Café";
+ for(const action of [" arrives at café ","Arrives   at Café","ARRIVES AT CAFE\u0301","Arrives\nat\tCafé"])
+  assert.throws(()=>buildScreenplayReview(base,plan([{...rows[0],action}])),/duplicate-screenplay-action/);
+ assert.throws(()=>buildScreenplayReview(base,plan([{...rows[0],action:"Find book"},{...rows[1],action:" FIND   BOOK "}])),/duplicate-screenplay-action/);
+ const action="Arrives at Café?";
+ const review=buildScreenplayReview(base,plan([{...rows[0],action}]));
+ assert.equal(review.additions[0].scene.action,action);
+ assert.deepEqual(review.next.scenes.find(s=>s.id==="a"),base.scenes[0]);
+});
