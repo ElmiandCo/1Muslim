@@ -1,0 +1,54 @@
+-- #2193: per-user history visibility, layered on top of existing membership RLS.
+-- Draft migration. Requires isolated runtime, attachment and privileged-path review.
+begin;
+
+-- SECURITY DEFINER is necessary because the private state table deliberately
+-- grants no client access. The caller can obtain only their own effective cutoff.
+create function public.messenger_my_history_cutoff(p_kind text,p_thread uuid)
+returns timestamptz
+language sql stable security definer set search_path='' as $$
+ select greatest(s.history_hidden_before,
+   case when s.deleted_at is not null
+      and (s.recover_until is null or s.recover_until<=statement_timestamp())
+     then s.deleted_at end)
+ from public.messenger_inbox_state s
+ where s.user_id=(select auth.uid()) and s.thread_kind=p_kind and s.thread_id=p_thread
+$$;
+revoke all on function public.messenger_my_history_cutoff(text,uuid) from public,anon,authenticated;
+grant execute on function public.messenger_my_history_cutoff(text,uuid) to authenticated;
+
+-- Restrictive policies are ANDed with the existing permissive membership
+-- policies, never an additional grant of access to a conversation.
+create policy messenger_direct_own_history_cutoff on public.dm_messages
+ as restrictive for select to authenticated
+ using (created_at > coalesce(public.messenger_my_history_cutoff('direct',conversation_id),'-infinity'::timestamptz));
+create policy messenger_group_own_history_cutoff on public.dm_group_messages
+ as restrictive for select to authenticated
+ using (created_at > coalesce(public.messenger_my_history_cutoff('group',group_id),'-infinity'::timestamptz));
+
+-- Direct reactions already join dm_messages in their read policy. Group
+-- reactions previously checked membership alone; require a visible message.
+create policy messenger_group_reaction_visible_message on public.dm_group_message_reactions
+ as restrictive for select to authenticated
+ using (exists(select 1 from public.dm_group_messages m
+   where m.id=dm_group_message_reactions.message_id and m.group_id=dm_group_message_reactions.group_id));
+
+-- Limit new signed URL issuance for old history after permanent deletion.
+-- Preserve existing behavior for members with no cutoff and all other buckets.
+-- These predicates use the verified existing <thread UUID>/<sender UUID>/file
+-- path and actual attachment columns. The membership policies still apply.
+create policy messenger_own_attachment_history_cutoff on storage.objects
+ as restrictive for select to authenticated
+ using (case
+   when bucket_id='dm-attachments' then
+     case when public.messenger_my_history_cutoff('direct',split_part(name,'/',1)::uuid) is null then true
+       else exists(select 1 from public.dm_messages m
+         where m.conversation_id=split_part(objects.name,'/',1)::uuid and m.attachment_path=objects.name)
+     end
+   when bucket_id='dm-group-attachments' then
+     case when public.messenger_my_history_cutoff('group',split_part(name,'/',1)::uuid) is null then true
+       else exists(select 1 from public.dm_group_messages m
+         where m.group_id=split_part(objects.name,'/',1)::uuid and m.attachment_url=objects.name)
+     end
+   else true end);
+commit;

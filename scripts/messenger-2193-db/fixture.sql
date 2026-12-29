@@ -1,0 +1,36 @@
+-- Synthetic schema only. Run in a freshly created disposable database.
+\set ON_ERROR_STOP on
+create role anon nologin;
+create role authenticated nologin;
+create schema auth;
+create schema storage;
+create table auth.users(id uuid primary key);
+create function auth.uid() returns uuid language sql stable as $$
+ select nullif(current_setting('request.jwt.claim.sub', true),'')::uuid
+$$;
+grant usage on schema auth, storage to authenticated, anon;
+create table public.dm_participants(conversation_id uuid,user_id uuid,last_read_at timestamptz,primary key(conversation_id,user_id));
+create table public.dm_group_members(group_id uuid,user_id uuid,joined_at timestamptz,primary key(group_id,user_id));
+create table public.dm_messages(id uuid primary key,conversation_id uuid,sender_id uuid,created_at timestamptz,attachment_path text);
+create table public.dm_group_messages(id uuid primary key,group_id uuid,sender_id uuid,created_at timestamptz,attachment_url text);
+create table public.dm_group_message_reactions(message_id uuid,group_id uuid);
+create table public.notifications(id bigint generated always as identity primary key,recipient_id uuid,type text,entity_type text,entity_id uuid);
+create table storage.objects(bucket_id text,name text);
+grant select on public.dm_participants,public.dm_group_members,public.dm_messages,public.dm_group_messages,public.dm_group_message_reactions,storage.objects to authenticated;
+alter table public.dm_messages enable row level security;
+alter table public.dm_group_messages enable row level security;
+alter table public.dm_group_message_reactions enable row level security;
+alter table storage.objects enable row level security;
+create policy fixture_direct_member on public.dm_messages for select to authenticated using (exists(select 1 from public.dm_participants p where p.conversation_id=dm_messages.conversation_id and p.user_id=auth.uid()));
+create policy fixture_group_member on public.dm_group_messages for select to authenticated using (exists(select 1 from public.dm_group_members p where p.group_id=dm_group_messages.group_id and p.user_id=auth.uid()));
+create policy fixture_reaction_member on public.dm_group_message_reactions for select to authenticated using (exists(select 1 from public.dm_group_members p where p.group_id=dm_group_message_reactions.group_id and p.user_id=auth.uid()));
+create policy fixture_storage_member on storage.objects for select to authenticated using (case when bucket_id='dm-attachments' then exists(select 1 from public.dm_participants p where p.conversation_id=split_part(name,'/',1)::uuid and p.user_id=auth.uid()) when bucket_id='dm-group-attachments' then exists(select 1 from public.dm_group_members p where p.group_id=split_part(name,'/',1)::uuid and p.user_id=auth.uid()) else true end);
+create function public.fixture_assert(ok boolean, message text) returns void language plpgsql as $$ begin if ok is distinct from true then raise exception 'FAIL: %',message; end if; end $$;
+insert into auth.users values ('00000000-0000-0000-0000-000000000001'),('00000000-0000-0000-0000-000000000002'),('00000000-0000-0000-0000-000000000003');
+-- Deliberately reuse the same thread UUID in the direct and group namespaces.
+insert into public.dm_participants select '10000000-0000-0000-0000-000000000001',id,null from auth.users where id::text like '%1' or id::text like '%2';
+insert into public.dm_group_members select '10000000-0000-0000-0000-000000000001',id,now()-interval '4 days' from auth.users where id::text like '%1' or id::text like '%2';
+insert into public.dm_messages values ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002',now()-interval '2 days','10000000-0000-0000-0000-000000000001/old-direct');
+insert into public.dm_group_messages values ('30000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002',now()-interval '2 days','10000000-0000-0000-0000-000000000001/old-group');
+insert into public.dm_group_message_reactions values ('30000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+insert into storage.objects values ('dm-attachments','10000000-0000-0000-0000-000000000001/old-direct'),('dm-group-attachments','10000000-0000-0000-0000-000000000001/old-group'),('unrelated','untouched');

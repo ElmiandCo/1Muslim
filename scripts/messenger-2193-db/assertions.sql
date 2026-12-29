@@ -1,0 +1,80 @@
+-- Execute only after the fixture and all four candidate migrations.
+\set ON_ERROR_STOP on
+\set a '00000000-0000-0000-0000-000000000001'
+\set b '00000000-0000-0000-0000-000000000002'
+\set c '00000000-0000-0000-0000-000000000003'
+\set t '10000000-0000-0000-0000-000000000001'
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'a', false);
+select public.messenger_set_inbox_state('direct',:'t','pin');
+select public.messenger_set_inbox_state('direct',:'t','mute');
+select public.messenger_set_inbox_state('direct',:'t','mark_unread');
+select public.fixture_assert((select pinned and muted and manual_unread from public.messenger_my_inbox_state() where thread_kind='direct'),'persistent direct settings');
+select public.fixture_assert((select unread_count=1 from public.messenger_my_group_activity()),'group unread baseline');
+select public.messenger_set_inbox_state('group',:'t','mark_read');
+select public.fixture_assert((select unread_count=0 from public.messenger_my_group_activity()),'group mark read');
+select public.fixture_assert((select not pinned and not muted from public.messenger_my_inbox_state() where thread_kind='group'),'direct/group same UUID isolated');
+select public.messenger_set_inbox_state('direct',:'t','delete');
+select recover_until as first_deadline from public.messenger_my_inbox_state() where thread_kind='direct' \gset
+select public.messenger_set_inbox_state('direct',:'t','delete');
+select public.fixture_assert((select recover_until=:'first_deadline'::timestamptz from public.messenger_my_inbox_state() where thread_kind='direct'),'retry deadline unchanged');
+select public.messenger_set_inbox_state('direct',:'t','restore');
+select public.fixture_assert((select recover_until is null and history_hidden_before is null from public.messenger_my_inbox_state() where thread_kind='direct'),'restore before deadline');
+select public.messenger_set_inbox_state('direct',:'t','delete');
+select public.messenger_set_inbox_state('direct',:'t','delete_forever');
+select public.fixture_assert((select count(*)=0 from public.dm_messages),'A direct old history hidden');
+select public.fixture_assert((select count(*)=1 from public.dm_group_messages),'A group history unaffected');
+select public.fixture_assert((select count(*)=0 from storage.objects where bucket_id='dm-attachments'),'A old direct attachment hidden');
+select public.fixture_assert((select count(*)=1 from storage.objects where bucket_id='unrelated'),'unrelated storage unaffected');
+select public.messenger_set_inbox_state('group',:'t','delete');
+reset role;
+-- Simulate an exact 24h boundary using the privileged synthetic fixture only.
+update public.messenger_inbox_state set deleted_at=statement_timestamp()-interval '24 hours', recover_until=statement_timestamp() where user_id=:'a' and thread_kind='group';
+set role authenticated;
+select public.fixture_assert((select recover_until is null and history_hidden_before is not null from public.messenger_my_inbox_state() where thread_kind='group'),'expiry effective at boundary');
+do $$ begin
+ begin perform public.messenger_set_inbox_state('group','10000000-0000-0000-0000-000000000001','restore'); raise exception 'expired restore unexpectedly succeeded';
+ exception when sqlstate '22023' then null; end;
+end $$;
+select public.fixture_assert((select count(*)=0 from public.dm_group_messages),'A expired group history hidden');
+select public.fixture_assert((select count(*)=0 from public.dm_group_message_reactions),'A expired reactions hidden');
+select public.fixture_assert((select count(*)=0 from storage.objects where bucket_id='dm-group-attachments'),'A expired group attachment hidden');
+select set_config('request.jwt.claim.sub', :'b', false);
+select public.fixture_assert((select count(*)=0 from public.messenger_my_inbox_state()),'B cannot see A settings');
+select public.fixture_assert((select count(*)=1 from public.dm_messages),'B retains direct history');
+select public.fixture_assert((select count(*)=1 from public.dm_group_messages),'B retains group history');
+select public.fixture_assert((select count(*)=1 from public.dm_group_message_reactions),'B retains reactions');
+select public.fixture_assert((select count(*)=3 from storage.objects),'B retains both attachments');
+select set_config('request.jwt.claim.sub', :'c', false);
+select public.fixture_assert((select count(*)=0 from public.dm_messages),'nonmember direct denied');
+select public.fixture_assert((select count(*)=0 from public.dm_group_messages),'nonmember group denied');
+do $$ begin
+ begin perform public.messenger_set_inbox_state('direct','10000000-0000-0000-0000-000000000001','pin'); raise exception 'nonmember mutation succeeded';
+ exception when insufficient_privilege then null; end;
+end $$;
+select public.fixture_assert(not has_table_privilege('authenticated','public.messenger_inbox_state','SELECT'),'no direct state SELECT');
+select public.fixture_assert(not has_function_privilege('anon','public.messenger_set_inbox_state(text,uuid,text)','EXECUTE'),'anonymous mutation denied');
+reset role;
+insert into public.dm_messages values ('20000000-0000-0000-0000-000000000002',:'t',:'b',clock_timestamp(),null);
+insert into public.dm_group_messages values ('30000000-0000-0000-0000-000000000002',:'t',:'b',clock_timestamp(),null);
+insert into public.notifications(recipient_id,type,entity_type,entity_id) values
+ (:'a','dm_message','dm_message','20000000-0000-0000-0000-000000000002'),
+ (:'b','dm_message','dm_message','20000000-0000-0000-0000-000000000002'),
+ (:'a','dm_group_message','dm_group_message','30000000-0000-0000-0000-000000000002'),
+ (:'a','follow','profile',:'b');
+select public.fixture_assert((select count(*)=3 from public.notifications),'only matching muted direct alert suppressed');
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'a', false);
+select public.fixture_assert((select count(*)=1 from public.dm_messages),'new direct history visible');
+select public.fixture_assert((select count(*)=1 from public.dm_group_messages),'new group history visible');
+select public.messenger_set_inbox_state('direct',:'t','unmute');
+select public.messenger_set_inbox_state('group',:'t','mute');
+reset role;
+insert into public.notifications(recipient_id,type,entity_type,entity_id) values
+ (:'a','dm_message','dm_message','20000000-0000-0000-0000-000000000002'),
+ (:'a','dm_group_message','dm_group_message','30000000-0000-0000-0000-000000000002'),
+ (:'b','dm_group_message','dm_group_message','30000000-0000-0000-0000-000000000002');
+select public.fixture_assert((select count(*)=5 from public.notifications),'unmute and group mute scoped to A');
+delete from public.dm_group_members where group_id=:'t' and user_id=:'a';
+select public.fixture_assert((select count(*)=0 from public.messenger_inbox_state where user_id=:'a' and thread_kind='group'),'membership deletion cascades state');
+select 'Messenger synthetic PostgreSQL runtime assertions passed' as result;
