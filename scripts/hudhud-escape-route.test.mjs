@@ -34,7 +34,7 @@ test("iOS back gesture, X button and explicit search link cannot loop into the i
  const boundary=read("app/search/HomeIntroBoundary.tsx");
  assert.match(home,/<HomeIntroBoundary/);
  assert.match(boundary,/homeEntryAllowed\(location.search,nav\?\.type\)/);
- assert.equal(homeEntryAllowed(""),true,"fresh ordinary landing still shows the welcome");
+ assert.equal(homeEntryAllowed(""),false,"ordinary navigation opens the complete Search Home without the legacy gate");
  assert.equal(homeEntryAllowed("?intro=1"),true,"explicit replay remains available");
  assert.equal(homeEntryAllowed("","back_forward"),false,"browser Back goes straight to Home");
  for(const search of ["?intro=0","?q=cats","?auth=signin","?intro=1&q=cats","?intro=1&auth=signup"])
