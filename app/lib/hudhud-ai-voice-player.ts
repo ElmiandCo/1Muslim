@@ -323,8 +323,11 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
     if(!started){
      started=true;firstAt=nextAt-buffer.duration;onStart?.();
      if(events?.onProgress)clock=setInterval(()=>{
-      if(epoch!==turn||firstAt===null)return;
-      events.onProgress?.(Math.max(0,(ctx.currentTime-firstAt)*1000),streamComplete?Math.max(0,(nextAt-firstAt)*1000):null);
+      if(epoch!==turn||firstAt===null||signal.signal.aborted||playbackPaused)return;
+      // During a network gap the context clock can run past the last voiced
+      // sample. Freeze the reported timeline at the scheduled audio boundary;
+      // otherwise a late EOF would rewind the final recorded visual clock.
+      events.onProgress?.(Math.max(0,(Math.min(ctx.currentTime,nextAt)-firstAt)*1000),streamComplete?Math.max(0,(nextAt-firstAt)*1000):null);
      },180);
     }
    };

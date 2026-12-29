@@ -149,3 +149,24 @@ test("original encoded narration requires real media completion, never the last 
  const results=[];ended(v=>results.push(v),true,1,1,signal);ended(v=>results.push(v),false,1,1,signal);ended(v=>results.push(v),true,2,1,signal);
  assert.deepEqual(results,[true,false,false]);
 });
+
+test("original PCM progress cannot outrun scheduled samples or advance paused and retired turns",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const source=readFileSync(new URL("../app/lib/hudhud-ai-voice-player.ts",import.meta.url),"utf8");
+ const begin=source.indexOf("      if(epoch!==turn||firstAt===null");
+ const end=source.indexOf("     },180);",begin);
+ assert.ok(begin>=0&&end>begin);
+ const progress=new Function("epoch","turn","firstAt","signal","playbackPaused","events","ctx","nextAt","streamComplete",source.slice(begin,end));
+ const check=(at,{epoch=1,aborted=false,paused=false,complete=false,first=10,end=12}={})=>{
+  const calls=[];progress(epoch,1,first,{signal:{aborted}},paused,{onProgress:(...v)=>calls.push(v)},{currentTime:at},end,complete);return calls;
+ };
+ assert.deepEqual(check(9),[[0,null]]);
+ assert.deepEqual(check(11),[[1000,null]]);
+ assert.deepEqual(check(15),[[2000,null]]);
+ assert.deepEqual(check(15,{complete:true}),[[2000,2000]]);
+ assert.deepEqual(check(16,{end:17}),[[6000,null]]);
+ assert.deepEqual(check(11,{paused:true}),[]);
+ assert.deepEqual(check(11,{aborted:true}),[]);
+ assert.deepEqual(check(11,{epoch:2}),[]);
+ assert.deepEqual(check(11,{first:null}),[]);
+});
