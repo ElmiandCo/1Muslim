@@ -1373,10 +1373,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   setAnswerFailure(exhausted?"":reason);
   setThinking(false);setRevisionPending(false);
   if(exhausted){
-   if(voiceOnRef.current){
-    soundIntroGate.current=false;setAudioIntroPhase("hidden");
-    say(reason);
-   }
+   // The new swipeable membership sheet presents the offer. Never narrate
+   // the raw server error or trigger an unrequested voice provider call.
    return;
   }
   if(request?.mode!=="chat"&&imageQueryFromHudHud(question)&&/couldn't complete that answer/i.test(reason)){
