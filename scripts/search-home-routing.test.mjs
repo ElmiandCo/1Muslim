@@ -443,7 +443,7 @@ test("location cue never interrupts Shahada or blocks the white Search Home",()=
  assert.match(location,/shahada_verified_at/);
  assert.match(location,/role="region"/);
  assert.match(location,/pointer-events:none!important/);
- assert.match(location,/setTimeout\(\(\)=>/);
+ assert.match(location,/promptTimer\s*=\s*window\.setTimeout\(\(\)\s*=>\s*\{[\s\S]*?\},\s*9000\);/);
  assert.doesNotMatch(location,/role="dialog" aria-modal="true"/);
 });
 

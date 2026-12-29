@@ -1,0 +1,10 @@
+/* Canonical logo appearance follows the existing resolved app theme; do not change destinations or accessible names. */
+:is(html[data-one-chrome="night"],html[data-hudhud-entry-night="true"]) img[data-one-shop-logo],
+[data-night="true"] img[data-one-shop-logo]{content:url("/assets/1shop-logo-night.svg");background:#000!important}
+:is(html[data-one-chrome="night"],html[data-hudhud-entry-night="true"]) img[data-one-news-logo],
+[data-night="true"] img[data-one-news-logo]{content:url("/assets/1news-logo-night.svg");background:#080d14!important}
+:is(html[data-one-chrome="night"],html[data-hudhud-entry-night="true"]) .hhArrivalBrands>:is(a,button),
+.hhPanes[data-night="true"] .hhArrivalBrands>:is(a,button){background:#080d14!important;border:1px solid #27313c}
+[data-night="false"] img[data-one-shop-logo]{content:url("/assets/1shop-logo.png");background:#fff!important}
+[data-night="false"] img[data-one-news-logo]{content:url("/assets/1news-logo.svg");background:#fff!important}
+.hhPanes[data-night="false"] .hhArrivalBrands>:is(a,button){background:#fff!important}

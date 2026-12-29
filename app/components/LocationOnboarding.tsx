@@ -7,13 +7,17 @@ import { acceptLocation, shouldPromptForLocation } from "../../lib/location-onbo
 type Place = { city: string; state: string; country: string };
 type Phase = "idle" | "locating" | "saving" | "declining";
 
-function locate(): Promise<Place> {
+function locate(isCurrent: () => boolean): Promise<Place> {
+  if (!isCurrent()) return Promise.reject(new Error("Location request was cancelled."));
   if (!navigator.geolocation) return Promise.reject(new Error("Location isn't supported by this browser."));
   return new Promise<GeolocationPosition>((resolve, reject) => {
     navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: false, timeout: 12000, maximumAge: 300000 });
   }).catch((error: GeolocationPositionError) => {
     throw new Error(error.code === 1 ? "Location permission was denied. You can choose Not now." : "Could not access your location. Try again.");
   }).then(async position => {
+    // The browser can return a position after cancellation, sign-out or an account switch.
+    // Do not send those coordinates to the reverse-geocode endpoint for a stale request.
+    if (!isCurrent()) throw new Error("Location request was cancelled.");
     const response = await fetch("/api/profile/reverse-geocode", {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ latitude: position.coords.latitude, longitude: position.coords.longitude })
@@ -44,18 +48,27 @@ export default function LocationOnboarding() {
 
   useEffect(() => {
     let active = true;
+    let promptTimer: number | undefined;
+    const clearPromptTimer = () => {
+      if (promptTimer !== undefined) window.clearTimeout(promptTimer);
+      promptTimer = undefined;
+    };
     const db = createClient();
+    const resetAccount = (id: string | null) => {
+      if (id === account.current) return;
+      generation.current++;
+      account.current = id;
+      phaseRef.current = "idle";
+      setPhase("idle"); setVisible(false); setError(""); setSaved(false);
+    };
     const check = async () => {
+      clearPromptTimer();
       const current = ++checking.current;
       const { data: { user }, error: authError } = await db.auth.getUser();
-      if (!active || current !== checking.current || authError) return;
+      if (!active || current !== checking.current) return;
+      if (authError) { resetAccount(null); return; }
       const id = user?.id ?? null;
-      if (id !== account.current) {
-        generation.current++;
-        account.current = id;
-        phaseRef.current = "idle";
-        setPhase("idle"); setVisible(false); setError(""); setSaved(false);
-      }
+      resetAccount(id);
       if (!id || phaseRef.current !== "idle" || decided.current.has(id)) return;
       // Defer optional location until Shahada is complete and the person is settled.
       if(new URLSearchParams(window.location.search).has("auth")||window.location.pathname==="/onboarding")return;
@@ -64,14 +77,24 @@ export default function LocationOnboarding() {
       const { data, error: readError } = await db.from("profile_location_prompts").select("decision").eq("user_id", id).maybeSingle();
       if (active && current === checking.current && account.current === id && phaseRef.current === "idle" && !decided.current.has(id) && !readError) {
         if(shouldPromptForLocation(data)){
-          window.setTimeout(()=>{if(active&&phaseRef.current==="idle"&&!new URLSearchParams(window.location.search).has("auth"))setVisible(true)},9000);
+          promptTimer = window.setTimeout(() => {
+            promptTimer = undefined;
+            // The eligibility read belongs to this account and check, not a later session.
+            if (active && current === checking.current && account.current === id && !decided.current.has(id) && phaseRef.current === "idle" && window.location.pathname !== "/onboarding" && !new URLSearchParams(window.location.search).has("auth")) setVisible(true);
+          }, 9000);
         }else setVisible(false);
       }
     };
     void check();
     // Supabase auth callbacks should not await another Supabase call synchronously.
-    const { data: { subscription } } = db.auth.onAuthStateChange(() => { window.setTimeout(() => { if (active) void check(); }, 0); });
-    return () => { active = false; generation.current++; checking.current++; subscription.unsubscribe(); };
+    const { data: { subscription } } = db.auth.onAuthStateChange((event, session) => {
+      clearPromptTimer();
+      ++checking.current;
+      // Revoke the previous account's cue and pending callbacks before any asynchronous auth read.
+      if (event === "SIGNED_OUT" || (account.current !== null && session?.user.id !== account.current)) resetAccount(null);
+      window.setTimeout(() => { if (active) void check(); }, 0);
+    });
+    return () => { active = false; generation.current++; checking.current++; clearPromptTimer(); subscription.unsubscribe(); };
   }, []);
 
   useEffect(() => {
@@ -120,7 +143,7 @@ export default function LocationOnboarding() {
     changePhase("locating"); setVisible(false); setError("");
     try {
       const completed = await acceptLocation({
-        locate,
+        locate: () => locate(isCurrent),
         isCurrent,
         savePlace: async place => {
           changePhase("saving");
@@ -154,9 +177,10 @@ export default function LocationOnboarding() {
         if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
         else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
       }}>
-        <h2 id="locationConsentTitle">Add your location?</h2>
-        <p>Optional. Your city may appear on your profile.</p>
-        <details><summary>How it's used</summary><p>We send your coordinates to BigDataCloud to find your city, state and country. Precise coordinates are not saved to your profile. You can change your location in Settings.</p></details>
+        <div className="locationConsentBrand"><strong>1Muslim<span>.Live</span></strong><span className="locationConsentOptional">Optional</span></div>
+        <h2 id="locationConsentTitle">Make 1Muslim more local</h2>
+        <p>Choose whether to add your city to your profile. You can change this anytime in Settings.</p>
+        <details><summary>Location &amp; privacy</summary><p>We send your coordinates to BigDataCloud to find your city, state and country. Precise coordinates are not saved to your profile. You can change your location in Settings.</p></details>
         {error && <p role="alert" className="locationConsentError">{error}</p>}
         <div className="locationConsentActions"><button type="button" disabled={phase !== "idle"} onClick={() => void useLocation()}>Use location</button><button type="button" disabled={phase !== "idle"} onClick={() => void decline()}>Not now</button></div>
       </section>
@@ -175,7 +199,28 @@ export default function LocationOnboarding() {
       .locationConsentActions{margin-top:13px!important}.locationConsentActions button{min-height:38px!important;border-radius:999px!important;background:#20483b!important;color:#fff!important;font-size:12px!important}.locationConsentActions button+button{border:1px solid #e2e8e5!important;background:#fff!important;color:#657b6d!important}
       .locationConsentStatus{background:#fff!important;color:#254332!important;border:1px solid #e5ebe6!important;box-shadow:0 10px 35px #1433291c!important;font-size:12px!important}
       .locationConsentStatus button{color:#365e4a!important}
-      @media(max-width:500px){.locationConsentBackdrop{top:calc(82px + env(safe-area-inset-top))!important;right:10px!important;left:10px!important;width:auto!important}}
+      /* Compact branded, nonmodal consent; existing decisions remain unchanged. */
+      .locationConsentBrand{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+      .locationConsentBrand strong{font:760 14px/1 system-ui;letter-spacing:-.055em}
+      .locationConsentBrand strong>span{font-size:10px;letter-spacing:0;font-weight:650}
+      .locationConsentOptional{font:650 10px/1.2 system-ui;color:#50675a;background:#eaf0ed;border-radius:999px;padding:5px 8px}
+      .locationConsentCard{padding:13px 15px!important;max-height:min(55dvh,340px)!important;overflow-y:auto;overscroll-behavior:contain}
+      .locationConsentCard h2{font-size:16px!important}
+      .locationConsentCard p{line-height:1.45!important;margin-bottom:5px!important}
+      .locationConsentCard details summary{min-height:26px}
+      .locationConsentActions{margin-top:7px!important;gap:8px}
+      .locationConsentActions button{min-height:44px!important}
+      html:is([data-one-chrome="night"],[data-hudhud-entry-night="true"]) .locationConsentCard{background:#121b23!important;color:#f1f6f4!important;border-color:#33444b!important;box-shadow:0 16px 42px #0005!important;color-scheme:dark}
+      html:is([data-one-chrome="night"],[data-hudhud-entry-night="true"]) .locationConsentCard p{color:#c2cec9!important}
+      html:is([data-one-chrome="night"],[data-hudhud-entry-night="true"]) .locationConsentCard details{color:#b5c8c1!important}
+      html:is([data-one-chrome="night"],[data-hudhud-entry-night="true"]) .locationConsentOptional{background:#243b39;color:#b8e1cf}
+      html:is([data-one-chrome="night"],[data-hudhud-entry-night="true"]) .locationConsentActions button{background:#b9e9d3!important;color:#123328!important}
+      html:is([data-one-chrome="night"],[data-hudhud-entry-night="true"]) .locationConsentActions button+button{background:#19252d!important;color:#e1ece8!important;border-color:#43545d!important}
+      html:is([data-one-chrome="night"],[data-hudhud-entry-night="true"]) .locationConsentStatus{background:#142029!important;color:#e5f2eb!important;border-color:#33444b!important}
+      html:is([data-one-chrome="night"],[data-hudhud-entry-night="true"]) .locationConsentStatus button{color:#c4e8d9!important}
+      .locationConsentCard .locationConsentError{color:#a32a30!important}
+      html:is([data-one-chrome="night"],[data-hudhud-entry-night="true"]) .locationConsentCard .locationConsentError{color:#ffb7be!important}
+      @media(max-width:500px){.locationConsentBackdrop{top:calc(82px + env(safe-area-inset-top))!important;right:10px!important;left:auto!important;width:min(335px,calc(100vw - 20px))!important}}
     `}</style>
   </>;
 }
