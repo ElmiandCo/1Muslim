@@ -180,6 +180,32 @@ async function probeIncomingAuthRecheck(source,mode){
    await flush();
    return {suspendedAuthRequests,suspendedFetches,privateWhileSuspended,resumedAuthRequests,resumedFetches,restored:groups.at(-1)?.length===1};
   }
+  if(mode==="signout-queued"||mode==="switch-suspended"){
+   authListener("TOKEN_REFRESHED",{user:{id:"owner",is_anonymous:false}});
+   if(mode==="switch-suspended")handlers.pagehide();
+   authListener(mode==="signout-queued"?"SIGNED_OUT":"SIGNED_IN",mode==="signout-queued"?null:{user:{id:"other",is_anonymous:false}});
+   if(mode==="switch-suspended")handlers.pageshow();
+   handlers.focus();
+   while(timers.length)timers.shift()();
+   await flush();
+   const staleAuth=users.length;
+   while(users.length)users.shift()(owned);
+   await flush();
+   const staleFetch=responses.length;
+   while(responses.length)responses.shift()({ok:true,json:async()=>payload});
+   await flush();
+   const privateAfterTransition=groups.at(-1)?.length!==0;
+   authListener("SIGNED_IN",{user:{id:"owner",is_anonymous:false}});
+   while(timers.length)timers.shift()();
+   await flush();
+   const recoveryAuth=users.length;
+   while(users.length)users.shift()(owned);
+   await flush();
+   const recoveryFetch=responses.length;
+   while(responses.length)responses.shift()({ok:true,json:async()=>payload});
+   await flush();
+   return {staleAuth,staleFetch,privateAfterTransition,recoveryAuth,recoveryFetch,recovered:groups.at(-1)?.length===1};
+  }
   authListener("TOKEN_REFRESHED",{user:{id:"owner",is_anonymous:false}});
   const clearedImmediately=groups.at(-1)?.length===0;
   timers.shift()();await flush();
@@ -195,4 +221,11 @@ test("incoming authorization recheck retires late responses and clears old priva
  assert.deepEqual(await probeIncomingAuthRecheck(source,"focus-held"),{late:0,cleared:true});
  assert.deepEqual(await probeIncomingAuthRecheck(source,"auth"),{clearedImmediately:true,refreshed:true,restored:true});
  assert.deepEqual(await probeIncomingAuthRecheck(source,"pagehide"),{suspendedAuthRequests:0,suspendedFetches:0,privateWhileSuspended:false,resumedAuthRequests:1,resumedFetches:1,restored:true});
+});
+
+test("incoming activity stays closed after sign-out and account switch during suspension",async()=>{
+ const source=readFileSync(new URL("../app/search/AccountIncomingRecents.tsx",import.meta.url),"utf8");
+ const expected={staleAuth:0,staleFetch:0,privateAfterTransition:false,recoveryAuth:1,recoveryFetch:1,recovered:true};
+ assert.deepEqual(await probeIncomingAuthRecheck(source,"signout-queued"),expected);
+ assert.deepEqual(await probeIncomingAuthRecheck(source,"switch-suspended"),expected);
 });

@@ -31,7 +31,7 @@ export default function AccountIncomingRecents({ownerId,onNavigate}:{ownerId:str
  const [groups,setGroups]=useState<IncomingGroup[]>([]),[unavailable,setUnavailable]=useState(false);
  const live=useRef(0);
  useEffect(()=>{
-  const db=createClient();let disposed=false,authorized=false,pageSuspended=false,request:AbortController|null=null,verifyEpoch=0,authTimer:number|undefined;
+  const db=createClient();let disposed=false,authorized=false,pageSuspended=false,authAllowed=true,request:AbortController|null=null,verifyEpoch=0,authTimer:number|undefined;
   const clear=()=>{live.current++;request?.abort();request=null;setGroups([]);setUnavailable(false)};
   const refresh=async()=>{
    if(disposed||pageSuspended||!authorized||document.hidden||request)return;
@@ -46,9 +46,9 @@ export default function AccountIncomingRecents({ownerId,onNavigate}:{ownerId:str
    finally{if(request===controller)request=null}
   };
   // Retire prior authorization before awaiting Auth; late results cannot refill private rows.
-  const verify=async()=>{if(disposed||pageSuspended||document.hidden)return;const ticket=++verifyEpoch;authorized=false;clear();try{
+  const verify=async()=>{if(disposed||pageSuspended||document.hidden||!authAllowed)return;const ticket=++verifyEpoch;authorized=false;clear();try{
    const {data:{user},error}=await db.auth.getUser();
-   if(disposed||pageSuspended||ticket!==verifyEpoch||document.hidden)return;
+   if(disposed||pageSuspended||!authAllowed||ticket!==verifyEpoch||document.hidden)return;
    authorized=Boolean(!error&&user?.id===ownerId&&!user.is_anonymous);
    if(!authorized){clear();return}
    void refresh();
@@ -59,11 +59,13 @@ export default function AccountIncomingRecents({ownerId,onNavigate}:{ownerId:str
   const visible=()=>{if(document.hidden)hide();else if(!pageSuspended)void verify()};
   const resume=()=>{pageSuspended=false;visible()};
   const {data:{subscription}}=db.auth.onAuthStateChange((event,session)=>{
-   if(disposed||pageSuspended)return;
-   window.clearTimeout(authTimer);
-   if(event==="SIGNED_OUT"||session?.user?.id!==ownerId||session?.user?.is_anonymous){hide();return}
+   if(disposed)return;
+   // Even while suspended, remember sign-out or an announced different owner.
+   authAllowed=Boolean(event!=="SIGNED_OUT"&&session?.user?.id===ownerId&&!session?.user?.is_anonymous);
    hide(); // retire synchronously, including same-owner token/session changes
-   authTimer=window.setTimeout(()=>void verify(),0);
+   if(!authAllowed||pageSuspended)return;
+   const ticket=verifyEpoch;
+   authTimer=window.setTimeout(()=>{if(ticket===verifyEpoch&&authAllowed)void verify()},0);
   });
   const interval=window.setInterval(()=>void refresh(),15000);
   window.addEventListener("pagehide",suspend);window.addEventListener("pageshow",resume);window.addEventListener("focus",visible);document.addEventListener("visibilitychange",visible);
