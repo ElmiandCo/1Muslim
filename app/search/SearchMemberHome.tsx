@@ -2216,7 +2216,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      onClose={()=>setComposerOpen(false)} onMicrophone={ensureMicListening}/>
    </div>}
   </div>
-  {request?.mode!=="chat"&&request?.query&&homeWebResults?.results?.length? <SearchHomeTopResults query={request.query} data={homeWebResults}
+  {request?.mode!=="chat"&&request?.query&&(homeWebResults?.results?.length||(!thinking&&cardReply?.content))? <SearchHomeTopResults query={request.query} data={homeWebResults}
    answer={!thinking?cardReply?.content||"":""}
    onOpenResults={query=>{stopRecognition();stopAudio();onOpenResults(query)}}/>:null}
   <div className="smhExplore" data-home-drawer-motion-surface="true"><SearchFeatureRails layout="editorial" query={request?.mode==="chat"?"":request?.query||""} images={request?.mode==="chat"?[]:galleryReplyImages} onProfile={()=>runQuestion("show my profile","hudhud")} onPhotoQuery={question=>runQuestion(question,"hudhud")}/></div>
