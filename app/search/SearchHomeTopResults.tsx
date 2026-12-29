@@ -3,7 +3,7 @@
 import {useEffect,useState} from "react";
 import Link from "next/link";
 import type {MemberWebSearchResults} from "../lib/member-search-handoff";
-import {hudHudSupportItems} from "../lib/hudhud-support-items";
+import {hudHudSocialOnlyQuery,hudHudSupportItems} from "../lib/hudhud-support-items";
 import {hudHudProphetVisual} from "../lib/hudhud-prophet-visual";
 import "./hudhud-home-answers-links.css";
 
@@ -33,7 +33,7 @@ const safeSource=(input:string)=>{
 export default function SearchHomeTopResults({query,data,answer="",onOpenResults}:Props){
  const [showFullAnswer,setShowFullAnswer]=useState(false);
  useEffect(()=>setShowFullAnswer(false),[query]);
- if(!query)return null;
+ if(!query||hudHudSocialOnlyQuery(query))return null;
  const prophetQuery=Boolean(hudHudProphetVisual(query));
  const entries=(data?.results||[]).filter(item=>Boolean(item.title&&safeSource(item.url)));
  const items=hudHudSupportItems(query,entries);
