@@ -222,7 +222,8 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
     for(const group of results){
      const photo=group[index];
      if(!photo)continue;
-     const identity=hudHudPhotoAssetKey(photo.imageUrl);
+     const src=safeGalleryUrl(photo.imageUrl)||safeGalleryUrl(photo.thumbnailUrl);
+     const identity=src?hudHudPhotoAssetKey(src):"";
      // Keep distinct source captions for the same asset until reservation.
      const candidateKey=JSON.stringify([identity,(photo.title||"").trim().toLowerCase()]);
      if(!identity||seen.has(candidateKey))continue;
@@ -272,11 +273,15 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
   combined.sort((a,b)=>Number(priority.has(b))-Number(priority.has(a)));
  }
  const seen=new Set<string>();
- const eligible=combined.filter(photo=>{
-  const identity=hudHudPhotoAssetKey(photo.imageUrl);
+ const eligible=combined.flatMap(photo=>{
+  // Reserve the URL that can actually be displayed. Invalid primary URLs
+  // must not consume a narrated slot or hide distinct valid thumbnails.
+  const src=safeGalleryUrl(photo.imageUrl)||safeGalleryUrl(photo.thumbnailUrl);
+  const identity=src?hudHudPhotoAssetKey(src):"";
   const candidateKey=JSON.stringify([identity,(photo.title||"").trim().toLowerCase()]);
-  if(!sourceEligible(photo)||!identity||seen.has(candidateKey))return false;
-  seen.add(candidateKey);return true;
+  if(!sourceEligible(photo)||!identity||seen.has(candidateKey)||!src||
+   !hudHudApprovedPlaceVisual(src,question,answer,photo.pageUrl))return [];
+  seen.add(candidateKey);return [{...photo,imageUrl:src}];
  });
  // Overview/Explore images must not exhaust the shared presentation pool
  // before the independently retrieved narration subjects can be displayed.

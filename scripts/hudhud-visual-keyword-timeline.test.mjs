@@ -1536,7 +1536,7 @@ test("Explore opening coverage excludes photos rejected by final source safety",
  assert.equal(spokenPhotos.hudHudSharedOpeningCovered(pool,topic.query,url=>url),true);
  assert.equal(spokenPhotos.hudHudSharedOpeningCovered(pool.filter(p=>check(p)),topic.query,url=>url),false);
  assert.ok(hook.includes("return Boolean(sourceEligible(photo)&&url&&"));
- assert.ok(hook.includes("if(!sourceEligible(photo)||!identity||seen.has(candidateKey))return false;"));
+ assert.ok(hook.includes("if(!sourceEligible(photo)||!identity||seen.has(candidateKey)||!src||"));
 });
 
 test("Provided overview coverage counts distinct eligible assets, not duplicate provider rows",()=>{
@@ -1556,4 +1556,24 @@ test("Provided overview coverage counts distinct eligible assets, not duplicate 
  assert.equal(count([{...photo,imageUrl:"https://fixture.invalid/rejected"}]),0);
  assert.equal(count([photo],true),0);
  assert.equal(count([photo],false,true),0);
+});
+
+test("Narrated reservation uses the actual safe display rendition and its asset identity",()=>{
+ const hook=readFileSync(new URL("../app/search/useHudHudTopicImages.ts",import.meta.url),"utf8");
+ const body=hook.match(/ const eligible=(combined\.(?:filter|flatMap)\(photo=>\{[\s\S]*?\n \}\));/)?.[1];
+ assert.ok(body);
+ const reserve=new Function("combined","seen","safeGalleryUrl","hudHudPhotoAssetKey","sourceEligible","hudHudApprovedPlaceVisual","question","answer","return "+body);
+ const safe=value=>typeof value==="string"&&value.startsWith("https://fixture.invalid/")?value:null;
+ const run=photos=>reserve(photos,new Set(),safe,url=>url.split("?")[0],photo=>photo.allowed!==false,src=>!src.includes("unapproved"),"family road trip","Planning salah and halal food");
+ const image=(name,extra={})=>({title:"Planning salah",imageUrl:"https://fixture.invalid/"+name,pageUrl:"https://fixture.invalid/source",...extra});
+ const a=image("prayer.jpg"),b=image("food.jpg",{title:"Halal food"});
+ assert.deepEqual(run([a,b]).map(p=>p.imageUrl),[a.imageUrl,b.imageUrl]);
+ assert.deepEqual(run([image("prayer.jpg",{imageUrl:"javascript:invalid",thumbnailUrl:a.imageUrl})]).map(p=>p.imageUrl),[a.imageUrl]);
+ assert.equal(run([image("invalid",{imageUrl:"javascript:invalid"})]).length,0);
+ assert.equal(run([image("unapproved.jpg")]).length,0);
+ assert.equal(run([image("prayer.jpg",{allowed:false})]).length,0);
+ assert.equal(run([a,image("prayer.jpg?w=640")]).length,1);
+ assert.equal(run([image("bad",{imageUrl:"bad",thumbnailUrl:a.imageUrl}),image("bad",{imageUrl:"bad",thumbnailUrl:b.imageUrl})]).length,2);
+ assert.equal(run([a,{...a,title:"Family learning"}]).length,2);
+ assert.equal(run([a])[0].pageUrl,a.pageUrl);
 });
