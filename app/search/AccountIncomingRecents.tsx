@@ -32,6 +32,7 @@ export default function AccountIncomingRecents({ownerId,onNavigate}:{ownerId:str
  const live=useRef(0);
  useEffect(()=>{
   const db=createClient();let disposed=false,authorized=false,pageSuspended=false,authAllowed=true,request:AbortController|null=null,verifyEpoch=0,authTimer:number|undefined;
+  let retryAuth=false;
   const clear=()=>{live.current++;request?.abort();request=null;setGroups([]);setUnavailable(false)};
   const refresh=async()=>{
    if(disposed||pageSuspended||!authorized||document.hidden||request)return;
@@ -52,14 +53,18 @@ export default function AccountIncomingRecents({ownerId,onNavigate}:{ownerId:str
    finally{if(request===controller)request=null}
   };
   // Retire prior authorization before awaiting Auth; late results cannot refill private rows.
-  const verify=async()=>{if(disposed||pageSuspended||document.hidden||!authAllowed)return;const ticket=++verifyEpoch;authorized=false;clear();try{
+  const verify=async()=>{if(disposed||pageSuspended||document.hidden||!authAllowed)return;const ticket=++verifyEpoch;authorized=false;retryAuth=false;clear();try{
    const {data:{user},error}=await db.auth.getUser();
    if(disposed||pageSuspended||!authAllowed||ticket!==verifyEpoch||document.hidden)return;
    authorized=Boolean(!error&&user?.id===ownerId&&!user.is_anonymous);
-   if(!authorized){if(!error&&user&&(user.id!==ownerId||user.is_anonymous))authAllowed=false;clear();return}
+   if(!authorized){
+    retryAuth=Boolean(error&&(error.name==="AuthRetryableFetchError"||error.status===0||error.status===408||error.status===429||(typeof error.status==="number"&&error.status>=500&&error.status<=599)));
+    if(!retryAuth)authAllowed=false;
+    clear();setUnavailable(true);return
+   }
    void refresh();
-  }catch{if(!disposed&&ticket===verifyEpoch){authorized=false;clear();setUnavailable(true)}}};
-  const hide=()=>{authorized=false;verifyEpoch++;window.clearTimeout(authTimer);clear()};
+  }catch{if(!disposed&&ticket===verifyEpoch){authorized=false;retryAuth=true;clear();setUnavailable(true)}}};
+  const hide=()=>{authorized=false;retryAuth=false;verifyEpoch++;window.clearTimeout(authTimer);clear()};
   // pagehide can precede visibilitychange; only pageshow releases this latch.
   const suspend=()=>{pageSuspended=true;hide()};
   const visible=()=>{if(document.hidden)hide();else if(!pageSuspended)void verify()};
@@ -73,7 +78,7 @@ export default function AccountIncomingRecents({ownerId,onNavigate}:{ownerId:str
    const ticket=verifyEpoch;
    authTimer=window.setTimeout(()=>{if(ticket===verifyEpoch&&authAllowed)void verify()},0);
   });
-  const interval=window.setInterval(()=>void refresh(),15000);
+  const interval=window.setInterval(()=>{if(retryAuth)void verify();else void refresh()},15000);
   window.addEventListener("pagehide",suspend);window.addEventListener("pageshow",resume);window.addEventListener("focus",visible);document.addEventListener("visibilitychange",visible);
   void verify();
   return()=>{disposed=true;authorized=false;verifyEpoch++;live.current++;request?.abort();window.clearInterval(interval);window.clearTimeout(authTimer);subscription.unsubscribe();window.removeEventListener("pagehide",suspend);window.removeEventListener("pageshow",resume);window.removeEventListener("focus",visible);document.removeEventListener("visibilitychange",visible)};

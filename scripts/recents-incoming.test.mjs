@@ -155,6 +155,34 @@ async function probeIncomingAuthRecheck(source,mode){
   }
   responses.shift()({ok:true,json:async()=>payload});await flush();
   if(delivered()!==1)throw Error("initial private projection missing");
+  if(["verify-503","verify-429","verify-401","verify-no-user"].includes(mode)){
+   handlers.focus();await flush();
+   users.shift()(mode==="verify-no-user"?{data:{user:null},error:null}:{data:{user:null},error:{status:Number(mode.slice(7))}});await flush();
+   const cleared=groups.at(-1)?.length===0;
+   interval();interval();await flush();
+   const retryAuth=users.length,preAuthFetches=responses.length;
+   while(users.length)users.shift()(owned);
+   await flush();
+   const retryFetch=responses.length;
+   while(responses.length)responses.shift()({ok:true,json:async()=>payload});
+   await flush();
+   const restored=groups.at(-1)?.length===1;
+   if(mode==="verify-401"||mode==="verify-no-user"){
+    handlers.focus();interval();await flush();
+    const staleAuth=users.length;
+    while(users.length)users.shift()(owned);await flush();
+    const staleFetch=responses.length;
+    while(responses.length)responses.shift()({ok:true,json:async()=>payload});await flush();
+    authListener("SIGNED_IN",{user:{id:"owner",is_anonymous:false}});
+    while(timers.length)timers.shift()();await flush();
+    const recoveryAuth=users.length;
+    while(users.length)users.shift()(owned);await flush();
+    const recoveryFetch=responses.length;
+    while(responses.length)responses.shift()({ok:true,json:async()=>payload});await flush();
+    return {cleared,retryAuth,preAuthFetches,retryFetch,restored,staleAuth,staleFetch,recoveryAuth,recoveryFetch,recovered:groups.at(-1)?.length===1};
+   }
+   return {cleared,retryAuth,preAuthFetches,retryFetch,restored};
+  }
   if(mode==="pagehide"){
    // Keep document.hidden false deliberately: pagehide alone must revoke access.
    authListener("TOKEN_REFRESHED",{user:{id:"owner",is_anonymous:false}});
@@ -293,4 +321,11 @@ test("temporary Auth service failures permit verified retry without reading any 
  for(const auth of [{data:{user:null},error:{status:401}},{data:{user:null},error:{status:403}},{data:{user:null},error:null},{data:{user:{id:foreign}},error:null},{data:{user:{id:owner,is_anonymous:true}},error:null}]){
   assert.deepEqual(await probeIncomingRouteAuthorization(source,auth),{status:401,reads:0});
  }
+});
+
+
+test("temporary client Auth rechecks recover on polling but absent or denied sessions stay closed",async()=>{
+ const source=readFileSync(new URL("../app/search/AccountIncomingRecents.tsx",import.meta.url),"utf8");
+ for(const mode of ["verify-503","verify-429"])assert.deepEqual(await probeIncomingAuthRecheck(source,mode),{cleared:true,retryAuth:1,preAuthFetches:0,retryFetch:1,restored:true});
+ for(const mode of ["verify-401","verify-no-user"])assert.deepEqual(await probeIncomingAuthRecheck(source,mode),{cleared:true,retryAuth:0,preAuthFetches:0,retryFetch:0,restored:false,staleAuth:0,staleFetch:0,recoveryAuth:1,recoveryFetch:1,recovered:true});
 });
