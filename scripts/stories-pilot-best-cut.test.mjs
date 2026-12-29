@@ -99,3 +99,16 @@ test('compares best trimmed cut against eligible single-take and complete straig
  const noSingle=evaluateBestCut(takes,binding,{...plan,candidates:plan.candidates.filter(x=>x.beat!=='end'||x.takeId!=='A')});
  assert.equal(noSingle.comparison.singleTake,null);
 });
+
+test('byte-identical aliases cannot manufacture a second take or repeat an already used range',()=>{
+ const alias={...a,id:'alias',bytes:Buffer.from(a.bytes)};
+ const plan={beats:['intro','end'],minFrames:48,maxFrames:48,candidates:[
+  range(a,'intro',0,24,95,'start','middle'),range(alias,'end',0,24,100,'middle','done')
+ ]};
+ assert.throws(()=>selectBestCut([a,alias],binding,plan),/invalid-best-cut-binding/);
+ assert.throws(()=>selectBestCut([a,b,alias],binding,plan),/invalid-best-cut-binding/);
+ const independent={...plan,candidates:[plan.candidates[0],range(b,'end',0,24,90,'middle','done')]};
+ assert.deepEqual(selectBestCut([a,b],binding,independent).segments.map(s=>s.takeId),['A','B']);
+ const sequential={...plan,candidates:[plan.candidates[0],range(a,'end',24,48,90,'middle','done')]};
+ assert.deepEqual(selectBestCut([a,b],binding,sequential).segments.map(s=>s.takeId),['A','A']);
+});
