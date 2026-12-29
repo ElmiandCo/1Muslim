@@ -725,10 +725,10 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
      <a key={match.href+index} href={match.href} target="_blank" rel="noopener noreferrer">{match.title} ↗</a>)}
    </div>
   </details>}
-  {activeQuestion&&!isPersonalChat&&(!intent.photoReference||!!canonicalPhoto)&&<button type="button" className="dsGuestAllResults" onClick={()=>onOpenResults(visualQuestion)}>
+  {activeQuestion&&!isPersonalChat&&(!intent.photoReference||!!canonicalPhoto)&&!webData?.results?.length&&<button type="button" className="dsGuestAllResults" onClick={()=>onOpenResults(visualQuestion)}>
     All search results ↗
    </button>}
-  {activeQuestion&&!isPersonalChat&&webData?.results?.length?<SearchHomeTopResults query={visualQuestion} data={webData}
+  {activeQuestion&&!isPersonalChat&&(webData?.results?.length||(!thinking&&line?.content))?<SearchHomeTopResults query={visualQuestion} data={webData}
    answer={!thinking?line?.content||"":""} onOpenResults={onOpenResults}/>:null}
  </section>;
 }
