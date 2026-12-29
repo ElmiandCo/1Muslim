@@ -68,7 +68,7 @@ export default function HudHudMediaControls({
   const reveal = useCallback(() => {
     setVisible(true);
     clearTimeout(timer.current);
-    timer.current = unifiedNow.current ? window.setTimeout(() => setVisible(false), 2000) : window.setTimeout(() => setVisible(false), 3000);
+    timer.current = window.setTimeout(() => setVisible(false), 1500);
   }, []);
   const dock=useHudHudControlDock("media","bottom",reveal);
   const corner=useHudHudControlDock("corner","top",reveal);
@@ -135,9 +135,9 @@ export default function HudHudMediaControls({
     reveal();
   }
 
-  const open = visible || preview !== null || dock.holding || (canPlay&&!playing);
+  const open = visible || preview !== null || dock.holding;
   return <div className="hhMediaControls" role="group" aria-label="Media controls"
-    data-visible={open} data-unified={unified} data-awaiting={canPlay&&!playing} data-native={nativeControls}
+    data-visible={open} data-unified={unified} data-awaiting={false} data-native={nativeControls}
     style={{"--hh-progress": (total ? time / total * 100 : 0) + "%"} as CSSProperties}
     onPointerDown={open ? reveal : undefined} onPointerMove={open ? reveal : undefined}
     onFocus={event=>{if(event.target.matches(":focus-visible"))reveal()}} onKeyDown={reveal}>
