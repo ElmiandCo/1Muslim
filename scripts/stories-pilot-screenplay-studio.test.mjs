@@ -84,3 +84,14 @@ test("persisted supporting scenes reject cyclic continuity while allowing legiti
   assert.throws(()=>prepareStudioScreenplay(cyclic,{...context,revision:10}),/cyclic continuity/);
  }
 });
+
+
+test("do not request writing service when no supporting scene can fit",()=>{
+ const base=fixture(),one=frames=>({...base,scenes:[{id:"a",description:"Arrive",frames}]});
+ assert.throws(()=>prepareStudioScreenplay(one(336),context),/Less than 0.5 seconds/);
+ assert.throws(()=>prepareStudioScreenplay(one(325),context),/Less than 0.5 seconds/);
+ assert.ok(prepareStudioScreenplay(one(324),context).message.includes('"remainingFrames":12'));
+ assert.ok(prepareStudioScreenplay({...one(336),branded:false},context).message.includes('"remainingFrames":24'));
+ assert.throws(()=>prepareStudioScreenplay({...base,duration:"45",scenes:Array.from({length:20},(_,i)=>({id:"s"+i,description:"Beat "+i,frames:12}))},context),/20 scenes/);
+ assert.ok(prepareStudioScreenplay(base,context).message);
+});
