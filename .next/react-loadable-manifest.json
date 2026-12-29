@@ -1,0 +1,107 @@
+{
+  "app/components/GlobalSettingsCanvas.tsx -> ../profile/page": {
+    "id": 97875,
+    "files": [
+      "static/css/deee214fa14c8e07.css",
+      "static/css/4221cec748cdaff6.css",
+      "static/css/b1c6406ed33a9bcf.css",
+      "static/css/7d33a007e3ceb567.css",
+      "static/css/8a693a7f46374cd0.css",
+      "static/css/1ee0b8bee3705db5.css",
+      "static/css/e31afcf41d9d7149.css",
+      "static/css/395324a00d3ed6dc.css",
+      "static/css/5dc9169ff61a9e3c.css",
+      "static/css/e212444a6358c1c4.css",
+      "static/css/0d807f7002779b18.css",
+      "static/css/4cc0b1f2f3129f6d.css",
+      "static/css/6500030496d76c17.css",
+      "static/css/73614b5898d70e33.css",
+      "static/css/8b3dc6ea700550bf.css",
+      "static/chunks/5239-f59aa9c7e65a23ce.js",
+      "static/chunks/9547-846c2fb8280f011f.js",
+      "static/chunks/2625-0fb7140433aad01b.js",
+      "static/chunks/1370-8f65ef46cc3b5d75.js",
+      "static/chunks/2246-e4202b8a52f79186.js",
+      "static/chunks/7875-20fb3e071b666002.js",
+      "static/chunks/2334.f67179a64acd6896.js"
+    ]
+  },
+  "app/components/GlobalSettingsCanvas.tsx -> ../settings/SettingsContent": {
+    "id": 16494,
+    "files": [
+      "static/css/4221cec748cdaff6.css",
+      "static/chunks/6678-69ad8729b5bd4e8c.js",
+      "static/chunks/5121-166c9e8cd1fcdf34.js",
+      "static/chunks/4113.78e0589a807ba07b.js"
+    ]
+  },
+  "app/components/HudHudNanoWebGL.tsx -> three": {
+    "id": 87548,
+    "files": [
+      "static/chunks/bd904a5c-3bfe4f66dc4cf84b.js",
+      "static/chunks/b536a0f1-58424d457382e9e6.js"
+    ]
+  },
+  "app/components/ProfileCinematicOverlay.tsx -> ../../utils/supabase/client": {
+    "id": 29523,
+    "files": []
+  },
+  "app/components/SharedGameLobby.tsx -> livekit-client": {
+    "id": 93094,
+    "files": []
+  },
+  "app/posts/UmmahLiveForYou.tsx -> ../../components/LiveKitViewer": {
+    "id": 30462,
+    "files": [
+      "static/css/f33711937540348d.css",
+      "static/chunks/144d3bae-76515c364ab0f332.js",
+      "static/chunks/7457-5014f26779b58338.js",
+      "static/chunks/462-e212948171a45a57.js"
+    ]
+  },
+  "app/pulse/PulseHomeOverlay.tsx -> ./PulseExperience": {
+    "id": 97361,
+    "files": [
+      "static/css/f33711937540348d.css",
+      "static/css/002ce52a9fbb3f0e.css",
+      "static/css/e31afcf41d9d7149.css",
+      "static/chunks/2861-4bee986db60cab55.js",
+      "static/chunks/2625-0fb7140433aad01b.js",
+      "static/chunks/8884-c39061b6cd6c230a.js",
+      "static/chunks/8632-c871ded6e23e859b.js",
+      "static/chunks/8301-5f1b2de384d0f396.js",
+      "static/chunks/7361-aeacf6b0c0f3ebe2.js"
+    ]
+  },
+  "app/search/HomeEntryGameLens.tsx -> ../components/SharedGameLobby": {
+    "id": 19498,
+    "files": [
+      "static/css/504069dc9c4bf68c.css",
+      "static/chunks/144d3bae-76515c364ab0f332.js",
+      "static/chunks/7117.50747c47b418502c.js"
+    ]
+  },
+  "app/search/HudHudInCardGame.tsx -> ../components/SharedGameLobby": {
+    "id": 19498,
+    "files": [
+      "static/css/504069dc9c4bf68c.css",
+      "static/chunks/144d3bae-76515c364ab0f332.js",
+      "static/chunks/7117.50747c47b418502c.js"
+    ]
+  },
+  "app/search/HudHudWelcomeCue.tsx -> ../components/SharedGameLobby": {
+    "id": 19498,
+    "files": [
+      "static/css/504069dc9c4bf68c.css",
+      "static/chunks/144d3bae-76515c364ab0f332.js",
+      "static/chunks/7117.50747c47b418502c.js"
+    ]
+  },
+  "app/search/page.tsx -> ../components/HudHudShahadaV2": {
+    "id": 940,
+    "files": [
+      "static/css/17208a88993e169c.css",
+      "static/chunks/940.243faa559e32b82d.js"
+    ]
+  }
+}
