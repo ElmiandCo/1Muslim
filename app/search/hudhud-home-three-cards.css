@@ -209,3 +209,31 @@
  .hhPanes[data-three-cards="true"] .hhMiddleSpoken{animation:none!important}
  .hhPanes[data-three-cards="true"] .hhThreeGrip button{transition:none!important}
 }
+
+
+/* P0: Give every card its OWN row size after reordering, not the size that
+   happened to occupy that row before the move. WebKit can snapshot an
+   intermediate minmax() track while CSS grid-row switches; use discrete
+   tracks and let the existing FLIP animate the position only. */
+.hhPanes[data-three-cards="true"]{
+ --three-media-track:minmax(230px,1fr);
+ --three-speech-track:142px;
+ --three-details-track:minmax(215px,.86fr);
+ transition:none!important;
+}
+.hhPanes[data-three-cards="true"][data-three-details-collapsed="true"]{--three-details-track:58px}
+.hhPanes[data-three-cards="true"][data-three-details-expanded="true"]:not([data-three-details-collapsed="true"]){--three-details-track:minmax(330px,1.2fr)}
+.hhPanes[data-three-cards="true"][data-three-order="media-speech-details"]{grid-template-rows:var(--three-media-track) var(--three-speech-track) var(--three-details-track)!important}
+.hhPanes[data-three-cards="true"][data-three-order="media-details-speech"]{grid-template-rows:var(--three-media-track) var(--three-details-track) var(--three-speech-track)!important}
+.hhPanes[data-three-cards="true"][data-three-order="speech-media-details"]{grid-template-rows:var(--three-speech-track) var(--three-media-track) var(--three-details-track)!important}
+.hhPanes[data-three-cards="true"][data-three-order="speech-details-media"]{grid-template-rows:var(--three-speech-track) var(--three-details-track) var(--three-media-track)!important}
+.hhPanes[data-three-cards="true"][data-three-order="details-media-speech"]{grid-template-rows:var(--three-details-track) var(--three-media-track) var(--three-speech-track)!important}
+.hhPanes[data-three-cards="true"][data-three-order="details-speech-media"]{grid-template-rows:var(--three-details-track) var(--three-speech-track) var(--three-media-track)!important}
+.hhPanes[data-three-cards="true"]>.shcStableRoot{
+ visibility:visible!important;
+ opacity:1!important;
+}
+.hhPanes[data-three-cards="true"]>.shcRestoredCommandDock{
+ min-height:0!important;
+ max-height:100%!important;
+}

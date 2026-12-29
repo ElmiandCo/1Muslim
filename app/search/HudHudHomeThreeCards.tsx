@@ -49,7 +49,7 @@ export function useThreeHomeCards(scope:string){
   const work=pending.current;
   if(!work)return;
   pending.current=null;
-  const {root,rects,kind}=work;
+  const {root,rects}=work;
   const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   for(const node of panels(root)){
    const previous=rects.get(node.dataset.threePanel as Card);
@@ -60,21 +60,10 @@ export function useThreeHomeCards(scope:string){
    node.animate([
     {transform:`translate3d(${dx}px,${dy}px,0)`,filter:"brightness(1.05)"},
     {transform:"translate3d(0,0,0)",filter:"brightness(1)"}
-   ],{duration:590,easing:"cubic-bezier(.18,.82,.18,1)",fill:"both"});
+   ],{duration:470,easing:"cubic-bezier(.18,.82,.18,1)",fill:"none"});
   }
-  const moved=panels(root).find(node=>node.dataset.threePanel===kind);
-  if(moved&&!reduced){
-   const current=moved.getBoundingClientRect();
-   const old=rects.get(kind);
-   const headingOffset=120;
-   // Follow the moved card only when a swipe or arrow would carry it outside
-   // the safe viewport. Don't jump away from a card already fully in view.
-   if(old&&Math.abs(current.top-old.top)>90&&
-     (current.top<headingOffset||current.bottom>window.innerHeight-80)){
-    const dy=current.top<headingOffset?current.top-headingOffset:current.bottom-(window.innerHeight-80);
-    window.scrollBy({top:Math.max(-175,Math.min(175,dy)),behavior:"smooth"});
-   }
-  }
+  // Reordering only changes placement: never scroll the whole page away
+  // from the photo when the voice visualization moves above it.
   const timer=window.setTimeout(()=>{delete root.dataset.reordering},640);
   return()=>window.clearTimeout(timer);
  },[order]);
