@@ -1,5 +1,6 @@
 "use client";
 import HudHudConversationStill from "./HudHudConversationStill";
+import HudHudLimitPlanCarousel from "../components/HudHudLimitPlanCarousel";
 import {hudHudConversationVisualQueryAllowed} from "../lib/hudhud-conversation-visual.mjs";
 import HudHudShopHero from "./HudHudShopHero";
 import HudHudShopHome from "./HudHudShopHome";
@@ -2032,12 +2033,11 @@ export default function SearchHudHudCardStack({
          active={liveUserSpeaking||fadingUserWords} raw={rawSpeech}/>}
        </div>}
        {freeLimitReached&&<aside className="shcFreeLimitUpgrade" role="status" aria-live="polite"
-         aria-label="HudHud free access completed">
-         <strong>{limitOffer?.heading??HUDHUD_UNLOCKED_HEADING}</strong>
-         <p>{limitOffer?.message??HUDHUD_UNLOCKED_MESSAGE}</p>
+         aria-label="HudHud access choices">
+         <strong>Keep exploring with HudHud ✨</strong>
+         <p>Your current responses are complete. Compare your options, or come back later.</p>
          <Link href={limitOffer?.href??HUDHUD_UNLOCKED_URL} className="shcFreeLimitButton">{limitOffer?.cta??HUDHUD_UNLOCKED_CTA}</Link>
-         {(!accessTier||accessTier==="security")&&<small>Subject to fair use and service availability.</small>}
-       </aside>}
+       </aside>
        {!userOwnsSpeechStage&&(visualConfirmation.trim()?<div className="shcVisualConfirmation" data-messenger-speaker="hudhud" aria-label="HudHud response" data-static={visualConfirmationChar===-2}>
          <span className="shcInlineSpeechLabel">HudHud</span>
          <p dir="auto" aria-label={visualConfirmation}>
@@ -2213,7 +2213,8 @@ export default function SearchHudHudCardStack({
     </button>)}
    </nav>);
  // Intro 2.2: only the server-verified exhausted allowance can reveal plans.
- const showPrices=dual&&!requestedVerseKey&&freeLimitReached;
+ // The verified limit now opens an overlay rather than a second grid pricing row.
+ const showPrices=false;
  const priorVerse=verseLookupKey?adjacentHomeQuranVerseKey(verseLookupKey,-1):null;
  const orb=useHomeOrbTransport(line,playing,playbackPaused,onPause,onOrbListen,onMicOff,readerIdentity,reader);
  // The reader also has its own Play button. Never leave a listening turn
@@ -2702,6 +2703,9 @@ export default function SearchHudHudCardStack({
     quranAnalytics?()=>chartStep.current?.(-1):!quickReaction&&sceneIndex>0?()=>onSelectSlide?.(sceneIndex-1):undefined}
    restart={verseLookupKey?(reader.playing?reader.restart:queryVerseVisible?()=>{recitation.stop();playQuranVerse()}:undefined):hasReply&&!quickReaction?()=>onPlayFrom?.(0):undefined}/>}
  {dual&&editorial&&dragStorageKey!=="member-loading"&&<HudHudUsageRewards key={dragStorageKey} scope={dragStorageKey} pricesVisible={showPrices} preparing={preparing} say={speakerOn&&!speaking&&!preparing&&!playing&&!welcomeActive&&!playbackPaused&&!liveTranscript.trim()?onDescribeMedia:undefined}/>}
+ <HudHudLimitPlanCarousel active={freeLimitReached} accessTier={accessTier}
+  speakerOn={speakerOn} speaking={speaking||voicePending||welcomeActive} listening={listening}
+  onHear={onDescribeMedia}/>
  <div className="shcBelowCardReserve" style={{height:allowCardDrag?drag.belowSpace:0,transitionDuration:allowCardDrag?(drag.landing.text==="reroute"?"700ms":"500ms"):"0ms"}} aria-hidden="true"/>
  </div>;
 }
