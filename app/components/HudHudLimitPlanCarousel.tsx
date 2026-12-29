@@ -26,6 +26,7 @@ export default function HudHudLimitPlanCarousel({
  const [mounted,setMounted]=useState(false);
  const [visible,setVisible]=useState(false);
  const [index,setIndex]=useState(0);
+ const indexRef=useRef(0);
  const rail=useRef<HTMLDivElement>(null);
  const dialog=useRef<HTMLDivElement>(null);
  const dismissButton=useRef<HTMLButtonElement>(null);
@@ -36,17 +37,17 @@ export default function HudHudLimitPlanCarousel({
 
  useEffect(()=>{setMounted(true)},[]);
  useEffect(()=>{
-  if(!allowed){setVisible(false);setIndex(0);return}
-  setVisible(true);setIndex(0);
+  if(!allowed){setVisible(false);setIndex(0);indexRef.current=0;return}
+  setVisible(true);setIndex(0);indexRef.current=0;
  },[allowed,accessTier]);
 
  const jump=useCallback((delta:number,absolute=false)=>{
-  const target=absolute?Math.max(0,Math.min(choices.length-1,delta)):hudHudLimitNextPlan(index,delta,choices.length);
-  setIndex(target);
+  const target=absolute?Math.max(0,Math.min(choices.length-1,delta)):hudHudLimitNextPlan(indexRef.current,delta,choices.length);
+  indexRef.current=target;setIndex(target);
   if(!rail.current)return;
   const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  rail.current.scrollTo({left:target*rail.current.clientWidth,behavior:reduced?"instant":"smooth"});
- },[index,choices.length]);
+  rail.current.scrollTo({left:target*rail.current.clientWidth,behavior:reduced?"auto":"smooth"});
+ },[choices.length]);
 
  useEffect(()=>{
   if(!mounted||!visible||!allowed)return;
@@ -93,7 +94,10 @@ export default function HudHudLimitPlanCarousel({
       aria-label="Swipe HudHud membership plans"
       onScroll={event=>{
        const width=event.currentTarget.clientWidth;
-       if(width>0)setIndex(Math.max(0,Math.min(choices.length-1,Math.round(event.currentTarget.scrollLeft/width))));
+       if(width>0){
+        const next=Math.max(0,Math.min(choices.length-1,Math.round(event.currentTarget.scrollLeft/width)));
+        indexRef.current=next;setIndex(next);
+       }
       }}>
      {choices.map((plan,i)=><article className="hplCard" key={plan.id} data-plan={plan.id}
        aria-label={plan.title+", option "+(i+1)+" of "+choices.length} aria-roledescription="slide">
