@@ -228,8 +228,12 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
      const src=safeGalleryUrl(photo.imageUrl)||safeGalleryUrl(photo.thumbnailUrl);
      const identity=src?hudHudPhotoAssetKey(src):"";
      // Keep distinct source captions for the same asset until reservation.
-     const candidateKey=JSON.stringify([identity,(photo.title||"").trim().toLowerCase()]);
-     if(!identity||seen.has(candidateKey))continue;
+     // The source page is part of the evidence, not merely display metadata.
+     // An invalid or different source page must not suppress a later vetted
+     // candidate of the same image/caption before the final approval gates.
+     const page=safeGalleryUrl(photo.pageUrl);
+     const candidateKey=JSON.stringify([identity,(photo.title||"").trim().toLowerCase(),page]);
+     if(!identity||!page||seen.has(candidateKey))continue;
      seen.add(candidateKey);combined.push(photo);
     }
    }
