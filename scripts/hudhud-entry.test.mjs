@@ -51,11 +51,11 @@ test("a late Home narrator catches the overlay once; discarded effect setups nev
  stopListening();stopOffering();requestHomeEntryNarration(true);assert.equal(calls.length,2);
 });
 
-test("landing lock opens in 1.25 seconds, respects deep links and browser Back",()=>{
+test("full Home opens normally; optional landing lock respects deep links and browser Back",()=>{
  assert.equal(HOME_ENTRY_EXIT_MS,1250);
- assert.equal(homeEntryAllowed(""),true);
+ assert.equal(homeEntryAllowed(""),false);
  assert.equal(homeEntryAllowed("?intro=1"),true);
- for(const search of ["?intro=0","?q=hijab","?auth=signup","?next=/profile","?code=auth-code","?history=last"])
+ for(const search of ["?intro=0","?intro=other","?q=hijab","?intro=1&q=hijab","?auth=signup","?intro=1&auth=signup","?next=/profile","?code=auth-code","?history=last"])
   assert.equal(homeEntryAllowed(search),false);
  assert.equal(homeEntryAllowed("","back_forward"),false);
  assert.equal(homeEntryAllowed("?intro=1","back_forward"),true);
