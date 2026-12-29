@@ -176,8 +176,8 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  // named Marvel characters, landscape types, etc. Every source result must
  // still pass the existing title relevance and child-safe pixel moderation.
  const facets=useMemo(()=>hudHudVisualFacetQueries(question),[question]);
- const base=decision.topics.length>1&&hudHudSharedOpeningCovered(shared,decision.topics[0])?
-  decision.topics.slice(1):decision.topics;
+ const sharedOpeningCovered=decision.topics.length>1&&hudHudSharedOpeningCovered(shared,decision.topics[0]);
+ const base=sharedOpeningCovered?decision.topics.slice(1):decision.topics;
  const heelQueries=hudHudHeelSubject(question)?hudHudFootwearTopics(question,""):[];
  const compound=visualLock(question);
  const focus=constraints(question);
@@ -193,7 +193,7 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  // results belong to the exact local turn, including an empty/error result.
  const policyGeneration=useSyncExternalStore(subscribeRelease,()=>generation,()=>0);
  const cuePolicy=decision.keywordCues.map(({query,kind,spoken,openHeading})=>[query,kind,spoken,openHeading]);
- const key=JSON.stringify([session||"",question,subjects,imageLimit,cuePolicy])+":"+policyGeneration;
+ const key=JSON.stringify([session||"",question,subjects,imageLimit,cuePolicy,sharedOpeningCovered])+":"+policyGeneration;
  const [data,setData]=useState<{key:string;images:HudHudImage[]}>({key:"",images:[]});
  useEffect(()=>{
   if(!subjects.length){setData({key:"",images:[]});return}
@@ -239,8 +239,10 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
      else if(heelQueries.length)images=images.filter(photo=>hudHudPhotoIsRelevant(photo.title,question,""));
      else{
       const facet=facets.find(item=>item.query===subject);
+      // A covered overview is omitted from the queue. Its first remaining
+      // subject is a narrated beat, not an unrestricted opening lookup.
       images=images.filter(photo=>hudHudLookupPhotoMatches(
-       photo.title,subject,decision.keywordCues,index===0,facet?.caption));
+       photo.title,subject,decision.keywordCues,index===0&&!sharedOpeningCovered,facet?.caption));
      }
      results[index]=images;publish();
     }catch{

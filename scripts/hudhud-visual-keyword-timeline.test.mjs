@@ -973,7 +973,7 @@ test("Narrated lookup captions remain strict when the overview is already covere
  assert.equal(match("Family road trip SUV with luggage","unclassified opening",[],true),true);
  assert.equal(match("","unclassified opening",[],true),false);
  const hook=readFileSync(new URL("../app/search/useHudHudTopicImages.ts",import.meta.url),"utf8");
- assert.ok(hook.includes("photo.title,subject,decision.keywordCues,index===0,facet?.caption"));
+ assert.ok(hook.includes("photo.title,subject,decision.keywordCues,index===0&&!sharedOpeningCovered,facet?.caption"));
  assert.ok(hook.includes("question,subjects,imageLimit,cuePolicy"));
 });
 
@@ -1482,4 +1482,21 @@ test("Gallery expand and page navigation preserve the live narration cursor",()=
  assert.equal(run(false,4,4,[1]).viewIndex,2);
  assert.equal(run(false,4,4,[1]).browsing,true);
  assert.equal(run(true,4,1,[1]).interaction,0);
+});
+
+
+test("Omitting an already covered overview never promotes the next queued beat to opening relevance",()=>{
+ const hook=readFileSync(new URL("../app/search/useHudHudTopicImages.ts",import.meta.url),"utf8");
+ const gate=hook.match(/photo\.title,subject,decision\.keywordCues,([^,]+),facet\?\.caption/)?.[1];
+ assert.ok(gate);
+ const opening=new Function("index","sharedOpeningCovered","return "+gate);
+ const {spokenPhotos}=hudHudMediaTestModules();
+ const match=spokenPhotos.hudHudLookupPhotoMatches;
+ const detail="historic stone aqueduct";
+ assert.equal(opening(0,false),true);
+ assert.equal(opening(0,true),false);
+ assert.equal(opening(1,false),false);
+ assert.equal(opening(1,true),false);
+ assert.equal(match("Sports car on road",detail,[],opening(0,true)),false);
+ assert.ok(hook.includes("question,subjects,imageLimit,cuePolicy,sharedOpeningCovered"));
 });
