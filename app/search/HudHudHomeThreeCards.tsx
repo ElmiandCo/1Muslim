@@ -1,5 +1,5 @@
 "use client";
-import {useCallback,useEffect,useRef,useState,type CSSProperties,type PointerEvent as ReactPointerEvent} from "react";
+import {useCallback,useEffect,useLayoutEffect,useRef,useState,type CSSProperties} from "react";
 
 type Card="media"|"speech"|"details";
 const DEFAULT:Card[]=["media","speech","details"];
@@ -7,28 +7,77 @@ const same=(value:unknown):value is Card[]=>Array.isArray(value)&&value.length==
 const slotOf=(order:Card[],kind:Card)=>order.indexOf(kind)+1;
 const rowSize=(kind:Card,detailExpanded:boolean,detailsCollapsed:boolean)=>{
  if(kind==="media")return "minmax(230px, 1fr)";
- if(kind==="speech")return "132px";
- return detailsCollapsed?"64px":detailExpanded?"minmax(320px, 1.1fr)":"minmax(215px, .86fr)";
+ if(kind==="speech")return "142px";
+ return detailsCollapsed?"58px":detailExpanded?"minmax(330px, 1.2fr)":"minmax(215px, .86fr)";
 };
+type BeforeMove={rects:Map<Card,DOMRect>;kind:Card;root:HTMLElement;oldIndex:number};
+function threePanelRoot(scope:string){
+ return Array.from(document.querySelectorAll<HTMLElement>('.hhPanes[data-three-cards="true"]'))
+  .find(root=>root.dataset.threeScope===scope);
+}
+function panels(root:HTMLElement){
+ return Array.from(root.children).filter((child):child is HTMLElement=>child instanceof HTMLElement)
+  .filter(child=>child.dataset.threePanel!==undefined);
+}
 export function useThreeHomeCards(scope:string){
  const [order,setOrder]=useState<Card[]>(DEFAULT);
  const [detailExpanded,setDetailExpanded]=useState(false);
  const [detailsCollapsed,setDetailsCollapsed]=useState(false);
  const [mediaExpanded,setMediaExpanded]=useState(false);
+ const pending=useRef<BeforeMove|null>(null);
  const key="1muslim:home:three-card-order:v1:"+scope;
  useEffect(()=>{
   try{const saved=JSON.parse(localStorage.getItem(key)||"null");setOrder(same(saved)?saved:DEFAULT)}
   catch{setOrder(DEFAULT)}
  },[key]);
  const reorder=useCallback((kind:Card,index:number)=>{
-  setOrder(previous=>{
-   const next=previous.filter(card=>card!==kind);
-   next.splice(Math.max(0,Math.min(2,index)),0,kind);
-   try{localStorage.setItem(key,JSON.stringify(next))}catch{}
-   return next;
-  });
- },[key]);
+  const next=order.filter(card=>card!==kind);
+  next.splice(Math.max(0,Math.min(2,index)),0,kind);
+  if(next.every((item,i)=>order[i]===item))return;
+  const root=threePanelRoot(scope);
+  if(root){
+   const rects=new Map<Card,DOMRect>();
+   panels(root).forEach(node=>rects.set(node.dataset.threePanel as Card,node.getBoundingClientRect()));
+   pending.current={rects,kind,root,oldIndex:order.indexOf(kind)};
+   root.dataset.reordering="true";
+  }
+  setOrder(next);
+  try{localStorage.setItem(key,JSON.stringify(next))}catch{}
+ },[order,key,scope]);
  const move=useCallback((kind:Card,delta:number)=>reorder(kind,slotOf(order,kind)-1+delta),[order,reorder]);
+ useLayoutEffect(()=>{
+  const work=pending.current;
+  if(!work)return;
+  pending.current=null;
+  const {root,rects,kind,oldIndex}=work;
+  const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  for(const node of panels(root)){
+   const previous=rects.get(node.dataset.threePanel as Card);
+   if(!previous)continue;
+   const current=node.getBoundingClientRect();
+   const dx=previous.left-current.left,dy=previous.top-current.top;
+   if(reduced||Math.abs(dx)<1&&Math.abs(dy)<1)continue;
+   node.animate([
+    {transform:`translate3d(${dx}px,${dy}px,0)`,filter:"brightness(1.05)"},
+    {transform:"translate3d(0,0,0)",filter:"brightness(1)"}
+   ],{duration:590,easing:"cubic-bezier(.18,.82,.18,1)",fill:"both"});
+  }
+  const moved=panels(root).find(node=>node.dataset.threePanel===kind);
+  if(moved&&!reduced){
+   const current=moved.getBoundingClientRect();
+   const old=rects.get(kind);
+   const headingOffset=120;
+   // Follow the moved card only when a swipe or arrow would carry it outside
+   // the safe viewport. Don't jump away from a card already fully in view.
+   if(old&&Math.abs(current.top-old.top)>90&&
+     (current.top<headingOffset||current.bottom>window.innerHeight-80)){
+    const dy=current.top<headingOffset?current.top-headingOffset:current.bottom-(window.innerHeight-80);
+    window.scrollBy({top:Math.max(-175,Math.min(175,dy)),behavior:"smooth"});
+   }
+  }
+  const timer=window.setTimeout(()=>{delete root.dataset.reordering},640);
+  return()=>window.clearTimeout(timer);
+ },[order]);
  const style={
   "--three-card-rows":order.map(card=>rowSize(card,detailExpanded,detailsCollapsed)).join(" "),
   "--three-media-slot":slotOf(order,"media"),
@@ -39,30 +88,11 @@ export function useThreeHomeCards(scope:string){
 }
 type ThreeLayout=ReturnType<typeof useThreeHomeCards>;
 export function ThreeCardReorderGrip({kind,layout}:{kind:Card;layout:ThreeLayout}){
- const start=useRef<{x:number;y:number}|null>(null);
- const onDown=(event:ReactPointerEvent<HTMLButtonElement>)=>{
-  if(event.button!==0)return;
-  start.current={x:event.clientX,y:event.clientY};
-  event.currentTarget.setPointerCapture(event.pointerId);
-  event.stopPropagation();
- };
- const onUp=(event:ReactPointerEvent<HTMLButtonElement>)=>{
-  const from=start.current;start.current=null;
-  if(!from)return;
-  if(Math.hypot(event.clientX-from.x,event.clientY-from.y)<12)return;
-  const host=event.currentTarget.closest(".hhPanes[data-three-cards=true]");
-  const panels=Array.from(host?.querySelectorAll<HTMLElement>("[data-three-panel]")||[])
-   .filter(el=>el.parentElement===host)
-   .sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top);
-  if(panels.length!==3)return;
-  let target=0,best=Infinity;
-  panels.forEach((el,index)=>{const rect=el.getBoundingClientRect();const distance=Math.abs((rect.top+rect.bottom)/2-event.clientY);if(distance<best){best=distance;target=index}});
-  layout.reorder(kind,target);
- };
- return <div className="hhThreeGrip" role="group" aria-label={"Move "+kind+" card"}>
-  <button type="button" className="hhThreeDragButton" title="Drag to reorder; use Up or Down to move" aria-label={"Drag "+kind+" card to reorder"} onPointerDown={onDown} onPointerUp={onUp} onPointerCancel={()=>start.current=null} onClick={event=>event.stopPropagation()}>⠿</button>
-  <button type="button" aria-label={"Move "+kind+" card up"} onClick={event=>{event.stopPropagation();layout.move(kind,-1)}} disabled={layout.order[0]===kind}>↑</button>
-  <button type="button" aria-label={"Move "+kind+" card down"} onClick={event=>{event.stopPropagation();layout.move(kind,1)}} disabled={layout.order[2]===kind}>↓</button>
+ return <div className="hhThreeGrip" role="group" aria-label={"Rearrange "+kind+" card"}>
+  <button type="button" aria-label={"Move "+kind+" card up"} onClick={event=>{event.stopPropagation();layout.move(kind,-1)}}
+   disabled={layout.order[0]===kind} title="Move card up">↑</button>
+  <button type="button" aria-label={"Move "+kind+" card down"} onClick={event=>{event.stopPropagation();layout.move(kind,1)}}
+   disabled={layout.order[2]===kind} title="Move card down">↓</button>
  </div>;
 }
 type ThirdProps={
