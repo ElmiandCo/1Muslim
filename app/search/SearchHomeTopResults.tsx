@@ -97,6 +97,6 @@ export default function SearchHomeTopResults({query,data,answer="",onOpenResults
     <span className="smhVisitSite smhVisitInternal" aria-hidden="true">Open ↗</span>
    </Link>)}
   </div>}
-  {sources.length>0&&<span className="smhRelatedLinksNote">Links come from existing search results. The full browser shows more sources.</span>
+  {sources.length>0&&<span className="smhRelatedLinksNote">Links come from existing search results. The full browser shows more sources.</span>}
  </section>;
 }
