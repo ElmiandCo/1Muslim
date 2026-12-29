@@ -50,7 +50,7 @@ test("Home Messenger keeps saved profile photos and accessible compact filters",
  assert.ok(css.includes(".tabs button{flex:1 0 auto;min-width:40px;min-height:40px;padding:8px 6px;"));
 });
 
-import {createHomeThreadScope,isCurrentHomeThreadScope,homeVisibleMessages,homeMemberId,advanceHomeViewerScope,isCurrentHomeViewerScope} from "../app/lib/home-messenger-thread-scope.ts";
+import {createHomeThreadScope,isCurrentHomeThreadScope,homeVisibleMessages,homeMemberId,homeViewerDenied,advanceHomeViewerScope,isCurrentHomeViewerScope} from "../app/lib/home-messenger-thread-scope.ts";
 test("Home Messenger drops stale thread responses, including A-B-A, and filters rows to the selected thread",()=>{
  const a=createHomeThreadScope("a"),b=createHomeThreadScope("b"),reopened=createHomeThreadScope("a"),closed=createHomeThreadScope(null);
  assert.equal(isCurrentHomeThreadScope(a,a),true);
@@ -108,4 +108,20 @@ test("Home Messenger retires viewer scope synchronously across sign-out, anonymo
  assert.ok(source.includes("viewerActive.current&&isViewerCurrent()"));
  assert.ok(source.includes("if(!uid||!viewerValid())return;let alive=true;"));
  assert.ok(!source.includes("const valid=()=>viewerActive.current;"));
+});
+
+
+test("Home Messenger revokes cached private state on definitive Auth denial but preserves transient retry",()=>{
+ const member={id:"a"},guest={uid:null,epoch:0},a=advanceHomeViewerScope(guest,"a");
+ for(const [user,error,denied] of [[member,null,false],[null,null,true],[{id:"b"},null,true],[{id:"a",is_anonymous:true},null,true],[null,{status:401},true],[null,{status:403},true],[null,{name:"AuthSessionMissingError"},true],[null,{code:"session_not_found"},true],[null,{code:"refresh_token_not_found"},true],[null,{status:503},false],[null,{name:"AuthRetryableFetchError"},false]]){
+  assert.equal(homeViewerDenied("a",user,error),denied);
+  const current=denied?advanceHomeViewerScope(a,null):a;
+  assert.equal(isCurrentHomeViewerScope(current,a),!denied);
+  if(denied){const fresh=advanceHomeViewerScope(current,"a");assert.equal(isCurrentHomeViewerScope(fresh,a),false);assert.equal(isCurrentHomeViewerScope(fresh,fresh),true)}
+ }
+ const source=readFileSync(new URL("../app/components/HomeMessagesChooser.tsx",import.meta.url),"utf8");
+ assert.equal(source.split("denyIfRevoked(user,authError);").length-1,4);
+ assert.ok(source.includes("if(!isCurrentHomeViewerScope(current.current,viewer))return;"));
+ assert.ok(source.includes("revokeViewer={revokeViewer}"));
+ assert.ok(source.includes("viewerValid()&&homeViewerDenied(uid,user,error)"));
 });

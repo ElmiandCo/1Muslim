@@ -4,7 +4,7 @@ import {createClient} from "../../utils/supabase/client";
 import Link from "next/link";
 import styles from "./home-messenger.module.css";
 import {messengerAvatarUrl} from "../lib/messenger-avatar";
-import {createHomeThreadScope,isCurrentHomeThreadScope,homeVisibleMessages,homeMemberId,advanceHomeViewerScope,isCurrentHomeViewerScope,type HomeViewerScope} from "../lib/home-messenger-thread-scope";
+import {createHomeThreadScope,isCurrentHomeThreadScope,homeVisibleMessages,homeMemberId,homeViewerDenied,advanceHomeViewerScope,isCurrentHomeViewerScope,type HomeViewerScope} from "../lib/home-messenger-thread-scope";
 type Participant={conversation_id:string;user_id:string};
 type Msg={id:string;conversation_id:string;sender_id:string;body:string;created_at:string;attachment_path:string|null;attachment_type:string|null};
 type Profile={id:string;display_name:string|null;username:string|null;gender?:string|null;avatar_gender?:string|null;avatar_config?:Record<string,unknown>|null;avatar_url?:string|null};
@@ -45,9 +45,14 @@ export default function HomeMessagesChooser(){
  },[db]);
  // Retire old async work before React commits, and remount even on batched A→B→A.
  const isViewerCurrent=useCallback(()=>isCurrentHomeViewerScope(current.current,viewer),[viewer]);
- return <HomeMessagesForViewer key={viewer.epoch} uid={viewer.uid} isViewerCurrent={isViewerCurrent}/>;
+ const revokeViewer=useCallback(()=>{
+  if(!isCurrentHomeViewerScope(current.current,viewer))return;
+  const next=advanceHomeViewerScope(current.current,null);
+  current.current=next;setViewer(next);
+ },[viewer]);
+ return <HomeMessagesForViewer key={viewer.epoch} uid={viewer.uid} isViewerCurrent={isViewerCurrent} revokeViewer={revokeViewer}/>;
 }
-function HomeMessagesForViewer({uid,isViewerCurrent}:{uid:string|null;isViewerCurrent:()=>boolean}){
+function HomeMessagesForViewer({uid,isViewerCurrent,revokeViewer}:{uid:string|null;isViewerCurrent:()=>boolean;revokeViewer:()=>void}){
  const db=useMemo(()=>createClient(),[]);
  const [threads,setThreads]=useState<Participant[]>([]);
  const [profiles,setProfiles]=useState<Record<string,Profile>>({});
@@ -70,6 +75,9 @@ function HomeMessagesForViewer({uid,isViewerCurrent}:{uid:string|null;isViewerCu
  const viewerActive=useRef(true);
  useEffect(()=>{viewerActive.current=true;return()=>{viewerActive.current=false}},[]);
  const viewerValid=useCallback(()=>viewerActive.current&&isViewerCurrent(),[isViewerCurrent]);
+ const denyIfRevoked=useCallback((user:{id:string;is_anonymous?:boolean}|null,error: {status?:number;code?:string;name?:string}|null)=>{
+  if(uid&&viewerValid()&&homeViewerDenied(uid,user,error))revokeViewer();
+ },[uid,viewerValid,revokeViewer]);
  const scope=useRef(createHomeThreadScope(null));
  const switchThread=(id:string|null)=>{
   if(scope.current.conversationId!==id){scope.current=createHomeThreadScope(id);setMessages([]);setDraft("");setPhotoUrls({});if(photoInput.current)photoInput.current.value=""}
@@ -80,6 +88,7 @@ function HomeMessagesForViewer({uid,isViewerCurrent}:{uid:string|null;isViewerCu
   const valid=()=>viewerValid();
   if(!uid||!valid())return;
   const {data:{user},error:authError}=await db.auth.getUser();
+  denyIfRevoked(user,authError);
   if(authError||user?.id!==uid||user?.is_anonymous||!valid())return;
   const {data,error:err}=await db.from("dm_participants").select("conversation_id,user_id").order("joined_at",{ascending:false});
   if(!valid())return;
@@ -107,7 +116,7 @@ function HomeMessagesForViewer({uid,isViewerCurrent}:{uid:string|null;isViewerCu
    if(selected)counts[selected]=0;setUnread(counts);
    const latest:Record<string,string>={};const times:Record<string,string>={};for(const m of recent||[]){if(!(m.conversation_id in latest)){latest[m.conversation_id]=m.body||"";times[m.conversation_id]=m.created_at}}
    setPreviews(latest);setLastActivity(times)}else{setUnread({});setPreviews({});setLastActivity({})}
- },[db,uid,selected,viewerValid]);
+ },[db,uid,selected,viewerValid,denyIfRevoked]);
  useEffect(()=>{void loadThreads();const t=setInterval(()=>void loadThreads(),12000);return()=>clearInterval(t)},[loadThreads]);
  const loadMessages=useCallback(async()=>{
   if(!selected||!uid)return;
@@ -115,6 +124,7 @@ function HomeMessagesForViewer({uid,isViewerCurrent}:{uid:string|null;isViewerCu
   const valid=()=>viewerValid()&&request.conversationId===selected&&isCurrentHomeThreadScope(scope.current,request);
   if(!valid())return;
   const {data:{user},error:authError}=await db.auth.getUser();
+  denyIfRevoked(user,authError);
   if(authError||user?.id!==uid||user?.is_anonymous||!valid())return;
   const {data,error:err}=await db.from("dm_messages").select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_type").eq("conversation_id",selected).order("created_at",{ascending:true}).limit(200);
   if(!valid())return;
@@ -122,7 +132,7 @@ function HomeMessagesForViewer({uid,isViewerCurrent}:{uid:string|null;isViewerCu
   setMessages(homeVisibleMessages((data||[]) as Msg[],selected));
   const {error:readError}=await db.from("dm_participants").update({last_read_at:new Date().toISOString()}).eq("conversation_id",selected).eq("user_id",uid);
   if(valid()&&!readError)setUnread(prev=>({...prev,[selected]:0}));
- },[db,selected,uid,viewerValid]);
+ },[db,selected,uid,viewerValid,denyIfRevoked]);
  useEffect(()=>{if(!uid||!viewerValid())return;let alive=true;const request=scope.current;
   const paths=[...new Set(visibleMessages.filter(m=>m.attachment_type==="image"&&m.attachment_path).map(m=>m.attachment_path!))].filter(p=>!photoUrls[p]);
   if(paths.length)void Promise.all(paths.map(async p=>{const {data}=await db.storage.from("dm-attachments").createSignedUrl(p,3600);return [p,data?.signedUrl] as const})).then(rows=>{if(alive&&viewerValid()&&isCurrentHomeThreadScope(scope.current,request))setPhotoUrls(v=>({...v,...Object.fromEntries(rows.filter((x): x is readonly [string,string]=>typeof x[1]==="string"))}))});
@@ -141,6 +151,7 @@ function HomeMessagesForViewer({uid,isViewerCurrent}:{uid:string|null;isViewerCu
   if(upError){if(valid())setError(upError.message);if(viewerValid())setBusy(false);return}
   // A photo already submitted belongs to its original recipient, never a new viewer.
   const {data:{user},error:authError}=await db.auth.getUser();
+  denyIfRevoked(user,authError);
   if(!viewerValid()||authError||user?.id!==uid||user?.is_anonymous){if(valid())setError("Please sign in again to send photos.");if(viewerValid())setBusy(false);return}
   const {error:msgError}=await db.from("dm_messages").insert({conversation_id:selected,sender_id:uid,body:"📷 Photo",attachment_path:path,attachment_type:"image"});
   if(valid()){if(msgError)setError(msgError.message);else await loadMessages()}if(viewerValid())setBusy(false);
@@ -148,6 +159,7 @@ function HomeMessagesForViewer({uid,isViewerCurrent}:{uid:string|null;isViewerCu
  const findPeople=async(valid:()=>boolean)=>{if(!uid||!valid())return;setPeopleLoading(true);setError("");
   const {data:{user},error:authError}=await db.auth.getUser();
   if(!valid())return;
+  denyIfRevoked(user,authError);
   if(authError||user?.id!==uid||user?.is_anonymous){setPeopleLoading(false);return}
   // Search only guaranteed public identity columns first. Avatar metadata is
   // fetched separately so a schema mismatch cannot break member discovery.
