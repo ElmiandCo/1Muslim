@@ -1407,3 +1407,27 @@ test("Upcoming filmstrip cannot reuse an earlier numbered beat's allocated photo
  assert.deepEqual(buildHudHudFilmstrip(primaries,choices,2,10).map(e=>e.photo.title),["meal","family-bonding"]);
  assert.deepEqual(buildHudHudFilmstrip(primaries,choices,1,1).map(e=>e.photo.title),["meal"]);
 });
+
+test("Sparse scene swipe never falls back to a less-vetted photo or modifies narration",()=>{
+ const source=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
+ const start=source.indexOf(" const swipePhoto=(direction:number)=>{");
+ const end=source.indexOf(" const go=(direction:number)=>{",start);
+ assert.ok(start>=0&&end>start);
+ const body=source.slice(start,end).replace("direction:number","direction");
+ const swipe=new Function("scenePhotoPool","mediaPhotos","screenPosterStory","hudHudPhotoMatchesBeatCategory","sceneVisualTopics","chosen","hudHudPhotoIsRelevant","visualQuestion","scene","safeGalleryUrl","isBlockedPhoto","showGenerated","closingIllustration","pinnedPhoto","photo","setPinnedPhoto","setInteractionKey","setMediaExpanded","setPhotoPage","direction",body+"\nswipePhoto(direction);");
+ const prayer={src:"https://fixture.invalid/prayer"},meal={src:"https://fixture.invalid/meal"};
+ const wrong={imageUrl:"https://fixture.invalid/car",title:"Unrelated car"};
+ const run=(pool,current,direction)=>{
+  let pin=null,changes=0;
+  swipe(pool,[wrong,{imageUrl:prayer.src,title:"Prayer"}],false,()=>true,[{topic:"prayer"}],0,()=>true,"Family road trip",{narration:"Pray"},x=>x,()=>false,false,null,null,current,p=>{pin=p.src;changes++},()=>{},()=>{},()=>{},direction);
+  return [pin,changes];
+ };
+ assert.deepEqual(run([],null,1),[null,0]);
+ assert.deepEqual(run([prayer],prayer,1),[null,0]);
+ assert.deepEqual(run([prayer],null,1),[prayer.src,1]);
+ assert.deepEqual(run([prayer,meal],prayer,1),[meal.src,1]);
+ assert.deepEqual(run([prayer,meal],prayer,-1),[meal.src,1]);
+ const inline=source.slice(source.indexOf("const inlinePhotos=useMemo"),source.indexOf("const upcomingSlidePreviews=useMemo"));
+ assert.ok(inline.includes("hudHudPhotoReservedForOtherScene(url,perScenePhotos,chosen)"));
+ assert.ok(inline.includes("hudHudApprovedPlaceVisual(url,visualQuestion,line.content,item.pageUrl)"));
+});

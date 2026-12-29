@@ -1098,10 +1098,12 @@ export default function HudHudLayeredPresentation({
   const seen=new Set<string>();
   return ordered.filter(item=>{
    const url=safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl);
-   if(!url||isBlockedPhoto(url)||seen.has(hudHudPhotoAssetKey(url)))return false;
+   if(!url||isBlockedPhoto(url)||seen.has(hudHudPhotoAssetKey(url))||
+    hudHudPhotoReservedForOtherScene(url,perScenePhotos,chosen)||
+    !hudHudApprovedPlaceVisual(url,visualQuestion,line.content,item.pageUrl))return false;
    seen.add(hudHudPhotoAssetKey(url));return true;
   }).slice(0,3);
- },[mediaPhotos,scenes,chosen,visualQuestion,rejectedPhotoUrls,failedPhotoUrls,sceneVisualTopics]);
+ },[mediaPhotos,scenes,chosen,visualQuestion,rejectedPhotoUrls,failedPhotoUrls,sceneVisualTopics,perScenePhotos,screenPosterStory,rejectedByOwner,line.content]);
  // Intelligent ten-photo rail: preview a verified visual for EACH
  // upcoming narration beat first, then provide distinct, relevant angles.
  // Existing hard gates protect against wrong animals, brands, places and
@@ -1138,11 +1140,10 @@ export default function HudHudLayeredPresentation({
  const prophetVisual=!verseData?prophetSubject:null;
  const spokenChars=activeChar?cleanHudHudPresentationText(plain(activeText.slice(0,activeChar))).length:0;
  const swipePhoto=(direction:number)=>{
-  const pool=scenePhotoPool.length>1?scenePhotoPool:
-   mediaPhotos.filter(item=>(screenPosterStory||hudHudPhotoMatchesBeatCategory(item.title,sceneVisualTopics[chosen]?.topic||"unmatched"))&&
-    hudHudPhotoIsRelevant(item.title,visualQuestion,scene?.narration||""))
-    .map(item=>({src:safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl)||"",title:item.title,source:item.source}))
-    .filter(item=>Boolean(item.src)&&!isBlockedPhoto(item.src));
+  // The validated active-scene pool is authoritative even when it has zero
+  // or one photo. Never fall back to a broader list that skips named-subject,
+  // brand, place and cross-scene asset reservations just to enable a swipe.
+  const pool=scenePhotoPool;
   if(!pool.length)return; // Image swipes never seek or pause the spoken presentation.
   const index=pool.findIndex(item=>item.src===(showGenerated?closingIllustration?.src:pinnedPhoto?.src||photo?.src));
   if(pool.length===1&&index===0)return;
