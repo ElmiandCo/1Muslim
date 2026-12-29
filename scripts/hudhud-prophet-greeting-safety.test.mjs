@@ -50,5 +50,6 @@ test("guest and member Explore mask old photos immediately and skip prophet imag
  assert.match(source("app/search/SearchMemberHome.tsx"),/SearchFeatureRails layout="editorial" query=\{request\?\.mode==="chat"\?"":request\?\.query\|\|""\}/);
  const results=source("app/search/SearchHomeTopResults.tsx");
  assert.match(results,/const prophetQuery=Boolean\(hudHudProphetVisual\(query\)\)/);
- assert.match(results,/item\.thumbnailUrl&&!prophetQuery\?<img/);
+ assert.match(results,/thumbnail&&!prophetQuery\?<img/);
+ assert.match(results,/item\.thumbnailUrl\?safeSource\(item\.thumbnailUrl\):null/);
 });
