@@ -170,3 +170,37 @@ test("original PCM progress cannot outrun scheduled samples or advance paused an
  assert.deepEqual(check(11,{epoch:2}),[]);
  assert.deepEqual(check(11,{first:null}),[]);
 });
+
+test("original narration completion never publishes a retired PCM clock or reports success after callback cancellation",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const source=readFileSync(new URL("../app/lib/hudhud-ai-voice-player.ts",import.meta.url),"utf8");
+ const begin=source.indexOf("   if(played&&firstAt!==null){");
+ const end=source.indexOf("  }catch{return {played:false,started}}",begin);
+ const mp3Begin=source.indexOf("   if(played&&heardAudio&&Number.isFinite(player.duration)");
+ const mp3End=source.indexOf("  }catch{return epoch===turn",mp3Begin);
+ assert.ok(begin>=0&&end>begin&&mp3Begin>=0&&mp3End>mp3Begin);
+ const check=async(mode,{retired=false,aborted=false,callerAborted=false,cancelAt="",played=true}={})=>{
+  const body=mode==="pcm"?source.slice(begin,end):source.slice(mp3Begin,mp3End).replace("const original:HudHudOriginalAudio","const original");
+  const run=new Function("retired","aborted","callerAborted","cancelAt","played",`return (async()=>{
+   let epoch=retired?2:1;const turn=1,started=true,heardAudio=true,firstAt=10,nextAt=12;
+   const signal={signal:{aborted}},player={duration:2},bytes={size:2},ORIGINAL_AUDIO_LIMIT=8000000,captured=[{startMs:0,bytes}];
+   let progress=0,captures=0;
+   const events={signal:{aborted:callerAborted},onProgress(){progress++;if(cancelAt==="progress")epoch++},onOriginalAudio(){captures++;if(cancelAt==="capture")epoch++}};
+   const emitOriginalAudio=(event,original)=>{if(!event.signal.aborted)event.onOriginalAudio(original)};
+   const nativeSpeak=()=>{throw Error("unexpected fallback")};
+   const result=await (async()=>{${body}})();
+   return {played:typeof result==="boolean"?result:result.played,progress,captures};
+  })()`);
+  return run(retired,aborted,callerAborted,cancelAt,played);
+ };
+ assert.deepEqual(await check("pcm"),{played:true,progress:1,captures:1});
+ assert.deepEqual(await check("pcm",{retired:true}),{played:false,progress:0,captures:0});
+ assert.deepEqual(await check("pcm",{aborted:true}),{played:false,progress:0,captures:0});
+ assert.deepEqual(await check("pcm",{callerAborted:true}),{played:false,progress:0,captures:0});
+ assert.deepEqual(await check("pcm",{cancelAt:"progress"}),{played:false,progress:1,captures:0});
+ assert.deepEqual(await check("pcm",{cancelAt:"capture"}),{played:false,progress:1,captures:1});
+ assert.deepEqual(await check("pcm",{played:false}),{played:false,progress:0,captures:0});
+ assert.deepEqual(await check("mp3"),{played:true,progress:1,captures:1});
+ assert.deepEqual(await check("mp3",{cancelAt:"progress"}),{played:false,progress:1,captures:0});
+ assert.deepEqual(await check("mp3",{cancelAt:"capture"}),{played:false,progress:1,captures:1});
+});

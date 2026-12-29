@@ -369,12 +369,16 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
     finalSource.addEventListener("ended",()=>finish(epoch===turn),{once:true});
    });
    if(played&&firstAt!==null){
+    // The final ended event may resolve just before a replacement turn starts.
+    // Do not publish that retired clock to the new presentation.
+    if(epoch!==turn||signal.signal.aborted||events?.signal?.aborted)return {played:false,started};
     const durationMs=(nextAt-firstAt)*1000;
     events?.onProgress?.(durationMs,durationMs);
     if(epoch===turn&&!signal.signal.aborted&&events?.onOriginalAudio)
      emitOriginalAudio(events,captured&&captured.length?{kind:"pcm",sampleRate:24000,channels:1,encoding:"s16le",durationMs,chunks:captured}:{kind:"unavailable",reason:"capture-limit"});
    }
-   return {played,started};
+   // A progress or capture callback may synchronously retire this turn.
+   return {played:played&&epoch===turn&&!signal.signal.aborted&&!events?.signal?.aborted,started};
   }catch{return {played:false,started}}
   finally{
    if(stallTimer!==null)clearTimeout(stallTimer);
@@ -462,7 +466,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
    // Do not repeat a partly heard sentence in a second voice.
    if(!played&&!heardAudio&&epoch===turn&&!signal.signal.aborted)
     return await nativeSpeak(text,turn,onStart,events);
-   return played;
+   return played&&epoch===turn&&!signal.signal.aborted&&!events?.signal?.aborted;
   }catch{return epoch===turn&&!signal.signal.aborted?await nativeSpeak(text,turn,onStart,events):false}
   finally{if(clock)clearInterval(clock);if(request===signal)request=null}
  }
