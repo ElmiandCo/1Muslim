@@ -9,7 +9,7 @@ const policy={provider:'atlascloud',providerApproved:true,enabled:true,synthetic
 const event={kind:'claim',jobId:id,ownerId:owner,shot:0,attemptId:'a1',expectedRevision:0};
 const firstShot={model:'alibaba/wan-v2.7-r2v',duration:7,resolution:'1280x720',aspectRatio:'16:9',n:1,generateAudio:false,prompt:'character1 walks',inputReferences:[{data:bytes.toString('base64'),mediaType:'image/webp'}]};
 const prepared={ok:true,reference,shots:[firstShot,{...firstShot,duration:8,prompt:'character1 reads'}]};
-function fixture({denyAt=Infinity,grant=true,reference:jobReference=reference,balance='10'}={}){
+function fixture({denyAt=Infinity,grant=true,reference:jobReference=reference,balance='10',prepaid=balance,remainingOverdraft='0',overdrawn='0'}={}){
  let state=newPilotJob({id,ownerId:owner,reference:jobReference,seconds:[7,8],capCents:500}),checks=0;
  const calls=[],entries=new Map(),uploaded=[],paid=[];
  const db={from(table){assert.equal(table,'stories_pilot_jobs');const filters={};const q={select(){return q},eq(k,v){filters[k]=v;return q},async maybeSingle(){return {data:filters.id===id&&filters.owner_id===owner?{state:structuredClone(state)}:null}}};return q;},
@@ -21,7 +21,10 @@ function fixture({denyAt=Infinity,grant=true,reference:jobReference=reference,ba
    throw Error('unexpected RPC');
   }};
  const fetchImpl=async(url,init)=>{const path=new URL(url).pathname;calls.push(path);assert.equal(init.headers.Authorization,'Bearer apikey-test-only');
-  if(path==='/public/v1/balance')return {ok:true,json:async()=>({object:'balance',scope:'account',account:{id:'test'},available:{currency:'usd',value:balance}})};
+  if(path==='/public/v1/balance'){
+   const money=value=>({currency:'usd',value}),zero=money('0');
+   return {ok:true,json:async()=>({object:'balance',scope:'account',account:{id:'test'},available:money(balance),cash:money(prepaid),bonus:zero,subscription_bonus:zero,frozen:zero,credit_grant:{remaining_overdraft:money(remainingOverdraft),overdrawn:money(overdrawn)}})};
+  }
   if(path.endsWith('/uploadMedia')){const file=init.body.get('file');assert.equal(file.type,'image/webp');uploaded.push(Buffer.from(await file.arrayBuffer()));return {ok:true,json:async()=>({url:'https://example.invalid/ref.webp'})};}
   if(path.endsWith('/calculate')){const body=JSON.parse(init.body);return {ok:true,json:async()=>({code:0,data:{price:(body.duration/10).toFixed(2)}})};}
   if(path.endsWith('/generateVideo')){const body=JSON.parse(init.body);assert.deepEqual(body.images,['https://example.invalid/ref.webp']);paid.push(body);const operation='pred'+paid.length;return {ok:true,json:async()=>({code:0,data:{id:operation,status:'queued'}})};}
@@ -76,6 +79,16 @@ test('insufficient Atlas funds block before claim, journal and upload',()=>withF
   assert.deepEqual(await submit(event,prepared),{kind:'blocked'});
   assert.deepEqual(f.calls,['/public/v1/balance']);
   assert.equal(f.state.committedCents,0);assert.equal(f.state.revision,0);assert.equal(f.entries.size,0);
+ }
+}));
+
+test('credit line or prepaid shortage blocks before claim, journal and upload',()=>withFakeKey(async()=>{
+ for(const options of [{prepaid:'0',remainingOverdraft:'10'},{prepaid:'0.69'},{overdrawn:'0.01'}]){
+  const f=fixture(options),submit=createStoriesPilotSubmitter({...f,verifiedOwnerId:owner,policy});
+  assert.deepEqual(await submit(event,prepared),{kind:'blocked'});
+  assert.deepEqual(f.calls,['/public/v1/balance']);
+  assert.equal(f.state.committedCents,0);assert.equal(f.state.revision,0);assert.equal(f.entries.size,0);
+  assert.equal(f.uploaded.length,0);assert.equal(f.paid.length,0);
  }
 }));
 

@@ -262,13 +262,28 @@ test('terminal failure with contradictory outputs retains exposure',()=>{
 });
 
 test('pre-claim balance probe rejects insufficient funds, contradictory errors and fractional-cent rounding',async()=>{
- const balance=value=>({object:'balance',scope:'account',account:{id:'acc_fixture'},available:{currency:'usd',value}});
+ const money=value=>({currency:'usd',value});
+ const zero=money('0');
+ const balance=(value,cash=value)=>({object:'balance',scope:'account',account:{id:'acc_fixture'},available:money(value),cash:money(cash),bonus:zero,subscription_bonus:zero,frozen:zero,credit_grant:{remaining_overdraft:zero,overdrawn:zero}});
  const probe=(body,minimumCents=70)=>probeAtlas({key:'apikey-fixture',minimumCents,fetchImpl:async()=>({ok:true,json:async()=>body})});
  for(const value of ['0','-1.000000','0.69','0.699999'])assert.deepEqual(await probe(balance(value)),{kind:'insufficient-balance'});
  for(const value of ['0.700000','0.700001','10'])assert.deepEqual(await probe(balance(value)),{kind:'authenticated'});
  for(const value of ['0.6999999','NaN','1e3'])assert.deepEqual(await probe(balance(value)),{kind:'unavailable'});
  for(const extra of [{error_code:1039},{error:'denied'},{code:403}])assert.deepEqual(await probe({...balance('10'),...extra}),{kind:'unavailable'});
  for(const minimum of [0,-1,501,1.5])assert.deepEqual(await probe(balance('10'),minimum),{kind:'unavailable'});
+ for(const body of [
+  {...balance('10','0.70'),frozen:money('0.01')},
+  {...balance('10','0'),credit_grant:{remaining_overdraft:money('10'),overdrawn:zero}},
+  {...balance('10'),credit_grant:{remaining_overdraft:zero,overdrawn:money('0.01')}},
+  balance('10','0.60')
+ ])assert.deepEqual(await probe(body),{kind:'insufficient-balance'});
+ assert.deepEqual(await probe({...balance('0.70','0.20'),bonus:money('0.20'),subscription_bonus:money('0.30')}),{kind:'authenticated'});
+ for(const body of [
+  {...balance('0.70'),cash:undefined},
+  {...balance('0.70'),credit_grant:{remaining_overdraft:money('NaN'),overdrawn:zero}},
+  {...balance('0.70'),bonus:{currency:'eur',value:'0'}},
+  {...balance('0.70'),credit_grant:undefined}
+ ])assert.deepEqual(await probe(body),{kind:'unavailable'});
 });
 
 const erasureOwner='11111111-1111-1111-1111-111111111111';
