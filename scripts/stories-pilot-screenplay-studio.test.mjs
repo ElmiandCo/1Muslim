@@ -99,3 +99,17 @@ test("do not request writing service when no supporting scene can fit",()=>{
  assert.throws(()=>prepareStudioScreenplay({...base,duration:"45",scenes:Array.from({length:20},(_,i)=>({id:"s"+i,description:"Beat "+i,frames:12}))},context),/20 scenes/);
  assert.ok(prepareStudioScreenplay(base,context).message);
 });
+
+test("reordered supporting scenes must still agree with their timeline anchors",()=>{
+ const base=fixture(),snapshot=prepareStudioScreenplay(base,context),review=parseStudioScreenplay(snapshot,proposal),applied=applyStudioScreenplay(base,snapshot,review,true);
+ const [a,bridge,b]=applied.project.scenes;
+ for(const scenes of [[bridge,a,b],[a,b,bridge]]){
+  assert.throws(()=>prepareStudioScreenplay({...applied.project,scenes},{...context,revision:7}),/out of timeline order/);
+ }
+ assert.ok(prepareStudioScreenplay(applied.project,{...context,revision:7}));
+ const sameAnchor={...bridge,support:{...bridge.support,supports:"a"}};
+ assert.ok(prepareStudioScreenplay({...applied.project,scenes:[a,sameAnchor,b]},{...context,revision:7}));
+ const setup={...bridge,support:{...bridge.support,after:null,supports:"a",purpose:"setup"}};
+ assert.ok(prepareStudioScreenplay({...applied.project,scenes:[setup,a,b]},{...context,revision:7}));
+ assert.throws(()=>prepareStudioScreenplay({...applied.project,scenes:[a,setup,b]},{...context,revision:7}),/out of timeline order/);
+});

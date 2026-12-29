@@ -33,6 +33,18 @@ export function prepareStudioScreenplay(project,{ownerId,projectId,revision,cast
   visiting.delete(sceneId);visited.add(sceneId);
  }
  for(const sceneId of links.keys())visit(sceneId);
+ // The editable storyboard permits moves; old anchors must still describe
+ // the current timeline before sending them to the writing service.
+ const positions=new Map(project.scenes.map((s,i)=>[s.id,i]));
+ for(const s of project.scenes){
+  const support=s.support;
+  if(!support)continue;
+  const pos=positions.get(s.id);
+  if((support.after!==null&&positions.get(support.after)>=pos)||
+     (support.supports!==support.after&&positions.get(support.supports)<=pos))
+   fail("A supporting scene is out of timeline order with its continuity links; move it back or remove it before requesting additions.");
+ }
+
  const remaining=base.durationFrames-base.scenes.reduce((n,s)=>n+s.frames,0)-(base.branded?24:0);
  // Avoid a writing-service call when no legally timed addition can fit.
  if(base.scenes.length>=20)fail("The storyboard already has 20 scenes. Edit or remove a scene before requesting additions; no text was sent.");
