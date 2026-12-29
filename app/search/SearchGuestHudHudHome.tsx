@@ -728,6 +728,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   {activeQuestion&&!isPersonalChat&&(!intent.photoReference||!!canonicalPhoto)&&<button type="button" className="dsGuestAllResults" onClick={()=>onOpenResults(visualQuestion)}>
     All search results ↗
    </button>}
-  {activeQuestion&&!isPersonalChat&&webData?.results?.length?<SearchHomeTopResults query={visualQuestion} data={webData} onOpenResults={onOpenResults}/>:null}
+  {activeQuestion&&!isPersonalChat&&webData?.results?.length?<SearchHomeTopResults query={visualQuestion} data={webData}
+   answer={!thinking?line?.content||"":""} onOpenResults={onOpenResults}/>:null}
  </section>;
 }
