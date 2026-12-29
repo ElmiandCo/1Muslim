@@ -558,15 +558,22 @@ export default function HudHudLayeredPresentation({
  // Source requests, numbered-word cues and timed alternatives do not compete
  // to replace the currently loaded frame. They submit ranked contenders.
 
- // Only one next phrase asset is warmed. A missing/untrusted source never
- // substitutes an image of a different subject or starts new audio.
- const nextSpokenPhotoSrc=keywordSync&&storyboard?hudHudNextAssignedPhotoSrc(
+ // Warm just ONE next allocated asset. Prefer the next spoken phrase;
+ // when that scene has no further cue, prepare the next numbered scene.
+ // This is decode-only; it never publishes a frame or starts narration.
+ const nextCuePhotoSrc=keywordSync&&!privateConversation&&storyboard?hudHudNextAssignedPhotoSrc(
   spokenVisualCues,storyboard.activeChar,next=>{
    const found=spokenAssignments.get(next.query.trim().toLowerCase());
    const src=found&&(safeGalleryUrl(found.imageUrl)||safeGalleryUrl(found.thumbnailUrl));
    return src&&!isBlockedPhoto(src)?src:null;
   }
  ):null;
+ const nextScenePhoto=perScenePhotos[visualIndex+1];
+ const nextScenePhotoSrc=!privateConversation&&!suspended&&!browsing&&!mediaExpanded&&!showMediaInfo&&!showVideo&&!videoPlaying&&!pinnedPhoto&&
+  chosen===liveIndex&&visualIndex===liveIndex&&!playbackPaused&&(speaking||storyboard?.playing)&&
+  nextScenePhoto?.src&&!isBlockedPhoto(nextScenePhoto.src)&&
+  !hudHudPhotoReservedForOtherScene(nextScenePhoto.src,perScenePhotos,visualIndex+1)?nextScenePhoto.src:null;
+ const nextSpokenPhotoSrc=nextCuePhotoSrc||nextScenePhotoSrc;
  useEffect(()=>{
   if(!nextSpokenPhotoSrc)return;
   const preloader=new Image();

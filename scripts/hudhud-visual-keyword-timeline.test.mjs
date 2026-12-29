@@ -1318,3 +1318,28 @@ test("Raw compound and retained director candidates cannot borrow another number
  assert.ok(source.includes('offer(automaticPhoto,"scene");\n   for(const item of mediaPhotos)'));
  assert.ok(source.includes("!hudHudPhotoReservedForOtherScene(directedPhoto.src,perScenePhotos,visualIndex)"));
 });
+
+
+test("Next numbered scene preloads one vetted asset when no spoken cue remains",()=>{
+ const source=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
+ const block=source.match(/const nextScenePhoto=perScenePhotos\[visualIndex\+1\];[\s\S]*?const nextSpokenPhotoSrc=nextCuePhotoSrc\|\|nextScenePhotoSrc;/)?.[0];
+ assert.ok(block);
+ const keys=["privateConversation","suspended","browsing","mediaExpanded","showMediaInfo","showVideo","videoPlaying","pinnedPhoto","chosen","liveIndex","visualIndex","playbackPaused","speaking","storyboard","perScenePhotos","isBlockedPhoto","hudHudPhotoReservedForOtherScene","nextCuePhotoSrc"];
+ const choose=new Function(...keys,block+"return nextSpokenPhotoSrc;");
+ const prayer={src:"https://fixture.invalid/prayer.jpg"},meal={src:"https://fixture.invalid/meal.jpg"};
+ const defaults=[false,false,false,false,false,false,false,null,0,0,0,false,true,null,[prayer,meal],()=>false,()=>false,null];
+ const pick=(overrides={})=>choose(...keys.map((key,i)=>Object.hasOwn(overrides,key)?overrides[key]:defaults[i]));
+ assert.equal(pick(),meal.src);
+ assert.equal(pick({nextCuePhotoSrc:prayer.src}),prayer.src);
+ assert.equal(pick({privateConversation:true}),null);
+ for(const key of ["suspended","browsing","mediaExpanded","showMediaInfo","showVideo","videoPlaying","playbackPaused"])assert.equal(pick({[key]:true}),null,key);
+ assert.equal(pick({pinnedPhoto:prayer}),null);
+ assert.equal(pick({chosen:1}),null);
+ assert.equal(pick({visualIndex:1}),null);
+ assert.equal(pick({speaking:false}),null);
+ assert.equal(pick({speaking:false,storyboard:{playing:true}}),meal.src);
+ assert.equal(pick({perScenePhotos:[prayer,null]}),null);
+ assert.equal(pick({isBlockedPhoto:()=>true}),null);
+ assert.equal(pick({hudHudPhotoReservedForOtherScene:()=>true}),null);
+ assert.ok(source.includes("},[presentationKey,nextSpokenPhotoSrc]);"));
+});
