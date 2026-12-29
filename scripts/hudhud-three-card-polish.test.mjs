@@ -32,14 +32,15 @@ test("solar preset includes both warm yellow and red and broadcasts to existing 
  assert.match(palette,/VISUALIZER_CHANGE/);
 });
 
-test("moving a card uses two arrow buttons, a lifted FLIP animation, and bounded scrolling",()=>{
+test("moving a card keeps the photo visible and does not auto-scroll the page",()=>{
  const cards=read("app/search/HudHudHomeThreeCards.tsx");
  const styles=read("app/search/hudhud-home-three-cards.css");
  assert.doesNotMatch(cards,/hhThreeDragButton|Drag to reorder|⠿/);
  assert.match(cards,/Move "\+kind\+" card up/);
  assert.match(cards,/Move "\+kind\+" card down/);
  assert.match(cards,/node\.animate\(\[/);
- assert.match(cards,/window\.scrollBy\(/);
+ assert.doesNotMatch(cards,/window\.scrollBy\(/);
+ assert.match(cards,/fill:"none"/);
  assert.match(styles,/\[data-reordering="true"\]/);
 });
 
@@ -48,4 +49,27 @@ test("third card uses black surfaces and white accessible conversation text",()=
  assert.match(css,/background:#030405!important;color:#fff!important/);
  assert.match(css,/\.hhThirdBubble p\{color:#fff!important/);
  assert.match(css,/\.hhThirdComposer input\{color:#fff!important/);
+});
+
+test("all six card orders keep speech compact, media visible and details independent",()=>{
+ const home=read("app/search/SearchHudHudCardStack.tsx");
+ const css=read("app/search/hudhud-home-three-cards.css");
+ assert.match(home,/data-three-order=\\{triple\\?threeCards\\.order\\.join\\("-"\\)/);
+ assert.match(home,/data-three-details-collapsed=/);
+ assert.match(home,/data-three-details-expanded=/);
+ assert.match(css,/--three-speech-track:142px/);
+ assert.match(css,/transition:none!important/);
+ assert.match(css,/\\.shcStableRoot\\{\\s*visibility:visible!important;\\s*opacity:1!important/);
+ const permutations=[
+  ["media","speech","details"],["media","details","speech"],
+  ["speech","media","details"],["speech","details","media"],
+  ["details","media","speech"],["details","speech","media"]
+ ];
+ for(const order of permutations){
+  const selector='[data-three-order="'+order.join("-")+'"]';
+  const declaration='grid-template-rows:'+order.map(kind=>'var(--three-'+kind+'-track)').join(" ")+'!important';
+  assert.ok(css.includes(selector+"{"+declaration+"}"),"wrong rows: "+order.join(","));
+  assert.equal(order.filter(kind=>kind==="media").length,1);
+  assert.equal(order.filter(kind=>kind==="speech").length,1);
+ }
 });
