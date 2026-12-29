@@ -27,6 +27,7 @@ export default function HudHudLimitPlanCarousel({
  const [visible,setVisible]=useState(false);
  const [index,setIndex]=useState(0);
  const indexRef=useRef(0);
+ const openedForQuota=useRef(false);
  const rail=useRef<HTMLDivElement>(null);
  const dialog=useRef<HTMLDivElement>(null);
  const dismissButton=useRef<HTMLButtonElement>(null);
@@ -37,9 +38,18 @@ export default function HudHudLimitPlanCarousel({
 
  useEffect(()=>{setMounted(true)},[]);
  useEffect(()=>{
-  if(!allowed){setVisible(false);setIndex(0);indexRef.current=0;return}
-  setVisible(true);setIndex(0);indexRef.current=0;
- },[allowed,accessTier]);
+  if(!allowed){
+   openedForQuota.current=false;setVisible(false);setIndex(0);indexRef.current=0;
+   return;
+  }
+  // Let the last answer finish speaking before introducing membership.
+  // This also avoids flashing the sheet between a reply and its TTS start.
+  if(openedForQuota.current||speaking||listening)return;
+  const timer=window.setTimeout(()=>{
+   openedForQuota.current=true;setIndex(0);indexRef.current=0;setVisible(true);
+  },640);
+  return()=>window.clearTimeout(timer);
+ },[allowed,accessTier,speaking,listening]);
 
  const jump=useCallback((delta:number,absolute=false)=>{
   const target=absolute?Math.max(0,Math.min(choices.length-1,delta)):hudHudLimitNextPlan(indexRef.current,delta,choices.length);
