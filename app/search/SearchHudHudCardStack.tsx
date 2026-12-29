@@ -2037,7 +2037,7 @@ export default function SearchHudHudCardStack({
          <strong>Keep exploring with HudHud ✨</strong>
          <p>Your current responses are complete. Compare your options, or come back later.</p>
          <Link href={limitOffer?.href??HUDHUD_UNLOCKED_URL} className="shcFreeLimitButton">{limitOffer?.cta??HUDHUD_UNLOCKED_CTA}</Link>
-       </aside>
+       </aside>}
        {!userOwnsSpeechStage&&(visualConfirmation.trim()?<div className="shcVisualConfirmation" data-messenger-speaker="hudhud" aria-label="HudHud response" data-static={visualConfirmationChar===-2}>
          <span className="shcInlineSpeechLabel">HudHud</span>
          <p dir="auto" aria-label={visualConfirmation}>
