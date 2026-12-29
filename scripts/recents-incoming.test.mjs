@@ -272,3 +272,25 @@ test("definitive server or Auth denial revokes the incoming lease until matching
  }
  assert.deepEqual(await probeIncomingAuthRecheck(source,"http-503"),{cleared:true,retry:1,restored:true});
 });
+
+async function probeIncomingRouteAuthorization(source,authResult){
+ const start=source.indexOf("export async function GET(request:Request)");
+ if(start<0)throw Error("GET source missing");
+ const body=source.slice(start).replace("export async function GET(request:Request)","async function GET(request)");
+ let reads=0;
+ const db={auth:{getUser:async()=>authResult}};
+ const noRead=async()=>{reads++;return null};
+ const GET=new Function("validIncomingId","createClient","reply","notifications","messages",body+"\nreturn GET;")(valid=>valid===owner,async()=>db,(value,status=200)=>({value,status}),noRead,noRead);
+ const result=await GET({headers:{get:()=>owner}});
+ return {status:result.status,reads};
+}
+
+test("temporary Auth service failures permit verified retry without reading any private data",async()=>{
+ const source=readFileSync(new URL("../app/api/recents/incoming/route.ts",import.meta.url),"utf8");
+ for(const error of [{name:"AuthRetryableFetchError",status:0},{status:408},{status:429},{status:502},{status:503}]){
+  assert.deepEqual(await probeIncomingRouteAuthorization(source,{data:{user:null},error}),{status:503,reads:0});
+ }
+ for(const auth of [{data:{user:null},error:{status:401}},{data:{user:null},error:{status:403}},{data:{user:null},error:null},{data:{user:{id:foreign}},error:null},{data:{user:{id:owner,is_anonymous:true}},error:null}]){
+  assert.deepEqual(await probeIncomingRouteAuthorization(source,auth),{status:401,reads:0});
+ }
+});

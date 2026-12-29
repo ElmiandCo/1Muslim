@@ -73,6 +73,9 @@ export async function GET(request:Request){
   const owner=request.headers.get("x-recents-owner");
   if(!validIncomingId(owner))return reply({error:"Sign in required"},401);
   const db=await createClient(),{data:{user},error}=await db.auth.getUser();
+  // Temporary Auth transport/service failures are not a revoked login. Fail closed
+  // without reading any private data, but let the client retry the verified request.
+  if(error&&(error.name==="AuthRetryableFetchError"||error.status===0||error.status===408||error.status===429||(typeof error.status==="number"&&error.status>=500&&error.status<=599)))return reply({error:"Incoming activity unavailable"},503);
   if(error||!user||user.is_anonymous||user.id!==owner)return reply({error:"Sign in required"},401);
   // Only ordinary authenticated RLS reads, no acknowledgement or persistence.
   const results=await Promise.allSettled([notifications(db,owner),messages(db,owner)]);
