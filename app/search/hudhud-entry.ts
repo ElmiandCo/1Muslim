@@ -45,10 +45,10 @@ export function watchHomeEntryPhoto(img:HTMLImageElement,setReady:(ready:boolean
  if(img.complete){if(img.naturalWidth>0)void loaded();else failed()}
  return()=>{active=false;img.removeEventListener("load",loaded);img.removeEventListener("error",failed)};
 }
-export function homeEntryAllowed(search:string,navigationType="navigate"){
+/** Keep the intro available through ?intro=1, but normally open the complete Search Home. */
+export function homeEntryAllowed(search:string,_navigationType="navigate"){
  const params=new URLSearchParams(search);
- return params.get("intro")!=="0"&&!["q","auth","next","code","error","member","history"].some(key=>params.has(key))&&
-  (navigationType!=="back_forward"||params.get("intro")==="1");
+ return params.get("intro")==="1"&&!["q","auth","next","code","error","member","history"].some(key=>params.has(key));
 }
 export function nextEntryIndex(previous:number,count:number,random=Math.random()){
  if(count<=1)return 0;
