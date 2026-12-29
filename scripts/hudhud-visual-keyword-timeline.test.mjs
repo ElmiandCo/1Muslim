@@ -1,5 +1,5 @@
 import {hudHudPhotoReservedForOtherScene} from "../app/lib/hudhud-spoken-photo-sync.ts";
-import {hudHudPhotoAssetKey} from "../app/lib/hudhud-smart-photo-filmstrip.ts";
+import {hudHudPhotoAssetKey,buildHudHudFilmstrip} from "../app/lib/hudhud-smart-photo-filmstrip.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -1391,4 +1391,19 @@ test("Expanded image grid cannot consume another scene's reserved primary as an 
  const primary=[trip,prayer,meal];
  const check=(item,index,blocked=[],used=[])=>reject(item,s=>blocked.includes(s),new Set(used.map(hudHudPhotoAssetKey)),hudHudPhotoAssetKey,hudHudPhotoReservedForOtherScene,primary,index);
  assert.deepEqual([check(alias,0),check(prayer,1),check(meal,0),check(trip,2),check(alternate,0),check(null,0),check(alternate,0,[alternate.src]),check(prayer,1,[],[alias.src])],[true,false,true,true,false,true,true,true]);
+});
+
+test("Upcoming filmstrip cannot reuse an earlier numbered beat's allocated photograph",()=>{
+ const photo=(name,width=800)=>({src:"https://images.unsplash.com/"+name+"?w="+width,title:name});
+ const trip=photo("trip"),prayer=photo("prayer"),meal=photo("meal"),alternate=photo("family-learning"),bonding=photo("family-bonding");
+ const earlierAlias=photo("trip",250),prayerAlias=photo("prayer",250);
+ const primaries=[trip,prayer,null,meal];
+ const choices=[[],[],[earlierAlias,prayerAlias,alternate],[earlierAlias,prayerAlias,bonding]];
+ const entries=buildHudHudFilmstrip(primaries,choices,1,10,photo("active-spoken-cue").src);
+ assert.deepEqual(entries.map(e=>[e.sceneIndex,hudHudPhotoAssetKey(e.photo.src)]),[
+  [2,hudHudPhotoAssetKey(alternate.src)],[3,hudHudPhotoAssetKey(meal.src)],[3,hudHudPhotoAssetKey(bonding.src)]
+ ]);
+ assert.equal(buildHudHudFilmstrip(primaries,[[],[],[earlierAlias,prayerAlias],[]],1,10).some(e=>e.sceneIndex===2),false);
+ assert.deepEqual(buildHudHudFilmstrip(primaries,choices,2,10).map(e=>e.photo.title),["meal","family-bonding"]);
+ assert.deepEqual(buildHudHudFilmstrip(primaries,choices,1,1).map(e=>e.photo.title),["meal"]);
 });

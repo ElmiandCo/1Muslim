@@ -112,9 +112,14 @@ export function buildHudHudFilmstrip<T extends HudHudPhotoChoice>(
  // Exclude the actual current frame, including CDN-size variants.
  if(currentSrc?.trim())seen.add(key(currentSrc));
  const represented=new Set<number>();
+ // Reserve ALL numbered-beat primaries, even those outside the upcoming
+ // rail. An earlier beat's asset must not masquerade as a later alternative
+ // when the active frame is an alternate or a spoken-cue image.
+ const reservedForOtherScene=(id:string,sceneIndex:number)=>primary.some((photo,index)=>
+  index!==sceneIndex&&Boolean(photo?.src)&&key(photo!.src)===id);
  const add=(image:T|null|undefined,sceneIndex:number)=>{
   if(!image?.src||!image.title?.trim())return false;
-  const id=key(image.src);if(!id||seen.has(id))return false;
+  const id=key(image.src);if(!id||seen.has(id)||reservedForOtherScene(id,sceneIndex))return false;
   seen.add(id);
   represented.add(sceneIndex);
   result.push({photo:image,sceneIndex,
@@ -132,7 +137,8 @@ export function buildHudHudFilmstrip<T extends HudHudPhotoChoice>(
   if(visited.has(index))return false;
   visited.add(index);
   const options=(alternatives[index]||[]).filter(image=>
-   image?.src&&image.title?.trim()&&!seen.has(key(image.src))&&Boolean(key(image.src)));
+   image?.src&&image.title?.trim()&&!seen.has(key(image.src))&&Boolean(key(image.src))&&
+   !reservedForOtherScene(key(image.src),index));
   const use=(image:T)=>{
    pending.set(index,image);owners.set(key(image.src),index);return true;
   };
