@@ -579,7 +579,8 @@ export default function HudHudLayeredPresentation({
   const present=new Set<string>();
   const offer=(candidate:Photo|null|undefined,lane:HudHudPhotoLane)=>{
    if(syncedCue?!hudHudPhotoMatchesSpokenCue(candidate?.title||"",syncedCue):!matchesContext(candidate?.title||"",exactBeat))return;
-   if(!candidate?.src||!visualEvidence(candidate.title||"",compound)||isBlockedPhoto(candidate.src)||present.has(hudHudPhotoAssetKey(candidate.src)))return;
+   if(!candidate?.src||!visualEvidence(candidate.title||"",compound)||isBlockedPhoto(candidate.src)||present.has(hudHudPhotoAssetKey(candidate.src))||
+    (!syncedCue&&hudHudPhotoReservedForOtherScene(candidate.src,perScenePhotos,visualIndex)))return;
    present.add(hudHudPhotoAssetKey(candidate.src));
    next.push({photo:candidate,lane,order:next.length});
   };
@@ -602,7 +603,7 @@ export default function HudHudLayeredPresentation({
   if(!syncedCue)for(const entry of scenePhotoPool)offer(entry,"rotation");
   return next;
  },[compound,mediaPhotos,automaticPhoto?.src,automaticPhoto?.title,automaticPhoto?.source,syncedPhoto?.src,syncedPhoto?.title,syncedPhoto?.source,syncedCue,
-    scenePhotoPool,rejectedPhotoUrls,failedPhotoUrls,rejectedByOwner,exactBeat]);
+    scenePhotoPool,rejectedPhotoUrls,failedPhotoUrls,rejectedByOwner,exactBeat,perScenePhotos,visualIndex]);
  // A repeated spoken topic can occur in separate numbered beats. Decode
  // and director identity must include the beat, not just the search phrase.
  const visualBeatKey=JSON.stringify([visualIndex,syncedCue?.query.trim().toLowerCase()||null]);
@@ -619,7 +620,8 @@ export default function HudHudLayeredPresentation({
  const portraitMode=portraitFrame!==undefined&&!pinnedPhoto&&!prophetSubject&&!browsing&&
   (!syncedCue||Boolean(portraitFrame&&hudHudPhotoMatchesSpokenCue(portraitFrame.title||"",syncedCue)));
  const photo:Photo|null=pinnedPhoto&&!isBlockedPhoto(pinnedPhoto.src)?{...pinnedPhoto,pinned:true}:
-  portraitMode?(portraitFrame&&!isBlockedPhoto(portraitFrame.src)?portraitFrame:null):directedPhoto&&(syncedCue?Boolean(syncedPhoto?.src&&hudHudPhotoAssetKey(directedPhoto.src)===hudHudPhotoAssetKey(syncedPhoto.src)&&hudHudPhotoMatchesSpokenCue(directedPhoto.title||"",syncedCue)):matchesContext(directedPhoto.title||"",exactBeat))&&!isBlockedPhoto(directedPhoto.src)?directedPhoto:null;
+  portraitMode?(portraitFrame&&!isBlockedPhoto(portraitFrame.src)?portraitFrame:null):directedPhoto&&(syncedCue?Boolean(syncedPhoto?.src&&hudHudPhotoAssetKey(directedPhoto.src)===hudHudPhotoAssetKey(syncedPhoto.src)&&hudHudPhotoMatchesSpokenCue(directedPhoto.title||"",syncedCue)):(matchesContext(directedPhoto.title||"",exactBeat)&&
+   !hudHudPhotoReservedForOtherScene(directedPhoto.src,perScenePhotos,visualIndex)))&&!isBlockedPhoto(directedPhoto.src)?directedPhoto:null;
  // Signed-in and guest Search Home display this SAME accepted frame in their
  // fixed top media stage. Only this director decides when it changes.
  useEffect(()=>{
