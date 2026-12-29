@@ -73,7 +73,7 @@ test("existing two-card stage layout and result dimensions not modified",()=>{
  assert.match(hook,/const final=current\.breached\?\{x:0,y:0\}:onScreen\("media",target\.point\)/);
  assert.match(hook,/hudHudClampCardToViewport/);
  assert.match(card,/className="shcPhotoEntrance"/);
- assert.match(bottom,/const entries=data\.results\.filter/);
+ assert.match(bottom,/const entries=\(data\?\.results\|\|\[\]\)\.filter/);
  assert.match(bottom,/hudHudSupportItems\(query,entries\)/);
  assert.match(bottom,/className="smhEditorialResult smhRelatedLinkCard"/);
  assert.doesNotMatch(read("app/lib/hudhud-support-items.ts"),/fetch\(|localStorage|sessionStorage/);
