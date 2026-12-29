@@ -2331,7 +2331,6 @@ export default function SearchHudHudCardStack({
   return publishEmptyMediaStageSignal(panes.root.current,drag.stageRef.current,emptyHeroMode==="current"&&!evidence?"center":emptyHeroMode,emptyHeroScope,evidence);
  },[emptyHeroScope,emptyHeroMode,renderPhotoAttempt,panes.root,drag.stageRef]);
  const triple=dual&&!cinema.open&&!nasa.open&&!shopping&&!directionMode&&!quranAnalytics&&!requestedVerseKey&&!entryPreview&&!pair;
- const latestSpeech=(liveTranscript||heardText||question).trim();
  const latestAnswer=(line?.content||visualConfirmation||"").trim();
  useEffect(()=>{
   const root=panes.root.current;
