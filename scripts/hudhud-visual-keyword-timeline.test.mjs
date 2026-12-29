@@ -1588,6 +1588,35 @@ test("Explore opening coverage uses the same approved rendition and canonical id
 
 test("Candidate publication preserves distinct source evidence before final narrated approval",()=>{
  const source=readFileSync(new URL("../app/search/useHudHudTopicImages.ts",import.meta.url),"utf8");
- const verify=new Function("source","const block=source.match(/const candidateDepth=Math\\.max\\(0,\\.\\.\\.results\\.map\\(group=>group\\.length\\)\\);[\\s\\S]*?\\n   setData\\(\\{key,images:combined\\}\\);/)?.[0];\nif(!block)throw Error(\"candidate publication loop missing\");\nconst run=new Function(\"results\",\"safeGalleryUrl\",\"hudHudPhotoAssetKey\",\"const seen=new Set();const combined=[];\"+block.replace(/setData\\(\\{key,images:combined\\}\\);/,\"return combined;\"));\nconst safe=v=>typeof v===\"string\"&&v.startsWith(\"https://fixture.invalid/\")?v:null;\nconst asset=v=>v.split(\"?\")[0];\nconst a={title:\"Family learning\",imageUrl:\"https://fixture.invalid/a.jpg\",pageUrl:\"https://fixture.invalid/unapproved\"};\nconst b={...a,pageUrl:\"https://fixture.invalid/approved\"};\nconst bad={...a,pageUrl:\"javascript:bad\"};\nconst resize={...b,imageUrl:b.imageUrl+\"?w=600\"};\nconst other={...b,title:\"Family bonding\"};\nconst cases=[[[[bad],[b]],[b]],[[[a],[b]],[a,b]],[[[b],[resize]],[b]],[[[b],[other]],[b,other]],[[[bad]],[]],[[[b],[b]],[b]]];\nreturn cases.map(([groups,expected])=>JSON.stringify(run(groups,safe,asset))===JSON.stringify(expected));");
+ const verify=new Function("source","const block=source.match(/const candidateDepth=Math\\.max\\(0,\\.\\.\\.results\\.map\\(group=>group\\.length\\)\\);[\\s\\S]*?\\n   setData\\(\\{key,images:combined\\}\\);/)?.[0];\nif(!block)throw Error(\"candidate publication loop missing\");\nconst run=new Function(\"results\",\"safeGalleryUrl\",\"hudHudPhotoAssetKey\",\"const seen=new Set();const combined=[];\"+block.replace(/setData\\(\\{key,images:combined\\}\\);/,\"return combined;\"));\nconst safe=v=>typeof v===\"string\"&&v.startsWith(\"https://fixture.invalid/\")?v:null;\nconst asset=v=>v.split(\"?\")[0];\nconst a={title:\"Family learning\",imageUrl:\"https://fixture.invalid/a.jpg\",pageUrl:\"https://fixture.invalid/unapproved\"};\nconst b={...a,pageUrl:\"https://fixture.invalid/approved\"};\nconst bad={...a,pageUrl:\"javascript:bad\"};\nconst resize={...b,imageUrl:b.imageUrl+\"?w=600\"};\nconst other={...b,title:\"Family bonding\"};\nconst cases=[[[[bad],[b]],[b]],[[[a],[b]],[a,b]],[[[b],[resize]],[b,resize]],[[[b],[other]],[b,other]],[[[bad]],[]],[[[b],[b]],[b]]];\nreturn cases.map(([groups,expected])=>JSON.stringify(run(groups,safe,asset))===JSON.stringify(expected));");
  assert.deepEqual(verify(source),Array(6).fill(true));
+});
+
+test("Candidate evidence variants cannot hide the only eligible narration photo",()=>{
+ const source=readFileSync(new URL("../app/search/useHudHudTopicImages.ts",import.meta.url),"utf8");
+ const publishBody=source.match(/const candidateDepth=Math\.max\(0,\.\.\.results\.map\(group=>group\.length\)\);[\s\S]*?\n   setData\(\{key,images:combined\}\);/)?.[0];
+ const eligibleBody=source.match(/ const eligible=(combined\.(?:filter|flatMap)\(photo=>\{[\s\S]*?\n \}\));/)?.[1];
+ assert.ok(publishBody&&eligibleBody);
+ const publish=new Function("results","safeGalleryUrl","hudHudPhotoAssetKey","const seen=new Set();const combined=[];"+publishBody.replace(/setData\(\{key,images:combined\}\);/,"return combined;"));
+ const eligible=new Function("combined","seen","safeGalleryUrl","hudHudPhotoAssetKey","sourceEligible","hudHudApprovedPlaceVisual","question","answer","return "+eligibleBody);
+ const safe=v=>typeof v==="string"&&v.startsWith("https://fixture.invalid/")?v:null;
+ const asset=v=>v.split("?")[0];
+ // Model the existing metadata and place gates independently of the candidate
+ // key. The final visible pool must still dedup by actual canonical asset.
+ const approved=p=>p.source!=="stock preview"&&(!p.thumbnailUrl||Boolean(safe(p.thumbnailUrl)))&&Boolean(safe(p.imageUrl));
+ const place=src=>!src.includes("unapproved");
+ const run=groups=>eligible(publish(groups,safe,asset),new Set(),safe,asset,approved,place,"family road trip","Planning salah");
+ const a={title:"Planning salah",imageUrl:"https://fixture.invalid/prayer.jpg",pageUrl:"https://fixture.invalid/source",source:"Verified"};
+ const goodResize={...a,imageUrl:a.imageUrl+"?w=600"};
+ const badSource={...a,source:"stock preview"};
+ const badThumbnail={...a,thumbnailUrl:"javascript:bad"};
+ const badRendition={...a,imageUrl:a.imageUrl+"?variant=unapproved"};
+ const food={...a,title:"Halal meals",imageUrl:"https://fixture.invalid/food.jpg"};
+ assert.deepEqual(run([[badSource],[a]]),[a]);
+ assert.deepEqual(run([[badThumbnail],[a]]),[a]);
+ assert.deepEqual(run([[badRendition],[a]]),[a]);
+ assert.deepEqual(run([[a],[goodResize]]),[a]);
+ assert.deepEqual(run([[a],[a]]),[a]);
+ assert.deepEqual(run([[badThumbnail],[food,a]]),[food,a]);
+ assert.deepEqual(run([[badSource],[badThumbnail],[badRendition]]),[]);
 });

@@ -232,7 +232,11 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
      // An invalid or different source page must not suppress a later vetted
      // candidate of the same image/caption before the final approval gates.
      const page=safeGalleryUrl(photo.pageUrl);
-     const candidateKey=JSON.stringify([identity,(photo.title||"").trim().toLowerCase(),page]);
+     // Safety/format checks also inspect the original rendition, thumbnail
+     // and provider source. Retain those distinct evidence records until
+     // eligibility is known; canonical asset dedup still happens below.
+     const candidateKey=JSON.stringify([identity,photo.title,page,photo.pageUrl,
+      photo.source,photo.imageUrl,photo.thumbnailUrl]);
      if(!identity||!page||seen.has(candidateKey))continue;
      seen.add(candidateKey);combined.push(photo);
     }
