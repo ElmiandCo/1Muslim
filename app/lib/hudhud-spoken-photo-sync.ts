@@ -40,7 +40,7 @@ export function hudHudSharedOpeningCovered(
  * narrated caption predicate at every queue position, including the first. */
 export function hudHudLookupPhotoMatches(
  title:string,subject:string,cues:readonly HudHudKeywordCue[],
- opening:boolean,facet?:RegExp
+ _opening:boolean,facet?:RegExp
 ):boolean{
  const identity=(value:string)=>value.trim().replace(/\s+/g," ").toLowerCase();
  const key=identity(subject);
@@ -51,7 +51,9 @@ export function hudHudLookupPhotoMatches(
  const topic=HUDHUD_PUBLIC_PHOTO_TOPICS.find(entry=>identity(entry.query)===key);
  if(topic)return topic.caption.test(title);
  if(narrated.length)return true;
- return opening||hudHudSourceMatchesSubject(title,subject);
+ // Even the first lookup must describe its current public subject. A
+ // provider result with no caption evidence is not a safe opening image.
+ return hudHudSourceMatchesSubject(title,subject);
 }
 
 /** Render-time ownership guard for user-selected visual frames. A turn

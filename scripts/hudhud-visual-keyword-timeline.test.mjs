@@ -970,7 +970,7 @@ test("Narrated lookup captions remain strict when the overview is already covere
  assert.equal(match("Sports car on road","family road trip minivan SUV luggage",[],true),false);
  assert.equal(match("Halal food picnic",food.query.toUpperCase().replaceAll(" ","  "),cues,true),true);
  assert.equal(match("Halal food picnic",food.query,cues,true,/^never matches$/),false);
- assert.equal(match("Family road trip SUV with luggage","unclassified opening",[],true),true);
+ assert.equal(match("Family road trip SUV with luggage","unclassified opening",[],true),false);
  assert.equal(match("","unclassified opening",[],true),false);
  const hook=readFileSync(new URL("../app/search/useHudHudTopicImages.ts",import.meta.url),"utf8");
  assert.ok(hook.includes("photo.title,subject,decision.keywordCues,index===0&&!sharedOpeningCovered,facet?.caption"));
@@ -1499,4 +1499,17 @@ test("Omitting an already covered overview never promotes the next queued beat t
  assert.equal(opening(1,true),false);
  assert.equal(match("Sports car on road",detail,[],opening(0,true)),false);
  assert.ok(hook.includes("question,subjects,imageLimit,cuePolicy,sharedOpeningCovered"));
+});
+
+
+test("Unclassified opening and successor lookups require current subject evidence",()=>{
+ const {spokenPhotos}=hudHudMediaTestModules();
+ const match=spokenPhotos.hudHudLookupPhotoMatches;
+ for(const opening of [true,false]){
+  assert.equal(match("Sports car on road","historic stone aqueduct",[],opening),false);
+  assert.equal(match("Historic stone aqueduct","historic stone aqueduct",[],opening),true);
+  assert.equal(match("Portrait of a family","ceramic glazing technique",[],opening),false);
+  assert.equal(match("Ceramic glazing technique","ceramic glazing technique",[],opening),true);
+  assert.equal(match("","historic stone aqueduct",[],opening),false);
+ }
 });
