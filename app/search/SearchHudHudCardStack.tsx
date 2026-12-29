@@ -166,6 +166,7 @@ import "./search-hudhud-quran-analytics.css";
 import HudHudPaneControls,{useHomePanes} from "./HudHudPaneControls";
 import "./hudhud-dual-home.css";
 import {useThreeHomeCards,ThreeCardReorderGrip,HudHudHomeThirdCard} from "./HudHudHomeThreeCards";
+import HudHudHomeVisualizer from "./HudHudHomeVisualizer";
 import "./hudhud-home-three-cards.css";
 
 type Props={
@@ -2330,7 +2331,6 @@ export default function SearchHudHudCardStack({
   return publishEmptyMediaStageSignal(panes.root.current,drag.stageRef.current,emptyHeroMode==="current"&&!evidence?"center":emptyHeroMode,emptyHeroScope,evidence);
  },[emptyHeroScope,emptyHeroMode,renderPhotoAttempt,panes.root,drag.stageRef]);
  const triple=dual&&!cinema.open&&!nasa.open&&!shopping&&!directionMode&&!quranAnalytics&&!requestedVerseKey&&!entryPreview&&!pair;
- const latestSpeech=(liveTranscript||heardText||question).trim();
  const latestAnswer=(line?.content||visualConfirmation||"").trim();
  useEffect(()=>{
   const root=panes.root.current;
@@ -2367,7 +2367,7 @@ export default function SearchHudHudCardStack({
    media.removeEventListener("dblclick",doubleClick);
   };
  },[triple,panes.root,threeCards.setMediaExpanded]);
- return <div data-three-cards={triple?"true":undefined} data-three-media-expanded={triple&&threeCards.mediaExpanded?"true":undefined} data-nasa={nasa.open?"true":undefined} data-nasa-expanded={nasa.expanded?"true":undefined} data-entry-kaaba={entryPreview?"true":undefined} data-pinned={pair?"true":undefined} data-idle-deck={idleDeck?"true":undefined} data-cinema={cinema.open?(cinema.closing?"closing":"open"):undefined} data-orb-mode={techOrbVisible&&!entryPreview&&!shopping&&!cinema.open&&!nasa.open?orb.mode:"free"} ref={panes.root} className={dual?"hhPanes":"hhPassThrough"}
+ return <div data-three-cards={triple?"true":undefined} data-three-scope={triple?dragStorageKey:undefined} data-three-media-expanded={triple&&threeCards.mediaExpanded?"true":undefined} data-nasa={nasa.open?"true":undefined} data-nasa-expanded={nasa.expanded?"true":undefined} data-entry-kaaba={entryPreview?"true":undefined} data-pinned={pair?"true":undefined} data-idle-deck={idleDeck?"true":undefined} data-cinema={cinema.open?(cinema.closing?"closing":"open"):undefined} data-orb-mode={techOrbVisible&&!entryPreview&&!shopping&&!cinema.open&&!nasa.open?orb.mode:"free"} ref={panes.root} className={dual?"hhPanes":"hhPassThrough"}
    data-quick-reaction={quickReaction?"true":undefined} data-flight-session={readerSession} data-mic-live={listening?"true":"false"} data-idle-mic-canvas={canCanvasMic&&!listening?"true":undefined}
    data-ambient-phase={ambientPhase}
    data-intro-tour={introTour?"true":undefined}
@@ -2628,13 +2628,13 @@ export default function SearchHudHudCardStack({
     data-command-resizing={commandResizing?"true":"false"}
    style={{"--shc-command-height":(inlineComposer?.active?Math.max(commandHeight,340):commandHeight)+"px"} as CSSProperties}
    aria-label="HudHud Command Center, spoken words and your microphone transcript">
-   {triple&&<><ThreeCardReorderGrip kind="speech" layout={threeCards}/><div className="hhCompactSpeech" role="log" aria-label="Live speech exchange"><div><small>You</small><p>{latestSpeech||"Speak or type to begin."}</p></div><div><small>HudHud</small><p>{preparing?"Thinking…":latestAnswer||"Ready to respond."}</p></div></div></>}
+   {triple&&<><ThreeCardReorderGrip kind="speech" layout={threeCards}/><HudHudHomeVisualizer listening={listening} speaking={speaking||welcomeActive} preparing={preparing||voicePending} paused={playbackPaused} transcript={liveTranscript} heardText={heardText} answer={latestAnswer} onTalk={onMessengerMicrophone??onCommandCenterTap??onOrbListen} bands={audioBands}/></>}
    {voiceCard}
    {nasa.expanded&&!inlineComposer?.active&&<HudHudNasaConversation listening={listening} answer={visualConfirmation} onMic={()=>togglePanelMicrophone(false)} onAsk={text=>(onMessengerSend??onIdlePhotoQuery)?.("NASA question: "+text)} onGuide={()=>onDescribeMedia?.("Drag to look around, pinch to zoom, and use NASA’s menu to choose a planet or spacecraft. Tap the microphone or type your question below. Tell me the name of the object you are exploring.")}/>}
    {parallelDock&&!suspended&&<span className="hhParallelDock" data-parallel-dock="true" aria-hidden="true"/>}
  </section>}
  {triple&&<HudHudHomeThirdCard question={question} heardText={heardText} liveTranscript={liveTranscript} answer={latestAnswer} busy={preparing||voicePending} night={night} onAsk={onMessengerSend??onIdlePhotoQuery} onMicrophone={onMessengerMicrophone??onCommandCenterTap} layout={threeCards}/>}
- {dual&&<HudHudVoiceRibbon bands={audioBands} speaking={speaking||reader.playing||recitation.playing||explanation?.status==="speaking"||welcomeActive||Boolean(visualConfirmation.trim()&&visualConfirmationChar!==-2)}
+ {dual&&!triple&&<HudHudVoiceRibbon bands={audioBands} speaking={speaking||reader.playing||recitation.playing||explanation?.status==="speaking"||welcomeActive||Boolean(visualConfirmation.trim()&&visualConfirmationChar!==-2)}
    listening={listening} paused={playbackPaused}/>}
  {floatSpeech&&<div ref={captionBox} className="hhCaptionSky" aria-hidden="true" data-paused={playbackPaused?"true":"false"}>
    {Array.from(phrases,([id,item])=><HudHudSpokenLine key={id} line={item.phrase}/>)}
