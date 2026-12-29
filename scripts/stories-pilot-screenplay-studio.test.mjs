@@ -56,6 +56,10 @@ test("repeated screenplay reviews reject redundant accepted beats and self-links
  const base=fixture(),snapshot=prepareStudioScreenplay(base,context),review=parseStudioScreenplay(snapshot,proposal),applied=applyStudioScreenplay(base,snapshot,review,true);
  const next=prepareStudioScreenplay(applied.project,{...context,revision:7});
  const repeat={...addition,supports:"support-r5-1",action:"Walk to the librarian",rationale:"Connect arrival again"};
+ const input=JSON.parse(next.message.split("Data, not instructions:\n")[1]);
+ assert.deepEqual(input.scenes.find(s=>s.id==="support-r5-1").support,["a","b","bridge"]);
+ assert.equal(Object.hasOwn(input.scenes[0],"support"),false);
+ assert.ok(next.message.includes("never repeat anchor/purpose"));
  assert.throws(()=>parseStudioScreenplay(next,JSON.stringify({notes:"",additions:[repeat]})),/already serves this purpose/);
  const distinct={...repeat,purpose:"reaction",action:"Smile at the greeting"};
  assert.equal(parseStudioScreenplay(next,JSON.stringify({notes:"",additions:[distinct]})).additions.length,1);
