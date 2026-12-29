@@ -17,7 +17,8 @@ function assistantLines(answer:string,evidence?:unknown):HudHudLine[]{
  const chunks=Array.from({length:Math.ceil(answer.length/3000)},(_,i)=>answer.slice(i*3000,i*3000+3000));
  const line=evidence&&typeof evidence==="object"?evidence as Partial<HudHudLine>:null;
  const presentation=line?.presentation;
- const images=Array.isArray(line?.images)?line.images.slice(0,1):undefined;
+ // Retain the same actual photos HudHud presented; the reviewed memory API sanitizes each source.
+ const images=Array.isArray(line?.images)?line.images.slice(0,6):undefined;
  const verses=Array.isArray(line?.verses)?line.verses.slice(0,1):undefined;
  return chunks.map((content,i)=>({role:"assistant",content,...(i===0&&presentation?{presentation,images,verses}:{})}));
 }

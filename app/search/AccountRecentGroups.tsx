@@ -105,7 +105,7 @@ export default function AccountRecentGroups({ownerId,onNavigate}:{ownerId:string
  if(phase==="loading")return <span className="smhRecentScreenReader" role="status">Checking device activity</span>;
  if(phase==="unavailable")return <details className="smhRecentPrivacy"><summary>Device activity unavailable</summary><p>Try reopening the menu. Current-session HudHud activity remains separate.</p></details>;
  return <section ref={root} className="smhRecentGroups" aria-label="Recent app activity">
-  <label className="smhLrcSearch"><span className="smhRecentScreenReader">Search recent activity</span><input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Search your activity" autoComplete="off" aria-label="Search recent activity"/></label>
+  {rows.length>0&&<label className="smhLrcSearch"><span className="smhRecentScreenReader">Search recent activity</span><input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Search your activity" autoComplete="off" aria-label="Search recent activity"/></label>}
   {groups.length>0&&<div className="smhRecentGroupIntro"><strong>This Week</strong><span>{current.length} topics</span></div>}
   {groups.map((group,index)=><RecentGroupCard key={group.group} group={group} index={index} expanded={open.includes(group.group)} toggle={()=>setOpen(v=>v.includes(group.group)?v.filter(x=>x!==group.group):[...v,group.group])} onNavigate={onNavigate}/>)}
   {priorGroups.length>0&&<div className="smhRecentGroupIntro"><strong>Prior Week</strong><span>{prior.length} topics</span></div>}

@@ -1,6 +1,8 @@
 import {NextRequest,NextResponse} from "next/server";
 import {createClient} from "../../../../utils/supabase/server";
 import {containsRestrictedHudHudSecret} from "../../../lib/hudhud-member-context";
+import {hudHudFamilyPhotoMetadataAllowed} from "../../../lib/hudhud-family-visual-safety";
+import {sanitizeSavedPhotoManifest} from "../../../lib/hudhud-saved-photo-manifest.mjs";
 
 export const runtime="nodejs";
 const headers={"Cache-Control":"private, no-store"};
@@ -114,20 +116,8 @@ export async function POST(req:NextRequest){
     }
    }else if(p?.kind==="image"&&typeof p.query==="string"&&p.query.length<=110){
     safe.presentation={kind:"image",query:p.query};
-    const candidate=Array.isArray(value.images)?value.images[0]:null;
-    if(candidate&&typeof candidate==="object"){
-     const image=candidate as Record<string,unknown>;
-     const validHttps=(u:unknown)=>{if(typeof u!=="string"||u.length>2048)return false;try{return new URL(u).protocol==="https:"}catch{return false}};
-     const validPage=(u:unknown)=>{if(typeof u!=="string"||u.length>2048)return false;try{return ["http:","https:"].includes(new URL(u).protocol)}catch{return false}};
-     if(validHttps(image.imageUrl)&&validHttps(image.thumbnailUrl)&&validPage(image.pageUrl)&&typeof image.title==="string"&&typeof image.source==="string"){
-      safe.images=[{
-       imageUrl:image.imageUrl,thumbnailUrl:image.thumbnailUrl,pageUrl:image.pageUrl,
-       title:image.title.slice(0,160),source:image.source.slice(0,120),
-       ...(typeof image.width==="number"&&Number.isFinite(image.width)?{width:image.width}:{}),
-       ...(typeof image.height==="number"&&Number.isFinite(image.height)?{height:image.height}:{})
-      }];
-     }
-    }
+    const originals=sanitizeSavedPhotoManifest(value.images).filter(image=>hudHudFamilyPhotoMetadataAllowed(image));
+    if(originals.length)safe.images=originals;
    }else if(p?.kind==="text")safe.presentation={kind:"text"};
    // Directory matches are not trusted as persistent cross-visit links.
    return safe;
