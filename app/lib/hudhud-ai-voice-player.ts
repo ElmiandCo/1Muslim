@@ -428,8 +428,8 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
      if(progressTimer===null)progressTimer=window.setInterval(()=>{
       if(epoch!==turn||playbackPaused)return;
       const at=player.currentTime;
-      if(player.ended||(Number.isFinite(player.duration)&&player.duration>0&&at>=player.duration-.04)){
-       finish(true);return;
+      if(player.ended||(Number.isFinite(player.duration)&&player.duration>0&&at>=player.duration)){
+       finish(heardAudio&&epoch===turn&&!signal.signal.aborted);return;
       }
       if(at>lastPosition+.015){lastPosition=at;stillTicks=0}
       else if(++stillTicks>=12)finish(false);
@@ -439,11 +439,15 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
       events.onProgress?.(player.currentTime*1000,Number.isFinite(player.duration)?player.duration*1000:null);
      },180);
     };
-    player.onended=()=>finish(true);player.onerror=()=>finish(false);
+    player.onended=()=>finish(heardAudio&&epoch===turn&&!signal.signal.aborted);player.onerror=()=>finish(false);
     if(!playbackPaused)void player.play().catch(()=>finish(false));
    });
    // An old promise continuation must not clear the next turn\'s stop hook.
    if(epoch!==turn||signal.signal.aborted)return false;
+   // Deliver the measured final clock before sealing original media. The
+   // progress callback can retire the turn synchronously, so recheck below.
+   if(played&&heardAudio&&Number.isFinite(player.duration)&&player.duration>0)
+    events?.onProgress?.(player.duration*1000,player.duration*1000);
    if(played&&heardAudio&&epoch===turn&&!signal.signal.aborted&&events?.onOriginalAudio){
     const durationMs=player.duration*1000;
     const original:HudHudOriginalAudio=bytes.size>ORIGINAL_AUDIO_LIMIT

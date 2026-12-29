@@ -124,3 +124,28 @@ test("retired narration requests cannot attach a PCM graph or erase a newer play
  assert.deepEqual(finishMp3(null,null),{settle:null,result:false});
  assert.deepEqual(finishMp3(null,next),{settle:next,result:false});
 });
+
+
+test("original encoded narration requires real media completion, never the last 40ms shortcut",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const source=readFileSync(new URL("../app/lib/hudhud-ai-voice-player.ts",import.meta.url),"utf8");
+ const start=source.indexOf("if(player.ended||");
+ const end=source.indexOf("if(at>lastPosition",start);
+ assert.ok(start>=0&&end>start);
+ const check=new Function("player","at","finish","heardAudio","epoch","turn","signal",source.slice(start,end));
+ const signal={signal:{aborted:false}};
+ const outcomes=[];const finish=value=>outcomes.push(value);
+ check({ended:false,duration:5},4.97,finish,true,1,1,signal);
+ assert.deepEqual(outcomes,[]);
+ check({ended:false,duration:5},5,finish,true,1,1,signal);
+ assert.deepEqual(outcomes,[true]);
+ check({ended:true,duration:5},5,finish,false,1,1,signal);
+ check({ended:true,duration:5},5,finish,true,2,1,signal);
+ check({ended:true,duration:5},5,finish,true,1,1,{signal:{aborted:true}});
+ assert.deepEqual(outcomes,[true,false,false,false]);
+ const handler=source.match(/player\.onended=\(\)=>finish\(([^\n]+?)\);player\.onerror/);
+ assert.ok(handler);
+ const ended=new Function("finish","heardAudio","epoch","turn","signal","finish("+handler[1]+")");
+ const results=[];ended(v=>results.push(v),true,1,1,signal);ended(v=>results.push(v),false,1,1,signal);ended(v=>results.push(v),true,2,1,signal);
+ assert.deepEqual(results,[true,false,false]);
+});
