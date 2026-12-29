@@ -581,7 +581,7 @@ export default function HudHudLayeredPresentation({
    if(syncedCue?!hudHudPhotoMatchesSpokenCue(candidate?.title||"",syncedCue):!matchesContext(candidate?.title||"",exactBeat))return;
    if(!candidate?.src||!visualEvidence(candidate.title||"",compound)||isBlockedPhoto(candidate.src)||present.has(hudHudPhotoAssetKey(candidate.src))||
     (!syncedCue&&(hudHudPhotoReservedForOtherScene(candidate.src,perScenePhotos,visualIndex)||
-     (compound&&!approvedFallback(candidate)))))return;
+     !approvedFallback(candidate))))return;
    present.add(hudHudPhotoAssetKey(candidate.src));
    next.push({photo:candidate,lane,order:next.length});
   };
@@ -627,7 +627,7 @@ export default function HudHudLayeredPresentation({
  const photo:Photo|null=pinnedPhoto&&!isBlockedPhoto(pinnedPhoto.src)?{...pinnedPhoto,pinned:true}:
   portraitMode?(portraitFrame&&!isBlockedPhoto(portraitFrame.src)?portraitFrame:null):directedPhoto&&(syncedCue?Boolean(syncedPhoto?.src&&hudHudPhotoAssetKey(directedPhoto.src)===hudHudPhotoAssetKey(syncedPhoto.src)&&hudHudPhotoMatchesSpokenCue(directedPhoto.title||"",syncedCue)):(matchesContext(directedPhoto.title||"",exactBeat)&&
    !hudHudPhotoReservedForOtherScene(directedPhoto.src,perScenePhotos,visualIndex)&&
-   (!compound||approvedFallback(directedPhoto))))&&!isBlockedPhoto(directedPhoto.src)?directedPhoto:null;
+   approvedFallback(directedPhoto)))&&!isBlockedPhoto(directedPhoto.src)?directedPhoto:null;
  // Signed-in and guest Search Home display this SAME accepted frame in their
  // fixed top media stage. Only this director decides when it changes.
  useEffect(()=>{

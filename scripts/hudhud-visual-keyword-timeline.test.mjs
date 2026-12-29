@@ -1293,7 +1293,7 @@ test("Raw compound and retained director candidates cannot borrow another number
  const learn={src:base+"books.jpg",title:"Family learning"};
  const family={src:base+"bond.jpg",title:"Family bonding"};
  const assignments=[car,prayer,meal,learn,family];
- const offer=(index,cue=null,blocked=()=>false,relevant=()=>true)=>make(hudHudPhotoAssetKey,hudHudPhotoReservedForOtherScene,assignments,index,cue,blocked,()=>true,()=>true,()=>true,"family travel","family",relevant);
+ const offer=(index,cue=null,blocked=()=>false,relevant=()=>true,lock="family travel")=>make(hudHudPhotoAssetKey,hudHudPhotoReservedForOtherScene,assignments,index,cue,blocked,()=>true,()=>true,()=>true,lock,"family",relevant);
  assert.equal(offer(1)({...car,src:car.src+"?width=320"}),0);
  assert.equal(offer(2)(car),0);
  assert.equal(offer(3)(meal),0);
@@ -1309,7 +1309,12 @@ test("Raw compound and retained director candidates cannot borrow another number
  assert.equal(offer(1,null,()=>false,photo=>photo.title.includes("prayer"))(prayer),1);
  assert.equal(offer(1,{query:"family prayer"},()=>false,()=>false)(prayer),1);
  assert.ok(source.includes("rejectedByOwner,exactBeat,perScenePhotos,visualIndex,"));
- assert.ok(source.includes("(!compound||approvedFallback(directedPhoto))"));
+ // Ordinary (unlocked) topic rotations must obey the same active-beat gate.
+ assert.equal(offer(1,null,()=>false,photo=>photo.title.includes("prayer"),null)(extraCar),0);
+ assert.equal(offer(1,null,()=>false,photo=>photo.title.includes("prayer"),null)(prayer),1);
+ assert.equal(offer(1,{query:"family prayer"},()=>false,()=>false,null)(prayer),1);
+ assert.ok(source.includes("approvedFallback(directedPhoto)))"));
+ assert.ok(!source.includes("!compound||approvedFallback(directedPhoto)"));
  assert.ok(source.includes('offer(automaticPhoto,"scene");\n   for(const item of mediaPhotos)'));
  assert.ok(source.includes("!hudHudPhotoReservedForOtherScene(directedPhoto.src,perScenePhotos,visualIndex)"));
 });
