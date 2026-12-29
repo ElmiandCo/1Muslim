@@ -54,12 +54,12 @@ test("third card uses black surfaces and white accessible conversation text",()=
 test("all six card orders keep speech compact, media visible and details independent",()=>{
  const home=read("app/search/SearchHudHudCardStack.tsx");
  const css=read("app/search/hudhud-home-three-cards.css");
- assert.match(home,/data-three-order=\\{triple\\?threeCards\\.order\\.join\\("-"\\)/);
+ assert.match(home,/data-three-order=\{triple\?threeCards\.order\.join\("-"\)/);
  assert.match(home,/data-three-details-collapsed=/);
  assert.match(home,/data-three-details-expanded=/);
  assert.match(css,/--three-speech-track:142px/);
  assert.match(css,/transition:none!important/);
- assert.match(css,/\\.shcStableRoot\\{\\s*visibility:visible!important;\\s*opacity:1!important/);
+ assert.match(css,/\.shcStableRoot\{\s*visibility:visible!important;\s*opacity:1!important/);
  const permutations=[
   ["media","speech","details"],["media","details","speech"],
   ["speech","media","details"],["speech","details","media"],
