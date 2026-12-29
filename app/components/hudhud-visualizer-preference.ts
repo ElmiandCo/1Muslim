@@ -2,7 +2,7 @@ export const VISUALIZER_KEY="1muslim:hudhud:visualizer-style";
 export const VISUALIZER_CHANGE="1muslim:hudhud:visualizer-change";
 export const VISUALIZERS=[
  {name:"Aurora",colors:["#28c9eb","#5068ed","#834ce5","#c771e7"]},
- {name:"Solar",colors:["#f6ca53","#f5e59a","#3da8ff","#245ff0"]},
+ {name:"Solar",colors:["#ffe375","#fdbb3b","#fc5b48","#d92046"]},
  {name:"Jade",colors:["#47e1b3","#1eab87","#7de0ec","#9b79eb"]},
 ] as const;
 export function visualizerIndex(value:unknown){
