@@ -43,7 +43,7 @@ test("arrow navigation wraps and never indexes outside the available cards",()=>
  assert.equal(hudHudLimitNextPlan(0,-1,3),2);
  assert.equal(hudHudLimitNextPlan(2,1,3),0);
  assert.equal(hudHudLimitNextPlan(0,1,3),1);
- assert.equal(hudHudLimitNextPlan(5,1,3),1);
+ assert.equal(hudHudLimitNextPlan(5,1,3),0);
  assert.equal(hudHudLimitNextPlan(0,1,0),0);
 });
 
