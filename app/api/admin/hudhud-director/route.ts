@@ -1,7 +1,7 @@
 import {NextRequest,NextResponse} from "next/server";
 import {createClient} from "../../../../utils/supabase/server";
 import {adminDb} from "../../../../lib/stripe-unlocked";
-import {getHudHudAccountAuthority} from "../../../../lib/server/hudhud-director-auth";
+import {getHudHudAccountAuthority,isApprovedHudHudDirectorEmail} from "../../../../lib/server/hudhud-director-auth";
 import {ADMIN_GATE_COOKIE,validAdminGate} from "../../../../lib/admin-security-gate";
 
 export const dynamic="force-dynamic";
@@ -30,14 +30,15 @@ export async function GET(){
  try{
   const a=await actor();
   if(!a)return fail("Sign in to continue",401);
-  const {isOwner,mode}=a.authority;
-  const result:Record<string,unknown>={mode,isOwner};
-  if(isOwner||mode==="director"){
+  const {isOwner,mode,canAccessDirector}=a.authority;
+  if(!canAccessDirector)return fail("Director access is restricted",403);
+  const result:Record<string,unknown>={mode,isOwner,canAccessDirector};
+  if(canAccessDirector){
    const {data,error}=await adminDb().from("hudhud_global_guidance")
     .select("category,instruction,revision,updated_at").order("category");
    if(error)throw error;
    result.guidance=data||[];
-   if(mode==="director"){
+   if(canAccessDirector){
     const {data:history}=await adminDb().from("hudhud_global_guidance_audit")
      .select("category,instruction,revision,changed_at").order("changed_at",{ascending:false}).limit(16);
     result.history=history||[];
@@ -47,10 +48,10 @@ export async function GET(){
    const {data,error}=await adminDb().from("hudhud_account_modes")
     .select("user_id,mode,assigned_at").order("mode");
    if(error)throw error;
-   result.accounts=await Promise.all((data||[]).map(async row=>{
+   result.accounts=(await Promise.all((data||[]).map(async row=>{
     const u=await adminDb().auth.admin.getUserById(row.user_id);
     return {mode:row.mode,email:u.data?.user?.email||"(email unavailable)",assignedAt:row.assigned_at}
-   }));
+   }))).filter(row=>isApprovedHudHudDirectorEmail(row.email));
   }
   return NextResponse.json(result,{headers});
  }catch{return fail("HudHud Director status unavailable",503)}
@@ -61,7 +62,8 @@ export async function POST(req:NextRequest){
  let a:Awaited<ReturnType<typeof actor>>;
  try{a=await actor()}catch{return fail("Account authorization unavailable",503)}
  if(!a)return fail("Sign in required",401);
- const {isOwner,mode}=a.authority;
+ const {isOwner,mode,canAccessDirector}=a.authority;
+ if(!canAccessDirector)return fail("Director access is restricted",403);
  if(!validAdminGate(req.cookies.get(ADMIN_GATE_COOKIE)?.value,a.user.id))
   return fail("Confirm your account password in the Director panel before changing global settings",403);
  const body=await req.json().catch(()=>null);
@@ -77,13 +79,15 @@ export async function POST(req:NextRequest){
    return NextResponse.json({ok:true},{headers});
   }
   const email=typeof body.email==="string"?body.email.trim().toLowerCase():"";
-  if(!emailPattern.test(email)||email.length>255)return fail("Enter an existing account email",400);
+  if(!emailPattern.test(email)||email.length>255||!isApprovedHudHudDirectorEmail(email))
+   return fail("Only the two approved verified administrator emails may be assigned",403);
   // Resolve email solely through the trusted Supabase admin API, not through
   // browser-provided user IDs, profiles or editable user metadata.
   const {data:users,error:listError}=await db.auth.admin.listUsers({page:1,perPage:250});
   if(listError)return fail("Cannot verify account",503);
   const found=users.users.find(user=>user.email?.toLowerCase()===email);
-  if(!found)return fail("No registered account matches that email",404);
+  if(!found||!found.email_confirmed_at||found.is_anonymous)
+   return fail("No verified administrator account matches that email",404);
   const {data:assigned,error:readError}=await db.from("hudhud_account_modes")
    .select("user_id,mode").or("user_id.eq."+found.id+",mode.eq."+body.mode);
   if(readError)return fail("Cannot check account assignments",503);

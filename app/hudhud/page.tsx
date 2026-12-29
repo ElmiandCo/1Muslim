@@ -112,13 +112,13 @@ function HudHudPageInner(){
  const [imageStudioPrompt,setImageStudioPrompt]=useState<string|null>(null);
  const [createdImage,setCreatedImage]=useState<HudHudCreatedImage|null>(null);
  const studioMicPausedBefore=useRef(false);
- const [hudhudAuthority,setHudhudAuthority]=useState<{mode:string|null;isOwner:boolean}>({mode:null,isOwner:false});
+ const [hudhudAuthority,setHudhudAuthority]=useState<{mode:string|null;isOwner:boolean;canAccessDirector:boolean}>({mode:null,isOwner:false,canAccessDirector:false});
  useEffect(()=>{
   let live=true;
   const controller=new AbortController();
   void fetch("/api/admin/hudhud-director",{cache:"no-store",signal:controller.signal})
-   .then(async response=>response.ok?await response.json() as {mode:string|null;isOwner:boolean}:null)
-   .then(data=>{if(live&&data)setHudhudAuthority({mode:data.mode,isOwner:data.isOwner})})
+   .then(async response=>response.ok?await response.json() as {mode:string|null;isOwner:boolean;canAccessDirector:boolean}:null)
+   .then(data=>{if(live&&data)setHudhudAuthority({mode:data.mode,isOwner:data.isOwner,canAccessDirector:data.canAccessDirector===true})})
    .catch(()=>{});
   return()=>{live=false;controller.abort()}
  },[]);
@@ -1021,7 +1021,7 @@ function HudHudPageInner(){
    </div>
    <div className="hudTitle" aria-label="HudHud — 1Muslim voice assistant">HudHud</div>
    <div className="hudHeaderActions">
-    {(hudhudAuthority.mode==="director"||hudhudAuthority.isOwner)&&
+    {hudhudAuthority.canAccessDirector&&
      <Link className="hudCircle" href="/admin/hudhud-director" title="HudHud Director" aria-label="Open HudHud Director">D</Link>}
     <button className="hudCircle" type="button" aria-label={readAloud?"Mute HudHud voice":"Enable HudHud voice"} aria-pressed={readAloud} onClick={()=>saveVoice(!readAloud)}>
     <svg viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" fill="none" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4"/>{readAloud?<path d="M16 8q4 4 0 8M18 5q7 7 0 14"/>:<path d="m16 9 5 6m0-6-5 6"/>}</svg>

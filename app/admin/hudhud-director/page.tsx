@@ -5,7 +5,7 @@ import "./director.css";
 type Mode="companion"|"director";
 type Guidance={category:string;instruction:string;revision:number;updated_at:string};
 type Account={mode:Mode;email:string;assignedAt:string};
-type Status={mode:Mode|null;isOwner:boolean;accounts?:Account[];guidance?:Guidance[];history?:Array<{category:string;instruction:string;revision:number;changed_at:string}>;error?:string};
+type Status={mode:Mode|null;isOwner:boolean;canAccessDirector:boolean;accounts?:Account[];guidance?:Guidance[];history?:Array<{category:string;instruction:string;revision:number;changed_at:string}>;error?:string};
 const kinds=["conversation","voice","presentation","learning"];
 export default function HudHudDirector(){
  const [status,setStatus]=useState<Status|null>(null),[notice,setNotice]=useState("");
@@ -73,8 +73,8 @@ export default function HudHudDirector(){
  return <main className="hdpRoot">
   <header className="hdpTop"><Link href="/search">← 1Muslim</Link><b>HudHud Director</b><Link href="/hudhud">My HudHud ↗</Link></header>
   <div className="hdpIntro"><small>HUDHUD · AUTHORITY AND PERSONALITY</small>
-   <h1>Two accounts.<br/><em>Two relationships.</em></h1>
-   <p>Keep a real, private HudHud companion in one account. Use your separate developer account to guide how HudHud behaves for everyone.</p></div>
+   <h1>Private HudHud<br/><em>Director controls.</em></h1>
+   <p>Only the two verified owner-approved administrator accounts may open these controls. Two relationships remain separate: your private companion and your designated Director, who must verify a password before publishing.</p></div>
   {!status?<section className="hdpPanel">Checking account identity…</section>:
    <div className="hdpGrid">
     <section className="hdpPanel"><h2>🐦 Personal companion</h2>
@@ -96,7 +96,7 @@ export default function HudHudDirector(){
     </section>
     <section className="hdpPanel"><small>LIVE HUDHUD EXPERIENCE</small><h2>Guide HudHud's behavior</h2>
      <p>Everything you publish affects the experience across 1Muslim. Private memories, security, factual correctness and user autonomy remain protected.</p>
-     {status.isOwner||status.mode==="director"?<form className="hdpVerify" onSubmit={e=>void unlock(e)}>
+     {status.canAccessDirector?<form className="hdpVerify" onSubmit={e=>void unlock(e)}>
       <label>Recheck your account password<input type="password" value={password}
        onChange={e=>setPassword(e.target.value)} autoComplete="current-password" placeholder="Password"/></label>
       <button type="submit" disabled={!password||busy}>{verified?"Reverify":"Unlock changes"}</button>
@@ -117,7 +117,7 @@ export default function HudHudDirector(){
        <button type="button" disabled={!verified||busy} onClick={()=>void publish()}>Confirm and publish ↗</button>
       </div>}
      </div>}
-     {status.isOwner&&status.mode!=="director"&&<p className="hdpNote">Owner account setup is available here. Global guidance is published only from the separately assigned Director account.</p>}
+     {status.canAccessDirector&&<p className="hdpNote">Only the two approved verified administrator accounts may publish global guidance after password verification.</p>}
      <h3>Published guidance</h3>
      {status.guidance?.length?status.guidance.map(item=><article className="hdpEntry" key={item.category}>
       <b>{item.category} · v{item.revision}</b><p>{item.instruction}</p>
@@ -131,6 +131,6 @@ export default function HudHudDirector(){
     </section>
    </div>}
   {notice&&<p className="hdpNotice" role="status">{notice}</p>}
-  <footer>Nothing spoken in a personal chat automatically becomes a global instruction. The Director must review and confirm it.</footer>
+  <footer>Nothing spoken in a personal chat automatically becomes a global instruction. Only verified administrators can review and confirm changes.</footer>
  </main>;
 }

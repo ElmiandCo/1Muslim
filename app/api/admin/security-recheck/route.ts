@@ -13,8 +13,8 @@ export async function POST(request:NextRequest){
  if(!user)return NextResponse.json({error:"Sign in required"},{status:401});
  let verified=false;
  try{
-  const {isOwner,mode}=await getHudHudAccountAuthority(user.id);
-  verified=isOwner||mode==="director"||
+  const {isOwner,mode,canAccessDirector}=await getHudHudAccountAuthority(user.id);
+  verified=canAccessDirector||isOwner||mode==="director"||
    user.app_metadata?.role==="admin"||user.app_metadata?.is_admin===true;
  }catch{return NextResponse.json({error:"Role verification temporarily unavailable"},{status:503})}
  if(!verified)return NextResponse.json({error:"Administrator or HudHud Director access required"},{status:403});
