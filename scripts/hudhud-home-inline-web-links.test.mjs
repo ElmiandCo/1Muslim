@@ -37,6 +37,7 @@ test("Bottom answer shows the actual settled text, with safe fallback when Brave
  assert.match(ui,/answer\?:string/);
  assert.match(ui,/actualAnswer=typeof answer==="string"\?answer\.trim\(\):""/);
  assert.match(ui,/if\(!actualAnswer&&!items\.length\)return null/);
+ assert.match(ui,/if\(!query\|\|hudHudSocialOnlyQuery\(query\)\)return null/);
  assert.match(ui,/data\?\.results\|\|\[\]/);
  assert.match(ui,/smhInlineHudHudResponse/);
  assert.match(ui,/smhInlineHudHudText/);
