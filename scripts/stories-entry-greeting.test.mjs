@@ -14,3 +14,10 @@ test("eligible members are invited to create and direct in Stories; guests retai
  assert.match(member,/entry\?\(!GUEST_MAINTENANCE&&Boolean\(member\?\.id\)\?HOME_ENTRY_STORIES_WELCOME:HOME_ENTRY_WELCOME\)/);
  assert.match(guest,/entry\?HOME_ENTRY_WELCOME:greeting/);
 });
+
+test("guest and member spoken introductions mention 1News without expanding access",()=>{
+ assert.match(publicGreeting,/Sign in to use the studio and explore 1News for sourced reporting and community stories when account services are available/);
+ assert.match(memberGreeting,/explore 1News for sourced reporting, technology, and community stories/);
+ assert.match(publicGreeting,/Stories by HudHud/);assert.match(memberGreeting,/Stories by HudHud/);
+ assert.match(publicGreeting,/Tap Enter/);assert.match(memberGreeting,/Tap Enter/);
+});
