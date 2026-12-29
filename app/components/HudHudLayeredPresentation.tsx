@@ -149,9 +149,19 @@ export default function HudHudLayeredPresentation({
  const visualQuestion=historicalTopic(question)?question:mediaPlan.subject||question;
  // Even when HudHud returns one image, supplement it with verified topical
  // photographs instead of showing just that one throughout the presentation.
- const matchingProvidedImages=(line.images||[]).filter(item=>
-  hudHudFamilyPhotoMetadataAllowed(item)&&hudHudPhotoIsSuitableDisplayFormat(item,question)&&!hudHudConversationNeedsNoWebPhotos(question)&&
-  hudHudPhotoIsRelevant(item.title,question,"")).length;
+ // Count distinct displayable assets, not provider rows. Duplicate resized
+ // images and rejected/missing sources must not suppress subject retrieval.
+ const matchingProvidedImages=new Set((line.images||[]).flatMap(item=>{
+  const src=safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl);
+  if(privateConversation||!src||!safeGalleryUrl(item.pageUrl)||
+   hudHudConversationNeedsNoWebPhotos(question)||!hudHudFamilyPhotoMetadataAllowed(item)||
+   !hudHudPhotoIsSuitableDisplayFormat(item,question)||!topicalTitle(item.title,question)||
+   !visualEvidence(item.title,compound)||historicalImageEvidence(item.title,question)===false||
+   hudHudHeelEvidence(item.title,question)===false||!hudHudPhotoIsRelevant(item.title,question,"")||
+   !hudHudApprovedPlaceVisual(src,question,line.content,item.pageUrl))return [];
+  const identity=hudHudPhotoAssetKey(src);
+  return identity?[identity]:[];
+ })).size;
  const searchedPhotos=useHudHudTopicImages(privateConversation?"private":question,
   privateConversation?"":line.content,
   privateConversation||matchingProvidedImages>=8&&mediaPlan.keywordCues.length<=1,

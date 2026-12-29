@@ -1538,3 +1538,22 @@ test("Explore opening coverage excludes photos rejected by final source safety",
  assert.ok(hook.includes("return Boolean(sourceEligible(photo)&&url&&"));
  assert.ok(hook.includes("if(!sourceEligible(photo)||!identity||seen.has(candidateKey))return false;"));
 });
+
+test("Provided overview coverage counts distinct eligible assets, not duplicate provider rows",()=>{
+ const source=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
+ const expression=source.match(/const matchingProvidedImages=([\s\S]*?);\n const searchedPhotos=/)?.[1];
+ assert.ok(expression);
+ const evaluate=new Function("line","question","privateConversation","compound","safeGalleryUrl","hudHudConversationNeedsNoWebPhotos","hudHudFamilyPhotoMetadataAllowed","hudHudPhotoIsSuitableDisplayFormat","topicalTitle","visualEvidence","historicalImageEvidence","hudHudHeelEvidence","hudHudPhotoIsRelevant","hudHudApprovedPlaceVisual","hudHudPhotoAssetKey","return "+expression);
+ const count=(images,privateTurn=false,noWeb=false)=>evaluate({images,content:"Planning salah and halal meals"},"family road trip",privateTurn,null,value=>value||null,()=>noWeb,item=>item.family!==false,item=>item.format!==false,title=>!title.includes("unrelated"),title=>!title.includes("unsafe"),title=>!title.includes("wrong era"),title=>!title.includes("wrong shoe"),title=>!title.includes("wrong subject"),src=>!src.includes("rejected"),src=>src.split("?")[0]);
+ const photo={title:"Family road trip SUV",imageUrl:"https://fixture.invalid/suv.jpg",pageUrl:"https://fixture.invalid/source"};
+ assert.equal(count(Array.from({length:8},(_,i)=>({...photo,imageUrl:photo.imageUrl+"?w="+i}))),1);
+ assert.equal(count(Array.from({length:8},(_,i)=>({...photo,imageUrl:photo.imageUrl+i}))),8);
+ assert.equal(count([{...photo,imageUrl:"",thumbnailUrl:photo.imageUrl}]),1);
+ assert.equal(count([{...photo,imageUrl:""}]),0);
+ assert.equal(count([{...photo,pageUrl:""}]),0);
+ for(const title of ["unrelated","unsafe","wrong era","wrong shoe","wrong subject"])assert.equal(count([{...photo,title}]),0,title);
+ assert.equal(count([{...photo,family:false},{...photo,format:false}]),0);
+ assert.equal(count([{...photo,imageUrl:"https://fixture.invalid/rejected"}]),0);
+ assert.equal(count([photo],true),0);
+ assert.equal(count([photo],false,true),0);
+});
