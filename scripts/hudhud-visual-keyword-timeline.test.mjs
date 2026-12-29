@@ -1577,3 +1577,10 @@ test("Narrated reservation uses the actual safe display rendition and its asset 
  assert.equal(run([a,{...a,title:"Family learning"}]).length,2);
  assert.equal(run([a])[0].pageUrl,a.pageUrl);
 });
+
+
+test("Explore opening coverage uses the same approved rendition and canonical identity as reservation",()=>{
+ const source=readFileSync(new URL("../app/search/useHudHudTopicImages.ts",import.meta.url),"utf8");
+ const verify=new Function("source","function run(source,photos){\n const expr=source.match(/const shared=useMemo\\(\\(\\)=>(visibleSearchResults\\.(?:filter|flatMap)\\(photo=>\\{[\\s\\S]*?\\n \\}\\)),/)?.[1];\n if(!expr)throw Error(\"shared expression missing\");\n return new Function(\"visibleSearchResults\",\"safeGalleryUrl\",\"sourceEligible\",\"africaRequest\",\"hudHudPhotoIsRelevant\",\"hudHudApprovedPlaceVisual\",\"question\",\"answer\",\"return \"+expr)(photos,v=>typeof v===\"string\"&&v.startsWith(\"https://fixture.invalid/\")?v:null,p=>p.allowed!==false,()=>false,()=>true,u=>!u.includes(\"rejected\"),\"family road trip\",\"Planning salah\");\n}\nconst a={title:\"Family road trip SUV\",imageUrl:\"https://fixture.invalid/a.jpg\",pageUrl:\"https://fixture.invalid/source\"};\nconst b={...a,imageUrl:\"https://fixture.invalid/b.jpg\"},c={...a,imageUrl:\"https://fixture.invalid/c.jpg\"};\nconst thumb=\"https://fixture.invalid/thumb.jpg\",bad=\"javascript:bad\",rejected=\"https://fixture.invalid/rejected.jpg\";\nconst cases=[\n [[a,b,c],[a.imageUrl,b.imageUrl,c.imageUrl]],\n [[{...a,imageUrl:bad,thumbnailUrl:thumb}],[thumb]],\n [[{...a,imageUrl:rejected,thumbnailUrl:thumb}],[]],\n [[{...a,thumbnailUrl:rejected}],[a.imageUrl]],\n [[{...a,imageUrl:bad,thumbnailUrl:bad}],[]],\n [[{...a,allowed:false}],[]],\n [[{...a,imageUrl:bad,thumbnailUrl:thumb},{...b,imageUrl:\"bad\",thumbnailUrl:thumb}], [thumb,thumb]],\n [[{...a,imageUrl:bad,thumbnailUrl:thumb},{...b,imageUrl:\"bad\",thumbnailUrl:b.imageUrl}], [thumb,b.imageUrl]]\n];\nreturn cases.map(([photos,expected])=>JSON.stringify(run(source,photos).map(p=>p.imageUrl))===JSON.stringify(expected));");
+ assert.deepEqual(verify(source),Array(8).fill(true));
+});

@@ -154,11 +154,14 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
   if(spaceDiscovery&&!hudHudBroadSpaceCaptionMatches(photo.title))return false;
   return matchesContext(photo.title,screenQuery||question)&&topicalTitle(photo.title,question)&&visualEvidence(photo.title,screenSubject?null:compound)&&!noWebPhotos&&!blockedMedia&&historicalImageEvidence(photo.title,question)!==false&&Boolean(safeGalleryUrl(photo.pageUrl))&&hudHudFamilyPhotoMetadataAllowed(photo)&&hudHudPhotoIsSuitableDisplayFormat(photo,screenQuery||question);
  },[screenSubject,spaceDiscovery,screenQuery,question,compound,noWebPhotos,blockedMedia]);
- const shared=useMemo(()=>visibleSearchResults.filter(photo=>{
-  const url=safeGalleryUrl(photo.thumbnailUrl)||safeGalleryUrl(photo.imageUrl);
+ const shared=useMemo(()=>visibleSearchResults.flatMap(photo=>{
+  // Coverage must count the same approved display rendition as reservation.
+  const url=safeGalleryUrl(photo.imageUrl)||safeGalleryUrl(photo.thumbnailUrl);
+  if(!url)return [];
   return Boolean(sourceEligible(photo)&&url&&
    (africaRequest(question)||hudHudPhotoIsRelevant(photo.title,question,answer))&&
-   hudHudApprovedPlaceVisual(url,question,answer,photo.pageUrl));
+   hudHudApprovedPlaceVisual(url,question,answer,photo.pageUrl))?
+   [{...photo,imageUrl:url}]:[];
  }),[visibleSearchResults,question,answer,sourceEligible]);
  // Source-credited real photos of named public places are available on the
  // very first render, regardless of Brave API availability or network delay.
