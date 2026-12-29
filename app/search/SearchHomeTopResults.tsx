@@ -33,14 +33,14 @@ const safeSource=(input:string)=>{
 export default function SearchHomeTopResults({query,data,answer="",onOpenResults}:Props){
  const [showFullAnswer,setShowFullAnswer]=useState(false);
  useEffect(()=>setShowFullAnswer(false),[query]);
- if(!query||!data?.results?.length)return null;
+ if(!query)return null;
  const prophetQuery=Boolean(hudHudProphetVisual(query));
- const entries=data.results.filter(item=>Boolean(item.title&&safeSource(item.url)));
+ const entries=(data?.results||[]).filter(item=>Boolean(item.title&&safeSource(item.url)));
  const items=hudHudSupportItems(query,entries);
- if(!items.length)return null;
  const sources=items.filter(item=>item.kind==="source");
  const firstParty=items.filter(item=>item.kind!=="source");
  const actualAnswer=typeof answer==="string"?answer.trim():"";
+ if(!actualAnswer&&!items.length)return null;
  const mayCollapse=actualAnswer.length>450;
  return <section className="smhEditorialResults smhInlineAnswerAndLinks" aria-labelledby="smhEditorialResultsHeading">
   {actualAnswer&&<div className="smhInlineHudHudResponse">
@@ -55,12 +55,12 @@ export default function SearchHomeTopResults({query,data,answer="",onOpenResults
   </div>}
   <div className="smhEditorialResultsHeader smhRelatedLinksHeader">
    <div><span className="smhRelatedLinksEyebrow">SOURCE-BACKED DISCOVERY</span>
-    <h2 id="smhEditorialResultsHeading">Related links</h2>
+    <h2 id="smhEditorialResultsHeading">{sources.length?"Related links":"Explore more"}</h2>
    </div>
    <button type="button" className="smhEditorialSeeAll smhViewAllLinks" onClick={()=>onOpenResults(query)}
     aria-label={"View all web links and search results for "+query}>View links <span aria-hidden="true">↗</span></button>
   </div>
-  <div className="smhEditorialResultsList smhRelatedLinksList">
+  {items.length>0&&<div className="smhEditorialResultsList smhRelatedLinksList">
    {sources.map((item,index)=>{
     const source=safeSource(item.href);
     if(!source)return null;
@@ -96,7 +96,7 @@ export default function SearchHomeTopResults({query,data,answer="",onOpenResults
     </span>
     <span className="smhVisitSite smhVisitInternal" aria-hidden="true">Open ↗</span>
    </Link>)}
-  </div>
-  <span className="smhRelatedLinksNote">Links come from existing search results. The full browser shows more sources.</span>
+  </div>}
+  {sources.length>0&&<span className="smhRelatedLinksNote">Links come from existing search results. The full browser shows more sources.</span>
  </section>;
 }
