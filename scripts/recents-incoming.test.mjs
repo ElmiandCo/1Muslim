@@ -129,10 +129,10 @@ async function probeIncomingAuthRecheck(source,mode){
  if(start<0||end<0)throw Error("effect source missing");
  const body=source.slice(start,end).replace("request:AbortController|null=null","request=null").replace("authTimer:number|undefined","authTimer");
  const users=[],responses=[],timers=[],handlers={},groups=[],live={current:0};
- let authListener;
+ let authListener,interval;
  const pending=queue=>new Promise(resolve=>queue.push(resolve));
  const db={auth:{getUser:()=>pending(users),onAuthStateChange:cb=>{authListener=cb;return {data:{subscription:{unsubscribe(){}}}}}}};
- const win={addEventListener:(n,fn)=>{handlers[n]=fn},removeEventListener(){},setInterval:()=>1,clearInterval(){},setTimeout:fn=>{timers.push(fn);return timers.length},clearTimeout(){}};
+ const win={addEventListener:(n,fn)=>{handlers[n]=fn},removeEventListener(){},setInterval:fn=>{interval=fn;return 1},clearInterval(){},setTimeout:fn=>{timers.push(fn);return timers.length},clearTimeout(){}};
  const doc={hidden:false,addEventListener(){},removeEventListener(){}};
  const flush=async()=>{for(let i=0;i<12;i++)await Promise.resolve()};
  const owned={data:{user:{id:"owner",is_anonymous:false}},error:null};
@@ -179,6 +179,40 @@ async function probeIncomingAuthRecheck(source,mode){
    while(responses.length)responses.shift()({ok:true,json:async()=>payload});
    await flush();
    return {suspendedAuthRequests,suspendedFetches,privateWhileSuspended,resumedAuthRequests,resumedFetches,restored:groups.at(-1)?.length===1};
+  }
+  if(["http-401","http-403","foreign-user","anonymous-user"].includes(mode)){
+   if(mode.startsWith("http-")){
+    interval();await flush();
+    responses.shift()({ok:false,status:Number(mode.slice(5))});await flush();
+   }else{
+    handlers.focus();await flush();
+    users.shift()(mode==="foreign-user"?other:{data:{user:{id:"owner",is_anonymous:true}},error:null});await flush();
+   }
+   interval();handlers.focus();await flush();
+   const staleAuth=users.length;
+   while(users.length)users.shift()(owned);
+   await flush();
+   const staleFetch=responses.length;
+   while(responses.length)responses.shift()({ok:true,json:async()=>payload});
+   await flush();
+   const privateAfterTransition=groups.at(-1)?.length!==0;
+   authListener("SIGNED_IN",{user:{id:"owner",is_anonymous:false}});
+   while(timers.length)timers.shift()();
+   await flush();
+   const recoveryAuth=users.length;
+   while(users.length)users.shift()(owned);
+   await flush();
+   const recoveryFetch=responses.length;
+   while(responses.length)responses.shift()({ok:true,json:async()=>payload});
+   await flush();
+   return {staleAuth,staleFetch,privateAfterTransition,recoveryAuth,recoveryFetch,recovered:groups.at(-1)?.length===1};
+  }
+  if(mode==="http-503"){
+   interval();await flush();responses.shift()({ok:false,status:503});await flush();
+   const cleared=groups.at(-1)?.length===0;
+   interval();await flush();const retry=responses.length;
+   responses.shift()({ok:true,json:async()=>payload});await flush();
+   return {cleared,retry,restored:groups.at(-1)?.length===1};
   }
   if(mode==="signout-queued"||mode==="switch-suspended"){
    authListener("TOKEN_REFRESHED",{user:{id:"owner",is_anonymous:false}});
@@ -228,4 +262,13 @@ test("incoming activity stays closed after sign-out and account switch during su
  const expected={staleAuth:0,staleFetch:0,privateAfterTransition:false,recoveryAuth:1,recoveryFetch:1,recovered:true};
  assert.deepEqual(await probeIncomingAuthRecheck(source,"signout-queued"),expected);
  assert.deepEqual(await probeIncomingAuthRecheck(source,"switch-suspended"),expected);
+});
+
+test("definitive server or Auth denial revokes the incoming lease until matching sign-in; transient errors recover",async()=>{
+ const source=readFileSync(new URL("../app/search/AccountIncomingRecents.tsx",import.meta.url),"utf8");
+ const expected={staleAuth:0,staleFetch:0,privateAfterTransition:false,recoveryAuth:1,recoveryFetch:1,recovered:true};
+ for(const mode of ["http-401","http-403","foreign-user","anonymous-user"]){
+  assert.deepEqual(await probeIncomingAuthRecheck(source,mode),expected);
+ }
+ assert.deepEqual(await probeIncomingAuthRecheck(source,"http-503"),{cleared:true,retry:1,restored:true});
 });

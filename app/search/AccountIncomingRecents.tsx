@@ -38,6 +38,12 @@ export default function AccountIncomingRecents({ownerId,onNavigate}:{ownerId:str
    const epoch=live.current,controller=new AbortController();request=controller;
    try{
     const res=await fetch("/api/recents/incoming",{credentials:"same-origin",cache:"no-store",headers:{"x-recents-owner":ownerId},signal:controller.signal});
+    // A definitive server authorization rejection revokes the current owner lease.
+    // Do not let a focus/poll retry restore rows from a stale local session.
+    if(res.status===401||res.status===403){
+     if(!disposed&&!controller.signal.aborted&&epoch===live.current&&request===controller){authAllowed=false;hide();setUnavailable(true)}
+     return;
+    }
     if(!res.ok)throw Error("Unavailable");
     const value=await res.json(),next=decodeIncomingView(value,ownerId,process.env.NEXT_PUBLIC_SUPABASE_URL);
     if(!next)throw Error("Invalid response");
@@ -50,7 +56,7 @@ export default function AccountIncomingRecents({ownerId,onNavigate}:{ownerId:str
    const {data:{user},error}=await db.auth.getUser();
    if(disposed||pageSuspended||!authAllowed||ticket!==verifyEpoch||document.hidden)return;
    authorized=Boolean(!error&&user?.id===ownerId&&!user.is_anonymous);
-   if(!authorized){clear();return}
+   if(!authorized){if(!error&&user&&(user.id!==ownerId||user.is_anonymous))authAllowed=false;clear();return}
    void refresh();
   }catch{if(!disposed&&ticket===verifyEpoch){authorized=false;clear();setUnavailable(true)}}};
   const hide=()=>{authorized=false;verifyEpoch++;window.clearTimeout(authTimer);clear()};
