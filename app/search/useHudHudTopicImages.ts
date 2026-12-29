@@ -1,6 +1,6 @@
 "use client";
 
-import {useEffect,useMemo,useState,useSyncExternalStore} from "react";
+import {useCallback,useEffect,useMemo,useState,useSyncExternalStore} from "react";
 import type {HudHudImage} from "../hudhud/HudHudFocusStage";
 import {africaRequest,africaQueries,topicalTitle} from "../lib/hudhud-continuity";
 import {historicalTopic,historicalImageEvidence} from "../lib/hudhud-home-media";
@@ -140,17 +140,26 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  const identified=hudHudResolvedScreenTitle(question,answer);
  const screenQuery=identified?hudHudIdentifiedScreenStillQuery(identified.title):"";
  const screenSubject=screenQuery?hudHudScreenPosterSubject(screenQuery):null;
+ const compound=visualLock(question);
  const blockedMedia=/\b(?:no\s+(?:images?|photos?|pictures?)|without\s+(?:images?|photos?|pictures?)|text[- ]only|don['’]?t\s+show\s+(?:images?|photos?|pictures?)|my|mine|our|ours|private|confidential|password|account\s+(?:number|details)|medical\s+records?|secret|ssn)\b|@/i.test(question);
  // Explore has already retrieved source-linked Brave / Wikimedia images
  // for this exact submitted question. Hand them to HudHud immediately
  // instead of waiting for a duplicate provider search or a catalog entry.
  const visibleSearchResults=useHomeSourcedPhotos(question);
+ // Opening coverage and the final display pool must use the same safety
+ // predicate. Otherwise three rejected Explore captions can suppress the
+ // only source lookup for the opening narration subject.
+ const sourceEligible=useCallback((photo:HudHudImage)=>{
+  if(screenSubject&&!hudHudScreenPosterCaptionMatches(photo.title,screenSubject))return false;
+  if(spaceDiscovery&&!hudHudBroadSpaceCaptionMatches(photo.title))return false;
+  return matchesContext(photo.title,screenQuery||question)&&topicalTitle(photo.title,question)&&visualEvidence(photo.title,screenSubject?null:compound)&&!noWebPhotos&&!blockedMedia&&historicalImageEvidence(photo.title,question)!==false&&Boolean(safeGalleryUrl(photo.pageUrl))&&hudHudFamilyPhotoMetadataAllowed(photo)&&hudHudPhotoIsSuitableDisplayFormat(photo,screenQuery||question);
+ },[screenSubject,spaceDiscovery,screenQuery,question,compound,noWebPhotos,blockedMedia]);
  const shared=useMemo(()=>visibleSearchResults.filter(photo=>{
   const url=safeGalleryUrl(photo.thumbnailUrl)||safeGalleryUrl(photo.imageUrl);
-  return Boolean(!blockedMedia&&!noWebPhotos&&hudHudFamilyPhotoMetadataAllowed(photo)&&hudHudPhotoIsSuitableDisplayFormat(photo,question)&&url&&safeGalleryUrl(photo.pageUrl)&&
-   topicalTitle(photo.title,question)&&(africaRequest(question)||hudHudPhotoIsRelevant(photo.title,question,answer))&&
+  return Boolean(sourceEligible(photo)&&url&&
+   (africaRequest(question)||hudHudPhotoIsRelevant(photo.title,question,answer))&&
    hudHudApprovedPlaceVisual(url,question,answer,photo.pageUrl));
- }),[visibleSearchResults,question,answer,blockedMedia,noWebPhotos]);
+ }),[visibleSearchResults,question,answer,sourceEligible]);
  // Source-credited real photos of named public places are available on the
  // very first render, regardless of Brave API availability or network delay.
  const curated=useMemo(()=>hasVerifiedImages||blockedMedia||noWebPhotos?[]:hudHudCuratedPlacePhotos(question,answer),
@@ -179,7 +188,6 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  const sharedOpeningCovered=decision.topics.length>1&&hudHudSharedOpeningCovered(shared,decision.topics[0]);
  const base=sharedOpeningCovered?decision.topics.slice(1):decision.topics;
  const heelQueries=hudHudHeelSubject(question)?hudHudFootwearTopics(question,""):[];
- const compound=visualLock(question);
  const focus=constraints(question);
  const exact=focus.current||focus.model?searchTerm([focus.year,focus.color,focus.model||"new Apple products"].filter(Boolean).join(" ")):
   focus.entity&&focus.entity!=="current Apple product"?[focus.color,focus.entity].filter(Boolean).join(" "):"";
@@ -267,9 +275,7 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  const eligible=combined.filter(photo=>{
   const identity=hudHudPhotoAssetKey(photo.imageUrl);
   const candidateKey=JSON.stringify([identity,(photo.title||"").trim().toLowerCase()]);
-  if(screenSubject&&!hudHudScreenPosterCaptionMatches(photo.title,screenSubject))return false;
-   if(spaceDiscovery&&!hudHudBroadSpaceCaptionMatches(photo.title))return false;
-  if(!matchesContext(photo.title,screenQuery||question)||!topicalTitle(photo.title,question)||!visualEvidence(photo.title,screenSubject?null:compound)||noWebPhotos||blockedMedia||historicalImageEvidence(photo.title,question)===false||!safeGalleryUrl(photo.pageUrl)||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,screenQuery||question)||!identity||seen.has(candidateKey))return false;
+  if(!sourceEligible(photo)||!identity||seen.has(candidateKey))return false;
   seen.add(candidateKey);return true;
  });
  // Overview/Explore images must not exhaust the shared presentation pool

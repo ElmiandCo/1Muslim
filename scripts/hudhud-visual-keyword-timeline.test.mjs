@@ -1513,3 +1513,28 @@ test("Unclassified opening and successor lookups require current subject evidenc
   assert.equal(match("","historic stone aqueduct",[],opening),false);
  }
 });
+
+test("Explore opening coverage excludes photos rejected by final source safety",()=>{
+ const hook=readFileSync(new URL("../app/search/useHudHudTopicImages.ts",import.meta.url),"utf8");
+ const body=hook.match(/const sourceEligible=useCallback\(\(photo:HudHudImage\)=>\{([\s\S]*?)\n \},\[/)?.[1];
+ assert.ok(body,"shared source safety predicate must exist");
+ const eligible=new Function("photo","screenSubject","spaceDiscovery","screenQuery","question","compound","noWebPhotos","blockedMedia","hudHudScreenPosterCaptionMatches","hudHudBroadSpaceCaptionMatches","matchesContext","topicalTitle","visualEvidence","historicalImageEvidence","safeGalleryUrl","hudHudFamilyPhotoMetadataAllowed","hudHudPhotoIsSuitableDisplayFormat",body);
+ const yes=()=>true;
+ const check=(photo,screen=null,space=false,noWeb=false,blocked=false)=>eligible(photo,screen,space,"","family road trip",null,noWeb,blocked,()=>photo.screen!==false,()=>photo.space!==false,()=>photo.context!==false,yes,()=>photo.evidence!==false,()=>photo.historical!==false,value=>value,()=>photo.family!==false,()=>photo.format!==false);
+ const photo={title:"Family road trip SUV with luggage",pageUrl:"https://fixture.invalid/source",imageUrl:"https://fixture.invalid/photo"};
+ assert.equal(check(photo),true);
+ for(const field of ["context","evidence","historical","family","format"])assert.equal(check({...photo,[field]:false}),false,field);
+ assert.equal(check({...photo,pageUrl:""}),false);
+ assert.equal(check({...photo,screen:false},{}),false);
+ assert.equal(check({...photo,space:false},null,true),false);
+ assert.equal(check(photo,null,false,true),false);
+ assert.equal(check(photo,null,false,false,true),false);
+ const {spokenPhotos}=hudHudMediaTestModules();
+ const topic=HUDHUD_PUBLIC_PHOTO_TOPICS.find(entry=>entry.id==="family-road-trip");
+ assert.ok(topic);
+ const pool=[photo,{...photo,imageUrl:photo.imageUrl+"2"},{...photo,imageUrl:photo.imageUrl+"3",historical:false}];
+ assert.equal(spokenPhotos.hudHudSharedOpeningCovered(pool,topic.query,url=>url),true);
+ assert.equal(spokenPhotos.hudHudSharedOpeningCovered(pool.filter(p=>check(p)),topic.query,url=>url),false);
+ assert.ok(hook.includes("return Boolean(sourceEligible(photo)&&url&&"));
+ assert.ok(hook.includes("if(!sourceEligible(photo)||!identity||seen.has(candidateKey))return false;"));
+});
