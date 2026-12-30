@@ -93,6 +93,26 @@ begin
  (not budget.enabled or budget.expires_at<=clock_timestamp() or (p_next->>'cancelled')::boolean
  or next_cost-current_job.committed_cents not in ((current_job.state->'shots'->0->>'seconds')::integer*10,(current_job.state->'shots'->1->>'seconds')::integer*10))
  then return false; end if;
+ -- Lock the actual grant and approved reference rows in the same transaction
+ -- as the paid claim. An UPDATE/DELETE revocation or portrait change must
+ -- serialize with admission; a missing row cannot authorize new exposure.
+ -- The later transport guard remains necessary after this transaction commits.
+ if next_cost>current_job.committed_cents then
+   perform 1 from public.stories_pilot_submission_grants g
+   join public.stories_character_portraits p on p.user_id=g.owner_id
+    and p.character_id=current_job.state->'reference'->>'characterId'
+    and p.version::text=current_job.state->'reference'->>'version'
+   join public.stories_character_libraries l on l.user_id=p.user_id
+    and l.characters @> jsonb_build_array(jsonb_build_object('id',p.character_id))
+   where g.job_id=p_id and g.owner_id=p_owner
+    and g.reference=current_job.state->'reference'
+   for share of g,p,l;
+   if not found then return false; end if;
+   -- Recheck expiry, revocation, consent and bytes after acquiring locks.
+   -- This helper is defined by the later staged media-authorization schema.
+   if not public.stories_pilot_authorize_media(p_owner,p_id,p_revision,current_job.state->'reference')
+      or budget.expires_at<=clock_timestamp() then return false; end if;
+ end if;
  update public.stories_pilot_jobs set revision=p_revision+1,committed_cents=next_cost,state=p_next where id=p_id;
  return true;
 end; $$;

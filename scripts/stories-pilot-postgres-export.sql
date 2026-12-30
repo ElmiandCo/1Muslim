@@ -37,6 +37,40 @@ begin
  values(o,500,true,clock_timestamp()+interval '1 hour');
  s:=public.stories_pilot_reserve(j,o,ref,7,8);
  if s is null then raise exception 'fixture reservation failed'; end if;
+ -- Paid admission must leave revision, exposure and attempts untouched on
+ -- missing, expired or revoked consent, and on changed approved bytes.
+ -- Run the actual service-only CAS function; no provider calls.
+ declare
+  claimed jsonb := jsonb_set(jsonb_set(jsonb_set(s,'{revision}','1'),'{committedCents}','70'),
+   '{shots,0,attempt}','{"id":"fixture-claim","phase":"submitting","operation":null}');
+  phase text;
+ begin
+  foreach phase in array array['missing','expired','revoked','tampered','valid'] loop
+   if phase='expired' then
+    insert into public.stories_pilot_submission_grants(job_id,owner_id,reference,synthetic_only,temporary_atlas_media_consent,spend_approved,granted_at,expires_at)
+    values(j,o,ref,true,true,true,clock_timestamp()-interval '2 hours',clock_timestamp()-interval '1 hour');
+   elsif phase='revoked' then
+    update public.stories_pilot_submission_grants set granted_at=clock_timestamp()-interval '1 minute',expires_at=clock_timestamp()+interval '1 hour',revoked_at=clock_timestamp() where job_id=j;
+   elsif phase='tampered' then
+    update public.stories_pilot_submission_grants set revoked_at=null where job_id=j;
+    update public.stories_character_portraits set webp_base64=encode(convert_to('different-fixture','UTF8'),'base64') where user_id=o and character_id='fixture' and version=v;
+   elsif phase='valid' then
+    update public.stories_character_portraits set webp_base64=encode(b,'base64') where user_id=o and character_id='fixture' and version=v;
+   end if;
+   if public.stories_pilot_cas(j,o,0,claimed) is distinct from (phase='valid')
+   then raise exception 'paid admission result mismatch: %',phase; end if;
+   if phase<>'valid' and not exists(select 1 from public.stories_pilot_jobs where id=j and revision=0 and committed_cents=0 and state=s)
+   then raise exception 'denied admission changed job: %',phase; end if;
+  end loop;
+  if not exists(select 1 from public.stories_pilot_jobs where id=j and revision=1 and committed_cents=70 and state=claimed)
+  then raise exception 'valid paid admission did not persist'; end if;
+  update public.stories_pilot_submission_grants set revoked_at=clock_timestamp() where job_id=j;
+  if public.stories_pilot_cas(j,o,1,jsonb_set(jsonb_set(claimed,'{revision}','2'),'{cancelled}','true')) is distinct from true
+  then raise exception 'revocation prevented zero-cost cancellation'; end if;
+  -- Restore the independent completed-export fixture below. This is a
+  -- disposable transaction, not a production refund or retry mechanism.
+  delete from public.stories_pilot_submission_grants where job_id=j;
+ end;
  -- Emulate a trusted completed job without a provider call.
  s:=jsonb_set(s,'{revision}','4');
  s:=jsonb_set(s,'{committedCents}','150');
