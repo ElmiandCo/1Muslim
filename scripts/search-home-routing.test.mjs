@@ -105,6 +105,20 @@ test("Search Home shell follows the retired maintenance flag and preserves priva
     // The restored shell is intentional; the old emergency shell must not
     // remain a required rendering path after member access is restored.
     assert.equal(maintenance,undefined);
+    const card=read("app/search/FridayOwnershipCelebration.tsx");
+    assert.match(read("app/lib/guest-maintenance.ts"),/export const GUEST_MAINTENANCE = false;/);
+    assert.doesNotMatch(layout,/if\(GUEST_MAINTENANCE\)return/);
+    assert.doesNotMatch(page,/GuestMaintenanceHome|SearchHubNormal/);
+    assert.match(page,/if\(account==="guest"&&!showAuth&&homeMode\)return <HomeIntroBoundary bypassIntro=\{GUEST_MAINTENANCE\}[\s\S]*?<SearchGuestLanding/);
+    assert.match(card,/if\(GUEST_MAINTENANCE\)return <aside className="focRibbon"/);
+    assert.match(card,/Dismiss HudHud service update/);
+    assert.match(read("app/lib/guest-maintenance.ts"),/HudHud is going through significant upgrades and will resume full services shortly\./);
+    assert.match(layout,/<HudHudMotionShell><GlobalNavigation\s*\/>\{children\}<\/HudHudMotionShell>/);
+    assert.match(layout,/<PersistentMessengerCall\s*\/>/);
+    assert.match(css,/html:not\(\[data-one-shell-ready="true"\]\) body::after\{opacity:1\}/);
+    assert.match(shell,/root\.dataset\.oneShellReady="true"/);
+    assert.match(shell,/frame=requestAnimationFrame\(\(\)=>\{frame=requestAnimationFrame\(reveal\)\}\)/);
+    assert.match(layout,/return <html lang="en"><body><AppShellLifecycle\s*\/>\s*<Suspense fallback=\{null\}><AccountRecentCapture\/><\/Suspense><PulseHomeOverlay/);
     assert.match(page,/if\(account==="guest"&&!showAuth&&homeMode\)return <HomeIntroBoundary[\s\S]*?<SearchGuestLanding/);
     assert.match(page,/if\(account==="member"&&!showAuth&&!fullResultsOpen\)return <HomeIntroBoundary[\s\S]*?<SearchMemberHome/);
   }else{
