@@ -124,3 +124,18 @@ test("applying a generic review cannot bypass previously accepted studio beats",
  const distinct=buildScreenplayReview(next.base,JSON.stringify({notes:"",additions:[{...repeat,purpose:"reaction",action:"Smile at the greeting"}]}));
  assert.equal(applyStudioScreenplay(applied.project,next,distinct,true).project.scenes.length,4);
 });
+
+test("same-object source mutations cannot parse or apply a stale review",()=>{
+ for(const mutate of [p=>{p.scenes[0].frames=240},p=>{p.script="Changed original"},p=>{p.duration="30"},p=>{p.wardrobe="Red coat"}]){
+  const base=fixture(),snapshot=prepareStudioScreenplay(base,context),review=parseStudioScreenplay(snapshot,proposal);
+  mutate(base);
+  assert.throws(()=>parseStudioScreenplay(snapshot,proposal),/stale/);
+  assert.throws(()=>applyStudioScreenplay(base,snapshot,review,true),/stale/);
+ }
+});
+test("undo cannot discard an original scene edited through a shared reference",()=>{
+ const base=fixture(),snapshot=prepareStudioScreenplay(base,context),review=parseStudioScreenplay(snapshot,proposal),applied=applyStudioScreenplay(base,snapshot,review,true);
+ base.scenes[0].description="Independent original edit";
+ assert.equal(canUndoStudioScreenplay(applied.project,applied),false);
+ assert.throws(()=>undoStudioScreenplay(applied.project,applied,true),/stale/);
+});
