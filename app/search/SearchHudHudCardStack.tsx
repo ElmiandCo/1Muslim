@@ -2628,7 +2628,7 @@ export default function SearchHudHudCardStack({
     data-command-resizing={commandResizing?"true":"false"}
    style={{"--shc-command-height":(inlineComposer?.active?Math.max(commandHeight,340):commandHeight)+"px"} as CSSProperties}
    aria-label="HudHud Command Center, spoken words and your microphone transcript">
-   {triple&&<><ThreeCardReorderGrip kind="speech" layout={threeCards}/><HudHudHomeVisualizer listening={listening} speaking={speaking||welcomeActive} preparing={preparing||voicePending} paused={playbackPaused} transcript={liveTranscript} heardText={heardText} answer={latestAnswer} onTalk={onMessengerMicrophone??onCommandCenterTap??onOrbListen} bands={audioBands}/></>}
+   {triple&&<><ThreeCardReorderGrip kind="speech" layout={threeCards}/><HudHudHomeVisualizer listening={listening} speaking={speaking||welcomeActive} preparing={preparing||voicePending} paused={playbackPaused} transcript={liveTranscript} heardText={heardText} answer={latestAnswer} night={night} onTalk={()=>togglePanelMicrophone(false)} bands={audioBands}/></>}
    {voiceCard}
    {nasa.expanded&&!inlineComposer?.active&&<HudHudNasaConversation listening={listening} answer={visualConfirmation} onMic={()=>togglePanelMicrophone(false)} onAsk={text=>(onMessengerSend??onIdlePhotoQuery)?.("NASA question: "+text)} onGuide={()=>onDescribeMedia?.("Drag to look around, pinch to zoom, and use NASA’s menu to choose a planet or spacecraft. Tap the microphone or type your question below. Tell me the name of the object you are exploring.")}/>}
    {parallelDock&&!suspended&&<span className="hhParallelDock" data-parallel-dock="true" aria-hidden="true"/>}
@@ -2642,13 +2642,13 @@ export default function SearchHudHudCardStack({
  {dual&&preparing&&!suspended&&!directionMode&&!privateConversation&&!requestedVerseKey&&!quranAnalytics&&
   !freeLimitReached&&!liveTranscript.trim()&&actionQuery&&<HudHudLivingQuery query={actionQuery} raw={rawSpeech}/>}
  {(showOrb||retainOrb)&&<>
-      <button type="button" className="hhOrbHandle" disabled={!showOrb||cinema.open||nasa.open}
-       aria-label={suspended?"Restore presentation":orb.mode==="docked"?"Pause presentation and listen":"HudHud. Dock during presentation or listen when idle. Drag to place or flick to throw."}
+      <button type="button" className="hhOrbHandle" disabled={!showOrb}
+       aria-label={listening?"Turn HudHud microphone off, keep presentation playing":"Turn HudHud microphone on, keep presentation playing"}
+       aria-pressed={listening}
        onClick={event=>{
         event.stopPropagation();
-        if(welcomeActive&&stopWelcome){stopWelcome();return}
-        if(suspended||hasReply||heldColorCue||speaking||preparing||storyboard?.playing||playbackPaused){orb.tap();return}
-        togglePanelMicrophone(true);
+        // The orb owns mic on/off only. Never route its click through presentation pause/resume.
+        togglePanelMicrophone(false);
        }}/>
       <div className="hhFlight" data-exiting={!showOrb} aria-hidden="true"><div className="shcNanoIdleLayer" data-has-reply={hasReply?"true":"false"} data-nano-transparent={techOrbOnly?"true":"false"}
        data-orb-only={techOrbOnly?"true":"false"}
