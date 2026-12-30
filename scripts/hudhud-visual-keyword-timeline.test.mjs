@@ -1777,3 +1777,24 @@ test("Live sentence focus advances to each explicit family travel activity rathe
  const heading="Planning Salah: Stop for prayers during a family road trip.";
  assert.equal(sentenceSubject(question,heading,0),HUDHUD_PUBLIC_PHOTO_TOPICS.find(t=>t.id==="salah-prayer").query);
 });
+
+test("Bounded public topics outside the family-travel fixture own their live sentence and caption",()=>{
+ const cases=[
+  ["How do cars and clean energy work?","A car travels. Solar panels generate power.","Solar panels generate","solar-panels","Solar panels on a rooftop","Sports car racing"],
+  ["Tell me about dogs and technology","A dog runs. Robots assemble equipment.","Robots assemble","robots","Robot robotics technology","Running dog"],
+  ["Explain cars and geography","Cars travel. Waterfalls cascade.","Waterfalls cascade","waterfalls","Waterfall landscape","Car on road"]
+ ];
+ for(const [question,narration,marker,id,valid,invalid] of cases){
+  const query=HUDHUD_PUBLIC_PHOTO_TOPICS.find(t=>t.id===id).query;
+  for(const offset of [narration.indexOf(marker),narration.indexOf(marker)+4]){
+   assert.equal(sentenceSubject(question,narration,offset),query);
+   assert.equal(matchesContext(valid,query),true);
+   assert.equal(matchesContext(invalid,query),false);
+  }
+ }
+ assert.equal(sentenceSubject("","A dog is running. Squirrels gather food.",5).trim(),"A dog is running.");
+ assert.match(sentenceSubject("","A dog is running. Squirrels gather food.",23),/Squirrels/);
+ assert.equal(sentenceSubject("blue whale","Whales migrate.",5),"blue whale");
+ assert.equal(matchesContext("Red car","blue car"),false);
+ assert.equal(matchesContext("Giant panda","red panda"),false);
+});
