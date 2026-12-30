@@ -25,10 +25,12 @@ try{
      if(member)await ctx.addCookies([auth.cookie]);
      await ctx.routeWebSocket("**/*",ws=>ws.close());
      const forbidden=[],pageErrors=[];
+     let denyUser=false;
      await ctx.route("**/*",async route=>{
       const req=route.request(),u=new URL(req.url()),method=req.method(),p=u.pathname;
       const json=(data,status=200)=>route.fulfill({status,json:data,headers:{"access-control-allow-origin":origin,"access-control-allow-credentials":"true","access-control-allow-headers":req.headers()["access-control-request-headers"]||"*","access-control-allow-methods":"GET, OPTIONS","cache-control":"no-store"}});
       if(u.origin===auth.url){
+       if(denyUser&&method==="GET"&&p==="/auth/v1/user")return json({code:"fixture_forbidden",message:"Fixture authorization denied"},403);
        if(["GET","OPTIONS"].includes(method)&&["/auth/v1/user","/rest/v1/profiles"].includes(p))return route.continue();
        if(method==="GET"||method==="OPTIONS")return json([]);
        return route.abort();
@@ -122,8 +124,26 @@ try{
       assert.equal(await groups.getByText("This Week",{exact:true}).count(),1);
       assert.equal(await groups.getByText("Prior Week",{exact:true}).count(),1);
       assert.equal(await groups.getByRole("searchbox",{name:"Search recent activity",exact:true}).inputValue(),"");
+      // Exercise the actual mounted mutation path, not a synthetic component call.
+      // The denial may retire only the group or the entire private drawer.
+      const storageSnapshot=()=>page.evaluate(k=>[localStorage.getItem(k),localStorage.getItem(k+":consent:2026-12-22"),localStorage.getItem(k+":paused")],key);
+      const beforeDenial=await storageSnapshot();
+      assert.equal(beforeDenial[2],"0",tag+" fixture activity initially enabled");
+      await tap(groups.locator(".smhRecentPrivacy summary"));
+      const pause=groups.getByRole("button",{name:"Pause activity",exact:true});
+      await pause.waitFor({state:"visible"});
+      denyUser=true;
+      await Promise.all([
+       page.waitForResponse(r=>{const u=new URL(r.url());return u.origin===auth.url&&u.pathname==="/auth/v1/user"&&r.request().method()==="GET"&&r.status()===403}),
+       tap(pause)
+      ]);
+      await groups.waitFor({state:"hidden"});
+      assert.deepEqual(await storageSnapshot(),beforeDenial,tag+" denied pause does not mutate consent or activity");
+      assert.equal(await drawer.getByText("Conversation studio",{exact:true}).count(),0,tag+" denied owner history is no longer mounted");
+      console.log("PASS mounted LiveReCents mutation authorization denial",tag);
      }else assert.equal(await groups.count(),0);
-     await close();await page.locator(".smhDrawerHost").waitFor({state:"detached"});
+     if(await drawer.isVisible())await close();
+     await page.locator(".smhDrawerHost").waitFor({state:"detached"});
      assert.deepEqual(forbidden,[],tag+" no private write or paid requests");
      assert.deepEqual(pageErrors,[],tag+" no uncaught page errors");
      console.log("PASS compact LiveReCents",tag,member?"member":"guest","synthetic device history, actual mounted UI");
