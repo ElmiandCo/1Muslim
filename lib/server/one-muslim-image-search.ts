@@ -8,6 +8,7 @@ import {
  searchOpenversePhotos,searchPexelsPhotos,searchUnsplashPhotos
 } from "./one-muslim-image-providers";
 import {rankHudHudImageResults} from "./hudhud-image-rank";
+import {interleaveHudHudProviderPhotos,excludeHudHudRankedProviderPhotos} from "../../app/lib/hudhud-smart-photo-filmstrip";
 import {hudHudOfficialScreenQuery} from "../../app/lib/hudhud-official-screen-visual.mjs";
 import {searchOfficialMarvelArtwork} from "./one-muslim-marvel-official-artwork";
 import {searchMarvelOfficialTrailerPreviews} from "./one-muslim-marvel-trailer-previews";
@@ -106,19 +107,7 @@ async function searchBravePhotos(subject:string):Promise<{images:ImageSearchResu
  */
 const countRelevant=(photos:ImageSearchResult[],subject:string)=>
  rankHudHudImageResults(photos.filter(photo=>matchesContext(photo.title,subject)),subject).length;
-const unique=(groups:ImageSearchResult[][]):ImageSearchResult[]=>{
- const seen=new Set<string>(),out:ImageSearchResult[]=[];
- // Round robin across APIs: a noisy first API must not starve Commons or stock.
- for(let i=0;i<60;i++)for(const group of groups){
-  const photo=group[i];
-  if(!photo)continue;
-  const id=photo.pageUrl.startsWith("https://commons.wikimedia.org/wiki/File:")?
-   photo.pageUrl.split("#")[0]:photo.imageUrl.split("?")[0].toLowerCase();
-  if(seen.has(id))continue;seen.add(id);out.push(photo);
-  if(out.length>=110)return out;
- }
- return out;
-};
+const unique=interleaveHudHudProviderPhotos<ImageSearchResult>;
 async function performSearch(normalized:string):Promise<ImageSearchResponse>{
  const allowed=isPublicCommonsImageQuery(normalized);
  // Only short, public topics can leave our server for independent providers.
@@ -166,8 +155,8 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
  const [primary,additional]=await Promise.all([
   verifyTopPhotos(ranked,normalized,moderateHudHudPublicImages(ranked)),
   extraSources.then(async sources=>{
-   const fresh=sources.filter(p=>matchesContext(p.title,normalized)&&!ranked.some(other=>
-    other.pageUrl.split("#")[0]===p.pageUrl.split("#")[0]||other.imageUrl.split("?")[0]===p.imageUrl.split("?")[0]));
+   const fresh=excludeHudHudRankedProviderPhotos(sources,ranked)
+    .filter(p=>matchesContext(p.title,normalized));
    const extra=rankHudHudImageResults(fresh,normalized).slice(0,3);
    return extra.length?verifyTopPhotos(extra,normalized,moderateHudHudPublicImages(extra)):[];
   }).catch(()=>[] as ImageSearchResult[])

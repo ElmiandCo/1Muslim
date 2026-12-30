@@ -1,5 +1,5 @@
 import {hudHudPhotoReservedForOtherScene} from "../app/lib/hudhud-spoken-photo-sync.ts";
-import {hudHudPhotoAssetKey,buildHudHudFilmstrip} from "../app/lib/hudhud-smart-photo-filmstrip.ts";
+import {hudHudPhotoAssetKey,buildHudHudFilmstrip,interleaveHudHudProviderPhotos,excludeHudHudRankedProviderPhotos} from "../app/lib/hudhud-smart-photo-filmstrip.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -663,6 +663,31 @@ test("Provider ranking preserves distinct query-backed assets and case-sensitive
  assert.notEqual(hudHudPhotoAssetKey(a.imageUrl),hudHudPhotoAssetKey(b.imageUrl));
  assert.equal(hudHudPhotoAssetKey(a.imageUrl),hudHudPhotoAssetKey(resized.imageUrl));
  assert.notEqual(hudHudPhotoAssetKey(c.imageUrl),hudHudPhotoAssetKey(d.imageUrl));
+});
+
+test("Provider union and discovery retain distinct segment assets before ranking",()=>{
+ const pageUrl="https://fixture.invalid/family-road-trip";
+ const photo=(title,imageUrl,page=pageUrl)=>({title,imageUrl,pageUrl:page});
+ const a=photo("Family vehicle","https://fixture.invalid/image?id=vehicle&w=640");
+ const resized=photo("Family vehicle","https://fixture.invalid/image?w=1280&id=vehicle");
+ const b=photo("Planning Salah","https://fixture.invalid/image?id=prayer&w=640");
+ const c=photo("Halal meal","https://fixture.invalid/Meal.jpg");
+ const d=photo("Family bonding","https://fixture.invalid/meal.jpg");
+ const g1=photo("Learning","https://encrypted-tbn0.gstatic.com/images?q=tbn:abcdefghijklmnop&s=1");
+ const g2=photo("Learning","https://encrypted-tbn2.gstatic.com/images?q=tbn:abcdefghijklmnop&usqp=abc");
+ const g3=photo("Family learning","https://encrypted-tbn2.gstatic.com/images?q=tbn:ABCDEFGHIJKLMNOP");
+ const commonPage="https://commons.wikimedia.org/wiki/File:Prayer.jpg";
+ const w1=photo("Prayer","https://upload.wikimedia.org/wikipedia/commons/a/ab/Prayer.jpg",commonPage);
+ const w2=photo("Prayer","https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Prayer.jpg/640px-Prayer.jpg",commonPage+"#file");
+ assert.deepEqual(interleaveHudHudProviderPhotos([[a,b,c,g1,w1],[resized,d,g2,g3,w2]]),
+  [a,b,d,c,g2,g3,w1]);
+ assert.deepEqual(excludeHudHudRankedProviderPhotos([resized,b,c,d,g2,g3,w2],[a,g1,w1]),[b,c,d,g3]);
+ assert.equal(interleaveHudHudProviderPhotos([Array.from({length:150},(_,i)=>photo("Image "+i,"https://fixture.invalid/image?id="+i))]).length,60);
+ assert.equal(interleaveHudHudProviderPhotos([0,1,2].map(group=>Array.from({length:60},(_,i)=>photo("Image "+i,"https://fixture.invalid/image?id="+group+"-"+i)))).length,110);
+ const server=readFileSync(new URL("../lib/server/one-muslim-image-search.ts",import.meta.url),"utf8");
+ assert.match(server,/const unique=interleaveHudHudProviderPhotos<ImageSearchResult>/);
+ assert.match(server,/const fresh=excludeHudHudRankedProviderPhotos\(sources,ranked\)/);
+ assert.match(server,/rankHudHudImageResults\(fresh,normalized\)\.slice\(0,3\)/);
 });
 
 test("Eligible overview photos cannot exhaust the final presentation pool before distinct spoken subjects",()=>{

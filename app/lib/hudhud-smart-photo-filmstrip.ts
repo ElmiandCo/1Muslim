@@ -47,7 +47,23 @@ export function rankHudHudBeatPhotos<T extends {title:string;source?:string}>(
  * cache-busting query, CDN size, or Wikimedia thumbnail variant. Exact
  * image identity is safer than trying to infer pixel equality from captions.
  */
+/** Google thumbnails share a pathname. Only the case-sensitive tbn token
+ * identifies the actual image; tracking/resizing parameters do not.
+ * Identity only: this function does not grant permission to fetch any URL. */
+export function hudHudGoogleThumbnailIdentity(raw:string):string|null{
+ try{
+  const url=new URL(raw);
+  if(url.protocol!=="https:"||url.username||url.password||url.port||url.hash||
+   !/^encrypted-tbn[0-9]\.gstatic\.com$/.test(url.hostname)||url.pathname!=="/images"||
+   url.searchParams.getAll("q").length!==1||
+   !Array.from(url.searchParams.keys()).every(key=>["q","s","usqp"].includes(key)))return null;
+  const token=url.searchParams.get("q")||"";
+  return /^tbn:[A-Za-z0-9_-]{12,500}$/.test(token)?"google-thumbnail:"+token:null;
+ }catch{return null}
+}
 export function hudHudPhotoAssetKey(raw:string):string{
+ const thumbnail=hudHudGoogleThumbnailIdentity(raw);
+ if(thumbnail)return thumbnail;
  try{
   const url=new URL(raw.trim());
   const host=url.hostname.toLowerCase().replace(/^www\./,"");
@@ -69,6 +85,28 @@ export function hudHudPhotoAssetKey(raw:string):string{
   const query=identity.toString();
   return host+path.replace(/\/{2,}/g,"/")+(query?"?"+query:"");
  }catch{return raw.trim().split(/[?#]/,1)[0].toLowerCase()}
+}
+/** Deduplicate original assets, not unrelated pictures published on one page.
+ * Commons File pages identify one original even across its thumbnail hosts. */
+export function hudHudProviderPhotoAssetKey(photo:{imageUrl:string;pageUrl:string}):string{
+ return photo.pageUrl.startsWith("https://commons.wikimedia.org/wiki/File:")?
+  photo.pageUrl.split("#")[0]:hudHudPhotoAssetKey(photo.imageUrl);
+}
+export function interleaveHudHudProviderPhotos<T extends {imageUrl:string;pageUrl:string}>(groups:readonly (readonly T[])[]):T[]{
+ const seen=new Set<string>(),out:T[]=[];
+ for(let i=0;i<60;i++)for(const group of groups){
+  const photo=group[i];
+  if(!photo)continue;
+  const id=hudHudProviderPhotoAssetKey(photo);
+  if(seen.has(id))continue;
+  seen.add(id);out.push(photo);
+  if(out.length>=110)return out;
+ }
+ return out;
+}
+export function excludeHudHudRankedProviderPhotos<T extends {imageUrl:string;pageUrl:string}>(sources:readonly T[],ranked:readonly T[]):T[]{
+ const seen=new Set(ranked.map(hudHudProviderPhotoAssetKey));
+ return sources.filter(photo=>!seen.has(hudHudProviderPhotoAssetKey(photo)));
 }
 const key=hudHudPhotoAssetKey;
 /** Allocate only caller-vetted photos, retaining preference order unless moving an
