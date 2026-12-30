@@ -21,7 +21,7 @@ export default function AccountRecentCapture(){
     // Definitive denial retires the owner until a fresh auth event; network errors remain retryable.
     if((error&&(error.status===401||error.status===403||error.name==="AuthSessionMissingError"))||(!error&&(!user||user.is_anonymous)))expectedOwner=null;
     const next=!error&&user&&!user.is_anonymous&&validRecentId(user.id)&&(expectedOwner===undefined||expectedOwner===user.id)?user.id:null;if(next!==owner.current){owner.current=next;last.current=null}record();
-   }catch{if(!disposed&&ticket===epoch){owner.current=null;last.current=null}}};
+   }catch(error){if(!disposed&&ticket===epoch){if(error&&typeof error==="object"&&(("status" in error&&(error.status===401||error.status===403))||("name" in error&&error.name==="AuthSessionMissingError")))expectedOwner=null;owner.current=null;last.current=null}}};
   const action=(event:Event)=>{const detail=(event as CustomEvent<{ownerId?:unknown;target?:unknown}>).detail;
    if(disposed||pageSuspended||!owner.current||detail?.ownerId!==owner.current||document.visibilityState==="hidden")return;
    const target=decodeRecentTarget(detail.target);if(target)writeDeviceRecent(owner.current,target)};

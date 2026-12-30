@@ -116,16 +116,16 @@ test("a pending device history mutation cannot survive pagehide and same-owner r
 // Execute the real capture effects with synthetic auth/browser adapters; no
 // actual member data, browser permission grant or hosted storage is involved.
 function captureLifecycleFixture(src){
- const effects=[],events=new Map();let auth,hold=false,release,calls=0,writes=[];
+ const effects=[],events=new Map();let auth,hold=false,release,calls=0,writes=[],throwNext;
  const user={id:"synthetic-owner",is_anonymous:false},other={id:"other-synthetic-owner",is_anonymous:false};let returnedUser=user,returnedError=null;
  const doc={visibilityState:"visible",addEventListener:(k,f)=>events.set(k,f),removeEventListener:k=>events.delete(k)};
  const win={addEventListener:(k,f)=>events.set(k,f),removeEventListener:k=>events.delete(k)};
- const db={auth:{getUser(){calls++;if(hold){hold=false;return new Promise(resolve=>{release=()=>resolve({data:{user:returnedUser},error:returnedError})})}return Promise.resolve({data:{user:returnedUser},error:returnedError})},onAuthStateChange(f){auth=f;return {data:{subscription:{unsubscribe(){}}}}}}};
+ const db={auth:{getUser(){calls++;if(throwNext){const error=throwNext;throwNext=null;return Promise.reject(error)}if(hold){hold=false;return new Promise(resolve=>{release=()=>resolve({data:{user:returnedUser},error:returnedError})})}return Promise.resolve({data:{user:returnedUser},error:returnedError})},onAuthStateChange(f){auth=f;return {data:{subscription:{unsubscribe(){}}}}}}};
  const body=src.slice(src.indexOf("export default function AccountRecentCapture")).replace("export default ","").replace(/useRef<[^>]+>/g,"useRef").replace("(event:Event)","(event)").replace("expectedOwner:string|null|undefined","expectedOwner").replace(/ as CustomEvent<\{ownerId\?:unknown;target\?:unknown\}>/g,"");
  const args={useEffect:f=>effects.push(f),useRef:v=>({current:v}),usePathname:()=>"/shop",useSearchParams:()=>"",createClient:()=>db,recentTargetForLocation:()=>({kind:"page",page:"shop"}),validRecentId:()=>true,decodeRecentTarget:t=>t,writeDeviceRecent:(id,t)=>{writes.push([id,t]);return true},ACCOUNT_RECENTS_ACTION:"action",document:doc,window:win};
  new Function(...Object.keys(args),body+"\nAccountRecentCapture();")(...Object.values(args));
  const cleanup=effects[0]();effects[1]();
- return {snapshot:()=>({calls,writes:writes.length}),fire:(k,e)=>events.get(k)?.(e),refresh:()=>auth("TOKEN_REFRESHED",{user}),signOut:()=>auth("SIGNED_OUT",null),switchOwner:()=>auth("SIGNED_IN",{user:other}),returnOther:()=>{returnedUser=other},deny:(status)=>{returnedUser=null;returnedError={status}},missing:()=>{returnedUser=null;returnedError=null},restore:()=>{returnedUser=user;returnedError=null},signIn:()=>auth("SIGNED_IN",{user}),owners:()=>writes.map(w=>w[0]),action:(id=user.id)=>events.get("action")({detail:{ownerId:id,target:{kind:"page",page:"drive"}}}),hold:()=>hold=true,release:()=>release(),doc,cleanup};
+ return {snapshot:()=>({calls,writes:writes.length}),fire:(k,e)=>events.get(k)?.(e),refresh:()=>auth("TOKEN_REFRESHED",{user}),signOut:()=>auth("SIGNED_OUT",null),switchOwner:()=>auth("SIGNED_IN",{user:other}),returnOther:()=>{returnedUser=other},deny:(status)=>{returnedUser=null;returnedError={status}},missing:()=>{returnedUser=null;returnedError=null},restore:()=>{returnedUser=user;returnedError=null},signIn:()=>auth("SIGNED_IN",{user}),owners:()=>writes.map(w=>w[0]),action:(id=user.id)=>events.get("action")({detail:{ownerId:id,target:{kind:"page",page:"drive"}}}),reject:error=>{throwNext=error},hold:()=>hold=true,release:()=>release(),doc,cleanup};
 }
 test("device capture cannot reauthorize or write between pagehide and pageshow",async()=>{
  const f=captureLifecycleFixture(readFileSync(new URL("../app/components/AccountRecentCapture.tsx",import.meta.url),"utf8"));
@@ -263,6 +263,21 @@ test("rejected authorization promises retire drawer read and mutation leases",as
    if(definitive){await f.mutate("pause");assert.equal(f.snapshot().writes,0)}
    f.event("visibilitychange");await flushDrawer();assert.deepEqual(f.snapshot(),definitive?{calls:2,rows:0,writes:0}:{calls:3,rows:1,writes:0});
    if(definitive){f.signIn();await flushDrawer();assert.deepEqual(f.snapshot(),{calls:3,rows:1,writes:0})}
+  }finally{f.cleanup()}
+ }
+});
+
+test("rejected capture auth promises retire definitive denials and preserve transient recovery",async()=>{
+ const source=readFileSync(new URL("../app/components/AccountRecentCapture.tsx",import.meta.url),"utf8");
+ for(const [error,definitive] of [[{status:401},true],[{status:403},true],[{name:"AuthSessionMissingError"},true],[{status:503},false],[new Error("network"),false]]){
+  const f=captureLifecycleFixture(source);
+  try{
+   await flushDrawer();assert.deepEqual(f.snapshot(),{calls:1,writes:1});
+   f.reject(error);f.fire("focus");await flushDrawer();f.action();
+   assert.deepEqual(f.snapshot(),{calls:2,writes:1});
+   f.fire("focus");await flushDrawer();f.action();
+   assert.deepEqual(f.snapshot(),definitive?{calls:2,writes:1}:{calls:3,writes:3});
+   if(definitive){f.signIn();await flushDrawer();f.action();assert.deepEqual(f.snapshot(),{calls:3,writes:3})}
   }finally{f.cleanup()}
  }
 });
