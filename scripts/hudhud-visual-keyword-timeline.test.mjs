@@ -1859,3 +1859,29 @@ test("Implicit opening speech must not select a not-yet-narrated subject",()=>{
    assert.equal(sentenceSubject(question,narration,offset),expected,question+" / "+marker);
  }
 });
+
+test("Early Home previews cannot override uncued live narration",()=>{
+ const card=readFileSync(new URL("../app/search/SearchHudHudCardStack.tsx",import.meta.url),"utf8");
+ const expression=card.match(/const displayedPreview=([\s\S]*?);/)?.[1];
+ assert.ok(expression);
+ const select=Function("hasReply","manualPhoto","activeCue","previewCandidate","exactBeat","hudHudPhotoMatchesSpokenCue","matchesContext","return ("+expression+");");
+ const matchesCue=(title,cue)=>matchesContext(title,cue.query);
+ const car={title:"Family minivan with luggage"}, sports={title:"Sports car racing"};
+ const cases=[
+  ["family-road-trip",car],["salah-prayer",{title:"Muslims praying in a mosque"}],
+  ["halal-meals",{title:"Halal food picnic"}],["family-learning",{title:"Children reading educational books"}],
+  ["family-bonding",{title:"Family bonding together outdoors"}]
+ ];
+ for(const [id,valid] of cases){
+  const beat=HUDHUD_PUBLIC_PHOTO_TOPICS.find(t=>t.id===id).query;
+  assert.equal(select(true,null,null,valid,beat,matchesCue,matchesContext),valid);
+  assert.equal(select(true,null,null,sports,beat,matchesCue,matchesContext),null);
+  if(id!=="family-road-trip")assert.equal(select(true,null,null,car,beat,matchesCue,matchesContext),null);
+  assert.equal(select(false,null,null,car,beat,matchesCue,matchesContext),car);
+  assert.equal(select(true,valid,null,car,beat,matchesCue,matchesContext),null);
+  assert.equal(select(true,null,{query:beat},valid,"unrelated",matchesCue,matchesContext),valid);
+  assert.equal(select(true,null,{query:beat},sports,"unrelated",matchesCue,matchesContext),null);
+ }
+ assert.equal(select(true,null,null,car,"",matchesCue,matchesContext),car);
+ assert.equal(select(true,null,null,null,"",matchesCue,matchesContext),null);
+});
