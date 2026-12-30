@@ -33,3 +33,11 @@ test('a pending read fails closed if its caller changes the job or revision',asy
   assert.equal(await pending,undefined);
  }
 });
+test('a pending record cannot acknowledge a changed receipt',async()=>{
+ for(const mutate of [r=>{r.revision++},r=>{r.ownerId=jobId},r=>{r.jobId=ownerId},r=>{r.sha256='d'.repeat(64)},r=>{r.sourceAssets[0]='d'.repeat(64)},r=>{r.seconds=15.05}]){
+  const r={...receipt,sourceAssets:[...receipt.sourceAssets]};let settle,payload;
+  const index=storiesPilotExportIndex({rpc:(_name,p)=>{payload=p;return new Promise(resolve=>{settle=resolve;});}},ownerId);
+  const pending=index.record(r);mutate(r);assert.deepEqual(payload.p_receipt,receipt);settle({data:true});
+  assert.equal(await pending,false);
+ }
+});
