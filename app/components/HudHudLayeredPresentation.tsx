@@ -629,7 +629,7 @@ export default function HudHudLayeredPresentation({
     activeVisualBeat,activeVisualSubject,activeBeatCategory,currentNamedPlace,screenPosterStory,visualQuestion,line.content]);
  // A repeated spoken topic can occur in separate numbered beats. Decode
  // and director identity must include the beat, not just the search phrase.
- const visualBeatKey=JSON.stringify([visualIndex,syncedCue?.query.trim().toLowerCase()||null]);
+ const visualBeatKey=JSON.stringify([visualIndex,(syncedCue?.query||exactBeat||"").trim().toLowerCase()||null]);
  const directedPhoto=useHudHudSinglePhotoDirector({
   presentationKey,sceneKey:JSON.stringify([compound||"",visualBeatKey]),
   contenders:photoContenders,spokenContext:syncedCue?.query||scenes[visualIndex]?.narration||"",manualScene:browsing,
