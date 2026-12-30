@@ -73,9 +73,10 @@ test("clean 1LiveReCents shell does not turn owner verification into fake activi
 function drawerLifecycleFixture(source){
  const effect=source.slice(source.indexOf(" useEffect(()=>{\n  live.current=true"),source.indexOf("\n const update=async"))
   .replace(/^ useEffect\(\(\)=>\{/,"").replace(/\},\[ownerId\]\);$/,"").replace(/:Event\b|:StorageEvent\b| as CustomEvent/g,"");
- const update=source.slice(source.indexOf(" const update=async"),source.indexOf("\n // One visible entry per destination"))
+ const update=source.slice(source.indexOf(" const update=async"),source.indexOf("\n const navigateRecent=async"))
   .replace('action:"clear"|"pause"|"enable"',"action");
- const events=new Map(),ref=()=>({current:false});let auth,calls=0,rows=[],writes=0,holdNext=false,release,throwNext;
+ const navigateSource=source.slice(source.indexOf(" const navigateRecent=async"),source.indexOf("\n // One visible entry per destination")).replace("href:string","href");
+ const events=new Map(),ref=()=>({current:false});let auth,calls=0,rows=[],writes=0,holdNext=false,release,throwNext,consent=true,stored=true;const navigations=[];
  const doc={hidden:false,visibilityState:"visible",addEventListener:(k,f)=>events.set(k,f),removeEventListener:k=>events.delete(k)};
  const win={addEventListener:(k,f)=>events.set(k,f),removeEventListener:k=>events.delete(k),confirm:()=>true,dispatchEvent:()=>true};
  const user={id:"synthetic-owner",is_anonymous:false};
@@ -85,12 +86,13 @@ function drawerLifecycleFixture(source){
  const classify=source.match(/const definitiveAuthError=(.*);/);if(!classify)throw Error("Missing auth failure classifier");const definitiveAuthError=new Function("return "+classify[1].replace(":unknown",""))();
  const args={definitiveAuthError,live:ref(),verified:ref(),actionEpoch:{current:0},retireAuth:ref(),setRows:v=>rows=v,setConsented:()=>{},setPaused:()=>{},setPhase:()=>{},setOpen:()=>{},setNotice:()=>{},
   recentStorageKey:()=>"fixture-key",ownerId:user.id,createClient:()=>db,document:doc,window:win,
-  localStorage:{getItem:()=>"0",setItem:()=>writes++,removeItem:()=>writes++},hasDeviceRecentConsent:()=>true,
-  readAccountRecents:()=>["synthetic-private-row"],RECENTS_PAUSE_SUFFIX:":pause",RECENTS_CONSENT_SUFFIX:":consent",RECENTS_CONSENT_VALUE:"yes",
+  localStorage:{getItem:()=>"0",setItem:()=>writes++,removeItem:()=>writes++},hasDeviceRecentConsent:()=>consent,
+  readAccountRecents:()=>stored?[{target:{href:"/messages?conversation=fixture"}}]:[],recentTargetView:target=>target,onNavigate:href=>navigations.push(href),RECENTS_PAUSE_SUFFIX:":pause",RECENTS_CONSENT_SUFFIX:":consent",RECENTS_CONSENT_VALUE:"yes",
   ACCOUNT_RECENTS_CHANGED:"changed",CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail}}};
  const cleanup=new Function(...Object.keys(args),effect)(...Object.values(args));
  const mutate=new Function(...Object.keys(args),update+"\nreturn update;")(...Object.values(args));
- return {snapshot:()=>({calls,rows:rows.length,writes}),event:k=>events.get(k)(),refresh:()=>auth("TOKEN_REFRESHED",{user}),signOut:()=>auth("SIGNED_OUT",null),switchOwner:()=>auth("SIGNED_IN",{user:{id:"other-synthetic-owner",is_anonymous:false}}),signIn:()=>auth("SIGNED_IN",{user}),
+ const navigate=new Function(...Object.keys(args),navigateSource+"\nreturn navigateRecent;")(...Object.values(args));
+ return {navigate,navigations:()=>navigations.slice(),revoke:()=>{consent=false},remove:()=>{stored=false},snapshot:()=>({calls,rows:rows.length,writes}),event:k=>events.get(k)(),refresh:()=>auth("TOKEN_REFRESHED",{user}),signOut:()=>auth("SIGNED_OUT",null),switchOwner:()=>auth("SIGNED_IN",{user:{id:"other-synthetic-owner",is_anonymous:false}}),signIn:()=>auth("SIGNED_IN",{user}),
   deny:(error,user=null)=>{reply.error=error;reply.data.user=user},restore:()=>{reply.error=null;reply.data.user=user},reject:error=>{throwNext=error},hold:()=>{holdNext=true},release:()=>release(),mutate,cleanup};
 }
 const flushDrawer=async()=>{for(let i=0;i<8;i++)await Promise.resolve()};
@@ -355,4 +357,33 @@ test("verified account switch does not copy a still-mounted private entity route
    assert.deepEqual(f.targets(),[target,{kind:"page",page:"drive"}]);
   }finally{f.cleanup()}
  }
+});
+
+
+test("device recent navigation revalidates the verified owner and the retained consented row",async()=>{
+ const source=readFileSync(new URL("../app/search/AccountRecentGroups.tsx",import.meta.url),"utf8");
+ const href="/messages?conversation=fixture";
+ for(const invalidate of ["none","signout","switch","refresh","pagehide","deny","revoke","remove","unmount","unknown"]){
+  const f=drawerLifecycleFixture(source);let cleaned=false;
+  try{
+   await flushDrawer();assert.equal(f.snapshot().rows,1);
+   f.hold();const pending=f.navigate(invalidate==="unknown"?"/unknown":href);
+   if(invalidate==="signout")f.signOut();
+   if(invalidate==="switch")f.switchOwner();
+   if(invalidate==="refresh")f.refresh();
+   if(invalidate==="pagehide")f.event("pagehide");
+   if(invalidate==="deny")f.deny({status:403});
+   if(invalidate==="revoke")f.revoke();
+   if(invalidate==="remove")f.remove();
+   if(invalidate==="unmount"){f.cleanup();cleaned=true}
+   f.release();await pending;await flushDrawer();
+   assert.deepEqual(f.navigations(),invalidate==="none"?[href]:[]);
+   assert.equal(f.snapshot().writes,0);
+  }finally{if(!cleaned)f.cleanup()}
+ }
+ const f=drawerLifecycleFixture(source);
+ try{await flushDrawer();f.reject({status:401});await f.navigate(href);assert.deepEqual(f.navigations(),[]);assert.equal(f.snapshot().rows,0);
+  f.restore();f.event("visibilitychange");await flushDrawer();await f.navigate(href);assert.deepEqual(f.navigations(),[]);
+  f.signIn();await flushDrawer();await f.navigate(href);assert.deepEqual(f.navigations(),[href]);
+ }finally{f.cleanup()}
 });

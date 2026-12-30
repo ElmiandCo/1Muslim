@@ -79,6 +79,23 @@ export default function AccountRecentGroups({ownerId,onNavigate}:{ownerId:string
    window.dispatchEvent(new CustomEvent(ACCOUNT_RECENTS_CHANGED,{detail:{ownerId}}));
   }catch(error){if(live.current&&actionEpoch.current===lease&&!document.hidden){if(authPending)retireAuth.current(definitiveAuthError(error));setNotice("Could not update device history.")}}
  };
+ const navigateRecent=async(href:string)=>{
+  const key=recentStorageKey(ownerId);
+  if(!key||!live.current||!verified.current||document.hidden)return;
+  const lease=actionEpoch.current;
+  let authPending=true;
+  try{
+   const {data:{user},error}=await createClient().auth.getUser();authPending=false;
+   if(!live.current||!verified.current||document.hidden||actionEpoch.current!==lease)return;
+   if(error||user?.id!==ownerId||user.is_anonymous){retireAuth.current(error?definitiveAuthError(error):true);return}
+   // A row can be removed or consent revoked while authorization is pending.
+   if(!hasDeviceRecentConsent(key)||!readAccountRecents(localStorage.getItem(key)).some(row=>recentTargetView(row.target)?.href===href))return;
+   actionEpoch.current++;
+   onNavigate(href);
+  }catch(error){
+   if(live.current&&actionEpoch.current===lease&&!document.hidden){if(authPending)retireAuth.current(definitiveAuthError(error));setNotice("Could not open device activity.")}
+  }
+ };
  // One visible entry per destination within the current week; older activity
  // remains discoverable in its own Prior Week section.
  const now=Date.now(),weekStart=new Date(now);
@@ -120,9 +137,9 @@ export default function AccountRecentGroups({ownerId,onNavigate}:{ownerId:string
  return <section ref={root} className="smhRecentGroups" aria-label="Recent app activity">
   <label className="smhLrcSearch"><span className="smhRecentScreenReader">Search recent activity</span><input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Search your activity" autoComplete="off" aria-label="Search recent activity"/></label>
   {groups.length>0&&<div className="smhRecentGroupIntro"><strong>This Week</strong><span>{current.length} topics</span></div>}
-  {groups.map((group,index)=>{const groupKey="current:"+group.group;return <RecentGroupCard key={groupKey} groupKey={groupKey} group={group} index={index} expanded={open.includes(groupKey)} toggle={()=>setOpen(v=>v.includes(groupKey)?v.filter(x=>x!==groupKey):[...v,groupKey])} onNavigate={onNavigate}/>})}
+  {groups.map((group,index)=>{const groupKey="current:"+group.group;return <RecentGroupCard key={groupKey} groupKey={groupKey} group={group} index={index} expanded={open.includes(groupKey)} toggle={()=>setOpen(v=>v.includes(groupKey)?v.filter(x=>x!==groupKey):[...v,groupKey])} onNavigate={href=>void navigateRecent(href)}/>})}
   {priorGroups.length>0&&<div className="smhRecentGroupIntro"><strong>Prior Week</strong><span>{prior.length} topics</span></div>}
-  {priorGroups.map((group,index)=>{const groupKey="prior:"+group.group;return <RecentGroupCard key={groupKey} groupKey={groupKey} group={group} index={groups.length+index} expanded={open.includes(groupKey)} toggle={()=>setOpen(v=>v.includes(groupKey)?v.filter(x=>x!==groupKey):[...v,groupKey])} onNavigate={onNavigate}/>})}
+  {priorGroups.map((group,index)=>{const groupKey="prior:"+group.group;return <RecentGroupCard key={groupKey} groupKey={groupKey} group={group} index={groups.length+index} expanded={open.includes(groupKey)} toggle={()=>setOpen(v=>v.includes(groupKey)?v.filter(x=>x!==groupKey):[...v,groupKey])} onNavigate={href=>void navigateRecent(href)}/>})}
   {needle&&!matching.length&&<p role="status">No matching recent activity.</p>}
   <details className="smhRecentPrivacy"><summary>Activity privacy{!consented?" · off":paused?" · paused":""}</summary><p>If enabled, keeps up to 50 supported app activities for up to 30 days on this device, including supported page visits and links to opened profiles, posts and conversations. Separate from AI memory. No passwords, form values, message content or deleted text.</p>{consented?<button type="button" onClick={()=>void update("pause")}>{paused?"Resume activity":"Pause activity"}</button>:<button type="button" onClick={()=>void update("enable")}>Enable device activity</button>}<button type="button" onClick={()=>void update("clear")}>Stop &amp; clear activity</button></details>
   {notice&&<p role="status">{notice}</p>}
