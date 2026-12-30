@@ -11,11 +11,13 @@ import {RIBBON_STRANDS,strandPath} from "../lib/hudhud-ribbon";
  */
 type Props={
  listening:boolean;speaking:boolean;preparing:boolean;paused:boolean;
- transcript:string;heardText:string;answer:string;onTalk?:()=>void;
+ transcript:string;heardText:string;answer:string;night:boolean;onTalk?:()=>void;
  bands:HudHudAudioBands;
 };
-export default function HudHudHomeVisualizer({listening,speaking,preparing,paused,transcript,heardText,answer,onTalk,bands}:Props){
+export default function HudHudHomeVisualizer({listening,speaking,preparing,paused,transcript,heardText,answer,night,onTalk,bands}:Props){
  const [preset,setPreset]=useState(0);
+ // Begin with a clean day/night canvas; horizontal swipes reveal living ribbons.
+ const [revealed,setRevealed]=useState(false);
  const [lastSwipe,setLastSwipe]=useState<"left"|"right"|null>(null);
  const uid=useId().replace(/:/g,"");
  const origin=useRef<{x:number;y:number;id:number}|null>(null);
@@ -29,7 +31,7 @@ export default function HudHudHomeVisualizer({listening,speaking,preparing,pause
  const choose=(direction:-1|1)=>{
   const next=(preset+direction+VISUALIZERS.length)%VISUALIZERS.length;
   saveVisualizer(next);
-  setPreset(next);setLastSwipe(direction===1?"left":"right");
+  setPreset(next);setRevealed(true);setLastSwipe(direction===1?"left":"right");
   if(swipeTimeout.current)clearTimeout(swipeTimeout.current);
   swipeTimeout.current=setTimeout(()=>setLastSwipe(null),610);
  };
@@ -43,12 +45,12 @@ export default function HudHudHomeVisualizer({listening,speaking,preparing,pause
   if(event.target instanceof Element&&event.target.closest("button,a,input,textarea,select"))return;
   const dx=event.clientX-start.x,dy=event.clientY-start.y;
   if(Math.abs(dx)>=44&&Math.abs(dx)>Math.abs(dy)*1.2){choose(dx<0?1:-1);return}
-  if(Math.hypot(dx,dy)<15)onTalk?.();
+  if(Math.hypot(dx,dy)<15){setRevealed(false);onTalk?.()}
  };
  const onKey=(event:ReactKeyboardEvent<HTMLElement>)=>{
   if(event.target!==event.currentTarget)return;
   if(event.key==="ArrowLeft"||event.key==="ArrowRight"){event.preventDefault();choose(event.key==="ArrowRight"?1:-1)}
-  if(event.key==="Enter"||event.key===" "){event.preventDefault();onTalk?.()}
+  if(event.key==="Enter"||event.key===" "){event.preventDefault();setRevealed(false);onTalk?.()}
  };
  const userText=transcript.trim();
  const text=userText||speaking&&answer.trim()||preparing&&"Thinking…"
@@ -56,7 +58,7 @@ export default function HudHudHomeVisualizer({listening,speaking,preparing,pause
  const identity=userText||!speaking&&!preparing&&heardText.trim()?"You":speaking?"HudHud":preparing?"HudHud":"";
  return <section className="hhMiddleVisualizer" aria-label="Speech visualizer. Tap to speak, swipe left or right to change colors."
   role="button" tabIndex={0} onPointerDown={onDown} onPointerUp={onUp} onPointerCancel={()=>origin.current=null}
-  onKeyDown={onKey} data-visualizer={preset} data-swipe={lastSwipe||"none"}
+  onKeyDown={onKey} data-visualizer={preset} data-swipe={lastSwipe||"none"} data-revealed={revealed?"true":"false"} data-night={night?"true":"false"}
   data-listening={listening?"true":"false"} data-speaking={speaking?"true":"false"}>
   <div className="hhMiddleAmbient" aria-hidden="true">
    <svg className="hhMiddleStaticWaves" viewBox="0 0 600 120" preserveAspectRatio="none">
@@ -75,7 +77,7 @@ export default function HudHudHomeVisualizer({listening,speaking,preparing,pause
   </div>}
   <div className="hhMiddleVisualizerBottom" aria-hidden="true">
    <span className="hhMiddlePreset" key={preset}>{VISUALIZERS[preset].name}</span>
-   <span>{listening?"Listening":speaking?"Speaking":preparing?"Responding":"Swipe colors · Tap to speak"}</span>
+   <span>{listening?"Listening":speaking?"Speaking":preparing?"Responding":"Swipe or tap to speak"}</span>
   </div>
  </section>;
 }
