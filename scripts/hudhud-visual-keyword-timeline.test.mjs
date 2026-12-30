@@ -1278,7 +1278,7 @@ test("Repeated spoken photo topic cannot inherit another numbered beat's decode 
  const beatExpr=source.match(/const visualBeatKey=(.*);/)[1];
  const pictureExpr=source.match(/const pictureKey=(.*);/)[1];
  const directorExpr=source.match(/presentationKey,sceneKey:(.*),/)[1];
- const scope=new Function("presentationKey","visualIndex","syncedCue","portraitMode","compound",
+ const scope=new Function("presentationKey","visualIndex","syncedCue","portraitMode","compound","exactBeat",
   "const visualBeatKey="+beatExpr+";return ["+pictureExpr+","+directorExpr+"];");
  const a=scope("turn-a",0,{query:"Family prayer"},false,null);
  const b=scope("turn-a",1,{query:"Family prayer"},false,null);
@@ -1289,6 +1289,10 @@ test("Repeated spoken photo topic cannot inherit another numbered beat's decode 
  assert.notEqual(a[0],scope("turn-a",0,{query:"Family prayer"},true,null)[0]);
  assert.notEqual(a[0],scope("turn-a",0,{query:"Halal meals"},false,null)[0]);
  assert.notEqual(scope("turn-a",0,null,false,null)[0],scope("turn-a",1,null,false,null)[0]);
+ assert.notEqual(scope("turn-a",0,null,false,null,"family prayer")[0],scope("turn-a",0,null,false,null,"halal meals")[0]);
+ assert.notEqual(scope("turn-a",0,null,false,null,"family prayer")[1],scope("turn-a",0,null,false,null,"halal meals")[1]);
+ assert.deepEqual(scope("turn-a",0,null,false,null,"family prayer"),scope("turn-a",0,null,false,null," FAMILY PRAYER "));
+ assert.deepEqual(scope("turn-a",0,{query:"family prayer"},false,null,"halal meals"),scope("turn-a",0,{query:"family prayer"},false,null,"family prayer"));
  assert.ok(source.includes("syncedPhoto?.src,syncedPhoto?.title,syncedPhoto?.source,syncedCue"));
 });
 
