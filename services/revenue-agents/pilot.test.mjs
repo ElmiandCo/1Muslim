@@ -21,7 +21,7 @@ test("offline pilot emits all five review-only roles",()=>{
  assert.equal(report.storefront.length,3);
  assert.ok(report.storefront.every(c=>c.published===false&&c.reviewRequired===true));
  assert.equal(report.traffic.length,4);
- assert.ok(report.traffic.every(plan=>plan.published===false&&plan.ownerApprovalRequired===true&&plan.destination==="standalone-buying-guide"));
+ assert.ok(report.traffic.every(plan=>plan.published===false&&plan.ownerApprovalRequired===true&&plan.destination==="standalone-buying-guide"&&/^\/guides\/[a-z0-9-]+\.html$/.test(plan.sitePath)));
  assert.ok(report.traffic.every(plan=>plan.channels.some(c=>c.channel==="pinterest")&&plan.channels.some(c=>c.channel==="email-newsletter")));
  assert.equal(report.paidModeEnabled,false);
  assert.equal(report.apiCalls,0);

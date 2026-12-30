@@ -11,8 +11,9 @@ test("traffic plans stay review-only and unpublished",()=>{
  assert.equal(plans[0].paidPromotion,false);
  assert.equal(plans[0].ownerApprovalRequired,true);
  assert.equal(plans[0].destination,STANDALONE_HUB);
+ assert.equal(plans[0].sitePath,"/guides/prayer-essentials.html");
  assert.deepEqual(plans[0].channels.map(c=>c.channel),[...TRAFFIC_CHANNELS]);
- assert.ok(plans[0].channels.every(c=>c.published===false&&c.ownerApprovalRequired===true&&c.destination===STANDALONE_HUB&&c.paidPromotion===false));
+ assert.ok(plans[0].channels.every(c=>c.published===false&&c.ownerApprovalRequired===true&&c.destination===STANDALONE_HUB&&c.sitePath==="/guides/prayer-essentials.html"&&c.paidPromotion===false));
 });
 
 test("owner-chosen organic channels all route to the standalone hub",()=>{
@@ -24,4 +25,5 @@ test("owner-chosen organic channels all route to the standalone hub",()=>{
 test("invalid traffic topics fail closed",()=>{
  assert.throws(()=>buildTrafficPlans(null));
  assert.throws(()=>buildTrafficPlans([{id:1,title:"x"}]));
+ assert.throws(()=>buildTrafficPlans([{id:"unknown-topic",title:"Unknown"}]));
 });

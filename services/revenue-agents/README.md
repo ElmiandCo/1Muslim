@@ -4,7 +4,10 @@ Separate from all 1Muslim runtime routes. Run locally using Node 22:
 ```sh
 node services/revenue-agents/run-tests.mjs
 node services/revenue-agents/run.mjs
+node services/revenue-agents/site/build.mjs
 ```
+
+The unpublished buying-guide hub lives in `services/revenue-agents/site/`. Build instructions and the pre-publish checklist are in `site/README.md`. Generated HTML goes to `site/dist/` and is not committed.
 
 That single test command runs every `*.test.mjs` file in `services/revenue-agents`. Core tests do not import `app/` and can run from a copy of this directory alone. App-specific 1Shop landing and CSS checks remain in the suite and skip automatically when `app/` is absent. Affiliate category and product-link helpers live in `affiliate-links.mjs`; a parity test compares them with `app/lib/one-shop-amazon.ts` only when that file is present.
 

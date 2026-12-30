@@ -20,9 +20,15 @@ export function campaignAttribution(campaignId,surface){
 // Independent-channel label for the standalone buying-guide hub and owner-chosen
 // organic channels. Validation only; this does not log, send or generate clicks.
 const INDEPENDENT_CHANNELS=Object.freeze(["standalone-buying-guide","pinterest","youtube-shorts","tiktok-shorts","instagram","x","email-newsletter"]);
+const COLLECTION_CAMPAIGNS=Object.freeze({"prayer-mats":"ramadan-prayer-space",quran:"ramadan-quran-reading",hijabs:"ramadan-modest-essentials"});
+const GUIDE_IDS=Object.freeze(["quran-books","modest-apparel","prayer-essentials","jerusalem-palestine"]);
+const COLLECTION_IDS=Object.freeze(["prayer-mats","quran","quran-stands","tasbih","hijabs","abayas","thobes","kufis","seerah","arabic-learning","decor","gifts","oud"]);
 export function independentChannelAttribution(campaignId,channel){
- if(!CAMPAIGNS.some(c=>c.campaignId===campaignId)||!INDEPENDENT_CHANNELS.includes(channel))return null;
- return {campaignId,channel,surface:"standalone-buying-guide",event:"affiliate-outbound-intent"};
+ if(typeof campaignId!=="string"||!INDEPENDENT_CHANNELS.includes(channel))return null;
+ const id=COLLECTION_CAMPAIGNS[campaignId]??campaignId;
+ if(CAMPAIGNS.some(c=>c.campaignId===id)||GUIDE_IDS.includes(campaignId)||COLLECTION_IDS.includes(campaignId))
+  return {campaignId:id,channel,surface:"standalone-buying-guide",event:"affiliate-outbound-intent"};
+ return null;
 }
 
 // Rank only the catalog entries supplied by the existing storefront.

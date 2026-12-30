@@ -3,7 +3,7 @@ import {PILOT_BUDGET_CENTS,ROLE_IDS,ROLE_INITIAL_MICROS} from './budget-policy.m
 import {buildStorefrontCampaigns} from './storefront-campaigns.mjs';
 import {buildTrafficPlans} from './traffic-campaigns.mjs';
 import {AMAZON_COLLECTIONS} from './affiliate-links.mjs';
-const TOPICS = [
+export const TOPICS = [
   {
     "id": "quran-books",
     "title": "Qur’an and Islamic books",
