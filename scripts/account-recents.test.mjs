@@ -281,3 +281,20 @@ test("rejected capture auth promises retire definitive denials and preserve tran
   }finally{f.cleanup()}
  }
 });
+
+test("capture binds the initial verified owner and requires an auth event after an unexpected identity change",async()=>{
+ const source=readFileSync(new URL("../app/components/AccountRecentCapture.tsx",import.meta.url),"utf8");
+ for(const transient of [false,true]){
+  const f=captureLifecycleFixture(source);
+  try{
+   await flushDrawer();assert.deepEqual(f.owners(),["synthetic-owner"]);
+   if(transient){f.deny(503);f.fire("focus");await flushDrawer();f.restore()}
+   f.returnOther();f.fire("focus");await flushDrawer();f.action("other-synthetic-owner");
+   assert.deepEqual(f.owners(),["synthetic-owner"]);
+   f.restore();f.fire("focus");f.fire("visibilitychange");await flushDrawer();f.action();
+   assert.deepEqual(f.owners(),["synthetic-owner"]);
+   f.returnOther();f.switchOwner();await flushDrawer();f.action("other-synthetic-owner");
+   assert.deepEqual(f.owners(),["synthetic-owner","other-synthetic-owner","other-synthetic-owner"]);
+  }finally{f.cleanup()}
+ }
+});

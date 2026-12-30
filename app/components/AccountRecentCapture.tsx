@@ -12,7 +12,7 @@ export default function AccountRecentCapture(){
  const route=recentTargetForLocation(pathname||"/",search?.toString()||"");current.current=route;
  const key=route?JSON.stringify(route):"";
  useEffect(()=>{
-  let disposed=false,epoch=0,pageSuspended=false;let expectedOwner:string|null|undefined;const db=createClient();
+  let disposed=false,epoch=0,pageSuspended=false;let expectedOwner:string|null|undefined;let identityVerified=false;const db=createClient();
   const record=()=>{const target=current.current,id=owner.current;if(disposed||pageSuspended||!id||!target||document.visibilityState==="hidden")return;
    const signature=JSON.stringify(target);if(signature===last.current)return;last.current=signature;writeDeviceRecent(id,target)};
   // Read current visibility through a function: it can change while auth is pending.
@@ -20,7 +20,15 @@ export default function AccountRecentCapture(){
   const verify=async()=>{if(disposed||pageSuspended||isHidden()||expectedOwner===null)return;const ticket=++epoch;try{const {data:{user},error}=await db.auth.getUser();if(disposed||pageSuspended||isHidden()||ticket!==epoch)return;
     // Definitive denial retires the owner until a fresh auth event; network errors remain retryable.
     if((error&&(error.status===401||error.status===403||error.name==="AuthSessionMissingError"))||(!error&&(!user||user.is_anonymous)))expectedOwner=null;
-    const next=!error&&user&&!user.is_anonymous&&validRecentId(user.id)&&(expectedOwner===undefined||expectedOwner===user.id)?user.id:null;if(next!==owner.current){owner.current=next;last.current=null}record();
+    // Bind the initial verified identity, even before the auth subscription emits.
+    // A different identity after successful verification cannot silently take over.
+    if(!error&&user&&!user.is_anonymous&&validRecentId(user.id)){
+     if(identityVerified&&expectedOwner!==user.id)expectedOwner=null;
+     else if(expectedOwner===undefined)expectedOwner=user.id;
+    }
+    const next=!error&&user&&!user.is_anonymous&&validRecentId(user.id)&&expectedOwner===user.id?user.id:null;
+    if(next)identityVerified=true;
+    if(next!==owner.current){owner.current=next;last.current=null}record();
    }catch(error){if(!disposed&&ticket===epoch){if(error&&typeof error==="object"&&(("status" in error&&(error.status===401||error.status===403))||("name" in error&&error.name==="AuthSessionMissingError")))expectedOwner=null;owner.current=null;last.current=null}}};
   const action=(event:Event)=>{const detail=(event as CustomEvent<{ownerId?:unknown;target?:unknown}>).detail;
    if(disposed||pageSuspended||!owner.current||detail?.ownerId!==owner.current||document.visibilityState==="hidden")return;
@@ -32,6 +40,7 @@ export default function AccountRecentCapture(){
    if(disposed)return;
    // Bind fresh verification to the announced account and retire queued work on sign-out.
    const announced=event!=="SIGNED_OUT"&&session&&!session.user.is_anonymous&&validRecentId(session.user.id)?session.user.id:null;
+   if(expectedOwner!==announced)identityVerified=false;
    expectedOwner=announced;
    if(!announced||announced!==owner.current){epoch++;owner.current=null;last.current=null}
    const ticket=epoch;
