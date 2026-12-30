@@ -80,6 +80,7 @@ type Props={night?:boolean;question:string;requestId:number;voiceOn:boolean;onSp
  */
 export default function SearchGuestHudHudHome({night=false,localCommands,submittedScene,question,requestId,voiceOn,onSpeakerToggle,onOpenResults,onVoiceQuestion,onPublicSearch,registerMicStop,registerMicToggle,registerMicPowerToggle,registerMicDecline,onMicStateChange,onMicPowerStateChange,composer,onRequestBegin}:Props){
  const router=useRouter();
+ useEffect(()=>{setHudHudVoiceAccount(null)},[]);
  const [conversation]=useState(createHomeConversation);
  const fallbackPort:FusionPort=useRef(null);
  const fusionPort=localCommands??fallbackPort;
