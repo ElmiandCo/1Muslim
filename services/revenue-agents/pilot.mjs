@@ -2,7 +2,7 @@
 import {PILOT_BUDGET_CENTS,ROLE_IDS,ROLE_INITIAL_MICROS} from './budget-policy.mjs';
 import {buildStorefrontCampaigns} from './storefront-campaigns.mjs';
 import {buildTrafficPlans} from './traffic-campaigns.mjs';
-import {AMAZON_COLLECTIONS} from './affiliate-links.mjs';
+import {AMAZON_COLLECTIONS,AMAZON_AFFILIATE_DISCLOSURE} from './affiliate-links.mjs';
 export const TOPICS = [
   {
     "id": "quran-books",
@@ -45,7 +45,7 @@ export const TOPICS = [
 export function buildDraft(topicId){
  const topic=TOPICS.find(t=>t.id===topicId);
  if(!topic) throw new Error("Unknown approved topic");
- return {status:"requires-owner-review",topicId:topic.id,title:topic.guide,body:topic.checks.join(" "),productLinks:[],requiredChecks:["Verify actual products and approved-site eligibility.","Obtain authorized affiliate links through Associates Central.","Review original content and disclose paid links near each link."],disclosure:"As an Amazon Associate I earn from qualifying purchases.",paidLinkDisclosure:"Paid link",published:false};
+ return {status:"requires-owner-review",topicId:topic.id,title:topic.guide,body:topic.checks.join(" "),productLinks:[],requiredChecks:["Verify actual products and approved-site eligibility.","Obtain authorized affiliate links through Associates Central.","Review original content and disclose paid links near each link."],disclosure:AMAZON_AFFILIATE_DISCLOSURE,paidLinkDisclosure:"Paid link",published:false};
 }
 
 export function analyzePeriod(metrics){

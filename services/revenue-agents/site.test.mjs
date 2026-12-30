@@ -45,7 +45,9 @@ test("site build is deterministic, disclosed, tagged and free of external script
   assert.ok(pages.length>=20);
   for(const file of pages){
    const html=readFileSync(file,"utf8");
+   assert.equal(AMAZON_AFFILIATE_DISCLOSURE,"As an Amazon Associate, we earn from qualifying purchases.");
    assert.match(html,new RegExp(AMAZON_AFFILIATE_DISCLOSURE.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")));
+   assert.doesNotMatch(html,/As an Amazon Associate I earn from qualifying purchases\./);
    assert.doesNotMatch(html,/<script[\s>]/i);
    assert.doesNotMatch(html,/https?:\/\/[^"' ]+\.js/i);
    const links=[...html.matchAll(/href="(https:\/\/www\.amazon\.com\/[^"]+)"/g)].map(m=>m[1].replaceAll("&amp;","&"));

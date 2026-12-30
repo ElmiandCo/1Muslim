@@ -12,7 +12,7 @@ test("offline pilot generates four review-only campaigns and no paid calls",()=>
   assert.equal(draft.status,"requires-owner-review");
   assert.equal(draft.published,false);
   assert.deepEqual(draft.productLinks,[]);
-  assert.match(draft.disclosure,/Amazon Associate/);
+  assert.equal(draft.disclosure,"As an Amazon Associate, we earn from qualifying purchases.");
  }
 });
 test("offline pilot emits all five review-only roles",()=>{

@@ -4,7 +4,7 @@ import {AMAZON_COLLECTIONS,AMAZON_ASSOCIATE_TAG,AMAZON_AFFILIATE_DISCLOSURE,amaz
 
 test("standalone catalog keeps the approved tag, disclosure and 13 category links",()=>{
  assert.equal(AMAZON_ASSOCIATE_TAG,"1muslimshop-20");
- assert.match(AMAZON_AFFILIATE_DISCLOSURE,/Amazon Associate/);
+ assert.equal(AMAZON_AFFILIATE_DISCLOSURE,"As an Amazon Associate, we earn from qualifying purchases.");
  assert.equal(AMAZON_COLLECTIONS.length,13);
  assert.equal(new Set(AMAZON_COLLECTIONS.map(item=>item.id)).size,13);
  for(const item of AMAZON_COLLECTIONS){

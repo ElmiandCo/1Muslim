@@ -1,7 +1,7 @@
 // Standalone Amazon Associates link helpers for the independent revenue agents.
 // Derived from app/lib/one-shop-amazon.ts. No credentials, scraping, prices or stock claims.
 export const AMAZON_ASSOCIATE_TAG="1muslimshop-20";
-export const AMAZON_AFFILIATE_DISCLOSURE="As an Amazon Associate I earn from qualifying purchases.";
+export const AMAZON_AFFILIATE_DISCLOSURE="As an Amazon Associate, we earn from qualifying purchases.";
 export const AMAZON_COLLECTIONS=Object.freeze([
  Object.freeze({id:"prayer-mats",group:"Worship",title:"Prayer mats",query:"Muslim prayer mat salah rug",tip:"Choose a mat with suitable dimensions, a clean surface and a backing appropriate for your floor."}),
  Object.freeze({id:"quran",group:"Worship",title:"Qur’an editions",query:"The Clear Quran Mustafa Khattab English translation paperback",tip:"Check the translator, publisher, language and whether Arabic text is included."}),

@@ -37,7 +37,7 @@ Do not publish until every item is done:
 2. Amazon Associates registration of the exact public site URL.
 3. Domain choice and DNS under owner control.
 4. Static host choice that does not depend on the 1Muslim app.
-5. Confirm the live pages still show “As an Amazon Associate I earn from qualifying purchases” near links and on every page.
+5. Confirm the live pages still show “As an Amazon Associate, we earn from qualifying purchases.” near links and on every page.
 6. Confirm there are still no tracking scripts, cookies or wired newsletter forms unless separately approved.
 7. Confirm Pinterest, X, Instagram, shorts and newsletter drafts still point at the approved site paths and remain unpublished until owner approval.
 8. Keep paid providers, ads and automated posting off.
