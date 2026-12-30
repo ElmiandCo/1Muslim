@@ -1,6 +1,7 @@
 "use client";
 import {playbackGuard} from "./hudhud-playback-echo";
 import {HUDHUD_OUTPUT_ENERGY,soundEnergy} from "./hudhud-ribbon";
+import {readHudHudVoiceSpeed} from "./hudhud-voice-speed";
 
 /** HudHud owns one audible reply at a time. Recognition is suspended by the
  * caller before playback; this player never opens a microphone.
@@ -215,7 +216,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
   return new Promise<boolean>(resolve=>{
    const synth=window.speechSynthesis;
    const utterance=new SpeechSynthesisUtterance(text);fallback=utterance;
-   utterance.lang="en-US";utterance.rate=Math.max(1,Math.min(2,events?.rate??1));utterance.pitch=1;
+   utterance.lang="en-US";utterance.rate=Math.max(1,Math.min(2,events?.rate??readHudHudVoiceSpeed()));utterance.pitch=1;
    let done=false;
    const cancel=watchPlayback(Math.min(120000,Math.max(20000,text.length*125)),()=>finish(false));
    const finish=(ok:boolean)=>{if(done)return;done=true;cancel();if(fallback===utterance)fallback=null;settle=null;resolve(ok)};
@@ -236,7 +237,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
  // Chunked PCM can become audible before the entire reply has been synthesized.
  // Keep small sample buffers scheduled back-to-back to prevent Safari gaps.
  async function playStream(text:string,turn:number,onStart?:()=>void,events?:HudHudVoiceTiming):Promise<{played:boolean;started:boolean}>{
-  const rate=Math.max(1,Math.min(2,events?.rate??1));
+  const rate=Math.max(1,Math.min(2,events?.rate??readHudHudVoiceSpeed()));
   const ctx=context;
   if(!ctx||ctx.state!=="running"||epoch!==turn)return {played:false,started:false};
   let started=false;
@@ -342,7 +343,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
    if(bytes.size===0)return await nativeSpeak(text,turn,onStart,events);
    objectUrl=URL.createObjectURL(bytes);
    const player=new Audio(objectUrl);
-   player.playbackRate=Math.max(1,Math.min(2,events?.rate??1));
+   player.playbackRate=Math.max(1,Math.min(2,events?.rate??readHudHudVoiceSpeed()));
    player.preload="auto";player.setAttribute("playsinline","");audio=player;
    // Only attach to an already unlocked context. Plain HTML playback
    // stays available on browsers without Web Audio output analysis.
