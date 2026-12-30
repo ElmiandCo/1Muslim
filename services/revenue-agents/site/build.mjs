@@ -7,6 +7,7 @@ import {renderAbout,renderCollection,renderGuide,renderHome,renderPrivacy,render
 
 const here=dirname(fileURLToPath(import.meta.url));
 export const DIST=join(here,"dist");
+export const PUBLIC=join(here,"public");
 
 export function buildSite(outDir=DIST){
  const content=loadSiteContent();
@@ -29,6 +30,10 @@ export function buildSite(outDir=DIST){
  cpSync(join(here,"styles.css"),join(target,"styles.css"));
  cpSync(join(here,"images"),join(target,"images"),{recursive:true});
  writeFileSync(join(target,"build-manifest.json"),JSON.stringify({pages:paths,unpublished:true},null,2)+"\n");
+ if(target===DIST){
+  rmSync(PUBLIC,{recursive:true,force:true});
+  cpSync(DIST,PUBLIC,{recursive:true});
+ }
  return {outDir:target,pages:paths,content};
 }
 
