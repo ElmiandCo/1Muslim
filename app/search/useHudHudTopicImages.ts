@@ -196,7 +196,7 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  // named Marvel characters, landscape types, etc. Every source result must
  // still pass the existing title relevance and child-safe pixel moderation.
  const facets=useMemo(()=>hudHudVisualFacetQueries(question),[question]);
- const sharedOpeningCovered=decision.topics.length>1&&hudHudSharedOpeningCovered(shared,decision.topics[0]);
+ const sharedOpeningCovered=decision.topics.length>1&&hudHudSharedOpeningCovered(shared,decision.topics[0],hudHudPhotoAssetKey,decision.keywordCues);
  const base=sharedOpeningCovered?decision.topics.slice(1):decision.topics;
  const heelQueries=hudHudHeelSubject(question)?hudHudFootwearTopics(question,""):[];
  const focus=constraints(question);

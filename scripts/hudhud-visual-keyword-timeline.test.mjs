@@ -1020,7 +1020,7 @@ test("Shared Explore photos only replace a covered opening lookup",()=>{
  assert.equal(cover([van,suv,car],topic.query.toUpperCase().replaceAll(" ","  "),key),true);
  assert.equal(cover([van,suv,car,meal],topic.query,key),true);
  const hook=readFileSync(new URL("../app/search/useHudHudTopicImages.ts",import.meta.url),"utf8");
- assert.ok(hook.includes("decision.topics.length>1&&hudHudSharedOpeningCovered(shared,decision.topics[0])"));
+ assert.ok(hook.includes("decision.topics.length>1&&hudHudSharedOpeningCovered(shared,decision.topics[0],hudHudPhotoAssetKey,decision.keywordCues)"));
 });
 
 test("Narrated lookup captions remain strict when the overview is already covered",()=>{
@@ -1912,4 +1912,24 @@ test("Generic family activities cannot substitute a car photo for learning or bo
   assert.equal(spokenPhotos.hudHudLookupPhotoMatches(title,topic.query,cues,false),expected,title);
   assert.equal(spokenPhotos.hudHudPhotoMatchesSpokenCue(title,cue),expected,title);
  }
+});
+
+
+test("Shared opening coverage uses the same strict narrated evidence as segment lookup",()=>{
+ const {spokenPhotos}=hudHudMediaTestModules();
+ const topic=HUDHUD_PUBLIC_PHOTO_TOPICS.find(t=>t.id==="cheetahs");
+ assert.ok(topic);
+ const cue={query:topic.query,spoken:"cheetah",kind:"topic",start:0,end:7};
+ const photo=(id,title)=>({imageUrl:"https://fixture.invalid/"+id+".jpg",title});
+ const key=url=>url.split("?")[0];
+ const good=[photo("one","Cheetah running"),photo("two","Cheetah in grass"),photo("three","Cheetah wildlife")];
+ const mixed=[photo("four","Cheetah and leopard"),photo("five","Cheetah and lion"),photo("six","Cheetah and tiger")];
+ for(const title of mixed.map(p=>p.title)){
+  assert.equal(spokenPhotos.hudHudLookupPhotoMatches(title,topic.query,[cue],true),false);
+  assert.equal(spokenPhotos.hudHudPhotoMatchesSpokenCue(title,{...cue,query:" "+topic.query.toUpperCase().replaceAll(" ","  ")+" "}),false);
+ }
+ assert.equal(spokenPhotos.hudHudSharedOpeningCovered(mixed,topic.query,key,[cue]),false);
+ assert.equal(spokenPhotos.hudHudSharedOpeningCovered([...good.slice(0,2),...mixed],topic.query,key,[cue]),false);
+ assert.equal(spokenPhotos.hudHudSharedOpeningCovered(good,topic.query,key,[cue]),true);
+ assert.equal(spokenPhotos.hudHudSharedOpeningCovered([...good.slice(0,2),{...good[0],imageUrl:good[0].imageUrl+"?w=800"}],topic.query,key,[cue]),false);
 });

@@ -26,17 +26,17 @@ export type HudHudSpokenPhoto<T extends HudHudCueImage>={cue:HudHudKeywordCue;ph
  * shared photos actually cover that opening subject. */
 export function hudHudSharedOpeningCovered(
  photos:readonly HudHudCueImage[],subject:string,
- assetKey:(url:string)=>string=hudHudPhotoAssetKey
+ assetKey:(url:string)=>string=hudHudPhotoAssetKey,
+ cues:readonly HudHudKeywordCue[]=[]
 ):boolean{
  if(!subject.trim())return false;
- const normalized=subject.trim().replace(/\s+/g," ").toLowerCase();
- const topic=HUDHUD_PUBLIC_PHOTO_TOPICS.find(entry=>
-  entry.query.trim().replace(/\s+/g," ").toLowerCase()===normalized);
  const seen=new Set<string>();
  for(const photo of photos){
   const key=assetKey(photo.imageUrl);
   if(!key||seen.has(key)||!photo.title.trim())continue;
-  if(!(topic?topic.caption.test(photo.title):hudHudSourceMatchesSubject(photo.title,subject)))continue;
+  // Apply the same narrated-subject evidence as an actual lookup. A loose
+  // catalog caption must not suppress retrieval for a stricter spoken cue.
+  if(!hudHudLookupPhotoMatches(photo.title,subject,cues,true))continue;
   seen.add(key);
   if(seen.size>=3)return true;
  }
@@ -154,7 +154,8 @@ export function hudHudPhotoMatchesSpokenCue(title:string,cue:HudHudKeywordCue):b
  // Retain Hira's established source-verified alternative titles.
  if(cue.kind==="landmark"&&!/^(?:Cave of Hira|Jabal al Nour)$/i.test(cue.query))
   return hudHudMediaTitleMatchesCaption(title,cue.query);
- const topic=HUDHUD_PUBLIC_PHOTO_TOPICS.find(entry=>entry.query===cue.query);
+ const identity=(value:string)=>value.trim().replace(/\s+/g," ").toLowerCase();
+ const topic=HUDHUD_PUBLIC_PHOTO_TOPICS.find(entry=>identity(entry.query)===identity(cue.query));
  if(topic){
   if(!topic.caption.test(title))return false;
   // A photo titled "cheetah and leopard" is not safe to describe as a
