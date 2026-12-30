@@ -66,7 +66,8 @@ test("ordinary Home's audio offer waits four seconds after entry; real speech in
  const arrival=source("app/search/HudHudArrival.tsx");
  assert.match(arrival,/if\(!entryReady\|\|!owner\)return/);
  assert.match(arrival,/window\.setTimeout\(\(\)=>setVisit\(old=>\(\{\.\.\.old,ready:true\}\)\),4000\)/);
- assert.match(member,/!entry&&\(!gesture\|\|!arrival\.offer\|\|!member/);
+ assert.match(member,/!entry&&\(!arrival\.offer\|\|!member/);
+ assert.match(member,/greet\(false\)/);
  assert.match(member,/Date\.now\(\)<landingSilentUntil\.current/);
  assert.match(member,/if\(greetingGuard\.current\.active\)\{stopAudio\(\);setWelcomeActive\(false\)\}/);
  assert.doesNotMatch(member,/setTimeout\(greet,/);

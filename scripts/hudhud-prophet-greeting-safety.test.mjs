@@ -31,7 +31,8 @@ test("production Home gates recognized greeting echo before any transcript or se
  assert.ok(result.indexOf("suppressHudHudGreetingResult(")<result.indexOf("yieldVoiceForUser(spoken)"));
  assert.match(result,/consumed=total;spoken="";unfinishedVoice\.current=""/);
  assert.match(home,/if\(startupGreeting\)beginHudHudGreeting\(greetingGuard\.current,text\)/);
- assert.match(home,/document\.addEventListener\("pointerdown",interruptGreeting,true\)/);
+ assert.match(home,/document\.addEventListener\("keydown",interruptGreeting,true\)/);
+ assert.doesNotMatch(home,/document\.addEventListener\("pointerdown",interruptGreeting,true\)/);
  assert.match(home,/!greetingGuard\.current\.active&&/);
  const calligraphy=source("app/components/hudhud-prophet-calligraphy.css");
  assert.match(calligraphy,/data-prophet-active="true"\]>:not\(\.hudhudProphetCalligraphy\)/);
