@@ -1,6 +1,7 @@
-// Emergency guest-only mode for the 2026-12-14 database incident.
-// Turn off only after restoring and verifying Supabase, then redeploy.
-export const GUEST_MAINTENANCE = process.env.NEXT_PUBLIC_HUDHUD_GUEST_MAINTENANCE !== "off";
+// The emergency guest-only mode from the December database outage is retired.
+// Never hide sign-in, registration, or member functionality behind this old gate.
+// Account-dependent requests still enforce authentication and server-side access.
+export const GUEST_MAINTENANCE = false;
 export const HUDHUD_UPGRADE_MESSAGE = "HudHud is going through significant upgrades and will resume full services shortly.";
 export const MAINTENANCE_ACCOUNT_EVENT = "1muslim:maintenance-account";
 export const MAINTENANCE_ACCOUNT_MESSAGE = HUDHUD_UPGRADE_MESSAGE;
