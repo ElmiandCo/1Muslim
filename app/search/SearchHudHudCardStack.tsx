@@ -165,7 +165,7 @@ import "./hudhud-voice-visual-refresh.css";
 import "./search-hudhud-quran-analytics.css";
 import HudHudPaneControls,{useHomePanes} from "./HudHudPaneControls";
 import "./hudhud-dual-home.css";
-import {useThreeHomeCards,ThreeCardReorderGrip,HudHudHomeThirdCard} from "./HudHudHomeThreeCards";
+import {useThreeHomeCards,useThreeCardGestures,ThreeCardReorderGrip,HudHudHomeThirdCard} from "./HudHudHomeThreeCards";
 import HudHudHomeVisualizer from "./HudHudHomeVisualizer";
 import "./hudhud-home-three-cards.css";
 
@@ -1071,6 +1071,7 @@ export default function SearchHudHudCardStack({
  const dockedCommand=editorial&&!allowCardDrag;
  const dual=dockedCommand&&gamePhase==="off";
  const threeCards=useThreeHomeCards(dragStorageKey);
+ useThreeCardGestures(dragStorageKey,true,threeCards);
  const panes=useHomePanes(dual,freeLimitReached,requestedVerseKey||question+"|"+sceneIndex);
  const [sourcePlayer,setSourcePlayer]=useState<HudHudClipTransport|null>(null);
  const cinema=useHudHudCinema({
@@ -1366,6 +1367,7 @@ export default function SearchHudHudCardStack({
  const onTouchEnd=(endX:number,endY:number)=>{
   const initial=touchStart.current;touchStart.current=null;
   if(!initial||requestedVerseKey)return;
+  if(triple&&Number(panes.root.current?.dataset.suppressPaneTap||0)>performance.now())return;
   const dx=endX-initial.x,dy=endY-initial.y;
   if(Math.abs(dx)<=46||Math.abs(dx)<Math.abs(dy)*1.25)return;
   const direction=dx<0?1:-1;
@@ -2332,42 +2334,7 @@ export default function SearchHudHudCardStack({
  },[emptyHeroScope,emptyHeroMode,renderPhotoAttempt,panes.root,drag.stageRef]);
  const triple=dual&&!cinema.open&&!nasa.open&&!shopping&&!directionMode&&!quranAnalytics&&!requestedVerseKey&&!entryPreview&&!pair;
  const latestAnswer=(line?.content||visualConfirmation||"").trim();
- useEffect(()=>{
-  const root=panes.root.current;
-  const media=triple?root?.querySelector<HTMLElement>(".shcStableRoot"):null;
-  if(!media)return;
-  let pinchStart:number|null=null;
-  let lastTap=0;
-  const distance=(a:Touch,b:Touch)=>Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
-  const touchStart=(event:TouchEvent)=>{
-   if(event.touches.length===2){pinchStart=distance(event.touches[0],event.touches[1]);lastTap=0}
-  };
-  const touchEnd=(event:TouchEvent)=>{
-   if(pinchStart!==null&&event.touches.length===1&&event.changedTouches.length===1){
-    const finish=distance(event.touches[0],event.changedTouches[0]);
-    if(Math.abs(finish-pinchStart)>35)threeCards.setMediaExpanded(finish>pinchStart);
-    pinchStart=null;lastTap=0;return;
-   }
-   if(event.touches.length!==0||event.changedTouches.length!==1)return;
-   if(event.target instanceof Element&&event.target.closest("button,a,input,textarea,select,video,iframe"))return;
-   const now=Date.now();
-   if(now-lastTap<340){lastTap=0;threeCards.setMediaExpanded(previous=>!previous)}
-   else lastTap=now;
-  };
-  const doubleClick=(event:MouseEvent)=>{
-   if(event.target instanceof Element&&event.target.closest("button,a,input,textarea,select,video,iframe"))return;
-   threeCards.setMediaExpanded(previous=>!previous);
-  };
-  media.addEventListener("touchstart",touchStart,{passive:true});
-  media.addEventListener("touchend",touchEnd,{passive:true});
-  media.addEventListener("dblclick",doubleClick);
-  return()=>{
-   media.removeEventListener("touchstart",touchStart);
-   media.removeEventListener("touchend",touchEnd);
-   media.removeEventListener("dblclick",doubleClick);
-  };
- },[triple,panes.root,threeCards.setMediaExpanded]);
- return <div data-three-cards={triple?"true":undefined} data-three-scope={triple?dragStorageKey:undefined} data-three-media-expanded={triple&&threeCards.mediaExpanded?"true":undefined} data-nasa={nasa.open?"true":undefined} data-nasa-expanded={nasa.expanded?"true":undefined} data-entry-kaaba={entryPreview?"true":undefined} data-pinned={pair?"true":undefined} data-idle-deck={idleDeck?"true":undefined} data-cinema={cinema.open?(cinema.closing?"closing":"open"):undefined} data-orb-mode={techOrbVisible&&!entryPreview&&!shopping&&!cinema.open&&!nasa.open?orb.mode:"free"} ref={panes.root} className={dual?"hhPanes":"hhPassThrough"}
+ return <div data-three-cards={triple?"true":undefined} data-three-scope={triple?dragStorageKey:undefined} data-three-order={triple?threeCards.order.join("-"):undefined} data-three-details-collapsed={triple&&threeCards.detailsCollapsed?"true":undefined} data-three-details-expanded={triple&&threeCards.detailExpanded?"true":undefined} data-three-media-expanded={triple&&threeCards.mediaExpanded?"true":undefined} data-nasa={nasa.open?"true":undefined} data-nasa-expanded={nasa.expanded?"true":undefined} data-entry-kaaba={entryPreview?"true":undefined} data-pinned={pair?"true":undefined} data-idle-deck={idleDeck?"true":undefined} data-cinema={cinema.open?(cinema.closing?"closing":"open"):undefined} data-orb-mode={techOrbVisible&&!entryPreview&&!shopping&&!cinema.open&&!nasa.open?orb.mode:"free"} ref={panes.root} className={dual?"hhPanes":"hhPassThrough"}
    data-quick-reaction={quickReaction?"true":undefined} data-flight-session={readerSession} data-mic-live={listening?"true":"false"} data-idle-mic-canvas={canCanvasMic&&!listening?"true":undefined}
    data-ambient-phase={ambientPhase}
    data-intro-tour={introTour?"true":undefined}
@@ -2413,7 +2380,7 @@ export default function SearchHudHudCardStack({
        event.stopPropagation();onPause?.();return;
       }
      }
-     if(directionMode||(!onSpeakerToggle&&!editorial)||!imageUrl||galleryPage>0)return;
+     if(triple||directionMode||(!onSpeakerToggle&&!editorial)||!imageUrl||galleryPage>0)return;
      const target=event.target;
      if(target instanceof Element&&target.closest("button,a,input,textarea,select,video,iframe,.shcTripleGallery,.shcQuranLanding"))return;
      event.stopPropagation();togglePhotoSpeaker();
@@ -2515,6 +2482,7 @@ export default function SearchHudHudCardStack({
        title={"Tap to learn about "+hudHudProvisionalVisualSubject(question)}
        onClick={event=>{
         event.stopPropagation();autoReturnInteracted.current=true;
+        if(triple)return;
         if(onSpeakerToggle||editorial){togglePhotoSpeaker();return}
         const subject=hudHudProvisionalVisualSubject(question);
         if(subject)onIdlePhotoQuery("Tell me about "+subject);
@@ -2523,6 +2491,7 @@ export default function SearchHudHudCardStack({
        aria-label={onSpeakerToggle||editorial?(speakerOn?"Mute HudHud speaker":"Enable HudHud speaker"):"Explore "+galleryPhoto.topic+" with HudHud"}
        title={onSpeakerToggle||editorial?"Tap photo to toggle HudHud sound":"Explore "+galleryPhoto.topic}
        onClick={event=>{event.stopPropagation();lastIdleInteraction.current=Date.now();
+        if(triple)return;
         if(onSpeakerToggle||editorial)togglePhotoSpeaker();else onIdlePhotoQuery(galleryPhoto.query)}}/>}
       {!salahGuide&&!layeredMedia&&!requestedVerseKey&&!directionMode&&(hasReply||displayedPreview||needsVisibleCredit(galleryPhoto))&&(!dual||hasReply||displayedPreview||ambientImage&&showingIdle)&&<>
        <HudHudImageCredits host={creditHost} labelClassName="shcImageCredit" book={creditHistory}
@@ -2688,7 +2657,7 @@ export default function SearchHudHudCardStack({
    previewAt={index=>{const part=scenes[index];return part?.kind==="passage"&&part.prayerStep?SALAH_ILLUSTRATIONS[part.prayerStep.pose].src:safeGalleryUrl(scenePhotos[index]?.imageUrl)||null}}
    select={onSelectSlide} playFrom={onPlayFrom} togglePause={onPause} continueFinished={continueFinished}
    speakerOn={speakerOn} onExit={hasReply&&presentationVisible?requestPresentationReset:undefined}
-   reveal={panes.reveal} tapPhoto={togglePhotoSpeaker} resetCamera={()=>panes.camera.current?.setZoom("top",1)}
+   reveal={panes.reveal} tapPhoto={()=>{if(!triple)togglePhotoSpeaker()}} resetCamera={()=>panes.camera.current?.setZoom("top",1)}
    expandCamera={pane=>panes.camera.current?.expandMedia(pane)}
    interact={()=>{autoReturnInteracted.current=true;lastIdleInteraction.current=Date.now();panes.camera.current?.cancelLowerTap()}}/>}
  {dual&&!cinema.open&&!nasa.open&&<HudHudPaneControls host={panes.root} visible={suspended?null:panes.visible} reveal={panes.reveal}
