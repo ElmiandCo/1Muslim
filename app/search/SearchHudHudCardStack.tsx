@@ -2633,7 +2633,7 @@ export default function SearchHudHudCardStack({
    {nasa.expanded&&!inlineComposer?.active&&<HudHudNasaConversation listening={listening} answer={visualConfirmation} onMic={()=>togglePanelMicrophone(false)} onAsk={text=>(onMessengerSend??onIdlePhotoQuery)?.("NASA question: "+text)} onGuide={()=>onDescribeMedia?.("Drag to look around, pinch to zoom, and use NASA’s menu to choose a planet or spacecraft. Tap the microphone or type your question below. Tell me the name of the object you are exploring.")}/>}
    {parallelDock&&!suspended&&<span className="hhParallelDock" data-parallel-dock="true" aria-hidden="true"/>}
  </section>}
- {triple&&<HudHudHomeThirdCard question={question} heardText={heardText} liveTranscript={liveTranscript} answer={latestAnswer} busy={preparing||voicePending} night={night} onAsk={onMessengerSend??onIdlePhotoQuery} onMicrophone={onMessengerMicrophone??onCommandCenterTap} layout={threeCards}/>}
+ {triple&&<HudHudHomeThirdCard question={question} heardText={heardText} liveTranscript={liveTranscript} answer={latestAnswer} busy={preparing||voicePending} night={night} onAsk={onMessengerSend??onIdlePhotoQuery} layout={threeCards}/>}
  {dual&&!triple&&<HudHudVoiceRibbon bands={audioBands} speaking={speaking||reader.playing||recitation.playing||explanation?.status==="speaking"||welcomeActive||Boolean(visualConfirmation.trim()&&visualConfirmationChar!==-2)}
    listening={listening} paused={playbackPaused}/>}
  {floatSpeech&&<div ref={captionBox} className="hhCaptionSky" aria-hidden="true" data-paused={playbackPaused?"true":"false"}>

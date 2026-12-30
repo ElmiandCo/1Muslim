@@ -34,6 +34,18 @@ test("Home intro starts on landing and is not cancelled by pointer or scroll",()
  assert.doesNotMatch(stack,/if\(welcomeActive&&stopWelcome\)\{stopWelcome\(\);return\}/);
 });
 
+test("the conversation composer uses photo attach instead of the music-note mic",()=>{
+ const card=read("app/search/HudHudHomeThreeCards.tsx");
+ const stack=read("app/search/SearchHudHudCardStack.tsx");
+ assert.doesNotMatch(card,/Speak your question|♩/);
+ assert.doesNotMatch(card,/onMicrophone/);
+ assert.match(card,/aria-label="Add a photo"/);
+ assert.match(card,/accept="image\/\*"/);
+ assert.match(card,/Photo preview only/);
+ assert.match(stack,/<HudHudHomeThirdCard /);
+ assert.doesNotMatch(stack,/<HudHudHomeThirdCard[^>]*onMicrophone=/);
+});
+
 test("the three Home panes use white day and black night surfaces",()=>{
  const css=read("app/search/hudhud-home-three-cards.css");
  const stack=read("app/search/SearchHudHudCardStack.tsx");

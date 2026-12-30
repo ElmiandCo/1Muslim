@@ -1,5 +1,5 @@
 "use client";
-import {useCallback,useEffect,useLayoutEffect,useRef,useState,type CSSProperties} from "react";
+import {useCallback,useEffect,useLayoutEffect,useRef,useState,type ChangeEvent,type CSSProperties} from "react";
 
 type Card="media"|"speech"|"details";
 const DEFAULT:Card[]=["media","speech","details"];
@@ -95,15 +95,20 @@ export function ThreeCardReorderGrip({kind,layout}:{kind:Card;layout:ThreeLayout
    disabled={layout.order[2]===kind} title="Move card down">↓</button>
  </div>;
 }
+const MAX_IMAGE=10*1024*1024;
 type ThirdProps={
  question:string;heardText:string;liveTranscript:string;answer:string;busy:boolean;night:boolean;
- onAsk?:(text:string)=>void;onMicrophone?:()=>void;layout:ThreeLayout;
+ onAsk?:(text:string)=>void;layout:ThreeLayout;
 };
-export function HudHudHomeThirdCard({question,heardText,liveTranscript,answer,busy,night,onAsk,onMicrophone,layout}:ThirdProps){
+export function HudHudHomeThirdCard({question,heardText,liveTranscript,answer,busy,night,onAsk,layout}:ThirdProps){
  const [draft,setDraft]=useState("");
  const [cleared,setCleared]=useState(false);
  const [historyOpen,setHistoryOpen]=useState(false);
  const [history,setHistory]=useState<string[]>([]);
+ const [photo,setPhoto]=useState<File|null>(null);
+ const [preview,setPreview]=useState("");
+ const [notice,setNotice]=useState("");
+ const fileInput=useRef<HTMLInputElement>(null);
  const questionText=(question||heardText).trim();
  const userText=(liveTranscript||questionText).trim();
  useEffect(()=>{setCleared(false)},[questionText,answer]);
@@ -112,9 +117,23 @@ export function HudHudHomeThirdCard({question,heardText,liveTranscript,answer,bu
   setHistory(previous=>[questionText,...previous.filter(item=>item!==questionText)].slice(0,6));
  },[questionText]);
  const ask=(value:string)=>{
+  if(photo){setNotice("Remove the photo to send text. Image sending is not connected here yet.");return}
   const trimmed=value.trim().slice(0,900);
   if(!trimmed||busy||!onAsk)return;
-  setCleared(false);setDraft("");onAsk(trimmed);
+  setCleared(false);setDraft("");setNotice("");onAsk(trimmed);
+ };
+ useEffect(()=>{
+  if(!photo){setPreview("");return}
+  const objectUrl=URL.createObjectURL(photo);
+  setPreview(objectUrl);
+  return()=>URL.revokeObjectURL(objectUrl);
+ },[photo]);
+ const attach=(event:ChangeEvent<HTMLInputElement>)=>{
+  const chosen=event.target.files?.[0];
+  event.target.value="";
+  if(!chosen)return;
+  if(!chosen.type.startsWith("image/")||chosen.size>MAX_IMAGE){setNotice("Choose an image under 10 MB.");return}
+  setPhoto(chosen);setNotice("Photo preview only. Image sending is not connected here yet.");
  };
  const touch=useRef<{distance:number;at:number}|null>(null);
  const lastTap=useRef(0);
@@ -157,10 +176,17 @@ export function HudHudHomeThirdCard({question,heardText,liveTranscript,answer,bu
     {!cleared&&busy&&<p className="hhThirdBusy" role="status">Preparing your response…</p>}
     {(cleared||(!userText&&!answer))&&!busy&&<p className="hhThirdEmpty">Your conversation will appear here. Speak or ask a question below.</p>}
    </div>
+   {photo&&<div className="hhThirdPhotoPreview">
+    {preview&&<img src={preview} alt="Selected photo preview"/>}
+    <span title={photo.name}>Photo preview</span>
+    <button type="button" aria-label="Remove photo" onClick={()=>{setPhoto(null);setNotice("")}}>×</button>
+   </div>}
+   {notice&&<small className="hhThirdPhotoNotice" role="status">{notice}</small>}
    <form className="hhThirdComposer" onSubmit={event=>{event.preventDefault();ask(draft)}}>
-    {onMicrophone&&<button type="button" onClick={onMicrophone} aria-label="Speak your question"><span aria-hidden="true">♩</span></button>}
+    <button type="button" className="hhThirdPhotoAdd" aria-label="Add a photo" onClick={()=>fileInput.current?.click()}>＋</button>
+    <input ref={fileInput} type="file" accept="image/*" hidden onChange={attach} aria-label="Choose a photo"/>
     <input aria-label="Ask a question" placeholder="Ask anything…" value={draft} maxLength={900} onChange={event=>setDraft(event.target.value)}/>
-    <button type="submit" disabled={!draft.trim()||busy||!onAsk} aria-label="Send question"><span aria-hidden="true">➤</span></button>
+    <button type="submit" disabled={!draft.trim()||busy||!onAsk||!!photo} aria-label="Send question"><span aria-hidden="true">➤</span></button>
    </form>
   </div>}
  </section>;
