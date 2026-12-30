@@ -76,7 +76,9 @@ test("guest and member keep a single renderer above color and below the transpor
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const css=read("app/search/hudhud-dual-home.css");
  assert.equal(card.match(/<HudHudNanoOrb\b/g)?.length,1);
- assert.match(card,/if\(suspended\|\|hasReply\|\|heldColorCue/);
+ assert.match(card,/aria-label=\{listening\?"Turn HudHud microphone off/);
+ assert.match(card,/togglePanelMicrophone\(false\);/);
+ assert.doesNotMatch(card,/if\(suspended\|\|hasReply\|\|heldColorCue\|\|speaking\|\|preparing/);
  assert.match(card,/currentSpeakerLabel!=="HudHud"/);
  assert.match(css,/\.hhFlight\{\s*position:absolute;inset:0;z-index:3/);
  assert.match(css,/\.hhTransport\{\s*position:absolute;z-index:10/);
