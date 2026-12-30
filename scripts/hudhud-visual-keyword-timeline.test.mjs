@@ -1,3 +1,4 @@
+import {sentenceSubject,matchesContext} from "../app/lib/hudhud-visual-training.ts";
 import {hudHudFamilyPhotoMetadataAllowed} from "../app/lib/hudhud-family-visual-safety.ts";
 import {parseBravePhotos} from "../lib/server/brave-image-results.ts";
 import {hudHudPhotoReservedForOtherScene,hudHudImageResponseMatches} from "../app/lib/hudhud-spoken-photo-sync.ts";
@@ -1753,4 +1754,26 @@ test("A successful response for another narration segment cannot poison the subj
   check<hook.indexOf("cache.set(key,{time:Date.now(),images"));
  assert.match(hook,/const requested=searchTerm\(subject\.trim\(\)/);
  assert.match(hook,/const expectedQuery=\(hudHudCellScienceQuery\(requested\)\|\|requested\)/);
+});
+
+test("Live sentence focus advances to each explicit family travel activity rather than the first heading",()=>{
+ const question="what about Muslim family road trip car";
+ const sentences=["Choose a family car for travel.","Planning Salah is important.","Pack halal meals.",
+  "Try educational games.","Spend time on family bonding."];
+ const narration=sentences.join(" ");
+ const ids=["family-road-trip","salah-prayer","halal-meals","family-learning","family-bonding"];
+ const captions=["Family minivan packed for road trip","Muslims praying in a mosque","Halal food picnic",
+  "Children reading educational books","Family bonding together at a picnic"];
+ for(let i=0;i<sentences.length;i++){
+  const topic=HUDHUD_PUBLIC_PHOTO_TOPICS.find(t=>t.id===ids[i]);
+  const offset=narration.indexOf(sentences[i]);
+  for(const cursor of [offset,offset+Math.floor(sentences[i].length/2)]){
+   const subject=sentenceSubject(question,narration,cursor);
+   assert.equal(subject,topic.query);
+   assert.equal(matchesContext(captions[i],subject),true);
+   assert.equal(matchesContext("Sports car racing",subject),false);
+  }
+ }
+ const heading="Planning Salah: Stop for prayers during a family road trip.";
+ assert.equal(sentenceSubject(question,heading,0),HUDHUD_PUBLIC_PHOTO_TOPICS.find(t=>t.id==="salah-prayer").query);
 });
