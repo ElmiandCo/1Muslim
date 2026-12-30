@@ -80,7 +80,7 @@ function drawerLifecycleFixture(source){
  const win={addEventListener:(k,f)=>events.set(k,f),removeEventListener:k=>events.delete(k),confirm:()=>true,dispatchEvent:()=>true};
  const user={id:"synthetic-owner",is_anonymous:false};
  const reply={data:{user},error:null};
- const db={auth:{getUser:()=>{calls++;if(throwNext){const err=throwNext;throwNext=null;return Promise.reject(err)}if(holdNext){holdNext=false;return new Promise(resolve=>{release=()=>resolve(reply)})}return Promise.resolve(reply)},
+ const db={auth:{getUser:()=>{calls++;if(throwNext){const err=throwNext;throwNext=null;return Promise.reject(err)}if(holdNext){holdNext=false;return new Promise(resolve=>{release=()=>resolve({data:{user:reply.data.user},error:reply.error})})}return Promise.resolve(reply)},
   onAuthStateChange:f=>{auth=f;return {data:{subscription:{unsubscribe(){}}}}}}};
  const classify=source.match(/const definitiveAuthError=(.*);/);if(!classify)throw Error("Missing auth failure classifier");const definitiveAuthError=new Function("return "+classify[1].replace(":unknown",""))();
  const args={definitiveAuthError,live:ref(),verified:ref(),actionEpoch:{current:0},retireAuth:ref(),setRows:v=>rows=v,setConsented:()=>{},setPaused:()=>{},setPhase:()=>{},setOpen:()=>{},setNotice:()=>{},
@@ -311,6 +311,29 @@ test("capture suspends writes during pending authorization without duplicating a
    if(denied)f.deny(401);
    f.release();await flushDrawer();f.action();
    assert.deepEqual(f.snapshot(),{calls:2,writes:denied?1:2});
+  }finally{f.cleanup()}
+ }
+});
+
+test("same-owner auth events invalidate already queued stale capture replies",async()=>{
+ const f=captureLifecycleFixture(readFileSync(new URL("../app/components/AccountRecentCapture.tsx",import.meta.url),"utf8"));
+ try{
+  await flushDrawer();f.hold();f.fire("focus");f.deny(401);f.release();
+  f.restore();f.refresh();await flushDrawer();f.action();
+  assert.deepEqual(f.snapshot(),{calls:3,writes:2});
+ }finally{f.cleanup()}
+});
+test("same-owner drawer refresh retires queued read and mutation leases",async()=>{
+ const source=readFileSync(new URL("../app/search/AccountRecentGroups.tsx",import.meta.url),"utf8");
+ for(const action of ["read","clear"]){
+  const f=drawerLifecycleFixture(source);
+  try{
+   await flushDrawer();f.hold();let pending;
+   if(action==="read"){f.event("visibilitychange");f.deny({status:401});f.release();f.restore()}
+   else{pending=f.mutate("clear");f.release()}
+   f.refresh();assert.equal(f.snapshot().rows,0);
+   await flushDrawer();if(pending)await pending;
+   assert.deepEqual(f.snapshot(),{calls:3,rows:1,writes:0});
   }finally{f.cleanup()}
  }
 });

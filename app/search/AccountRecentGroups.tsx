@@ -37,7 +37,7 @@ export default function AccountRecentGroups({ownerId,onNavigate}:{ownerId:string
   retireAuth.current=definitive=>{if(disposed)return;if(definitive)authAllowed=false;epoch++;clear();setPhase("unavailable")};
   const load=()=>{if(disposed||pageSuspended||!verified.current||!key||document.visibilityState==="hidden")return;
    try{const allowed=hasDeviceRecentConsent(key);setConsented(allowed);setRows(allowed?readAccountRecents(localStorage.getItem(key)):[]);setPaused(!allowed||localStorage.getItem(key+RECENTS_PAUSE_SUFFIX)!=="0");setPhase("ready")}catch{setRows([]);setConsented(false);setPaused(true);setPhase("unavailable")}};
-  const verify=async()=>{if(disposed||pageSuspended||document.hidden||!authAllowed)return;const ticket=++epoch;try{const {data:{user},error}=await db.auth.getUser();if(disposed||pageSuspended||document.hidden||!authAllowed||ticket!==epoch)return;
+  const verify=async()=>{if(disposed||pageSuspended||document.hidden||!authAllowed)return;const ticket=++epoch;clear();try{const {data:{user},error}=await db.auth.getUser();if(disposed||pageSuspended||document.hidden||!authAllowed||ticket!==epoch)return;
    // A definitive denial or different account requires a new matching auth event; a transport error is retryable.
    if(definitiveAuthError(error)||(!error&&(!user||user.id!==ownerId||user.is_anonymous)))authAllowed=false;
    verified.current=Boolean(key&&!error&&user?.id===ownerId&&!user.is_anonymous);if(verified.current)load();else{clear();setPhase("unavailable")}
@@ -49,7 +49,7 @@ export default function AccountRecentGroups({ownerId,onNavigate}:{ownerId:string
   const pagehide=()=>{pageSuspended=true;hide()},pageshow=()=>{pageSuspended=false;visibility()};
   const {data:{subscription}}=db.auth.onAuthStateChange((event,session)=>{if(disposed)return;
    authAllowed=Boolean(event!=="SIGNED_OUT"&&session?.user?.id===ownerId&&!session?.user?.is_anonymous);
-   if(!authAllowed){epoch++;clear();return}
+   epoch++;clear();if(!authAllowed)return;
    const ticket=epoch;void Promise.resolve().then(()=>{if(!disposed&&authAllowed&&ticket===epoch)void verify()});
   });
   window.addEventListener(ACCOUNT_RECENTS_CHANGED,change);window.addEventListener("storage",storage);window.addEventListener("pagehide",pagehide);window.addEventListener("pageshow",pageshow);document.addEventListener("visibilitychange",visibility);void verify();

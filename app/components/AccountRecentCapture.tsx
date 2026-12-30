@@ -41,8 +41,8 @@ export default function AccountRecentCapture(){
    // Bind fresh verification to the announced account and retire queued work on sign-out.
    const announced=event!=="SIGNED_OUT"&&session&&!session.user.is_anonymous&&validRecentId(session.user.id)?session.user.id:null;
    if(expectedOwner!==announced)identityVerified=false;
-   expectedOwner=announced;verified.current=false;
-   if(!announced||announced!==owner.current){epoch++;owner.current=null;last.current=null}
+   expectedOwner=announced;verified.current=false;epoch++;
+   if(!announced||announced!==owner.current){owner.current=null;last.current=null}
    const ticket=epoch;
    if(announced)void Promise.resolve().then(()=>{if(!disposed&&ticket===epoch&&expectedOwner===announced)void verify()});
   });
