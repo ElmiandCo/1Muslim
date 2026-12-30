@@ -75,14 +75,15 @@ function drawerLifecycleFixture(source){
   .replace(/^ useEffect\(\(\)=>\{/,"").replace(/\},\[ownerId\]\);$/,"").replace(/:Event\b|:StorageEvent\b| as CustomEvent/g,"");
  const update=source.slice(source.indexOf(" const update=async"),source.indexOf("\n // One visible entry per destination"))
   .replace('action:"clear"|"pause"|"enable"',"action");
- const events=new Map(),ref=()=>({current:false});let auth,calls=0,rows=[],writes=0,holdNext=false,release;
+ const events=new Map(),ref=()=>({current:false});let auth,calls=0,rows=[],writes=0,holdNext=false,release,throwNext;
  const doc={hidden:false,visibilityState:"visible",addEventListener:(k,f)=>events.set(k,f),removeEventListener:k=>events.delete(k)};
  const win={addEventListener:(k,f)=>events.set(k,f),removeEventListener:k=>events.delete(k),confirm:()=>true,dispatchEvent:()=>true};
  const user={id:"synthetic-owner",is_anonymous:false};
  const reply={data:{user},error:null};
- const db={auth:{getUser:()=>{calls++;if(holdNext){holdNext=false;return new Promise(resolve=>{release=()=>resolve(reply)})}return Promise.resolve(reply)},
+ const db={auth:{getUser:()=>{calls++;if(throwNext){const err=throwNext;throwNext=null;return Promise.reject(err)}if(holdNext){holdNext=false;return new Promise(resolve=>{release=()=>resolve(reply)})}return Promise.resolve(reply)},
   onAuthStateChange:f=>{auth=f;return {data:{subscription:{unsubscribe(){}}}}}}};
- const args={live:ref(),verified:ref(),actionEpoch:{current:0},retireAuth:ref(),setRows:v=>rows=v,setConsented:()=>{},setPaused:()=>{},setPhase:()=>{},setOpen:()=>{},setNotice:()=>{},
+ const classify=source.match(/const definitiveAuthError=(.*);/);if(!classify)throw Error("Missing auth failure classifier");const definitiveAuthError=new Function("return "+classify[1].replace(":unknown",""))();
+ const args={definitiveAuthError,live:ref(),verified:ref(),actionEpoch:{current:0},retireAuth:ref(),setRows:v=>rows=v,setConsented:()=>{},setPaused:()=>{},setPhase:()=>{},setOpen:()=>{},setNotice:()=>{},
   recentStorageKey:()=>"fixture-key",ownerId:user.id,createClient:()=>db,document:doc,window:win,
   localStorage:{getItem:()=>"0",setItem:()=>writes++,removeItem:()=>writes++},hasDeviceRecentConsent:()=>true,
   readAccountRecents:()=>["synthetic-private-row"],RECENTS_PAUSE_SUFFIX:":pause",RECENTS_CONSENT_SUFFIX:":consent",RECENTS_CONSENT_VALUE:"yes",
@@ -90,7 +91,7 @@ function drawerLifecycleFixture(source){
  const cleanup=new Function(...Object.keys(args),effect)(...Object.values(args));
  const mutate=new Function(...Object.keys(args),update+"\nreturn update;")(...Object.values(args));
  return {snapshot:()=>({calls,rows:rows.length,writes}),event:k=>events.get(k)(),refresh:()=>auth("TOKEN_REFRESHED",{user}),signOut:()=>auth("SIGNED_OUT",null),switchOwner:()=>auth("SIGNED_IN",{user:{id:"other-synthetic-owner",is_anonymous:false}}),signIn:()=>auth("SIGNED_IN",{user}),
-  deny:(error,user=null)=>{reply.error=error;reply.data.user=user},restore:()=>{reply.error=null;reply.data.user=user},hold:()=>{holdNext=true},release:()=>release(),mutate,cleanup};
+  deny:(error,user=null)=>{reply.error=error;reply.data.user=user},restore:()=>{reply.error=null;reply.data.user=user},reject:error=>{throwNext=error},hold:()=>{holdNext=true},release:()=>release(),mutate,cleanup};
 }
 const flushDrawer=async()=>{for(let i=0;i<8;i++)await Promise.resolve()};
 test("pagehide retires private device rows even before document visibility changes",async()=>{
@@ -248,4 +249,20 @@ test("transient drawer mutation auth failure hides stale rows but permits verifi
   await flushDrawer();f.deny({status:503});await f.mutate("clear");assert.deepEqual(f.snapshot(),{calls:2,rows:0,writes:0});
   f.restore();f.event("visibilitychange");await flushDrawer();assert.deepEqual(f.snapshot(),{calls:3,rows:1,writes:0});
  }finally{f.cleanup()}
+});
+
+
+test("rejected authorization promises retire drawer read and mutation leases",async()=>{
+ const source=readFileSync(new URL("../app/search/AccountRecentGroups.tsx",import.meta.url),"utf8");
+ for(const via of ["read","mutation"])for(const [error,definitive] of [[{status:401},true],[{status:403},true],[{name:"AuthSessionMissingError"},true],[{status:503},false],[new Error("network"),false]]){
+  const f=drawerLifecycleFixture(source);
+  try{
+   await flushDrawer();assert.deepEqual(f.snapshot(),{calls:1,rows:1,writes:0});
+   f.reject(error);if(via==="read"){f.event("visibilitychange");await flushDrawer()}else await f.mutate("clear");
+   assert.deepEqual(f.snapshot(),{calls:2,rows:0,writes:0});
+   if(definitive){await f.mutate("pause");assert.equal(f.snapshot().writes,0)}
+   f.event("visibilitychange");await flushDrawer();assert.deepEqual(f.snapshot(),definitive?{calls:2,rows:0,writes:0}:{calls:3,rows:1,writes:0});
+   if(definitive){f.signIn();await flushDrawer();assert.deepEqual(f.snapshot(),{calls:3,rows:1,writes:0})}
+  }finally{f.cleanup()}
+ }
 });

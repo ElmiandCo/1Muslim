@@ -5,6 +5,7 @@ import "./liverecents-3.css";
 import {ACCOUNT_RECENTS_CHANGED,groupAccountRecents,readAccountRecents,recentStorageKey,type AccountRecent,recentTargetView} from "../lib/account-recents.mjs";
 import {RECENTS_PAUSE_SUFFIX,RECENTS_CONSENT_SUFFIX,RECENTS_CONSENT_VALUE,hasDeviceRecentConsent} from "../lib/account-recents-client";
 type RecentGroup=ReturnType<typeof groupAccountRecents>[number];
+const definitiveAuthError=(error:unknown)=>Boolean(error&&typeof error==="object"&&(("status" in error&&(error.status===401||error.status===403))||("name" in error&&error.name==="AuthSessionMissingError")));
 /** The preview rotates only real, already-authorized device activity metadata.
  * It is not an unread message or notification feed. */
 function RecentGroupCard({group,groupKey,expanded,toggle,onNavigate,index}:{group:RecentGroup;groupKey:string;expanded:boolean;toggle:()=>void;onNavigate:(href:string)=>void;index:number}){
@@ -38,9 +39,9 @@ export default function AccountRecentGroups({ownerId,onNavigate}:{ownerId:string
    try{const allowed=hasDeviceRecentConsent(key);setConsented(allowed);setRows(allowed?readAccountRecents(localStorage.getItem(key)):[]);setPaused(!allowed||localStorage.getItem(key+RECENTS_PAUSE_SUFFIX)!=="0");setPhase("ready")}catch{setRows([]);setConsented(false);setPaused(true);setPhase("unavailable")}};
   const verify=async()=>{if(disposed||pageSuspended||document.hidden||!authAllowed)return;const ticket=++epoch;try{const {data:{user},error}=await db.auth.getUser();if(disposed||pageSuspended||document.hidden||!authAllowed||ticket!==epoch)return;
    // A definitive denial or different account requires a new matching auth event; a transport error is retryable.
-   if((error&&(error.status===401||error.status===403||error.name==="AuthSessionMissingError"))||(!error&&(!user||user.id!==ownerId||user.is_anonymous)))authAllowed=false;
+   if(definitiveAuthError(error)||(!error&&(!user||user.id!==ownerId||user.is_anonymous)))authAllowed=false;
    verified.current=Boolean(key&&!error&&user?.id===ownerId&&!user.is_anonymous);if(verified.current)load();else{clear();setPhase("unavailable")}
-  }catch{if(!disposed&&ticket===epoch){clear();setPhase("unavailable")}}};
+  }catch(error){if(!disposed&&ticket===epoch){retireAuth.current(definitiveAuthError(error))}}};
   const change=(event:Event)=>{if((event as CustomEvent).detail?.ownerId===ownerId)load()};
   const storage=(event:StorageEvent)=>{if(event.key===null||event.key===key||event.key===key+RECENTS_PAUSE_SUFFIX||event.key===key+RECENTS_CONSENT_SUFFIX)load()};
   // pagehide can precede visibilitychange; auth events must not reopen the cached drawer.
@@ -57,9 +58,9 @@ export default function AccountRecentGroups({ownerId,onNavigate}:{ownerId:string
  const update=async(action:"clear"|"pause"|"enable")=>{
   const db=createClient(),key=recentStorageKey(ownerId);
   if(!key||!verified.current||document.hidden)return;
-  const lease=actionEpoch.current;
-  try{const {data:{user},error}=await db.auth.getUser();if(!live.current||!verified.current||document.hidden||actionEpoch.current!==lease)return;
-   if(error||user?.id!==ownerId||user.is_anonymous){retireAuth.current(Boolean(error?(error.status===401||error.status===403||error.name==="AuthSessionMissingError"):true));return}
+  const lease=actionEpoch.current;let authPending=true;
+  try{const {data:{user},error}=await db.auth.getUser();authPending=false;if(!live.current||!verified.current||document.hidden||actionEpoch.current!==lease)return;
+   if(error||user?.id!==ownerId||user.is_anonymous){retireAuth.current(error?definitiveAuthError(error):true);return}
    if(action==="clear"){
     if(!window.confirm("Stop and clear this device's recent activity? Your messages, posts and saved conversations will not be deleted."))return;
     localStorage.setItem(key+RECENTS_PAUSE_SUFFIX,"1");localStorage.removeItem(key+RECENTS_CONSENT_SUFFIX);localStorage.removeItem(key);
@@ -76,7 +77,7 @@ export default function AccountRecentGroups({ownerId,onNavigate}:{ownerId:string
     localStorage.setItem(key+RECENTS_PAUSE_SUFFIX,next?"1":"0");setPaused(next);setNotice(next?"Device activity paused.":"Device activity resumed.");
    }
    window.dispatchEvent(new CustomEvent(ACCOUNT_RECENTS_CHANGED,{detail:{ownerId}}));
-  }catch{if(live.current&&actionEpoch.current===lease&&!document.hidden)setNotice("Could not update device history.")}
+  }catch(error){if(live.current&&actionEpoch.current===lease&&!document.hidden){if(authPending)retireAuth.current(definitiveAuthError(error));setNotice("Could not update device history.")}}
  };
  // One visible entry per destination within the current week; older activity
  // remains discoverable in its own Prior Week section.
