@@ -2,9 +2,11 @@
 
 Separate from all 1Muslim runtime routes. Run locally using Node 22:
 ```sh
-node --test services/revenue-agents/pilot.test.mjs services/revenue-agents/reservation.test.mjs
+node services/revenue-agents/run-tests.mjs
 node services/revenue-agents/run.mjs
 ```
+
+That single test command runs every `*.test.mjs` file in `services/revenue-agents`. Core tests do not import `app/` and can run from a copy of this directory alone. App-specific 1Shop landing and CSS checks remain in the suite and skip automatically when `app/` is absent. Affiliate category and product-link helpers live in `affiliate-links.mjs`; a parity test compares them with `app/lib/one-shop-amazon.ts` only when that file is present.
 
 The five approved roles are Product Scout, Content, Storefront, Traffic, and Revenue Analyst. They remain offline workflow roles, not autonomous paid AI agents yet. `run.mjs` emits review-only output for all five roles: category plans, original editorial drafts, storefront campaign contracts, organic traffic plans, and aggregate analyst status. Traffic plans target the owner-chosen channels — a standalone buying-guide website separate from 1Muslim (the disclosure hub), Pinterest, YouTube/TikTok shorts, Instagram, X, and an email newsletter — and route to that standalone site. Every traffic plan stays `published:false` until the owner approves posting. No Amazon catalog data, links, or customer records go to an AI provider. No publication, automated clicks, paid advertising, purchases, inventory or order actions.
 
@@ -19,7 +21,6 @@ Sources: https://affiliate-program.amazon.com/help/operating/agreement ; https:/
 Use the separately tested offline entry point rather than pasting reports into a model or committing account exports:
 
 ```sh
-node --test services/revenue-agents/aggregate-window.test.mjs services/revenue-agents/run-window.test.mjs
 node services/revenue-agents/run-window.mjs < /private/authorized-aggregate.json
 ```
 

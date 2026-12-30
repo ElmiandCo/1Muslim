@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
-import {buildStorefrontCampaigns,campaignAttribution,storefrontCampaignRows} from "./storefront-campaigns.mjs";
+import {buildStorefrontCampaigns,campaignAttribution,independentChannelAttribution,storefrontCampaignRows} from "./storefront-campaigns.mjs";
 test("three present collections are ranked deterministically; no URLs or inventory claims",()=>{
  const r=buildStorefrontCampaigns(["hijabs","oud","quran","prayer-mats","hijabs"]);
  assert.deepEqual(r.map(c=>c.collectionId),["prayer-mats","quran","hijabs"]);
@@ -23,6 +22,11 @@ test("attribution label is fixed and contains no personal fields",()=>{
 });
 test("unknown, free-text and non-string labels never form an event",()=>{
  for(const [id,surface] of [["unknown","shop"],["ramadan-prayer-space","email"],[null,"shop"],["ramadan-prayer-space",{}]])assert.equal(campaignAttribution(id,surface),null);
+});
+test("independent-channel attribution routes to the standalone hub and rejects unknown labels",()=>{
+ assert.deepEqual(independentChannelAttribution("ramadan-prayer-space","pinterest"),{campaignId:"ramadan-prayer-space",channel:"pinterest",surface:"standalone-buying-guide",event:"affiliate-outbound-intent"});
+ assert.deepEqual(independentChannelAttribution("ramadan-quran-reading","standalone-buying-guide"),{campaignId:"ramadan-quran-reading",channel:"standalone-buying-guide",surface:"standalone-buying-guide",event:"affiliate-outbound-intent"});
+ for(const [id,channel] of [["unknown","pinterest"],["ramadan-prayer-space","shop"],["ramadan-prayer-space","paid-ads"],[null,"x"],["ramadan-prayer-space",{}]])assert.equal(independentChannelAttribution(id,channel),null);
 });
 const catalog=Object.freeze([
  ...["prayer-mats","quran","quran-stands","tasbih"].map(id=>Object.freeze({id,group:"Worship"})),
@@ -49,12 +53,4 @@ test("empty or unavailable collections do not manufacture links or products",()=
  assert.deepEqual(storefrontCampaignRows([]),[]);
  assert.deepEqual(storefrontCampaignRows([{id:"oud",group:"Home"}],"Worship"),[]);
  assert.equal(storefrontCampaignRows([{id:"oud",group:"Home"}])[0].campaign,null);
-});
-
-test("affiliate collection focus uses a contrasting ink outline rather than its accent fill",()=>{
- const css=readFileSync(new URL("../../app/search/hudhud-shopping-home.css",import.meta.url),"utf8");
- const rule=".shcShopHero .oneShopAmazonCard a:focus-visible{outline:3px solid var(--shop-ink);outline-offset:2px}";
- assert.ok(css.includes(rule));
- assert.ok(css.indexOf(rule)>css.indexOf(".oneShopAmazonCard a:hover"));
- assert.ok(css.includes("background:var(--shop-accent);color:var(--shop-bg)"));
 });

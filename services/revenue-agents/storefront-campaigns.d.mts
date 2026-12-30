@@ -4,4 +4,5 @@ export type StorefrontCampaign={
 };
 export function buildStorefrontCampaigns(collectionIds:readonly string[]):StorefrontCampaign[];
 export function campaignAttribution(campaignId:unknown,surface:unknown):{campaignId:string;surface:"shop"|"home-shop";event:"affiliate-outbound-intent"}|null;
+export function independentChannelAttribution(campaignId:unknown,channel:unknown):{campaignId:string;channel:string;surface:"standalone-buying-guide";event:"affiliate-outbound-intent"}|null;
 export function storefrontCampaignRows<T extends {readonly id:string;readonly group:string}>(collections:readonly T[],filter?:string):{item:T;campaign:StorefrontCampaign|null}[];

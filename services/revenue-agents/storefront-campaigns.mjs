@@ -17,6 +17,13 @@ export function campaignAttribution(campaignId,surface){
  if(!CAMPAIGNS.some(c=>c.campaignId===campaignId)||!["shop","home-shop"].includes(surface))return null;
  return {campaignId,surface,event:"affiliate-outbound-intent"};
 }
+// Independent-channel label for the standalone buying-guide hub and owner-chosen
+// organic channels. Validation only; this does not log, send or generate clicks.
+const INDEPENDENT_CHANNELS=Object.freeze(["standalone-buying-guide","pinterest","youtube-shorts","tiktok-shorts","instagram","x","email-newsletter"]);
+export function independentChannelAttribution(campaignId,channel){
+ if(!CAMPAIGNS.some(c=>c.campaignId===campaignId)||!INDEPENDENT_CHANNELS.includes(channel))return null;
+ return {campaignId,channel,surface:"standalone-buying-guide",event:"affiliate-outbound-intent"};
+}
 
 // Rank only the catalog entries supplied by the existing storefront.
 // Non-campaign rows retain their original order; filters never add products.

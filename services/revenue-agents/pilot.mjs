@@ -2,7 +2,7 @@
 import {PILOT_BUDGET_CENTS,ROLE_IDS,ROLE_INITIAL_MICROS} from './budget-policy.mjs';
 import {buildStorefrontCampaigns} from './storefront-campaigns.mjs';
 import {buildTrafficPlans} from './traffic-campaigns.mjs';
-const STOREFRONT_COLLECTION_IDS=Object.freeze(["prayer-mats","quran","quran-stands","tasbih","hijabs","abayas","thobes","kufis","seerah","arabic-learning","decor","gifts","oud"]);
+import {AMAZON_COLLECTIONS} from './affiliate-links.mjs';
 const TOPICS = [
   {
     "id": "quran-books",
@@ -70,7 +70,7 @@ export function runPilot(metrics=null){
   roleInitialMicros:ROLE_INITIAL_MICROS,
   scout,
   content,
-  storefront:buildStorefrontCampaigns([...STOREFRONT_COLLECTION_IDS]),
+  storefront:buildStorefrontCampaigns(AMAZON_COLLECTIONS.map(item=>item.id)),
   traffic:buildTrafficPlans(TOPICS.map(t=>({id:t.id,title:t.title}))),
   analyst:metrics===null?{status:"awaiting-authorized-aggregate-report",metrics:null}:analyzePeriod(metrics)
  };

@@ -1,21 +1,35 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
-import {AMAZON_COLLECTIONS, AMAZON_ASSOCIATE_TAG, amazonCollectionUrl} from "../../app/lib/one-shop-amazon.ts";
+import {existsSync,readFileSync} from "node:fs";
+import {fileURLToPath} from "node:url";
 import {storefrontCampaignRows} from "./storefront-campaigns.mjs";
 
-const page=readFileSync(new URL("../../app/features/shop/page.tsx",import.meta.url),"utf8");
-const css=readFileSync(new URL("../../app/features/shop/shop.module.css",import.meta.url),"utf8");
-const sitemap=readFileSync(new URL("../../app/sitemap.ts",import.meta.url),"utf8");
+const appAmazon=fileURLToPath(new URL("../../app/lib/one-shop-amazon.ts",import.meta.url));
+const pagePath=fileURLToPath(new URL("../../app/features/shop/page.tsx",import.meta.url));
+const cssPath=fileURLToPath(new URL("../../app/features/shop/shop.module.css",import.meta.url));
+const sitemapPath=fileURLToPath(new URL("../../app/sitemap.ts",import.meta.url));
+const hasApp=existsSync(appAmazon)&&existsSync(pagePath)&&existsSync(cssPath)&&existsSync(sitemapPath);
 
-test("public guest discovery path is a features page without member auth",()=>{
+const loadApp=async()=>{
+ const amazon=await import("../../app/lib/one-shop-amazon.ts");
+ return {
+  ...amazon,
+  page:readFileSync(pagePath,"utf8"),
+  css:readFileSync(cssPath,"utf8"),
+  sitemap:readFileSync(sitemapPath,"utf8")
+ };
+};
+
+test("public guest discovery path is a features page without member auth",{skip:!hasApp},async()=>{
+ const {page,sitemap}=await loadApp();
  assert.match(page,/export default function PublicShopGuides/);
  assert.match(page,/alternates:\{canonical:"\/features\/shop"\}/);
  assert.match(sitemap,/path: "\/features\/shop"/);
  assert.doesNotMatch(page,/supabase|requireUser|auth\.getUser|process\.env/);
 });
 
-test("all collection links use exactly the existing approved tag and safe category URL builder",()=>{
+test("all collection links use exactly the existing approved tag and safe category URL builder",{skip:!hasApp},async()=>{
+ const {AMAZON_COLLECTIONS,AMAZON_ASSOCIATE_TAG,amazonCollectionUrl}=await loadApp();
  assert.equal(AMAZON_COLLECTIONS.length,13);
  assert.equal(new Set(AMAZON_COLLECTIONS.map(item=>item.id)).size,13);
  const rows=storefrontCampaignRows(AMAZON_COLLECTIONS);
@@ -30,7 +44,8 @@ test("all collection links use exactly the existing approved tag and safe catego
  }
 });
 
-test("visible disclaimers and adjacent paid-link badges, no program content ingestion",()=>{
+test("visible disclaimers and adjacent paid-link badges, no program content ingestion",{skip:!hasApp},async()=>{
+ const {page}=await loadApp();
  assert.match(page,/AMAZON_AFFILIATE_DISCLOSURE/);
  assert.match(page,/These are category suggestions, not individually reviewed products/);
  assert.match(page,/Paid link/);
@@ -40,7 +55,8 @@ test("visible disclaimers and adjacent paid-link badges, no program content inge
  assert.doesNotMatch(page,/fetch\(|axios|XMLHttpRequest|useEffect|useState|dangerouslySetInnerHTML/);
 });
 
-test("responsive, accessible static shopping guide with no search or merchant API calls",()=>{
+test("responsive, accessible static shopping guide with no search or merchant API calls",{skip:!hasApp},async()=>{
+ const {page,css}=await loadApp();
  assert.match(page,/aria-labelledby="starting-point"/);
  assert.match(page,/aria-labelledby="catalog-title"/);
  assert.match(page,/aria-label=\{/);
