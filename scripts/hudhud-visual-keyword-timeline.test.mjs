@@ -1820,3 +1820,22 @@ test("Earlier family activity headings cannot override subsequent explicit publi
  assert.equal(matchesContext("Beagle running outdoors",breed),false);
  assert.equal(matchesContext("Greyhound dog running outdoors",breed),true);
 });
+
+test("Implicit narration continues the most recent explicit beat, never the opening or future topic",()=>{
+ const cases=[
+  ["Muslim family road trip car","Choose a family car for travel. Pack halal meals. Keep them fresh. Planning Salah is important. Stop on time.","Keep them","halal-meals","Halal food picnic","Family minivan with luggage"],
+  ["Family travel and science","Choose a family car. Solar panels generate power. They work in daylight. Robots assemble equipment.","They work","solar-panels","Solar panels on rooftop","Family minivan with luggage"],
+  ["Family trip","Choose a family car. Enjoy family bonding. Make memories together. Planning Salah is important.","Make memories","family-bonding","Family bonding outdoors","Family minivan with luggage"],
+  ["Family travel","Choose a family car. Educational games help. They are fun. Pack halal meals.","They are","family-learning","Children reading educational books","Halal food picnic"],
+  ["Family road trip","Choose a family car. Planning Salah is important. Stop on time. Pack halal meals.","Stop on","salah-prayer","Muslim prayer in mosque","Halal food picnic"]
+ ];
+ for(const [question,narration,marker,id,valid,invalid] of cases){
+  const topic=HUDHUD_PUBLIC_PHOTO_TOPICS.find(t=>t.id===id);
+  for(const offset of [narration.indexOf(marker),narration.indexOf(marker)+3]){
+   const query=sentenceSubject(question,narration,offset);
+   assert.equal(query,topic.query);
+   assert.equal(matchesContext(valid,query),true);
+   assert.equal(matchesContext(invalid,query),false);
+  }
+ }
+});
