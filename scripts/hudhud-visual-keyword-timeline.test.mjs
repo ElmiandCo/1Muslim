@@ -1885,3 +1885,31 @@ test("Early Home previews cannot override uncued live narration",()=>{
  assert.equal(select(true,null,null,car,"",matchesCue,matchesContext),car);
  assert.equal(select(true,null,null,null,"",matchesCue,matchesContext),null);
 });
+
+test("Generic family activities cannot substitute a car photo for learning or bonding",()=>{
+ const {spokenPhotos}=hudHudMediaTestModules();
+ const cases=[
+  ["family-learning","Family sports car activities",false],
+  ["family-learning","Family road trip activities",false],
+  ["family-learning","Children outdoor activities",false],
+  ["family-learning","Children reading educational books",true],
+  ["family-learning","Family learning",true],
+  ["family-learning","Family playing educational games",true],
+  ["family-bonding","Family SUV activities",false],
+  ["family-bonding","Family sports car activities",false],
+  ["family-bonding","Family road trip activities",false],
+  ["family-bonding","Family bonding outdoors",true],
+  ["family-bonding","Family together at a picnic",true],
+  ["family-bonding","Parents and children playing",true]
+ ];
+ const cues=hudHudVisualKeywordCues("Explain family travel activities",
+  "1. Entertainment and Learning: Read books.\n2. Family Bonding: Spend time together.");
+ for(const [id,title,expected] of cases){
+  const topic=HUDHUD_PUBLIC_PHOTO_TOPICS.find(entry=>entry.id===id);
+  const cue=cues.find(entry=>entry.query===topic?.query);
+  assert.ok(topic&&cue,id);
+  assert.equal(topic.caption.test(title),expected,title);
+  assert.equal(spokenPhotos.hudHudLookupPhotoMatches(title,topic.query,cues,false),expected,title);
+  assert.equal(spokenPhotos.hudHudPhotoMatchesSpokenCue(title,cue),expected,title);
+ }
+});
