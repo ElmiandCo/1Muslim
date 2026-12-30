@@ -96,7 +96,11 @@ export function matchesContext(title:string,raw:string,today=Date.now()){
 export function sentenceSubject(question:string,narration:string,offset:number){
  const start=Math.max(0,offset);
  const sentence=Array.from(narration.matchAll(/[^.!?]+[.!?]*/g)).find(m=>(m.index??0)+m[0].length>start)?.[0]||"";
- const beat=hudHudPublicBeatFocus(narration);
+ // At playback offsets, a later explicitly named facet must not inherit
+ // the first heading's query. Keep heading precedence at scene entry.
+ const localBeat=start>0?hudHudPublicBeatFocus(sentence):null;
+ const beat=localBeat&&["family-road-trip","halal-meals","family-learning","family-bonding","salah-prayer"].includes(localBeat.id)?
+  localBeat:hudHudPublicBeatFocus(narration);
  if(beat&&["family-road-trip","halal-meals","family-learning","family-bonding","salah-prayer"].includes(beat.id))return beat.query;
  const active=subjectOf(sentence)?sentence:subjectOf(narration)?narration:question;
  const focus=subjectOf(active);
