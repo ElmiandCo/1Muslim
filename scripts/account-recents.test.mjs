@@ -298,3 +298,19 @@ test("capture binds the initial verified owner and requires an auth event after 
   }finally{f.cleanup()}
  }
 });
+
+test("capture suspends writes during pending authorization without duplicating a verified route",async()=>{
+ const source=readFileSync(new URL("../app/components/AccountRecentCapture.tsx",import.meta.url),"utf8");
+ for(const denied of [false,true])for(const trigger of ["focus","refresh"]){
+  const f=captureLifecycleFixture(source);
+  try{
+   await flushDrawer();assert.deepEqual(f.snapshot(),{calls:1,writes:1});
+   f.hold();if(trigger==="focus")f.fire("focus");else f.refresh();f.action();
+   await flushDrawer();f.action();
+   assert.deepEqual(f.snapshot(),{calls:2,writes:1});
+   if(denied)f.deny(401);
+   f.release();await flushDrawer();f.action();
+   assert.deepEqual(f.snapshot(),{calls:2,writes:denied?1:2});
+  }finally{f.cleanup()}
+ }
+});
