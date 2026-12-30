@@ -6,8 +6,12 @@ const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 
 test("Home intro orb renders above the spoken arrival wordmark",()=>{
  const arrival=read("app/search/hudhud-arrival.css");
+ const welcome=read("app/search/hudhud-welcome-cue.css");
  const continuity=read("app/search/hudhud-continuity.css");
- assert.match(arrival,/\.hhPanes>\.hhArrival[\s\S]*z-index:2/);
+ // Welcome is an opaque plane at z-index 2 and mounts after the arrival text.
+ // Arrival must stay above that plane, and the orb must stay above the wordmark.
+ assert.match(welcome,/\.hhPanes>\.hhWelcomeDemo\{[\s\S]*z-index:2/);
+ assert.match(arrival,/\.hhPanes>\.hhArrival\{z-index:4\}/);
  assert.match(arrival,/\.hhPanes>\.hhFlight\{z-index:5\}/);
  assert.match(arrival,/\.hhPanes>\.hhOrbHandle\{z-index:6\}/);
  assert.match(continuity,/\.hhPanes>\.hhArrival\{z-index:3/);
