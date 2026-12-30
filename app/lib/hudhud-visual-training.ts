@@ -116,7 +116,7 @@ export function sentenceSubject(question:string,narration:string,offset:number){
  const localTopic=hudHudPublicBeatFocus(sentence);
  const sentenceExact=subjectOf(sentence),questionExact=subjectOf(question);
  const isFacet=(topic:ReturnType<typeof hudHudPublicBeatFocus>)=>!!topic&&["family-road-trip","halal-meals","family-learning","family-bonding","salah-prayer"].includes(topic.id);
- const sceneBeat=hudHudPublicBeatFocus(narration);
+ const sceneBeat=hudHudPublicBeatFocus(start>0?(localTopic||sentenceExact?sentence:question):narration);
  // A family activity heading remains the entry intent, but cannot own
  // a later sentence that explicitly names a different public topic.
  if(start>0&&localTopic&&isFacet(localTopic))return localTopic.query;
@@ -125,7 +125,9 @@ export function sentenceSubject(question:string,narration:string,offset:number){
  // names a different bounded public topic (e.g. robots or solar panels).
  // Preserve more precise constraints for mentions of the same exact subject.
  if(localTopic&&!sentenceExact&&!(questionExact&&localTopic.spoken.test(questionExact)))return localTopic.query;
- const active=sentenceExact?sentence:subjectOf(narration)?narration:question;
+ // Playback may only use the current or preceding spoken sentence. The
+ // full scene is available for entry planning, never as a future-beat fallback.
+ const active=sentenceExact?sentence:!start&&subjectOf(narration)?narration:question;
  const focus=subjectOf(active);
  if(!focus)return "";
  if(focus!==subjectOf(question))return active;
