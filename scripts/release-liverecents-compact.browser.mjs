@@ -25,12 +25,31 @@ try{
      if(member)await ctx.addCookies([auth.cookie]);
      await ctx.routeWebSocket("**/*",ws=>ws.close());
      const forbidden=[],pageErrors=[];
-     let denyUser=false;
+     let denyUser=false, removeDuringAuthorization=false, removedDuringAuthorization=0;
      await ctx.route("**/*",async route=>{
       const req=route.request(),u=new URL(req.url()),method=req.method(),p=u.pathname;
       const json=(data,status=200)=>route.fulfill({status,json:data,headers:{"access-control-allow-origin":origin,"access-control-allow-credentials":"true","access-control-allow-headers":req.headers()["access-control-request-headers"]||"*","access-control-allow-methods":"GET, OPTIONS","cache-control":"no-store"}});
       if(u.origin===auth.url){
        if(denyUser&&method==="GET"&&p==="/auth/v1/user")return json({code:"fixture_forbidden",message:"Fixture authorization denied"},403);
+       if(removeDuringAuthorization&&method==="GET"&&p==="/auth/v1/user"){
+        removeDuringAuthorization=false;
+        // Fetch the genuine synthetic owner's response, then remove ONLY the
+        // clicked record before the mounted client receives authorization.
+        const upstream=await route.fetch({maxRedirects:0});
+        assert.equal(upstream.status(),200,tag+" fixture owner authorized");
+        assert.equal((await upstream.json()).id,owner);
+        removedDuringAuthorization=await page.evaluate(k=>{
+         const rows=JSON.parse(localStorage.getItem(k)||"[]");
+         const id="00000000-0000-4000-8000-000000000001";
+         const kept=rows.filter(row=>row.id!==id);
+         // Deliberately leave the mounted row stale while the async check is
+         // pending; a second ID with the identical destination remains stored.
+         if(!kept.some(row=>row.id==="00000000-0000-4000-8000-000000000002"&&row.target?.page==="hudhud"))throw Error("Missing same-destination fixture");
+         localStorage.setItem(k,JSON.stringify(kept));
+         return rows.length-kept.length;
+        },key);
+        return route.fulfill({response:upstream});
+       }
        if(["GET","OPTIONS"].includes(method)&&["/auth/v1/user","/rest/v1/profiles"].includes(p))return route.continue();
        if(method==="GET"||method==="OPTIONS")return json([]);
        return route.abort();
@@ -124,6 +143,31 @@ try{
       assert.equal(await groups.getByText("This Week",{exact:true}).count(),1);
       assert.equal(await groups.getByText("Prior Week",{exact:true}).count(),1);
       assert.equal(await groups.getByRole("searchbox",{name:"Search recent activity",exact:true}).inputValue(),"");
+      // Exercise a mounted navigation race with a still-valid duplicate URL.
+      // The row selected here is the first seeded current-week ID.
+      const current=groups.locator('[data-recent-group="current:HudHud"]');
+      await tap(current.locator(".smhRecentGroupToggle"));
+      const selected=current.locator(".smhRecentGroupRows button");
+      assert.equal(await selected.count(),1,tag+" one current destination before race");
+      const beforeUrl=page.url(), navigations=[];
+      const recordNavigation=frame=>{if(frame===page.mainFrame())navigations.push(frame.url())};
+      page.on("framenavigated",recordNavigation);
+      removeDuringAuthorization=true;
+      const [authorized]=await Promise.all([
+       page.waitForResponse(r=>{const u=new URL(r.url());return u.origin===auth.url&&u.pathname==="/auth/v1/user"&&r.request().method()==="GET"&&r.status()===200}),
+       tap(selected)
+      ]);
+      await authorized.finished();
+      assert.equal(removedDuringAuthorization,1,tag+" clicked row removed before auth reply");
+      // Bounded observation of a forbidden side effect after the real response;
+      // no forced click, and no fake navigation or skipped request.
+      await page.waitForTimeout(500);
+      page.off("framenavigated",recordNavigation);
+      assert.equal(page.url(),beforeUrl,tag+" removed ID cannot navigate through duplicate URL");
+      assert.equal(navigations.length,0,tag+" no main-frame navigation on removed ID");
+      assert.equal(await drawer.isVisible(),true,tag+" rejected navigation leaves drawer open");
+      await page.evaluate(({owner,event})=>window.dispatchEvent(new CustomEvent(event,{detail:{ownerId:owner}})),{owner,event:ACCOUNT_RECENTS_CHANGED});
+      console.log("PASS mounted LiveReCents same-destination removed-ID rejection",tag);
       // Exercise the actual mounted mutation path, not a synthetic component call.
       // The denial may retire only the group or the entire private drawer.
       const storageSnapshot=()=>page.evaluate(k=>[localStorage.getItem(k),localStorage.getItem(k+":consent:2026-12-22"),localStorage.getItem(k+":paused")],key);
