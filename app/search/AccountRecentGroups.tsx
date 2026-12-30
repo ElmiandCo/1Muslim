@@ -27,11 +27,13 @@ function RecentGroupCard({group,groupKey,expanded,toggle,onNavigate,index}:{grou
 export default function AccountRecentGroups({ownerId,onNavigate}:{ownerId:string;onNavigate:(href:string)=>void}){
  const [query,setQuery]=useState("");
  const [rows,setRows]=useState<AccountRecent[]>([]),[phase,setPhase]=useState<"loading"|"ready"|"unavailable">("loading"),[paused,setPaused]=useState(true),[consented,setConsented]=useState(false);
- const live=useRef(false),verified=useRef(false),actionEpoch=useRef(0),[open,setOpen]=useState<string[]>([]),[notice,setNotice]=useState("");
+ const live=useRef(false),verified=useRef(false),actionEpoch=useRef(0),retireAuth=useRef<(definitive:boolean)=>void>(()=>{}),[open,setOpen]=useState<string[]>([]),[notice,setNotice]=useState("");
  useEffect(()=>{
   live.current=true;verified.current=false;setRows([]);setConsented(false);setPaused(true);setPhase("loading");setOpen([]);
   let disposed=false,epoch=0,pageSuspended=false,authAllowed=true;const key=recentStorageKey(ownerId),db=createClient();
   const clear=()=>{actionEpoch.current++;verified.current=false;setRows([]);setConsented(false);setPaused(true);setPhase("loading")};
+  // Mutation authorization must retire the same read lease and queued verification.
+  retireAuth.current=definitive=>{if(disposed)return;if(definitive)authAllowed=false;epoch++;clear();setPhase("unavailable")};
   const load=()=>{if(disposed||pageSuspended||!verified.current||!key||document.visibilityState==="hidden")return;
    try{const allowed=hasDeviceRecentConsent(key);setConsented(allowed);setRows(allowed?readAccountRecents(localStorage.getItem(key)):[]);setPaused(!allowed||localStorage.getItem(key+RECENTS_PAUSE_SUFFIX)!=="0");setPhase("ready")}catch{setRows([]);setConsented(false);setPaused(true);setPhase("unavailable")}};
   const verify=async()=>{if(disposed||pageSuspended||document.hidden||!authAllowed)return;const ticket=++epoch;try{const {data:{user},error}=await db.auth.getUser();if(disposed||pageSuspended||document.hidden||!authAllowed||ticket!==epoch)return;
@@ -56,7 +58,8 @@ export default function AccountRecentGroups({ownerId,onNavigate}:{ownerId:string
   const db=createClient(),key=recentStorageKey(ownerId);
   if(!key||!verified.current||document.hidden)return;
   const lease=actionEpoch.current;
-  try{const {data:{user},error}=await db.auth.getUser();if(error||user?.id!==ownerId||user.is_anonymous||!live.current||!verified.current||document.hidden||actionEpoch.current!==lease)return;
+  try{const {data:{user},error}=await db.auth.getUser();if(!live.current||!verified.current||document.hidden||actionEpoch.current!==lease)return;
+   if(error||user?.id!==ownerId||user.is_anonymous){retireAuth.current(Boolean(error?(error.status===401||error.status===403||error.name==="AuthSessionMissingError"):true));return}
    if(action==="clear"){
     if(!window.confirm("Stop and clear this device's recent activity? Your messages, posts and saved conversations will not be deleted."))return;
     localStorage.setItem(key+RECENTS_PAUSE_SUFFIX,"1");localStorage.removeItem(key+RECENTS_CONSENT_SUFFIX);localStorage.removeItem(key);

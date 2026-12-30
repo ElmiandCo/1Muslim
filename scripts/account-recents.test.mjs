@@ -82,7 +82,7 @@ function drawerLifecycleFixture(source){
  const reply={data:{user},error:null};
  const db={auth:{getUser:()=>{calls++;if(holdNext){holdNext=false;return new Promise(resolve=>{release=()=>resolve(reply)})}return Promise.resolve(reply)},
   onAuthStateChange:f=>{auth=f;return {data:{subscription:{unsubscribe(){}}}}}}};
- const args={live:ref(),verified:ref(),actionEpoch:{current:0},setRows:v=>rows=v,setConsented:()=>{},setPaused:()=>{},setPhase:()=>{},setOpen:()=>{},setNotice:()=>{},
+ const args={live:ref(),verified:ref(),actionEpoch:{current:0},retireAuth:ref(),setRows:v=>rows=v,setConsented:()=>{},setPaused:()=>{},setPhase:()=>{},setOpen:()=>{},setNotice:()=>{},
   recentStorageKey:()=>"fixture-key",ownerId:user.id,createClient:()=>db,document:doc,window:win,
   localStorage:{getItem:()=>"0",setItem:()=>writes++,removeItem:()=>writes++},hasDeviceRecentConsent:()=>true,
   readAccountRecents:()=>["synthetic-private-row"],RECENTS_PAUSE_SUFFIX:":pause",RECENTS_CONSENT_SUFFIX:":consent",RECENTS_CONSENT_VALUE:"yes",
@@ -225,6 +225,27 @@ test("transient drawer auth errors remain retryable without stale rows",async()=
  const f=drawerLifecycleFixture(readFileSync(new URL("../app/search/AccountRecentGroups.tsx",import.meta.url),"utf8"));
  try{
   await flushDrawer();f.deny({status:503});f.event("visibilitychange");await flushDrawer();assert.deepEqual(f.snapshot(),{calls:2,rows:0,writes:0});
+  f.restore();f.event("visibilitychange");await flushDrawer();assert.deepEqual(f.snapshot(),{calls:3,rows:1,writes:0});
+ }finally{f.cleanup()}
+});
+
+test("definitive drawer mutation denial retires visible rows and blocks stale reauthorization",async()=>{
+ const source=readFileSync(new URL("../app/search/AccountRecentGroups.tsx",import.meta.url),"utf8");
+ for(const [error,user] of [[{status:401},null],[{status:403},null],[{name:"AuthSessionMissingError"},null],[null,null],[null,{id:"synthetic-owner",is_anonymous:true}],[null,{id:"other",is_anonymous:false}]]){
+  const f=drawerLifecycleFixture(source);
+  try{
+   await flushDrawer();assert.deepEqual(f.snapshot(),{calls:1,rows:1,writes:0});
+   f.deny(error,user);await f.mutate("clear");assert.deepEqual(f.snapshot(),{calls:2,rows:0,writes:0});
+   f.restore();f.event("visibilitychange");await flushDrawer();assert.deepEqual(f.snapshot(),{calls:2,rows:0,writes:0});
+   await f.mutate("pause");assert.equal(f.snapshot().writes,0);
+   f.signIn();await flushDrawer();assert.deepEqual(f.snapshot(),{calls:3,rows:1,writes:0});
+  }finally{f.cleanup()}
+ }
+});
+test("transient drawer mutation auth failure hides stale rows but permits verified recovery",async()=>{
+ const f=drawerLifecycleFixture(readFileSync(new URL("../app/search/AccountRecentGroups.tsx",import.meta.url),"utf8"));
+ try{
+  await flushDrawer();f.deny({status:503});await f.mutate("clear");assert.deepEqual(f.snapshot(),{calls:2,rows:0,writes:0});
   f.restore();f.event("visibilitychange");await flushDrawer();assert.deepEqual(f.snapshot(),{calls:3,rows:1,writes:0});
  }finally{f.cleanup()}
 });
