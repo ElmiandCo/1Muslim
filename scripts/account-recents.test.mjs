@@ -90,7 +90,7 @@ function drawerLifecycleFixture(source){
  const cleanup=new Function(...Object.keys(args),effect)(...Object.values(args));
  const mutate=new Function(...Object.keys(args),update+"\nreturn update;")(...Object.values(args));
  return {snapshot:()=>({calls,rows:rows.length,writes}),event:k=>events.get(k)(),refresh:()=>auth("TOKEN_REFRESHED",{user}),signOut:()=>auth("SIGNED_OUT",null),switchOwner:()=>auth("SIGNED_IN",{user:{id:"other-synthetic-owner",is_anonymous:false}}),signIn:()=>auth("SIGNED_IN",{user}),
-  hold:()=>{holdNext=true},release:()=>release(),mutate,cleanup};
+  deny:(error,user=null)=>{reply.error=error;reply.data.user=user},restore:()=>{reply.error=null;reply.data.user=user},hold:()=>{holdNext=true},release:()=>release(),mutate,cleanup};
 }
 const flushDrawer=async()=>{for(let i=0;i<8;i++)await Promise.resolve()};
 test("pagehide retires private device rows even before document visibility changes",async()=>{
@@ -205,5 +205,26 @@ test("transient capture verification errors remain retryable without stale write
   assert.deepEqual(f.snapshot(),{calls:2,writes:1});
   f.restore();f.fire("focus");await flushDrawer();f.action();
   assert.deepEqual(f.snapshot(),{calls:3,writes:3});
+ }finally{f.cleanup()}
+});
+
+test("definitive drawer auth denial cannot restore private rows on stale visibility",async()=>{
+ const source=readFileSync(new URL("../app/search/AccountRecentGroups.tsx",import.meta.url),"utf8");
+ for(const [error,user] of [[{status:401},null],[{status:403},null],[{name:"AuthSessionMissingError"},null],[null,null],[null,{id:"synthetic-owner",is_anonymous:true}],[null,{id:"other",is_anonymous:false}]]){
+  const f=drawerLifecycleFixture(source);
+  try{
+   await flushDrawer();assert.deepEqual(f.snapshot(),{calls:1,rows:1,writes:0});
+   f.deny(error,user);f.event("visibilitychange");await flushDrawer();assert.deepEqual(f.snapshot(),{calls:2,rows:0,writes:0});
+   f.restore();f.event("visibilitychange");await flushDrawer();assert.deepEqual(f.snapshot(),{calls:2,rows:0,writes:0});
+   await f.mutate("clear");assert.equal(f.snapshot().writes,0);
+   f.signIn();await flushDrawer();assert.deepEqual(f.snapshot(),{calls:3,rows:1,writes:0});
+  }finally{f.cleanup()}
+ }
+});
+test("transient drawer auth errors remain retryable without stale rows",async()=>{
+ const f=drawerLifecycleFixture(readFileSync(new URL("../app/search/AccountRecentGroups.tsx",import.meta.url),"utf8"));
+ try{
+  await flushDrawer();f.deny({status:503});f.event("visibilitychange");await flushDrawer();assert.deepEqual(f.snapshot(),{calls:2,rows:0,writes:0});
+  f.restore();f.event("visibilitychange");await flushDrawer();assert.deepEqual(f.snapshot(),{calls:3,rows:1,writes:0});
  }finally{f.cleanup()}
 });

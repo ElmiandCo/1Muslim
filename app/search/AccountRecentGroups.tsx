@@ -35,6 +35,8 @@ export default function AccountRecentGroups({ownerId,onNavigate}:{ownerId:string
   const load=()=>{if(disposed||pageSuspended||!verified.current||!key||document.visibilityState==="hidden")return;
    try{const allowed=hasDeviceRecentConsent(key);setConsented(allowed);setRows(allowed?readAccountRecents(localStorage.getItem(key)):[]);setPaused(!allowed||localStorage.getItem(key+RECENTS_PAUSE_SUFFIX)!=="0");setPhase("ready")}catch{setRows([]);setConsented(false);setPaused(true);setPhase("unavailable")}};
   const verify=async()=>{if(disposed||pageSuspended||document.hidden||!authAllowed)return;const ticket=++epoch;try{const {data:{user},error}=await db.auth.getUser();if(disposed||pageSuspended||document.hidden||!authAllowed||ticket!==epoch)return;
+   // A definitive denial or different account requires a new matching auth event; a transport error is retryable.
+   if((error&&(error.status===401||error.status===403||error.name==="AuthSessionMissingError"))||(!error&&(!user||user.id!==ownerId||user.is_anonymous)))authAllowed=false;
    verified.current=Boolean(key&&!error&&user?.id===ownerId&&!user.is_anonymous);if(verified.current)load();else{clear();setPhase("unavailable")}
   }catch{if(!disposed&&ticket===epoch){clear();setPhase("unavailable")}}};
   const change=(event:Event)=>{if((event as CustomEvent).detail?.ownerId===ownerId)load()};
