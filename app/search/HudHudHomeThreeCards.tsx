@@ -99,7 +99,7 @@ type ThirdProps={
  question:string;heardText:string;liveTranscript:string;answer:string;busy:boolean;night:boolean;
  onAsk?:(text:string)=>void;onMicrophone?:()=>void;layout:ThreeLayout;
 };
-export function HudHudHomeThirdCard({question,heardText,liveTranscript,answer,busy,night,onAsk,onMicrophone,layout}:ThirdProps){
+export function HudHudHomeThirdCard({question,heardText,liveTranscript,answer,busy,night,onAsk,layout}:ThirdProps){
  const [draft,setDraft]=useState("");
  const [cleared,setCleared]=useState(false);
  const questionText=(question||heardText).trim();
