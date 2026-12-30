@@ -139,3 +139,25 @@ test("undo cannot discard an original scene edited through a shared reference",(
  assert.equal(canUndoStudioScreenplay(applied.project,applied),false);
  assert.throws(()=>undoStudioScreenplay(applied.project,applied,true),/stale/);
 });
+
+test("undo rejects independent scene additions, deletions and moves made in place",()=>{
+ for(const mutate of [
+  p=>p.scenes.push({id:"new",description:"Independent scene",frames:12}),
+  p=>p.scenes.splice(0,1),
+  p=>p.scenes.reverse(),
+  p=>{p.scenes=[...p.scenes,{id:"new",description:"Independent scene",frames:12}]},
+  p=>{p.script="Independent script edit"}
+ ]){
+  const base=fixture(),snapshot=prepareStudioScreenplay(base,context),review=parseStudioScreenplay(snapshot,proposal),applied=applyStudioScreenplay(base,snapshot,review,true);
+  mutate(applied.project);
+  assert.equal(canUndoStudioScreenplay(applied.project,applied),false);
+  assert.throws(()=>undoStudioScreenplay(applied.project,applied,true),/stale/);
+ }
+});
+test("undo permits in-place edits only to an inserted scene",()=>{
+ const base=fixture(),snapshot=prepareStudioScreenplay(base,context),review=parseStudioScreenplay(snapshot,proposal),applied=applyStudioScreenplay(base,snapshot,review,true);
+ applied.project.scenes[1].description="Revised bridge";
+ applied.project.scenes[1].frames=36;
+ assert.equal(canUndoStudioScreenplay(applied.project,applied),true);
+ assert.deepEqual(undoStudioScreenplay(applied.project,applied,true),base);
+});

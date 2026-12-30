@@ -8,6 +8,7 @@ const fail=code=>{throw Error(code)};
 // The editor normally replaces React state, but nested references can survive a
 // revision. Bind the complete draft by value as well as object identity.
 const sourceBindings=new WeakMap();
+const appliedBindings=new WeakMap();
 function currentSource(snapshot){
  try{return sourceBindings.has(snapshot)&&JSON.stringify(snapshot.source)===sourceBindings.get(snapshot)}catch{return false}
 }
@@ -90,19 +91,24 @@ export function applyStudioScreenplay(project,snapshot,review,approved){
   if(!support)fail("invalid-studio-support");
   return {id:s.id,description:s.action,frames:s.frames,support};
  });
- return {project:review.additions.length?{...project,scenes}:project,snapshot,review};
+ const applied=Object.freeze({project:review.additions.length?{...project,scenes}:project,snapshot,review});
+ // Capture the accepted scene order independently of mutable editor state.
+ appliedBindings.set(applied,scenes.map(s=>({id:s.id,scene:s})));
+ return applied;
 }
 // Permit undo of edits to inserted scenes only; never discard an independent edit.
 export function canUndoStudioScreenplay(project,applied){
  if(!project||!applied?.review?.additions?.length||!applied.project||!currentSource(applied.snapshot))return false;
- const expected=applied.project;
+ const expected=applied.snapshot.source;
+ const accepted=appliedBindings.get(applied);
+ if(!accepted)return false;
  const inserted=new Set(applied.review.additions.map(a=>a.scene.id));
  const keys=Object.keys(expected);
  if(Object.keys(project).length!==keys.length||keys.some(k=>k!=="scenes"&&(!Object.hasOwn(project,k)||!Object.is(project[k],expected[k]))))return false;
- if(!Array.isArray(project.scenes)||project.scenes.length!==expected.scenes.length)return false;
- return expected.scenes.every((scene,i)=>{
+ if(!Array.isArray(project.scenes)||project.scenes.length!==accepted.length)return false;
+ return accepted.every(({id,scene},i)=>{
   const current=project.scenes[i];
-  return current?.id===scene.id&&(inserted.has(scene.id)?!!readStudioSupport(current.support):current===scene);
+  return current?.id===id&&(inserted.has(id)?!!readStudioSupport(current.support):current===scene);
  });
 }
 export function undoStudioScreenplay(project,applied,approved){
