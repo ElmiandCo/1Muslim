@@ -2,6 +2,8 @@
  position:absolute;grid-column:1/2;grid-row:1/2;inset:0;pointer-events:none;
  display:grid;place-items:center;overflow:hidden;border-radius:18px;z-index:2;
 }
+/* Arrival must sit above the opaque welcome plane (z-index 2) and below the orb. */
+.hhPanes>.hhArrival{z-index:4}
 /* Keep the HudHud orb visually in front of the spoken intro wordmark. */
 .hhPanes>.hhFlight{z-index:5}
 .hhPanes>.hhOrbHandle{z-index:6}
