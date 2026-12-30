@@ -1147,7 +1147,11 @@ export default function SearchHudHudCardStack({
  // While HudHud explains a response, NEVER return to the idle carousel.
  // The car shown during a rocket story was a stale unrelated idle photo.
  const previewCandidate=(!directionMode&&fastPhoto.photo)||quickPersonPhoto||pendingPhoto;
- const displayedPreview=hasReply&&(manualPhoto||activeCue&&(!previewCandidate||!hudHudPhotoMatchesSpokenCue(previewCandidate.title||"",activeCue)))?null:previewCandidate;
+ // An early preview is provisional: once narration starts, even an
+ // uncued sentence must agree with the current exact subject.
+ const displayedPreview=hasReply&&(manualPhoto||!previewCandidate||
+  (activeCue?!hudHudPhotoMatchesSpokenCue(previewCandidate.title||"",activeCue):
+   Boolean(exactBeat&&!matchesContext(previewCandidate.title||"",exactBeat))))?null:previewCandidate;
  const requestedDirectedUrl=hasReply?safeGalleryUrl(activeDirectedPhoto?.src):null;
  const directedSourceImage=requestedDirectedUrl?sourceImages.find(item=>
   safeGalleryUrl(item.thumbnailUrl)===requestedDirectedUrl||
