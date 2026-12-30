@@ -2646,7 +2646,6 @@ export default function SearchHudHudCardStack({
        aria-label={suspended?"Restore presentation":orb.mode==="docked"?"Pause presentation and listen":"HudHud. Dock during presentation or listen when idle. Drag to place or flick to throw."}
        onClick={event=>{
         event.stopPropagation();
-        if(welcomeActive&&stopWelcome){stopWelcome();return}
         if(suspended||hasReply||heldColorCue||speaking||preparing||storyboard?.playing||playbackPaused){orb.tap();return}
         togglePanelMicrophone(true);
        }}/>
