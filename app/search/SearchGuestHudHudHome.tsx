@@ -30,6 +30,7 @@ import {useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
 import {useHudHudGuestVoiceCaption} from "../lib/use-hudhud-guest-voice-caption";
 import "./hudhud-guest-live-voice.css";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
+import {setHudHudVoiceAccount} from "../lib/hudhud-voice-speed";
 import {hudHudMeaningfulInterim,hudHudListeningCue} from "../lib/hudhud-listening-yield";
 import {hudHudQuickGreeting,hudHudLocalIdentityReply} from "../lib/hudhud-quick-greeting";
 import {hudHudLanguageCommand,hudHudLanguageAck,hudHudResponseLanguage,setHudHudLanguage} from "../lib/hudhud-language-preference";
@@ -79,6 +80,7 @@ type Props={night?:boolean;question:string;requestId:number;voiceOn:boolean;onSp
  */
 export default function SearchGuestHudHudHome({night=false,localCommands,submittedScene,question,requestId,voiceOn,onSpeakerToggle,onOpenResults,onVoiceQuestion,onPublicSearch,registerMicStop,registerMicToggle,registerMicPowerToggle,registerMicDecline,onMicStateChange,onMicPowerStateChange,composer,onRequestBegin}:Props){
  const router=useRouter();
+ useEffect(()=>{setHudHudVoiceAccount(null)},[]);
  const [conversation]=useState(createHomeConversation);
  const fallbackPort:FusionPort=useRef(null);
  const fusionPort=localCommands??fallbackPort;

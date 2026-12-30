@@ -7,6 +7,9 @@ import type {ChangeEvent, FormEvent, KeyboardEvent, ReactNode} from "react";
 import styles from "./HudHudChatWindow.module.css";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
 import {hudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
+import {HUDHUD_VOICE_SPEEDS} from "../lib/hudhud-voice-speed";
+import {useHudHudVoiceSpeed} from "../lib/use-hudhud-voice-speed";
+import {isHudHudDirectTypingKey} from "../lib/hudhud-desktop-typing";
 
 export type HudHudMessage = {
  id:number; role:"user"|"hudhud"; text:string; image?:string; avatar?:boolean;
@@ -59,6 +62,7 @@ export default function HudHudChatWindow({
  const [listening,setListening]=useState(false);
  const [voiceError,setVoiceError]=useState("");
  const [voiceAllowed,setVoiceAllowed]=useState(true);
+ const [voiceSpeed,setVoiceSpeed]=useHudHudVoiceSpeed();
  const [voiceNeedsTap,setVoiceNeedsTap]=useState(false);
  const lastFailedVoice=useRef("");
  useEffect(()=>{
@@ -101,6 +105,24 @@ export default function HudHudChatWindow({
  },[menuOpen,settingsOpen,onSettingsChange,onClose]);
 
  useEffect(()=>{
+  if(settingsOpen||!window.matchMedia("(min-width: 1024px) and (pointer: fine)").matches)return;
+  const frame=window.requestAnimationFrame(()=>compose.current?.focus({preventScroll:true}));
+  return()=>window.cancelAnimationFrame(frame);
+ },[settingsOpen]);
+ useEffect(()=>{
+  if(settingsOpen)return;
+  const onDirectKey=(event:globalThis.KeyboardEvent)=>{
+   if(!window.matchMedia("(min-width: 1024px) and (pointer: fine)").matches||!isHudHudDirectTypingKey(event))return;
+   const target=event.target instanceof Element?event.target:null;
+   if(target?.closest('input,textarea,select,button,a,[role="button"],[role="textbox"],[contenteditable]'))return;
+   if(!compose.current?.getClientRects().length)return;
+   event.preventDefault();onDraftChange((draft+event.key).slice(0,900));
+   compose.current.focus({preventScroll:true});
+  };
+  document.addEventListener("keydown",onDirectKey);
+  return()=>document.removeEventListener("keydown",onDirectKey);
+ },[settingsOpen,draft,onDraftChange]);
+ useEffect(()=>{
   const element=scroll.current;
   if(element && !settingsOpen)element.scrollTop=element.scrollHeight;
  },[messages,sending,settingsOpen]);
@@ -116,7 +138,7 @@ export default function HudHudChatWindow({
   const epoch=++voiceEpoch.current;
   voiceBusy.current=true;setVoiceNeedsTap(false);
   const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
-  void player.play(text).then(played=>{
+  void player.play(text,undefined,{rate:voiceSpeed}).then(played=>{
    if(epoch!==voiceEpoch.current)return;
    voiceBusy.current=false;
    if(!played){lastFailedVoice.current=text;setVoiceNeedsTap(true);setVoiceError("Tap to hear HudHud. Check device media volume if silent.")}
@@ -165,6 +187,7 @@ export default function HudHudChatWindow({
   }
  };
  const atStart=messages.length<=1;
+ const lastAssistantResponse=[...messages].reverse().find(message=>message.role==="hudhud"&&message.id!==0&&message.text.trim())?.text??"";
 
  return <section className={styles.shell} role="dialog" aria-modal="true" aria-label="HudHud AI conversation">
   <div className={styles.layout}>
@@ -235,6 +258,14 @@ export default function HudHudChatWindow({
       <div className={styles.footerText}>
        <span>HudHud · 1Muslim voice and search</span>
        {remaining===0&&<Link href="/search" onClick={onClose}>Return to Search ↗</Link>}
+      </div>
+      <div className={styles.playbackControls} aria-label="HudHud voice playback controls">
+       <label>Voice speed <select aria-label="HudHud AI voice playback speed" value={voiceSpeed}
+        onChange={event=>setVoiceSpeed(Number(event.target.value) as typeof voiceSpeed)}>
+        {HUDHUD_VOICE_SPEEDS.map(rate=><option key={rate} value={rate}>{rate}×</option>)}
+       </select></label>
+       <button type="button" onClick={()=>{if(!lastAssistantResponse||!voiceAllowed)return;const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());player.prime();readAloud(lastAssistantResponse)}}
+        disabled={!voiceAllowed||!lastAssistantResponse} aria-label="Replay last HudHud response">↻ Replay last response</button>
       </div>
       {voiceNeedsTap&&voiceAllowed&&<button type="button" className={styles.voiceReplay} onClick={()=>{const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());player.prime();readAloud(lastFailedVoice.current)}}>▶ Tap to hear HudHud</button>}
       {(notice||voiceError&&!voiceNeedsTap)&&<div className={styles.notice} role="status">{voiceError||notice}</div>}

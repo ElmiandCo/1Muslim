@@ -939,3 +939,8 @@
 .hudPage .hudComposerArea>.hhrRoot .hhrOpen[aria-expanded="true"]{background:#e5f2eb9c}
 .hudPage .hudComposerArea>.hhrRoot .hhrPanel{z-index:46;max-height:min(52dvh,405px)}
 @media(max-width:600px){.hudPage .hudComposerArea>.hhrRoot{right:12px;bottom:calc(100% + 2px)}}
+
+/* Playback speed lives in settings; replay remains available on each reply. */
+.hudPage .hudVoiceSpeedSetting{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0;color:inherit;font:inherit}
+.hudPage .hudVoiceSpeedSetting select{border:1px solid currentColor;border-radius:9px;padding:8px 10px;background:var(--hud-surface,#fff);color:var(--hud-ink,#15352c);font:inherit;cursor:pointer}
+.hudPage .hudVoiceSpeedSetting select:focus-visible{outline:2px solid currentColor;outline-offset:2px}
