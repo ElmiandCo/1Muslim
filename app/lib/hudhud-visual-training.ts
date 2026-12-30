@@ -72,6 +72,9 @@ export function matchesContext(title:string,raw:string,today=Date.now()){
  if(topic&&["family-road-trip","halal-meals","family-learning","family-bonding","salah-prayer"].includes(topic.id))return topic.caption.test(title);
  const c=constraints(raw),caption=words(title);
  if(!c.entity&&!c.model){
+  // Bounded public queries also need positive caption evidence, even when
+  // the exact species/product recognizer has no corresponding entity.
+  if(topic)return topic.caption.test(title);
   // A bare color or year in an unrelated conversation is not a product filter.
   if(!concepts.some(t=>words(t)===words(raw))||!c.color)return true;
   return (" "+caption+" ").includes(" "+c.color+" ");
@@ -102,7 +105,13 @@ export function sentenceSubject(question:string,narration:string,offset:number){
  const beat=localBeat&&["family-road-trip","halal-meals","family-learning","family-bonding","salah-prayer"].includes(localBeat.id)?
   localBeat:hudHudPublicBeatFocus(narration);
  if(beat&&["family-road-trip","halal-meals","family-learning","family-bonding","salah-prayer"].includes(beat.id))return beat.query;
- const active=subjectOf(sentence)?sentence:subjectOf(narration)?narration:question;
+ // Do not fall back to an earlier exact subject when the current sentence
+ // names a different bounded public topic (e.g. robots or solar panels).
+ // Preserve more precise constraints for mentions of the same exact subject.
+ const localTopic=hudHudPublicBeatFocus(sentence);
+ const sentenceExact=subjectOf(sentence),questionExact=subjectOf(question);
+ if(localTopic&&!sentenceExact&&!(questionExact&&localTopic.spoken.test(questionExact)))return localTopic.query;
+ const active=sentenceExact?sentence:subjectOf(narration)?narration:question;
  const focus=subjectOf(active);
  if(!focus)return "";
  if(focus!==subjectOf(question))return active;
