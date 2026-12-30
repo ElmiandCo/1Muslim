@@ -637,18 +637,16 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   speechActive.current=false;setSpeaking(false);setSpeechPending(false);setMicCooldown(false);
  };
  useEffect(()=>{
-  const interruptGreeting=(event:Event)=>{
-   if(event.target instanceof Element&&event.target.closest(".hhWelcomeDemo button,.hhEntryOverlay,.hhArrivalBrands button,.hhArrivalBrands a"))return;
+  const interruptGreeting=(event:KeyboardEvent)=>{
+   if(event.key!=="Escape")return;
    if(!greetingGuard.current.active)return;
    landingVoiceInterrupted.current=true;
    stopAudio();
    setWelcomeActive(false);setLiveTranscript("");setSearch("");
   };
-  // An intentional screen gesture cancels the opening greeting immediately;
-  // the existing recognizer keeps its permission and discards late echo.
-  document.addEventListener("pointerdown",interruptGreeting,true);
+  // Touch, tap and scroll leave the landing greeting running. Escape still stops it.
   document.addEventListener("keydown",interruptGreeting,true);
-  return()=>{document.removeEventListener("pointerdown",interruptGreeting,true);document.removeEventListener("keydown",interruptGreeting,true)};
+  return()=>document.removeEventListener("keydown",interruptGreeting,true);
  });
  /** Start a soft fade on real interim ASR, not an artificial mic restart.
   * Keep the barge-in recognizer alive until it finishes the entire user turn.
@@ -809,8 +807,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    const player=voicePlayer.current??=createHudHudAiVoicePlayer({allowNativeFallback:true});if(gesture)player.prime();
    soundIntroGate.current=false;setAudioIntroPhase("hidden");
   }
-  if((!entry&&(!gesture||!arrival.offer||!member||Date.now()<landingSilentUntil.current))||!hudHudVoiceEnabled()||soundIntroGate.current||
+  if((!entry&&(!arrival.offer||!member||Date.now()<landingSilentUntil.current))||!hudHudVoiceEnabled()||soundIntroGate.current||
    (!entry&&landingVoiceInterrupted.current)||speechTranscribing.current||userSpeaking.current||welcomed.current||document.hidden)return;
+  if(!entry&&gesture){const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));player.prime()}
   welcomed.current=true;if(entry)entryNarrating.current=true;
   const greeting=hudHudConversationalWelcome(nameOf(member),lastVisitAt.current);
   const text=entry?(!GUEST_MAINTENANCE&&Boolean(member?.id)?HOME_ENTRY_STORIES_WELCOME:HOME_ENTRY_WELCOME):arrivalScript(arrival.stage,greeting.slice(0,greeting.indexOf(". ")+1),welcomeDemo);
@@ -826,6 +825,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  };
  const entryWelcome=useRef(greet);entryWelcome.current=greet;
  useEffect(()=>listenForHomeEntryNarration(gesture=>entryWelcome.current(gesture,true)),[]);
+ useEffect(()=>{
+  if(!arrival.offer||welcomed.current||landingVoiceInterrupted.current||profileSlideOpen||manualDraft||focused||request||soundIntroGate.current)return;
+  greet(false);
+ },[arrival.offer,profileSlideOpen,manualDraft,focused,request,audioIntroPhase,member?.id]);
  const entryAudio=useRef({prime:()=>{},cancel:()=>{}});
  entryAudio.current={prime:()=>{if(hudHudVoiceEnabled()){const player=voicePlayer.current??=createHudHudAiVoicePlayer({allowNativeFallback:true});player.prime();voiceOnRef.current=true;setVoiceOn(true);soundIntroGate.current=false;setAudioIntroPhase("hidden")}},cancel:()=>{if(entryNarrating.current){entryNarrating.current=false;welcomed.current=false;stopAudio();setWelcomeActive(false)}}};
  useEffect(()=>listenForHomeEntryAudio(()=>entryAudio.current.prime(),()=>entryAudio.current.cancel()),[]);

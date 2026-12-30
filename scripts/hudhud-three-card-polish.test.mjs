@@ -43,9 +43,13 @@ test("moving a card uses two arrow buttons, a lifted FLIP animation, and bounded
  assert.match(styles,/\[data-reordering="true"\]/);
 });
 
-test("third card uses black surfaces and white accessible conversation text",()=>{
+test("three Home panes follow day white and night black theme surfaces",()=>{
  const css=read("app/search/hudhud-home-three-cards.css");
- assert.match(css,/background:#030405!important;color:#fff!important/);
- assert.match(css,/\.hhThirdBubble p\{color:#fff!important/);
- assert.match(css,/\.hhThirdComposer input\{color:#fff!important/);
+ assert.match(css,/Day panes stay white; night panes stay black/);
+ assert.match(css,/data-three-cards="true"\]>\.shcStableRoot/);
+ assert.match(css,/data-night="true"\]>\.hhThirdCard/);
+ assert.match(css,/background:#fff!important;color:#14211c!important/);
+ assert.match(css,/background:#030405!important;color:#f4f7f5!important/);
+ assert.match(css,/\.hhThirdComposer input\{color:#14211c!important/);
+ assert.match(css,/\[data-night="true"\] \.hhThirdComposer input\{color:#fff!important/);
 });
