@@ -407,7 +407,7 @@ function HudHudPageInner(){
   if(!readAloud||!hudHudVoiceEnabled())return;
   setSpeechPending(true);
   const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
-  void player.play("Assalamu alaikum.",undefined,{rate:voiceSpeed}).catch(()=>false).finally(()=>{
+  void player.play("Assalamu alaikum.").catch(()=>false).finally(()=>{
    setSpeechPending(false);
   });
  },[micAccess,autoListening,micPaused,pageVisible,readAloud]);
@@ -1098,7 +1098,8 @@ function HudHudPageInner(){
    onClose={()=>{setImageStudioPrompt(null);setMicPaused(studioMicPausedBefore.current)}}
    onCreated={item=>{setCreatedImage(item);setBusy(false);}}/>}
 
-  {readAloud&&lastVoiceReply.current&&<button type="button" className="hudVoiceReplay" aria-label="Hear HudHud's reply" title="Hear HudHud's reply" onClick={retryLastVoice}><span aria-hidden="true">▶</span></button>}
+  {!voiceNeedsTap&&readAloud&&lastVoiceReply.current&&<button type="button" className="hudVoiceReplay" aria-label="Replay last HudHud response" title="Replay last HudHud response" onClick={retryLastVoice}><span aria-hidden="true">↻</span></button>}
+  {voiceNeedsTap&&readAloud&&<button type="button" className="hudVoiceReplay" aria-label="Hear HudHud's reply" title="Hear HudHud's reply" onClick={retryLastVoice}><span aria-hidden="true">▶</span></button>}
   {error&&!exhausted&&!voiceNeedsTap&&!((micAccess==="denied"||micAccess==="needs-tap"||micAccess==="unavailable")&&/microphone|speech recognition|voice recognition/i.test(error))&&<p className={"hudError"+(!error.startsWith("HudHud voice muted.")?" hudErrorNeutral":"")} role="status">{error}</p>}
   <div className="hudComposerArea">
    {exhausted&&<div className="hudRequestNotice" role="status">HudHud replies are currently unavailable. Navigation still works.</div>}
@@ -1117,7 +1118,7 @@ function HudHudPageInner(){
     {(listening||Boolean(liveTranscript.trim()))&&<span className="hudSpeechCascade hudCascadeAbove" aria-hidden="true">I'm listening <span>{liveTranscript.trim().split(/\s+/).slice(-6).join(" ")}</span></span>}
     <div className={"hudInputPill"+(composerExpanded?" hudInputExpanded":"")}>
      <button className="hudPlus" type="button" aria-label="More HudHud actions" aria-expanded={actionsOpen} onClick={()=>setActionsOpen(!actionsOpen)}><Glyph name="plus"/></button>
-     <textarea ref={input} rows={1} inputMode="text" enterKeyHint="send" value={draft} maxLength={HUDHUD_MAX_INPUT_CHARS} autoComplete="off" aria-label="Ask HudHud" placeholder={exhausted?"Type a navigation command or exit":"Ask HudHud"} onFocus={()=>{setFocused(true);if(!window.matchMedia("(min-width: 1024px) and (pointer: fine)").matches&&autoListening&&!micPaused&&micAccess==="granted")window.setTimeout(()=>startVoice("auto"),0)}} onBlur={()=>setFocused(false)} onChange={event=>setDraft(limitHudHudInput(event.target.value))}
+     <textarea ref={input} rows={1} inputMode="text" enterKeyHint="send" value={draft} maxLength={HUDHUD_MAX_INPUT_CHARS} autoComplete="off" aria-label="Ask HudHud" placeholder={exhausted?"Type a navigation command or exit":"Ask HudHud"} onFocus={()=>{setFocused(true);if(autoListening&&!micPaused&&micAccess==="granted"){if(!window.matchMedia("(min-width: 1024px) and (pointer: fine)").matches)window.setTimeout(()=>startVoice("auto"),0)}}} onBlur={()=>setFocused(false)} onChange={event=>setDraft(limitHudHudInput(event.target.value))}
       onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();void ask()}}}
       aria-busy={busy}/>
     </div>
