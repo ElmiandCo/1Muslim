@@ -6,23 +6,28 @@ import {join} from 'node:path';
 import {spawn} from 'node:child_process';
 import {DatabaseSync} from 'node:sqlite';
 import {provisionLedger,reserve,RESERVABLE_MICROS,TOTAL_MICROS} from './reservation.mjs';
+import {ROLE_IDS,ROLE_INITIAL_MICROS,ONEMUSLIM_DEVELOPMENT_MICROS,ONEMUSLIM_DEVELOPMENT_TRANSFERABLE} from './budget-policy.mjs';
 const fixture=t=>{const dir=mkdtempSync(join(tmpdir(),'revenue-pilot-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));return join(dir,'ledger.sqlite')};
 const worker=(path,id,amount)=>new Promise((resolve,reject)=>{
  const p=spawn(process.execPath,['--input-type=module','-e',`import {reserve} from ${JSON.stringify(new URL('./reservation.mjs',import.meta.url).href)}; console.log(reserve(process.argv[1],process.argv[2],Number(process.argv[3])));`,path,id,String(amount)]);
  let out='';p.stdout.on('data',b=>out+=b);p.on('error',reject);p.on('close',code=>code===0?resolve(out.trim()==='true'):reject(Error('worker exit '+code)));
 });
-test('owner-approved offline allowance is $10 with $2 headroom',()=>{
- assert.equal(TOTAL_MICROS,10_000_000);assert.equal(RESERVABLE_MICROS,8_000_000);
+test('owner-approved offline allowance is $5 combined for five roles',()=>{
+ assert.equal(TOTAL_MICROS,5_000_000);assert.equal(RESERVABLE_MICROS,5_000_000);
+ assert.deepEqual([...ROLE_IDS],['scout','content','storefront','traffic','analyst']);
+ assert.equal(ROLE_INITIAL_MICROS,1_000_000);assert.equal(ROLE_IDS.length*ROLE_INITIAL_MICROS,TOTAL_MICROS);
+ assert.equal(ONEMUSLIM_DEVELOPMENT_MICROS,5_000_000);assert.equal(ONEMUSLIM_DEVELOPMENT_TRANSFERABLE,false);
+ assert.equal(TOTAL_MICROS+ONEMUSLIM_DEVELOPMENT_MICROS,10_000_000);
 });
 test('missing ledger, invalid cost, and repeated provisioning fail closed',t=>{
  const path=fixture(t);assert.equal(reserve(path,'request-00000001',1),false);provisionLedger(path);assert.throws(()=>provisionLedger(path));for(const n of [0,-1,NaN,1.5,RESERVABLE_MICROS+1])assert.equal(reserve(path,'request-00000001',n),false);
 });
 test('duplicate request and over-cap denied, full reservation persists across reopen',t=>{
- const path=fixture(t);provisionLedger(path);assert.equal(reserve(path,'request-00000001',7_000_000),true);assert.equal(reserve(path,'request-00000001',1),false);assert.equal(reserve(path,'request-00000002',1_000_001),false);assert.equal(reserve(path,'request-00000002',1_000_000),true);assert.equal(reserve(path,'request-00000003',1),false);
+ const path=fixture(t);provisionLedger(path);assert.equal(reserve(path,'request-00000001',4_000_000),true);assert.equal(reserve(path,'request-00000001',1),false);assert.equal(reserve(path,'request-00000002',1_000_001),false);assert.equal(reserve(path,'request-00000002',1_000_000),true);assert.equal(reserve(path,'request-00000003',1),false);
  const db=new DatabaseSync(path);try{assert.throws(()=>db.exec('DELETE FROM reservations'));assert.throws(()=>db.exec('UPDATE reservations SET micros=1'));assert.equal(db.prepare('SELECT SUM(micros) AS total FROM reservations').get().total,RESERVABLE_MICROS)}finally{db.close()}
 });
 test('independent processes competing for remaining lifetime budget cannot oversubscribe',async t=>{
- const path=fixture(t);provisionLedger(path);const results=await Promise.all(Array.from({length:12},(_,i)=>worker(path,'concurrent-'+String(i).padStart(8,'0'),1_000_000)));assert.equal(results.filter(Boolean).length,8);assert.equal(reserve(path,'request-00000099',1),false);
+ const path=fixture(t);provisionLedger(path);const results=await Promise.all(Array.from({length:12},(_,i)=>worker(path,'concurrent-'+String(i).padStart(8,'0'),1_000_000)));assert.equal(results.filter(Boolean).length,5);assert.equal(reserve(path,'request-00000099',1),false);
 });
 test('older ledger with stricter cap remains intact; never reset old reservations',t=>{
  const path=fixture(t);const db=new DatabaseSync(path);try{db.exec(`CREATE TABLE reservations(id TEXT PRIMARY KEY, micros INTEGER NOT NULL CHECK(micros BETWEEN 1 AND 4000000), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP) STRICT;
