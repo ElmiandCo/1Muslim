@@ -1,12 +1,13 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
 import {createClient} from "../../utils/supabase/client";
-import {HUDHUD_VOICE_SPEED_EVENT,readHudHudVoiceSpeed,saveHudHudVoiceSpeed,type HudHudVoiceSpeed} from "./hudhud-voice-speed";
+import {HUDHUD_VOICE_SPEED_EVENT,readHudHudVoiceSpeed,saveHudHudVoiceSpeed,setHudHudVoiceAccount,type HudHudVoiceSpeed} from "./hudhud-voice-speed";
 
 /** Keep HudHud's playback rate isolated to each signed-in account on this device. */
 export function useHudHudVoiceSpeed():readonly[HudHudVoiceSpeed,(rate:HudHudVoiceSpeed)=>void]{
  const [userId,setUserId]=useState<string|null>(null);
  const [speed,setSpeed]=useState<HudHudVoiceSpeed>(1);
+ useEffect(()=>{setHudHudVoiceAccount(userId)},[userId]);
  useEffect(()=>{
   const client=createClient();
   let active=true;
