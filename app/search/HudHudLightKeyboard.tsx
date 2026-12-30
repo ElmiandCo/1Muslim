@@ -5,6 +5,7 @@ import {animateHudHudPage} from "./hudhud-page-motion";
 import "./hudhud-light-keyboard.css";
 import {applyWritingSpeech,editWritingDraft,undoWritingDraft,tidyWritingDraft,emptyWritingDraft,WRITING_SPEECH_EVENT,claimWritingSpeech,endWritingDictation} from "../lib/hudhud-writing-draft";
 import "./hudhud-writing-keyboard.css";
+import {isHudHudDirectTypingKey} from "../lib/hudhud-desktop-typing";
 
 const DESKTOP_KEYBOARD_QUERY="(min-width: 1024px) and (pointer: fine)";
 const LETTERS=["qwertyuiop","asdfghjkl","zxcvbnm"];
@@ -92,6 +93,31 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
   reveal();field?.addEventListener("focus",reveal);viewport?.addEventListener("resize",reveal);
   return()=>{if(frame)window.cancelAnimationFrame(frame);field?.removeEventListener("focus",reveal);viewport?.removeEventListener("resize",reveal)};
  },[native,compact,desktopKeyboard]);
+ // Physical keyboard users can start typing without finding a small floating
+ // input first. Never consume shortcuts or keys destined for other controls.
+ useEffect(()=>{
+  if(!available||!compact)return;
+  const isDesktop=()=>window.matchMedia(DESKTOP_KEYBOARD_QUERY).matches;
+  const frame=window.requestAnimationFrame(()=>{
+   const box=input.current;
+   if(isDesktop()&&box&&!box.disabled&&box.isConnected&&box.getClientRects().length&&!box.closest("[inert]")&&(document.activeElement===document.body||document.activeElement===document.documentElement))
+    box.focus({preventScroll:true});
+  });
+  const onKey=(event:KeyboardEvent)=>{
+   if(!isDesktop()||!isHudHudDirectTypingKey(event)||document.hidden)return;
+   const target=event.target instanceof Element?event.target:null;
+   if(target?.closest('input,textarea,select,button,a,[role="button"],[role="textbox"],[contenteditable], [role="dialog"]'))return;
+   if(document.querySelector('[aria-modal="true"]'))return;
+   const box=input.current;
+   if(!box||box.disabled||!box.isConnected||!box.getClientRects().length||box.closest("[inert]"))return;
+   event.preventDefault();
+   setDraft(old=>(old+event.key).slice(0,LIMIT));
+   setDrafting(true);setMode("keys");
+   box.focus({preventScroll:true});
+  };
+  document.addEventListener("keydown",onKey);
+  return()=>{window.cancelAnimationFrame(frame);document.removeEventListener("keydown",onKey)};
+ },[available,compact]);
  useEffect(()=>{
   if(!available||!compact)return;
   const receive=(event:Event)=>{
@@ -140,7 +166,8 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
   event?.preventDefault();
   if(photo){setNotice("Remove the photo to send text. Image sending is not connected here yet.");return}
   if(!draft.trim()){onHistory();return}
-  input.current?.blur();animateHudHudPage("scroll-top");
+  if(!window.matchMedia(DESKTOP_KEYBOARD_QUERY).matches)input.current?.blur();
+  animateHudHudPage("scroll-top");
   finishDraft();onSend(draft.trim());setWriting(emptyWritingDraft);setShift(false);setSymbols(false);setEmoji(false);setNotice("");
  };
  // Custom keys must not summon the OS keyboard. Native input remains available.
