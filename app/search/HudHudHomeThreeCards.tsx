@@ -102,15 +102,9 @@ type ThirdProps={
 export function HudHudHomeThirdCard({question,heardText,liveTranscript,answer,busy,night,onAsk,onMicrophone,layout}:ThirdProps){
  const [draft,setDraft]=useState("");
  const [cleared,setCleared]=useState(false);
- const [historyOpen,setHistoryOpen]=useState(false);
- const [history,setHistory]=useState<string[]>([]);
  const questionText=(question||heardText).trim();
  const userText=(liveTranscript||questionText).trim();
  useEffect(()=>{setCleared(false)},[questionText,answer]);
- useEffect(()=>{
-  if(!questionText)return;
-  setHistory(previous=>[questionText,...previous.filter(item=>item!==questionText)].slice(0,6));
- },[questionText]);
  const ask=(value:string)=>{
   const trimmed=value.trim().slice(0,900);
   if(!trimmed||busy||!onAsk)return;
@@ -142,15 +136,11 @@ export function HudHudHomeThirdCard({question,heardText,liveTranscript,answer,bu
  return <section className="hhThirdCard" data-three-panel="details" data-expanded={layout.detailExpanded} data-collapsed={layout.detailsCollapsed} data-night={night} aria-label="Conversation and request card"
   onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onDoubleClick={event=>{if(!(event.target instanceof Element&&event.target.closest("button,input,textarea,form,a")))layout.setDetailExpanded(x=>!x)}}>
   <header className="hhThirdCardHeader">
-   <ThreeCardReorderGrip kind="details" layout={layout}/>
+   <button className="hhThirdCollapse" type="button" aria-label={layout.detailsCollapsed?"Expand conversation card":"Collapse conversation card"} aria-expanded={!layout.detailsCollapsed} onClick={()=>layout.setDetailsCollapsed(x=>!x)}>{layout.detailsCollapsed?<span aria-hidden="true">⌃</span>:<span aria-hidden="true">⌄</span>}</button>
    <span className="hhThirdCardSpacer" aria-hidden="true"/>
-   <button type="button" title="Clear conversation in this card" aria-label="Reset conversation card" onClick={()=>{setCleared(true);setDraft("");setHistoryOpen(false)}}><span aria-hidden="true">↶</span></button>
-   <button type="button" title="Refresh latest question" aria-label="Refresh latest question" onClick={()=>ask(questionText)} disabled={!questionText||busy||!onAsk}><span aria-hidden="true">↻</span></button>
-   <button type="button" title="Recent topics" aria-label="Recent topics" aria-expanded={historyOpen} onClick={()=>{layout.setDetailsCollapsed(false);setHistoryOpen(v=>!v)}}><span aria-hidden="true">◷</span></button>
-   <button type="button" aria-label={layout.detailsCollapsed?"Expand conversation card":"Collapse conversation card"} aria-expanded={!layout.detailsCollapsed} onClick={()=>layout.setDetailsCollapsed(x=>!x)}>{layout.detailsCollapsed?<span aria-hidden="true">⌃</span>:<span aria-hidden="true">⌄</span>}</button>
+   <ThreeCardReorderGrip kind="details" layout={layout}/>
   </header>
   {!layout.detailsCollapsed&&<div className="hhThirdCardContent">
-   {historyOpen&&<nav className="hhThirdCardHistory" aria-label="Recent questions">{history.map(item=><button key={item} type="button" onClick={()=>ask(item)} disabled={busy||!onAsk}>{item}</button>)}{!history.length&&<span>No recent questions yet</span>}</nav>}
    <div className="hhThirdCardThread" aria-live="polite">
     {!cleared&&userText&&<article className="hhThirdBubble hhThirdUser"><small>You</small><p>{userText}</p></article>}
     {!cleared&&answer&&<article className="hhThirdBubble hhThirdAssistant"><small>Response</small><p>{answer}</p></article>}
@@ -158,7 +148,6 @@ export function HudHudHomeThirdCard({question,heardText,liveTranscript,answer,bu
     {(cleared||(!userText&&!answer))&&!busy&&<p className="hhThirdEmpty">Your conversation will appear here. Speak or ask a question below.</p>}
    </div>
    <form className="hhThirdComposer" onSubmit={event=>{event.preventDefault();ask(draft)}}>
-    {onMicrophone&&<button type="button" onClick={onMicrophone} aria-label="Speak your question"><span aria-hidden="true">♩</span></button>}
     <input aria-label="Ask a question" placeholder="Ask anything…" value={draft} maxLength={900} onChange={event=>setDraft(event.target.value)}/>
     <button type="submit" disabled={!draft.trim()||busy||!onAsk} aria-label="Send question"><span aria-hidden="true">➤</span></button>
    </form>
