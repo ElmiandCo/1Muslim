@@ -1798,3 +1798,25 @@ test("Bounded public topics outside the family-travel fixture own their live sen
  assert.equal(matchesContext("Red car","blue car"),false);
  assert.equal(matchesContext("Giant panda","red panda"),false);
 });
+
+test("Earlier family activity headings cannot override subsequent explicit public subjects",()=>{
+ const cases=[
+  ["Family road trip and nature","Choose a family car for travel. Waterfalls cascade.","Waterfalls","waterfalls","Waterfall in a forest","Family minivan with luggage"],
+  ["Family road trip and worship","Pack halal meals. Hajj brings pilgrims together.","Hajj","hajj-kaaba","Hajj pilgrims near Kaaba","Halal food picnic"],
+  ["Family travel and science","Planning Salah is important. Solar panels generate power.","Solar panels","solar-panels","Solar panels on rooftop","Muslim prayer in mosque"],
+  ["Travel and robotics","Enjoy family bonding. Robots assemble equipment.","Robots","robots","Robot robotics technology","Family bonding outdoors"],
+  ["Family travel and wildlife","Try educational games. Cheetahs run quickly.","Cheetahs","cheetahs","Cheetah wildlife safari","Children reading educational books"]
+ ];
+ for(const [question,narration,marker,id,valid,invalid] of cases){
+  const topic=HUDHUD_PUBLIC_PHOTO_TOPICS.find(t=>t.id===id);
+  for(const offset of [narration.indexOf(marker),narration.indexOf(marker)+3]){
+   const query=sentenceSubject(question,narration,offset);
+   assert.equal(query,topic.query);
+   assert.equal(matchesContext(valid,query),true);
+   assert.equal(matchesContext(invalid,query),false);
+  }
+ }
+ const breed=HUDHUD_PUBLIC_PHOTO_TOPICS.find(t=>t.id==="greyhounds").query;
+ assert.equal(matchesContext("Beagle running outdoors",breed),false);
+ assert.equal(matchesContext("Greyhound dog running outdoors",breed),true);
+});
