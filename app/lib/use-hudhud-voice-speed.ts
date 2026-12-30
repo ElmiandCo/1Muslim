@@ -9,7 +9,9 @@ export function useHudHudVoiceSpeed():readonly[HudHudVoiceSpeed,(rate:HudHudVoic
  const [speed,setSpeed]=useState<HudHudVoiceSpeed>(1);
  useEffect(()=>{setHudHudVoiceAccount(userId)},[userId]);
  useEffect(()=>{
-  const client=createClient();
+  // Missing/unfinished environment configuration must not break the composer.
+  let client:ReturnType<typeof createClient>;
+  try{client=createClient()}catch{return}
   let active=true;
   void client.auth.getUser().then(({data})=>{if(active)setUserId(data.user?.id??null)}).catch(()=>{});
   const {data:{subscription}}=client.auth.onAuthStateChange((_event,session)=>{
