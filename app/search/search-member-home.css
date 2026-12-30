@@ -82,7 +82,7 @@
 .smhVoiceLine .smhResumeListening{padding:7px 11px;min-height:34px;
  border:1px solid #dcebe2;border-radius:999px;background:transparent;color:#46735d}
 .smhListening{display:inline-flex;gap:7px;align-items:center;color:#32876c}
-.smhListening i{width:6px;height:6px;border-radius:50%;background:#16b478;animation:smhPulse 1.7s ease-in-out infinite}
+.smhListening i{display:none}
 @keyframes smhPulse{50%{box-shadow:0 0 0 6px #16b47826}}
 .smhError{text-align:center;color:#a35647;margin:3px auto 0;font-size:11px;
  animation:smhBriefNotice 2s ease-in-out both}
