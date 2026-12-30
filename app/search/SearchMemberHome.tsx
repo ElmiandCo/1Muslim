@@ -2138,7 +2138,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
        </button>
       </div>
      </div>}
-    {voiceOn&&(voiceNeedsTap||(cardReply?.role==="assistant"&&Boolean(lastSpokenText.current)))&&<button type="button" className="smhVoiceReplay" onClick={retryLastVoice} aria-label="Replay last HudHud response"><svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true" fill="currentColor"><path d="M7 4v16l13-8Z"/></svg></button>}
+    {voiceOn&&!voiceNeedsTap&&cardReply?.role==="assistant"&&Boolean(lastSpokenText.current)&&<button type="button" className="smhVoiceReplay" onClick={retryLastVoice} aria-label="Replay last HudHud response">↻</button>}
+    {voiceNeedsTap&&voiceOn&&<button type="button" className="smhVoiceReplay" onClick={retryLastVoice} aria-label="Tap to hear HudHud reply"><svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true" fill="currentColor"><path d="M7 4v16l13-8Z"/></svg></button>}
   </section>
   <FridayOwnershipCelebration/>
    {revisionPending&&thinking&&<span className="smhSilentBargeHint" role="status">Updating with your new factor…</span>}
