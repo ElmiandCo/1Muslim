@@ -134,16 +134,16 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
   searchPexelsPhotos(normalized).catch(()=>[]),searchUnsplashPhotos(normalized).catch(()=>[]),
   searchWikidataPhoto(normalized).catch(()=>[])
  ]);
- const relevantBrave=countRelevant([...studioArtwork,...trailerPreviews,...studio,...brave],normalized);
+ const relevantCandidate=(photo:ImageSearchResult)=>!visionBlocked(photo)&&matchesContext(photo.title,normalized);
+ const relevantBrave=countRelevant([...studioArtwork,...trailerPreviews,...studio,...brave].filter(relevantCandidate),normalized);
  const providerMs=Date.now()-started;
  // Keep existing Commons contract for critical first-source misses, and
  // fall back also when ALL other sources still have fewer than six matches.
  const needsCommons=relevantBrave<6&&isPublicCommonsImageQuery(normalized);
- const commons=needsCommons||countRelevant(unique([brave,openverse,pexels,unsplash,wikidata]),normalized)<6?
+ const commons=needsCommons||countRelevant(unique([brave,openverse,pexels,unsplash,wikidata],relevantCandidate),normalized)<6?
   preloadedCommons:[];
  const curated=subjectOf(normalized)?reserves.filter(item=>matchesContext(item.title,normalized)):[];
- const candidates=unique([studioArtwork,trailerPreviews,studio,brave,wikidata,openverse,pexels,unsplash,commons,curated])
-  .filter(p=>matchesContext(p.title,normalized));
+ const candidates=unique([studioArtwork,trailerPreviews,studio,brave,wikidata,openverse,pexels,unsplash,commons,curated],relevantCandidate);
  // The full-resolution picture, not only its caption or Brave SafeSearch
  // metadata, must pass family moderation before entering the response cache.
  const ranked=rankHudHudImageResults(candidates,normalized);
@@ -156,7 +156,7 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
   verifyTopPhotos(ranked,normalized,moderateHudHudPublicImages(ranked)),
   extraSources.then(async sources=>{
    const fresh=excludeHudHudRankedProviderPhotos(sources,ranked)
-    .filter(p=>matchesContext(p.title,normalized));
+    .filter(relevantCandidate);
    const extra=rankHudHudImageResults(fresh,normalized).slice(0,3);
    return extra.length?verifyTopPhotos(extra,normalized,moderateHudHudPublicImages(extra)):[];
   }).catch(()=>[] as ImageSearchResult[])

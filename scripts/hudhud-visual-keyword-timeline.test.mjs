@@ -690,6 +690,32 @@ test("Provider union and discovery retain distinct segment assets before ranking
  assert.match(server,/rankHudHudImageResults\(fresh,normalized\)\.slice\(0,3\)/);
 });
 
+
+test("Provider union rejects irrelevant metadata before reserving a segment asset",()=>{
+ const fixtures=[
+  ["family-road-trip","Family road trip with minivan luggage"],
+  ["salah-prayer","Muslims praying in a mosque"],
+  ["halal-meals","Halal food meals"],
+  ["family-learning","Children reading educational books"],
+  ["family-bonding","Family bonding together outdoors"]
+ ];
+ // A single original may have different source captions. The first provider
+ // cannot reserve it before the actual current-beat context gate.
+ for(const [id,title] of fixtures){
+  const pageUrl="https://commons.wikimedia.org/wiki/File:"+id+".jpg";
+  const wrong={title:"Sports car racing",imageUrl:"https://upload.wikimedia.org/"+id+".jpg",pageUrl};
+  const right={...wrong,title};
+  const gate=p=>p.title===title;
+  assert.deepEqual(interleaveHudHudProviderPhotos([[wrong],[right]],gate),[right],id);
+  assert.deepEqual(interleaveHudHudProviderPhotos([[wrong],[wrong]],gate),[],id);
+  assert.deepEqual(interleaveHudHudProviderPhotos([[right],[right]],gate),[right],id);
+ }
+ const source=readFileSync(new URL("../lib/server/one-muslim-image-search.ts",import.meta.url),"utf8");
+ assert.match(source,/const relevantCandidate=\(photo:ImageSearchResult\)=>!visionBlocked\(photo\)&&matchesContext\(photo.title,normalized\)/);
+ assert.match(source,/unique\(\[studioArtwork,trailerPreviews,studio,brave,wikidata,openverse,pexels,unsplash,commons,curated\],relevantCandidate\)/);
+ assert.match(source,/unique\(\[brave,openverse,pexels,unsplash,wikidata\],relevantCandidate\)/);
+});
+
 test("Eligible overview photos cannot exhaust the final presentation pool before distinct spoken subjects",()=>{
  const {spokenPhotos}=hudHudMediaTestModules();
  const q="what about Muslim family road trip car";

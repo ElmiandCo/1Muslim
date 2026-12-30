@@ -92,11 +92,12 @@ export function hudHudProviderPhotoAssetKey(photo:{imageUrl:string;pageUrl:strin
  return photo.pageUrl.startsWith("https://commons.wikimedia.org/wiki/File:")?
   photo.pageUrl.split("#")[0]:hudHudPhotoAssetKey(photo.imageUrl);
 }
-export function interleaveHudHudProviderPhotos<T extends {imageUrl:string;pageUrl:string}>(groups:readonly (readonly T[])[]):T[]{
+export function interleaveHudHudProviderPhotos<T extends {imageUrl:string;pageUrl:string}>(groups:readonly (readonly T[])[],eligible:(photo:T)=>boolean=()=>true):T[]{
  const seen=new Set<string>(),out:T[]=[];
  for(let i=0;i<60;i++)for(const group of groups){
   const photo=group[i];
-  if(!photo)continue;
+  // Reject unsuitable source records before they can reserve an original.
+  if(!photo||!eligible(photo))continue;
   const id=hudHudProviderPhotoAssetKey(photo);
   if(seen.has(id))continue;
   seen.add(id);out.push(photo);
