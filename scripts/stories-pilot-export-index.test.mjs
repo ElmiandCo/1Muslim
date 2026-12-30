@@ -25,3 +25,11 @@ test('missing and unavailable receipt results are distinct',async()=>{
   const index=storiesPilotExportIndex({rpc:async()=>response},ownerId);assert.equal(await index.read(ctx),expected);
  }
 });
+test('a pending read fails closed if its caller changes the job or revision',async()=>{
+ for(const [patch,response] of [[{revision:6},{data:null}],[{revision:6},{data:{...receipt,revision:6}}],[{jobId:ownerId},{data:null}],[{ownerId:jobId},{data:null}]]){
+  const c={...ctx};let settle;
+  const index=storiesPilotExportIndex({rpc:()=>new Promise(resolve=>{settle=resolve;})},ownerId);
+  const pending=index.read(c);Object.assign(c,patch);settle(response);
+  assert.equal(await pending,undefined);
+ }
+});
