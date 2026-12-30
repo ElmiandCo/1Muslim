@@ -350,7 +350,7 @@ test("ordinary typing never opts into new writing speech interception",()=>{
  assert.match(keys,/const begin=\(\)=>\{setDrafting\(true\);setMode\("keys"\)\}/);
  assert.match(keys,/if\(event\.defaultPrevented\|\|document\.hidden\|\|!draftingRef\.current/);
  assert.match(keys,/begin\(\);draftingRef\.current=Symbol\(\);setDictating\(true\)/);
- assert.match(keys,/const finishDraft=\(\)=>\{stopDraftDictation\(\);setDrafting\(false\)\}/);
+ assert.match(keys,/const finishDraft=\(\)=>\{stopDraftDictation\(\);setDrafting\(false\);setNative\(false\)\}/);
  assert.match(inline,/if\(event\.defaultPrevented\|\|document\.hidden\|\|!dictationIntent\.current/);
  assert.match(inline,/dictationIntent\.current=Symbol\(\);setDictating\(true\);if\(!listening\)onMicrophone\(\)/);
  assert.match(inline,/aria-pressed=\{dictating\}/);
