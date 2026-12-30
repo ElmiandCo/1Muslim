@@ -1,5 +1,8 @@
 // Independent offline pilot. No network, provider credentials, public publishing or marketplace mutations.
-import {PILOT_BUDGET_CENTS} from './budget-policy.mjs';
+import {PILOT_BUDGET_CENTS,ROLE_IDS,ROLE_INITIAL_MICROS} from './budget-policy.mjs';
+import {buildStorefrontCampaigns} from './storefront-campaigns.mjs';
+import {buildTrafficPlans} from './traffic-campaigns.mjs';
+const STOREFRONT_COLLECTION_IDS=Object.freeze(["prayer-mats","quran","quran-stands","tasbih","hijabs","abayas","thobes","kufis","seerah","arabic-learning","decor","gifts","oud"]);
 const TOPICS = [
   {
     "id": "quran-books",
@@ -56,5 +59,19 @@ export function analyzePeriod(metrics){
 }
 
 export function runPilot(metrics=null){
- return {mode:"offline-draft",paidModeEnabled:false,apiCalls:0,pilotBudgetCents:PILOT_BUDGET_CENTS,scout:TOPICS.map(t=>({id:t.id,category:t.title,status:"research-required",checks:[...t.checks]})),content:TOPICS.map(t=>buildDraft(t.id)),analyst:metrics===null?{status:"awaiting-authorized-aggregate-report",metrics:null}:analyzePeriod(metrics)};
+ const scout=TOPICS.map(t=>({id:t.id,category:t.title,status:"research-required",checks:[...t.checks]}));
+ const content=TOPICS.map(t=>buildDraft(t.id));
+ return {
+  mode:"offline-draft",
+  paidModeEnabled:false,
+  apiCalls:0,
+  pilotBudgetCents:PILOT_BUDGET_CENTS,
+  roles:[...ROLE_IDS],
+  roleInitialMicros:ROLE_INITIAL_MICROS,
+  scout,
+  content,
+  storefront:buildStorefrontCampaigns([...STOREFRONT_COLLECTION_IDS]),
+  traffic:buildTrafficPlans(TOPICS.map(t=>({id:t.id,title:t.title}))),
+  analyst:metrics===null?{status:"awaiting-authorized-aggregate-report",metrics:null}:analyzePeriod(metrics)
+ };
 }

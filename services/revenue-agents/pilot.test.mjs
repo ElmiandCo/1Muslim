@@ -15,6 +15,17 @@ test("offline pilot generates four review-only campaigns and no paid calls",()=>
   assert.match(draft.disclosure,/Amazon Associate/);
  }
 });
+test("offline pilot emits all five review-only roles",()=>{
+ const report=runPilot();
+ assert.deepEqual(report.roles,["scout","content","storefront","traffic","analyst"]);
+ assert.equal(report.storefront.length,3);
+ assert.ok(report.storefront.every(c=>c.published===false&&c.reviewRequired===true));
+ assert.equal(report.traffic.length,4);
+ assert.ok(report.traffic.every(plan=>plan.published===false&&plan.ownerApprovalRequired===true&&plan.destination==="standalone-buying-guide"));
+ assert.ok(report.traffic.every(plan=>plan.channels.some(c=>c.channel==="pinterest")&&plan.channels.some(c=>c.channel==="email-newsletter")));
+ assert.equal(report.paidModeEnabled,false);
+ assert.equal(report.apiCalls,0);
+});
 test("unknown category is rejected",()=>assert.throws(()=>buildDraft("unknown")));
 test("analyst calculates observed net after API, not estimated sales",()=>{
  const a=analyzePeriod({clicks:10,qualifyingOrders:2,netCommissionCents:300,apiSpendCents:50});
