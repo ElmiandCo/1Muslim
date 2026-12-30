@@ -1,6 +1,7 @@
 "use client";
 import {useCallback,useEffect,useLayoutEffect,useRef,useState,type CSSProperties,type PointerEvent as ReactPointerEvent} from "react";
 import {createClient} from "../../utils/supabase/client";
+import {cardScrollWeight,pinchAxis,resizedCardHeight,scrollCardHeight} from "../lib/hudhud-home-card-gestures.mjs";
 
 type Card="media"|"speech"|"details";
 const DEFAULT:Card[]=["media","speech","details"];
@@ -58,10 +59,24 @@ export function useThreeHomeCards(scope:string){
    const current=node.getBoundingClientRect();
    const dx=previous.left-current.left,dy=previous.top-current.top;
    if(reduced||Math.abs(dx)<1&&Math.abs(dy)<1)continue;
+   const lifted=node.dataset.threePanel===kind;
    node.animate([
-    {transform:`translate3d(${dx}px,${dy}px,0)`,filter:"brightness(1.05)"},
-    {transform:"translate3d(0,0,0)",filter:"brightness(1)"}
-   ],{duration:590,easing:"cubic-bezier(.18,.82,.18,1)",fill:"none"});
+    {transform:`translate3d(${dx}px,${dy}px,0) scale(${lifted?"1.035":"1"})`,boxShadow:lifted?"0 18px 40px rgba(8,24,20,.22)":"0 8px 18px rgba(8,24,20,.08)",filter:"brightness(1.04)"},
+    {transform:"translate3d(0,0,0) scale(1)",boxShadow:"0 8px 22px rgba(8,24,20,.08)",filter:"brightness(1)"}
+   ],{duration:560,easing:"cubic-bezier(.2,.82,.2,1)",fill:"none"});
+  }
+  const mediaShift=rects.get("media");
+  const mediaNow=panels(root).find(node=>node.dataset.threePanel==="media")?.getBoundingClientRect();
+  if(mediaShift&&mediaNow&&!reduced){
+   const dx=mediaShift.left-mediaNow.left,dy=mediaShift.top-mediaNow.top;
+   if(Math.abs(dx)>1||Math.abs(dy)>1){
+    root.querySelectorAll<HTMLElement>(":scope > .hhFlight, :scope > .hhOrbHandle, :scope > .hhArrival, :scope > .hhActPhoto, :scope > .hhWelcomeDemo").forEach(node=>{
+     node.animate([
+      {transform:`translate3d(${dx}px,${dy}px,0)`},
+      {transform:"translate3d(0,0,0)"}
+     ],{duration:560,easing:"cubic-bezier(.2,.82,.2,1)",fill:"none"});
+    });
+   }
   }
   const moved=panels(root).find(node=>node.dataset.threePanel===kind);
   if(moved&&!reduced){
@@ -85,27 +100,127 @@ export function useThreeHomeCards(scope:string){
   "--three-speech-slot":slotOf(order,"speech"),
   "--three-details-slot":slotOf(order,"details")
  } as CSSProperties;
+ const sizeKey="1muslim:home:three-card-size:v1:"+scope;
+ const [userHeights,setUserHeights]=useState<{media?:number;details?:number}>({});
  useEffect(()=>{
-  const root=threePanelRoot(scope);
-  if(!root||typeof IntersectionObserver==="undefined")return;
-  const ratios=new Map<Card,number>();
-  const observer=new IntersectionObserver(entries=>{
-   for(const entry of entries){
-    const kind=(entry.target as HTMLElement).dataset.threePanel as Card|undefined;
-    if(kind)ratios.set(kind,entry.intersectionRatio);
+  try{
+   const saved=JSON.parse(localStorage.getItem(sizeKey)||"null");
+   if(saved&&typeof saved==="object")setUserHeights({
+    media:Number.isFinite(saved.media)?saved.media:undefined,
+    details:Number.isFinite(saved.details)?saved.details:undefined
+   });
+  }catch{}
+ },[sizeKey]);
+ const setUserHeight=useCallback((kind:Card,height:number)=>{
+  if(kind==="speech")return;
+  setUserHeights(previous=>{
+   const next={...previous,[kind]:height};
+   try{localStorage.setItem(sizeKey,JSON.stringify(next))}catch{}
+   return next;
+  });
+ },[sizeKey]);
+ useEffect(()=>{
+  let frame=0,root:HTMLElement|undefined;
+  const bind=()=>{
+   root=threePanelRoot(scope);
+   if(!root){frame=requestAnimationFrame(bind);return}
+   apply();
+   window.addEventListener("scroll",onScroll,{passive:true});
+   window.addEventListener("resize",onScroll);
+  };
+  const apply=()=>{
+   frame=0;
+   const pane=root;
+   if(!pane||pane.dataset.reordering==="true"||pane.dataset.pinching==="true")return;
+   const nodes=panels(pane);
+   let total=0;
+   for(const node of nodes){
+    const kind=node.dataset.threePanel as Card;
+    const height=detailsCollapsed&&kind==="details"?58:scrollCardHeight(kind,cardScrollWeight(node.getBoundingClientRect(),window.innerHeight),userHeights[kind as "media"|"details"]);
+    pane.style.setProperty("--three-"+kind+"-track",height+"px");
+    total+=height;
    }
-   let focus:Card=order[0],best=-1;
-   for(const kind of order){
-    const ratio=ratios.get(kind)??0;
-    if(ratio>best){best=ratio;focus=kind}
+   pane.style.height=(total+20)+"px";
+  };
+  const onScroll=()=>{if(!frame)frame=requestAnimationFrame(apply)};
+  bind();
+  return()=>{window.removeEventListener("scroll",onScroll);window.removeEventListener("resize",onScroll);if(frame)cancelAnimationFrame(frame)};
+ },[scope,order,userHeights,detailsCollapsed]);
+ return {order,reorder,move,style,detailExpanded,setDetailExpanded,detailsCollapsed,setDetailsCollapsed,mediaExpanded,setMediaExpanded,userHeights,setUserHeight};
+}
+export function useThreeCardGestures(scope:string,enabled:boolean,layout:ThreeLayout){
+ useEffect(()=>{
+  if(!enabled)return;
+  let root:HTMLElement|undefined,frame=0;
+  let pinch:{axis:"vertical"|"horizontal"|null;kind:Card;startSpan:number;startHeight:number}|null=null;
+  let lastTap=0;
+  const panelOf=(target:EventTarget|null)=>{
+   if(!(target instanceof Element))return null;
+   const kind=target.closest<HTMLElement>("[data-three-panel]")?.dataset.threePanel;
+   return kind==="media"||kind==="details"||kind==="speech"?kind:null;
+  };
+  const start=(event:TouchEvent)=>{
+   if(!root||event.touches.length!==2)return;
+   const [a,b]=[event.touches[0],event.touches[1]];
+   const kind=panelOf(a.target);
+   if(!kind||kind!==panelOf(b.target)||kind==="speech")return;
+   if(a.target instanceof Element&&a.target.closest("button,input,textarea,a")&&!a.target.closest(".shcIdleInterestTap,.shcRequestedPhotoTap"))return;
+   if(event.cancelable)event.preventDefault();
+   pinch={
+    axis:null,kind,
+    startSpan:kind==="details"?Math.abs(b.clientY-a.clientY):Math.hypot(b.clientX-a.clientX,b.clientY-a.clientY),
+    startHeight:root.querySelector<HTMLElement>(`[data-three-panel="${kind}"]`)?.getBoundingClientRect().height||240
+   };
+  };
+  const move=(event:TouchEvent)=>{
+   if(!root||!pinch||event.touches.length!==2)return;
+   const [a,b]=[event.touches[0],event.touches[1]];
+   const dx=b.clientX-a.clientX,dy=b.clientY-a.clientY;
+   if(!pinch.axis)pinch.axis=pinch.kind==="details"?"vertical":pinchAxis(dx,dy);
+   if(!pinch.axis)return;
+   if(event.cancelable)event.preventDefault();
+   root.dataset.pinching="true";
+   if(pinch.axis!=="vertical")return;
+   const span=pinch.kind==="details"?Math.abs(dy):Math.hypot(dx,dy);
+   const height=resizedCardHeight(pinch.kind,pinch.startHeight,pinch.startSpan,span);
+   root.style.setProperty("--three-"+pinch.kind+"-track",height+"px");
+   layout.setUserHeight(pinch.kind,height);
+  };
+  const end=(event:TouchEvent)=>{
+   if(!root)return;
+   if(pinch&&event.touches.length<2){
+    pinch=null;
+    delete root.dataset.pinching;
+    return;
    }
-   if(best>=0)root.dataset.threeFocus=focus;
-  },{threshold:[0,0.25,0.5,0.75,1]});
-  panels(root).forEach(node=>observer.observe(node));
-  root.dataset.threeFocus=order[0];
-  return()=>observer.disconnect();
- },[scope,order]);
- return {order,reorder,move,style,detailExpanded,setDetailExpanded,detailsCollapsed,setDetailsCollapsed,mediaExpanded,setMediaExpanded};
+   if(event.touches.length||event.changedTouches.length!==1)return;
+   const target=event.target;
+   if(!(target instanceof Element)||!target.closest('[data-three-panel="media"]'))return;
+   if(target.closest("button,a,input,textarea")&&!target.closest(".shcIdleInterestTap,.shcRequestedPhotoTap"))return;
+   const now=Date.now();
+   const media=root.querySelector<HTMLElement>(".shcStableRoot");
+   const zoomed=media?.dataset.mediaZoomed==="true"||Math.abs(Number.parseFloat(media?.style.getPropertyValue("--hh-media-angle")||"0"))>1;
+   if(now-lastTap<320&&zoomed){root.dispatchEvent(new Event("hudhud:reset-media-framing"));lastTap=0}
+   else lastTap=now;
+  };
+  const detach=()=>{
+   if(!root)return;
+   root.removeEventListener("touchstart",start,true);
+   root.removeEventListener("touchmove",move,true);
+   root.removeEventListener("touchend",end,true);
+   root.removeEventListener("touchcancel",end,true);
+  };
+  const bind=()=>{
+   root=threePanelRoot(scope);
+   if(!root){frame=requestAnimationFrame(bind);return}
+   root.addEventListener("touchstart",start,{capture:true,passive:false});
+   root.addEventListener("touchmove",move,{capture:true,passive:false});
+   root.addEventListener("touchend",end,{capture:true,passive:true});
+   root.addEventListener("touchcancel",end,{capture:true,passive:true});
+  };
+  bind();
+  return()=>{detach();if(frame)cancelAnimationFrame(frame)};
+ },[scope,enabled,layout.setUserHeight]);
 }
 type ThreeLayout=ReturnType<typeof useThreeHomeCards>;
 export function ThreeCardReorderGrip({kind,layout}:{kind:Card;layout:ThreeLayout}){
@@ -209,31 +324,7 @@ export function HudHudHomeThirdCard({question,heardText,liveTranscript,answer,bu
   }catch(error){setNotice(error instanceof Error?error.message:"The photo could not be sent.")}
   finally{setSendingPhoto(false)}
  };
- const touch=useRef<{distance:number;at:number}|null>(null);
- const lastTap=useRef(0);
- const onTouchStart=(event:React.TouchEvent)=>{
-  if(event.touches.length!==2)return;
-  const [a,b]=[event.touches[0],event.touches[1]];
-  touch.current={distance:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),at:Date.now()};
- };
- const onTouchEnd=(event:React.TouchEvent)=>{
-  if(touch.current&&event.changedTouches.length){
-   const t=touch.current;touch.current=null;
-   if(event.touches.length===1&&event.changedTouches.length===1){
-    const remaining=event.touches[0],ended=event.changedTouches[0];
-    if(Math.abs(Math.hypot(remaining.clientX-ended.clientX,remaining.clientY-ended.clientY)-t.distance)>32){
-     layout.setDetailExpanded(state=>!state);
-    }
-   }
-  }
-  if(event.target instanceof Element&&event.target.closest("button,input,form,textarea,a,.hhThreeGrip"))return;
-  if(event.touches.length>0||event.changedTouches.length!==1)return;
-  const now=Date.now();
-  if(now-lastTap.current<330){layout.setDetailExpanded(state=>!state);lastTap.current=0}
-  else lastTap.current=now;
- };
- return <section className="hhThirdCard" data-three-panel="details" data-expanded={layout.detailExpanded} data-collapsed={layout.detailsCollapsed} data-night={night} aria-label="Conversation and request card"
-  onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onDoubleClick={event=>{if(!(event.target instanceof Element&&event.target.closest("button,input,textarea,form,a")))layout.setDetailExpanded(x=>!x)}}>
+ return <section className="hhThirdCard" data-three-panel="details" data-expanded={layout.detailExpanded} data-collapsed={layout.detailsCollapsed} data-night={night} aria-label="Conversation and request card">
   <header className="hhThirdCardHeader">
    <ThreeCardReorderGrip kind="details" layout={layout}/>
    <span className="hhThirdCardSpacer" aria-hidden="true"/>
