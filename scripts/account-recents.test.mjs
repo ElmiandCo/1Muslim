@@ -116,15 +116,15 @@ test("a pending device history mutation cannot survive pagehide and same-owner r
 // actual member data, browser permission grant or hosted storage is involved.
 function captureLifecycleFixture(src){
  const effects=[],events=new Map();let auth,hold=false,release,calls=0,writes=[];
- const user={id:"synthetic-owner",is_anonymous:false},other={id:"other-synthetic-owner",is_anonymous:false};let returnedUser=user;
+ const user={id:"synthetic-owner",is_anonymous:false},other={id:"other-synthetic-owner",is_anonymous:false};let returnedUser=user,returnedError=null;
  const doc={visibilityState:"visible",addEventListener:(k,f)=>events.set(k,f),removeEventListener:k=>events.delete(k)};
  const win={addEventListener:(k,f)=>events.set(k,f),removeEventListener:k=>events.delete(k)};
- const db={auth:{getUser(){calls++;if(hold){hold=false;return new Promise(resolve=>{release=()=>resolve({data:{user:returnedUser},error:null})})}return Promise.resolve({data:{user:returnedUser},error:null})},onAuthStateChange(f){auth=f;return {data:{subscription:{unsubscribe(){}}}}}}};
+ const db={auth:{getUser(){calls++;if(hold){hold=false;return new Promise(resolve=>{release=()=>resolve({data:{user:returnedUser},error:returnedError})})}return Promise.resolve({data:{user:returnedUser},error:returnedError})},onAuthStateChange(f){auth=f;return {data:{subscription:{unsubscribe(){}}}}}}};
  const body=src.slice(src.indexOf("export default function AccountRecentCapture")).replace("export default ","").replace(/useRef<[^>]+>/g,"useRef").replace("(event:Event)","(event)").replace("expectedOwner:string|null|undefined","expectedOwner").replace(/ as CustomEvent<\{ownerId\?:unknown;target\?:unknown\}>/g,"");
  const args={useEffect:f=>effects.push(f),useRef:v=>({current:v}),usePathname:()=>"/shop",useSearchParams:()=>"",createClient:()=>db,recentTargetForLocation:()=>({kind:"page",page:"shop"}),validRecentId:()=>true,decodeRecentTarget:t=>t,writeDeviceRecent:(id,t)=>{writes.push([id,t]);return true},ACCOUNT_RECENTS_ACTION:"action",document:doc,window:win};
  new Function(...Object.keys(args),body+"\nAccountRecentCapture();")(...Object.values(args));
  const cleanup=effects[0]();effects[1]();
- return {snapshot:()=>({calls,writes:writes.length}),fire:(k,e)=>events.get(k)?.(e),refresh:()=>auth("TOKEN_REFRESHED",{user}),signOut:()=>auth("SIGNED_OUT",null),switchOwner:()=>auth("SIGNED_IN",{user:other}),returnOther:()=>{returnedUser=other},owners:()=>writes.map(w=>w[0]),action:(id=user.id)=>events.get("action")({detail:{ownerId:id,target:{kind:"page",page:"drive"}}}),hold:()=>hold=true,release:()=>release(),doc,cleanup};
+ return {snapshot:()=>({calls,writes:writes.length}),fire:(k,e)=>events.get(k)?.(e),refresh:()=>auth("TOKEN_REFRESHED",{user}),signOut:()=>auth("SIGNED_OUT",null),switchOwner:()=>auth("SIGNED_IN",{user:other}),returnOther:()=>{returnedUser=other},deny:(status)=>{returnedUser=null;returnedError={status}},missing:()=>{returnedUser=null;returnedError=null},restore:()=>{returnedUser=user;returnedError=null},signIn:()=>auth("SIGNED_IN",{user}),owners:()=>writes.map(w=>w[0]),action:(id=user.id)=>events.get("action")({detail:{ownerId:id,target:{kind:"page",page:"drive"}}}),hold:()=>hold=true,release:()=>release(),doc,cleanup};
 }
 test("device capture cannot reauthorize or write between pagehide and pageshow",async()=>{
  const f=captureLifecycleFixture(readFileSync(new URL("../app/components/AccountRecentCapture.tsx",import.meta.url),"utf8"));
@@ -183,5 +183,27 @@ test("old drawer owner stays cleared after account switch even when pageshow ret
   f.switchOwner();f.event("pagehide");f.event("pageshow");await flushDrawer();
   assert.deepEqual(f.snapshot(),{calls:1,rows:0,writes:0});
   await f.mutate("clear");assert.equal(f.snapshot().writes,0);
+ }finally{f.cleanup()}
+});
+
+test("definitive capture denial cannot be undone by stale focus or visibility verification",async()=>{
+ for(const deny of [f=>f.deny(401),f=>f.deny(403),f=>f.missing()]){
+  const f=captureLifecycleFixture(readFileSync(new URL("../app/components/AccountRecentCapture.tsx",import.meta.url),"utf8"));
+  try{
+   await flushDrawer();deny(f);f.fire("focus");await flushDrawer();
+   f.restore();f.fire("focus");f.fire("visibilitychange");await flushDrawer();f.action();
+   assert.deepEqual(f.snapshot(),{calls:2,writes:1});
+   f.signIn();await flushDrawer();f.action();
+   assert.deepEqual(f.snapshot(),{calls:3,writes:3});
+  }finally{f.cleanup()}
+ }
+});
+test("transient capture verification errors remain retryable without stale writes",async()=>{
+ const f=captureLifecycleFixture(readFileSync(new URL("../app/components/AccountRecentCapture.tsx",import.meta.url),"utf8"));
+ try{
+  await flushDrawer();f.deny(503);f.fire("focus");await flushDrawer();f.action();
+  assert.deepEqual(f.snapshot(),{calls:2,writes:1});
+  f.restore();f.fire("focus");await flushDrawer();f.action();
+  assert.deepEqual(f.snapshot(),{calls:3,writes:3});
  }finally{f.cleanup()}
 });

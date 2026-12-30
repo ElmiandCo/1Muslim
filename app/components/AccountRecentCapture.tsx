@@ -18,6 +18,8 @@ export default function AccountRecentCapture(){
   // Read current visibility through a function: it can change while auth is pending.
   const isHidden=()=>document.visibilityState==="hidden";
   const verify=async()=>{if(disposed||pageSuspended||isHidden()||expectedOwner===null)return;const ticket=++epoch;try{const {data:{user},error}=await db.auth.getUser();if(disposed||pageSuspended||isHidden()||ticket!==epoch)return;
+    // Definitive denial retires the owner until a fresh auth event; network errors remain retryable.
+    if((error&&(error.status===401||error.status===403||error.name==="AuthSessionMissingError"))||(!error&&(!user||user.is_anonymous)))expectedOwner=null;
     const next=!error&&user&&!user.is_anonymous&&validRecentId(user.id)&&(expectedOwner===undefined||expectedOwner===user.id)?user.id:null;if(next!==owner.current){owner.current=next;last.current=null}record();
    }catch{if(!disposed&&ticket===epoch){owner.current=null;last.current=null}}};
   const action=(event:Event)=>{const detail=(event as CustomEvent<{ownerId?:unknown;target?:unknown}>).detail;
