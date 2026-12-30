@@ -50,6 +50,7 @@ import {hudHudBriefChoice,hudHudVoiceConfirmRequest,hudHudPhotoFollowup} from ".
 import {hudHudOfferedFollowup,hudHudResolveOfferedFollowup,hudHudChoiceReply} from "../lib/hudhud-offered-followup.mjs";
 import {hudHudImageSubject} from "../lib/hudhud-image-subject";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
+import {setHudHudVoiceAccount} from "../lib/hudhud-voice-speed";
 import {hudHudConversationalWelcome,welcomeDemo} from "../lib/hudhud-conversational-welcome";
 import {hudHudQuickGreeting,hudHudLocalIdentityReply} from "../lib/hudhud-quick-greeting";
 import {hudHudExplicitStyle,hudHudRevisionIntent} from "../lib/hudhud-interaction-intelligence";
@@ -147,6 +148,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const entryReady=useHomeEntryReady();
  const router=useRouter();
  const [member,setMember]=useState<Member|null>(null);
+ useEffect(()=>{setHudHudVoiceAccount(member?.id??null)},[member?.id]);
  const [activityOwner,setActivityOwner]=useState<string|undefined>(undefined);
  // Session-only generic status, separate from durable history consent.
  const activity=useHomeRequestActivity(member?.id===activityOwner?activityOwner:undefined,false);
@@ -2133,7 +2135,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
        </button>
       </div>
      </div>}
-    {voiceNeedsTap&&voiceOn&&<button type="button" className="smhVoiceReplay" onClick={retryLastVoice} aria-label="Tap to hear HudHud reply"><svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true" fill="currentColor"><path d="M7 4v16l13-8Z"/></svg></button>}
+    {voiceOn&&(voiceNeedsTap||(cardReply?.role==="assistant"&&Boolean(lastSpokenText.current)))&&<button type="button" className="smhVoiceReplay" onClick={retryLastVoice} aria-label="Replay last HudHud response"><svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true" fill="currentColor"><path d="M7 4v16l13-8Z"/></svg></button>}
   </section>
   <FridayOwnershipCelebration/>
    {revisionPending&&thinking&&<span className="smhSilentBargeHint" role="status">Updating with your new factor…</span>}
