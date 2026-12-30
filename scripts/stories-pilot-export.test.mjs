@@ -24,3 +24,16 @@ test('consent revoked during final snapshot cannot release composed bytes',async
  f.deps.authorize=async()=>allowed;
  assert.deepEqual(await f.run(),{kind:'unresolved'});assert.deepEqual(f.counts(),[2,1]);
 });
+test('duplicate provider operation under distinct assets cannot enter composition',async()=>{
+ const f=fixture();for(const shot of f.job.shots)shot.attempt.operation='same-operation';
+ assert.deepEqual(await f.run(),{kind:'unresolved'});assert.deepEqual(f.counts(),[0,0]);
+});
+test('provider operation rebinding within a revision cannot release export bytes',async()=>{
+ const f=fixture();f.job.shots[0].attempt.operation='one';f.job.shots[1].attempt.operation='two';
+ const compose=f.deps.compose;f.deps.compose=async c=>{const v=await compose(c);f.job.shots[1].attempt.operation='three';return v;};
+ assert.deepEqual(await f.run(),{kind:'unresolved'});assert.deepEqual(f.counts(),[2,1]);
+});
+test('distinct operations preserve normal export and failed replacement fallback',async()=>{
+ const f=fixture();f.job.shots[0].attempt.operation='one';f.job.shots[1].attempt.operation='two';f.job.shots[1].attempt.phase='failed';
+ assert.equal((await f.run()).kind,'composed');assert.deepEqual(f.counts(),[2,1]);
+});
