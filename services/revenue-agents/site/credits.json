@@ -126,6 +126,31 @@
       ]
     },
     {
+      "id": "fashion-scarf",
+      "alt": "Red patterned scarf draped over a white stand",
+      "photographer": "Bianca Jelezniac",
+      "sourceUrl": "https://www.pexels.com/photo/red-headscarf-in-close-up-shot-8945367/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "variants": [
+        {
+          "file": "fashion-scarf-480.webp",
+          "width": 480,
+          "height": 854
+        },
+        {
+          "file": "fashion-scarf-960.webp",
+          "width": 960,
+          "height": 1706
+        },
+        {
+          "file": "fashion-scarf-1600.webp",
+          "width": 1600,
+          "height": 2844
+        }
+      ]
+    },
+    {
       "id": "folded-carpets",
       "alt": "Stack of folded patterned carpets showing woven edges",
       "photographer": "Dastan Khdir",
@@ -222,6 +247,81 @@
           "file": "hijab-1600.webp",
           "width": 1600,
           "height": 2400
+        }
+      ]
+    },
+    {
+      "id": "jewelry-chain",
+      "alt": "Delicate gold chain necklace on white textured fabric",
+      "photographer": "Harper Sunday",
+      "sourceUrl": "https://www.pexels.com/photo/gold-necklace-on-white-textile-9482097/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "variants": [
+        {
+          "file": "jewelry-chain-480.webp",
+          "width": 480,
+          "height": 720
+        },
+        {
+          "file": "jewelry-chain-960.webp",
+          "width": 960,
+          "height": 1440
+        },
+        {
+          "file": "jewelry-chain-1600.webp",
+          "width": 1600,
+          "height": 2400
+        }
+      ]
+    },
+    {
+      "id": "jewelry-gold",
+      "alt": "Thin gold necklace displayed on a white stand",
+      "photographer": "Melike B",
+      "sourceUrl": "https://www.pexels.com/photo/gold-necklace-on-white-platform-12194385/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "variants": [
+        {
+          "file": "jewelry-gold-480.webp",
+          "width": 480,
+          "height": 556
+        },
+        {
+          "file": "jewelry-gold-960.webp",
+          "width": 960,
+          "height": 1114
+        },
+        {
+          "file": "jewelry-gold-1600.webp",
+          "width": 1600,
+          "height": 1856
+        }
+      ]
+    },
+    {
+      "id": "kids-books",
+      "alt": "Children's books standing on a wooden shelf",
+      "photographer": "RDNE Stock project",
+      "sourceUrl": "https://www.pexels.com/photo/books-on-brown-wooden-shelf-8364055/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "variants": [
+        {
+          "file": "kids-books-480.webp",
+          "width": 480,
+          "height": 320
+        },
+        {
+          "file": "kids-books-960.webp",
+          "width": 960,
+          "height": 640
+        },
+        {
+          "file": "kids-books-1600.webp",
+          "width": 1600,
+          "height": 1068
         }
       ]
     },
@@ -326,6 +426,31 @@
       ]
     },
     {
+      "id": "modest-scarves",
+      "alt": "Folded neutral scarves stacked on a round table",
+      "photographer": "Tijana Drndarski",
+      "sourceUrl": "https://www.pexels.com/photo/folded-scarf-on-a-round-table-near-white-wall-5475167/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "variants": [
+        {
+          "file": "modest-scarves-480.webp",
+          "width": 480,
+          "height": 720
+        },
+        {
+          "file": "modest-scarves-960.webp",
+          "width": 960,
+          "height": 1440
+        },
+        {
+          "file": "modest-scarves-1600.webp",
+          "width": 1600,
+          "height": 2400
+        }
+      ]
+    },
+    {
       "id": "mosque-interior",
       "alt": "Mosque prayer hall with patterned rugs, a carved mihrab and wall calligraphy",
       "photographer": "بشرى",
@@ -420,6 +545,56 @@
         },
         {
           "file": "prayer-rugs-1600.webp",
+          "width": 1600,
+          "height": 1068
+        }
+      ]
+    },
+    {
+      "id": "ramadan-iftar",
+      "alt": "Dates, tea, and prayer beads arranged on a white surface",
+      "photographer": "hello aesthe",
+      "sourceUrl": "https://www.pexels.com/photo/cup-bowl-and-rosary-15707371/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "variants": [
+        {
+          "file": "ramadan-iftar-480.webp",
+          "width": 480,
+          "height": 320
+        },
+        {
+          "file": "ramadan-iftar-960.webp",
+          "width": 960,
+          "height": 640
+        },
+        {
+          "file": "ramadan-iftar-1600.webp",
+          "width": 1600,
+          "height": 1068
+        }
+      ]
+    },
+    {
+      "id": "ramadan-lantern",
+      "alt": "Dates in a metal bowl beside a pierced lantern on patterned cloth",
+      "photographer": "mohammad ramezani",
+      "sourceUrl": "https://www.pexels.com/photo/dates-in-bowl-and-candle-lantern-15807107/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "variants": [
+        {
+          "file": "ramadan-lantern-480.webp",
+          "width": 480,
+          "height": 320
+        },
+        {
+          "file": "ramadan-lantern-960.webp",
+          "width": 960,
+          "height": 640
+        },
+        {
+          "file": "ramadan-lantern-1600.webp",
           "width": 1600,
           "height": 1068
         }

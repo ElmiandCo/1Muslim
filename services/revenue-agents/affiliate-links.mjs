@@ -20,9 +20,22 @@ export const AMAZON_COLLECTIONS=Object.freeze([
 export function amazonCollectionUrl(id){
  const item=AMAZON_COLLECTIONS.find(collection=>collection.id===id);
  if(!item)return null;
+ return amazonSearchUrl(item.query);
+}
+// Category search links only. Optional maxPrice adds Amazon's own price filter in the URL.
+// This site still does not display prices, because no approved product API supplies them.
+export function amazonSearchUrl(query,{maxPrice}={}){
+ if(typeof query!=="string")return null;
+ const cleaned=query.trim().replace(/\s+/g," ");
+ if(!cleaned||cleaned.length>180)return null;
  const url=new URL("https://www.amazon.com/s");
- url.searchParams.set("k",item.query);
+ url.searchParams.set("k",cleaned);
  url.searchParams.set("tag",AMAZON_ASSOCIATE_TAG);
+ if(maxPrice!=null){
+  const dollars=Number(maxPrice);
+  if(!Number.isInteger(dollars)||dollars<1||dollars>500)return null;
+  url.searchParams.set("rh","p_36:-"+String(dollars*100));
+ }
  return url.toString();
 }
 // Only direct US Amazon product links qualify. This does not verify inventory.

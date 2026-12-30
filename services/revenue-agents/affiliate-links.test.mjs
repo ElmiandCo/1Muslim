@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {AMAZON_COLLECTIONS,AMAZON_ASSOCIATE_TAG,AMAZON_AFFILIATE_DISCLOSURE,amazonCollectionUrl,amazonProductAffiliateUrl} from "./affiliate-links.mjs";
+import {AMAZON_COLLECTIONS,AMAZON_ASSOCIATE_TAG,AMAZON_AFFILIATE_DISCLOSURE,amazonCollectionUrl,amazonProductAffiliateUrl,amazonSearchUrl} from "./affiliate-links.mjs";
 
 test("standalone catalog keeps the approved tag, disclosure and 13 category links",()=>{
  assert.equal(AMAZON_ASSOCIATE_TAG,"1muslimshop-20");
@@ -16,6 +16,18 @@ test("standalone catalog keeps the approved tag, disclosure and 13 category link
   assert.deepEqual([...url.searchParams.keys()].sort(),["k","tag"]);
  }
  assert.equal(amazonCollectionUrl("unknown"),null);
+});
+
+test("shopping search links keep the approved tag and optional Amazon price filter",()=>{
+ const plain=new URL(amazonSearchUrl("Luxury prayer mat"));
+ assert.equal(plain.searchParams.get("k"),"Luxury prayer mat");
+ assert.equal(plain.searchParams.get("tag"),AMAZON_ASSOCIATE_TAG);
+ assert.equal(plain.searchParams.get("rh"),null);
+ const filtered=new URL(amazonSearchUrl("Muslim gifts",{maxPrice:25}));
+ assert.equal(filtered.searchParams.get("tag"),AMAZON_ASSOCIATE_TAG);
+ assert.equal(filtered.searchParams.get("rh"),"p_36:-2500");
+ assert.equal(amazonSearchUrl(""),null);
+ assert.equal(amazonSearchUrl("gifts",{maxPrice:0}),null);
 });
 
 test("direct product-link validator accepts only canonical US Amazon product URLs",()=>{

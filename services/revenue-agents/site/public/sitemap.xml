@@ -3,6 +3,11 @@
   <url><loc>https://muslim-shop.apps.grok.bot/</loc></url>
   <url><loc>https://muslim-shop.apps.grok.bot/about.html</loc></url>
   <url><loc>https://muslim-shop.apps.grok.bot/privacy.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/categories.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/search.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/favorites.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/list.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/guides.html</loc></url>
   <url><loc>https://muslim-shop.apps.grok.bot/guides/quran-books.html</loc></url>
   <url><loc>https://muslim-shop.apps.grok.bot/guides/modest-apparel.html</loc></url>
   <url><loc>https://muslim-shop.apps.grok.bot/guides/prayer-essentials.html</loc></url>
@@ -20,4 +25,62 @@
   <url><loc>https://muslim-shop.apps.grok.bot/collections/decor.html</loc></url>
   <url><loc>https://muslim-shop.apps.grok.bot/collections/gifts.html</loc></url>
   <url><loc>https://muslim-shop.apps.grok.bot/collections/oud.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/categories/prayer-mats.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/categories/quran-books.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/categories/hijabs.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/categories/abayas.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/categories/thobes.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/categories/home-decor.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/categories/jewelry.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/categories/gifts.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/categories/ramadan.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/categories/eid.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/categories/kids-family.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/categories/everyday.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/categories/modest-fashion.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/luxury-prayer-mat.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/travel-prayer-mat.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/padded-prayer-mat.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/kids-prayer-mat.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/english-quran.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/arabic-quran.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/seerah-book.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/quran-stand-pick.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/jersey-hijab.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/chiffon-hijab.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/hijab-pins.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/black-abayas.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/everyday-abaya.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/open-abaya.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/mens-thobes.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/white-thobe.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/eid-thobe.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/islamic-wall-piece.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/decorative-lantern.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/gold-necklace.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/delicate-chain.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/muslim-wedding-gifts.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/gifts-for-muslim-moms.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/gifts-for-muslim-dads.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/gifts-for-new-muslims.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/prayer-gift-set.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/ramadan-decorations.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/ramadan-lantern-pick.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/dates-serving-dish.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/eid-gift-boxes.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/eid-table-decor.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/kids-islamic-books.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/arabic-flash-cards.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/family-prayer-corner.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/prayer-beads.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/kufi-cap.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/oud-attar.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/modest-dress-pick.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/modest-scarf.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/picks/long-modest-layer.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/gifts/moms.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/gifts/dads.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/gifts/under-25.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/gifts/wedding.html</loc></url>
+  <url><loc>https://muslim-shop.apps.grok.bot/gifts/new-muslims.html</loc></url>
 </urlset>

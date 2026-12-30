@@ -14,8 +14,8 @@ export const IMAGE_CREDITS=Object.freeze(registry.images.map(item=>Object.freeze
 const BY_ID=new Map(IMAGE_CREDITS.map(item=>[item.id,item]));
 
 export const PAGE_IMAGES=Object.freeze({
- homeHero:"hero-hall",
- fallback:"hero-hall",
+ homeHero:"ramadan-lantern",
+ fallback:"ramadan-lantern",
  guides:Object.freeze({
   "quran-books":Object.freeze({cover:"books-stack",checks:Object.freeze(["books-spines","open-books"]),scout:"",related:"rehal"}),
   "modest-apparel":Object.freeze({cover:"fabrics",checks:Object.freeze(["fabrics","modest-dress"]),scout:"hijab",related:"hijab"}),

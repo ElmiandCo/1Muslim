@@ -9,6 +9,9 @@ import {IMAGE_CREDITS} from "./site/images.mjs";
 import {SITE_ORIGIN} from "./site/config.mjs";
 import {AMAZON_ASSOCIATE_TAG,AMAZON_AFFILIATE_DISCLOSURE} from "./affiliate-links.mjs";
 import {runPilot} from "./pilot.mjs";
+import {SAMPLE_QUERIES,searchPicks} from "./site/catalog.mjs";
+import {FAVORITES_KEY,LIST_KEY,addId,readIds,removeId,toggleId,writeIds} from "./site/saved.mjs";
+import {ANALYTICS,trackEvent} from "./site/analytics.mjs";
 
 const htmlFiles=dir=>{
  const out=[];
@@ -50,13 +53,27 @@ test("site build is deterministic, disclosed, tagged and free of external script
    assert.equal(AMAZON_AFFILIATE_DISCLOSURE,"As an Amazon Associate, we earn from qualifying purchases.");
    assert.match(html,new RegExp(AMAZON_AFFILIATE_DISCLOSURE.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")));
    assert.doesNotMatch(html,/As an Amazon Associate I earn from qualifying purchases\./);
-   assert.doesNotMatch(html,/<script[\s>]/i);
+   const scripts=[...html.matchAll(/<script\b[^>]*>/gi)].map(match=>match[0]);
+   assert.ok(scripts.length>=1,file+" missing local script");
+   for(const tag of scripts){
+    assert.match(tag,/src="\/app\.js"/);
+    assert.match(tag,/type="module"/);
+    assert.doesNotMatch(tag,/https?:/i);
+   }
    assert.doesNotMatch(html,/https?:\/\/[^"' ]+\.js/i);
-   const links=[...html.matchAll(/href="(https:\/\/www\.amazon\.com\/[^"]+)"/g)].map(m=>m[1].replaceAll("&amp;","&"));
-   for(const href of links){
+   assert.doesNotMatch(html,/googletagmanager|google-analytics|facebook\.net|hotjar|segment\.com|plausible\.io/i);
+   const links=[...html.matchAll(/<a\b[^>]*href="(https:\/\/www\.amazon\.com\/[^"]+)"[^>]*>/g)];
+   for(const match of links){
+    const href=match[1].replaceAll("&amp;","&");
     const url=new URL(href);
     assert.equal(url.searchParams.get("tag"),AMAZON_ASSOCIATE_TAG);
+    assert.match(match[0],/rel="sponsored nofollow noopener"/);
+    assert.match(match[0],/target="_blank"/);
    }
+   const visible=html.replace(/<script[\s\S]*?<\/script>/gi," ").replace(/href="[^"]*"/g," ").replace(/Gifts Under \$25/g," ");
+   assert.doesNotMatch(visible,/\$\d/);
+   assert.doesNotMatch(visible,/\b\d+(?:\.\d+)?\s*stars?\b/i);
+   assert.doesNotMatch(visible,/\b(?:bestselling|bestseller|trending)\b/i);
   }
   const sitemap=readFileSync(join(a,"sitemap.xml"),"utf8");
   assert.equal(SITE_ORIGIN,"https://muslim-shop.apps.grok.bot");
@@ -65,7 +82,13 @@ test("site build is deterministic, disclosed, tagged and free of external script
   assert.match(readFileSync(join(a,"index.html"),"utf8"),new RegExp(`rel="canonical" href="${SITE_ORIGIN}/"`));
   assert.match(sitemap,/\/guides\/prayer-essentials\.html/);
   assert.match(sitemap,/\/about\.html/);
-  assert.match(readFileSync(join(a,"privacy.html"),"utf8"),/disabled/);
+  const privacy=readFileSync(join(a,"privacy.html"),"utf8");
+  assert.match(privacy,/localStorage/);
+  assert.match(privacy,/disabled/);
+  assert.match(privacy,/not be sales|would not be sales/i);
+  assert.match(readFileSync(join(a,"robots.txt"),"utf8"),/Allow: \//);
+  assert.equal(ANALYTICS.enabled,false);
+  assert.equal(trackEvent("page_view",{path:"/"}),false);
  }finally{
   rmSync(a,{recursive:true,force:true});
   rmSync(b,{recursive:true,force:true});
@@ -144,6 +167,30 @@ test("every page has a local Open Graph image and every image is credited",()=>{
  }finally{
   rmSync(dir,{recursive:true,force:true});
  }
+});
+
+test("sample searches and saved-list logic work without prices or accounts",()=>{
+ for(const query of SAMPLE_QUERIES){
+  const results=searchPicks({q:query});
+  assert.ok(results.length>=1,query);
+  assert.ok(results.every(item=>item.merchant==="Amazon"&&!Object.hasOwn(item,"price")));
+ }
+ assert.equal(searchPicks({q:"Black abayas",category:"abayas"}).some(item=>item.id==="black-abayas"),true);
+ assert.equal(searchPicks({q:"Black abayas",category:"thobes"}).length,0);
+ const storage={
+  data:new Map(),
+  getItem(key){return this.data.has(key)?this.data.get(key):null},
+  setItem(key,value){this.data.set(key,String(value))}
+ };
+ writeIds(storage,FAVORITES_KEY,toggleId(readIds(storage,FAVORITES_KEY),"luxury-prayer-mat"));
+ assert.deepEqual(readIds(storage,FAVORITES_KEY),["luxury-prayer-mat"]);
+ writeIds(storage,FAVORITES_KEY,toggleId(readIds(storage,FAVORITES_KEY),"luxury-prayer-mat"));
+ assert.deepEqual(readIds(storage,FAVORITES_KEY),[]);
+ writeIds(storage,LIST_KEY,addId(readIds(storage,LIST_KEY),"mens-thobes"));
+ writeIds(storage,LIST_KEY,addId(readIds(storage,LIST_KEY),"mens-thobes"));
+ assert.deepEqual(readIds(storage,LIST_KEY),["mens-thobes"]);
+ writeIds(storage,LIST_KEY,removeId(readIds(storage,LIST_KEY),"mens-thobes"));
+ assert.deepEqual(readIds(storage,LIST_KEY),[]);
 });
 
 test("traffic plans reference built guide paths",()=>{
