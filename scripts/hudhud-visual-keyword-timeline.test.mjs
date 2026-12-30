@@ -1839,3 +1839,19 @@ test("Implicit narration continues the most recent explicit beat, never the open
   }
  }
 });
+
+test("Implicit opening speech must not select a not-yet-narrated subject",()=>{
+ const cases=[
+  ["family road trip","Here are a few ideas. Pack halal meals.","few ideas","family road trip minivan SUV luggage"],
+  ["family road trip car","Here are a few ideas. Planning Salah is important.","few ideas","family road trip minivan SUV luggage"],
+  ["show me a blue car","Here are a few ideas. A dog is running.","few ideas","show me a blue car"],
+  ["squirrel","Here are a few ideas. A dog is running.","few ideas","squirrel"],
+  ["Tell me about ideas","Here are a few ideas. A dog is running.","few ideas",""],
+  ["Tell me about ideas","Here are a few ideas. Pack halal meals.","few ideas",""],
+  ["Family travel","Choose a family car. Pack halal meals. Keep them fresh. Planning Salah is important.","Keep them","halal food meals picnic"]
+ ];
+ for(const [question,narration,marker,expected] of cases){
+  for(const offset of [narration.indexOf(marker),narration.indexOf(marker)+3])
+   assert.equal(sentenceSubject(question,narration,offset),expected,question+" / "+marker);
+ }
+});
