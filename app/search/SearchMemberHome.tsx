@@ -2081,6 +2081,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      visibleName={displayedName}
      showHudLabel={showHudLabel}
      onEdit={()=>{stopRecognition();setNameDraft(displayName);setNameEditor(true);setNameError("")}}
+     micState={listening?"live":(autoMicEnabled&&micPermission==="granted"&&!paused&&pageVisible)?"ready":"off"}
     />
     <div className="smhHeardRow">
       {/* Status and mic permission guidance stay ABOVE Search, beside Say anything. */}

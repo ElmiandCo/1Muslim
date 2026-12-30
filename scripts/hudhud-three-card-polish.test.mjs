@@ -35,12 +35,47 @@ test("solar preset includes both warm yellow and red and broadcasts to existing 
 test("moving a card uses two arrow buttons, a lifted FLIP animation, and bounded scrolling",()=>{
  const cards=read("app/search/HudHudHomeThreeCards.tsx");
  const styles=read("app/search/hudhud-home-three-cards.css");
- assert.doesNotMatch(cards,/hhThreeDragButton|Drag to reorder|⠿/);
+ assert.doesNotMatch(cards,/⠿/);
  assert.match(cards,/Move "\+kind\+" card up/);
  assert.match(cards,/Move "\+kind\+" card down/);
  assert.match(cards,/node\.animate\(\[/);
  assert.match(cards,/window\.scrollBy\(/);
+ assert.match(cards,/layout\.reorder\(kind,layout\.order\.indexOf\(target\)\)/);
  assert.match(styles,/\[data-reordering="true"\]/);
+});
+
+test("drag reorder keeps the image card and its photo in the media slot",()=>{
+ const home=read("app/search/SearchHudHudCardStack.tsx");
+ const css=read("app/search/hudhud-home-three-cards.css");
+ const cards=read("app/search/HudHudHomeThreeCards.tsx");
+ assert.match(home,/data-three-order=\{triple\?threeCards\.order\.join\("-"\)/);
+ assert.match(css,/grid-row:var\(--three-media-slot\)!important/);
+ assert.match(css,/\.shcStableRoot\{visibility:visible!important;opacity:1!important\}/);
+ assert.match(css,/data-three-order="details-speech-media"/);
+ assert.match(cards,/fill:"none"/);
+ assert.match(cards,/onPointerUp=\{drop\}/);
+});
+
+test("conversation card drops undo and redo, keeps recents, and sends an attached photo",()=>{
+ const cards=read("app/search/HudHudHomeThreeCards.tsx");
+ const route=read("app/api/hudhud/photo-ask/route.ts");
+ assert.doesNotMatch(cards,/Reset conversation card|Refresh latest question|Speak your question|>♩</);
+ assert.match(cards,/aria-label="Recent topics"/);
+ assert.match(cards,/aria-label="Add a photo"/);
+ assert.match(cards,/one-files-private/);
+ assert.match(cards,/\/api\/hudhud\/photo-ask/);
+ assert.match(route,/one-files-private/);
+ assert.match(route,/input_image/);
+});
+
+test("member name shows the live microphone dot and scroll focus resizes cards",()=>{
+ const home=read("app/search/SearchMemberHome.tsx");
+ const name=read("app/search/SearchDraggableDisplayName.tsx");
+ const css=read("app/search/hudhud-home-three-cards.css");
+ assert.match(home,/micState=\{listening\?"live"/);
+ assert.match(name,/styles\.micDot/);
+ assert.match(css,/data-three-focus="speech"\]\{--three-speech-track:168px\}/);
+ assert.match(css,/prefers-reduced-motion:reduce/);
 });
 
 test("three Home panes follow day white and night black theme surfaces",()=>{
