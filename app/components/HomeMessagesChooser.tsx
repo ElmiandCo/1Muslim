@@ -109,7 +109,7 @@ function HomeMessagesForViewer({uid,isViewerCurrent,revokeViewer}:{uid:string|nu
   }
   if(own.size){const {data:reads}=await db.from("dm_participants").select("conversation_id,last_read_at").eq("user_id",uid).in("conversation_id",[...own]);
    if(!valid())return;
-   const {data:recent}=await db.from("dm_messages").select("conversation_id,sender_id,created_at,body").in("conversation_id",[...own]).order("created_at",{ascending:false}).limit(500);
+   const {data:recent}=await db.from("dm_messages").select("conversation_id,sender_id,created_at,body").in("conversation_id",[...own]).is("deleted_at",null).order("created_at",{ascending:false}).limit(500);
    if(!valid())return;
    const last=new Map((reads||[]).map(x=>[x.conversation_id,x.last_read_at]));const counts:Record<string,number>={};
    for(const m of recent||[]){if(m.sender_id!==uid&&(!last.get(m.conversation_id)||new Date(m.created_at)>new Date(last.get(m.conversation_id)!)))counts[m.conversation_id]=(counts[m.conversation_id]||0)+1}
@@ -126,7 +126,7 @@ function HomeMessagesForViewer({uid,isViewerCurrent,revokeViewer}:{uid:string|nu
   const {data:{user},error:authError}=await db.auth.getUser();
   denyIfRevoked(user,authError);
   if(authError||user?.id!==uid||user?.is_anonymous||!valid())return;
-  const {data,error:err}=await db.from("dm_messages").select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_type").eq("conversation_id",selected).order("created_at",{ascending:true}).limit(200);
+  const {data,error:err}=await db.from("dm_messages").select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_type").eq("conversation_id",selected).is("deleted_at",null).order("created_at",{ascending:true}).limit(200);
   if(!valid())return;
   if(err){setMessages([]);setPhotoUrls({});setError(err.message);return}
   setMessages(homeVisibleMessages((data||[]) as Msg[],selected));

@@ -66,13 +66,17 @@ try{
          return json(u.searchParams.get("select")?.includes("last_read_at")?[{conversation_id:a,last_read_at:null},{conversation_id:b,last_read_at:null}]:participants);
         }
         if(p==="/rest/v1/dm_messages"){
+         // Model the real PostgREST predicate; the unsent row would otherwise
+         // become the newest preview and appear in the selected conversation.
+         const unsent={...message(a,"Unsent private fixture"),id:"88888888-8888-4888-8888-888888888888",created_at:"2026-12-25T00:01:00Z",deleted_at:"2026-12-25T00:02:00Z"};
+         const includeActive=rows=>[unsent,...rows].filter(row=>u.searchParams.get("deleted_at")==="is.null"?!row.deleted_at:true);
          const thread=u.searchParams.get("conversation_id");
          if(thread==="eq."+a){
           if(!held){held=true;await new Promise(resolve=>{releaseHeld=resolve});return json([message(a,"Stale Alpha response")]).catch(()=>{})}
-          return json([message(a,"Fresh Alpha conversation")]);
+          return json(includeActive([message(a,"Fresh Alpha conversation")]));
          }
          if(thread==="eq."+b)return json([message(b,"Beta photo",true)]);
-         return json([message(a,"Alpha preview"),message(b,"Beta preview")]);
+         return json(includeActive([message(a,"Alpha preview"),message(b,"Beta preview")]));
         }
         return route.abort();
        }
@@ -138,6 +142,8 @@ try{
       }
       const rowA=panel.getByRole("button",{name:/Fixture Alpha/}),rowB=panel.getByRole("button",{name:/Fixture Beta/});
       await rowA.waitFor({state:"visible"});await rowB.waitFor({state:"visible"});
+      await rowA.getByText("Alpha preview",{exact:true}).waitFor({state:"visible"});
+      assert.equal(await panel.getByText("Unsent private fixture",{exact:true}).count(),0);
       for(const [row,expectedAvatar] of [[rowA,avatarA],[rowB,avatarB]]){
        const portrait=row.locator("img");
        await portrait.waitFor({state:"visible"});
@@ -161,6 +167,7 @@ try{
       if(compact)await tap(panel.getByRole("button",{name:"Back to conversations"}));
       await tap(rowA);
       await panel.getByText("Fresh Alpha conversation",{exact:true}).waitFor({state:"visible"});
+      assert.equal(await panel.getByText("Unsent private fixture",{exact:true}).count(),0);
       releaseHeld();releaseHeld=undefined;
       await page.waitForTimeout(300);
       assert.equal(await panel.getByText("Stale Alpha response",{exact:true}).count(),0);

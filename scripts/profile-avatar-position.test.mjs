@@ -125,3 +125,11 @@ test("Home Messenger revokes cached private state on definitive Auth denial but 
  assert.ok(source.includes("revokeViewer={revokeViewer}"));
  assert.ok(source.includes("viewerValid()&&homeViewerDenied(uid,user,error)"));
 });
+
+
+test("Home Messenger excludes unsent messages before preview, unread count and selected-thread limits",()=>{
+ const source=readFileSync(new URL("../app/components/HomeMessagesChooser.tsx",import.meta.url),"utf8");
+ const reads=source.split("\n").filter(line=>line.includes('db.from("dm_messages").select('));
+ assert.equal(reads.length,2);
+ for(const read of reads)assert.match(read,/\.is\("deleted_at",null\)\.order\(/);
+});
