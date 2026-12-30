@@ -208,17 +208,17 @@ test("video finalization and narration verification cannot strand the export on 
 test("narration preparation bounds network and response-body stalls, and aborts the underlying request",async()=>{
  const {fetchHudHudNarration}=await import("../app/search/hudhud-presentation-video-export.ts");
  const stalled=new Promise(()=>{});
- const audio=new ArrayBuffer(4);
- const response=body=>({ok:true,headers:{get:()=>"audio/mpeg"},arrayBuffer:()=>body});
+ const audio=Uint8Array.of(1,2,3,4).buffer;
+ const response=body=>new Response(body,{headers:{"content-type":"audio/mpeg"}});
  const signal=new AbortController();
  let requestSignal;
- const fetcher=async(url,options)=>{requestSignal=options.signal;assert.equal(url,"/api/hudhud/speech");assert.equal(JSON.parse(options.body).stream,false);return response(Promise.resolve(audio))};
- assert.equal(await fetchHudHudNarration("test",signal.signal,fetcher,1000),audio);
+ const fetcher=async(url,options)=>{requestSignal=options.signal;assert.equal(url,"/api/hudhud/speech");assert.equal(JSON.parse(options.body).stream,false);return response(audio)};
+ assert.deepEqual(await fetchHudHudNarration("test",signal.signal,fetcher,1000),audio);
  assert.equal(requestSignal.aborted,true);
  const network=(_url,options)=>{requestSignal=options.signal;return stalled};
  await assert.rejects(fetchHudHudNarration("test",signal.signal,network,10),/preparation timed out/);
  assert.equal(requestSignal.aborted,true);
- const body=async(_url,options)=>{requestSignal=options.signal;return response(stalled)};
+ const body=async(_url,options)=>{requestSignal=options.signal;return response(new ReadableStream({start(controller){const abort=()=>controller.error(new DOMException("Request aborted","AbortError"));if(options.signal.aborted)abort();else options.signal.addEventListener("abort",abort,{once:true})},pull:()=>stalled}))};
  await assert.rejects(fetchHudHudNarration("test",signal.signal,body,10),/preparation timed out/);
  assert.equal(requestSignal.aborted,true);
  const cancel=new AbortController();
@@ -227,7 +227,7 @@ test("narration preparation bounds network and response-body stalls, and aborts 
  await assert.rejects(pending,{name:"AbortError"});
  assert.equal(requestSignal.aborted,true);
  await assert.rejects(fetchHudHudNarration("test",signal.signal,async()=>({ok:false}),1000),/temporarily unavailable/);
- await assert.rejects(fetchHudHudNarration("test",signal.signal,async()=>response(Promise.resolve(new ArrayBuffer(0))),1000),/Invalid narration audio/);
+ await assert.rejects(fetchHudHudNarration("test",signal.signal,async()=>response(new ArrayBuffer(0)),1000),/Invalid narration audio/);
  const {readFileSync}=await import("node:fs");
  const source=readFileSync(new URL("../app/search/hudhud-presentation-video-export.ts",import.meta.url),"utf8");
  assert.ok(source.includes("await fetchHudHudNarration(segment.text,signal)"));
@@ -458,3 +458,6 @@ test("presentation follow is the accessible adjacent control, not a second micro
  assert.ok(css.includes("background:transparent"));
  assert.ok(images.includes('replace(/wedding flowers$/,"wedding bouquet")'));
 });
+
+// Include the export-clock regression in the existing prebuild suite.
+import "./hudhud-export-clock.test.mjs";

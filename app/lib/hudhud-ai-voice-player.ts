@@ -10,6 +10,14 @@ import {HUDHUD_OUTPUT_ENERGY,soundEnergy} from "./hudhud-ribbon";
  * and fall back to HTMLAudio when PCM cannot play. Device-native speech
  * requires an explicit opt-in; HudHud's default is the cloud voice only.
  * Silent hardware or browser-autoplay restrictions cannot be overridden. */
+/** Original narration transport data, not a microphone or speaker recording.
+ * The opt-in caller owns authorization, retention, and release of these bytes. */
+export type HudHudOriginalAudio=
+ |{kind:"pcm";sampleRate:24000;channels:1;encoding:"s16le";durationMs:number;chunks:ReadonlyArray<{startMs:number;bytes:Blob}>}
+ |{kind:"encoded";durationMs:number;bytes:Blob}
+ |{kind:"unavailable";reason:"native-voice"|"capture-limit"|"unknown-duration"};
+const ORIGINAL_AUDIO_LIMIT=8_000_000;
+const ORIGINAL_CHUNK_LIMIT=1800;
 export type HudHudVoiceTiming={
  signal?:AbortSignal;
  /** First measured non-silent PCM, or a native/media playback event on fallback. */
@@ -17,7 +25,15 @@ export type HudHudVoiceTiming={
  onProgress?:(elapsedMs:number,durationMs:number|null)=>void;
  /** Exact word start from native speech onboundary where supported. */
  onBoundary?:(charIndex:number)=>void;
+ /** Supply only for an explicitly authorized saved presentation. Called after
+  * successful completion, never for retired/failed/aborted playback. No upload
+  * or additional synthesis occurs here. Native speech has no original bytes. */
+ onOriginalAudio?:(original:HudHudOriginalAudio)=>void;
 };
+function emitOriginalAudio(events:HudHudVoiceTiming|undefined,original:HudHudOriginalAudio){
+ if(!events?.onOriginalAudio||events.signal?.aborted)return;
+ try{events.onOriginalAudio(original)}catch{/* Capture cannot interrupt narration. */}
+}
 export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean}){
  let epoch=0;
  let request:AbortController|null=null;
@@ -216,11 +232,14 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
    utterance.lang="en-US";utterance.rate=1;utterance.pitch=1;
    let done=false;
    const cancel=watchPlayback(Math.min(120000,Math.max(20000,text.length*125)),()=>finish(false));
-   const finish=(ok:boolean)=>{if(done)return;done=true;cancel();if(fallback===utterance)fallback=null;settle=null;resolve(ok)};
+   const finish=(ok:boolean)=>{if(done)return;done=true;cancel();if(fallback===utterance)fallback=null;if(settle===finish)settle=null;resolve(ok)};
    settle=finish;
    utterance.onstart=()=>{if(epoch===turn){onStart?.();events?.onOutput?.()}};
    utterance.onboundary=event=>{if(epoch===turn&&Number.isFinite(event.charIndex))events?.onBoundary?.(event.charIndex)};
-   utterance.onend=()=>finish(true);utterance.onerror=()=>finish(false);
+   utterance.onend=()=>{
+    if(!done&&epoch===turn)emitOriginalAudio(events,{kind:"unavailable",reason:"native-voice"});
+    finish(epoch===turn);
+   };utterance.onerror=()=>finish(false);
    try{if(playbackPaused)synth.pause();synth.speak(utterance);if(!playbackPaused)synth.resume()}catch{finish(false)}
   });
  }
@@ -240,6 +259,10 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
   let streamComplete=false;
   let clock:ReturnType<typeof setInterval>|null=null;
   let firstAt:number|null=null;
+  // Copy only scheduled original PCM when the calling presentation explicitly
+  // opts in. Keep it in-memory and bounded; discard partial/retired speech.
+  let captured:Array<{startMs:number;bytes:Blob}>|null=events?.onOriginalAudio?[]:null;
+  let capturedBytes=0;
   const signal=new AbortController();request=signal;
   // Network streams can hang after iOS records a question. Abort an idle
   // speech connection so the Home replay control never stays on Pause forever.
@@ -251,6 +274,9 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
   resetStall();
   try{
    const response=await postVoice(text,signal.signal,true);
+   // A response may resolve just as a new turn retires this request. Never
+   // attach its output graph or spectrum to the new turn.
+   if(epoch!==turn||signal.signal.aborted)return {played:false,started};
    if(!response.ok||!response.body||!response.headers.get("content-type")?.startsWith("audio/L16"))return {played:false,started:false};
    const reader=response.body.getReader();
    // Give Safari's output route time to settle before the first voiced sample.
@@ -272,7 +298,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
     // Passive tap of the *existing* TTS PCM graph; no new microphone or player.
     attachSpectrum(ctx,output,events?.onOutput);
    const schedule=(bytes:Uint8Array)=>{
-    if(bytes.byteLength<2||epoch!==turn)return;
+    if(bytes.byteLength<2||epoch!==turn||signal.signal.aborted)return;
     const samples=Math.floor(bytes.byteLength/2);
     const buffer=ctx.createBuffer(1,samples,24000),channel=buffer.getChannelData(0);
     const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
@@ -280,17 +306,34 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
     const source=ctx.createBufferSource();source.buffer=buffer;source.connect(output);
     sources.add(source);source.onended=()=>{sources.delete(source);try{source.disconnect()}catch{}};
     nextAt=Math.max(nextAt,ctx.currentTime+0.025);
+    const scheduledAt=nextAt;
     source.start(nextAt);nextAt+=buffer.duration;last=source;
+    if(captured){
+     const size=samples*2;
+     if(capturedBytes+size>ORIGINAL_AUDIO_LIMIT||captured.length>=ORIGINAL_CHUNK_LIMIT||events?.signal?.aborted){
+      captured=null;capturedBytes=0;
+     }else{
+      // Blob takes an independent snapshot; record real scheduling gaps
+      // against the same WebAudio clock used for visual progress.
+      const copy=new Uint8Array(size);copy.set(bytes.subarray(0,size));
+      captured.push({startMs:Math.max(0,(scheduledAt-(firstAt??scheduledAt))*1000),bytes:new Blob([copy.buffer])});
+      capturedBytes+=size;
+     }
+    }
     if(!started){
      started=true;firstAt=nextAt-buffer.duration;onStart?.();
      if(events?.onProgress)clock=setInterval(()=>{
-      if(epoch!==turn||firstAt===null)return;
-      events.onProgress?.(Math.max(0,(ctx.currentTime-firstAt)*1000),streamComplete?Math.max(0,(nextAt-firstAt)*1000):null);
+      if(epoch!==turn||firstAt===null||signal.signal.aborted||playbackPaused)return;
+      // During a network gap the context clock can run past the last voiced
+      // sample. Freeze the reported timeline at the scheduled audio boundary;
+      // otherwise a late EOF would rewind the final recorded visual clock.
+      events.onProgress?.(Math.max(0,(Math.min(ctx.currentTime,nextAt)-firstAt)*1000),streamComplete?Math.max(0,(nextAt-firstAt)*1000):null);
      },180);
     }
    };
    while(epoch===turn){
     const {value,done}=await reader.read();
+    if(epoch!==turn||signal.signal.aborted)return {played:false,started};
     if(done)break;
     resetStall();
     if(!value?.byteLength)continue;
@@ -298,7 +341,10 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
     joined.set(queued);joined.set(value,queued.length);queued=joined;
     while(queued.length>=4800){schedule(queued.slice(0,4800));queued=queued.slice(4800)}
    }
-   if(epoch!==turn)return {played:false,started};
+   // EOF ends the network watchdog, not the remaining audible playback.
+   // Otherwise a long buffered response or pause aborts valid original capture.
+   if(stallTimer!==null){clearTimeout(stallTimer);stallTimer=null}
+   if(epoch!==turn||signal.signal.aborted)return {played:false,started};
    if(queued.length>=2)schedule(queued.slice(0,queued.length-queued.length%2));
    streamComplete=true;
    if(!last)return {played:false,started};
@@ -312,14 +358,27 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
    }
    const finalSource:AudioBufferSourceNode=last;
    const played=await new Promise<boolean>(resolve=>{
+    // The final scheduled buffer can finish before the HTTP reader returns EOF.
+    // Its existing onended handler removes it from sources; do not wait for
+    // an event that has already fired or lose the original audio.
+    if(!sources.has(finalSource)){resolve(epoch===turn);return}
     let done=false;
     const cancel=watchPlayback(Math.min(120000,Math.max(15000,(nextAt-ctx.currentTime)*1000+5000)),()=>finish(false));
-    const finish=(value:boolean)=>{if(done)return;done=true;cancel();settle=null;resolve(value)};
+    const finish=(value:boolean)=>{if(done)return;done=true;cancel();if(settle===finish)settle=null;resolve(value)};
     settle=finish;
     finalSource.addEventListener("ended",()=>finish(epoch===turn),{once:true});
    });
-   if(played&&firstAt!==null)events?.onProgress?.((nextAt-firstAt)*1000,(nextAt-firstAt)*1000);
-   return {played,started};
+   if(played&&firstAt!==null){
+    // The final ended event may resolve just before a replacement turn starts.
+    // Do not publish that retired clock to the new presentation.
+    if(epoch!==turn||signal.signal.aborted||events?.signal?.aborted)return {played:false,started};
+    const durationMs=(nextAt-firstAt)*1000;
+    events?.onProgress?.(durationMs,durationMs);
+    if(epoch===turn&&!signal.signal.aborted&&events?.onOriginalAudio)
+     emitOriginalAudio(events,captured&&captured.length?{kind:"pcm",sampleRate:24000,channels:1,encoding:"s16le",durationMs,chunks:captured}:{kind:"unavailable",reason:"capture-limit"});
+   }
+   // A progress or capture callback may synchronously retire this turn.
+   return {played:played&&epoch===turn&&!signal.signal.aborted&&!events?.signal?.aborted,started};
   }catch{return {played:false,started}}
   finally{
    if(stallTimer!==null)clearTimeout(stallTimer);
@@ -361,6 +420,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
      if(progressTimer!==null)clearInterval(progressTimer);
      player.onplaying=null;player.onended=null;player.onerror=null;
      if(!success)player.pause();
+     if(settle===finish)settle=null;
      resolve(success);
     };
     settle=finish;
@@ -375,8 +435,8 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
      if(progressTimer===null)progressTimer=window.setInterval(()=>{
       if(epoch!==turn||playbackPaused)return;
       const at=player.currentTime;
-      if(player.ended||(Number.isFinite(player.duration)&&player.duration>0&&at>=player.duration-.04)){
-       finish(true);return;
+      if(player.ended||(Number.isFinite(player.duration)&&player.duration>0&&at>=player.duration)){
+       finish(heardAudio&&epoch===turn&&!signal.signal.aborted);return;
       }
       if(at>lastPosition+.015){lastPosition=at;stillTicks=0}
       else if(++stillTicks>=12)finish(false);
@@ -386,14 +446,27 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
       events.onProgress?.(player.currentTime*1000,Number.isFinite(player.duration)?player.duration*1000:null);
      },180);
     };
-    player.onended=()=>finish(true);player.onerror=()=>finish(false);
+    player.onended=()=>finish(heardAudio&&epoch===turn&&!signal.signal.aborted);player.onerror=()=>finish(false);
     if(!playbackPaused)void player.play().catch(()=>finish(false));
    });
-   settle=null;
+   // An old promise continuation must not clear the next turn\'s stop hook.
+   if(epoch!==turn||signal.signal.aborted)return false;
+   // Deliver the measured final clock before sealing original media. The
+   // progress callback can retire the turn synchronously, so recheck below.
+   if(played&&heardAudio&&Number.isFinite(player.duration)&&player.duration>0)
+    events?.onProgress?.(player.duration*1000,player.duration*1000);
+   if(played&&heardAudio&&epoch===turn&&!signal.signal.aborted&&events?.onOriginalAudio){
+    const durationMs=player.duration*1000;
+    const original:HudHudOriginalAudio=bytes.size>ORIGINAL_AUDIO_LIMIT
+     ?{kind:"unavailable",reason:"capture-limit"}
+     :!Number.isFinite(durationMs)||durationMs<=0?{kind:"unavailable",reason:"unknown-duration"}
+     :{kind:"encoded",durationMs,bytes};
+    emitOriginalAudio(events,original);
+   }
    // Do not repeat a partly heard sentence in a second voice.
    if(!played&&!heardAudio&&epoch===turn&&!signal.signal.aborted)
     return await nativeSpeak(text,turn,onStart,events);
-   return played;
+   return played&&epoch===turn&&!signal.signal.aborted&&!events?.signal?.aborted;
   }catch{return epoch===turn&&!signal.signal.aborted?await nativeSpeak(text,turn,onStart,events):false}
   finally{if(clock)clearInterval(clock);if(request===signal)request=null}
  }
