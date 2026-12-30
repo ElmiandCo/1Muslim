@@ -10,7 +10,7 @@ From the repository root, using Node 22:
 node services/revenue-agents/site/build.mjs
 ```
 
-The build writes HTML, CSS, local scripts, local images, sitemap and a manifest to `services/revenue-agents/site/dist/`. That folder is generated and is not committed. The same build also copies that static output to `services/revenue-agents/site/public/`, which is the folder published on Grok Build. The 1Muslim app is not part of that publish. Source photographs live in `site/images/` as responsive WebP files. Photographer, source URL and license for each photograph are recorded in `site/credits.json` and shown on the about page.
+The build writes HTML, CSS, local scripts, local images, sitemap and a manifest to `services/revenue-agents/site/dist/`. That folder is generated and is not committed. The same build also copies that static output to `services/revenue-agents/site/public/`, which is the folder published on Grok Build. The 1Muslim app is not part of that publish. Source photographs live in `site/images/` as responsive WebP and AVIF files at 640, 1080 and 1600 pixels, with a small blur placeholder for each photograph. Photographer, source URL and license for each photograph are recorded in `site/credits.json` and shown on the about page.
 
 Open the built site through a local static server:
 

@@ -10,15 +10,15 @@
 <meta property="og:title" content="Privacy">
 <meta property="og:description" content="Muslim Shop stores favorites and a shopping list only in the browser and does not use third-party trackers.">
 <meta property="og:url" content="https://muzapp.app/privacy.html">
-<meta property="og:image" content="https://muzapp.app/images/ramadan-lantern-960.webp">
-<meta property="og:image:width" content="960">
-<meta property="og:image:height" content="640">
-<meta property="og:image:alt" content="Dates in a metal bowl beside a pierced lantern on patterned cloth">
+<meta property="og:image" content="https://muzapp.app/images/prayer-rugs-1080.webp">
+<meta property="og:image:width" content="1080">
+<meta property="og:image:height" content="720">
+<meta property="og:image:alt" content="Close-up of patterned prayer rugs with white fringe on a quilted surface">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Privacy">
 <meta name="twitter:description" content="Muslim Shop stores favorites and a shopping list only in the browser and does not use third-party trackers.">
-<meta name="twitter:image" content="https://muzapp.app/images/ramadan-lantern-960.webp">
-<meta name="twitter:image:alt" content="Dates in a metal bowl beside a pierced lantern on patterned cloth">
+<meta name="twitter:image" content="https://muzapp.app/images/prayer-rugs-1080.webp">
+<meta name="twitter:image:alt" content="Close-up of patterned prayer rugs with white fringe on a quilted surface">
 <link rel="canonical" href="https://muzapp.app/privacy.html">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/styles.css">
@@ -26,12 +26,19 @@
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
+<div class="intro" data-intro hidden>
+<button type="button" class="intro-skip" data-intro-skip>Skip intro</button>
+<div class="intro-mark">
+<svg class="intro-star" viewBox="0 0 120 120" aria-hidden="true"><rect x="28" y="28" width="64" height="64" fill="none" stroke="#c4a46a" stroke-width="1.8"/><rect x="28" y="28" width="64" height="64" fill="none" stroke="#c4a46a" stroke-width="1.8" transform="rotate(45 60 60)"/></svg>
+<p class="intro-word">Muslim Shop</p>
+</div>
+</div>
 <header class="site-header">
 <div class="bar">
-<a class="brand" href="/"><svg class="logo-mark" viewBox="0 0 64 64" width="36" height="36" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#0f6b4c"/><path d="M20 26h24l-2.2 22.2A4 4 0 0 1 37.8 52H26.2a4 4 0 0 1-4-3.8L20 26z" fill="#fff"/><path d="M26 26v-4.2A6 6 0 0 1 32 16a6 6 0 0 1 6 5.8V26" fill="none" stroke="#e4c27a" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="38" r="3.2" fill="#0f6b4c"/></svg><span>Muslim Shop</span></a>
+<a class="brand" href="/"><svg class="logo-mark" viewBox="0 0 64 64" width="40" height="40" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#0b1220"/><rect x="18" y="18" width="28" height="28" fill="none" stroke="#c4a46a" stroke-width="2"/><rect x="18" y="18" width="28" height="28" fill="none" stroke="#c4a46a" stroke-width="2" transform="rotate(45 32 32)"/><circle cx="32" cy="32" r="4.5" fill="#1f6b52"/></svg><span>Muslim Shop</span></a>
 <form class="nav-search" action="/search.html" method="get" role="search">
 <label class="sr-only" for="nav-q">Search</label>
-<input id="nav-q" name="q" type="search" placeholder="Search prayer mats, gifts, abayas" autocomplete="off">
+<input id="nav-q" name="q" type="search" placeholder="Search" autocomplete="off">
 </form>
 <nav class="desk-nav" aria-label="Primary">
 <a href="/search.html">Search</a>
@@ -46,22 +53,23 @@
 <article class="wrap page"><h1>Privacy</h1>
 <p>This site does not use third-party tracking scripts, analytics cookies or advertising pixels.</p>
 <p>Favorites and the shopping list are stored only in this browser’s localStorage. They are not sent to Muslim Shop, and there are no accounts.</p>
+<p>The first-visit intro is remembered only for this browser session, in sessionStorage. It is not sent to Muslim Shop.</p>
 <p>Clearing site data in the browser removes those saved items.</p>
 <p>Analytics are prepared as first-party event hooks for page views, pick views, collection views and Amazon link clicks, including item, category, referrer domain and utm_source. Those hooks are disabled. This site is published as static files, which cannot keep a durable aggregate counter or an owner-only stats view. Clicks would not be sales even if counting were enabled. Actual sales and commissions come only from authorized affiliate reporting.</p>
 <p>If you follow an Amazon link, Amazon’s own terms and privacy notice apply on Amazon.</p>
 </article>
 </main>
 <nav class="mobile-nav" aria-label="Mobile">
-<a href="/">Home</a>
-<a href="/search.html">Search</a>
-<a href="/categories.html">Categories</a>
-<a href="/favorites.html">Favorites</a>
-<a href="/list.html">Shopping List</a>
+<a href="/" data-nav="/">Home</a>
+<a href="/search.html" data-nav="/search.html">Search</a>
+<a href="/categories.html" data-nav="/categories.html">Categories</a>
+<a href="/favorites.html" data-nav="/favorites.html">Favorites</a>
+<a href="/list.html" data-nav="/list.html">List</a>
 </nav>
 <footer>
 <div class="wrap">
 <p>As an Amazon Associate, we earn from qualifying purchases.</p>
-<p class="note">Muslim Shop shows curated shopping searches, not verified Amazon listings. Photos are licensed lifestyle images. No prices, ratings or reviews are published here. Amazon links use tag 1muslimshop-20.</p>
+<p class="note">Muslim Shop shows curated shopping searches, not verified Amazon listings. Photos are licensed images chosen to show the kind of item. No prices, ratings or reviews are published here. Amazon links use tag 1muslimshop-20.</p>
 <p><a href="/about.html">About and disclosure</a> · <a href="/privacy.html">Privacy</a> · <a href="/guides.html">Buying notes</a> · <a href="/about.html#image-credits">Image credits</a></p>
 </div>
 </footer>

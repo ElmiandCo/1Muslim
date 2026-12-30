@@ -9,7 +9,7 @@ import {IMAGE_CREDITS} from "./site/images.mjs";
 import {SITE_ORIGIN} from "./site/config.mjs";
 import {AMAZON_ASSOCIATE_TAG,AMAZON_AFFILIATE_DISCLOSURE} from "./affiliate-links.mjs";
 import {runPilot} from "./pilot.mjs";
-import {SAMPLE_QUERIES,searchPicks} from "./site/catalog.mjs";
+import {GIFT_BANDS,GIFT_RECIPIENTS,SAMPLE_QUERIES,SHOP_OCCASIONS,giftFinder,searchPicks} from "./site/catalog.mjs";
 import {FAVORITES_KEY,LIST_KEY,addId,readIds,removeId,toggleId,writeIds} from "./site/saved.mjs";
 import {ANALYTICS,trackEvent} from "./site/analytics.mjs";
 
@@ -161,6 +161,25 @@ test("every page has a local Open Graph image and every image is credited",()=>{
   const home=readFileSync(join(dir,"index.html"),"utf8");
   assert.match(home,/<img class="hero-image"[^>]*fetchpriority="high"/);
   assert.match(home,/loading="lazy"/);
+  assert.match(home,/type="image\/avif"/);
+  assert.match(home,/srcset="[^"]*640w[^"]*1080w[^"]*1600w/);
+  assert.match(home,/data-intro/);
+  assert.match(home,/Skip intro/);
+  assert.match(home,/Shop by occasion/);
+  assert.match(home,/data-gift-finder/);
+  assert.match(home,/Gift finder/);
+  assert.match(home,/prefers-reduced-motion|Muslim Shop/);
+  const css=readFileSync(join(dir,"styles.css"),"utf8");
+  assert.match(css,/prefers-reduced-motion/);
+  assert.match(css,/#0b1220/);
+  assert.match(css,/#c4a46a/);
+  const detail=readFileSync(join(dir,"picks/luxury-prayer-mat.html"),"utf8");
+  assert.match(detail,/data-gallery/);
+  assert.match(detail,/data-gallery-thumb/);
+  const favorites=readFileSync(join(dir,"favorites.html"),"utf8");
+  assert.match(favorites,/empty-state/);
+  const list=readFileSync(join(dir,"list.html"),"utf8");
+  assert.match(list,/not a checkout/);
   const guide=readFileSync(join(dir,"guides/prayer-essentials.html"),"utf8");
   assert.match(guide,/<img class="cover"[^>]*fetchpriority="high"/);
   assert.match(guide,/class="point-image"[^>]*loading="lazy"/);
@@ -177,6 +196,16 @@ test("sample searches and saved-list logic work without prices or accounts",()=>
  }
  assert.equal(searchPicks({q:"Black abayas",category:"abayas"}).some(item=>item.id==="black-abayas"),true);
  assert.equal(searchPicks({q:"Black abayas",category:"thobes"}).length,0);
+ assert.equal(SHOP_OCCASIONS.map(item=>item.id).join(","),"ramadan,eid,wedding,baby,hajj");
+ assert.ok(searchPicks({occasion:"hajj"}).length>=1);
+ assert.ok(searchPicks({occasion:"baby"}).some(item=>item.id==="newborn-clothes"));
+ for(const recipient of GIFT_RECIPIENTS){
+  for(const band of GIFT_BANDS){
+   const found=giftFinder({recipient:recipient.id,band:band.id});
+   assert.ok(found.length>=1,recipient.id+" "+band.id);
+   assert.ok(found.every(item=>item.merchant==="Amazon"&&!Object.hasOwn(item,"price")));
+  }
+ }
  const storage={
   data:new Map(),
   getItem(key){return this.data.has(key)?this.data.get(key):null},
@@ -191,6 +220,31 @@ test("sample searches and saved-list logic work without prices or accounts",()=>
  assert.deepEqual(readIds(storage,LIST_KEY),["mens-thobes"]);
  writeIds(storage,LIST_KEY,removeId(readIds(storage,LIST_KEY),"mens-thobes"));
  assert.deepEqual(readIds(storage,LIST_KEY),[]);
+});
+
+test("v3 storefront keeps the intro, occasion shop and gift finder honest",()=>{
+ const dir=mkdtempSync(join(tmpdir(),"revenue-site-v3-"));
+ try{
+  buildSite(dir);
+  const home=readFileSync(join(dir,"index.html"),"utf8");
+  assert.match(home,/data-intro hidden/);
+  assert.match(home,/id="content"/);
+  assert.match(home,/Everything You Love/);
+  assert.match(home,/Hajj \/ Umrah/);
+  assert.match(home,/New baby/);
+  assert.doesNotMatch(home,/modest-dress|oil-bottles/);
+  const app=readFileSync(join(dir,"app.js"),"utf8");
+  assert.match(app,/sessionStorage/);
+  assert.match(app,/muslim-shop-intro/);
+  assert.match(app,/prefers-reduced-motion/);
+  const abayas=readFileSync(join(dir,"categories/abayas.html"),"utf8");
+  assert.match(abayas,/abaya-gold/);
+  const oud=readFileSync(join(dir,"picks/oud-attar.html"),"utf8");
+  assert.match(oud,/attar-bottle/);
+  assert.equal(giftFinder({recipient:"mom",band:"everyday"}).length>=1,true);
+ }finally{
+  rmSync(dir,{recursive:true,force:true});
+ }
 });
 
 test("traffic plans reference built guide paths",()=>{

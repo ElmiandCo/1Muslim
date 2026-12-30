@@ -2,6 +2,7 @@ import {FAVORITES_KEY,LIST_KEY,addId,readIds,removeId,toggleId,writeIds} from ".
 import {ANALYTICS,trackEvent} from "./analytics.mjs";
 
 const storage=window.localStorage;
+const INTRO_KEY="muslim-shop-intro";
 
 function $(selector,root=document){return root.querySelector(selector)}
 function $all(selector,root=document){return [...root.querySelectorAll(selector)]}
@@ -76,6 +77,11 @@ function cardHtml(pick){
  </article>`;
 }
 
+function emptyState(kind){
+ if(kind==="list")return `<div class="empty-state"><p>Your shopping list is empty. This list is not a checkout.</p><p>Add a pick when you want to remember it for later.</p><a class="button" href="/search.html">Browse picks</a></div>`;
+ return `<div class="empty-state"><p>No favorites saved yet.</p><p>Tap the heart on a pick to keep it here.</p><a class="button" href="/search.html">Browse picks</a></div>`;
+}
+
 async function renderSavedPages(){
  const root=$("[data-saved-root]");
  if(!root)return;
@@ -83,7 +89,7 @@ async function renderSavedPages(){
  const ids=root.dataset.savedRoot==="list"?listIds():favorites();
  const picks=ids.map(id=>catalog.picks.find(item=>item.id===id)).filter(Boolean);
  if(!picks.length){
-  root.innerHTML=`<p class="empty">${root.dataset.savedRoot==="list"?"Your shopping list is empty. This list is not a checkout.":"No favorites saved yet."}</p>`;
+  root.innerHTML=emptyState(root.dataset.savedRoot);
   return;
  }
  root.innerHTML=`<div class="masonry">${picks.map(cardHtml).join("")}</div>`;
@@ -137,7 +143,11 @@ function bindGallery(){
  const gallery=$("[data-gallery]");
  if(!gallery)return;
  const slides=$all("[data-slide]",gallery);
- if(slides.length<2)return;
+ if(slides.length<2){
+  const nav=$(".gallery-nav",gallery);
+  if(nav)nav.hidden=true;
+  return;
+ }
  let index=0;
  const show=next=>{
   index=(next+slides.length)%slides.length;
@@ -146,6 +156,8 @@ function bindGallery(){
  gallery.addEventListener("click",event=>{
   if(event.target.closest("[data-gallery-prev]"))show(index-1);
   if(event.target.closest("[data-gallery-next]"))show(index+1);
+  const thumb=event.target.closest("[data-gallery-thumb]");
+  if(thumb)show(Number(thumb.dataset.galleryThumb));
  });
  let startX=0;
  gallery.addEventListener("touchstart",event=>{startX=event.changedTouches[0].clientX},{passive:true});
@@ -154,6 +166,71 @@ function bindGallery(){
   if(delta>40)show(index-1);
   if(delta<-40)show(index+1);
  },{passive:true});
+}
+
+function bindIntro(){
+ const intro=$("[data-intro]");
+ if(!intro)return;
+ const reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+ let seen=false;
+ try{seen=sessionStorage.getItem(INTRO_KEY)==="1"}catch{seen=true}
+ if(reduce||seen){
+  intro.hidden=true;
+  return;
+ }
+ intro.hidden=false;
+ const finish=()=>{
+  intro.hidden=true;
+  try{sessionStorage.setItem(INTRO_KEY,"1")}catch{}
+ };
+ intro.addEventListener("click",finish);
+ const skip=$("[data-intro-skip]",intro);
+ if(skip)skip.addEventListener("click",event=>{event.stopPropagation();finish()});
+ window.setTimeout(finish,2200);
+}
+
+function bindReveal(){
+ if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+ const items=$all(".reveal");
+ if(!items.length||!("IntersectionObserver" in window))return;
+ document.documentElement.classList.add("reveal-ready");
+ const observer=new IntersectionObserver(entries=>{
+  for(const entry of entries){
+   if(entry.isIntersecting){
+    entry.target.classList.add("is-in");
+    observer.unobserve(entry.target);
+   }
+  }
+ },{threshold:.12});
+ for(const item of items)observer.observe(item);
+}
+
+function bindGiftFinder(){
+ const form=$("[data-gift-form]");
+ const root=$("[data-gift-results]");
+ if(!form||!root)return;
+ const catalogPromise=loadCatalog();
+ const apply=async()=>{
+  const catalog=await catalogPromise;
+  const recipient=form.recipient.value;
+  const band=form.band.value;
+  const person=(catalog.giftFinder?.recipients||[]).find(item=>item.id===recipient);
+  const range=(catalog.giftFinder?.bands||[]).find(item=>item.id===band);
+  const allowed=new Set(range?.pickIds||[]);
+  const picks=(person?.pickIds||[]).filter(id=>allowed.has(id)).map(id=>catalog.picks.find(item=>item.id===id)).filter(Boolean);
+  root.innerHTML=picks.map(cardHtml).join("");
+  const status=$("[data-gift-status]");
+  if(status)status.textContent=picks.length?`${picks.length} shopping ${picks.length===1?"pick":"picks"}`:"No picks in this combination. Try another band.";
+  paintSaved();
+ };
+ form.addEventListener("change",()=>{apply().catch(()=>{})});
+}
+
+function bindNav(){
+ const path=location.pathname==="/index.html"?"/":location.pathname;
+ for(const link of $all("[data-nav]")){
+  if(link.dataset.nav===path)link.setAttribute("aria-current","page");
+ }
 }
 
 function bindAnalytics(){
@@ -176,12 +253,16 @@ function bindAnalytics(){
  if(!ANALYTICS.enabled)document.documentElement.dataset.analytics="off";
 }
 
+bindIntro();
+bindReveal();
+bindNav();
 bindSaved();
 paintSaved();
 bindSearch();
 bindGallery();
+bindGiftFinder();
 bindAnalytics();
 renderSavedPages().catch(()=>{
  const root=$("[data-saved-root]");
- if(root)root.innerHTML="<p class=\"empty\">Saved items could not be loaded.</p>";
+ if(root)root.innerHTML="<div class=\"empty-state\"><p>Saved items could not be loaded.</p></div>";
 });
