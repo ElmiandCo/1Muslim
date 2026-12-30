@@ -1,3 +1,4 @@
+import {parseBravePhotos} from "./brave-image-results.ts";
 import {discoverPhotos} from "./hudhud-openai-intelligence";
 import {verifyTopPhotos,visionBlocked} from "./hudhud-photo-verification";
 import {reserves} from "./hudhud-visual-feedback";
@@ -18,7 +19,6 @@ import {normalizeQuery,SearchProviderError} from "./one-muslim-web-search";
 
 export type ImageSearchResult={title:string;pageUrl:string;imageUrl:string;thumbnailUrl:string;source:string;width?:number;height?:number;license?:string;licenseUrl?:string;attribution?:string;photographerUrl?:string;downloadLocation?:string};
 export type ImageSearchResponse={preferredUrl?:string;visualRevision?:string;query:string;results:ImageSearchResult[];total:number;provider:string};
-type BraveImageResult={title?:unknown;url?:unknown;thumbnail?:{src?:unknown};properties?:{url?:unknown;width?:unknown;height?:unknown};meta_url?:{hostname?:unknown}};
 const cache=new Map<string,{expires:number;response:ImageSearchResponse}>();
 const inflight=new Map<string,Promise<ImageSearchResponse>>();
 // A 402 is an account/billing state, not an image relevance failure.
@@ -35,35 +35,6 @@ export function cachedSearchImages(query:string):ImageSearchResponse|null{
  // A different query can flag an asset after this response was cached.
  const results=hit.response.results.filter(p=>!visionBlocked(p));
  return results.length===hit.response.total?hit.response:{...hit.response,results,total:results.length};
-}
-const httpsUrl=(value:unknown):string|null=>{
- if(typeof value!=="string"||value.length>1800)return null;
- try{
-  const u=new URL(value);
-  if(u.protocol!=="https:"||u.username||u.password||u.port&&u.port!=="443"||
-   /^(?:localhost|127\.|10\.|192\.168\.|169\.254\.)/.test(u.hostname)||
-   /^172\.(?:1[6-9]|2\d|3[01])\./.test(u.hostname)||/(?:\.local|\.internal)$/i.test(u.hostname))return null;
-  return u.href;
- }catch{return null;}
-};
-function parseBravePhotos(raw:unknown):ImageSearchResult[]{
- const json=raw as {results?:BraveImageResult[]}|null;
- const result:ImageSearchResult[]=[];const seen=new Set<string>();
- for(const item of Array.isArray(json?.results)?json.results:[]){
-  const thumbnailUrl=httpsUrl(item.thumbnail?.src);
-  const imageUrl=httpsUrl(item.properties?.url)||thumbnailUrl;
-  const pageUrl=httpsUrl(item.url);
-  if(!thumbnailUrl||!imageUrl||!pageUrl||seen.has(pageUrl+"|"+imageUrl))continue;
-  const host=new URL(pageUrl).hostname.replace(/^www\./,"");
-  const title=typeof item.title==="string"?
-   item.title.replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim().slice(0,160):"";
-  if(!title)continue;
-  seen.add(pageUrl+"|"+imageUrl);
-  result.push({title,pageUrl,imageUrl,thumbnailUrl,source:host,
-   ...(typeof item.properties?.width==="number"?{width:item.properties.width}:{}),
-   ...(typeof item.properties?.height==="number"?{height:item.properties.height}:{})});
- }
- return result;
 }
 async function searchBravePhotos(subject:string):Promise<{images:ImageSearchResult[];error:SearchProviderError|null}>{
  // An existing web-search key never opts public image queries into paid search.

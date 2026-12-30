@@ -1,3 +1,4 @@
+import {parseBravePhotos} from "../lib/server/brave-image-results.ts";
 import {hudHudPhotoReservedForOtherScene} from "../app/lib/hudhud-spoken-photo-sync.ts";
 import {hudHudPhotoAssetKey,buildHudHudFilmstrip,interleaveHudHudProviderPhotos,excludeHudHudRankedProviderPhotos} from "../app/lib/hudhud-smart-photo-filmstrip.ts";
 import test from "node:test";
@@ -1698,4 +1699,21 @@ test("Candidate evidence variants cannot hide the only eligible narration photo"
  assert.deepEqual(run([[a],[a]]),[a]);
  assert.deepEqual(run([[badThumbnail],[food,a]]),[food,a]);
  assert.deepEqual(run([[badSource],[badThumbnail],[badRendition]]),[]);
+});
+
+test("Brave ingestion retains distinct captions for the same original until segment relevance",()=>{
+ const item=(title,id="prayer")=>({title,url:"https://fixture.invalid/article",
+  thumbnail:{src:"https://fixture.invalid/thumb/"+id+".jpg"},
+  properties:{url:"https://fixture.invalid/image/"+id+".jpg"}});
+ for(const title of ["Family minivan with luggage","Muslim prayer in mosque","Halal meals","Children reading books","Family bonding outdoors"]){
+  const photos=parseBravePhotos({results:[item("Sports car racing"),item(title),item(title)]});
+  assert.deepEqual(photos.map(p=>p.title),["Sports car racing",title]);
+  assert.deepEqual(interleaveHudHudProviderPhotos([photos],p=>p.title===title).map(p=>p.title),[title]);
+ }
+ assert.deepEqual(parseBravePhotos({results:[item("Prayer"),item("<b>Prayer</b>"),item("Prayer","other")]}).map(p=>p.imageUrl),
+  ["https://fixture.invalid/image/prayer.jpg","https://fixture.invalid/image/other.jpg"]);
+ assert.deepEqual(parseBravePhotos({results:[{...item("Prayer"),url:"http://fixture.invalid"},item(" "),
+  {...item("Prayer"),thumbnail:{src:"https://127.0.0.1/image.jpg"}}]}),[]);
+ const server=readFileSync(new URL("../lib/server/one-muslim-image-search.ts",import.meta.url),"utf8");
+ assert.match(server,/return \{images:parseBravePhotos\(await response\.json\(\)\),error:null\}/);
 });
