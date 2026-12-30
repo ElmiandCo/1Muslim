@@ -14,7 +14,7 @@ import {hudHudOfficialScreenQuery} from "../../app/lib/hudhud-official-screen-vi
 import {searchOfficialMarvelArtwork} from "./one-muslim-marvel-official-artwork";
 import {searchMarvelOfficialTrailerPreviews} from "./one-muslim-marvel-trailer-previews";
 import {moderateHudHudPublicImages} from "./hudhud-family-image-moderation.ts";
-import {hudHudConversationNeedsNoWebPhotos} from "../../app/lib/hudhud-family-visual-safety.ts";
+import {hudHudConversationNeedsNoWebPhotos,hudHudFamilyPhotoMetadataAllowed} from "../../app/lib/hudhud-family-visual-safety.ts";
 import {normalizeQuery,SearchProviderError} from "./one-muslim-web-search";
 
 export type ImageSearchResult={title:string;pageUrl:string;imageUrl:string;thumbnailUrl:string;source:string;width?:number;height?:number;license?:string;licenseUrl?:string;attribution?:string;photographerUrl?:string;downloadLocation?:string};
@@ -105,7 +105,8 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
   searchPexelsPhotos(normalized).catch(()=>[]),searchUnsplashPhotos(normalized).catch(()=>[]),
   searchWikidataPhoto(normalized).catch(()=>[])
  ]);
- const relevantCandidate=(photo:ImageSearchResult)=>!visionBlocked(photo)&&matchesContext(photo.title,normalized);
+ const relevantCandidate=(photo:ImageSearchResult)=>!visionBlocked(photo)&&
+  hudHudFamilyPhotoMetadataAllowed(photo)&&matchesContext(photo.title,normalized);
  const relevantBrave=countRelevant([...studioArtwork,...trailerPreviews,...studio,...brave].filter(relevantCandidate),normalized);
  const providerMs=Date.now()-started;
  // Keep existing Commons contract for critical first-source misses, and

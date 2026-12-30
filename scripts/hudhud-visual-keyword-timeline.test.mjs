@@ -1,3 +1,4 @@
+import {hudHudFamilyPhotoMetadataAllowed} from "../app/lib/hudhud-family-visual-safety.ts";
 import {parseBravePhotos} from "../lib/server/brave-image-results.ts";
 import {hudHudPhotoReservedForOtherScene} from "../app/lib/hudhud-spoken-photo-sync.ts";
 import {hudHudPhotoAssetKey,buildHudHudFilmstrip,interleaveHudHudProviderPhotos,excludeHudHudRankedProviderPhotos} from "../app/lib/hudhud-smart-photo-filmstrip.ts";
@@ -1716,4 +1717,20 @@ test("Brave ingestion retains distinct captions for the same original until segm
   {...item("Prayer"),thumbnail:{src:"https://127.0.0.1/image.jpg"}}]}),[]);
  const server=readFileSync(new URL("../lib/server/one-muslim-image-search.ts",import.meta.url),"utf8");
  assert.match(server,/return \{images:parseBravePhotos\(await response\.json\(\)\),error:null\}/);
+});
+
+test("Family metadata rejection precedes provider asset reservation for each segment",()=>{
+ const subjects=["Family minivan with luggage","Muslim prayer in mosque","Halal meals","Children reading books","Family bonding outdoors"];
+ for(const title of subjects){
+  const safe={title,pageUrl:"https://commons.wikimedia.org/wiki/File:Family.jpg",
+   imageUrl:"https://upload.wikimedia.org/family.jpg",thumbnailUrl:"https://upload.wikimedia.org/family.jpg",source:"Wikimedia Commons"};
+  const unsafe={...safe,thumbnailUrl:"https://plus.unsplash.com/preview.jpg"};
+  assert.equal(hudHudFamilyPhotoMetadataAllowed(unsafe),false);
+  assert.equal(hudHudFamilyPhotoMetadataAllowed(safe),true);
+  assert.deepEqual(interleaveHudHudProviderPhotos([[unsafe],[safe,safe]],
+   p=>hudHudFamilyPhotoMetadataAllowed(p)&&p.title===title),[safe]);
+ }
+ const server=readFileSync(new URL("../lib/server/one-muslim-image-search.ts",import.meta.url),"utf8");
+ assert.match(server,/const relevantCandidate=[^;]+hudHudFamilyPhotoMetadataAllowed\(photo\)&&matchesContext\(photo.title,normalized\)/);
+ assert.match(server,/const candidates=unique\([^;]+,relevantCandidate\)/);
 });
