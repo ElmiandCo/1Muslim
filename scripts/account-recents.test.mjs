@@ -115,17 +115,17 @@ test("a pending device history mutation cannot survive pagehide and same-owner r
 
 // Execute the real capture effects with synthetic auth/browser adapters; no
 // actual member data, browser permission grant or hosted storage is involved.
-function captureLifecycleFixture(src){
+function captureLifecycleFixture(src,routeTarget={kind:"page",page:"shop"}){
  const effects=[],events=new Map();let auth,hold=false,release,calls=0,writes=[],throwNext;
  const user={id:"synthetic-owner",is_anonymous:false},other={id:"other-synthetic-owner",is_anonymous:false};let returnedUser=user,returnedError=null;
  const doc={visibilityState:"visible",addEventListener:(k,f)=>events.set(k,f),removeEventListener:k=>events.delete(k)};
  const win={addEventListener:(k,f)=>events.set(k,f),removeEventListener:k=>events.delete(k)};
  const db={auth:{getUser(){calls++;if(throwNext){const error=throwNext;throwNext=null;return Promise.reject(error)}if(hold){hold=false;return new Promise(resolve=>{release=()=>resolve({data:{user:returnedUser},error:returnedError})})}return Promise.resolve({data:{user:returnedUser},error:returnedError})},onAuthStateChange(f){auth=f;return {data:{subscription:{unsubscribe(){}}}}}}};
- const body=src.slice(src.indexOf("export default function AccountRecentCapture")).replace("export default ","").replace(/useRef<[^>]+>/g,"useRef").replace("(event:Event)","(event)").replace("expectedOwner:string|null|undefined","expectedOwner").replace(/ as CustomEvent<\{ownerId\?:unknown;target\?:unknown\}>/g,"");
- const args={useEffect:f=>effects.push(f),useRef:v=>({current:v}),usePathname:()=>"/shop",useSearchParams:()=>"",createClient:()=>db,recentTargetForLocation:()=>({kind:"page",page:"shop"}),validRecentId:()=>true,decodeRecentTarget:t=>t,writeDeviceRecent:(id,t)=>{writes.push([id,t]);return true},ACCOUNT_RECENTS_ACTION:"action",document:doc,window:win};
+ const body=src.slice(src.indexOf("export default function AccountRecentCapture")).replace("export default ","").replace(/useRef<[^>]+>/g,"useRef").replace("(event:Event)","(event)").replace("expectedOwner:string|null|undefined","expectedOwner").replace("lastVerifiedOwner:string|null","lastVerifiedOwner").replace(/ as CustomEvent<\{ownerId\?:unknown;target\?:unknown\}>/g,"");
+ const args={useEffect:f=>effects.push(f),useRef:v=>({current:v}),usePathname:()=>"/shop",useSearchParams:()=>"",createClient:()=>db,recentTargetForLocation:()=>routeTarget,validRecentId:()=>true,decodeRecentTarget:t=>t,writeDeviceRecent:(id,t)=>{writes.push([id,t]);return true},ACCOUNT_RECENTS_ACTION:"action",document:doc,window:win};
  new Function(...Object.keys(args),body+"\nAccountRecentCapture();")(...Object.values(args));
  const cleanup=effects[0]();effects[1]();
- return {snapshot:()=>({calls,writes:writes.length}),fire:(k,e)=>events.get(k)?.(e),refresh:()=>auth("TOKEN_REFRESHED",{user}),signOut:()=>auth("SIGNED_OUT",null),switchOwner:()=>auth("SIGNED_IN",{user:other}),returnOther:()=>{returnedUser=other},deny:(status)=>{returnedUser=null;returnedError={status}},missing:()=>{returnedUser=null;returnedError=null},restore:()=>{returnedUser=user;returnedError=null},signIn:()=>auth("SIGNED_IN",{user}),owners:()=>writes.map(w=>w[0]),action:(id=user.id)=>events.get("action")({detail:{ownerId:id,target:{kind:"page",page:"drive"}}}),reject:error=>{throwNext=error},hold:()=>hold=true,release:()=>release(),doc,cleanup};
+ return {snapshot:()=>({calls,writes:writes.length}),fire:(k,e)=>events.get(k)?.(e),refresh:()=>auth("TOKEN_REFRESHED",{user}),signOut:()=>auth("SIGNED_OUT",null),switchOwner:()=>auth("SIGNED_IN",{user:other}),returnOther:()=>{returnedUser=other},deny:(status)=>{returnedUser=null;returnedError={status}},missing:()=>{returnedUser=null;returnedError=null},restore:()=>{returnedUser=user;returnedError=null},signIn:()=>auth("SIGNED_IN",{user}),owners:()=>writes.map(w=>w[0]),targets:()=>writes.map(w=>w[1]),action:(id=user.id)=>events.get("action")({detail:{ownerId:id,target:{kind:"page",page:"drive"}}}),reject:error=>{throwNext=error},hold:()=>hold=true,release:()=>release(),doc,cleanup};
 }
 test("device capture cannot reauthorize or write between pagehide and pageshow",async()=>{
  const f=captureLifecycleFixture(readFileSync(new URL("../app/components/AccountRecentCapture.tsx",import.meta.url),"utf8"));
@@ -334,6 +334,25 @@ test("same-owner drawer refresh retires queued read and mutation leases",async()
    f.refresh();assert.equal(f.snapshot().rows,0);
    await flushDrawer();if(pending)await pending;
    assert.deepEqual(f.snapshot(),{calls:3,rows:1,writes:0});
+  }finally{f.cleanup()}
+ }
+});
+
+
+test("verified account switch does not copy a still-mounted private entity route into the new owner's device history",async()=>{
+ const source=readFileSync(new URL("../app/components/AccountRecentCapture.tsx",import.meta.url),"utf8");
+ for(const kind of ["thread","conversation"])for(const signedOut of [false,true]){
+  const target={kind,targetId:"00000000-0000-4000-8000-000000000001"};
+  const f=captureLifecycleFixture(source,target);
+  try{
+   await flushDrawer();assert.deepEqual(f.owners(),["synthetic-owner"]);
+   if(signedOut)f.signOut();
+   f.returnOther();f.switchOwner();await flushDrawer();
+   f.fire("focus");await flushDrawer();
+   assert.deepEqual(f.owners(),["synthetic-owner"]);
+   f.action("other-synthetic-owner");
+   assert.deepEqual(f.owners(),["synthetic-owner","other-synthetic-owner"]);
+   assert.deepEqual(f.targets(),[target,{kind:"page",page:"drive"}]);
   }finally{f.cleanup()}
  }
 });
