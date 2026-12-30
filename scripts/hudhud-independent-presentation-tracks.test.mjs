@@ -483,3 +483,24 @@ test("still-image tray filters genuine photos without changing the full export t
  assert.match(stage,/stillGridEntries\.map/);
  assert.doesNotMatch(stage,/hldMovieGridCaption|hldMovieGridSymbol/);
 });
+
+test("three-card Home cannot re-expose the overlapped legacy composer",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+ const legacy=read("app/search/search-cinematic-black.css");
+ const triple=read("app/search/hudhud-home-three-cards.css");
+ const stack=read("app/search/SearchHudHudCardStack.tsx");
+ const card=read("app/search/HudHudHomeThreeCards.tsx");
+ const original=".smhPage.smhEditorialFit .shcRestoredCommandDock>.shcVoiceEntrance";
+ const guard='.smhPage.smhEditorialFit .hhPanes[data-three-cards="true"]>.shcRestoredCommandDock>.shcVoiceEntrance';
+ assert.ok(legacy.includes(original+"{"));
+ assert.ok(legacy.includes("display:block!important;overflow:hidden!important;"));
+ assert.ok(legacy.includes(guard+"{display:none!important}"));
+ assert.ok(triple.includes('.hhPanes[data-three-cards="true"]>.shcRestoredCommandDock>.shcVoiceEntrance{display:none!important}'));
+ assert.ok(stack.includes('data-three-cards={triple?"true":undefined}'));
+ assert.ok(stack.includes('{triple&&<HudHudHomeThirdCard'));
+ assert.ok(stack.includes('<HudHudHomeVisualizer'));
+ assert.ok(card.includes('className="hhThirdComposer"'));
+ assert.ok(card.includes('aria-label="Ask a question"'));
+ assert.ok(card.includes('aria-label="Send question"'));
+});

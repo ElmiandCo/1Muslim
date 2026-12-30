@@ -430,6 +430,11 @@
  border:0!important;border-radius:23px;
  animation:none!important;
 }
+/* Three-card Home has its own conversation composer. The broad legacy
+ * restored-dock display rule must not re-expose the old, overlapped Send.
+ * Scope the higher-specificity override to three-card Home only; the
+ * legacy command dock and speech shelf keep their existing behavior. */
+.smhPage.smhEditorialFit .hhPanes[data-three-cards="true"]>.shcRestoredCommandDock>.shcVoiceEntrance{display:none!important}
 /* Fixed Home controls must not inherit the decorative card's infinite
  * shcVoiceBreath transform. It moves Send and the keyboard hit targets
  * even after the field settles (WebKit acceptance job 159081201341).
