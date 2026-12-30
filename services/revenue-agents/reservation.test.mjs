@@ -54,3 +54,47 @@ test('recognize a complete legacy ledger without raising its $4 ceiling',t=>{
  INSERT INTO reservations(id,micros) VALUES ('legacy-request-001',3000000);`)}finally{db.close()}
  assert.equal(reserve(path,'request-00000001',1_000_001),false);assert.equal(reserve(path,'request-00000002',1_000_000),true);assert.equal(reserve(path,'request-00000003',1),false);
 });
+const completeLegacy=(path,cap,rows)=>{
+ const db=new DatabaseSync(path);try{
+  db.exec(`CREATE TABLE reservations(id TEXT PRIMARY KEY, micros INTEGER NOT NULL CHECK(micros BETWEEN 1 AND ${cap}), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP) STRICT;
+ CREATE TRIGGER cap_before_insert BEFORE INSERT ON reservations WHEN NEW.micros+(SELECT COALESCE(SUM(micros),0) FROM reservations)>${cap} BEGIN SELECT RAISE(ABORT,'budget exhausted'); END;
+ CREATE TRIGGER no_update BEFORE UPDATE ON reservations BEGIN SELECT RAISE(ABORT,'immutable reservation'); END;
+ CREATE TRIGGER no_delete BEFORE DELETE ON reservations BEGIN SELECT RAISE(ABORT,'immutable reservation'); END;`);
+  const insert=db.prepare('INSERT INTO reservations(id,micros) VALUES (?,?)');
+  for(const [id,micros] of rows)insert.run(id,micros);
+ }finally{db.close()}
+};
+const snapshotRows=path=>{
+ const db=new DatabaseSync(path);try{return db.prepare('SELECT id,micros FROM reservations ORDER BY id').all().map(row=>({id:row.id,micros:row.micros}))}finally{db.close()}
+};
+test('legacy $8 ledger enforces min($8,$5) inside the transaction and preserves rows',t=>{
+ const path=fixture(t);completeLegacy(path,8_000_000,[['legacy-request-008',3_000_000]]);
+ const before=snapshotRows(path);
+ assert.throws(()=>provisionLedger(path));
+ assert.equal(reserve(path,'request-00000001',2_000_001),false);
+ assert.equal(reserve(path,'request-00000002',2_000_000),true);
+ assert.equal(reserve(path,'request-00000003',1),false);
+ const after=snapshotRows(path);
+ assert.deepEqual(after.filter(row=>row.id==='legacy-request-008'),before);
+ assert.equal(after.reduce((sum,row)=>sum+row.micros,0),5_000_000);
+ const verify=new DatabaseSync(path);try{
+  assert.match(verify.prepare("SELECT sql FROM sqlite_schema WHERE name='reservations'").get().sql,/BETWEEN 1 AND 8000000/);
+  assert.equal(verify.prepare('SELECT COUNT(*) AS n FROM reservations').get().n,2);
+ }finally{verify.close()}
+});
+test('legacy $8 ledger already above $5 cannot reserve more and is never reset',t=>{
+ const path=fixture(t);completeLegacy(path,8_000_000,[['legacy-request-008',6_000_000]]);
+ assert.equal(reserve(path,'request-00000001',1),false);
+ assert.deepEqual(snapshotRows(path),[{id:'legacy-request-008',micros:6_000_000}]);
+});
+test('legacy $4 ledger enforces min($4,$5) and preserves existing rows',t=>{
+ const path=fixture(t);completeLegacy(path,4_000_000,[['legacy-request-004',2_000_000]]);
+ const before=snapshotRows(path);
+ assert.equal(reserve(path,'request-00000001',2_000_001),false);
+ assert.equal(reserve(path,'request-00000002',2_000_000),true);
+ assert.equal(reserve(path,'request-00000003',1),false);
+ const after=snapshotRows(path);
+ assert.deepEqual(after.filter(row=>row.id==='legacy-request-004'),before);
+ assert.equal(after.reduce((sum,row)=>sum+row.micros,0),4_000_000);
+ const verify=new DatabaseSync(path);try{assert.match(verify.prepare("SELECT sql FROM sqlite_schema WHERE name='reservations'").get().sql,/BETWEEN 1 AND 4000000/)}finally{verify.close()}
+});
