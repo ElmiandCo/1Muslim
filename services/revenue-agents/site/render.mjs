@@ -1,8 +1,9 @@
 // Deterministic HTML renderer for the unpublished buying-guide site.
 import {AMAZON_ASSOCIATE_TAG} from "../affiliate-links.mjs";
 import {IMAGE_CREDITS,PAGE_IMAGES,collectionImage,guideImages,ogImage,picture} from "./images.mjs";
+import {SITE_ORIGIN} from "./config.mjs";
 
-export const SITE_ORIGIN="https://buying-guide.invalid";
+export {SITE_ORIGIN};
 export const SITE_NAME="Independent Buying Guides";
 
 const esc=value=>String(value)

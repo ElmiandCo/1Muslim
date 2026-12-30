@@ -6,7 +6,7 @@ import {join} from "node:path";
 import {createHash} from "node:crypto";
 import {buildSite} from "./site/build.mjs";
 import {IMAGE_CREDITS} from "./site/images.mjs";
-import {SITE_ORIGIN} from "./site/render.mjs";
+import {SITE_ORIGIN} from "./site/config.mjs";
 import {AMAZON_ASSOCIATE_TAG,AMAZON_AFFILIATE_DISCLOSURE} from "./affiliate-links.mjs";
 import {runPilot} from "./pilot.mjs";
 
@@ -59,6 +59,10 @@ test("site build is deterministic, disclosed, tagged and free of external script
    }
   }
   const sitemap=readFileSync(join(a,"sitemap.xml"),"utf8");
+  assert.equal(SITE_ORIGIN,"https://muslim-shop.apps.grok.bot");
+  assert.match(sitemap,new RegExp(SITE_ORIGIN.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")));
+  assert.doesNotMatch(sitemap,/buying-guide\.invalid/);
+  assert.match(readFileSync(join(a,"index.html"),"utf8"),new RegExp(`rel="canonical" href="${SITE_ORIGIN}/"`));
   assert.match(sitemap,/\/guides\/prayer-essentials\.html/);
   assert.match(sitemap,/\/about\.html/);
   assert.match(readFileSync(join(a,"privacy.html"),"utf8"),/disabled/);
