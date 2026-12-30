@@ -109,7 +109,7 @@ test("retired guest maintenance keeps the normal shell and all account features"
   assert.match(card,/if\(GUEST_MAINTENANCE\)return <aside className="focRibbon"/);
   assert.match(card,/Dismiss HudHud service update/);
   assert.match(read("app/lib/guest-maintenance.ts"),/HudHud is going through significant upgrades and will resume full services shortly\./);
-  assert.match(layout,/<HudHudMotionShell>\{children\}<\/HudHudMotionShell>/);
+  assert.match(layout,/<HudHudMotionShell><GlobalNavigation\s*\/>\{children\}<\/HudHudMotionShell>/);
   assert.match(layout,/<PersistentMessengerCall\s*\/>/);
   assert.match(css,/html:not\(\[data-one-shell-ready="true"\]\) body::after\{opacity:1\}/);
   assert.match(shell,/root\.dataset\.oneShellReady="true"/);
