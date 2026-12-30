@@ -101,7 +101,16 @@ export function matchesContext(title:string,raw:string,today=Date.now()){
 }
 export function sentenceSubject(question:string,narration:string,offset:number){
  const start=Math.max(0,offset);
- const sentence=Array.from(narration.matchAll(/[^.!?]+[.!?]*/g)).find(m=>(m.index??0)+m[0].length>start)?.[0]||"";
+ const sentences=Array.from(narration.matchAll(/[^.!?]+[.!?]*/g));
+ const currentIndex=sentences.findIndex(m=>(m.index??0)+m[0].length>start);
+ let sentence=sentences[currentIndex]?.[0]||"";
+ // An implicit continuation belongs to the most recent explicit spoken beat,
+ // not the opening question or a topic that has not been narrated yet.
+ if(start>0&&!hudHudPublicBeatFocus(sentence)&&!subjectOf(sentence)){
+  const prior=sentences.slice(0,currentIndex<0?sentences.length:currentIndex)
+   .reverse().find(m=>hudHudPublicBeatFocus(m[0])||subjectOf(m[0]));
+  if(prior)sentence=prior[0];
+ }
  // At playback offsets, a later explicitly named facet must not inherit
  // the first heading's query. Keep heading precedence at scene entry.
  const localTopic=hudHudPublicBeatFocus(sentence);
