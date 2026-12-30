@@ -8,7 +8,7 @@ type RecentGroup=ReturnType<typeof groupAccountRecents>[number];
 const definitiveAuthError=(error:unknown)=>Boolean(error&&typeof error==="object"&&(("status" in error&&(error.status===401||error.status===403))||("name" in error&&error.name==="AuthSessionMissingError")));
 /** The preview rotates only real, already-authorized device activity metadata.
  * It is not an unread message or notification feed. */
-function RecentGroupCard({group,groupKey,expanded,toggle,onNavigate,index}:{group:RecentGroup;groupKey:string;expanded:boolean;toggle:()=>void;onNavigate:(href:string)=>void;index:number}){
+function RecentGroupCard({group,groupKey,expanded,toggle,onNavigate,index}:{group:RecentGroup;groupKey:string;expanded:boolean;toggle:()=>void;onNavigate:(id:string,href:string)=>void;index:number}){
  const [preview,setPreview]=useState(0),[hovered,setHovered]=useState(false),[focused,setFocused]=useState(false),[reduced,setReduced]=useState(true);
  const latest=group.items[0]?.id;
  useEffect(()=>{const media=window.matchMedia("(prefers-reduced-motion: reduce)");const sync=()=>setReduced(media.matches);sync();media.addEventListener("change",sync);return()=>media.removeEventListener("change",sync)},[]);
@@ -22,7 +22,7 @@ function RecentGroupCard({group,groupKey,expanded,toggle,onNavigate,index}:{grou
    <span className="smhRecentCardSummary"><strong>{group.group}</strong>{!expanded&&item&&<small aria-hidden="true" key={item.id} className="smhRecentPreview">{item.label}</small>}</span>
    <span className="smhRecentCount" aria-label={group.items.length+" recent activities"}>{group.items.length}</span><i aria-hidden="true">{expanded?"⌄":"›"}</i>
   </button>
-  {expanded&&<div className="smhRecentGroupRows">{group.items.map(row=><button key={row.id} type="button" onClick={()=>onNavigate(row.href)}><span><strong>{row.label}</strong><small>{new Date(row.at).toLocaleDateString(undefined,{month:"short",day:"numeric"})} · {new Date(row.at).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})}</small></span><i aria-hidden="true">›</i></button>)}</div>}
+  {expanded&&<div className="smhRecentGroupRows">{group.items.map(row=><button key={row.id} type="button" onClick={()=>onNavigate(row.id,row.href)}><span><strong>{row.label}</strong><small>{new Date(row.at).toLocaleDateString(undefined,{month:"short",day:"numeric"})} · {new Date(row.at).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})}</small></span><i aria-hidden="true">›</i></button>)}</div>}
  </div>
 }
 export default function AccountRecentGroups({ownerId,onNavigate}:{ownerId:string;onNavigate:(href:string)=>void}){
@@ -79,7 +79,7 @@ export default function AccountRecentGroups({ownerId,onNavigate}:{ownerId:string
    window.dispatchEvent(new CustomEvent(ACCOUNT_RECENTS_CHANGED,{detail:{ownerId}}));
   }catch(error){if(live.current&&actionEpoch.current===lease&&!document.hidden){if(authPending)retireAuth.current(definitiveAuthError(error));setNotice("Could not update device history.")}}
  };
- const navigateRecent=async(href:string)=>{
+ const navigateRecent=async(id:string,href:string)=>{
   const key=recentStorageKey(ownerId);
   if(!key||!live.current||!verified.current||document.hidden)return;
   const lease=actionEpoch.current;
@@ -89,7 +89,7 @@ export default function AccountRecentGroups({ownerId,onNavigate}:{ownerId:string
    if(!live.current||!verified.current||document.hidden||actionEpoch.current!==lease)return;
    if(error||user?.id!==ownerId||user.is_anonymous){retireAuth.current(error?definitiveAuthError(error):true);return}
    // A row can be removed or consent revoked while authorization is pending.
-   if(!hasDeviceRecentConsent(key)||!readAccountRecents(localStorage.getItem(key)).some(row=>recentTargetView(row.target)?.href===href))return;
+   if(!hasDeviceRecentConsent(key)||!readAccountRecents(localStorage.getItem(key)).some(row=>row.id===id&&recentTargetView(row.target)?.href===href))return;
    actionEpoch.current++;
    onNavigate(href);
   }catch(error){
@@ -137,9 +137,9 @@ export default function AccountRecentGroups({ownerId,onNavigate}:{ownerId:string
  return <section ref={root} className="smhRecentGroups" aria-label="Recent app activity">
   <label className="smhLrcSearch"><span className="smhRecentScreenReader">Search recent activity</span><input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Search your activity" autoComplete="off" aria-label="Search recent activity"/></label>
   {groups.length>0&&<div className="smhRecentGroupIntro"><strong>This Week</strong><span>{current.length} topics</span></div>}
-  {groups.map((group,index)=>{const groupKey="current:"+group.group;return <RecentGroupCard key={groupKey} groupKey={groupKey} group={group} index={index} expanded={open.includes(groupKey)} toggle={()=>setOpen(v=>v.includes(groupKey)?v.filter(x=>x!==groupKey):[...v,groupKey])} onNavigate={href=>void navigateRecent(href)}/>})}
+  {groups.map((group,index)=>{const groupKey="current:"+group.group;return <RecentGroupCard key={groupKey} groupKey={groupKey} group={group} index={index} expanded={open.includes(groupKey)} toggle={()=>setOpen(v=>v.includes(groupKey)?v.filter(x=>x!==groupKey):[...v,groupKey])} onNavigate={(id,href)=>void navigateRecent(id,href)}/>})}
   {priorGroups.length>0&&<div className="smhRecentGroupIntro"><strong>Prior Week</strong><span>{prior.length} topics</span></div>}
-  {priorGroups.map((group,index)=>{const groupKey="prior:"+group.group;return <RecentGroupCard key={groupKey} groupKey={groupKey} group={group} index={groups.length+index} expanded={open.includes(groupKey)} toggle={()=>setOpen(v=>v.includes(groupKey)?v.filter(x=>x!==groupKey):[...v,groupKey])} onNavigate={href=>void navigateRecent(href)}/>})}
+  {priorGroups.map((group,index)=>{const groupKey="prior:"+group.group;return <RecentGroupCard key={groupKey} groupKey={groupKey} group={group} index={groups.length+index} expanded={open.includes(groupKey)} toggle={()=>setOpen(v=>v.includes(groupKey)?v.filter(x=>x!==groupKey):[...v,groupKey])} onNavigate={(id,href)=>void navigateRecent(id,href)}/>})}
   {needle&&!matching.length&&<p role="status">No matching recent activity.</p>}
   <details className="smhRecentPrivacy"><summary>Activity privacy{!consented?" · off":paused?" · paused":""}</summary><p>If enabled, keeps up to 50 supported app activities for up to 30 days on this device, including supported page visits and links to opened profiles, posts and conversations. Separate from AI memory. No passwords, form values, message content or deleted text.</p>{consented?<button type="button" onClick={()=>void update("pause")}>{paused?"Resume activity":"Pause activity"}</button>:<button type="button" onClick={()=>void update("enable")}>Enable device activity</button>}<button type="button" onClick={()=>void update("clear")}>Stop &amp; clear activity</button></details>
   {notice&&<p role="status">{notice}</p>}

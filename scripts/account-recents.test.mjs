@@ -75,8 +75,8 @@ function drawerLifecycleFixture(source){
   .replace(/^ useEffect\(\(\)=>\{/,"").replace(/\},\[ownerId\]\);$/,"").replace(/:Event\b|:StorageEvent\b| as CustomEvent/g,"");
  const update=source.slice(source.indexOf(" const update=async"),source.indexOf("\n const navigateRecent=async"))
   .replace('action:"clear"|"pause"|"enable"',"action");
- const navigateSource=source.slice(source.indexOf(" const navigateRecent=async"),source.indexOf("\n // One visible entry per destination")).replace("href:string","href");
- const events=new Map(),ref=()=>({current:false});let auth,calls=0,rows=[],writes=0,holdNext=false,release,throwNext,consent=true,stored=true;const navigations=[];
+ const navigateSource=source.slice(source.indexOf(" const navigateRecent=async"),source.indexOf("\n // One visible entry per destination")).replace("id:string,href:string","id,href");
+ const events=new Map(),ref=()=>({current:false});let auth,calls=0,rows=[],writes=0,holdNext=false,release,throwNext,consent=true,stored=true,storedId="selected-row";const navigations=[];
  const doc={hidden:false,visibilityState:"visible",addEventListener:(k,f)=>events.set(k,f),removeEventListener:k=>events.delete(k)};
  const win={addEventListener:(k,f)=>events.set(k,f),removeEventListener:k=>events.delete(k),confirm:()=>true,dispatchEvent:()=>true};
  const user={id:"synthetic-owner",is_anonymous:false};
@@ -87,12 +87,12 @@ function drawerLifecycleFixture(source){
  const args={definitiveAuthError,live:ref(),verified:ref(),actionEpoch:{current:0},retireAuth:ref(),setRows:v=>rows=v,setConsented:()=>{},setPaused:()=>{},setPhase:()=>{},setOpen:()=>{},setNotice:()=>{},
   recentStorageKey:()=>"fixture-key",ownerId:user.id,createClient:()=>db,document:doc,window:win,
   localStorage:{getItem:()=>"0",setItem:()=>writes++,removeItem:()=>writes++},hasDeviceRecentConsent:()=>consent,
-  readAccountRecents:()=>stored?[{target:{href:"/messages?conversation=fixture"}}]:[],recentTargetView:target=>target,onNavigate:href=>navigations.push(href),RECENTS_PAUSE_SUFFIX:":pause",RECENTS_CONSENT_SUFFIX:":consent",RECENTS_CONSENT_VALUE:"yes",
+  readAccountRecents:()=>stored?[{id:storedId,target:{href:"/messages?conversation=fixture"}}]:[],recentTargetView:target=>target,onNavigate:href=>navigations.push(href),RECENTS_PAUSE_SUFFIX:":pause",RECENTS_CONSENT_SUFFIX:":consent",RECENTS_CONSENT_VALUE:"yes",
   ACCOUNT_RECENTS_CHANGED:"changed",CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail}}};
  const cleanup=new Function(...Object.keys(args),effect)(...Object.values(args));
  const mutate=new Function(...Object.keys(args),update+"\nreturn update;")(...Object.values(args));
  const navigate=new Function(...Object.keys(args),navigateSource+"\nreturn navigateRecent;")(...Object.values(args));
- return {navigate,navigations:()=>navigations.slice(),revoke:()=>{consent=false},remove:()=>{stored=false},snapshot:()=>({calls,rows:rows.length,writes}),event:k=>events.get(k)(),refresh:()=>auth("TOKEN_REFRESHED",{user}),signOut:()=>auth("SIGNED_OUT",null),switchOwner:()=>auth("SIGNED_IN",{user:{id:"other-synthetic-owner",is_anonymous:false}}),signIn:()=>auth("SIGNED_IN",{user}),
+ return {navigate:href=>navigate("selected-row",href),replace:()=>{storedId="different-row"},navigations:()=>navigations.slice(),revoke:()=>{consent=false},remove:()=>{stored=false},snapshot:()=>({calls,rows:rows.length,writes}),event:k=>events.get(k)(),refresh:()=>auth("TOKEN_REFRESHED",{user}),signOut:()=>auth("SIGNED_OUT",null),switchOwner:()=>auth("SIGNED_IN",{user:{id:"other-synthetic-owner",is_anonymous:false}}),signIn:()=>auth("SIGNED_IN",{user}),
   deny:(error,user=null)=>{reply.error=error;reply.data.user=user},restore:()=>{reply.error=null;reply.data.user=user},reject:error=>{throwNext=error},hold:()=>{holdNext=true},release:()=>release(),mutate,cleanup};
 }
 const flushDrawer=async()=>{for(let i=0;i<8;i++)await Promise.resolve()};
@@ -363,7 +363,7 @@ test("verified account switch does not copy a still-mounted private entity route
 test("device recent navigation revalidates the verified owner and the retained consented row",async()=>{
  const source=readFileSync(new URL("../app/search/AccountRecentGroups.tsx",import.meta.url),"utf8");
  const href="/messages?conversation=fixture";
- for(const invalidate of ["none","signout","switch","refresh","pagehide","deny","revoke","remove","unmount","unknown"]){
+ for(const invalidate of ["none","signout","switch","refresh","pagehide","deny","revoke","remove","replace","unmount","unknown"]){
   const f=drawerLifecycleFixture(source);let cleaned=false;
   try{
    await flushDrawer();assert.equal(f.snapshot().rows,1);
@@ -375,6 +375,8 @@ test("device recent navigation revalidates the verified owner and the retained c
    if(invalidate==="deny")f.deny({status:403});
    if(invalidate==="revoke")f.revoke();
    if(invalidate==="remove")f.remove();
+   // Another recent for the same URL must not authorize a removed selected row.
+   if(invalidate==="replace")f.replace();
    if(invalidate==="unmount"){f.cleanup();cleaned=true}
    f.release();await pending;await flushDrawer();
    assert.deepEqual(f.navigations(),invalidate==="none"?[href]:[]);

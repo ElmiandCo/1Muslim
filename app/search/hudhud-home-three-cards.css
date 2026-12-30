@@ -6,21 +6,22 @@
  grid-template-columns:minmax(0,1fr)!important;
  grid-template-rows:var(--three-card-rows)!important;
  gap:var(--three-gap)!important;
- height:clamp(755px,108dvh,1050px)!important;
+ height:auto!important;
  min-height:0!important;overflow:visible!important;
  align-items:stretch;
- transition:grid-template-rows .34s ease,height .34s ease;
+ transition:none;
 }
 .hhPanes[data-three-cards="true"]>.shcStableRoot{
  grid-column:1!important;grid-row:var(--three-media-slot)!important;
  height:100%!important;min-height:0!important;overflow:hidden!important;
- z-index:2!important;position:relative!important;
+ z-index:4!important;position:relative!important;isolation:isolate;
+ touch-action:pan-y;
 }
 .hhPanes[data-three-cards="true"]>.shcRestoredCommandDock{
  grid-column:1!important;grid-row:var(--three-speech-slot)!important;
  position:relative!important;inset:auto!important;
  height:100%!important;min-height:0!important;max-height:none!important;
- padding:0!important;overflow:hidden!important;z-index:4!important;
+ padding:0!important;overflow:hidden!important;z-index:3!important;isolation:isolate;
  border-radius:19px!important;
  background:rgba(247,250,249,.95);
  border:1px solid rgba(56,93,82,.2);
@@ -46,7 +47,7 @@
  grid-column:1!important;grid-row:var(--three-details-slot)!important;
  position:relative!important;inset:auto!important;
  height:100%!important;min-height:0!important;min-width:0!important;
- z-index:5!important;
+ z-index:3!important;isolation:isolate;touch-action:pan-y;
  border-radius:21px;border:1px solid #d7e5dd;
  background:linear-gradient(175deg,#fff,#f7faf8);
  box-shadow:0 8px 26px #0f3b2a0f;
@@ -223,9 +224,7 @@
 .hhPanes[data-three-cards="true"][data-three-details-collapsed="true"]{--three-details-track:58px}
 .hhPanes[data-three-cards="true"][data-three-details-expanded="true"]:not([data-three-details-collapsed="true"]){--three-details-track:minmax(330px,1.2fr)}
 .hhPanes[data-three-cards="true"][data-three-media-expanded="true"]{--three-media-track:minmax(360px,1.35fr)}
-.hhPanes[data-three-cards="true"][data-three-focus="media"]{--three-media-track:minmax(300px,1.28fr);--three-details-track:minmax(176px,.68fr)}
-.hhPanes[data-three-cards="true"][data-three-focus="details"]{--three-details-track:minmax(300px,1.22fr);--three-media-track:minmax(188px,.7fr)}
-.hhPanes[data-three-cards="true"][data-three-focus="speech"]{--three-speech-track:168px}
+/* Scroll sizing writes pixel tracks directly, so a card grows with scroll progress instead of snapping between focus states. */
 .hhPanes[data-three-cards="true"][data-three-details-collapsed="true"]{--three-details-track:58px}
 .hhPanes[data-three-cards="true"][data-three-details-expanded="true"]:not([data-three-details-collapsed="true"]){--three-details-track:minmax(330px,1.2fr)}
 .hhPanes[data-three-cards="true"][data-three-media-expanded="true"]{--three-media-track:minmax(360px,1.35fr)}
@@ -235,12 +234,45 @@
 .hhPanes[data-three-cards="true"][data-three-order="speech-details-media"]{grid-template-rows:var(--three-speech-track) var(--three-details-track) var(--three-media-track)!important}
 .hhPanes[data-three-cards="true"][data-three-order="details-media-speech"]{grid-template-rows:var(--three-details-track) var(--three-media-track) var(--three-speech-track)!important}
 .hhPanes[data-three-cards="true"][data-three-order="details-speech-media"]{grid-template-rows:var(--three-details-track) var(--three-speech-track) var(--three-media-track)!important}
-.hhPanes[data-three-cards="true"]>:is(.hhActPhoto,.hhFlight,.hhOrbHandle,.hhArrival,.hhWelcomeDemo,.hhIntroShowcase,.hhMediaControls,.hhCanvasMicCue){
+.hhPanes[data-three-cards="true"]>:is(.hhActPhoto,.hhFlight,.hhOrbHandle,.hhArrival,.hhWelcomeDemo,.hhIntroShowcase,.hhMediaControls){
  grid-column:1!important;grid-row:var(--three-media-slot)!important;
+ z-index:5!important;pointer-events:none;
+}
+.hhPanes[data-three-cards="true"]>.hhOrbHandle{pointer-events:auto}
+.hhPanes[data-three-cards="true"]>.hhCanvasMicCue{
+ grid-column:1!important;grid-row:var(--three-speech-slot)!important;
+ z-index:4!important;
+}
+.hhPanes[data-three-cards="true"] .shcPhotoFloat img,
+.hhPanes[data-three-cards="true"] .shcPhotoFloat .shcPresentCurrent{
+ transform:translate3d(var(--hh-photo-x,0px),var(--hh-photo-y,0px),0) scale(var(--hh-photo-scale,1)) rotate(var(--hh-photo-rotate,0deg))!important;
+ scale:1!important;
+ transform-origin:center center;
+}
+.hhPanes[data-three-cards="true"][data-reordering="true"]>:is(.shcStableRoot,.shcRestoredCommandDock,.hhThirdCard){
+ z-index:8!important;
 }
 .hhPanes[data-three-cards="true"]>.shcStableRoot{visibility:visible!important;opacity:1!important}
-.hhPanes[data-three-cards="true"]>.shcStableRoot .shcPhotoFloat,
-.hhPanes[data-three-cards="true"]>.shcStableRoot .shcPhotoFloat img{visibility:visible!important;opacity:1!important}
+/* The nano idle rule hides the still with a longer :not() chain. Three-card
+   Home keeps the photo visible so pinch zoom has a picture to transform. */
+.hhPanes[data-three-cards="true"]>.shcStableRoot .shcPhotoFloat{visibility:visible!important;opacity:1!important}
+.hhPanes[data-three-cards="true"] .shcPhotoFloat[data-nano-transparent="true"] >
+ :not(.shcNanoIdleLayer):not(.shcIdleInterestTap):not(.shcTapConfirmation--speaker):not(.shcNumberedBeat){
+ visibility:visible!important;opacity:1!important;pointer-events:auto!important;
+}
+/* homePanes !important rules beat unlayered z-index, so stacking lives in that layer. */
+@layer homePanes{
+ .hhPanes[data-three-cards="true"]>.shcStableRoot{z-index:4!important}
+ .hhPanes[data-three-cards="true"]>.shcRestoredCommandDock,
+ .hhPanes[data-three-cards="true"]>.hhThirdCard{z-index:3!important}
+ .hhPanes[data-three-cards="true"]>.hhAmbientVeil{
+  grid-column:1!important;grid-row:var(--three-media-slot)!important;
+  z-index:1!important;opacity:0!important;
+ }
+ .hhPanes[data-three-cards="true"][data-reordering="true"]>:is(.shcStableRoot,.shcRestoredCommandDock,.hhThirdCard){
+  z-index:8!important;
+ }
+}
 @media(prefers-reduced-motion:reduce){
  .hhPanes[data-three-cards="true"]{transition:none!important}
  .hhPanes[data-three-cards="true"] .hhMiddleStaticWaves,
