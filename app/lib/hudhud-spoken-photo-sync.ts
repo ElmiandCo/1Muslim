@@ -11,6 +11,14 @@ import {hudHudPhotoAssetKey} from "./hudhud-smart-photo-filmstrip.ts";
  * already-existing best-effort audio progress estimate. Never invent audio
  * timestamps and never submit speech, profiles, or transcripts to a provider.
  */
+/** Check the existing image API's echoed canonical public query before its
+ * images can enter a different segment's cache. Case/spacing differences
+ * are expected on a cache hit; distinct subjects are not interchangeable. */
+export function hudHudImageResponseMatches(expected:string,actual:unknown):boolean{
+ const identity=(value:string)=>value.trim().replace(/\s+/g," ").toLowerCase();
+ return typeof actual==="string"&&Boolean(identity(expected))&&identity(expected)===identity(actual);
+}
+
 export type HudHudCueImage={title:string;imageUrl:string;thumbnailUrl?:string;source?:string;pageUrl?:string};
 export type HudHudSpokenPhoto<T extends HudHudCueImage>={cue:HudHudKeywordCue;photo:T};
 /** Explore may contain later narration photos or resized copies of one asset.

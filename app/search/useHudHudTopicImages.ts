@@ -17,7 +17,8 @@ import {useHomeSourcedPhotos,clearHomeSourcedPhotos} from "./hudhud-home-sourced
 import {rankHudHudImageResults} from "../../lib/server/hudhud-image-rank";
 import {hudHudVisualFacetQueries} from "../lib/hudhud-visual-facets.mjs";
 import {hudHudPhotoAssetKey} from "../lib/hudhud-smart-photo-filmstrip";
-import {hudHudReserveSpokenPhotos,hudHudSharedOpeningCovered,hudHudLookupPhotoMatches} from "../lib/hudhud-spoken-photo-sync";
+import {hudHudReserveSpokenPhotos,hudHudSharedOpeningCovered,hudHudLookupPhotoMatches,hudHudImageResponseMatches} from "../lib/hudhud-spoken-photo-sync";
+import {hudHudCellScienceQuery} from "../lib/hudhud-cell-science-media";
 import type {ImageSearchResponse} from "../../lib/server/one-muslim-image-search";
 
 import {constraints,matchesContext,searchTerm,subjectOf,visualVersion} from "../lib/hudhud-visual-training";
@@ -90,11 +91,18 @@ function sourcePhotos(subject:string,signal?:AbortSignal,retryMissing=true):Prom
  const controller=new AbortController();
  const issued=generation;
  const timeout=window.setTimeout(()=>controller.abort(),20000);
+ // Mirror the route's existing bounded public-label canonicalization.
+ const requested=searchTerm(subject.trim().replace(/\s+/g," ").slice(0,120));
+ const expectedQuery=(hudHudCellScienceQuery(requested)||requested).trim().replace(/\s+/g," ").slice(0,120);
  const fetchVerified=()=>fetch("/api/web-search/images?q="+encodeURIComponent(subject),{
   cache:"no-store",signal:controller.signal
  }).then(async response=>{
   if(!response.ok)throw new Error("HudHud image provider returned "+response.status);
   const payload=await response.json() as ImageSearchResponse;
+  // Do not rank, cache, or retry a successful response for another subject.
+  if(controller.signal.aborted||issued!==generation)return [];
+  if(!hudHudImageResponseMatches(expectedQuery,payload?.query))
+   throw new Error("HudHud image response subject mismatch");
   const images=(Array.isArray(payload.results)?rankHudHudImageResults(payload.results,subject):[]).filter(item=>matchesContext(item.title,subject))
    .map(item=>item.imageUrl===payload.preferredUrl?{...item,preferredVisual:true}:item);
   // A provider error/timeout must not poison this subject for three minutes.

@@ -1,6 +1,6 @@
 import {hudHudFamilyPhotoMetadataAllowed} from "../app/lib/hudhud-family-visual-safety.ts";
 import {parseBravePhotos} from "../lib/server/brave-image-results.ts";
-import {hudHudPhotoReservedForOtherScene} from "../app/lib/hudhud-spoken-photo-sync.ts";
+import {hudHudPhotoReservedForOtherScene,hudHudImageResponseMatches} from "../app/lib/hudhud-spoken-photo-sync.ts";
 import {hudHudPhotoAssetKey,buildHudHudFilmstrip,interleaveHudHudProviderPhotos,excludeHudHudRankedProviderPhotos} from "../app/lib/hudhud-smart-photo-filmstrip.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -1733,4 +1733,24 @@ test("Family metadata rejection precedes provider asset reservation for each seg
  const server=readFileSync(new URL("../lib/server/one-muslim-image-search.ts",import.meta.url),"utf8");
  assert.match(server,/const relevantCandidate=[^;]+hudHudFamilyPhotoMetadataAllowed\(photo\)&&matchesContext\(photo.title,normalized\)/);
  assert.match(server,/const candidates=unique\([^;]+,relevantCandidate\)/);
+});
+
+test("A successful response for another narration segment cannot poison the subject cache",()=>{
+ const ids=["family-road-trip","salah-prayer","halal-meals","family-learning","family-bonding"];
+ const subjects=ids.map(id=>HUDHUD_PUBLIC_PHOTO_TOPICS.find(t=>t.id===id).query);
+ for(const subject of subjects){
+  assert.equal(hudHudImageResponseMatches(subject," "+subject.toUpperCase().replace(/ /g,"  ")+" "),true);
+  for(const other of subjects.filter(q=>q!==subject))
+   assert.equal(hudHudImageResponseMatches(subject,other),false);
+ }
+ for(const invalid of [undefined,null,"",{},42])
+  assert.equal(hudHudImageResponseMatches(subjects[0],invalid),false);
+ assert.equal(hudHudImageResponseMatches("protocell early life reproduction scientific illustration",
+  "protocell early life reproduction scientific illustration"),true);
+ const hook=readFileSync(new URL("../app/search/useHudHudTopicImages.ts",import.meta.url),"utf8");
+ const check=hook.indexOf("if(!hudHudImageResponseMatches(expectedQuery,payload?.query))");
+ assert.ok(check>=0&&check<hook.indexOf("rankHudHudImageResults(payload.results,subject)")&&
+  check<hook.indexOf("cache.set(key,{time:Date.now(),images"));
+ assert.match(hook,/const requested=searchTerm\(subject\.trim\(\)/);
+ assert.match(hook,/const expectedQuery=\(hudHudCellScienceQuery\(requested\)\|\|requested\)/);
 });
