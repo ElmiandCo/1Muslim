@@ -137,7 +137,7 @@ test("light keyboard reuses Home command routing and preserves the native input 
  assert.match(keyboard,/const \[writing,setWriting\]=useState\(emptyWritingDraft\)/);
  assert.match(keyboard,/const draft=writing\.text/);
  assert.match(keyboard,/onFocus=\{\(\)=>\{begin\(\);setNative\(true\)\}\}/);
- assert.match(keyboard,/onBlur=\{\(\)=>setNative\(false\)\}/);
+ assert.match(keyboard,/onBlur=\{blurNative\}/);
  assert.match(keyboard,/inert=\{!visible\}/);
  assert.match(keyboard,/onSend\(draft\.trim\(\)\)/);
  assert.match(keyboard,/setDraft\(old=>\(old\+value\)\.slice\(0,LIMIT\)\)/);
@@ -425,4 +425,45 @@ test("idle preview selects a local visual preference and never starts audio reco
  assert.ok(stack.includes('onSelectSlide(next)'));
  assert.ok(stack.includes('className="hhVisualizerSaved"'));
  assert.doesNotMatch(ribbon,/getUserMedia|SpeechRecognition|speechSynthesis/);
+});
+
+test("native mobile draft keeps virtual deck closed through Send blur and releases it on completion",()=>{
+ const keyboard=read("app/search/HudHudLightKeyboard.tsx");
+ const blur=keyboard.match(/const blurNative=\(\)=>\{([^}]+)\}/);
+ assert.ok(blur);
+ const run=new Function("desktopKeyboard","draft","setNative",blur[1]);
+ for(const [desktop,draft,expected] of [[false,"question",[]],[false," ",[false]],[true,"question",[false]],[true,"",[false]]]){
+  const changes=[];run(desktop,draft,value=>changes.push(value));assert.deepEqual(changes,expected);
+ }
+ const finish=keyboard.match(/const finishDraft=\(\)=>\{([^}]+)\}/);
+ assert.ok(finish);
+ const changes=[];
+ new Function("stopDraftDictation","setDrafting","setNative",finish[1])(()=>changes.push("stop"),v=>changes.push(["drafting",v]),v=>changes.push(["native",v]));
+ assert.deepEqual(changes,["stop",["drafting",false],["native",false]]);
+ assert.match(keyboard,/const keys=\(\)=>\{input.current\?\.blur\(\);setNative\(false\)/);
+});
+test("native mobile composer reveals offscreen Send on focus and viewport resize, not desktop or stale fields",()=>{
+ const keyboard=read("app/search/HudHudLightKeyboard.tsx");
+ const start=keyboard.indexOf("  if(!native||!compact||desktopKeyboard)return;");
+ const end=keyboard.indexOf("\n },[native,compact,desktopKeyboard]);",start);
+ assert.ok(start>=0&&end>start);
+ const run=new Function("native","compact","desktopKeyboard","window","document","input",keyboard.slice(start,end));
+ const callbacks=new Map(),listeners=new Map(),scrolls=[];
+ let next=0,rect={top:912,bottom:942};
+ const events={addEventListener:(k,f)=>listeners.set(k,f),removeEventListener:(k,f)=>{assert.equal(listeners.get(k),f);listeners.delete(k)}};
+ const viewport={offsetTop:0,height:844,...events};
+ const window={visualViewport:viewport,innerHeight:844,requestAnimationFrame:f=>{callbacks.set(++next,f);return next},cancelAnimationFrame:id=>callbacks.delete(id)};
+ const send={getBoundingClientRect:()=>rect,scrollIntoView:o=>scrolls.push(o)};
+ const field={...events,form:{querySelector:s=>{assert.equal(s,'button[type="submit"]');return send}}};
+ const document={activeElement:field},input={current:field};
+ const flush=()=>{const pending=[...callbacks.values()];callbacks.clear();for(const f of pending)f()};
+ assert.equal(run(true,true,true,window,document,input),undefined);assert.equal(callbacks.size,0);
+ const dispose=run(true,true,false,window,document,input);flush();
+ assert.equal(scrolls.length,1);assert.equal(scrolls[0].behavior,"instant");
+ rect={top:700,bottom:730};listeners.get("resize")();flush();assert.equal(scrolls.length,1);
+ viewport.height=600;listeners.get("resize")();flush();assert.equal(scrolls.length,2);
+ document.activeElement=null;listeners.get("resize")();flush();assert.equal(scrolls.length,2);
+ document.activeElement=field;listeners.get("focus")();flush();assert.equal(scrolls.length,3);
+ input.current=null;listeners.get("resize")();flush();assert.equal(scrolls.length,3);
+ listeners.get("resize")();dispose();assert.equal(callbacks.size,0);assert.equal(listeners.size,0);
 });
