@@ -209,3 +209,98 @@
  .hhPanes[data-three-cards="true"] .hhMiddleSpoken{animation:none!important}
  .hhPanes[data-three-cards="true"] .hhThreeGrip button{transition:none!important}
 }
+
+/* Day panes stay white; night panes stay black. Follow the Home theme toggle. */
+.hhPanes[data-three-cards="true"]>.shcStableRoot,
+.hhPanes[data-three-cards="true"]>.shcRestoredCommandDock,
+.hhPanes[data-three-cards="true"]>.hhThirdCard{
+ background:#fff!important;color:#14211c!important;
+ border-color:#d7e5dd!important;
+}
+.hhPanes[data-three-cards="true"]>.shcRestoredCommandDock>.hhMiddleVisualizer{
+ background:#fff!important;color:#14211c!important;
+}
+.hhPanes[data-three-cards="true"] .hhMiddleVisualizerBottom,
+.hhPanes[data-three-cards="true"] .hhMiddleVisualizerBottom .hhMiddlePreset{
+ color:#24352e!important;
+}
+.hhPanes[data-three-cards="true"] .hhMiddleSpoken{
+ background:radial-gradient(ellipse,#ffffffe8,transparent 78%);
+}
+.hhPanes[data-three-cards="true"] .hhMiddleSpoken .hhMiddleSpeaker{color:#3a4d45}
+.hhPanes[data-three-cards="true"] .hhMiddleSpoken p{color:#14211c;text-shadow:none}
+.hhPanes[data-three-cards="true"] .hhThirdCardHeader,
+.hhPanes[data-three-cards="true"] .hhThirdCardThread,
+.hhPanes[data-three-cards="true"] .hhThirdComposer,
+.hhPanes[data-three-cards="true"] .hhThirdCardHistory{
+ background:#fff!important;color:#14211c!important;border-color:#e0e8e3!important;
+}
+.hhPanes[data-three-cards="true"] .hhThirdCardHeader>button{
+ background:#fff!important;color:#244e42!important;border:1px solid #e0e8e3!important;
+}
+.hhPanes[data-three-cards="true"] .hhThirdBubble,
+.hhPanes[data-three-cards="true"] .hhThirdAssistant{
+ background:#f4f8f6!important;color:#14211c!important;border:1px solid #e7eee9!important;
+}
+.hhPanes[data-three-cards="true"] .hhThirdUser{background:#e7f1ec!important}
+.hhPanes[data-three-cards="true"] .hhThirdBubble small{color:#326556!important}
+.hhPanes[data-three-cards="true"] .hhThirdBubble p,
+.hhPanes[data-three-cards="true"] .hhThirdComposer input{color:#14211c!important}
+.hhPanes[data-three-cards="true"] .hhThirdComposer input::placeholder{color:#5d726a!important}
+.hhPanes[data-three-cards="true"] .hhThirdEmpty,
+.hhPanes[data-three-cards="true"] .hhThirdBusy{color:#4d635b!important}
+.hhPanes[data-three-cards="true"] .hhThirdComposer button{background:#1b5d47!important;color:#fff!important}
+.hhPanes[data-three-cards="true"] .hhThirdCardHistory button{
+ background:#edf4ef!important;color:#1c3e34!important;border:1px solid #dce9e2!important;
+}
+.hhPanes[data-three-cards="true"] .hhThreeGrip{
+ background:#fffffff0!important;border:1px solid #d5e0db!important;
+}
+.hhPanes[data-three-cards="true"] .hhThreeGrip button{color:#244c41!important}
+.hhPanes[data-three-cards="true"][data-night="true"]>.shcStableRoot,
+.hhPanes[data-three-cards="true"][data-night="true"]>.shcRestoredCommandDock,
+.hhPanes[data-three-cards="true"][data-night="true"]>.hhThirdCard{
+ background:#030405!important;color:#f4f7f5!important;
+ border-color:#373737!important;
+}
+.hhPanes[data-three-cards="true"][data-night="true"]>.shcRestoredCommandDock>.hhMiddleVisualizer{
+ background:radial-gradient(ellipse 60% 140% at 50% 50%,#151321 0%,#050509 60%,#010203 100%)!important;
+ color:#fff!important;
+}
+.hhPanes[data-three-cards="true"][data-night="true"] .hhMiddleVisualizerBottom,
+.hhPanes[data-three-cards="true"][data-night="true"] .hhMiddleVisualizerBottom .hhMiddlePreset{
+ color:#f4f4f8!important;
+}
+.hhPanes[data-three-cards="true"][data-night="true"] .hhMiddleSpoken{
+ background:radial-gradient(ellipse,#030509cb,transparent 78%);
+}
+.hhPanes[data-three-cards="true"][data-night="true"] .hhMiddleSpoken .hhMiddleSpeaker{color:#e0ddef}
+.hhPanes[data-three-cards="true"][data-night="true"] .hhMiddleSpoken p{color:#fff;text-shadow:0 2px 15px #000}
+.hhPanes[data-three-cards="true"][data-night="true"] .hhThirdCardHeader,
+.hhPanes[data-three-cards="true"][data-night="true"] .hhThirdCardThread,
+.hhPanes[data-three-cards="true"][data-night="true"] .hhThirdComposer,
+.hhPanes[data-three-cards="true"][data-night="true"] .hhThirdCardHistory{
+ background:#050506!important;color:#fff!important;border-color:#292929!important;
+}
+.hhPanes[data-three-cards="true"][data-night="true"] .hhThirdCardHeader>button{
+ background:#1a1c1e!important;color:#fff!important;border:1px solid #48484c!important;
+}
+.hhPanes[data-three-cards="true"][data-night="true"] .hhThirdBubble,
+.hhPanes[data-three-cards="true"][data-night="true"] .hhThirdAssistant{
+ background:#17191c!important;color:#fff!important;border:1px solid #36383e!important;
+}
+.hhPanes[data-three-cards="true"][data-night="true"] .hhThirdUser{background:#1d2422!important}
+.hhPanes[data-three-cards="true"][data-night="true"] .hhThirdBubble small{color:#d8d8df!important}
+.hhPanes[data-three-cards="true"][data-night="true"] .hhThirdBubble p,
+.hhPanes[data-three-cards="true"][data-night="true"] .hhThirdComposer input{color:#fff!important}
+.hhPanes[data-three-cards="true"][data-night="true"] .hhThirdComposer input::placeholder{color:#d4d4da!important}
+.hhPanes[data-three-cards="true"][data-night="true"] .hhThirdEmpty,
+.hhPanes[data-three-cards="true"][data-night="true"] .hhThirdBusy{color:#fafafacc!important}
+.hhPanes[data-three-cards="true"][data-night="true"] .hhThirdComposer button{background:#333538!important;color:#fff!important}
+.hhPanes[data-three-cards="true"][data-night="true"] .hhThirdCardHistory button{
+ background:#26282a!important;color:#fff!important;border:1px solid #555!important;
+}
+.hhPanes[data-three-cards="true"][data-night="true"] .hhThreeGrip{
+ background:#1a1d20e8!important;border:1px solid #686a70!important;
+}
+.hhPanes[data-three-cards="true"][data-night="true"] .hhThreeGrip button{color:#fff!important}
