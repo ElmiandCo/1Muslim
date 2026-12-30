@@ -12,6 +12,8 @@ import {HUDHUD_OUTPUT_ENERGY,soundEnergy} from "./hudhud-ribbon";
  * Silent hardware or browser-autoplay restrictions cannot be overridden. */
 export type HudHudVoiceTiming={
  signal?:AbortSignal;
+ /** 1x to 2x output rate for PCM, HTMLAudio and native fallback. */
+ rate?:number;
  /** First measured non-silent PCM, or a native/media playback event on fallback. */
  onOutput?:()=>void;
  onProgress?:(elapsedMs:number,durationMs:number|null)=>void;
@@ -213,7 +215,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
   return new Promise<boolean>(resolve=>{
    const synth=window.speechSynthesis;
    const utterance=new SpeechSynthesisUtterance(text);fallback=utterance;
-   utterance.lang="en-US";utterance.rate=1;utterance.pitch=1;
+   utterance.lang="en-US";utterance.rate=Math.max(1,Math.min(2,events?.rate??1));utterance.pitch=1;
    let done=false;
    const cancel=watchPlayback(Math.min(120000,Math.max(20000,text.length*125)),()=>finish(false));
    const finish=(ok:boolean)=>{if(done)return;done=true;cancel();if(fallback===utterance)fallback=null;settle=null;resolve(ok)};
@@ -234,6 +236,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
  // Chunked PCM can become audible before the entire reply has been synthesized.
  // Keep small sample buffers scheduled back-to-back to prevent Safari gaps.
  async function playStream(text:string,turn:number,onStart?:()=>void,events?:HudHudVoiceTiming):Promise<{played:boolean;started:boolean}>{
+  const rate=Math.max(1,Math.min(2,events?.rate??1));
   const ctx=context;
   if(!ctx||ctx.state!=="running"||epoch!==turn)return {played:false,started:false};
   let started=false;
@@ -277,12 +280,12 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
     const buffer=ctx.createBuffer(1,samples,24000),channel=buffer.getChannelData(0);
     const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
     for(let i=0;i<samples;i++)channel[i]=view.getInt16(i*2,true)/32768;
-    const source=ctx.createBufferSource();source.buffer=buffer;source.connect(output);
+    const source=ctx.createBufferSource();source.buffer=buffer;source.playbackRate.value=rate;source.connect(output);
     sources.add(source);source.onended=()=>{sources.delete(source);try{source.disconnect()}catch{}};
     nextAt=Math.max(nextAt,ctx.currentTime+0.025);
-    source.start(nextAt);nextAt+=buffer.duration;last=source;
+    source.start(nextAt);nextAt+=buffer.duration/rate;last=source;
     if(!started){
-     started=true;firstAt=nextAt-buffer.duration;onStart?.();
+     started=true;firstAt=nextAt-buffer.duration/rate;onStart?.();
      if(events?.onProgress)clock=setInterval(()=>{
       if(epoch!==turn||firstAt===null)return;
       events.onProgress?.(Math.max(0,(ctx.currentTime-firstAt)*1000),streamComplete?Math.max(0,(nextAt-firstAt)*1000):null);
@@ -339,6 +342,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
    if(bytes.size===0)return await nativeSpeak(text,turn,onStart,events);
    objectUrl=URL.createObjectURL(bytes);
    const player=new Audio(objectUrl);
+   player.playbackRate=Math.max(1,Math.min(2,events?.rate??1));
    player.preload="auto";player.setAttribute("playsinline","");audio=player;
    // Only attach to an already unlocked context. Plain HTML playback
    // stays available on browsers without Web Audio output analysis.
