@@ -467,3 +467,22 @@ test("native mobile composer reveals offscreen Send on focus and viewport resize
  input.current=null;listeners.get("resize")();flush();assert.equal(scrolls.length,3);
  listeners.get("resize")();dispose();assert.equal(callbacks.size,0);assert.equal(listeners.size,0);
 });
+
+test("desktop auto-focus respects hidden, inert and unavailable legacy composers",()=>{
+ const keyboard=read("app/search/HudHudLightKeyboard.tsx");
+ const focus=keyboard.match(/const frame=window.requestAnimationFrame\(\(\)=>\{\n(.*?)\n  \}\);/s);
+ assert.ok(focus&&focus[1].includes("box.focus"));
+ const run=new Function("input","isDesktop","document",focus[1]);
+ for(let flags=0;flags<64;flags++){
+  const [desktop,disabled,connected,visible,inert,bodyActive]=Array.from({length:6},(_,i)=>Boolean(flags&(1<<i)));
+  const calls=[];
+  const box={disabled,isConnected:connected,getClientRects:()=>({length:visible?1:0}),closest:()=>inert?{}:null,focus:options=>calls.push(options)};
+  const document={body:{},documentElement:{}};document.activeElement=bodyActive?document.body:{};
+  run({current:box},()=>desktop,document);
+  assert.deepEqual(calls,desktop&&!disabled&&connected&&visible&&!inert&&bodyActive?[{preventScroll:true}]:[]);
+ }
+ const document={body:{},documentElement:{}};document.activeElement=document.body;
+ assert.doesNotThrow(()=>run({current:null},()=>true,document));
+ assert.match(keyboard,/isHudHudDirectTypingKey\(event\)/);
+ assert.match(keyboard,/if\(!window.matchMedia\(DESKTOP_KEYBOARD_QUERY\).matches\)input.current\?\.blur\(\)/);
+});
