@@ -1890,7 +1890,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   if(recognition.current)stopRecognition(); // reset a Safari phantom start
   micEnabledByTap.current=true;
   setPaused(false);setVoiceError("");
-  if(speechActive.current)stopAudio();
+  // Opening the mic is independent of playback. Only an actual user turn may barge in.
   startRecognition(true); // browser gesture stays synchronous
  };
  useHomeEntryMic({active:listening,available:!!member&&micPermission!=="unsupported"&&micPermission!=="checking",
