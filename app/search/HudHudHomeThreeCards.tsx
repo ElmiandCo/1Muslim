@@ -60,7 +60,7 @@ export function useThreeHomeCards(scope:string){
    node.animate([
     {transform:`translate3d(${dx}px,${dy}px,0)`,filter:"brightness(1.05)"},
     {transform:"translate3d(0,0,0)",filter:"brightness(1)"}
-   ],{duration:590,easing:"cubic-bezier(.18,.82,.18,1)",fill:"both"});
+   ],{duration:590,easing:"cubic-bezier(.18,.82,.18,1)",fill:"backwards"});
   }
   const moved=panels(root).find(node=>node.dataset.threePanel===kind);
   if(moved&&!reduced){
