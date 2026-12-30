@@ -1,5 +1,6 @@
 "use client";
-import {useCallback,useEffect,useLayoutEffect,useRef,useState,type CSSProperties} from "react";
+import {useCallback,useEffect,useLayoutEffect,useRef,useState,type CSSProperties,type PointerEvent as ReactPointerEvent} from "react";
+import {createClient} from "../../utils/supabase/client";
 
 type Card="media"|"speech"|"details";
 const DEFAULT:Card[]=["media","speech","details"];
@@ -60,7 +61,7 @@ export function useThreeHomeCards(scope:string){
    node.animate([
     {transform:`translate3d(${dx}px,${dy}px,0)`,filter:"brightness(1.05)"},
     {transform:"translate3d(0,0,0)",filter:"brightness(1)"}
-   ],{duration:590,easing:"cubic-bezier(.18,.82,.18,1)",fill:"both"});
+   ],{duration:590,easing:"cubic-bezier(.18,.82,.18,1)",fill:"none"});
   }
   const moved=panels(root).find(node=>node.dataset.threePanel===kind);
   if(moved&&!reduced){
@@ -84,14 +85,62 @@ export function useThreeHomeCards(scope:string){
   "--three-speech-slot":slotOf(order,"speech"),
   "--three-details-slot":slotOf(order,"details")
  } as CSSProperties;
+ useEffect(()=>{
+  const root=threePanelRoot(scope);
+  if(!root||typeof IntersectionObserver==="undefined")return;
+  const ratios=new Map<Card,number>();
+  const observer=new IntersectionObserver(entries=>{
+   for(const entry of entries){
+    const kind=(entry.target as HTMLElement).dataset.threePanel as Card|undefined;
+    if(kind)ratios.set(kind,entry.intersectionRatio);
+   }
+   let focus:Card=order[0],best=-1;
+   for(const kind of order){
+    const ratio=ratios.get(kind)??0;
+    if(ratio>best){best=ratio;focus=kind}
+   }
+   if(best>=0)root.dataset.threeFocus=focus;
+  },{threshold:[0,0.25,0.5,0.75,1]});
+  panels(root).forEach(node=>observer.observe(node));
+  root.dataset.threeFocus=order[0];
+  return()=>observer.disconnect();
+ },[scope,order]);
  return {order,reorder,move,style,detailExpanded,setDetailExpanded,detailsCollapsed,setDetailsCollapsed,mediaExpanded,setMediaExpanded};
 }
 type ThreeLayout=ReturnType<typeof useThreeHomeCards>;
 export function ThreeCardReorderGrip({kind,layout}:{kind:Card;layout:ThreeLayout}){
- return <div className="hhThreeGrip" role="group" aria-label={"Rearrange "+kind+" card"}>
-  <button type="button" aria-label={"Move "+kind+" card up"} onClick={event=>{event.stopPropagation();layout.move(kind,-1)}}
+ const drag=useRef<{id:number;x:number;y:number;moved:boolean}|null>(null);
+ const dragged=useRef(false);
+ const drop=(event:ReactPointerEvent<HTMLDivElement>)=>{
+  const start=drag.current;
+  drag.current=null;
+  dragged.current=Boolean(start?.moved);
+  if(!start||!start.moved)return;
+  const root=event.currentTarget.closest<HTMLElement>('.hhPanes[data-three-cards="true"]');
+  if(!root)return;
+  const hit=panels(root).find(node=>{
+   const box=node.getBoundingClientRect();
+   return event.clientY>=box.top&&event.clientY<=box.bottom;
+  });
+  const target=hit?.dataset.threePanel as Card|undefined;
+  if(!target||target===kind)return;
+  layout.reorder(kind,layout.order.indexOf(target));
+ };
+ return <div className="hhThreeGrip" role="group" aria-label={"Rearrange "+kind+" card"}
+  onPointerDown={event=>{
+   dragged.current=false;
+   drag.current={id:event.pointerId,x:event.clientX,y:event.clientY,moved:false};
+   event.currentTarget.setPointerCapture(event.pointerId);
+  }}
+  onPointerMove={event=>{
+   const start=drag.current;
+   if(!start||start.id!==event.pointerId)return;
+   if(Math.hypot(event.clientX-start.x,event.clientY-start.y)>12)start.moved=true;
+  }}
+  onPointerUp={drop} onPointerCancel={()=>{drag.current=null}}>
+  <button type="button" aria-label={"Move "+kind+" card up"} onClick={event=>{event.stopPropagation();if(dragged.current){dragged.current=false;return}layout.move(kind,-1)}}
    disabled={layout.order[0]===kind} title="Move card up">↑</button>
-  <button type="button" aria-label={"Move "+kind+" card down"} onClick={event=>{event.stopPropagation();layout.move(kind,1)}}
+  <button type="button" aria-label={"Move "+kind+" card down"} onClick={event=>{event.stopPropagation();if(dragged.current){dragged.current=false;return}layout.move(kind,1)}}
    disabled={layout.order[2]===kind} title="Move card down">↓</button>
  </div>;
 }
@@ -104,6 +153,13 @@ export function HudHudHomeThirdCard({question,heardText,liveTranscript,answer,bu
  const [cleared,setCleared]=useState(false);
  const [historyOpen,setHistoryOpen]=useState(false);
  const [history,setHistory]=useState<string[]>([]);
+ const [photo,setPhoto]=useState<File|null>(null);
+ const [preview,setPreview]=useState("");
+ const [notice,setNotice]=useState("");
+ const [photoAnswer,setPhotoAnswer]=useState("");
+ const [photoQuestion,setPhotoQuestion]=useState("");
+ const [sendingPhoto,setSendingPhoto]=useState(false);
+ const fileInput=useRef<HTMLInputElement>(null);
  const questionText=(question||heardText).trim();
  const userText=(liveTranscript||questionText).trim();
  useEffect(()=>{setCleared(false)},[questionText,answer]);
@@ -113,8 +169,45 @@ export function HudHudHomeThirdCard({question,heardText,liveTranscript,answer,bu
  },[questionText]);
  const ask=(value:string)=>{
   const trimmed=value.trim().slice(0,900);
+  if(photo){void sendPhoto(trimmed);return}
   if(!trimmed||busy||!onAsk)return;
+  setPhotoAnswer("");setPhotoQuestion("");
   setCleared(false);setDraft("");onAsk(trimmed);
+ };
+ const attach=(event:React.ChangeEvent<HTMLInputElement>)=>{
+  const file=event.target.files?.[0];
+  event.target.value="";
+  if(!file)return;
+  if(!file.type.startsWith("image/")||file.size>20*1024*1024){setNotice("Choose a photo under 20 MB.");return}
+  setPhoto(file);setNotice("");
+ };
+ useEffect(()=>{
+  if(!photo){setPreview("");return}
+  const url=URL.createObjectURL(photo);
+  setPreview(url);
+  return()=>URL.revokeObjectURL(url);
+ },[photo]);
+ const sendPhoto=async(value:string)=>{
+  if(!photo||sendingPhoto||busy)return;
+  const questionForPhoto=(value.trim()||"What is in this photo?").slice(0,900);
+  setSendingPhoto(true);setNotice("");setCleared(false);
+  try{
+   const db=createClient();
+   const {data:{user}}=await db.auth.getUser();
+   if(!user||user.is_anonymous){setNotice("Sign in to send a photo with your question.");return}
+   const id=crypto.randomUUID();
+   const safeName=photo.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(0,100)||"photo.jpg";
+   const path=user.id+"/"+id+"/"+safeName;
+   const uploaded=await db.storage.from("one-files-private").upload(path,photo,{contentType:photo.type||"application/octet-stream",upsert:false});
+   if(uploaded.error)throw Error("The photo could not be saved.");
+   const inserted=await db.from("one_files").insert({id,owner_id:user.id,name:photo.name.slice(0,180),kind:"Photos",mime_type:photo.type||"image/jpeg",byte_size:photo.size,storage_path:path});
+   if(inserted.error){await db.storage.from("one-files-private").remove([path]);throw Error("The photo could not be saved.")}
+   const response=await fetch("/api/hudhud/photo-ask",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,question:questionForPhoto})});
+   const payload=await response.json().catch(()=>null) as {answer?:string;error?:string}|null;
+   if(!response.ok||!payload?.answer)throw Error(payload?.error||"HudHud could not read that photo.");
+   setPhotoQuestion(questionForPhoto);setPhotoAnswer(payload.answer);setDraft("");setPhoto(null);
+  }catch(error){setNotice(error instanceof Error?error.message:"The photo could not be sent.")}
+  finally{setSendingPhoto(false)}
  };
  const touch=useRef<{distance:number;at:number}|null>(null);
  const lastTap=useRef(0);
@@ -144,23 +237,28 @@ export function HudHudHomeThirdCard({question,heardText,liveTranscript,answer,bu
   <header className="hhThirdCardHeader">
    <ThreeCardReorderGrip kind="details" layout={layout}/>
    <span className="hhThirdCardSpacer" aria-hidden="true"/>
-   <button type="button" title="Clear conversation in this card" aria-label="Reset conversation card" onClick={()=>{setCleared(true);setDraft("");setHistoryOpen(false)}}><span aria-hidden="true">↶</span></button>
-   <button type="button" title="Refresh latest question" aria-label="Refresh latest question" onClick={()=>ask(questionText)} disabled={!questionText||busy||!onAsk}><span aria-hidden="true">↻</span></button>
    <button type="button" title="Recent topics" aria-label="Recent topics" aria-expanded={historyOpen} onClick={()=>{layout.setDetailsCollapsed(false);setHistoryOpen(v=>!v)}}><span aria-hidden="true">◷</span></button>
    <button type="button" aria-label={layout.detailsCollapsed?"Expand conversation card":"Collapse conversation card"} aria-expanded={!layout.detailsCollapsed} onClick={()=>layout.setDetailsCollapsed(x=>!x)}>{layout.detailsCollapsed?<span aria-hidden="true">⌃</span>:<span aria-hidden="true">⌄</span>}</button>
   </header>
   {!layout.detailsCollapsed&&<div className="hhThirdCardContent">
    {historyOpen&&<nav className="hhThirdCardHistory" aria-label="Recent questions">{history.map(item=><button key={item} type="button" onClick={()=>ask(item)} disabled={busy||!onAsk}>{item}</button>)}{!history.length&&<span>No recent questions yet</span>}</nav>}
    <div className="hhThirdCardThread" aria-live="polite">
-    {!cleared&&userText&&<article className="hhThirdBubble hhThirdUser"><small>You</small><p>{userText}</p></article>}
-    {!cleared&&answer&&<article className="hhThirdBubble hhThirdAssistant"><small>Response</small><p>{answer}</p></article>}
-    {!cleared&&busy&&<p className="hhThirdBusy" role="status">Preparing your response…</p>}
-    {(cleared||(!userText&&!answer))&&!busy&&<p className="hhThirdEmpty">Your conversation will appear here. Speak or ask a question below.</p>}
+    {!cleared&&(photoQuestion||userText)&&<article className="hhThirdBubble hhThirdUser"><small>You</small><p>{photoQuestion||userText}</p></article>}
+    {!cleared&&(photoAnswer||answer)&&<article className="hhThirdBubble hhThirdAssistant"><small>Response</small><p>{photoAnswer||answer}</p></article>}
+    {!cleared&&(busy||sendingPhoto)&&<p className="hhThirdBusy" role="status">{sendingPhoto?"Reading your photo…":"Preparing your response…"}</p>}
+    {(cleared||(!userText&&!answer&&!photoAnswer))&&!busy&&!sendingPhoto&&<p className="hhThirdEmpty">Your conversation will appear here. Speak or ask a question below.</p>}
    </div>
+   {photo&&<div className="hhThirdPhotoPreview">
+    {preview&&<img src={preview} alt="Selected photo preview"/>}
+    <span title={photo.name}>Photo ready to send</span>
+    <button type="button" aria-label="Remove photo" onClick={()=>{setPhoto(null);setNotice("")}}>×</button>
+   </div>}
+   {notice&&<small className="hhThirdPhotoNotice" role="status">{notice}</small>}
    <form className="hhThirdComposer" onSubmit={event=>{event.preventDefault();ask(draft)}}>
-    {onMicrophone&&<button type="button" onClick={onMicrophone} aria-label="Speak your question"><span aria-hidden="true">♩</span></button>}
+    <button type="button" className="hhThirdPhotoAdd" aria-label="Add a photo" onClick={()=>fileInput.current?.click()}>＋</button>
+    <input ref={fileInput} type="file" accept="image/*" hidden onChange={attach} aria-label="Choose a photo"/>
     <input aria-label="Ask a question" placeholder="Ask anything…" value={draft} maxLength={900} onChange={event=>setDraft(event.target.value)}/>
-    <button type="submit" disabled={!draft.trim()||busy||!onAsk} aria-label="Send question"><span aria-hidden="true">➤</span></button>
+    <button type="submit" disabled={(!draft.trim()&&!photo)||busy||sendingPhoto||(!photo&&!onAsk)} aria-label="Send question"><span aria-hidden="true">➤</span></button>
    </form>
   </div>}
  </section>;
