@@ -102,3 +102,47 @@ test('an invalid unstarted second original blocks either first shot before any p
   assert.equal(f.state.revision,0);assert.equal(f.state.committedCents,0);assert.equal(f.entries.size,0);
  }
 });
+
+test('a revised prepared prompt or claim cannot inherit an earlier funding check',async()=>{
+ for(const change of ['selected-prompt','other-shot-prompt','attempt','owner','shot']){
+  const f=fixture(),request={...event},prepared={shots:[{prompt:'original first'},{prompt:'original second'}]};
+  f.deps.probe=async()=>{
+   if(change==='selected-prompt')prepared.shots[0].prompt='changed';
+   if(change==='other-shot-prompt')prepared.shots[1].prompt='changed';
+   if(change==='attempt')request.attemptId='changed';
+   if(change==='owner')request.ownerId='other';
+   if(change==='shot')request.shot=1;
+   return {kind:'authenticated'};
+  };
+  assert.deepEqual(await submitAtlasPilotShot(f.deps,request,prepared,policy),{kind:'blocked'});
+  assert.equal(f.state.revision,0);assert.equal(f.state.committedCents,0);
+  assert.equal(f.entries.size,0);assert.ok(!f.calls.includes('submit'));
+ }
+});
+test('a changed prompt during journaling or authorization cannot cross the paid transport boundary',async()=>{
+ for(const phase of ['journal','final-authorization','between-transport-boundaries']){
+  const f=fixture(),prepared={shots:[{prompt:'original first'},{prompt:'original second'}]};
+  if(phase==='journal'){
+   const begin=f.deps.journal.begin;
+   f.deps.journal.begin=async c=>{const result=await begin(c);prepared.shots[0].prompt='changed';return result};
+  }
+  if(phase==='final-authorization'){
+   let count=0;f.deps.authorize=async()=>{if(++count===2)prepared.shots[0].prompt='changed';return true};
+  }
+  if(phase==='between-transport-boundaries'){
+   f.deps.submit=async(j,shot,p,policy,{authorize})=>{
+    f.calls.push('submit');
+    const c={jobId:j.id,ownerId:j.ownerId,shot,attemptId:j.shots[shot].attempt.id,reference:j.reference,committedCents:j.committedCents};
+    assert.equal(await authorize(c),true);
+    prepared.shots[0].prompt='changed';
+    assert.equal(await authorize(c),false);
+    return {kind:'blocked'};
+   };
+  }
+  assert.equal((await submitAtlasPilotShot(f.deps,{...event},prepared,policy)).kind,'recorded-uncertain');
+  if(phase!=='between-transport-boundaries')assert.ok(!f.calls.includes('submit'));
+  assert.equal(f.state.shots[0].attempt.phase,'unknown');
+  assert.equal(f.state.shots[0].attempt.operation,null);
+  assert.equal(f.state.committedCents,70);
+ }
+});
