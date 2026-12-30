@@ -648,6 +648,23 @@ test("Exact public narration queries reject lexical lookalikes before the first 
  }
 });
 
+test("Provider ranking preserves distinct query-backed assets and case-sensitive objects",()=>{
+ const {rank}=hudHudMediaTestModules();
+ const photo=(title,imageUrl)=>({title,imageUrl,pageUrl:"https://fixture.invalid/source",
+  source:"fixture.invalid",width:1200,height:800});
+ const a=photo("Halal food meal","https://fixture.invalid/image?id=meal-a&w=640");
+ const resized=photo("Halal food meal","https://fixture.invalid/image?w=1280&id=meal-a");
+ const b=photo("Halal food meal","https://fixture.invalid/image?id=meal-b&w=640");
+ const c=photo("Halal food meal","https://fixture.invalid/Meal.jpg");
+ const d=photo("Halal food meal","https://fixture.invalid/meal.jpg");
+ const wrong=photo("Sports car","https://fixture.invalid/image?id=car");
+ assert.deepEqual(rank.rankHudHudImageResults([a,resized,b,c,d,wrong],"halal food meals picnic").map(p=>p.imageUrl),
+  [a,b,c,d].map(p=>p.imageUrl));
+ assert.notEqual(hudHudPhotoAssetKey(a.imageUrl),hudHudPhotoAssetKey(b.imageUrl));
+ assert.equal(hudHudPhotoAssetKey(a.imageUrl),hudHudPhotoAssetKey(resized.imageUrl));
+ assert.notEqual(hudHudPhotoAssetKey(c.imageUrl),hudHudPhotoAssetKey(d.imageUrl));
+});
+
 test("Eligible overview photos cannot exhaust the final presentation pool before distinct spoken subjects",()=>{
  const {spokenPhotos}=hudHudMediaTestModules();
  const q="what about Muslim family road trip car";
