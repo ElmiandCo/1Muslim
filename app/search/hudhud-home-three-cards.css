@@ -209,3 +209,69 @@
  .hhPanes[data-three-cards="true"] .hhMiddleSpoken{animation:none!important}
  .hhPanes[data-three-cards="true"] .hhThreeGrip button{transition:none!important}
 }
+
+/* Dec 30 owner corrections: native arrow controls, no bordered capsules. */
+.hhPanes[data-three-cards="true"] .hhThreeGrip{
+ background:transparent!important;border:0!important;box-shadow:none!important;
+ backdrop-filter:none!important;padding:0!important;gap:4px;
+}
+.hhPanes[data-three-cards="true"] .hhThreeGrip button{
+ border:0!important;background:transparent!important;box-shadow:none!important;
+}
+.hhPanes[data-three-cards="true"] .hhThirdCardHeader{
+ justify-content:space-between;
+}
+.hhPanes[data-three-cards="true"] .hhThirdCardHeader .hhThreeGrip{
+ margin-left:auto;
+}
+.hhPanes[data-three-cards="true"] .hhThirdCardHeader>.hhThirdCollapse{
+ border:0!important;background:transparent!important;box-shadow:none!important;
+ padding:4px;min-width:34px;color:#fff!important;
+}
+.hhPanes[data-three-cards="true"] .hhThirdCardHeader>.hhThirdCollapse:hover{
+ background:transparent!important;
+}
+/* The hero's floating image, orb and media controllers are sibling layers of
+   the media card; place them in the SAME grid slot whenever the cards move. */
+.hhPanes[data-three-cards="true"]>:is(.hhActPhoto,.hhFlight,.hhOrbHandle,.hhArrival,.hhWelcomeDemo,.hhIntroShowcase,.hhMediaControls){
+ grid-column:1!important;
+ grid-row:var(--three-media-slot)!important;
+}
+/* Start with a genuinely clean, mode-matched canvas; swiping reveals colors. */
+.hhPanes[data-three-cards="true"]>.shcRestoredCommandDock>.hhMiddleVisualizer[data-night="false"]{
+ background:#fff!important;color:#13151b!important;
+}
+.hhPanes[data-three-cards="true"]>.shcRestoredCommandDock>.hhMiddleVisualizer[data-night="true"]{
+ background:#030405!important;color:#fff!important;
+}
+.hhMiddleVisualizer .hhMiddleAmbient{
+ opacity:0;transition:opacity .55s ease;will-change:opacity;
+}
+.hhMiddleVisualizer[data-revealed="true"] .hhMiddleAmbient{opacity:1}
+.hhMiddleVisualizer[data-revealed="false"] .hhMiddleStaticWaves{
+ animation:none!important;
+}
+.hhMiddleVisualizer[data-revealed="true"] .hhMiddleStaticWaves{
+ animation:hhMiddleWaveFlow 5.8s ease-in-out infinite alternate;
+}
+.hhMiddleVisualizer[data-revealed="false"] .hvrRoot{opacity:0!important}
+.hhMiddleVisualizer[data-night="false"] .hhMiddleVisualizerBottom,
+.hhMiddleVisualizer[data-night="false"] .hhMiddleVisualizerBottom .hhMiddlePreset{
+ color:#242831!important;
+}
+.hhMiddleVisualizer[data-night="false"] .hhMiddleSpoken{
+ background:radial-gradient(ellipse,#ffffffe8,transparent 78%);
+}
+.hhMiddleVisualizer[data-night="false"] .hhMiddleSpoken p{
+ color:#13151b;text-shadow:none;
+}
+.hhMiddleVisualizer[data-night="false"] .hhMiddleSpeaker{color:#363a45}
+@keyframes hhMiddleWaveFlow{
+ 0%{transform:translate3d(-.5%,0,0) scaleX(.97) scaleY(.92)}
+ 50%{transform:translate3d(.25%,0,0) scaleX(1.01) scaleY(1.05)}
+ 100%{transform:translate3d(.5%,0,0) scaleX(.98) scaleY(.96)}
+}
+@media(prefers-reduced-motion:reduce){
+ .hhMiddleVisualizer .hhMiddleAmbient{transition:none}
+ .hhMiddleVisualizer[data-revealed="true"] .hhMiddleStaticWaves{animation:none!important}
+}
