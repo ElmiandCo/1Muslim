@@ -559,7 +559,7 @@ export default function HudHudLayeredPresentation({
   })
  ),[question,scenes,mediaPhotos]);
  const syncedCandidate=syncedCue?
-  spokenAssignments.get(syncedCue.query.trim().toLowerCase())||null:null;
+  spokenAssignments.get(syncedCue.query.trim().replace(/\s+/g," ").toLowerCase())||null:null;
  const syncedPhoto=syncedCandidate?{
   src:safeGalleryUrl(syncedCandidate.imageUrl)||safeGalleryUrl(syncedCandidate.thumbnailUrl)||"",
   title:syncedCandidate.title,source:syncedCandidate.source
@@ -575,7 +575,7 @@ export default function HudHudLayeredPresentation({
   chosen===liveIndex&&visualIndex===liveIndex&&!playbackPaused&&(speaking||storyboard?.playing);
  const nextCuePhotoSrc=canPreloadPhoto&&keywordSync&&storyboard?hudHudNextAssignedPhotoSrc(
   spokenVisualCues,storyboard.activeChar,next=>{
-   const found=spokenAssignments.get(next.query.trim().toLowerCase());
+   const found=spokenAssignments.get(next.query.trim().replace(/\s+/g," ").toLowerCase());
    const src=found&&(safeGalleryUrl(found.imageUrl)||safeGalleryUrl(found.thumbnailUrl));
    return src&&!isBlockedPhoto(src)?src:null;
   }

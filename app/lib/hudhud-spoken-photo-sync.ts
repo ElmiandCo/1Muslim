@@ -195,7 +195,7 @@ export function hudHudReserveSpokenPhotos<T extends HudHudCueImage>(
  if(!cap)return [];
  const unique=new Map<string,HudHudKeywordCue>();
  for(const cue of cues){
-  const key=cue.query.trim().toLowerCase();
+  const key=cue.query.trim().replace(/\s+/g," ").toLowerCase();
   if(key&&!unique.has(key))unique.set(key,cue);
  }
  const subjects=[...unique.values()];
@@ -221,7 +221,7 @@ export function hudHudReserveSpokenPhotos<T extends HudHudCueImage>(
   assetKey(photo.imageUrl)===assetKey(opening.imageUrl)))add(opening);
  for(const cue of subjects){
   if(chosen.length>=cap)break;
-  const candidate=assignments.get(cue.query.trim().toLowerCase());
+  const candidate=assignments.get(cue.query.trim().replace(/\s+/g," ").toLowerCase());
   if(candidate)add(candidate);
  }
  for(const photo of photos){
@@ -244,7 +244,7 @@ export function hudHudAssignSpokenPhotos<T extends HudHudCueImage>(
  const owners=new Map<string,string>();
  const candidates=new Map<string,{key:string;photo:T}[]>();
  for(const cue of cues){
-  const subject=cue.query.trim().toLowerCase();
+  const subject=cue.query.trim().replace(/\s+/g," ").toLowerCase();
   if(!subject||candidates.has(subject))continue;
   const seen=new Set<string>();
   candidates.set(subject,photos.flatMap(photo=>{
@@ -298,7 +298,7 @@ export function hudHudPhotoForSpokenChar<T extends HudHudCueImage>(
  const cues=hudHudVisualKeywordCues(question,narration,20);
  const cue=hudHudSpokenCueAtChar(cues,activeChar);
  if(!cue)return null;
- const photo=hudHudAssignSpokenPhotos(cues,photos).get(cue.query.trim().toLowerCase());
+ const photo=hudHudAssignSpokenPhotos(cues,photos).get(cue.query.trim().replace(/\s+/g," ").toLowerCase());
  return photo?{cue,photo}:null;
 }
 

@@ -775,8 +775,8 @@ test("Mounted presentation selects and prefetches from one cross-scene allocatio
  const component=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
  assert.ok(component.includes("scenes.flatMap(part=>hudHudVisualKeywordCues(question,part.narration||\"\",20))"));
  assert.ok(component.includes("return src?[{...item,imageUrl:src}]:[]"));
- assert.ok(component.includes("spokenAssignments.get(syncedCue.query.trim().toLowerCase())"));
- assert.ok(component.includes("spokenAssignments.get(next.query.trim().toLowerCase())"));
+ assert.ok(component.includes("spokenAssignments.get(syncedCue.query.trim().replace(/\\s+/g,\" \").toLowerCase())"));
+ assert.ok(component.includes("spokenAssignments.get(next.query.trim().replace(/\\s+/g,\" \").toLowerCase())"));
  const contenders=component.slice(component.indexOf("if(syncedCue){\n   if(syncedPhoto?.src)offer"),component.indexOf("  if(compound){",component.indexOf("if(syncedCue){\n   if(syncedPhoto?.src)offer")));
  assert.ok(contenders.includes('offer(syncedPhoto,"spoken")'));
  assert.ok(!contenders.includes("for(const item of mediaPhotos)"));
@@ -1932,4 +1932,23 @@ test("Shared opening coverage uses the same strict narrated evidence as segment 
  assert.equal(spokenPhotos.hudHudSharedOpeningCovered([...good.slice(0,2),...mixed],topic.query,key,[cue]),false);
  assert.equal(spokenPhotos.hudHudSharedOpeningCovered(good,topic.query,key,[cue]),true);
  assert.equal(spokenPhotos.hudHudSharedOpeningCovered([...good.slice(0,2),{...good[0],imageUrl:good[0].imageUrl+"?w=800"}],topic.query,key,[cue]),false);
+});
+
+test("Formatting aliases cannot consume another narration subject's reserved photo",()=>{
+ const prayer=HUDHUD_PUBLIC_PHOTO_TOPICS.find(topic=>topic.id==="salah-prayer");
+ const meals=HUDHUD_PUBLIC_PHOTO_TOPICS.find(topic=>topic.id==="halal-meals");
+ const cue=(query,spoken,start)=>({query,spoken,start,end:start+spoken.length,kind:"topic"});
+ const cues=[cue(prayer.query,"Planning Salah",0),cue("  "+prayer.query.toUpperCase().replace(/ /g,"  ")+"  ","Salah",120),cue(meals.query,"Halal food",240)];
+ const photo=(title,id)=>({title,imageUrl:"https://fixture.invalid/"+id+".jpg"});
+ const a=photo("Muslims praying in a mosque","prayer1");
+ const b=photo("Muslim prayer in mosque","prayer2");
+ const c=photo("Halal food picnic","meal");
+ const pool=[a,b,c],key=url=>url;
+ const assigned=spokenPhotos.hudHudAssignSpokenPhotos(cues,pool,key);
+ assert.equal(assigned.size,2);
+ assert.equal(assigned.get(prayer.query.toLowerCase()),a);
+ assert.equal(assigned.get(meals.query.toLowerCase()),c);
+ assert.deepEqual(spokenPhotos.hudHudReserveSpokenPhotos(pool,cues,2,key),[a,c]);
+ assert.deepEqual(spokenPhotos.hudHudReserveSpokenPhotos(pool,cues,3,key),[a,c,b]);
+ assert.deepEqual(spokenPhotos.hudHudReserveSpokenPhotos([a,b],cues,2,key),[a,b]);
 });
