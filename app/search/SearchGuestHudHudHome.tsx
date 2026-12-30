@@ -623,11 +623,9 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   };
  },[voiceOn]);
  useEffect(()=>()=>{++epoch.current;player.current?.dispose()},[]);
- // Reuse the ONE existing microphone for the extra blank touch surface.
+ // Reuse the existing recognizer without interrupting narration or film.
  const activateCommandMic=()=>{
   if(dictation.active)return;
-  welcomeInterrupted.current=true;
-  if(welcomeActive||speaking||storyboard?.playing)stop();
   dictation.ensureListening();
  };
  const narrateShop:HudHudShopVoice=async(text,{gesture,signal,onStart})=>{
