@@ -1,0 +1,1320 @@
+{
+  "images": [
+    {
+      "id": "abaya-black",
+      "alt": "Woman wearing a long black abaya and hijab in a white archway",
+      "photographer": "pixelhid",
+      "sourceUrl": "https://www.pexels.com/photo/elegant-woman-in-black-abaya-in-white-archway-37558001/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "blur": {
+        "file": "abaya-black-blur.webp",
+        "width": 32,
+        "height": 40
+      },
+      "variants": [
+        {
+          "file": "abaya-black-640.webp",
+          "width": 640,
+          "height": 800
+        },
+        {
+          "file": "abaya-black-1080.webp",
+          "width": 1080,
+          "height": 1350
+        },
+        {
+          "file": "abaya-black-1600.webp",
+          "width": 1600,
+          "height": 2000
+        }
+      ],
+      "avif": [
+        {
+          "file": "abaya-black-640.avif",
+          "width": 640,
+          "height": 800
+        },
+        {
+          "file": "abaya-black-1080.avif",
+          "width": 1080,
+          "height": 1350
+        },
+        {
+          "file": "abaya-black-1600.avif",
+          "width": 1600,
+          "height": 2000
+        }
+      ]
+    },
+    {
+      "id": "abaya-gold",
+      "alt": "Woman wearing a black abaya with gold embroidery and a matching hijab",
+      "photographer": "Bobography",
+      "sourceUrl": "https://www.pexels.com/photo/elegant-woman-in-traditional-black-abaya-37368651/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "blur": {
+        "file": "abaya-gold-blur.webp",
+        "width": 32,
+        "height": 46
+      },
+      "variants": [
+        {
+          "file": "abaya-gold-640.webp",
+          "width": 640,
+          "height": 916
+        },
+        {
+          "file": "abaya-gold-1080.webp",
+          "width": 1080,
+          "height": 1544
+        },
+        {
+          "file": "abaya-gold-1600.webp",
+          "width": 1600,
+          "height": 2288
+        }
+      ],
+      "avif": [
+        {
+          "file": "abaya-gold-640.avif",
+          "width": 640,
+          "height": 916
+        },
+        {
+          "file": "abaya-gold-1080.avif",
+          "width": 1080,
+          "height": 1544
+        },
+        {
+          "file": "abaya-gold-1600.avif",
+          "width": 1600,
+          "height": 2288
+        }
+      ]
+    },
+    {
+      "id": "abaya-texture",
+      "alt": "Woman wearing a black textured abaya against a neutral backdrop",
+      "photographer": "Kazys Photography",
+      "sourceUrl": "https://www.pexels.com/photo/elegant-woman-in-black-abaya-posing-indoors-32279508/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "blur": {
+        "file": "abaya-texture-blur.webp",
+        "width": 32,
+        "height": 48
+      },
+      "variants": [
+        {
+          "file": "abaya-texture-640.webp",
+          "width": 640,
+          "height": 960
+        },
+        {
+          "file": "abaya-texture-1080.webp",
+          "width": 1080,
+          "height": 1620
+        },
+        {
+          "file": "abaya-texture-1600.webp",
+          "width": 1600,
+          "height": 2400
+        }
+      ],
+      "avif": [
+        {
+          "file": "abaya-texture-640.avif",
+          "width": 640,
+          "height": 960
+        },
+        {
+          "file": "abaya-texture-1080.avif",
+          "width": 1080,
+          "height": 1620
+        },
+        {
+          "file": "abaya-texture-1600.avif",
+          "width": 1600,
+          "height": 2400
+        }
+      ]
+    },
+    {
+      "id": "alaqsa-courtyard",
+      "alt": "Stone courtyard of Al-Aqsa Mosque in Jerusalem with pigeons on the paving",
+      "photographer": "Sefa",
+      "sourceUrl": "https://www.pexels.com/photo/pigeons-in-courtyard-of-historic-mosque-32358284/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "blur": {
+        "file": "alaqsa-courtyard-blur.webp",
+        "width": 32,
+        "height": 48
+      },
+      "variants": [
+        {
+          "file": "alaqsa-courtyard-640.webp",
+          "width": 640,
+          "height": 964
+        },
+        {
+          "file": "alaqsa-courtyard-1080.webp",
+          "width": 1080,
+          "height": 1626
+        },
+        {
+          "file": "alaqsa-courtyard-1600.webp",
+          "width": 1600,
+          "height": 2408
+        }
+      ],
+      "avif": [
+        {
+          "file": "alaqsa-courtyard-640.avif",
+          "width": 640,
+          "height": 964
+        },
+        {
+          "file": "alaqsa-courtyard-1080.avif",
+          "width": 1080,
+          "height": 1626
+        },
+        {
+          "file": "alaqsa-courtyard-1600.avif",
+          "width": 1600,
+          "height": 2408
+        }
+      ]
+    },
+    {
+      "id": "attar-bottle",
+      "alt": "Small amber glass bottle of oil with a black cap on a white surface",
+      "photographer": "Eva Bronzini",
+      "sourceUrl": "https://www.pexels.com/photo/close-up-shot-of-small-bottle-on-white-surface-6915311/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "blur": {
+        "file": "attar-bottle-blur.webp",
+        "width": 32,
+        "height": 48
+      },
+      "variants": [
+        {
+          "file": "attar-bottle-640.webp",
+          "width": 640,
+          "height": 960
+        },
+        {
+          "file": "attar-bottle-1080.webp",
+          "width": 1080,
+          "height": 1620
+        },
+        {
+          "file": "attar-bottle-1600.webp",
+          "width": 1600,
+          "height": 2400
+        }
+      ],
+      "avif": [
+        {
+          "file": "attar-bottle-640.avif",
+          "width": 640,
+          "height": 960
+        },
+        {
+          "file": "attar-bottle-1080.avif",
+          "width": 1080,
+          "height": 1620
+        },
+        {
+          "file": "attar-bottle-1600.avif",
+          "width": 1600,
+          "height": 2400
+        }
+      ]
+    },
+    {
+      "id": "attar-dropper",
+      "alt": "Amber glass dropper bottle of oil casting a warm shadow",
+      "photographer": "Ksenia Chernaya",
+      "sourceUrl": "https://www.pexels.com/photo/bottle-of-essential-oil-in-close-up-shot-8054395/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "blur": {
+        "file": "attar-dropper-blur.webp",
+        "width": 32,
+        "height": 48
+      },
+      "variants": [
+        {
+          "file": "attar-dropper-640.webp",
+          "width": 640,
+          "height": 958
+        },
+        {
+          "file": "attar-dropper-1080.webp",
+          "width": 1080,
+          "height": 1618
+        },
+        {
+          "file": "attar-dropper-1600.webp",
+          "width": 1600,
+          "height": 2396
+        }
+      ],
+      "avif": [
+        {
+          "file": "attar-dropper-640.avif",
+          "width": 640,
+          "height": 958
+        },
+        {
+          "file": "attar-dropper-1080.avif",
+          "width": 1080,
+          "height": 1618
+        },
+        {
+          "file": "attar-dropper-1600.avif",
+          "width": 1600,
+          "height": 2396
+        }
+      ]
+    },
+    {
+      "id": "baby-clothes",
+      "alt": "Soft baby clothes laid out on a beige bedspread",
+      "photographer": "Polina Tankilevitch",
+      "sourceUrl": "https://www.pexels.com/photo/clothes-for-newborn-placed-on-bed-3875082/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "blur": {
+        "file": "baby-clothes-blur.webp",
+        "width": 32,
+        "height": 22
+      },
+      "variants": [
+        {
+          "file": "baby-clothes-640.webp",
+          "width": 640,
+          "height": 426
+        },
+        {
+          "file": "baby-clothes-1080.webp",
+          "width": 1080,
+          "height": 720
+        },
+        {
+          "file": "baby-clothes-1600.webp",
+          "width": 1600,
+          "height": 1066
+        }
+      ],
+      "avif": [
+        {
+          "file": "baby-clothes-640.avif",
+          "width": 640,
+          "height": 426
+        },
+        {
+          "file": "baby-clothes-1080.avif",
+          "width": 1080,
+          "height": 720
+        },
+        {
+          "file": "baby-clothes-1600.avif",
+          "width": 1600,
+          "height": 1066
+        }
+      ]
+    },
+    {
+      "id": "books-stack",
+      "alt": "Stack of hardcover books with no readable titles",
+      "photographer": "Zehra Güven",
+      "sourceUrl": "https://www.pexels.com/photo/stack-of-vintage-books-in-cozy-library-28649539/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "blur": {
+        "file": "books-stack-blur.webp",
+        "width": 32,
+        "height": 48
+      },
+      "variants": [
+        {
+          "file": "books-stack-640.webp",
+          "width": 640,
+          "height": 960
+        },
+        {
+          "file": "books-stack-1080.webp",
+          "width": 1080,
+          "height": 1620
+        },
+        {
+          "file": "books-stack-1600.webp",
+          "width": 1600,
+          "height": 2400
+        }
+      ],
+      "avif": [
+        {
+          "file": "books-stack-640.avif",
+          "width": 640,
+          "height": 960
+        },
+        {
+          "file": "books-stack-1080.avif",
+          "width": 1080,
+          "height": 1620
+        },
+        {
+          "file": "books-stack-1600.avif",
+          "width": 1600,
+          "height": 2400
+        }
+      ]
+    },
+    {
+      "id": "dome-tiles",
+      "alt": "Blue and white tilework and a latticed window on the Dome of the Rock",
+      "photographer": "Eser Tokas",
+      "sourceUrl": "https://www.pexels.com/photo/intricate-islamic-tile-architecture-of-dome-of-the-rock-40755906/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "blur": {
+        "file": "dome-tiles-blur.webp",
+        "width": 32,
+        "height": 56
+      },
+      "variants": [
+        {
+          "file": "dome-tiles-640.webp",
+          "width": 640,
+          "height": 1138
+        },
+        {
+          "file": "dome-tiles-1080.webp",
+          "width": 1080,
+          "height": 1920
+        },
+        {
+          "file": "dome-tiles-1600.webp",
+          "width": 1600,
+          "height": 2844
+        }
+      ],
+      "avif": [
+        {
+          "file": "dome-tiles-640.avif",
+          "width": 640,
+          "height": 1138
+        },
+        {
+          "file": "dome-tiles-1080.avif",
+          "width": 1080,
+          "height": 1920
+        },
+        {
+          "file": "dome-tiles-1600.avif",
+          "width": 1600,
+          "height": 2844
+        }
+      ]
+    },
+    {
+      "id": "folded-carpets",
+      "alt": "Stack of folded patterned carpets showing woven edges",
+      "photographer": "Dastan Khdir",
+      "sourceUrl": "https://www.pexels.com/photo/stack-of-folded-carpets-9678933/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "blur": {
+        "file": "folded-carpets-blur.webp",
+        "width": 32,
+        "height": 48
+      },
+      "variants": [
+        {
+          "file": "folded-carpets-640.webp",
+          "width": 640,
+          "height": 960
+        },
+        {
+          "file": "folded-carpets-1080.webp",
+          "width": 1080,
+          "height": 1620
+        },
+        {
+          "file": "folded-carpets-1600.webp",
+          "width": 1600,
+          "height": 2400
+        }
+      ],
+      "avif": [
+        {
+          "file": "folded-carpets-640.avif",
+          "width": 640,
+          "height": 960
+        },
+        {
+          "file": "folded-carpets-1080.avif",
+          "width": 1080,
+          "height": 1620
+        },
+        {
+          "file": "folded-carpets-1600.avif",
+          "width": 1600,
+          "height": 2400
+        }
+      ]
+    },
+    {
+      "id": "gift",
+      "alt": "Wrapped gift box with a white ribbon beside folded textiles and a candle",
+      "photographer": "Gülşah Aydoğan",
+      "sourceUrl": "https://www.pexels.com/photo/cozy-gift-set-with-candle-and-textiles-30263632/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "blur": {
+        "file": "gift-blur.webp",
+        "width": 32,
+        "height": 46
+      },
+      "variants": [
+        {
+          "file": "gift-640.webp",
+          "width": 640,
+          "height": 926
+        },
+        {
+          "file": "gift-1080.webp",
+          "width": 1080,
+          "height": 1562
+        },
+        {
+          "file": "gift-1600.webp",
+          "width": 1600,
+          "height": 2314
+        }
+      ],
+      "avif": [
+        {
+          "file": "gift-640.avif",
+          "width": 640,
+          "height": 926
+        },
+        {
+          "file": "gift-1080.avif",
+          "width": 1080,
+          "height": 1562
+        },
+        {
+          "file": "gift-1600.avif",
+          "width": 1600,
+          "height": 2314
+        }
+      ]
+    },
+    {
+      "id": "hijab-white",
+      "alt": "Close-up of a white hijab and embroidered modest dress",
+      "photographer": "Baku Kerimbekova",
+      "sourceUrl": "https://www.pexels.com/photo/elegant-white-dress-and-hijab-close-up-32856244/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "blur": {
+        "file": "hijab-white-blur.webp",
+        "width": 32,
+        "height": 48
+      },
+      "variants": [
+        {
+          "file": "hijab-white-640.webp",
+          "width": 640,
+          "height": 960
+        },
+        {
+          "file": "hijab-white-1080.webp",
+          "width": 1080,
+          "height": 1620
+        },
+        {
+          "file": "hijab-white-1600.webp",
+          "width": 1600,
+          "height": 2400
+        }
+      ],
+      "avif": [
+        {
+          "file": "hijab-white-640.avif",
+          "width": 640,
+          "height": 960
+        },
+        {
+          "file": "hijab-white-1080.avif",
+          "width": 1080,
+          "height": 1620
+        },
+        {
+          "file": "hijab-white-1600.avif",
+          "width": 1600,
+          "height": 2400
+        }
+      ]
+    },
+    {
+      "id": "jewelry-chain",
+      "alt": "Delicate gold chain necklace on white textured fabric",
+      "photographer": "Harper Sunday",
+      "sourceUrl": "https://www.pexels.com/photo/gold-necklace-on-white-textile-9482097/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "blur": {
+        "file": "jewelry-chain-blur.webp",
+        "width": 32,
+        "height": 48
+      },
+      "variants": [
+        {
+          "file": "jewelry-chain-640.webp",
+          "width": 640,
+          "height": 960
+        },
+        {
+          "file": "jewelry-chain-1080.webp",
+          "width": 1080,
+          "height": 1620
+        },
+        {
+          "file": "jewelry-chain-1600.webp",
+          "width": 1600,
+          "height": 2400
+        }
+      ],
+      "avif": [
+        {
+          "file": "jewelry-chain-640.avif",
+          "width": 640,
+          "height": 960
+        },
+        {
+          "file": "jewelry-chain-1080.avif",
+          "width": 1080,
+          "height": 1620
+        },
+        {
+          "file": "jewelry-chain-1600.avif",
+          "width": 1600,
+          "height": 2400
+        }
+      ]
+    },
+    {
+      "id": "jewelry-gold",
+      "alt": "Thin gold necklace displayed on a white stand",
+      "photographer": "Melike B",
+      "sourceUrl": "https://www.pexels.com/photo/gold-necklace-on-white-platform-12194385/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "blur": {
+        "file": "jewelry-gold-blur.webp",
+        "width": 32,
+        "height": 38
+      },
+      "variants": [
+        {
+          "file": "jewelry-gold-640.webp",
+          "width": 640,
+          "height": 742
+        },
+        {
+          "file": "jewelry-gold-1080.webp",
+          "width": 1080,
+          "height": 1252
+        },
+        {
+          "file": "jewelry-gold-1600.webp",
+          "width": 1600,
+          "height": 1856
+        }
+      ],
+      "avif": [
+        {
+          "file": "jewelry-gold-640.avif",
+          "width": 640,
+          "height": 742
+        },
+        {
+          "file": "jewelry-gold-1080.avif",
+          "width": 1080,
+          "height": 1252
+        },
+        {
+          "file": "jewelry-gold-1600.avif",
+          "width": 1600,
+          "height": 1856
+        }
+      ]
+    },
+    {
+      "id": "kids-books",
+      "alt": "Children's books standing on a wooden shelf",
+      "photographer": "RDNE Stock project",
+      "sourceUrl": "https://www.pexels.com/photo/books-on-brown-wooden-shelf-8364055/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "blur": {
+        "file": "kids-books-blur.webp",
+        "width": 32,
+        "height": 22
+      },
+      "variants": [
+        {
+          "file": "kids-books-640.webp",
+          "width": 640,
+          "height": 426
+        },
+        {
+          "file": "kids-books-1080.webp",
+          "width": 1080,
+          "height": 720
+        },
+        {
+          "file": "kids-books-1600.webp",
+          "width": 1600,
+          "height": 1066
+        }
+      ],
+      "avif": [
+        {
+          "file": "kids-books-640.avif",
+          "width": 640,
+          "height": 426
+        },
+        {
+          "file": "kids-books-1080.avif",
+          "width": 1080,
+          "height": 720
+        },
+        {
+          "file": "kids-books-1600.avif",
+          "width": 1600,
+          "height": 1066
+        }
+      ]
+    },
+    {
+      "id": "kufi",
+      "alt": "Side view of a man wearing a white kufi and modest clothing",
+      "photographer": "Fahad Puthawala",
+      "sourceUrl": "https://www.pexels.com/photo/bearded-brunette-in-kufi-hat-22366009/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "blur": {
+        "file": "kufi-blur.webp",
+        "width": 32,
+        "height": 22
+      },
+      "variants": [
+        {
+          "file": "kufi-640.webp",
+          "width": 640,
+          "height": 426
+        },
+        {
+          "file": "kufi-1080.webp",
+          "width": 1080,
+          "height": 720
+        },
+        {
+          "file": "kufi-1600.webp",
+          "width": 1600,
+          "height": 1066
+        }
+      ],
+      "avif": [
+        {
+          "file": "kufi-640.avif",
+          "width": 640,
+          "height": 426
+        },
+        {
+          "file": "kufi-1080.avif",
+          "width": 1080,
+          "height": 720
+        },
+        {
+          "file": "kufi-1600.avif",
+          "width": 1600,
+          "height": 1066
+        }
+      ]
+    },
+    {
+      "id": "modest-scarves",
+      "alt": "Folded neutral scarves stacked on a round table",
+      "photographer": "Tijana Drndarski",
+      "sourceUrl": "https://www.pexels.com/photo/folded-scarf-on-a-round-table-near-white-wall-5475167/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "blur": {
+        "file": "modest-scarves-blur.webp",
+        "width": 32,
+        "height": 48
+      },
+      "variants": [
+        {
+          "file": "modest-scarves-640.webp",
+          "width": 640,
+          "height": 960
+        },
+        {
+          "file": "modest-scarves-1080.webp",
+          "width": 1080,
+          "height": 1620
+        },
+        {
+          "file": "modest-scarves-1600.webp",
+          "width": 1600,
+          "height": 2400
+        }
+      ],
+      "avif": [
+        {
+          "file": "modest-scarves-640.avif",
+          "width": 640,
+          "height": 960
+        },
+        {
+          "file": "modest-scarves-1080.avif",
+          "width": 1080,
+          "height": 1620
+        },
+        {
+          "file": "modest-scarves-1600.avif",
+          "width": 1600,
+          "height": 2400
+        }
+      ]
+    },
+    {
+      "id": "prayer-rugs",
+      "alt": "Close-up of patterned prayer rugs with white fringe on a quilted surface",
+      "photographer": "Arif Syuhada",
+      "sourceUrl": "https://www.pexels.com/photo/close-up-photo-of-assorted-prayer-rugs-5580148/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "blur": {
+        "file": "prayer-rugs-blur.webp",
+        "width": 32,
+        "height": 22
+      },
+      "variants": [
+        {
+          "file": "prayer-rugs-640.webp",
+          "width": 640,
+          "height": 426
+        },
+        {
+          "file": "prayer-rugs-1080.webp",
+          "width": 1080,
+          "height": 720
+        },
+        {
+          "file": "prayer-rugs-1600.webp",
+          "width": 1600,
+          "height": 1066
+        }
+      ],
+      "avif": [
+        {
+          "file": "prayer-rugs-640.avif",
+          "width": 640,
+          "height": 426
+        },
+        {
+          "file": "prayer-rugs-1080.avif",
+          "width": 1080,
+          "height": 720
+        },
+        {
+          "file": "prayer-rugs-1600.avif",
+          "width": 1600,
+          "height": 1066
+        }
+      ]
+    },
+    {
+      "id": "quran-cover",
+      "alt": "Open Quran with a green and gold cover and printed Arabic pages",
+      "photographer": "Zeynep Sude Emek",
+      "sourceUrl": "https://www.pexels.com/photo/close-up-of-opened-koran-book-20784677/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "blur": {
+        "file": "quran-cover-blur.webp",
+        "width": 32,
+        "height": 22
+      },
+      "variants": [
+        {
+          "file": "quran-cover-640.webp",
+          "width": 640,
+          "height": 426
+        },
+        {
+          "file": "quran-cover-1080.webp",
+          "width": 1080,
+          "height": 720
+        },
+        {
+          "file": "quran-cover-1600.webp",
+          "width": 1600,
+          "height": 1066
+        }
+      ],
+      "avif": [
+        {
+          "file": "quran-cover-640.avif",
+          "width": 640,
+          "height": 426
+        },
+        {
+          "file": "quran-cover-1080.avif",
+          "width": 1080,
+          "height": 720
+        },
+        {
+          "file": "quran-cover-1600.avif",
+          "width": 1600,
+          "height": 1066
+        }
+      ]
+    },
+    {
+      "id": "quran-open",
+      "alt": "Open printed Quran showing Arabic pages with a decorative border",
+      "photographer": "Zeynep Sude Emek",
+      "sourceUrl": "https://www.pexels.com/photo/close-up-of-koran-book-20784662/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "blur": {
+        "file": "quran-open-blur.webp",
+        "width": 32,
+        "height": 48
+      },
+      "variants": [
+        {
+          "file": "quran-open-640.webp",
+          "width": 640,
+          "height": 960
+        },
+        {
+          "file": "quran-open-1080.webp",
+          "width": 1080,
+          "height": 1620
+        },
+        {
+          "file": "quran-open-1600.webp",
+          "width": 1600,
+          "height": 2400
+        }
+      ],
+      "avif": [
+        {
+          "file": "quran-open-640.avif",
+          "width": 640,
+          "height": 960
+        },
+        {
+          "file": "quran-open-1080.avif",
+          "width": 1080,
+          "height": 1620
+        },
+        {
+          "file": "quran-open-1600.avif",
+          "width": 1600,
+          "height": 2400
+        }
+      ]
+    },
+    {
+      "id": "ramadan-iftar",
+      "alt": "Dates, tea, and prayer beads arranged on a white surface",
+      "photographer": "hello aesthe",
+      "sourceUrl": "https://www.pexels.com/photo/cup-bowl-and-rosary-15707371/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "blur": {
+        "file": "ramadan-iftar-blur.webp",
+        "width": 32,
+        "height": 22
+      },
+      "variants": [
+        {
+          "file": "ramadan-iftar-640.webp",
+          "width": 640,
+          "height": 426
+        },
+        {
+          "file": "ramadan-iftar-1080.webp",
+          "width": 1080,
+          "height": 720
+        },
+        {
+          "file": "ramadan-iftar-1600.webp",
+          "width": 1600,
+          "height": 1066
+        }
+      ],
+      "avif": [
+        {
+          "file": "ramadan-iftar-640.avif",
+          "width": 640,
+          "height": 426
+        },
+        {
+          "file": "ramadan-iftar-1080.avif",
+          "width": 1080,
+          "height": 720
+        },
+        {
+          "file": "ramadan-iftar-1600.avif",
+          "width": 1600,
+          "height": 1066
+        }
+      ]
+    },
+    {
+      "id": "ramadan-lantern",
+      "alt": "Dates in a metal bowl beside a pierced lantern on patterned cloth",
+      "photographer": "mohammad ramezani",
+      "sourceUrl": "https://www.pexels.com/photo/dates-in-bowl-and-candle-lantern-15807107/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "blur": {
+        "file": "ramadan-lantern-blur.webp",
+        "width": 32,
+        "height": 22
+      },
+      "variants": [
+        {
+          "file": "ramadan-lantern-640.webp",
+          "width": 640,
+          "height": 426
+        },
+        {
+          "file": "ramadan-lantern-1080.webp",
+          "width": 1080,
+          "height": 720
+        },
+        {
+          "file": "ramadan-lantern-1600.webp",
+          "width": 1600,
+          "height": 1066
+        }
+      ],
+      "avif": [
+        {
+          "file": "ramadan-lantern-640.avif",
+          "width": 640,
+          "height": 426
+        },
+        {
+          "file": "ramadan-lantern-1080.avif",
+          "width": 1080,
+          "height": 720
+        },
+        {
+          "file": "ramadan-lantern-1600.avif",
+          "width": 1600,
+          "height": 1066
+        }
+      ]
+    },
+    {
+      "id": "rehal",
+      "alt": "Empty carved wooden book stand on a patterned rug",
+      "photographer": "Yasir Burić",
+      "sourceUrl": "https://www.pexels.com/photo/intricate-wooden-book-stand-in-a-peaceful-setting-35382434/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "blur": {
+        "file": "rehal-blur.webp",
+        "width": 32,
+        "height": 42
+      },
+      "variants": [
+        {
+          "file": "rehal-640.webp",
+          "width": 640,
+          "height": 854
+        },
+        {
+          "file": "rehal-1080.webp",
+          "width": 1080,
+          "height": 1440
+        },
+        {
+          "file": "rehal-1600.webp",
+          "width": 1600,
+          "height": 2134
+        }
+      ],
+      "avif": [
+        {
+          "file": "rehal-640.avif",
+          "width": 640,
+          "height": 854
+        },
+        {
+          "file": "rehal-1080.avif",
+          "width": 1080,
+          "height": 1440
+        },
+        {
+          "file": "rehal-1600.avif",
+          "width": 1600,
+          "height": 2134
+        }
+      ]
+    },
+    {
+      "id": "rolled-rug",
+      "alt": "Rolled patterned rug resting on a light indoor surface",
+      "photographer": "Abdul Rehman Malik",
+      "sourceUrl": "https://www.pexels.com/photo/intricately-designed-rolled-persian-rug-indoors-41010875/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "blur": {
+        "file": "rolled-rug-blur.webp",
+        "width": 32,
+        "height": 22
+      },
+      "variants": [
+        {
+          "file": "rolled-rug-640.webp",
+          "width": 640,
+          "height": 426
+        },
+        {
+          "file": "rolled-rug-1080.webp",
+          "width": 1080,
+          "height": 720
+        },
+        {
+          "file": "rolled-rug-1600.webp",
+          "width": 1600,
+          "height": 1066
+        }
+      ],
+      "avif": [
+        {
+          "file": "rolled-rug-640.avif",
+          "width": 640,
+          "height": 426
+        },
+        {
+          "file": "rolled-rug-1080.avif",
+          "width": 1080,
+          "height": 720
+        },
+        {
+          "file": "rolled-rug-1600.avif",
+          "width": 1600,
+          "height": 1066
+        }
+      ]
+    },
+    {
+      "id": "tasbih",
+      "alt": "Prayer beads with tassels resting on folded neutral fabric",
+      "photographer": "neslihan",
+      "sourceUrl": "https://www.pexels.com/photo/tasbihs-prayer-beads-on-fabrics-15924019/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "blur": {
+        "file": "tasbih-blur.webp",
+        "width": 32,
+        "height": 48
+      },
+      "variants": [
+        {
+          "file": "tasbih-640.webp",
+          "width": 640,
+          "height": 960
+        },
+        {
+          "file": "tasbih-1080.webp",
+          "width": 1080,
+          "height": 1620
+        },
+        {
+          "file": "tasbih-1600.webp",
+          "width": 1600,
+          "height": 2400
+        }
+      ],
+      "avif": [
+        {
+          "file": "tasbih-640.avif",
+          "width": 640,
+          "height": 960
+        },
+        {
+          "file": "tasbih-1080.avif",
+          "width": 1080,
+          "height": 1620
+        },
+        {
+          "file": "tasbih-1600.avif",
+          "width": 1600,
+          "height": 2400
+        }
+      ]
+    },
+    {
+      "id": "tasbih-close",
+      "alt": "Close-up of wooden prayer beads with a tassel",
+      "photographer": "Alexey Demidov",
+      "sourceUrl": "https://www.pexels.com/photo/prayer-beads-in-close-up-11558372/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "blur": {
+        "file": "tasbih-close-blur.webp",
+        "width": 32,
+        "height": 48
+      },
+      "variants": [
+        {
+          "file": "tasbih-close-640.webp",
+          "width": 640,
+          "height": 960
+        },
+        {
+          "file": "tasbih-close-1080.webp",
+          "width": 1080,
+          "height": 1620
+        },
+        {
+          "file": "tasbih-close-1600.webp",
+          "width": 1600,
+          "height": 2400
+        }
+      ],
+      "avif": [
+        {
+          "file": "tasbih-close-640.avif",
+          "width": 640,
+          "height": 960
+        },
+        {
+          "file": "tasbih-close-1080.avif",
+          "width": 1080,
+          "height": 1620
+        },
+        {
+          "file": "tasbih-close-1600.avif",
+          "width": 1600,
+          "height": 2400
+        }
+      ]
+    },
+    {
+      "id": "thobe",
+      "alt": "Man in a white thobe standing with eyes closed against a plain wall",
+      "photographer": "Michael Burrows",
+      "sourceUrl": "https://www.pexels.com/photo/man-in-white-thobe-praying-7129588/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "blur": {
+        "file": "thobe-blur.webp",
+        "width": 32,
+        "height": 48
+      },
+      "variants": [
+        {
+          "file": "thobe-640.webp",
+          "width": 640,
+          "height": 960
+        },
+        {
+          "file": "thobe-1080.webp",
+          "width": 1080,
+          "height": 1620
+        },
+        {
+          "file": "thobe-1600.webp",
+          "width": 1600,
+          "height": 2400
+        }
+      ],
+      "avif": [
+        {
+          "file": "thobe-640.avif",
+          "width": 640,
+          "height": 960
+        },
+        {
+          "file": "thobe-1080.avif",
+          "width": 1080,
+          "height": 1620
+        },
+        {
+          "file": "thobe-1600.avif",
+          "width": 1600,
+          "height": 2400
+        }
+      ]
+    },
+    {
+      "id": "thobe-prayer",
+      "alt": "Man in a white thobe and kufi kneeling in prayer",
+      "photographer": "Alena Darmel",
+      "sourceUrl": "https://www.pexels.com/photo/man-in-white-thobe-kneeling-and-bowing-down-8164366/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "blur": {
+        "file": "thobe-prayer-blur.webp",
+        "width": 32,
+        "height": 48
+      },
+      "variants": [
+        {
+          "file": "thobe-prayer-640.webp",
+          "width": 640,
+          "height": 960
+        },
+        {
+          "file": "thobe-prayer-1080.webp",
+          "width": 1080,
+          "height": 1620
+        },
+        {
+          "file": "thobe-prayer-1600.webp",
+          "width": 1600,
+          "height": 2400
+        }
+      ],
+      "avif": [
+        {
+          "file": "thobe-prayer-640.avif",
+          "width": 640,
+          "height": 960
+        },
+        {
+          "file": "thobe-prayer-1080.avif",
+          "width": 1080,
+          "height": 1620
+        },
+        {
+          "file": "thobe-prayer-1600.avif",
+          "width": 1600,
+          "height": 2400
+        }
+      ]
+    }
+  ]
+}
