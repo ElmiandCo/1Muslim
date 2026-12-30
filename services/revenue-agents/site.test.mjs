@@ -76,7 +76,7 @@ test("site build is deterministic, disclosed, tagged and free of external script
    assert.doesNotMatch(visible,/\b(?:bestselling|bestseller|trending)\b/i);
   }
   const sitemap=readFileSync(join(a,"sitemap.xml"),"utf8");
-  assert.equal(SITE_ORIGIN,"https://muslim-shop.apps.grok.bot");
+  assert.equal(SITE_ORIGIN,"https://muzapp.app");
   assert.match(sitemap,new RegExp(SITE_ORIGIN.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")));
   assert.doesNotMatch(sitemap,/buying-guide\.invalid/);
   assert.match(readFileSync(join(a,"index.html"),"utf8"),new RegExp(`rel="canonical" href="${SITE_ORIGIN}/"`));
