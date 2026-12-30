@@ -60,3 +60,29 @@ test('decoded evidence actually changes the selected continuity edit, preserving
  const bytes=Buffer.alloc(32);
  await assert.rejects(selectDecodedBestCut([a,{...b,bytes,sha256:digest(bytes)}],binding,{...plan,candidates:plan.candidates.map(x=>x.takeId==='b'?{...x,sha256:digest(bytes)}:x)},config),/quality-decode-failed/);
 });
+
+test('sustained decoded brightness flicker loses to a clean alternative without banning intentional flashes',async()=>{
+ const a=take('flicker','nullsrc=s=320x240:r=24,geq=lum=128+90*cos(PI*N):cb=128:cr=128');
+ const b=take('clean','color=white:s=320x240:r=24');
+ const e=await inspectBestCutTake(a,binding,config);
+ const c={...range(a),quality:100};
+ const s=scoreBestCutRange(e,c,{visible:true,motion:false});
+ assert.equal(s.metrics.rapidLumaReversalFraction,1);
+ assert.equal(s.candidate.quality,65);
+ assert.equal(s.rejected,false);
+ assert.equal(scoreBestCutRange(e,c,{visible:false,motion:false}).candidate.quality,100);
+ assert.equal(scoreBestCutRange(e,{...c,end:5},{visible:true,motion:false}).candidate.quality,100);
+ const check=means=>{
+  const observations=means.map((mean,i)=>({mean,dark:Number(mean<=12),delta:i?Math.abs(mean-means[i-1]):null}));
+  const evidence={...e,frames:means.length,observations};
+  assert.equal(scoreBestCutRange(evidence,{...c,end:means.length},{visible:true,motion:false}).candidate.quality,100);
+ };
+ check([100,100,100,230,100,100,100,100]);
+ check([30,30,30,220,220,220,220,220]);
+ check([30,85,140,195,250,250,250,250]);
+ const candidate=(t,beat,start,end,quality,entry,exit)=>({takeId:t.id,sha256:t.sha256,beat,start,end,quality,entry,exit,visible:true,motion:false});
+ const result=await selectDecodedBestCut([a,b],binding,{beats:['setup','action'],minFrames:48,maxFrames:48,candidates:[candidate(b,'setup',0,24,95,'start','middle'),candidate(a,'action',0,24,100,'middle','end'),candidate(b,'action',24,48,80,'middle','end')]},config);
+ assert.deepEqual(result.decision.segments.map(x=>[x.takeId,x.start,x.end]),[['clean',0,24],['clean',24,48]]);
+ assert.equal(result.report[1].candidate.quality,65);
+ assert.equal(result.report[1].rejected,false);
+});
