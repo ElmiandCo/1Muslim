@@ -27,6 +27,7 @@ export function buildSite(outDir=DIST){
  writeTo("sitemap.xml",renderSitemap(paths));
  writeTo("robots.txt","User-agent: *\nDisallow: /\n");
  cpSync(join(here,"styles.css"),join(target,"styles.css"));
+ cpSync(join(here,"images"),join(target,"images"),{recursive:true});
  writeFileSync(join(target,"build-manifest.json"),JSON.stringify({pages:paths,unpublished:true},null,2)+"\n");
  return {outDir:target,pages:paths,content};
 }

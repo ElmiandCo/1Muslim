@@ -10,7 +10,7 @@ From the repository root, using Node 22:
 node services/revenue-agents/site/build.mjs
 ```
 
-The build writes HTML, CSS, sitemap and a manifest to `services/revenue-agents/site/dist/`. That folder is generated and is not committed.
+The build writes HTML, CSS, local images, sitemap and a manifest to `services/revenue-agents/site/dist/`. That folder is generated and is not committed. Source photographs live in `site/images/` as responsive WebP files. Photographer, source URL and license for each photograph are recorded in `site/credits.json` and shown on the about page.
 
 Open `site/dist/index.html` through a local static server if you want clean paths, for example:
 
@@ -41,3 +41,4 @@ Do not publish until every item is done:
 6. Confirm there are still no tracking scripts, cookies or wired newsletter forms unless separately approved.
 7. Confirm Pinterest, X, Instagram, shorts and newsletter drafts still point at the approved site paths and remain unpublished until owner approval.
 8. Keep paid providers, ads and automated posting off.
+9. Confirm every page still uses a local Open Graph image, and that the about-page credits still match `site/credits.json`.

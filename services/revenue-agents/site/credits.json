@@ -1,0 +1,529 @@
+{
+  "images": [
+    {
+      "id": "alaqsa-courtyard",
+      "alt": "Stone courtyard of Al-Aqsa Mosque in Jerusalem with pigeons on the paving",
+      "photographer": "Sefa",
+      "sourceUrl": "https://www.pexels.com/photo/pigeons-in-courtyard-of-historic-mosque-32358284/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "variants": [
+        {
+          "file": "alaqsa-courtyard-480.webp",
+          "width": 480,
+          "height": 722
+        },
+        {
+          "file": "alaqsa-courtyard-960.webp",
+          "width": 960,
+          "height": 1446
+        },
+        {
+          "file": "alaqsa-courtyard-1600.webp",
+          "width": 1600,
+          "height": 2410
+        }
+      ]
+    },
+    {
+      "id": "books-spines",
+      "alt": "Stack of worn hardcover books with Latin titles on the spines",
+      "photographer": "Antonio Mena",
+      "sourceUrl": "https://www.pexels.com/photo/vintage-hardcover-books-stacked-in-library-setting-33352857/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "variants": [
+        {
+          "file": "books-spines-480.webp",
+          "width": 480,
+          "height": 644
+        },
+        {
+          "file": "books-spines-960.webp",
+          "width": 960,
+          "height": 1288
+        },
+        {
+          "file": "books-spines-1600.webp",
+          "width": 1600,
+          "height": 2146
+        }
+      ]
+    },
+    {
+      "id": "books-stack",
+      "alt": "Tall stack of hardcover books with no readable titles",
+      "photographer": "Zehra Güven",
+      "sourceUrl": "https://www.pexels.com/photo/stack-of-vintage-books-in-cozy-library-28649539/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "variants": [
+        {
+          "file": "books-stack-480.webp",
+          "width": 480,
+          "height": 720
+        },
+        {
+          "file": "books-stack-960.webp",
+          "width": 960,
+          "height": 1440
+        },
+        {
+          "file": "books-stack-1600.webp",
+          "width": 1600,
+          "height": 2400
+        }
+      ]
+    },
+    {
+      "id": "dome-tiles",
+      "alt": "Blue and white tilework and a latticed window on the Dome of the Rock",
+      "photographer": "Eser Tokas",
+      "sourceUrl": "https://www.pexels.com/photo/intricate-islamic-tile-architecture-of-dome-of-the-rock-40755906/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "variants": [
+        {
+          "file": "dome-tiles-480.webp",
+          "width": 480,
+          "height": 854
+        },
+        {
+          "file": "dome-tiles-960.webp",
+          "width": 960,
+          "height": 1706
+        },
+        {
+          "file": "dome-tiles-1600.webp",
+          "width": 1600,
+          "height": 2844
+        }
+      ]
+    },
+    {
+      "id": "fabrics",
+      "alt": "Stack of folded neutral fabrics showing different weaves and textures",
+      "photographer": "Madison Inouye",
+      "sourceUrl": "https://www.pexels.com/photo/piled-of-folded-textiles-1937336/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "variants": [
+        {
+          "file": "fabrics-480.webp",
+          "width": 480,
+          "height": 320
+        },
+        {
+          "file": "fabrics-960.webp",
+          "width": 960,
+          "height": 640
+        },
+        {
+          "file": "fabrics-1600.webp",
+          "width": 1600,
+          "height": 1068
+        }
+      ]
+    },
+    {
+      "id": "folded-carpets",
+      "alt": "Stack of folded patterned carpets showing woven edges",
+      "photographer": "Dastan Khdir",
+      "sourceUrl": "https://www.pexels.com/photo/stack-of-folded-carpets-9678933/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "variants": [
+        {
+          "file": "folded-carpets-480.webp",
+          "width": 480,
+          "height": 720
+        },
+        {
+          "file": "folded-carpets-960.webp",
+          "width": 960,
+          "height": 1440
+        },
+        {
+          "file": "folded-carpets-1600.webp",
+          "width": 1600,
+          "height": 2400
+        }
+      ]
+    },
+    {
+      "id": "gift",
+      "alt": "Wrapped gift box with a white ribbon beside folded textiles and a candle",
+      "photographer": "Gülşah Aydoğan",
+      "sourceUrl": "https://www.pexels.com/photo/cozy-gift-set-with-candle-and-textiles-30263632/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "variants": [
+        {
+          "file": "gift-480.webp",
+          "width": 480,
+          "height": 694
+        },
+        {
+          "file": "gift-960.webp",
+          "width": 960,
+          "height": 1388
+        },
+        {
+          "file": "gift-1600.webp",
+          "width": 1600,
+          "height": 2314
+        }
+      ]
+    },
+    {
+      "id": "hero-hall",
+      "alt": "Sunlit stone corridor with pointed arches and hanging lanterns",
+      "photographer": "Niklas Weiss",
+      "sourceUrl": "https://unsplash.com/photos/9b1N1D3aw14",
+      "license": "Unsplash License",
+      "licenseUrl": "https://unsplash.com/license",
+      "variants": [
+        {
+          "file": "hero-hall-480.webp",
+          "width": 480,
+          "height": 720
+        },
+        {
+          "file": "hero-hall-960.webp",
+          "width": 960,
+          "height": 1440
+        },
+        {
+          "file": "hero-hall-1600.webp",
+          "width": 1600,
+          "height": 2400
+        }
+      ]
+    },
+    {
+      "id": "hijab",
+      "alt": "Woman in a hijab and long modest dress photographing a mosque courtyard",
+      "photographer": "hicret",
+      "sourceUrl": "https://www.pexels.com/photo/woman-in-hijab-taking-pictures-of-mosque-courtyard-17895844/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "variants": [
+        {
+          "file": "hijab-480.webp",
+          "width": 480,
+          "height": 720
+        },
+        {
+          "file": "hijab-960.webp",
+          "width": 960,
+          "height": 1440
+        },
+        {
+          "file": "hijab-1600.webp",
+          "width": 1600,
+          "height": 2400
+        }
+      ]
+    },
+    {
+      "id": "kufi",
+      "alt": "Side view of a man wearing a white kufi and modest clothing",
+      "photographer": "Fahad Puthawala",
+      "sourceUrl": "https://www.pexels.com/photo/bearded-brunette-in-kufi-hat-22366009/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "variants": [
+        {
+          "file": "kufi-480.webp",
+          "width": 480,
+          "height": 320
+        },
+        {
+          "file": "kufi-960.webp",
+          "width": 960,
+          "height": 640
+        },
+        {
+          "file": "kufi-1600.webp",
+          "width": 1600,
+          "height": 1068
+        }
+      ]
+    },
+    {
+      "id": "lantern",
+      "alt": "Traditional metal lantern glowing on a wooden table",
+      "photographer": "Hicham Chakir",
+      "sourceUrl": "https://www.pexels.com/photo/traditional-moroccan-lantern-in-rustic-setting-31854095/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "variants": [
+        {
+          "file": "lantern-480.webp",
+          "width": 480,
+          "height": 600
+        },
+        {
+          "file": "lantern-960.webp",
+          "width": 960,
+          "height": 1200
+        },
+        {
+          "file": "lantern-1600.webp",
+          "width": 1600,
+          "height": 2000
+        }
+      ]
+    },
+    {
+      "id": "lantern-textile",
+      "alt": "Lit metal lantern hanging against a patterned textile",
+      "photographer": "Moussa Idrissi",
+      "sourceUrl": "https://www.pexels.com/photo/traditional-moroccan-lantern-and-textile-decor-30374223/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "variants": [
+        {
+          "file": "lantern-textile-480.webp",
+          "width": 480,
+          "height": 320
+        },
+        {
+          "file": "lantern-textile-960.webp",
+          "width": 960,
+          "height": 640
+        },
+        {
+          "file": "lantern-textile-1600.webp",
+          "width": 1600,
+          "height": 1068
+        }
+      ]
+    },
+    {
+      "id": "modest-dress",
+      "alt": "Woman in a hijab and long embroidered dress holding a small gift",
+      "photographer": "RDNE Stock project",
+      "sourceUrl": "https://www.pexels.com/photo/a-woman-in-hijab-holding-a-gift-7249215/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "variants": [
+        {
+          "file": "modest-dress-480.webp",
+          "width": 480,
+          "height": 720
+        },
+        {
+          "file": "modest-dress-960.webp",
+          "width": 960,
+          "height": 1440
+        },
+        {
+          "file": "modest-dress-1600.webp",
+          "width": 1600,
+          "height": 2400
+        }
+      ]
+    },
+    {
+      "id": "mosque-interior",
+      "alt": "Mosque prayer hall with patterned rugs, a carved mihrab and wall calligraphy",
+      "photographer": "بشرى",
+      "sourceUrl": "https://www.pexels.com/photo/elegant-mosque-interior-with-prayer-rugs-34156693/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "variants": [
+        {
+          "file": "mosque-interior-480.webp",
+          "width": 480,
+          "height": 640
+        },
+        {
+          "file": "mosque-interior-960.webp",
+          "width": 960,
+          "height": 1280
+        },
+        {
+          "file": "mosque-interior-1600.webp",
+          "width": 1600,
+          "height": 2134
+        }
+      ]
+    },
+    {
+      "id": "oil-bottles",
+      "alt": "Unlabeled glass bottles of oil in a woven basket",
+      "photographer": "taha balta",
+      "sourceUrl": "https://www.pexels.com/photo/close-up-of-oil-in-small-bottles-4834326/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "variants": [
+        {
+          "file": "oil-bottles-480.webp",
+          "width": 480,
+          "height": 720
+        },
+        {
+          "file": "oil-bottles-960.webp",
+          "width": 960,
+          "height": 1440
+        },
+        {
+          "file": "oil-bottles-1600.webp",
+          "width": 1600,
+          "height": 2402
+        }
+      ]
+    },
+    {
+      "id": "open-books",
+      "alt": "Open book with printed Latin text beside a stack of worn books",
+      "photographer": "Suzy Hazelwood",
+      "sourceUrl": "https://www.pexels.com/photo/assorted-books-1122870/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "variants": [
+        {
+          "file": "open-books-480.webp",
+          "width": 480,
+          "height": 234
+        },
+        {
+          "file": "open-books-960.webp",
+          "width": 960,
+          "height": 470
+        },
+        {
+          "file": "open-books-1600.webp",
+          "width": 1600,
+          "height": 784
+        }
+      ]
+    },
+    {
+      "id": "prayer-rugs",
+      "alt": "Close-up of patterned prayer rugs with white fringe on a quilted surface",
+      "photographer": "Arif Syuhada",
+      "sourceUrl": "https://www.pexels.com/photo/close-up-photo-of-assorted-prayer-rugs-5580148/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "variants": [
+        {
+          "file": "prayer-rugs-480.webp",
+          "width": 480,
+          "height": 320
+        },
+        {
+          "file": "prayer-rugs-960.webp",
+          "width": 960,
+          "height": 640
+        },
+        {
+          "file": "prayer-rugs-1600.webp",
+          "width": 1600,
+          "height": 1068
+        }
+      ]
+    },
+    {
+      "id": "rehal",
+      "alt": "Empty carved wooden book stand on a patterned rug",
+      "photographer": "Yasir Burić",
+      "sourceUrl": "https://www.pexels.com/photo/intricate-wooden-book-stand-in-a-peaceful-setting-35382434/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "variants": [
+        {
+          "file": "rehal-480.webp",
+          "width": 480,
+          "height": 640
+        },
+        {
+          "file": "rehal-960.webp",
+          "width": 960,
+          "height": 1280
+        },
+        {
+          "file": "rehal-1600.webp",
+          "width": 1600,
+          "height": 2134
+        }
+      ]
+    },
+    {
+      "id": "rolled-rug",
+      "alt": "Rolled patterned rug resting on a light indoor surface",
+      "photographer": "Abdul Rehman Malik",
+      "sourceUrl": "https://www.pexels.com/photo/intricately-designed-rolled-persian-rug-indoors-41010875/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "variants": [
+        {
+          "file": "rolled-rug-480.webp",
+          "width": 480,
+          "height": 320
+        },
+        {
+          "file": "rolled-rug-960.webp",
+          "width": 960,
+          "height": 640
+        },
+        {
+          "file": "rolled-rug-1600.webp",
+          "width": 1600,
+          "height": 1068
+        }
+      ]
+    },
+    {
+      "id": "tasbih",
+      "alt": "Prayer beads with tassels resting on folded neutral fabric",
+      "photographer": "neslihan",
+      "sourceUrl": "https://www.pexels.com/photo/tasbihs-prayer-beads-on-fabrics-15924019/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "variants": [
+        {
+          "file": "tasbih-480.webp",
+          "width": 480,
+          "height": 720
+        },
+        {
+          "file": "tasbih-960.webp",
+          "width": 960,
+          "height": 1440
+        },
+        {
+          "file": "tasbih-1600.webp",
+          "width": 1600,
+          "height": 2400
+        }
+      ]
+    },
+    {
+      "id": "thobe",
+      "alt": "Man in a white thobe standing with eyes closed against a plain wall",
+      "photographer": "Michael Burrows",
+      "sourceUrl": "https://www.pexels.com/photo/man-in-white-thobe-praying-7129588/",
+      "license": "Pexels License",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "variants": [
+        {
+          "file": "thobe-480.webp",
+          "width": 480,
+          "height": 720
+        },
+        {
+          "file": "thobe-960.webp",
+          "width": 960,
+          "height": 1440
+        },
+        {
+          "file": "thobe-1600.webp",
+          "width": 1600,
+          "height": 2400
+        }
+      ]
+    }
+  ]
+}

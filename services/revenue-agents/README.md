@@ -7,7 +7,7 @@ node services/revenue-agents/run.mjs
 node services/revenue-agents/site/build.mjs
 ```
 
-The unpublished buying-guide hub lives in `services/revenue-agents/site/`. Build instructions and the pre-publish checklist are in `site/README.md`. Generated HTML goes to `site/dist/` and is not committed.
+The unpublished buying-guide hub lives in `services/revenue-agents/site/`. Build instructions and the pre-publish checklist are in `site/README.md`. Generated HTML goes to `site/dist/` and is not committed. Guide and collection photographs are stored locally under `site/images/`, with credits in `site/credits.json`.
 
 That single test command runs every `*.test.mjs` file in `services/revenue-agents`. Core tests do not import `app/` and can run from a copy of this directory alone. App-specific 1Shop landing and CSS checks remain in the suite and skip automatically when `app/` is absent. Affiliate category and product-link helpers live in `affiliate-links.mjs`. The independent site statement is “As an Amazon Associate, we earn from qualifying purchases.” A parity test compares tag and link construction with `app/lib/one-shop-amazon.ts` only when that file is present. It does not compare disclosure wording, because the main-app helper is outside this directory and still uses its own statement.
 
