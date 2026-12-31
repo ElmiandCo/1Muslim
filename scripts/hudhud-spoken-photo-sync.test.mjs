@@ -176,3 +176,24 @@ test("Late Home director callbacks cannot overwrite a newer reply or revisited s
  assert.match(home,/if\(currentFrame.current!==frameKey\|\|liveFrameScope.current!==frameScope\|\|!hasReply\)return/);
  assert.match(home,/if\(!img.isConnected\|\|currentFrame.current!==frameKey\|\|liveFrameScope.current!==frameScope\|\|liveEarlyPhotoScope.current!==earlyPhotoScope\)return/);
 });
+
+
+test("Home hides a previously stored director selection before a revisited frame publishes",()=>{
+ const home=read("app/search/SearchHudHudCardStack.tsx");
+ const body=home.slice(home.indexOf("const acceptDirectedPhoto=useCallback"),home.indexOf(" const activeDirectedPhoto="));
+ const create=new Function("useCallback","line","frameKey","frameScope","liveFrameScope","setDirectedPresentationPhoto",body.replace("photo:StagePhoto|null","photo")+";return acceptDirectedPhoto;");
+ const expression=home.slice(home.indexOf("const activeDirectedPhoto="),home.indexOf(" const paintedHomePhoto="));
+ const visible=new Function("directedPresentationPhoto","line","frameKey","frameScope",expression+"return activeDirectedPhoto;");
+ const live={current:null};let state=null;
+ const line={id:"answer"},frameKey="same";
+ const original={line,frameKey},revisit={line,frameKey},other={line,frameKey:"other"};
+ const fresh={src:"https://example.org/photo.jpg"};
+ const run=scope=>create(fn=>fn,line,scope.frameKey,scope,live,fn=>{state=fn(state)});
+ live.current=original;run(original)(fresh);
+ assert.equal(visible(state,line,frameKey,original),fresh);
+ assert.equal(visible(state,line,other.frameKey,other),null);
+ assert.equal(visible(state,line,frameKey,revisit),null);
+ live.current=revisit;run(revisit)(fresh);
+ assert.equal(visible(state,line,frameKey,revisit),fresh);
+ assert.equal(visible(state,line,frameKey,original),null);
+});

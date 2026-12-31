@@ -865,12 +865,12 @@ export default function SearchHudHudCardStack({
  // Visible Home media follows the SAME image decisions as the voice story.
  // No duplicate photo director or separate narration slideshow in front.
  type StagePhoto={src:string;title?:string;source?:string;pinned?:boolean};
- const [directedPresentationPhoto,setDirectedPresentationPhoto]=useState<{
-  line:HudHudLine;frameKey:string;photo:StagePhoto|null
- }|null>(null);
  // A frame key can repeat after a revised reply or returning to a scene.
- // Only callbacks belonging to the currently committed render epoch may paint.
+ // Both the stored selection and callbacks belong to a single render epoch.
  const frameScope=useMemo(()=>({line,frameKey}),[line,frameKey]);
+ const [directedPresentationPhoto,setDirectedPresentationPhoto]=useState<{
+  scope:typeof frameScope;photo:StagePhoto|null
+ }|null>(null);
  const liveFrameScope=useRef<typeof frameScope|null>(null);
  useLayoutEffect(()=>{
   liveFrameScope.current=frameScope;
@@ -879,9 +879,9 @@ export default function SearchHudHudCardStack({
  const acceptDirectedPhoto=useCallback((photo:StagePhoto|null)=>{
   if(!line||liveFrameScope.current!==frameScope)return;
   setDirectedPresentationPhoto(previous=>
-   previous?.line===line&&previous.frameKey===frameKey&&previous.photo?.src===photo?.src&&previous.photo?.title===photo?.title&&previous.photo?.source===photo?.source&&previous.photo?.pinned===photo?.pinned?previous:{line,frameKey,photo});
+   previous?.scope===frameScope&&previous.photo?.src===photo?.src&&previous.photo?.title===photo?.title&&previous.photo?.source===photo?.source&&previous.photo?.pinned===photo?.pinned?previous:{scope:frameScope,photo});
  },[line,frameKey,frameScope]);
- const activeDirectedPhoto=directedPresentationPhoto?.line===line&&directedPresentationPhoto.frameKey===frameKey?
+ const activeDirectedPhoto=directedPresentationPhoto?.scope===frameScope?
   directedPresentationPhoto.photo:null;
  const paintedHomePhoto=useRef<{line:HudHudLine|null;frameKey:string;src:string|null}>({line:null,frameKey:"",src:null});
  const [settledHomePhoto,setSettledHomePhoto]=useState<{line:HudHudLine|null;frameKey:string;src:string}|null>(null);
