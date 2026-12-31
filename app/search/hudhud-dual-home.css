@@ -313,3 +313,41 @@ body:has(.hhPanes[data-full]){overflow:hidden}
   .hhPanes[data-prices=return]>.shcTierChooser .shcTierButton:nth-of-type(3){animation-delay:.24s}
  }
 }
+
+
+/* Owner mobile correction (2026-12-31): make only HudHud's middle
+ * conversation canvas see-through. The message bubbles remain fully
+ * opaque, the white header and white input footer keep their own paint,
+ * and NO behavior, sizing, scrolling or touch targets change. */
+@layer homePanes{
+ .smhPage.smhEditorialFit .hhPanes>.shcRestoredCommandDock,
+ .smhPage.smhEditorialFit .hhPanes>.shcRestoredCommandDock>.shcVoiceEntrance,
+ .smhPage.smhEditorialFit .hhPanes>.shcRestoredCommandDock>.shcVoiceEntrance>.shcVoiceFloat,
+ .smhPage.smhEditorialFit .hhPanes>.shcRestoredCommandDock .shcSpeechWindow,
+ .smhPage.smhEditorialFit .hhPanes>.shcRestoredCommandDock .shcSpeechShelf:not([data-mode="hidden"]),
+ .smhPage.smhEditorialFit .hhPanes>.shcRestoredCommandDock .shcSpeechHistory,
+ .smhPage.smhEditorialFit .hhPanes>.shcRestoredCommandDock .shcCommandCopy,
+ .smhPage.smhEditorialFit .hhPanes>.shcRestoredCommandDock .shcSpeechNow{
+  background:transparent!important;background-image:none!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+ }
+ /* A non-interactive white header backdrop sits below existing controls. */
+ .smhPage.smhEditorialFit .hhPanes>.shcRestoredCommandDock>.shcVoiceEntrance>.shcVoiceFloat::before{
+  content:"";position:absolute;inset:0 0 auto;z-index:0;
+  height:64px;pointer-events:none;background:#fff;
+ }
+ .smhPage.smhEditorialFit .hhPanes[data-night="true"]>.shcRestoredCommandDock>.shcVoiceEntrance>.shcVoiceFloat::before{
+  background:#000;
+ }
+ .smhPage.smhEditorialFit .hhPanes>.shcRestoredCommandDock .shcVoiceHeading,
+ .smhPage.smhEditorialFit .hhPanes>.shcRestoredCommandDock .shcSpeechShelfGrip{
+  position:relative;background:#fff!important;
+ }
+ .smhPage.smhEditorialFit .hhPanes[data-night="true"]>.shcRestoredCommandDock .shcVoiceHeading,
+ .smhPage.smhEditorialFit .hhPanes[data-night="true"]>.shcRestoredCommandDock .shcSpeechShelfGrip{
+  background:#000!important;
+ }
+ .smhPage.smhEditorialFit .hhPanes>.shcRestoredCommandDock .shcMessengerComposer{
+  background:var(--chat-paper,#fff)!important;
+ }
+}
