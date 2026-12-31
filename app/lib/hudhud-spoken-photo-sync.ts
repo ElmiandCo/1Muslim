@@ -315,10 +315,14 @@ export function hudHudNextSpokenPhoto<T extends HudHudCueImage>(
  question:string,narration:string,activeChar:number,photos:readonly T[]
 ):HudHudSpokenPhoto<T>|null{
  const cues=hudHudVisualKeywordCues(question,narration,20);
- const next=cues.find(cue=>cue.start>activeChar);
- if(!next)return null;
- const photo=hudHudAssignSpokenPhotos(cues,photos).get(next.query.trim().replace(/\s+/g," ").toLowerCase());
- return photo?{cue:next,photo}:null;
+ if(!Number.isFinite(activeChar)||activeChar<0)return null;
+ const assignments=hudHudAssignSpokenPhotos(cues,photos);
+ for(const next of cues){
+  if(next.start<=activeChar)continue;
+  const photo=assignments.get(next.query.trim().replace(/\s+/g," ").toLowerCase());
+  if(photo)return {cue:next,photo};
+ }
+ return null;
 }
 
 /** Warm the first available future assignment, not an unrelated fallback.

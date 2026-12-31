@@ -1935,6 +1935,7 @@ test("Shared opening coverage uses the same strict narrated evidence as segment 
 });
 
 test("Formatting aliases cannot consume another narration subject's reserved photo",()=>{
+ const {spokenPhotos}=hudHudMediaTestModules();
  const prayer=HUDHUD_PUBLIC_PHOTO_TOPICS.find(topic=>topic.id==="salah-prayer");
  const meals=HUDHUD_PUBLIC_PHOTO_TOPICS.find(topic=>topic.id==="halal-meals");
  const cue=(query,spoken,start)=>({query,spoken,start,end:start+spoken.length,kind:"topic"});
@@ -1966,6 +1967,10 @@ test("Upcoming narration lookup and shared provider cache use the same whitespac
  assert.deepEqual(nextPhoto("","",0,[image],()=>[prayer,meal],lookup),{cue:meal,photo:image});
  assert.equal(nextPhoto("","",100,[image],()=>[prayer,meal],lookup),null);
  assert.equal(nextPhoto("","",0,[],()=>[prayer,meal],()=>new Map()),null);
+ const missing={query:"family learning",start:50};
+ assert.deepEqual(nextPhoto("","",0,[image],()=>[prayer,missing,meal],lookup),{cue:meal,photo:image});
+ assert.equal(nextPhoto("","",NaN,[image],()=>[meal],lookup),null);
+ assert.equal(nextPhoto("","",-1,[image],()=>[meal],lookup),null);
  const hook=readFileSync(new URL("../app/search/useHudHudTopicImages.ts",import.meta.url),"utf8");
  const keyExpression=hook.match(/const key=(visualVersion[^;]+);/)?.[1];
  assert.ok(keyExpression);
