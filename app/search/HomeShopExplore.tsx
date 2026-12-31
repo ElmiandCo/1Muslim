@@ -126,7 +126,7 @@ function FullStore({paused}:{paused:boolean}){
  const swipeX=useRef<number|null>(null);
  const suppressLinkUntil=useRef(0);
  const [request,setRequest]=useState<{tick:number;direction:1|-1}>({tick:0,direction:1});
- const distance=(touches:TouchList)=>Math.hypot(touches[0].clientX-touches[1].clientX,touches[0].clientY-touches[1].clientY);
+ const distance=(first:{clientX:number;clientY:number},second:{clientX:number;clientY:number})=>Math.hypot(first.clientX-second.clientX,first.clientY-second.clientY);
  const updateZoom=(value:number)=>{const bounded=Math.max(.5,Math.min(1,value));zoomRef.current=bounded;setZoom(bounded)};
  // Height is the only layout dimension that changes: the Newest section above
  // stays anchored while Hottest, cart and disclosures below naturally reflow.
@@ -136,13 +136,13 @@ function FullStore({paused}:{paused:boolean}){
    aria-label="Open the full 1Shop store. Swipe sideways for photos. Pinch to resize the banner."
    onTouchStart={event=>{
     if(event.touches.length>=2){
-     const gap=distance(event.touches);pinchRef.current=gap>0?{distance:gap,startZoom:zoomRef.current}:null;
+     const gap=distance(event.touches[0],event.touches[1]);pinchRef.current=gap>0?{distance:gap,startZoom:zoomRef.current}:null;
      swipeX.current=null;suppressLinkUntil.current=Date.now()+800;
     }else if(event.touches.length===1&&!pinchRef.current)swipeX.current=event.touches[0].clientX;
    }}
    onTouchMove={event=>{
     if(!pinchRef.current||event.touches.length<2)return;
-    updateZoom(pinchRef.current.startZoom*distance(event.touches)/pinchRef.current.distance);
+    updateZoom(pinchRef.current.startZoom*distance(event.touches[0],event.touches[1])/pinchRef.current.distance);
     suppressLinkUntil.current=Date.now()+800;
     if(event.cancelable)event.preventDefault();
    }}
