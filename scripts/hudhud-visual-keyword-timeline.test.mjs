@@ -1974,3 +1974,23 @@ test("Upcoming narration lookup and shared provider cache use the same whitespac
  assert.notEqual(key("v1","halal food picnic"),key("v1","Muslim prayer mosque"));
  assert.notEqual(key("v1","halal food picnic"),key("v2","halal food picnic"));
 });
+
+
+test("Shared subject aliases retain all narrated heading evidence in coverage and allocation",()=>{
+ const {spokenPhotos}=hudHudMediaTestModules();
+ const q="engine oil";
+ const cue=(query,heading,start)=>({query,spoken:heading,start,end:start+heading.length,kind:"topic",openHeading:{subject:q,heading}});
+ const cues=[cue("engine oil","Cooling",0),cue(" ENGINE  OIL ","Lubrication",100)];
+ const photo=(title,id)=>({title,imageUrl:"https://fixture.invalid/"+id+".jpg"});
+ const cooling=photo("Engine oil cooling","cool");
+ const lubrication=photo("Engine oil lubrication","lube");
+ const both=photo("Engine oil cooling and lubrication","both");
+ const key=url=>url;
+ const assign=pool=>spokenPhotos.hudHudAssignSpokenPhotos(cues,pool,key);
+ assert.equal(assign([cooling,lubrication,both]).get(q),both);
+ assert.equal(assign([cooling,lubrication]).has(q),false);
+ assert.deepEqual(spokenPhotos.hudHudReserveSpokenPhotos([cooling,lubrication,both],cues,1,key),[both]);
+ assert.equal(spokenPhotos.hudHudLookupPhotoMatches(cooling.title,q,cues,true),false);
+ assert.equal(spokenPhotos.hudHudLookupPhotoMatches(both.title,q,cues,true),true);
+ assert.equal(spokenPhotos.hudHudSharedOpeningCovered([cooling,photo(cooling.title,"cool2"),photo(cooling.title,"cool3")],q,key,cues),false);
+});

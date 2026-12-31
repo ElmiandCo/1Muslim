@@ -54,7 +54,8 @@ export function hudHudLookupPhotoMatches(
  const key=identity(subject);
  if(!key||!title.trim())return false;
  const narrated=cues.filter(cue=>identity(cue.query)===key);
- if(narrated.length&&!narrated.some(cue=>hudHudPhotoMatchesSpokenCue(title,cue)))return false;
+ // A shared query assignment must satisfy every narrated cue instance.
+ if(narrated.length&&!narrated.every(cue=>hudHudPhotoMatchesSpokenCue(title,cue)))return false;
  if(facet)return facet.test(title);
  const topic=HUDHUD_PUBLIC_PHOTO_TOPICS.find(entry=>identity(entry.query)===key);
  if(topic)return topic.caption.test(title);
@@ -214,7 +215,7 @@ export function hudHudReserveSpokenPhotos<T extends HudHudCueImage>(
  // reservation can consume the only photo for a later subject even when
  // the earlier subject has another match. Keep the opening only when the
  // cap has room for every narrated subject plus that opening.
- const assignments=hudHudAssignSpokenPhotos(subjects,photos,assetKey);
+ const assignments=hudHudAssignSpokenPhotos(cues,photos,assetKey);
  // A generic overview alias must not consume the canonical asset before its
  // segment-specific, vetted caption can be retained. The assignment wins.
  if(opening&&!Array.from(assignments.values()).some(photo=>
@@ -243,13 +244,20 @@ export function hudHudAssignSpokenPhotos<T extends HudHudCueImage>(
  const assignments=new Map<string,T>();
  const owners=new Map<string,string>();
  const candidates=new Map<string,{key:string;photo:T}[]>();
+ // Equivalent public labels share an asset; preserve every cue's
+ // heading evidence instead of assigning from the first cue alone.
+ const grouped=new Map<string,HudHudKeywordCue[]>();
  for(const cue of cues){
   const subject=cue.query.trim().replace(/\s+/g," ").toLowerCase();
-  if(!subject||candidates.has(subject))continue;
+  if(!subject)continue;
+  const group=grouped.get(subject);
+  if(group)group.push(cue);else grouped.set(subject,[cue]);
+ }
+ for(const [subject,group] of grouped){
   const seen=new Set<string>();
   candidates.set(subject,photos.flatMap(photo=>{
    const key=assetKey(photo.imageUrl);
-   if(!key||seen.has(key)||!hudHudPhotoMatchesSpokenCue(photo.title,cue))return [];
+   if(!key||seen.has(key)||!group.every(cue=>hudHudPhotoMatchesSpokenCue(photo.title,cue)))return [];
    seen.add(key);return [{key,photo}];
   }));
  }
