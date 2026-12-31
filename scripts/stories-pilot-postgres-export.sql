@@ -43,30 +43,33 @@ begin
  declare
   claimed jsonb := jsonb_set(jsonb_set(jsonb_set(s,'{revision}','1'),'{committedCents}','70'),
    '{shots,0,attempt}','{"id":"fixture-claim","phase":"submitting","operation":null}');
-  phase text;
+  admission_case text;
  begin
-  foreach phase in array array['missing','expired','revoked','tampered','valid'] loop
-   if phase='expired' then
+  foreach admission_case in array array['missing','expired','revoked','tampered','valid'] loop
+   if admission_case='expired' then
     insert into public.stories_pilot_submission_grants(job_id,owner_id,reference,synthetic_only,temporary_atlas_media_consent,spend_approved,granted_at,expires_at)
     values(j,o,ref,true,true,true,clock_timestamp()-interval '2 hours',clock_timestamp()-interval '1 hour');
-   elsif phase='revoked' then
+   elsif admission_case='revoked' then
     update public.stories_pilot_submission_grants set granted_at=clock_timestamp()-interval '1 minute',expires_at=clock_timestamp()+interval '1 hour',revoked_at=clock_timestamp() where job_id=j;
-   elsif phase='tampered' then
+   elsif admission_case='tampered' then
     update public.stories_pilot_submission_grants set revoked_at=null where job_id=j;
     update public.stories_character_portraits set webp_base64=encode(convert_to('different-fixture','UTF8'),'base64') where user_id=o and character_id='fixture' and version=v;
-   elsif phase='valid' then
+   elsif admission_case='valid' then
     update public.stories_character_portraits set webp_base64=encode(b,'base64') where user_id=o and character_id='fixture' and version=v;
    end if;
-   if public.stories_pilot_cas(j,o,0,claimed) is distinct from (phase='valid')
-   then raise exception 'paid admission result mismatch: %',phase; end if;
-   if phase<>'valid' and not exists(select 1 from public.stories_pilot_jobs where id=j and revision=0 and committed_cents=0 and state=s)
-   then raise exception 'denied admission changed job: %',phase; end if;
+   if public.stories_pilot_cas(j,o,0,claimed) is distinct from (admission_case='valid')
+   then raise exception 'paid admission result mismatch: %',admission_case; end if;
+   if admission_case<>'valid' and not exists(select 1 from public.stories_pilot_jobs where id=j and revision=0 and committed_cents=0 and state=s)
+   then raise exception 'denied admission changed job: %',admission_case; end if;
   end loop;
   if not exists(select 1 from public.stories_pilot_jobs where id=j and revision=1 and committed_cents=70 and state=claimed)
   then raise exception 'valid paid admission did not persist'; end if;
+  -- Match the actual caller: each mutation executes in its own statement.
   if public.stories_pilot_journal_begin(j,o,0,'fixture-claim') is distinct from true
-  or public.stories_pilot_upload_begin(j,o,0,'fixture-claim') is distinct from true
-  or public.stories_pilot_upload_begin(j,o,0,'fixture-claim') is distinct from false
+  then raise exception 'prediction journal admission failed'; end if;
+  if public.stories_pilot_upload_begin(j,o,0,'fixture-claim') is distinct from true
+  then raise exception 'upload admission failed'; end if;
+  if public.stories_pilot_upload_begin(j,o,0,'fixture-claim') is distinct from false
   then raise exception 'upload admission not insert-once'; end if;
   if has_function_privilege('anon','public.stories_pilot_upload_begin(uuid,uuid,integer,text)','EXECUTE')
   or has_function_privilege('authenticated','public.stories_pilot_upload_record(uuid,uuid,integer,text,text)','EXECUTE')
@@ -74,10 +77,14 @@ begin
   then raise exception 'unexpected upload exposure privilege'; end if;
   update public.stories_pilot_submission_grants set revoked_at=clock_timestamp() where job_id=j;
   if public.stories_pilot_upload_record(j,o,0,'fixture-claim',repeat('a',64)) is distinct from true
-  or public.stories_pilot_upload_record(j,o,0,'fixture-claim',repeat('a',64)) is distinct from true
-  or public.stories_pilot_upload_record(j,o,0,'fixture-claim',null) is distinct from false
-  or public.stories_pilot_upload_record(j,'00000000-0000-4000-8000-000000000099',0,'fixture-claim',repeat('a',64)) is distinct from false
-  or not exists(select 1 from public.stories_pilot_journal where job_id=j and attempt_id='fixture-claim' and upload_phase='uploaded' and phase='begun' and operation is null)
+  then raise exception 'late upload receipt rejected'; end if;
+  if public.stories_pilot_upload_record(j,o,0,'fixture-claim',repeat('a',64)) is distinct from true
+  then raise exception 'idempotent upload receipt rejected'; end if;
+  if public.stories_pilot_upload_record(j,o,0,'fixture-claim',null) is distinct from false
+  then raise exception 'uncertain receipt overwrote success'; end if;
+  if public.stories_pilot_upload_record(j,'00000000-0000-4000-8000-000000000099',0,'fixture-claim',repeat('a',64)) is distinct from false
+  then raise exception 'foreign upload receipt accepted'; end if;
+  if not exists(select 1 from public.stories_pilot_journal journal where journal.job_id=j and journal.attempt_id='fixture-claim' and journal.upload_phase='uploaded' and journal.phase='begun' and journal.operation is null)
   then raise exception 'late upload-only receipt did not persist independently'; end if;
   if public.stories_pilot_cas(j,o,1,jsonb_set(jsonb_set(claimed,'{revision}','2'),'{cancelled}','true')) is distinct from true
   then raise exception 'revocation prevented zero-cost cancellation'; end if;
