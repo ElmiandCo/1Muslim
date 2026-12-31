@@ -1,0 +1,18 @@
+.zananaSupport{min-height:100dvh;overflow:auto;background:#101914;color:#f5f4ec;font-family:inherit}
+.zananaShell{max-width:920px;margin:0 auto;padding:clamp(20px,5vw,58px) 20px calc(64px + env(safe-area-inset-bottom));box-sizing:border-box}
+.zananaBack{display:inline-flex;align-items:center;min-height:44px;color:#e4edda;text-decoration:none;margin-bottom:18px}
+.zananaHero{padding:clamp(24px,6vw,60px);border:1px solid #50624f;border-radius:28px;background:radial-gradient(ellipse at 90% 0%,#324638,transparent 65%),#19251e;border-top:4px solid #b54f4f}
+.zananaLabel{font-size:11px;letter-spacing:.14em;font-weight:800;color:#d7dfbb}
+.zananaHero h1{font-size:clamp(44px,12vw,104px);letter-spacing:.02em;line-height:1;margin:22px 0 12px}
+.zananaSupport p,.zananaSteps li,.zananaResource span{line-height:1.65;color:#d5e0d4;font-size:16px}
+.zananaHero .zananaLead{font-size:clamp(19px,4vw,28px);font-weight:700;color:#fff;margin:0 0 20px}
+.zananaPrimary{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;border-radius:999px;background:#dceacb;color:#16231a!important;font-weight:800;text-decoration:none;margin-top:12px}
+.zananaSupport section{margin-top:35px}.zananaSupport h2{font-size:24px;margin:0 0 16px}
+.zananaSteps{padding-left:24px}.zananaSteps li{padding:5px 0 9px 6px}
+.zananaGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.zananaResource{display:flex;flex-direction:column;gap:8px;padding:20px;border:1px solid #50624f;border-radius:18px;color:#fff!important;text-decoration:none;background:#1c2920}
+.zananaResource:hover{background:#293a2d}.zananaResource span{font-size:14px}
+.zananaFuture{border-left:3px solid #a8c495;padding:8px 18px}
+.zananaNote{margin-top:30px;color:#c2cbbf;font-size:13px;line-height:1.6}
+.zananaSupport a:focus-visible{outline:3px solid #f3df9f;outline-offset:4px}
+@media(max-width:560px){.zananaGrid{grid-template-columns:1fr}.zananaShell{padding-inline:14px}.zananaHero{border-radius:22px}}

@@ -12,3 +12,14 @@
 .focRibbon :is(button,a):focus-visible{outline:3px solid #6b52e5;outline-offset:3px}
 @media(max-width:680px){.focRibbon{flex-wrap:wrap;align-items:flex-start;gap:8px 11px;padding:13px 42px 14px 13px;margin:8px auto 17px;border-radius:20px}.focBird{height:53px;width:53px;flex-basis:53px}.focCopy{flex-basis:calc(100% - 70px)}.focEyebrow{font-size:9px}.focCopy strong{font-size:14px}.focCopy p{font-size:11px}.focOpen{margin-left:64px;min-height:37px;padding:8px 13px;font-size:11px}}
 @media(prefers-reduced-motion:reduce){.focRibbon,.focRibbon *{animation:none!important;transition:none!important}}
+
+/* Keep maintenance ribbon unchanged; the Friday spotlight has its own styling. */
+.focZanana{background:#f6f8f3;border-color:#c9d5c9;color:#1c3227;border-top:3px solid #ad4646}
+.focZanana::before{background:none}
+.focZananaMark{display:grid;place-items:center;width:62px;height:62px;flex:0 0 62px;border-radius:18px;background:#203b2c;color:#fff;font-size:34px;font-weight:850;border-bottom:4px solid #ad4646}
+.focZanana .focEyebrow{color:#43654e}.focZanana .focCopy p{color:#4d6053}
+.focActions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
+.focZanana .focOpen{background:#254b34;min-height:44px}.focZanana .focOpen:hover{background:#193725}
+.focZanana .focSecondary{background:white;color:#254b34!important;border:1px solid #a5b9a6}
+.focZanana .focSecondary:hover{background:#e4eee2}
+@media(max-width:680px){.focZananaMark{width:48px;height:48px;flex-basis:48px;font-size:28px}.focZanana .focActions{width:100%;justify-content:flex-start}.focZanana .focOpen{margin-left:0;flex:1;white-space:normal;text-align:center}}
