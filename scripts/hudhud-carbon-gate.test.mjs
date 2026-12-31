@@ -51,9 +51,9 @@ test("dragging coalesces frames and commits only at settle, with no destination 
 });
 test("Qibla settlement asks first; only Yes starts location and motion, and unlocking releases them",()=>{
  const gate=read("app/search/HomeIntroBoundary.tsx"),sky=read("app/search/HomeEntryCelestial.tsx");
- assert.ok(gate.includes('onClick={navigationFocused?activateDirection:offerQibla}'));
- assert.ok(gate.includes('Would you like to know which way the Kaaba is?'));
- assert.ok(gate.includes('onClick={activateDirection}>Yes · Find Qibla'));
+ assert.ok(gate.includes('className="hhEntryQiblaYes" onClick={activateDirection}>Enable direction'));
+ assert.ok(gate.includes('Find the direction of the Kaaba?'));
+ assert.ok(gate.includes('onClick={activateDirection}>Enable direction'));
  assert.ok(gate.includes('onClick={()=>setQiblaPrompt(false)}>Not now'));
  assert.ok(gate.includes('if(exiting||navigationFocused)return;chooseManually();setSelectedTopic("kaaba");setOrbLoaded(true);setQiblaPrompt(true)'));
  assert.equal((gate.match(/direction\.enable\(\)/g)||[]).length,1);
@@ -61,7 +61,7 @@ test("Qibla settlement asks first; only Yes starts location and motion, and unlo
  assert.ok(!sky.includes("navigator.permissions.query"));
  assert.ok(sky.includes("++sequence.current;++motionRequest.current;busy.current=false"));
  assert.ok(sky.includes("ctor.requestPermission(true)"));
- assert.ok(gate.includes('onClick={navigationFocused?activateDirection:offerQibla}'));
+ assert.ok(gate.includes('className="hhEntryQiblaYes" onClick={activateDirection}>Enable direction'));
 });
 
 test("the gate holds its panel geometry until the spin finishes, even when the ad stops",()=>{
