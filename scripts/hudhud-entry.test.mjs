@@ -110,7 +110,7 @@ test("overlay preserves one mounted Home, existing voice, source loading, primar
  assert.equal((page.match(/<HomeIntroBoundary/g)||[]).length,2);
  assert.match(page,/onSignUp=\{\(\)=>openAuth\("signup"\)\}/);
  assert.doesNotMatch(overlay,/createHudHudAiVoicePlayer|SpeechRecognition|getUserMedia|router\.(?:push|replace)|location\.(?:assign|replace)/);
- assert.match(overlay,/useState\(true\)/);assert.doesNotMatch(overlay,/useState\(claim\)/);
+ assert.match(overlay,/const \[adActive,setAdActive\]=useState\(false\)/);assert.doesNotMatch(overlay,/useState\(claim\)/);
  assert.match(overlay,/if\(exit\.current\)return;exit\.current=true/);
  assert.match(overlay,/inert=\{open\|\|undefined\}/);
  assert.match(overlay,/<HomeEntryTopicWallpaper topic=\{selectedTopic\}/);

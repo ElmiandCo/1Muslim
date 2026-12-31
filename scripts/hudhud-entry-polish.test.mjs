@@ -48,7 +48,7 @@ test("closed entrance paints an opaque viewport, hides mounted Home and reveals 
 test("Qibla focus collapses and unlocks the other destinations, with independently floating transparent icons",()=>{
  const gate=read("app/search/HomeIntroBoundary.tsx"),orbit=read("app/search/HomeEntryOrbitMenu.tsx"),css=read("app/search/hudhud-entry.css"),player=read("app/search/HomeEntryPromoDock.tsx");
  assert.ok(gate.includes("setNavigationFocused(true);direction.enable()"));
- assert.ok(gate.includes("releaseDirection();return;"));
+ assert.ok(gate.includes("releaseDirection();return"));
  assert.ok(gate.includes("setNavigationFocused(false);setQiblaPrompt(false)"));
  assert.ok(gate.includes("focused={navigationFocused}"));
  assert.ok(orbit.includes('focused&&item.id!=="kaaba"'));
@@ -58,8 +58,8 @@ test("Qibla focus collapses and unlocks the other destinations, with independent
  assert.ok(orbit.includes("--float-time"));
  assert.ok(!gate.includes("setAdActive(true)"));
  assert.ok(gate.includes("setAdActive(false);setAdLeaving(false);return false"));
- assert.ok(gate.includes("<HomeEntryPromoDock"));
- assert.ok(player.includes('/videos/1muslim-commercial.mp4'));
+ assert.ok(!gate.includes("<HomeEntryPromoDock"));assert.ok(gate.includes('className="hhEntryWatchAdAction"'));
+ assert.ok(gate.includes('src="/videos/1muslim-commercial.mp4"'));
 });
 
 
@@ -69,10 +69,10 @@ test("one welcome orb, no completed-answer overlays, and normal transport remain
  assert.equal((gate.match(/<HudHudNanoOrb\b/g)||[]).length,1);
  assert.ok(!gate.includes("hhEntryIntroOrb"));
  assert.ok(gate.includes("data-single-orb={introActive&&!adLeaving}"));
- assert.ok(gate.includes("{(!introActive||adLeaving)&&<figure"));
+ assert.ok(gate.includes('className="hhEntryWordmark"'));
  assert.ok(gate.includes("speaking={introSpeaking} soundLevel={introEnergy}"));
  assert.ok(gate.includes("detail.fraction>=.5||detail.finished"));
- assert.ok(gate.includes("onEnded={commercialEnded}"));
+ assert.ok(gate.includes("onEnded={()=>setWatchAd(false)}"));
  assert.ok(gate.includes("onClick={activateDirection}"));
  assert.ok(css.includes("grid-template-rows:minmax(0,0fr) minmax(0,1fr)"));
  assert.ok(css.includes("grid-row:2;grid-column:1"));

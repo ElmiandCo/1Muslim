@@ -3,7 +3,7 @@
 export const CARD_SIZE_LIMITS={
  media:{min:188,max:560},
  details:{min:168,max:540},
- speech:{min:142,max:168}
+ speech:{min:128,max:151}
 };
 
 export function clamp(value,min,max){

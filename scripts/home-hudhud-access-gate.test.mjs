@@ -13,7 +13,7 @@ test("Search Home mounts beneath the cinematic welcome rather than a separate ac
  assert.doesNotMatch(home,/<HomeHudHudAccessGate/);
  const entry=read("app/search/HomeIntroBoundary.tsx");
  assert.match(entry,/className="hhEntryHome" inert=\{open\|\|undefined\}>\{children\}/);
- assert.match(entry,/hhEntryPhoto/);assert.match(entry,/hhEntryIris/);assert.doesNotMatch(entry,/hhEntryVerse|hhEntryPay/);
+ assert.match(entry,/hhEntryWordmark/);assert.match(entry,/hhEntryIris/);assert.doesNotMatch(entry,/hhEntryVerse|hhEntryPay/);
  // While the commercial hands off to Home, the overlay remains mounted in a distinct home state.
  assert.match(entry,/\(open\|\|promoHandoff\)&&portalTarget&&createPortal/);
  assert.match(entry,/data-state=\{!open\?"home":exiting\?"exiting":"ready"\}/);

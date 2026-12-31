@@ -4,10 +4,10 @@ import {readFileSync} from "node:fs";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 test("entry promo preserves a single media node, independent sound, pause and one playback",()=>{
  const gate=read("app/search/HomeIntroBoundary.tsx"),promo=read("app/search/HomeEntryPromoDock.tsx"),css=read("app/search/hudhud-entry-promo-dock.css");
- assert.equal((gate.match(/<HomeEntryPromoDock\b/g)||[]).length,1);
+ assert.equal((gate.match(/<HomeEntryPromoDock\b/g)||[]).length,0);assert.match(gate,/\{watchAd&&<div className="hhEntryOnDemandAd"/);
  assert.equal((promo.match(/<video\b/g)||[]).length,1);
  assert.ok(gate.includes("(open||promoHandoff)&&portalTarget"));
- assert.ok(gate.includes("home={promoHandoff} moving={open&&exiting}"));
+ assert.ok(gate.includes('className="hhEntryWatchAdAction"'));
  assert.ok(!gate.includes("setAdActive(true)"));
  assert.ok(gate.includes("orbitHold!==null"));
  assert.ok(promo.includes(".hhPanes .shcPhotoEntrance"));
