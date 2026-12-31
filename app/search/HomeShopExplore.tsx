@@ -54,15 +54,15 @@ function PhotoSlideshow({slides,visible,paused,cover=false,request}:{slides:Slid
   let index=choices.findIndex(item=>item.src===frameRef.current?.src);
   if(index<0){frameRef.current=null;setFrame(null)}
   const schedule=()=>{if(choices.length>1&&allowed())timer=window.setTimeout(advance,4000)};
-  const advance=(direction:1|-1=1)=>{
+  const advance=(direction:1|-1=1,manual=false)=>{
    if(stopped||document.hidden||!visible)return;
-   if(frameRef.current&&!allowed())return;
+   if(frameRef.current&&!manual&&!allowed())return;
    if(attempt>=choices.length)return;
    index=(index+direction+choices.length)%choices.length;const candidate=choices[index];attempt++;
    const img=new Image();loading=img;img.referrerPolicy="no-referrer";img.decoding="async";
    const finish=(ok:boolean)=>{
     if(stopped||loading!==img)return;clear();
-    if(!ok){advance(direction);return}
+    if(!ok){advance(direction,manual);return}
     frameRef.current=candidate;setFrame(candidate);attempt=0;schedule();
    };
    img.onload=()=>{void (img.decode?img.decode():Promise.resolve()).then(()=>finish(Boolean(img.naturalWidth&&img.naturalHeight)),()=>finish(false))};
@@ -71,7 +71,7 @@ function PhotoSlideshow({slides,visible,paused,cover=false,request}:{slides:Slid
   const restart=()=>{clear();attempt=0;if(frameRef.current)schedule();else advance()};
   const manual=Boolean(request&&request.tick!==lastRequest.current);
   if(request)lastRequest.current=request.tick;
-  if(manual){clear();attempt=0;advance(request!.direction)}else restart();
+  if(manual){clear();attempt=0;advance(request!.direction,true)}else restart();
   document.addEventListener("visibilitychange",restart);motion.addEventListener("change",restart);
   return()=>{stopped=true;clear();document.removeEventListener("visibilitychange",restart);motion.removeEventListener("change",restart)};
  },[signature,visible,paused,request?.tick,request?.direction]);
