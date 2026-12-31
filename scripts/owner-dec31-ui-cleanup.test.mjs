@@ -14,6 +14,7 @@ test("entrance starts white, opens after seven idle seconds and has only request
  assert.doesNotMatch(entry,/<HomeEntryPromoDock/);
  assert.match(entry,/hhEntryWordmark/);
  assert.match(style,/hhEntryOrbSideFlight/);
+ const sphere=read("app/search/HomeEntrySphere.tsx");assert.match(sphere,/shiftCore\(n\.x,n\.y,true\)/);assert.match(sphere,/data\.ejected="true"/);
  assert.match(style,/--exit-x/);
  assert.match(entry,/className="hhEntryTheme"/);
  assert.match(entry,/className="hhEntryOpenSiteAction"/);
