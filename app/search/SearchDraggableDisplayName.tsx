@@ -15,6 +15,7 @@ type Props={
  showHudLabel:boolean;
  onEdit:()=>void;
  layoutScope?:"home"|"newsroom";
+ micState?:"live"|"ready"|"off";
 };
 
 const MIN_SIZE=16;
@@ -26,7 +27,7 @@ const clamp=(value:number,min:number,max:number)=>Math.min(max,Math.max(min,valu
  * to its box, so orientation changes never shift it into the header or search.
  */
 export default function SearchDraggableDisplayName({
- memberId,displayName,visibleName,showHudLabel,onEdit,layoutScope="home"
+ memberId,displayName,visibleName,showHudLabel,onEdit,layoutScope="home",micState="off"
 }:Props){
  const storageKey=(layoutScope==="home"?"1muslim:home-name-layout:":"1muslim:newsroom-name-layout:")+memberId;
  const zone=useRef<HTMLDivElement>(null);
@@ -167,7 +168,10 @@ export default function SearchDraggableDisplayName({
    onKeyDown={key}
    onClick={event=>{if(moved.current||loadedFor!==memberId){event.preventDefault();return;}onEdit()}}
   >
-   <span className={styles.nameText} dir="auto">{visibleName||"\u00a0"}</span>
+   <span className={styles.nameLine}>
+    {micState!=="off"&&<i className={styles.micDot} data-state={micState} aria-hidden="true"/>}
+    <span className={styles.nameText} dir="auto">{visibleName||"\u00a0"}</span>
+   </span>
    <span className={styles.hudLabel+(showHudLabel?" "+styles.visible:"")} aria-hidden="true">with HudHud</span>
   </button>
  </div>;

@@ -94,24 +94,23 @@ test("visitors can search without signing in, while private account controls are
   assert.match(css,/\.dsResultsNight \.dsGuestAccount/);
 });
 
-test("guest maintenance mounts the existing shell reveal without private global chrome",()=>{
+test("retired guest maintenance keeps the normal shell and all account features",()=>{
   const layout=read("app/layout.tsx");
   const css=read("app/globals.css");
   const shell=read("app/components/AppShellLifecycle.tsx");
-  const maintenance=layout.match(/if\(GUEST_MAINTENANCE\)return ([^\n]+)/)?.[1];
-  assert.ok(maintenance,"maintenance layout must be explicit");
-  // Fail open at first paint even if the client reveal effect never runs.
-  assert.match(maintenance,/<html lang="en" data-one-shell-ready="true"><body><AppShellLifecycle\s*\/>/);
   const page=read("app/search/page.tsx");
   const card=read("app/search/FridayOwnershipCelebration.tsx");
+  // Maintenance was retired. The old assertion expected a layout branch that
+  // no longer exists and blocked Home regression CI on current main.
+  assert.match(read("app/lib/guest-maintenance.ts"),/export const GUEST_MAINTENANCE = false;/);
+  assert.doesNotMatch(layout,/if\(GUEST_MAINTENANCE\)return/);
   assert.doesNotMatch(page,/GuestMaintenanceHome|SearchHubNormal/);
   assert.match(page,/if\(account==="guest"&&!showAuth&&homeMode\)return <HomeIntroBoundary bypassIntro=\{GUEST_MAINTENANCE\}[\s\S]*?<SearchGuestLanding/);
   assert.match(card,/if\(GUEST_MAINTENANCE\)return <aside className="focRibbon"/);
   assert.match(card,/Dismiss HudHud service update/);
   assert.match(read("app/lib/guest-maintenance.ts"),/HudHud is going through significant upgrades and will resume full services shortly\./);
-  assert.match(maintenance,/<HudHudMotionShell>\{children\}<\/HudHudMotionShell>/);
-  assert.match(maintenance,/<MaintenanceAccountNotice\s*\/>/);
-  assert.doesNotMatch(maintenance,/<(?:SitePresenceHeartbeat|PersistentMessengerCall|GlobalNavigation|PersistentMuslimSync|AccountRecentCapture)\b/);
+  assert.match(layout,/<HudHudMotionShell><GlobalNavigation\s*\/>\{children\}<\/HudHudMotionShell>/);
+  assert.match(layout,/<PersistentMessengerCall\s*\/>/);
   assert.match(css,/html:not\(\[data-one-shell-ready="true"\]\) body::after\{opacity:1\}/);
   assert.match(shell,/root\.dataset\.oneShellReady="true"/);
   assert.match(shell,/frame=requestAnimationFrame\(\(\)=>\{frame=requestAnimationFrame\(reveal\)\}\)/);

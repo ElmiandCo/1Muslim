@@ -50,6 +50,7 @@ import {hudHudBriefChoice,hudHudVoiceConfirmRequest,hudHudPhotoFollowup} from ".
 import {hudHudOfferedFollowup,hudHudResolveOfferedFollowup,hudHudChoiceReply} from "../lib/hudhud-offered-followup.mjs";
 import {hudHudImageSubject} from "../lib/hudhud-image-subject";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
+import {setHudHudVoiceAccount} from "../lib/hudhud-voice-speed";
 import {hudHudConversationalWelcome,welcomeDemo} from "../lib/hudhud-conversational-welcome";
 import {hudHudQuickGreeting,hudHudLocalIdentityReply} from "../lib/hudhud-quick-greeting";
 import {hudHudExplicitStyle,hudHudRevisionIntent} from "../lib/hudhud-interaction-intelligence";
@@ -147,6 +148,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const entryReady=useHomeEntryReady();
  const router=useRouter();
  const [member,setMember]=useState<Member|null>(null);
+ useEffect(()=>{setHudHudVoiceAccount(member?.id??null)},[member?.id]);
  const [activityOwner,setActivityOwner]=useState<string|undefined>(undefined);
  // Session-only generic status, separate from durable history consent.
  const activity=useHomeRequestActivity(member?.id===activityOwner?activityOwner:undefined,false);
@@ -635,18 +637,16 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   speechActive.current=false;setSpeaking(false);setSpeechPending(false);setMicCooldown(false);
  };
  useEffect(()=>{
-  const interruptGreeting=(event:Event)=>{
-   if(event.target instanceof Element&&event.target.closest(".hhWelcomeDemo button,.hhEntryOverlay,.hhArrivalBrands button,.hhArrivalBrands a"))return;
+  const interruptGreeting=(event:KeyboardEvent)=>{
+   if(event.key!=="Escape")return;
    if(!greetingGuard.current.active)return;
    landingVoiceInterrupted.current=true;
    stopAudio();
    setWelcomeActive(false);setLiveTranscript("");setSearch("");
   };
-  // An intentional screen gesture cancels the opening greeting immediately;
-  // the existing recognizer keeps its permission and discards late echo.
-  document.addEventListener("pointerdown",interruptGreeting,true);
+  // Touch, tap and scroll leave the landing greeting running. Escape still stops it.
   document.addEventListener("keydown",interruptGreeting,true);
-  return()=>{document.removeEventListener("pointerdown",interruptGreeting,true);document.removeEventListener("keydown",interruptGreeting,true)};
+  return()=>document.removeEventListener("keydown",interruptGreeting,true);
  });
  /** Start a soft fade on real interim ASR, not an artificial mic restart.
   * Keep the barge-in recognizer alive until it finishes the entire user turn.
@@ -807,8 +807,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    const player=voicePlayer.current??=createHudHudAiVoicePlayer({allowNativeFallback:true});if(gesture)player.prime();
    soundIntroGate.current=false;setAudioIntroPhase("hidden");
   }
-  if((!entry&&(!gesture||!arrival.offer||!member||Date.now()<landingSilentUntil.current))||!hudHudVoiceEnabled()||soundIntroGate.current||
+  if((!entry&&(!arrival.offer||!member||Date.now()<landingSilentUntil.current))||!hudHudVoiceEnabled()||soundIntroGate.current||
    (!entry&&landingVoiceInterrupted.current)||speechTranscribing.current||userSpeaking.current||welcomed.current||document.hidden)return;
+  if(!entry&&gesture){const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));player.prime()}
   welcomed.current=true;if(entry)entryNarrating.current=true;
   const greeting=hudHudConversationalWelcome(nameOf(member),lastVisitAt.current);
   const text=entry?(!GUEST_MAINTENANCE&&Boolean(member?.id)?HOME_ENTRY_STORIES_WELCOME:HOME_ENTRY_WELCOME):arrivalScript(arrival.stage,greeting.slice(0,greeting.indexOf(". ")+1),welcomeDemo);
@@ -824,6 +825,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  };
  const entryWelcome=useRef(greet);entryWelcome.current=greet;
  useEffect(()=>listenForHomeEntryNarration(gesture=>entryWelcome.current(gesture,true)),[]);
+ useEffect(()=>{
+  if(!arrival.offer||welcomed.current||landingVoiceInterrupted.current||profileSlideOpen||manualDraft||focused||request||soundIntroGate.current)return;
+  greet(false);
+ },[arrival.offer,profileSlideOpen,manualDraft,focused,request,audioIntroPhase,member?.id]);
  const entryAudio=useRef({prime:()=>{},cancel:()=>{}});
  entryAudio.current={prime:()=>{if(hudHudVoiceEnabled()){const player=voicePlayer.current??=createHudHudAiVoicePlayer({allowNativeFallback:true});player.prime();voiceOnRef.current=true;setVoiceOn(true);soundIntroGate.current=false;setAudioIntroPhase("hidden")}},cancel:()=>{if(entryNarrating.current){entryNarrating.current=false;welcomed.current=false;stopAudio();setWelcomeActive(false)}}};
  useEffect(()=>listenForHomeEntryAudio(()=>entryAudio.current.prime(),()=>entryAudio.current.cancel()),[]);
@@ -2078,6 +2083,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      visibleName={displayedName}
      showHudLabel={showHudLabel}
      onEdit={()=>{stopRecognition();setNameDraft(displayName);setNameEditor(true);setNameError("")}}
+     micState={listening?"live":(autoMicEnabled&&micPermission==="granted"&&!paused&&pageVisible)?"ready":"off"}
     />
     <div className="smhHeardRow">
       {/* Status and mic permission guidance stay ABOVE Search, beside Say anything. */}
@@ -2133,6 +2139,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
        </button>
       </div>
      </div>}
+    {voiceOn&&!voiceNeedsTap&&cardReply?.role==="assistant"&&Boolean(lastSpokenText.current)&&<button type="button" className="smhVoiceReplay" onClick={retryLastVoice} aria-label="Replay last HudHud response">↻</button>}
     {voiceNeedsTap&&voiceOn&&<button type="button" className="smhVoiceReplay" onClick={retryLastVoice} aria-label="Tap to hear HudHud reply"><svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true" fill="currentColor"><path d="M7 4v16l13-8Z"/></svg></button>}
   </section>
   <FridayOwnershipCelebration/>

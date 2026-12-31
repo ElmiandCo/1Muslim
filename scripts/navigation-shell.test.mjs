@@ -98,7 +98,7 @@ test("spoken One Muslim arrival fits both canonical marks and exposes real desti
  assert.ok(styles.includes("@keyframes hhArrivalBrandsIn")&&styles.includes(".hhArrivalWord.hhArrivalCoBrand,.hhArrivalBrands{animation:none}"));
  assert.ok(boundary.includes("open:setLaunch")&&stack.includes('entryLaunch.topic==="shop"')&&stack.includes("<HudHudShopHome")&&stack.includes("stop={stopWelcome}"));
  for(const p of ["app/search/SearchGuestHudHudHome.tsx","app/search/SearchMemberHome.tsx"])
-  assert.ok(read(p).includes(".hhArrivalBrands button,.hhArrivalBrands a"),p);
+  assert.doesNotMatch(read(p),/addEventListener\("pointerdown",interrupt/);
  assert.ok(existsSync(new URL("../app/qibla/newsroom/page.tsx",import.meta.url)));
  assert.ok(existsSync(new URL("../app/shop/page.tsx",import.meta.url)));
  for(const p of ["app/shop/page.tsx","app/search/HudHudProfileWorld.tsx","app/search/HudHudProfileDiscovery.tsx","app/search/HudHudShopHome.tsx"])assert.ok(read(p).includes("<OneShopLogo "),p);
