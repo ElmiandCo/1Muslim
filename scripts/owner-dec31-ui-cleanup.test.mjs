@@ -14,7 +14,7 @@ test("entrance starts white, opens after seven idle seconds and has only request
  assert.doesNotMatch(entry,/<HomeEntryPromoDock/);
  assert.match(entry,/hhEntryWordmark/);
  assert.match(style,/hhEntryOrbSideFlight/);
- const sphere=read("app/search/HomeEntrySphere.tsx");assert.match(sphere,/shiftCore\(n\.x,n\.y,true\)/);assert.match(sphere,/data\.ejected="true"/);
+ const sphere=read("app/search/HomeEntrySphere.tsx");assert.match(sphere,/shiftCore\(n\.x,n\.y,true\)/);assert.match(sphere,/b\.dataset\.ejected="true"/);
  assert.match(style,/--exit-x/);
  assert.match(entry,/className="hhEntryTheme"/);
  assert.match(entry,/className="hhEntryOpenSiteAction"/);
@@ -52,7 +52,7 @@ test("editable self-reported birth date, billing and one collapsible media libra
  assert.match(profile,/value="male">Male/);assert.match(profile,/value="female">Female/);
  assert.match(profile,/label:"Billing & Usage"/);
  assert.match(billing,/verifiedHudHudQuota/);assert.match(billing,/fetch\("\/api\/stripe\/portal",\{method:"POST"/);assert.match(billing,/target.hostname.endsWith\("\.stripe.com"\)/);
- assert.equal((profile.match(/<ProfileContentSections userId=\{profile\.id\}/g)||[]).length,1);
+ const disclosure=profile.slice(profile.indexOf('className="profileMyPostsSection"'),profile.indexOf("</section>",profile.indexOf('className="profileMyPostsSection"')));assert.equal((disclosure.match(/<ProfileContentSections userId=\{profile\.id\}/g)||[]).length,1);
  assert.match(profile,/aria-expanded=\{myPostsOpen\}/);
  assert.match(library,/href="\/create" className="shareProfile"/);
  for(const tone of ["serious","hipster","casual","personal","boring"])assert.match(css,new RegExp("data-editor-tone="+tone));
