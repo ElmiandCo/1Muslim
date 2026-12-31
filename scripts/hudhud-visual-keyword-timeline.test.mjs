@@ -1,7 +1,7 @@
 import {sentenceSubject,matchesContext} from "../app/lib/hudhud-visual-training.ts";
 import {hudHudFamilyPhotoMetadataAllowed} from "../app/lib/hudhud-family-visual-safety.ts";
 import {parseBravePhotos} from "../lib/server/brave-image-results.ts";
-import {hudHudPhotoReservedForOtherScene,hudHudImageResponseMatches} from "../app/lib/hudhud-spoken-photo-sync.ts";
+import {hudHudPhotoReservedForOtherScene,hudHudImageResponseMatches,hudHudSharedPhotoMatchesPresentation} from "../app/lib/hudhud-spoken-photo-sync.ts";
 import {hudHudPhotoAssetKey,buildHudHudFilmstrip,interleaveHudHudProviderPhotos,excludeHudHudRankedProviderPhotos} from "../app/lib/hudhud-smart-photo-filmstrip.ts";
 import {hudHudVisualFacetQueries,hudHudVisualFacetForSubject} from "../app/lib/hudhud-visual-facets.mjs";
 import test from "node:test";
@@ -2075,4 +2075,21 @@ test("Normalized facet labels preserve caption evidence for queued and shared op
  const hook=readFileSync(new URL("../app/search/useHudHudTopicImages.ts",import.meta.url),"utf8");
  assert.ok(hook.includes("hudHudVisualFacetForSubject(facets,subject)"));
  assert.ok(hook.includes("hudHudSharedOpeningCovered(openingCandidates,"));
+});
+
+
+test("Shared Explore media evaluates each narrated subject rather than the entire answer",()=>{
+ const cues=hudHudVisualKeywordCues("Tell me about these US places","New York, California, and Texas each has different landmarks.");
+ assert.equal(cues.length,3);
+ const gate=(title,passage)=>passage==="New York"?title.includes("Statue of Liberty"):passage==="California"?title.includes("Hollywood Sign"):passage==="Texas"?title.includes("Texas state"):false;
+ for(const title of ["Statue of Liberty view","Hollywood Sign above the hills","Texas state outline map"]){
+  assert.equal(hudHudSharedPhotoMatchesPresentation(title,cues,passage=>gate(title,passage)),true,title);
+ }
+ assert.equal(hudHudSharedPhotoMatchesPresentation("Sports car",cues,()=>false),false);
+ assert.equal(hudHudSharedPhotoMatchesPresentation("Sports car",cues,passage=>passage==="Texas"),false);
+ assert.equal(hudHudSharedPhotoMatchesPresentation("Hollywood Sign",cues,()=>false),false);
+ assert.equal(hudHudSharedPhotoMatchesPresentation("Overview",[],passage=>passage===""),true);
+ const hook=readFileSync(new URL("../app/search/useHudHudTopicImages.ts",import.meta.url),"utf8");
+ assert.ok(hook.includes("hudHudSharedPhotoMatchesPresentation(photo.title,decision.keywordCues,"));
+ assert.ok(hook.includes("sourceEligible(photo)"));
 });

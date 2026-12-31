@@ -65,6 +65,19 @@ export function hudHudLookupPhotoMatches(
  return hudHudSourceMatchesSubject(title,subject);
 }
 
+/** A shared Explore photo can illustrate any independently narrated beat.
+ * A whole-answer predicate can lock onto the first or last named subject
+ * and discard otherwise vetted images before segment reservation. The
+ * caller retains the existing question-level safety and explicit constraints. */
+export function hudHudSharedPhotoMatchesPresentation(
+ title:string,cues:readonly HudHudKeywordCue[],
+ isRelevant:(passage:string)=>boolean
+):boolean{
+ if(!title.trim())return false;
+ if(isRelevant(""))return true;
+ return cues.some(cue=>hudHudLookupPhotoMatches(title,cue.query,cues,false)&&isRelevant(cue.spoken));
+}
+
 /** Render-time ownership guard for user-selected visual frames. A turn
  * switch must not wait for a passive React reset to hide the old pin. */
 export function hudHudPhotoForPresentation<T>(

@@ -17,7 +17,7 @@ import {useHomeSourcedPhotos,clearHomeSourcedPhotos} from "./hudhud-home-sourced
 import {rankHudHudImageResults} from "../../lib/server/hudhud-image-rank";
 import {hudHudVisualFacetQueries,hudHudVisualFacetForSubject} from "../lib/hudhud-visual-facets.mjs";
 import {hudHudPhotoAssetKey} from "../lib/hudhud-smart-photo-filmstrip";
-import {hudHudReserveSpokenPhotos,hudHudSharedOpeningCovered,hudHudLookupPhotoMatches,hudHudImageResponseMatches} from "../lib/hudhud-spoken-photo-sync";
+import {hudHudReserveSpokenPhotos,hudHudSharedOpeningCovered,hudHudLookupPhotoMatches,hudHudImageResponseMatches,hudHudSharedPhotoMatchesPresentation} from "../lib/hudhud-spoken-photo-sync";
 import {hudHudCellScienceQuery} from "../lib/hudhud-cell-science-media";
 import type {ImageSearchResponse} from "../../lib/server/one-muslim-image-search";
 
@@ -167,10 +167,11 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
   const url=safeGalleryUrl(photo.imageUrl)||safeGalleryUrl(photo.thumbnailUrl);
   if(!url)return [];
   return Boolean(sourceEligible(photo)&&url&&
-   (africaRequest(question)||hudHudPhotoIsRelevant(photo.title,question,answer))&&
+   (africaRequest(question)||hudHudSharedPhotoMatchesPresentation(photo.title,decision.keywordCues,
+    passage=>hudHudPhotoIsRelevant(photo.title,question,passage)))&&
    hudHudApprovedPlaceVisual(url,question,answer,photo.pageUrl))?
    [{...photo,imageUrl:url}]:[];
- }),[visibleSearchResults,question,answer,sourceEligible]);
+ }),[visibleSearchResults,question,answer,sourceEligible,decision.keywordCues]);
  // Source-credited real photos of named public places are available on the
  // very first render, regardless of Brave API availability or network delay.
  const curated=useMemo(()=>hasVerifiedImages||blockedMedia||noWebPhotos?[]:hudHudCuratedPlacePhotos(question,answer),
