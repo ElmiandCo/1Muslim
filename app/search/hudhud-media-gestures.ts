@@ -1,5 +1,6 @@
 import type {Pane} from "./hudhud-pane-camera";
 import {liftScale,paneLayers,type HeldPane} from "./hudhud-pane-exchange.ts";
+import {pinchAxis} from "../lib/hudhud-home-card-gestures.mjs";
 
 type Point = {x:number; y:number};
 type Options = {
@@ -77,7 +78,8 @@ export function mountMediaGestures({host,surface,onTransfer,onActivity,onTap}:Op
  let finishingPinch=false;
  let start=origin, last=origin, lastTime=0, speed=0, anchor=origin;
  let mode:"idle"|"waiting"|"drag"|"pinch"|"pan"="idle";
- let pinch:{span:number;zoom:number;bearing:number;center:Point}|null=null;
+ let pinch:{span:number;zoom:number;bearing:number;center:Point;axis:"vertical"|"horizontal"|null}|null=null;
+ let lastMediaTap=0;
  let carried:HTMLElement[]=[];
  let animations:Animation[]=[];
  let activityAt=0;
@@ -233,16 +235,28 @@ export function mountMediaGestures({host,surface,onTransfer,onActivity,onTap}:Op
    if(host.dataset.exchanging||!a||!mediaTarget(a.target,a.clientY)||!surface.contains(a.target as Node))return;
    if(!b){begin(point(a));return}
    if(event.touches.length!==2||!surface.contains(b.target as Node)||!mediaTarget(b.target,b.clientY))return;
+   // Three-card Home uses a vertical pinch to resize the card. The visualizer
+   // is not user-resizable, so a pinch on the speech card stays inert.
+   if(host.dataset.threeCards==="true"&&surface.classList.contains("shcRestoredCommandDock"))return;
    cancelHold();
    finishAnimation();
    const first=point(a),second=point(b);
-   pinch={span:Math.max(1,distance(first,second)),zoom,bearing:bearing(first,second),center:center(first,second)};
+   pinch={span:Math.max(1,distance(first,second)),zoom,bearing:bearing(first,second),center:center(first,second),axis:host.dataset.threeCards==="true"?null:"horizontal"};
    mode="pinch";
-   surface.dataset.mediaFraming="true";
+   if(pinch.axis==="horizontal")surface.dataset.mediaFraming="true";
   }else if(mode==="idle")return;
   if(event.type==="touchmove"){
    if(pinch&&a&&b){
     const first=point(a),second=point(b);
+    if(host.dataset.threeCards==="true"&&!pinch.axis){
+     pinch.axis=pinchAxis(second.x-first.x,second.y-first.y);
+     if(pinch.axis==="horizontal")surface.dataset.mediaFraming="true";
+    }
+    if(pinch.axis!=="horizontal"){
+     if(event.cancelable)event.preventDefault();
+     event.stopPropagation();
+     return;
+    }
     const direction=bearing(first,second), mid=center(first,second);
     // Keep the content under the midpoint attached to both fingers.
     const rect=surface.getBoundingClientRect();
@@ -267,7 +281,13 @@ export function mountMediaGestures({host,surface,onTransfer,onActivity,onTap}:Op
   }
   if(event.type==="touchend"||event.type==="touchcancel"){
    finishingPinch=mode==="pinch"&&event.touches.length>0;
+   const endedPinch=mode==="pinch";
    end(event.changedTouches[0]?point(event.changedTouches[0]):last,event.type==="touchcancel");
+   if(!endedPinch&&event.type==="touchend"&&host.dataset.threeCards==="true"&&event.touches.length===0&&event.changedTouches.length===1&&(zoom>1.02||Math.abs(angle)>1)){
+    const now=performance.now();
+    if(now-lastMediaTap<320){zoom=1;angle=0;offset=origin;settle();lastMediaTap=0}
+    else lastMediaTap=now;
+   }
   }
  }
  for(const name of ["touchstart","touchmove","touchend","touchcancel"] as const)surface.addEventListener(name,touch,capture);
@@ -289,6 +309,7 @@ export function mountMediaGestures({host,surface,onTransfer,onActivity,onTap}:Op
   if(mode!=="idle"&&mediaTarget(e.target,e.clientY))e.preventDefault();
  },capture);
  host.addEventListener("hudhud:split-pinch-start",()=>{cancelHold();finishAnimation();pinch=null;mode="idle";mouseId=null;suppressClickUntil=performance.now()+500},{signal:controller.signal});
+ host.addEventListener("hudhud:reset-media-framing",()=>{zoom=1;angle=0;offset=origin;settle()},{signal:controller.signal});
  surface.addEventListener("hudhud:pane-single-tap",()=>{if(performance.now()>=suppressClickUntil)onTap()},{signal:controller.signal});
  window.addEventListener("blur",()=>end(last,true),{signal:controller.signal});
  return {

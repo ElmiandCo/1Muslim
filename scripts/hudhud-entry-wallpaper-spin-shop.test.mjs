@@ -70,6 +70,9 @@ test("Amazon collections are bounded editorial links with the approved tracking 
  assert.ok(home.includes("<AmazonCollections filter={filter}"));
  assert.ok(home.includes("useHudHudShopResults"));
  assert.ok(!home.includes("Checking stores…"));
+ assert.ok(home.includes("<AmazonBuyNow/>"));
+ assert.ok(!home.includes("Browse on Amazon"));
+ assert.ok(!home.includes("Shop now on Amazon")&&!home.includes("Buy on Amazon")&&!home.includes("Shop on Amazon"));
 });
 
 test("merchant-specific Amazon CTA accepts only direct US product destinations",()=>{
@@ -79,10 +82,18 @@ test("merchant-specific Amazon CTA accepts only direct US product destinations",
  for(const url of ["http://www.amazon.com/dp/B00003CWT6","https://amazon.com.example.org/dp/B00003CWT6","https://www.amazon.com/s?k=books","https://www.amazon.com/dp/short","https://user@amazon.com/dp/B00003CWT6","https://amazon.com:8443/dp/B00003CWT6"])assert.equal(amazonProductAffiliateUrl(url,"Amazon"),null,url);
  assert.equal(amazonProductAffiliateUrl("https://www.amazon.com/dp/B00003CWT6","Other store"),null);
  const hero=read("app/search/HudHudShopHero.tsx");
- assert.ok(hero.includes("Available at Amazon"));
+ const mark=read("app/components/AmazonBuyNow.tsx");
+ const logo=readFileSync(new URL("../public/assets/amazon/amazon-logo.png",import.meta.url));
+ assert.ok(hero.includes("<AmazonBuyNow/>"));
+ assert.ok(!hero.includes("Available at Amazon"));
+ assert.ok(!hero.includes("Shop now on Amazon")&&!hero.includes("Buy on Amazon")&&!hero.includes("Shop on Amazon"));
  assert.ok(hero.includes("Shop at "));
  assert.ok(hero.includes("sponsored noopener noreferrer"));
  assert.ok(hero.includes("AMAZON_AFFILIATE_DISCLOSURE"));
+ assert.ok(hero.includes('href={amazonHref||product.productUrl}'));
+ assert.ok(mark.includes('alt="Amazon"')&&mark.includes("Buy now")&&mark.includes('AMAZON_LOGO_SRC="/assets/amazon/amazon-logo.png"'));
+ assert.equal(logo.subarray(0,8).toString("hex"),"89504e470d0a1a0a");
+ assert.equal(amazonProductAffiliateUrl("https://www.amazon.com/dp/B00003CWT6","Amazon"),"https://www.amazon.com/dp/B00003CWT6?tag=1muslimshop-20");
 });
 
 test("standalone 1Shop owns navigation and expanded retailer shelves, with reviewed product video playback",async()=>{
