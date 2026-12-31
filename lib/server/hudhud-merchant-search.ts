@@ -87,15 +87,29 @@ async function readPublic(url:string,signal:AbortSignal,max:number){
   return text;
  }catch{return ""}
 }
-async function suggestions(host:Store,query:string,subject:string,signal:AbortSignal){
+export type ShopFeaturedImage={url:string;width:number|null;height:number|null};
+type SuggestHit={link:string;featured:ShopFeaturedImage|null};
+function featuredFromSuggest(product:unknown):ShopFeaturedImage|null{
+ if(!product||typeof product!=="object")return null;
+ const row=product as {featured_image?:unknown;image?:unknown};
+ const featured=row.featured_image&&typeof row.featured_image==="object"?row.featured_image as {url?:unknown;width?:unknown;height?:unknown}:null;
+ const url=typeof featured?.url==="string"?featured.url:typeof row.image==="string"?row.image:null;
+ if(!url)return null;
+ const width=Number(featured?.width),height=Number(featured?.height);
+ return {url,width:Number.isFinite(width)&&width>0?width:null,height:Number.isFinite(height)&&height>0?height:null};
+}
+async function suggestions(host:Store,query:string,subject:string,signal:AbortSignal):Promise<SuggestHit[]>{
  const endpoint=new URL("https://"+host+"/search/suggest.json");
  endpoint.search=new URLSearchParams({q:query,"resources[type]":"product","resources[limit]":"8","resources[options][unavailable_products]":"last"}).toString();
  try{
   const data=JSON.parse(await readPublic(endpoint.href,signal,256_000));
   const matches=data?.resources?.results?.products;
   if(!Array.isArray(matches))return [];
-  return matches.filter(p=>typeof p?.title==="string"&&relevantListing(p.title,subject)&&typeof p.handle==="string")
-   .map(p=>productLink("https://"+host+"/products/"+p.handle,[host])).filter((s):s is string=>!!s);
+  return matches.flatMap(p=>{
+   if(typeof p?.title!=="string"||!relevantListing(p.title,subject)||typeof p.handle!=="string")return [];
+   const link=productLink("https://"+host+"/products/"+p.handle,[host]);
+   return link?[{link,featured:featuredFromSuggest(p)}]:[];
+  });
  }catch{return []}
 }
 const unescapeText=(s:string)=>s.replace(/&(?:amp|quot|#39|apos|gt|lt|nbsp);/gi,v=>
@@ -111,6 +125,10 @@ function metadata(html:string){
  }
  return (key:string)=>tags.get(key)||"";
 }
+/** Card photos are shown around 180-240 CSS px. Request a 960px CDN width
+ * so 2x/3x screens stay sharp without downloading the original master. */
+export const SHOP_CARD_IMAGE_WIDTH=960;
+export const SHOP_MIN_IMAGE_SIDE=400;
 function listingImage(raw:string,host:Store){
  try{
   const u=new URL(raw,"https://"+host);
@@ -120,8 +138,45 @@ function listingImage(raw:string,host:Store){
     (u.hostname==="cdn.shopify.com"&&u.pathname.startsWith("/s/files/")))||
    !/\.(?:jpe?g|webp|png|avif)$/i.test(u.pathname)||
    Array.from(u.searchParams.keys()).some(k=>!["v","width","height","crop","format"].includes(k)))return null;
-  return u.href;
+  const requested=Number(u.searchParams.get("width")||"");
+  if(!Number.isFinite(requested)||requested<800)u.searchParams.set("width",String(SHOP_CARD_IMAGE_WIDTH));
+  else if(requested>1000)u.searchParams.set("width","1000");
+  const height=Number(u.searchParams.get("height")||"");
+  // A tiny explicit height would crop the sharper width request.
+  if(Number.isFinite(height)&&height>0&&height<SHOP_MIN_IMAGE_SIDE)u.searchParams.delete("height");
+  return u.href.length>1500?null:u.href;
  }catch{return null}
+}
+function knownImageSide(width:unknown,height:unknown){
+ const w=Number(width),h=Number(height);
+ if(Number.isFinite(w)&&w>0&&Number.isFinite(h)&&h>0)return Math.min(w,h);
+ if(Number.isFinite(w)&&w>0)return w;
+ if(Number.isFinite(h)&&h>0)return h;
+ return null;
+}
+function imageVersion(url:string|null){
+ if(!url)return null;
+ try{return new URL(url).searchParams.get("v")}catch{return null}
+}
+function usableListingImage(raw:string|null|undefined,host:Store,width:unknown,height:unknown){
+ if(!raw)return null;
+ const side=knownImageSide(width,height);
+ if(side!==null&&side<SHOP_MIN_IMAGE_SIDE)return null;
+ return listingImage(raw,host);
+}
+/** Prefer the current Shopify catalog image when it is larger, or when the
+ * Open Graph URL is missing, tiny, or carrying an older cache-buster. */
+export function chooseShopListingImage(ogUrl:string,ogWidth:unknown,ogHeight:unknown,featured:ShopFeaturedImage|null|undefined,host:Store){
+ const og=usableListingImage(ogUrl,host,ogWidth,ogHeight);
+ const featuredImage=featured?usableListingImage(featured.url,host,featured.width,featured.height):null;
+ if(!featuredImage)return og;
+ if(!og)return featuredImage;
+ const ogSide=knownImageSide(ogWidth,ogHeight),featuredSide=knownImageSide(featured?.width,featured?.height);
+ if(featuredSide!==null&&(ogSide===null||featuredSide>ogSide))return featuredImage;
+ const ogVersion=imageVersion(og),featuredVersion=imageVersion(featuredImage);
+ if(featuredVersion&&ogVersion&&featuredVersion!==ogVersion&&(featuredSide===null||ogSide===null||featuredSide>=ogSide))
+  return featuredImage;
+ return og;
 }
 function verifiedPrice(amount:unknown,currency:unknown){
  const n=String(amount);
@@ -158,13 +213,13 @@ function offers(html:string,link:string){
  }
  return out;
 }
-export function productPreview(html:string,link:string,subject:string):HudHudShopProduct|null{
+export function productPreview(html:string,link:string,subject:string,featured?:ShopFeaturedImage|null):HudHudShopProduct|null{
  if(!html||productLink(link,retailersFor(subject))!==link)return null;
  const host=new URL(link).hostname as Store,merchant=stores[host];
  const tag=metadata(html),title=tag("og:title").replace(/\s+/g," ");
  if(!relevantListing(title,subject)||!/^(?:og:)?product(?:\.item)?$/i.test(tag("og:type"))||
   productLink(tag("og:url"),[host])!==link||/no(?:index|imageindex|snippet)/i.test(tag("robots")))return null;
- const imageUrl=listingImage(tag("og:image:secure_url")||tag("og:image"),host);
+ const imageUrl=chooseShopListingImage(tag("og:image:secure_url")||tag("og:image"),tag("og:image:width"),tag("og:image:height"),featured,host);
  if(!hudHudFamilyPhotoMetadataAllowed({title,pageUrl:link,imageUrl,source:merchant}))return null;
  const rows=offers(html,link);
  // Mixed prices/variants have no single definitive price. Never pick a
@@ -192,6 +247,7 @@ async function lookup(subject:string){
  const source=AbortSignal.timeout(6200),discovery=AbortSignal.timeout(4900);
  const seen=new Set<string>();
  const perStore=new Map<string,number>();
+ const featuredByLink=new Map<string,ShopFeaturedImage>();
  const check=async (href:string)=>{
   const link=productLink(href,hosts);
   if(!link||seen.has(link)||seen.size>=9)return null;
@@ -201,12 +257,14 @@ async function lookup(subject:string){
   if(count>=3)return null;
   seen.add(link);
   perStore.set(host,count+1);
-  return productPreview(await readPublic(link,source,1_250_000),link,subject);
+  return productPreview(await readPublic(link,source,1_250_000),link,subject,featuredByLink.get(link)||null);
  };
  const groups=await Promise.all([
   ...hosts.map(async host=>{
-   const links=(await Promise.all(discoveryQueries(discoverySubject)
+   const hits=(await Promise.all(discoveryQueries(discoverySubject)
     .map(query=>suggestions(host,query,discoverySubject,discovery)))).flat();
+   for(const hit of hits)if(hit.featured&&!featuredByLink.has(hit.link))featuredByLink.set(hit.link,hit.featured);
+   const links=hits.map(hit=>hit.link);
    // A direct, known listing may still be checked if autocomplete is
    // unavailable. Its current page must pass precisely the same checks.
    if(host==="www.hautehijab.com")links.push("https://www.hautehijab.com/products/premium-jersey-hijab-jet-black",

@@ -197,7 +197,7 @@ test("only merchant offer metadata establishes price and stock, comparisons stay
  const priced=page().replace('"12.75"', '25')+'<meta property="og:price:amount" content="25.00"><meta property="og:price:currency" content="USD">';
  assert.equal(productPreview(priced,link,"hijab").price,"USD 25.00");
  assert.equal(productPreview(priced.replace("25.00","29.00"),link,"hijab").price,null);
- assert.equal(p.price,"USD 12.75");assert.equal(p.availability,"In stock");assert.equal(p.imageUrl,image);
+ assert.equal(p.price,"USD 12.75");assert.equal(p.availability,"In stock");assert.equal(p.imageUrl,image+"&width=960");
  assert.equal(productPreview(page().replace("USD","UNKNOWN").replace("InStock","Maybe"),link,"hijab").price,null);
  assert.equal(productPreview(page().replace("InStock","Maybe"),link,"hijab").availability,null);
  assert.equal(p.comparison,comparisonKey("White Premium Jersey Hijab","hijab",p.merchant));

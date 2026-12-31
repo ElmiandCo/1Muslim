@@ -39,7 +39,7 @@ export async function GET(req:NextRequest){
    const found=await fresh();
    if(!found.length)throw new LookupFailure(200);
    return found;
-  },["1shop-public-category-v1",subject],{revalidate:1800})():await fresh();
+  },["1shop-public-category-v2",subject],{revalidate:1800})():await fresh();
   const now=Date.now();
   let reviewed:unknown=null;
   try{reviewed=JSON.parse(process.env.ONESHOP_REVIEWED_PRODUCT_VIDEOS||"null")}catch{}

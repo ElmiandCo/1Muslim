@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import {hudHudShoppingIntent as shop,relevantListing} from "../app/lib/hudhud-shopping-intent.ts";
-import {merchantProducts,productLink,productPreview} from "../lib/server/hudhud-merchant-search.ts";
+import {chooseShopListingImage,merchantProducts,productLink,productPreview,SHOP_CARD_IMAGE_WIDTH,SHOP_MIN_IMAGE_SIDE} from "../lib/server/hudhud-merchant-search.ts";
 
 test("new physical categories preserve canonical intent, modifiers and budgets",()=>{
  for(const [request,subject] of [
@@ -132,4 +133,78 @@ test("catalog discovery fairly checks three stores, deduplicates aliases and sta
  for(const host of stores){assert.equal(searches.get(host),2);assert.equal(pages.get(host),3)}
  assert.equal(moderation,3,"shared merchant image URLs are moderated once each");
  assert.ok(products.every(p=>p.imageUrl===null),"new sources do not bypass pixel moderation");
+});
+
+const imageHost="www.mysalahmat.com";
+const imageLink="https://"+imageHost+"/products/adults-reverts-interactive-prayer-mat-teal";
+const ogImage="https://cdn.shopify.com/s/files/1/2622/0232/files/old-preview.jpg?v=1";
+const featuredImage="https://cdn.shopify.com/s/files/1/2622/0232/files/Adults_RevertsInteractivePrayerMat.webp?v=9";
+function imagePage({image=ogImage,width="",height=""}={}){
+ return '<meta property="og:type" content="product"><meta property="og:url" content="'+imageLink+'">'+
+  '<meta property="og:title" content="Adults Interactive Prayer Mat">'+
+  '<meta property="og:image:secure_url" content="'+image+'">'+
+  (width?'<meta property="og:image:width" content="'+width+'">':"")+
+  (height?'<meta property="og:image:height" content="'+height+'">':"")+
+  '<script type="application/ld+json">'+JSON.stringify({"@type":"Product",url:imageLink,
+   offers:{"@type":"Offer",price:"49.99",priceCurrency:"USD",availability:"https://schema.org/InStock"}})+'</script>';
+}
+
+test("merchant card images request a sharp CDN width and keep the existing allowlist",()=>{
+ assert.equal(SHOP_CARD_IMAGE_WIDTH,960);
+ assert.equal(SHOP_MIN_IMAGE_SIDE,400);
+ assert.equal(productPreview(imagePage({width:"640",height:"640"}),imageLink,"prayer mat")?.imageUrl,ogImage+"&width=960");
+ assert.equal(productPreview(imagePage({image:"https://evil.example/cdn/shop/files/old-preview.jpg?v=1"}),imageLink,"prayer mat")?.imageUrl,null);
+ assert.equal(productPreview(imagePage({image:"http://cdn.shopify.com/s/files/1/2622/0232/files/old-preview.jpg?v=1"}),imageLink,"prayer mat")?.imageUrl,null);
+ assert.equal(chooseShopListingImage(ogImage,"640","640",null,imageHost),ogImage+"&width=960");
+ assert.ok(readFileSync(new URL("../app/api/hudhud/shop/route.ts",import.meta.url),"utf8").includes("1shop-public-category-v2"));
+});
+
+test("Shopify featured_image wins when it is larger than the Open Graph photo",()=>{
+ assert.equal(productPreview(imagePage({width:"320",height:"320"}),imageLink,"prayer mat",{url:featuredImage,width:832,height:832})?.imageUrl,featuredImage+"&width=960");
+ assert.equal(productPreview(imagePage({width:"1200",height:"1200"}),imageLink,"prayer mat",{url:featuredImage,width:640,height:640})?.imageUrl,ogImage+"&width=960");
+});
+
+test("tiny or broken merchant photos are rejected before moderation",()=>{
+ assert.equal(productPreview(imagePage({width:"240",height:"240"}),imageLink,"prayer mat")?.imageUrl,null);
+ assert.equal(productPreview(imagePage({image:"https://cdn.shopify.com/s/files/1/2622/0232/files/old-preview.gif?v=1"}),imageLink,"prayer mat")?.imageUrl,null);
+ assert.equal(productPreview(imagePage({width:"180",height:"180"}),imageLink,"prayer mat",{url:featuredImage,width:832,height:832})?.imageUrl,featuredImage+"&width=960");
+ assert.equal(chooseShopListingImage(ogImage,"200","200",{url:"https://169.254.169.254/file.jpg",width:900,height:900},imageHost),null);
+});
+
+test("a newer Shopify featured image refreshes a stale Open Graph cache-buster",()=>{
+ assert.equal(productPreview(imagePage({width:"832",height:"832"}),imageLink,"prayer mat",{url:featuredImage,width:832,height:832})?.imageUrl,featuredImage+"&width=960");
+ assert.equal(productPreview(imagePage({image:featuredImage,width:"832",height:"832"}),imageLink,"prayer mat",{url:featuredImage,width:832,height:832})?.imageUrl,featuredImage+"&width=960");
+});
+
+test("live lookup uses suggest featured_image and still requires pixel moderation",async t=>{
+ const originalFetch=globalThis.fetch,originalEnv=process.env;
+ process.env={...originalEnv,HUDHUD_MERCHANT:"off",OPENAI_API_KEY:"test-only"};
+ t.after(()=>{globalThis.fetch=originalFetch;process.env=originalEnv});
+ const moderated=[];
+ globalThis.fetch=async(raw,init)=>{
+  const url=String(raw);
+  if(url.endsWith("/moderations")){
+   const body=JSON.parse(String(init.body));
+   moderated.push(body.input[0].image_url.url);
+   return Response.json({results:[{flagged:false,categories:{},category_scores:{
+    sexual:0,"sexual/minors":0,violence:0,"violence/graphic":0,"self-harm":0,"self-harm/intent":0,"self-harm/instructions":0
+   }}]});
+  }
+  const parsed=new URL(url);
+  if(parsed.pathname==="/search/suggest.json"){
+   if(parsed.hostname!==imageHost)return Response.json({resources:{results:{products:[]}}});
+   return Response.json({resources:{results:{products:[{
+    title:"Adults Interactive Prayer Mat",handle:"adults-reverts-interactive-prayer-mat-teal",
+    featured_image:{url:featuredImage,width:832,height:832}
+   }]}}});
+  }
+  if(parsed.pathname.startsWith("/products/"))
+   return new Response(imagePage({width:"300",height:"300"}),{headers:{"content-type":"text/html"}});
+  return new Response("",{status:404});
+ };
+ const products=await merchantProducts("prayer mat");
+ const match=products.find(product=>product.productUrl===imageLink);
+ assert.equal(match?.imageUrl,featuredImage+"&width=960");
+ assert.ok(moderated.includes(featuredImage+"&width=960"));
+ assert.ok(moderated.every(url=>url.includes("width=960")));
 });
