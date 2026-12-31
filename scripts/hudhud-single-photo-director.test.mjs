@@ -431,3 +431,18 @@ test("director treats resized variants as one source asset during narration",()=
  const duplicates=Array.from({length:8},(_,i)=>({...a,order:i+1,photo:{...a.photo,src:a.photo.src+"?w="+(i+10)}}));
  assert.equal(hudHudChooseThreeQueuedPhotos([a,...duplicates,{...b,lane:"spoken",order:20}],null,context)?.photo.src,b.photo.src);
 });
+
+test("fresh spoken cue is not starved by the first eight queue entries",()=>{
+ const earlier=Array.from({length:8},(_,i)=>item("earlier"+i,"Family road trip","rotation",i));
+ const meal=item("meal","Halal food meal","spoken",20);
+ const prayer=item("prayer","Prayer Salah","scene",21);
+ const late=item("late","Road trip","rotation",22);
+ const seen=earlier.map(x=>x.photo.src);
+ assert.equal(hudHudChooseThreeQueuedPhotos([...earlier,meal],null,"Halal food meal")?.photo.src,meal.photo.src);
+ assert.equal(hudHudChooseThreeQueuedPhotos([...earlier,meal],null,"Halal food meal",seen)?.photo.src,meal.photo.src);
+ assert.equal(hudHudChooseThreeQueuedPhotos([...earlier,prayer],null,"Prayer Salah",seen.map(src=>src+"?w=320"))?.photo.src,prayer.photo.src);
+ assert.equal(hudHudChooseThreeQueuedPhotos(earlier,null,"Family road trip",seen),null);
+ assert.equal(hudHudChooseThreeQueuedPhotos([...earlier,meal,prayer,late],meal.photo.src,"Prayer Salah",seen)?.photo.src,prayer.photo.src);
+ const tied={...late,photo:{...late.photo,src:"https://images.example.org/other.jpg"},order:23};
+ assert.equal(hudHudChooseThreeQueuedPhotos([late,tied],null,"Road trip")?.photo.src,late.photo.src);
+});

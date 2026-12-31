@@ -36,7 +36,7 @@ export function hudHudChooseThreeQueuedPhotos(
   if(namedBird&&!namedBird.test(entry.photo.title||""))continue;
   if(!/^https:\/\//i.test(entry.photo.src))continue;
   const key=hudHudPhotoAssetKey(entry.photo.src);
-  if(!key||key===activeKey)continue;
+  if(!key||key===activeKey||recentKeys.has(key))continue;
   const existing=unique.get(key);
   if(!existing||hudHudPhotoQueueScore(entry,spokenContext)>hudHudPhotoQueueScore(existing,spokenContext))
    unique.set(key,entry);
@@ -44,16 +44,12 @@ export function hudHudChooseThreeQueuedPhotos(
  // Rank up to EIGHT distinct provider-approved photographs, not just three.
  // Once the audience has seen all relevant frames, the clock holds the last
  // frame instead of bouncing endlessly between the first couple of images.
- const pool=[...unique.values()].sort((a,b)=>a.order-b.order).slice(0,HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX);
- if(!pool.length)return null;
- const fresh=pool.filter(x=>!recentKeys.has(hudHudPhotoAssetKey(x.photo.src)));
- // Every unique photo is used at most once per narration. Hold the final
- // verified frame instead of endlessly recycling four mountain pictures.
- if(!fresh.length&&recent.length)return null;
- const choices=fresh.length?fresh:pool;
- return [...choices].sort((a,b)=>
+ const pool=[...unique.values()].sort((a,b)=>
   hudHudPhotoQueueScore(b,spokenContext)-hudHudPhotoQueueScore(a,spokenContext)||
-  a.order-b.order)[0];
+  a.order-b.order).slice(0,HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX);
+ // Rank fresh eligible assets before truncation. Earlier entries must not
+ // crowd out a later spoken cue or consume the queue after being displayed.
+ return pool[0]??null;
 }
 
 export type HudHudCinematicTransition="fade"|"slide"|"drop"|"drop-right"|"gradient"|"swipe";
