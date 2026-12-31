@@ -247,6 +247,7 @@ test("Home 1Shop banner is a real accessible shopping slideshow with bounded pin
  assert.ok(ui.includes("pinchRef")&&ui.includes("touches.length>=2")&&ui.includes("Math.max(.5,Math.min(1,value))"));
  assert.ok(ui.includes("Math.round(138*zoom)")&&ui.includes("Math.round(240*zoom)"));
  assert.ok(ui.includes("setRequest(old=>")&&ui.includes("onTouchEnd="));
+ assert.ok(ui.includes("advance(request!.direction,true)")&&ui.includes("!manual&&!allowed()"));
  assert.ok(ui.includes("suppressLinkUntil")&&ui.includes("event.preventDefault();event.stopPropagation()"));
  assert.ok(ui.includes('href="/shop"')&&ui.includes('href="/shop/to-buy"'));
  assert.ok(ui.includes("Prices and availability are shown by the retailer."));
