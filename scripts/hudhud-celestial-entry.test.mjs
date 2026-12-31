@@ -11,14 +11,14 @@ test("landing uses real great-circle bearings and smooth wraparound",()=>{
  assert.equal(nearestDirection(1,359),-1);
  assert.equal(nearestDirection(721,359),719);
 });
-test("the existing commercial MP4 ships and owns the first landing media slot",()=>{
+test("the existing commercial MP4 ships as an explicit Watch Ad option, not startup playback",()=>{
  const buf=readFileSync(new URL("../public/videos/1muslim-commercial.mp4",import.meta.url));
  assert.equal(buf.length,3045039);
  assert.equal(buf.subarray(4,8).toString("ascii"),"ftyp");
  const boundary=read("app/search/HomeIntroBoundary.tsx"),ad=read("app/search/HomeEntryPromoDock.tsx");
- assert.ok(boundary.includes("const [adActive,setAdActive]=useState(true)"));
+ assert.ok(boundary.includes("const [adActive,setAdActive]=useState(false)"));
  assert.ok(boundary.includes("topic={selectedTopic} active={open&&!exiting} showCredit lens"));
- assert.ok(boundary.includes("onFailed={commercialFailed}"));
+ assert.ok(boundary.includes('className="hhEntryWatchAdAction"'));
  assert.ok(ad.includes("muted={muted} playsInline"));
  assert.ok(ad.includes('muted?"Unmute commercial":"Mute commercial"'));
  assert.ok(ad.includes("onEnded={()=>{setPlaying(false);onEnded()}}"));
@@ -58,7 +58,7 @@ test("adaptive entry commercial has real audio, replay, and a single-element Hom
 
 test("automatic intro opens at real halfway progress and respects feature interaction",()=>{
  const gate=read("app/search/HomeIntroBoundary.tsx"),guest=read("app/search/SearchGuestHudHudHome.tsx"),member=read("app/search/SearchMemberHome.tsx");
- assert.ok(gate.includes("onEnded={commercialEnded}"));
+ assert.ok(gate.includes("onEnded={()=>setWatchAd(false)}"));
  assert.ok(gate.includes("detail.fraction>=.5||detail.finished"));
  assert.ok(gate.includes("interacted.current=true;cancelIntro()"));
  assert.ok(gate.includes("speaking={introSpeaking} soundLevel={introEnergy}"));

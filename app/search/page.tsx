@@ -372,19 +372,11 @@ export default function SearchHub() {
   // Full directory results remain available on explicit /search?q= deep links.
 
   if(account!=="guest"&&!showAuth&&!submitted.trim()&&!query.trim()&&(accessChoice==="checking"||choiceForAccount!==account))
-    // Render the Search Home header and field immediately. No interactive
-    // microphone, account data or HudHud session mounts ahead of access checks.
-    return <main className="smhPage dsPage dsHomeMode smhEditorialFit" aria-busy="true" aria-label="1Muslim Search Home">
-      <header className="smhHeader"><div className="smhHeaderLeft">
-        <span className="smhLogo"><AnimatedMuslimBrand/><span className="smhLogoLive">.Live</span></span>
-      </div></header>
-      <section className="smhWelcome">
-        <div className="smhSearchForm" role="search" aria-label="Search with HudHud">
-          <div className="smhInputWrap"><textarea rows={1} disabled aria-label="Search 1Muslim with HudHud" placeholder="Search 1Muslim.Live"/></div>
-        </div>
-      </section>
+    // An unauthenticated first paint must never flash an orphan search bar.
+    return <main className="smhPage" aria-busy="true" aria-label="Opening 1Muslim" style={{minHeight:"100dvh",background:"#fff"}}>
+      <span role="status" style={{position:"absolute",width:1,height:1,overflow:"hidden",clipPath:"inset(50%)"}}>Opening 1Muslim…</span>
     </main>;
-  const welcomeReveal=completeHomeWelcome;
+   const welcomeReveal=completeHomeWelcome;
   if(account==="member"&&!showAuth&&!fullResultsOpen)return <HomeIntroBoundary onSignUp={()=>openAuth("signup")} key={homeIdentity} bypassIntro={!homeIdentity||entryAccessIdentity!==homeIdentity} onOpenPlans={()=>GUEST_MAINTENANCE?showMaintenanceAccountNotice():router.push("/membership")} onSignIn={()=>openAuth("signin")} onSignOut={signOut} onReveal={welcomeReveal} onOpenFeature={href=>router.push(href)}>
    <SearchMemberHome onSignOut={signOut} key={homeIdentity} onOpenResults={term=>commit(term,"push")}/>
   </HomeIntroBoundary>;

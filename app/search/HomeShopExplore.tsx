@@ -5,16 +5,25 @@ import OneShopLogo from "../components/OneShopLogo";
 import {SHOP_HOME_CATEGORIES,homeShopProductHref,homeShopUsdPrice,type ShopHomeCategory} from "../lib/hudhud-shop-home";
 import type {HudHudShopProduct} from "../lib/hudhud-shopping-intent";
 import {DecodedPublicPhoto} from "../components/DecodedPublicPhoto";
-import {AMAZON_AFFILIATE_DISCLOSURE} from "../lib/one-shop-amazon";
-import {HOME_GALLERY_PHOTOS,safeGalleryUrl} from "./search-home-gallery-data";
+import {safeGalleryUrl} from "./search-home-gallery-data";
 import {useHudHudShopResults} from "./useHudHudShopResults";
 import "./home-shop-explore.css";
 
 type Listing=HudHudShopProduct&{href:string;image:string|null};
 const newestCategories=[0,1,2,3,4,5].map(i=>SHOP_HOME_CATEGORIES[i]);
 const hottestCategories=[9,7,14,6,8,10].map(i=>SHOP_HOME_CATEGORIES[i]);
-const lifestyle=HOME_GALLERY_PHOTOS.filter(p=>p.source==="Pexels"&&["Muslim women and community","Muslim women praying together outdoors","Muslim women working together"].includes(p.title)).map(p=>({src:p.imageUrl,alt:p.title}));
 type Slide={src:string;alt:string};
+// Source-backed Pexels photographs, each depicting actual shopping rather than
+// generic community photos. Photos are free-to-use with source pages at
+// pexels.com/photo/{smiling-woman-in-hijab-holding-shopping-bags-at-boutique-38879791,
+// muslim-couple-in-shopping-mall-4046983, a-happy-woman-in-red-hijab-holding-shopping-bags-11792247,
+// couple-with-a-shopping-cart-4199255}. Keep merchant product photos separate.
+const lifestyle:Slide[]=[
+ {src:"https://images.pexels.com/photos/38879791/pexels-photo-38879791.jpeg?auto=compress&cs=tinysrgb&w=1280",alt:"Smiling woman in a hijab shopping at a boutique"},
+ {src:"https://images.pexels.com/photos/4046983/pexels-photo-4046983.jpeg?auto=compress&cs=tinysrgb&w=1280",alt:"Happy couple exploring a shopping mall"},
+ {src:"https://images.pexels.com/photos/11792247/pexels-photo-11792247.jpeg?auto=compress&cs=tinysrgb&w=1280",alt:"Smiling shopper in a red hijab carrying shopping bags"},
+ {src:"https://images.pexels.com/photos/4199255/pexels-photo-4199255.jpeg?auto=compress&cs=tinysrgb&w=1280",alt:"Couple shopping for groceries together"}
+];
 
 /** Read the existing moderated, quota-bounded category endpoint only when
  * the actual card comes into view. No refresh or merchant request per slide. */
@@ -30,10 +39,11 @@ function useVisibleCard(){
  return {ref,visible,seen};
 }
 
-function PhotoSlideshow({slides,visible,paused,cover=false}:{slides:Slide[];visible:boolean;paused:boolean;cover?:boolean}){
+function PhotoSlideshow({slides,visible,paused,cover=false,request}:{slides:Slide[];visible:boolean;paused:boolean;cover?:boolean;request?:{tick:number;direction:1|-1}}){
  const signature=JSON.stringify(slides);
  const [frame,setFrame]=useState<Slide|null>(null);
  const frameRef=useRef<Slide|null>(null);
+ const lastRequest=useRef(request?.tick??0);
  useEffect(()=>{
   const choices=JSON.parse(signature) as Slide[];
   if(!choices.length){frameRef.current=null;setFrame(null);return}
@@ -44,24 +54,27 @@ function PhotoSlideshow({slides,visible,paused,cover=false}:{slides:Slide[];visi
   let index=choices.findIndex(item=>item.src===frameRef.current?.src);
   if(index<0){frameRef.current=null;setFrame(null)}
   const schedule=()=>{if(choices.length>1&&allowed())timer=window.setTimeout(advance,4000)};
-  const advance=()=>{
+  const advance=(direction:1|-1=1,manual=false)=>{
    if(stopped||document.hidden||!visible)return;
-   if(frameRef.current&&!allowed())return;
+   if(frameRef.current&&!manual&&!allowed())return;
    if(attempt>=choices.length)return;
-   index=(index+1)%choices.length;const candidate=choices[index];attempt++;
+   index=(index+direction+choices.length)%choices.length;const candidate=choices[index];attempt++;
    const img=new Image();loading=img;img.referrerPolicy="no-referrer";img.decoding="async";
    const finish=(ok:boolean)=>{
     if(stopped||loading!==img)return;clear();
-    if(!ok){advance();return}
+    if(!ok){advance(direction,manual);return}
     frameRef.current=candidate;setFrame(candidate);attempt=0;schedule();
    };
    img.onload=()=>{void (img.decode?img.decode():Promise.resolve()).then(()=>finish(Boolean(img.naturalWidth&&img.naturalHeight)),()=>finish(false))};
    img.onerror=()=>finish(false);timer=window.setTimeout(()=>finish(false),6500);img.src=candidate.src;
   };
   const restart=()=>{clear();attempt=0;if(frameRef.current)schedule();else advance()};
-  restart();document.addEventListener("visibilitychange",restart);motion.addEventListener("change",restart);
+  const manual=Boolean(request&&request.tick!==lastRequest.current);
+  if(request)lastRequest.current=request.tick;
+  if(manual){clear();attempt=0;advance(request!.direction,true)}else restart();
+  document.addEventListener("visibilitychange",restart);motion.addEventListener("change",restart);
   return()=>{stopped=true;clear();document.removeEventListener("visibilitychange",restart);motion.removeEventListener("change",restart)};
- },[signature,visible,paused]);
+ },[signature,visible,paused,request?.tick,request?.direction]);
  return <span className="homeShopSlide" data-cover={cover}>{frame&&<img key={frame.src} src={frame.src} alt={frame.alt} referrerPolicy="no-referrer" onError={()=>{frameRef.current=null;setFrame(null)}}/>}</span>;
 }
 
@@ -107,10 +120,59 @@ function Carousel({title,description,children}:{title:string;description:string;
 }
 function FullStore({paused}:{paused:boolean}){
  const {ref,visible}=useVisibleCard();
- return <div ref={ref}><Link className="homeShopFullStore" href="/shop" prefetch={false}>
-  <PhotoSlideshow slides={lifestyle} visible={visible} paused={paused} cover/>
-  <span className="homeShopStoreCopy"><strong>Open the full store</strong><small>Explore 1Shop</small></span><span className="homeShopStoreArrow" aria-hidden="true">↗</span>
- </Link></div>;
+ const [zoom,setZoom]=useState(1);
+ const zoomRef=useRef(1);
+ const pinchRef=useRef<{distance:number;startZoom:number}|null>(null);
+ const swipeX=useRef<number|null>(null);
+ const suppressLinkUntil=useRef(0);
+ const [request,setRequest]=useState<{tick:number;direction:1|-1}>({tick:0,direction:1});
+ const distance=(first:{clientX:number;clientY:number},second:{clientX:number;clientY:number})=>Math.hypot(first.clientX-second.clientX,first.clientY-second.clientY);
+ const updateZoom=(value:number)=>{const bounded=Math.max(.5,Math.min(1,value));zoomRef.current=bounded;setZoom(bounded)};
+ // Height is the only layout dimension that changes: the Newest section above
+ // stays anchored while Hottest, cart and disclosures below naturally reflow.
+ const height="clamp("+Math.round(138*zoom)+"px, "+(20*zoom).toFixed(2)+"vw, "+Math.round(240*zoom)+"px)";
+ return <div ref={ref} className="homeShopStoreWrap">
+  <Link className="homeShopFullStore" href="/shop" prefetch={false} style={{height}}
+   aria-label="Open the full 1Shop store. Swipe sideways for photos. Pinch to resize the banner."
+   onTouchStart={event=>{
+    if(event.touches.length>=2){
+     const gap=distance(event.touches[0],event.touches[1]);pinchRef.current=gap>0?{distance:gap,startZoom:zoomRef.current}:null;
+     swipeX.current=null;suppressLinkUntil.current=Date.now()+800;
+    }else if(event.touches.length===1&&!pinchRef.current)swipeX.current=event.touches[0].clientX;
+   }}
+   onTouchMove={event=>{
+    if(!pinchRef.current||event.touches.length<2)return;
+    updateZoom(pinchRef.current.startZoom*distance(event.touches[0],event.touches[1])/pinchRef.current.distance);
+    suppressLinkUntil.current=Date.now()+800;
+    if(event.cancelable)event.preventDefault();
+   }}
+   onTouchEnd={event=>{
+    if(pinchRef.current){
+     if(event.touches.length<2)pinchRef.current=null;
+     swipeX.current=null;suppressLinkUntil.current=Date.now()+800;return;
+    }
+    if(event.touches.length!==0||swipeX.current===null)return;
+    const endingX=event.changedTouches[0]?.clientX??swipeX.current;
+    const delta=endingX-swipeX.current;swipeX.current=null;
+    if(Math.abs(delta)>=45){
+     setRequest(old=>({tick:old.tick+1,direction:delta<0?1:-1}));
+     suppressLinkUntil.current=Date.now()+800;
+    }
+   }}
+   onTouchCancel={()=>{pinchRef.current=null;swipeX.current=null;suppressLinkUntil.current=Date.now()+800}}
+   onClick={event=>{if(Date.now()<suppressLinkUntil.current){event.preventDefault();event.stopPropagation()}}}
+   onKeyDown={event=>{
+    if(event.key==="ArrowLeft"||event.key==="ArrowRight"){
+     event.preventDefault();setRequest(old=>({tick:old.tick+1,direction:event.key==="ArrowRight"?1:-1}));
+    }else if(event.key==="ArrowUp"||event.key==="ArrowDown"){
+     event.preventDefault();updateZoom(zoomRef.current+(event.key==="ArrowUp"?.1:-.1));
+    }
+   }}>
+   <PhotoSlideshow slides={lifestyle} visible={visible} paused={paused} cover request={request}/>
+   <span className="homeShopStoreCopy"><strong>Open the full store</strong><small>Discover 1Shop</small></span>
+   <span className="homeShopStoreArrow" aria-hidden="true">↗</span>
+  </Link>
+ </div>;
 }
 export default function HomeShopExplore(){
  const [category,setCategory]=useState<ShopHomeCategory|null>(null),[paused,setPaused]=useState(false);
@@ -130,13 +192,13 @@ export default function HomeShopExplore(){
    {newestCategories.map(item=><CategoryCard key={item.query} item={item} onChoose={choose} paused={paused}/>)}
   </Carousel>}
   <FullStore paused={paused}/>
-  {!category&&<Carousel title="Hottest" description="Curated collections · not a sales ranking">
+  {!category&&<Carousel title="Hottest" description="Curated collections">
    {hottestCategories.map(item=><CategoryCard key={item.query} item={item} onChoose={choose} paused={paused}/>)}
   </Carousel>}
   <section className="homeShopClub" aria-label="Save what you love">
    <div className="homeShopClubMark" aria-hidden="true">♡</div><div className="homeShopClubCopy"><h3>Save what you love</h3><p>Your liked items and to-buy list, all together.</p></div>
    <Link className="homeShopCart" href="/shop/to-buy" prefetch={false}>Open cart</Link>
   </section>
-  <small className="homeShopDisclosure">{AMAZON_AFFILIATE_DISCLOSURE} Prices and availability are shown by the retailer. Check each product’s suitability before buying.</small>
+  <small className="homeShopDisclosure">Prices and availability are shown by the retailer. Check each product’s suitability before buying.</small>
  </section>;
 }
