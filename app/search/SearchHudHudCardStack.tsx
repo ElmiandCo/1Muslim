@@ -868,11 +868,19 @@ export default function SearchHudHudCardStack({
  const [directedPresentationPhoto,setDirectedPresentationPhoto]=useState<{
   line:HudHudLine;frameKey:string;photo:StagePhoto|null
  }|null>(null);
+ // A frame key can repeat after a revised reply or returning to a scene.
+ // Only callbacks belonging to the currently committed render epoch may paint.
+ const frameScope=useMemo(()=>({line,frameKey}),[line,frameKey]);
+ const liveFrameScope=useRef<typeof frameScope|null>(null);
+ useLayoutEffect(()=>{
+  liveFrameScope.current=frameScope;
+  return()=>{if(liveFrameScope.current===frameScope)liveFrameScope.current=null};
+ },[frameScope]);
  const acceptDirectedPhoto=useCallback((photo:StagePhoto|null)=>{
-  if(!line)return;
+  if(!line||liveFrameScope.current!==frameScope)return;
   setDirectedPresentationPhoto(previous=>
    previous?.line===line&&previous.frameKey===frameKey&&previous.photo?.src===photo?.src&&previous.photo?.title===photo?.title&&previous.photo?.source===photo?.source&&previous.photo?.pinned===photo?.pinned?previous:{line,frameKey,photo});
- },[line,frameKey]);
+ },[line,frameKey,frameScope]);
  const activeDirectedPhoto=directedPresentationPhoto?.line===line&&directedPresentationPhoto.frameKey===frameKey?
   directedPresentationPhoto.photo:null;
  const paintedHomePhoto=useRef<{line:HudHudLine|null;frameKey:string;src:string|null}>({line:null,frameKey:"",src:null});
@@ -883,7 +891,7 @@ export default function SearchHudHudCardStack({
  const currentFrame=useRef(frameKey);
  useLayoutEffect(()=>{currentFrame.current=frameKey},[frameKey]);
  const homePhotoReady=(src:string)=>{
-  if(!line||!src||currentFrame.current!==frameKey)return;
+  if(!line||!src||currentFrame.current!==frameKey||liveFrameScope.current!==frameScope)return;
   const previous=paintedHomePhoto.current.line===line&&(portraitActive||africa||rapidCueTransition||paintedHomePhoto.current.frameKey===frameKey)?paintedHomePhoto.current.src:null;
   if(previous===src&&paintedHomePhoto.current.frameKey===frameKey)return;
   paintedHomePhoto.current={line,frameKey,src};
@@ -1190,7 +1198,7 @@ export default function SearchHudHudCardStack({
  const imageUrl=!prophetVisual&&!directionMode&&!fastPhoto.photo&&rapidPhotoSubject&&fastPhoto.holdUrl?
   fastPhoto.holdUrl:waitingForIdle?null:basePhotoUrl;
  const failHomePhoto=(url:string)=>{
-  if(currentFrame.current!==frameKey||!hasReply)return;
+  if(currentFrame.current!==frameKey||liveFrameScope.current!==frameScope||!hasReply)return;
   setFailedSources(old=>{
    const urls=old?.turn===line&&old?.session===readerSession?old?.urls||[]:[];
    return urls.includes(url)?old:{turn:line,session:readerSession,urls:[...urls,url]};
@@ -2216,7 +2224,7 @@ export default function SearchHudHudCardStack({
         onLoad={async event=>{
          const img=event.currentTarget;
          const ready=await decodeHomePhoto(img,imageUrl);
-         if(!img.isConnected||currentFrame.current!==frameKey||liveEarlyPhotoScope.current!==earlyPhotoScope)return;
+         if(!img.isConnected||currentFrame.current!==frameKey||liveFrameScope.current!==frameScope||liveEarlyPhotoScope.current!==earlyPhotoScope)return;
          if(!ready){failHomePhoto(imageUrl);return}
          if(!hasReply&&preparing&&readerSession&&pendingPhoto&&displayedPreview===pendingPhoto&&safeGalleryUrl(pendingPhoto.imageUrl)===imageUrl)
           setDecodedEarlyPhoto({scope:earlyPhotoScope,src:imageUrl});

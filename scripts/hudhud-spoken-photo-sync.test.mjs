@@ -151,3 +151,28 @@ test("Home fallback and lookahead share distinct cross-scene narration assignmen
  assert.deepEqual(run([shared,food],0,false),{matchedCuePhoto:null,nextCuePhotoSrc:null});
  assert.ok(home.includes("},[readerSession,line,nextCuePhotoSrc]);"));
 });
+
+test("Late Home director callbacks cannot overwrite a newer reply or revisited scene",()=>{
+ const home=read("app/search/SearchHudHudCardStack.tsx");
+ const body=home.slice(home.indexOf("const acceptDirectedPhoto=useCallback"),home.indexOf(" const activeDirectedPhoto="));
+ const create=new Function("useCallback","line","frameKey","frameScope","liveFrameScope","setDirectedPresentationPhoto",body.replace("photo:StagePhoto|null","photo")+";return acceptDirectedPhoto;");
+ const live={current:null};
+ let state=null;
+ const make=(line,frameKey)=>{const scope={line,frameKey};return {scope,run:create(fn=>fn,line,frameKey,scope,live,fn=>{state=fn(state)})}};
+ const a={id:"first"},b={id:"second"};
+ const first=make(a,"same"),second=make(b,"same"),other=make(b,"other"),revisit=make(b,"same");
+ const fresh={src:"new.jpg"},stale={src:"old.jpg"};
+ live.current=first.scope;first.run(stale);
+ assert.equal(state.photo,stale);
+ live.current=second.scope;second.run(fresh);
+ assert.equal(state.photo,fresh);
+ first.run(null);assert.equal(state.photo,fresh);
+ first.run(stale);assert.equal(state.photo,fresh);
+ live.current=other.scope;other.run(stale);
+ live.current=revisit.scope;revisit.run(fresh);
+ second.run(stale);assert.equal(state.photo,fresh);
+ live.current=null;revisit.run(null);assert.equal(state.photo,fresh);
+ assert.match(home,/if\(!line\|\|!src\|\|currentFrame.current!==frameKey\|\|liveFrameScope.current!==frameScope\)return/);
+ assert.match(home,/if\(currentFrame.current!==frameKey\|\|liveFrameScope.current!==frameScope\|\|!hasReply\)return/);
+ assert.match(home,/if\(!img.isConnected\|\|currentFrame.current!==frameKey\|\|liveFrameScope.current!==frameScope\|\|liveEarlyPhotoScope.current!==earlyPhotoScope\)return/);
+});
