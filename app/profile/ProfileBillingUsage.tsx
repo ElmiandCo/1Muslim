@@ -19,7 +19,7 @@ export default function ProfileBillingUsage(){
    <div className="profileBillingTile"><strong>Subscription</strong><p>Review your current membership and upgrade options.</p><Link href="/membership">Manage plans <span aria-hidden="true">↗</span></Link></div>
    <div className="profileBillingTile"><strong>Payments</strong><p>Review invoices, payment methods and renewal settings in the secure billing portal.</p><Link href="/unlocked">Open billing <span aria-hidden="true">↗</span></Link></div>
    <div className="profileBillingTile"><strong>HudHud usage</strong>
-    <p role="status">{status==="loading"?"Checking your verified allowance…":status!=="ready"||!usage?"Usage temporarily unavailable":usage.allowance===null?"Unlimited responses on your current plan.":`${usage.allowance-usage.remaining} of ${usage.allowance} responses used · ${usage.remaining} remaining.`}</p>
+    <p role="status">{status==="loading"?"Checking your verified allowance…":status!=="ready"||!usage?"Usage temporarily unavailable":usage.allowance===null?"Unlimited responses on your current plan.":usage.remaining===null?"Usage temporarily unavailable":`${usage.allowance-usage.remaining} of ${usage.allowance} responses used · ${usage.remaining} remaining.`}</p>
     <Link href="/search">Open HudHud <span aria-hidden="true">↗</span></Link>
    </div>
   </div>

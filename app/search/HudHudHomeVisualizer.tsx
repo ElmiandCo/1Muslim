@@ -65,7 +65,7 @@ export default function HudHudHomeVisualizer({listening,speaking,preparing,pause
   ||!listening&&heardText.trim()||"";
  const identity=userText||!speaking&&!preparing&&heardText.trim()?"You":speaking?"HudHud":preparing?"HudHud":"";
  const preview=pending??preset;
- const shownLinks=links.length?links.slice(0,3):[{title:"Qur’an",url:"/quran"},{title:"Explore",url:"/search"}];
+ const shownLinks=links.length?links.slice(0,3):[{title:"Qur’an",url:"/quran-library"},{title:"Explore",url:"/search"}];
  return <section className="hhMiddleVisualizer" aria-label="Speech visualizer. Tap to speak, swipe left or right to change colors."
   role="group" tabIndex={0} onPointerDown={onDown} onPointerUp={onUp} onPointerCancel={()=>origin.current=null}
   onKeyDown={onKey} data-visualizer={preview} data-swipe={lastSwipe||"none"} data-pending={pending!==null?"true":"false"}
@@ -91,7 +91,7 @@ export default function HudHudHomeVisualizer({listening,speaking,preparing,pause
   </div>}
   <div className="hhMiddleVisualizerBottom" aria-hidden="true">
    <span className="hhMiddlePreset" key={preview}>{VISUALIZERS[preview].name}</span>
-   <span className="hhMiddlePrompt" aria-live="polite">{confirmation?"Got it":pending!==null?"Tap to select":listening?"Listening":speaking?"Speaking":preparing?"Responding":"Swipe colors · Tap to speak"}</span>
+   <span className="hhMiddlePrompt" key={pending===null?"default":pending} aria-live="polite">{confirmation?"Got it":pending!==null?"Tap to select":listening?"Listening":speaking?"Speaking":preparing?"Responding":"Swipe colors · Tap to speak"}</span>
   </div>
  </section>;
 }
