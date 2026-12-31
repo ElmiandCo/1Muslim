@@ -124,11 +124,21 @@ for(const config of cases.filter(test=>!selected||test.name===selected)){
     await later.waitFor({state:"detached"});
    }
   }
-  const input=page.getByRole("textbox",{name:"Ask HudHud using your device keyboard",exact:true});
+  const threeCard=await page.locator(".hhPanes[data-three-cards=true]").count()>0;
+  const conversation=page.getByRole("region",{name:"Conversation and request card",exact:true});
+  const ensureConversation=async()=>{
+   if(!threeCard)return;
+   await conversation.waitFor();
+   const expand=conversation.getByRole("button",{name:"Expand conversation card",exact:true});
+   if(await expand.isVisible()){if(config.mobile)await expand.tap();else await expand.click()}
+  };
+  await ensureConversation();
+  const input=threeCard?conversation.getByRole("textbox",{name:"Ask a question",exact:true}):page.getByRole("textbox",{name:"Ask HudHud using your device keyboard",exact:true});
   await input.waitFor();
   const send=async text=>{
+   await ensureConversation();
    await input.fill(text);
-   const button=page.getByRole("button",{name:"Send message to HudHud",exact:true});
+   const button=threeCard?conversation.getByRole("button",{name:"Send question",exact:true}):page.getByRole("button",{name:"Send message to HudHud",exact:true});
    if(config.mobile)await button.tap();else await button.click();
   };
   assert.equal(shopRequests.length,0,"No budgeted product request before submission");
@@ -147,7 +157,7 @@ for(const config of cases.filter(test=>!selected||test.name===selected)){
   const geometry=await hero.evaluate(element=>{
    const rect=element.getBoundingClientRect();
    const image=element.querySelector(".shcShopPhotoHero").getBoundingClientRect();
-   const dock=document.querySelector(".shcRestoredCommandDock")?.getBoundingClientRect();
+   const dock=document.querySelector(document.querySelector(".hhPanes[data-three-cards=true]")?".hhThirdCard":".shcRestoredCommandDock")?.getBoundingClientRect();
    return {x:rect.x,y:rect.y,width:rect.width,height:rect.height,imageHeight:image.height,
     dockHeight:dock?.height,viewportWidth:innerWidth,viewportHeight:innerHeight,
     bodyWidth:document.documentElement.scrollWidth};
@@ -262,7 +272,8 @@ for(const config of cases.filter(test=>!selected||test.name===selected)){
   }
   await hero.getByRole("button",{name:"Close shopping",exact:true}).click();
   await hero.waitFor({state:"detached"});
-  assert.ok(await page.locator(".shcRestoredCommandDock").count(),"Closing restores Home");
+  if(threeCard){await ensureConversation();assert.ok(await input.isVisible(),"Closing restores the visible Home composer")}
+  else assert.ok(await page.locator(".shcRestoredCommandDock").count(),"Closing restores Home");
   assert.deepEqual(errors,[],"No uncaught browser errors");
   assert.deepEqual(unexpected,[],"Muted shopping makes no voice, answer or checkout requests");
   report.push({name:config.name,engine,pass:true,geometry,shopRequests:shopRequests.length,backgroundShopRequests:backgroundShopRequests.length});
