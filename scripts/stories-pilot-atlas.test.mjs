@@ -207,6 +207,12 @@ test('contradictory upload and quote envelopes never authorize a paid generation
  assert.equal(atlasQuoteAllowed({code:0,data:{price:0.7,error:''}},7,policy),true);
 });
 
+test('documented Atlas upload envelopes are accepted only when unambiguous',()=>{
+ const url='https://media.example.com/ref.webp',other='https://media.example.com/other.webp';
+ for(const response of [{data:{download_url:url}},{code:0,data:{download_url:url,filename:'reference.webp',size:123}},{code:200,url,data:{download_url:url}}])assert.equal(atlasUploadedUrl(response),url);
+ for(const response of [{url,data:{download_url:other}},{url,data:{download_url:null}},{url:null,data:{download_url:url}},{url,data:[{download_url:url}]},{data:{download_url:url,error_code:1}},{code:400,data:{download_url:url}},{data:{code:400,download_url:url}},{data:{download_url:'http://media.example.com/ref.webp'}},{data:{url}}])assert.equal(atlasUploadedUrl(response),null);
+});
+
 test('explicit provider error codes cannot attest successful operations',()=>{
  for(const status of ['created','queued','processing','completed','succeeded']){
   for(const error_code of [1039,1,-1,'1039',true,{}]){
