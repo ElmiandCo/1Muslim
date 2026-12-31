@@ -66,3 +66,12 @@ export function hudHudVisualFacetQueries(question){
  if(!record)return [];
  return record.items.map(([query,caption])=>({query,caption}));
 }
+
+
+/** Queue deduplication preserves the first spelling of a public query.
+ * Resolve the same facet evidence even when that spelling differs. */
+export function hudHudVisualFacetForSubject(facets,subject){
+ const identity=value=>String(value||"").trim().replace(/\s+/g," ").toLowerCase();
+ const key=identity(subject);
+ return key?facets.find(item=>identity(item.query)===key):undefined;
+}

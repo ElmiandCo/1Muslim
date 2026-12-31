@@ -3,6 +3,7 @@ import {hudHudFamilyPhotoMetadataAllowed} from "../app/lib/hudhud-family-visual-
 import {parseBravePhotos} from "../lib/server/brave-image-results.ts";
 import {hudHudPhotoReservedForOtherScene,hudHudImageResponseMatches} from "../app/lib/hudhud-spoken-photo-sync.ts";
 import {hudHudPhotoAssetKey,buildHudHudFilmstrip,interleaveHudHudProviderPhotos,excludeHudHudRankedProviderPhotos} from "../app/lib/hudhud-smart-photo-filmstrip.ts";
+import {hudHudVisualFacetQueries,hudHudVisualFacetForSubject} from "../app/lib/hudhud-visual-facets.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -2057,4 +2058,21 @@ test("Verified shared opening cannot reenter the bounded network queue through e
   assert.deepEqual(pick(exact,base,facets,cues,covered),expected);
  const hook=readFileSync(new URL("../app/search/useHudHudTopicImages.ts",import.meta.url),"utf8");
  assert.ok(hook.includes("sharedOpeningCovered?decision.topics[0]:undefined"));
+});
+
+
+test("Normalized facet labels preserve caption evidence for queued and shared opening photos",()=>{
+ const facets=hudHudVisualFacetQueries("Show me different mountains");
+ const alias="  SNOWY   MOUNTAIN LANDSCAPE ";
+ const facet=hudHudVisualFacetForSubject(facets,alias);
+ assert.ok(facet);
+ assert.equal(facet.caption.test("Snowy mountain peaks"),true);
+ assert.equal(facet.caption.test("Desert mountain landscape"),false);
+ assert.equal(hudHudVisualFacetForSubject(facets,"mountain nature landscape"),undefined);
+ assert.equal(hudHudVisualFacetForSubject(facets,""),undefined);
+ const photos=[{title:"Desert mountain landscape"},{title:"Rocky mountain ridge"},{title:"Forested mountain peak"},{title:"Snowy mountain peaks"}];
+ assert.deepEqual(photos.filter(photo=>facet.caption.test(photo.title)).map(photo=>photo.title),["Snowy mountain peaks"]);
+ const hook=readFileSync(new URL("../app/search/useHudHudTopicImages.ts",import.meta.url),"utf8");
+ assert.ok(hook.includes("hudHudVisualFacetForSubject(facets,subject)"));
+ assert.ok(hook.includes("hudHudSharedOpeningCovered(openingCandidates,"));
 });

@@ -15,7 +15,7 @@ import {isBroadSpaceExploration,hudHudBroadSpaceCaptionMatches} from "../lib/hud
 import {hudHudConversationNeedsNoWebPhotos,hudHudFamilyPhotoMetadataAllowed,hudHudPhotoIsSuitableDisplayFormat} from "../lib/hudhud-family-visual-safety.ts";
 import {useHomeSourcedPhotos,clearHomeSourcedPhotos} from "./hudhud-home-sourced-photos";
 import {rankHudHudImageResults} from "../../lib/server/hudhud-image-rank";
-import {hudHudVisualFacetQueries} from "../lib/hudhud-visual-facets.mjs";
+import {hudHudVisualFacetQueries,hudHudVisualFacetForSubject} from "../lib/hudhud-visual-facets.mjs";
 import {hudHudPhotoAssetKey} from "../lib/hudhud-smart-photo-filmstrip";
 import {hudHudReserveSpokenPhotos,hudHudSharedOpeningCovered,hudHudLookupPhotoMatches,hudHudImageResponseMatches} from "../lib/hudhud-spoken-photo-sync";
 import {hudHudCellScienceQuery} from "../lib/hudhud-cell-science-media";
@@ -196,7 +196,11 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  // named Marvel characters, landscape types, etc. Every source result must
  // still pass the existing title relevance and child-safe pixel moderation.
  const facets=useMemo(()=>hudHudVisualFacetQueries(question),[question]);
- const sharedOpeningCovered=decision.topics.length>1&&hudHudSharedOpeningCovered(shared,decision.topics[0],hudHudPhotoAssetKey,decision.keywordCues);
+ const openingFacet=hudHudVisualFacetForSubject(facets,decision.topics[0]);
+ // Shared opening coverage must pass the same facet-specific evidence as a
+ // network result; a generic landscape must not suppress a distinct facet.
+ const openingCandidates=openingFacet?shared.filter(photo=>openingFacet.caption.test(photo.title)):shared;
+ const sharedOpeningCovered=decision.topics.length>1&&hudHudSharedOpeningCovered(openingCandidates,decision.topics[0],hudHudPhotoAssetKey,decision.keywordCues);
  const base=sharedOpeningCovered?decision.topics.slice(1):decision.topics;
  const heelQueries=hudHudHeelSubject(question)?hudHudFootwearTopics(question,""):[];
  const focus=constraints(question);
@@ -267,7 +271,7 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
      if(africaRequest(question))images=images.filter(photo=>topicalTitle(photo.title,question));
      else if(heelQueries.length)images=images.filter(photo=>hudHudPhotoIsRelevant(photo.title,question,""));
      else{
-      const facet=facets.find(item=>item.query===subject);
+      const facet=hudHudVisualFacetForSubject(facets,subject);
       // A covered overview is omitted from the queue. Its first remaining
       // subject is a narrated beat, not an unrestricted opening lookup.
       images=images.filter(photo=>hudHudLookupPhotoMatches(
