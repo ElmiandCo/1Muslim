@@ -240,3 +240,19 @@ test("Home 1Shop uses real category photo slides and the existing To-Buy route",
  assert.ok(wall.includes('className="hhEntryLensCredits"')&&wall.includes('aria-label="Image credits"'));
  assert.ok(wall.includes("displayed.photo.licenseUrl")&&wall.includes("displayed.photo.attribution"));
 });
+
+test("Home 1Shop banner is a real accessible shopping slideshow with bounded pinch resizing",()=>{
+ const ui=read("app/search/HomeShopExplore.tsx"),css=read("app/search/home-shop-explore.css");
+ for(const id of [38879791,4046983,11792247,4199255])assert.ok(ui.includes("pexels-photo-"+id+".jpeg"),id);
+ assert.ok(ui.includes("pinchRef")&&ui.includes("touches.length>=2")&&ui.includes("Math.max(.5,Math.min(1,value))"));
+ assert.ok(ui.includes("Math.round(138*zoom)")&&ui.includes("Math.round(240*zoom)"));
+ assert.ok(ui.includes("setRequest(old=>")&&ui.includes("onTouchEnd="));
+ assert.ok(ui.includes("suppressLinkUntil")&&ui.includes("event.preventDefault();event.stopPropagation()"));
+ assert.ok(ui.includes('href="/shop"')&&ui.includes('href="/shop/to-buy"'));
+ assert.ok(ui.includes("Prices and availability are shown by the retailer."));
+ assert.ok(!ui.includes("AMAZON_AFFILIATE_DISCLOSURE")&&!ui.includes("not a sales ranking"));
+ assert.ok(css.includes(".homeShopFullStore .homeShopSlide{z-index:0")&&css.includes(".homeShopFullStore::after{"));
+ assert.ok(css.includes("100%);z-index:1")&&css.includes("z-index:2;position:relative;color:#fff!important"));
+ assert.ok(css.includes(".homeShopExplore a.homeShopCart{")&&css.includes("color:#fff!important"));
+ assert.ok(css.includes("prefers-reduced-motion:reduce"));
+});
