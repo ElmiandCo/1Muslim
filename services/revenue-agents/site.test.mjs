@@ -52,6 +52,7 @@ test("site build is deterministic, disclosed, tagged and free of external script
    const html=readFileSync(file,"utf8");
    assert.equal(AMAZON_AFFILIATE_DISCLOSURE,"As an Amazon Associate, we earn from qualifying purchases.");
    assert.match(html,new RegExp(AMAZON_AFFILIATE_DISCLOSURE.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")));
+   assert.match(html,/<meta name="p:domain_verify" content="f5b61fdffa8d589df7ca78b391da9563"\/>/);
    assert.doesNotMatch(html,/As an Amazon Associate I earn from qualifying purchases\./);
    const scripts=[...html.matchAll(/<script\b[^>]*>/gi)].map(match=>match[0]);
    assert.ok(scripts.length>=1,file+" missing local script");
@@ -284,6 +285,24 @@ test("promo clips stay local, captioned and placed on the matching pages",()=>{
     assert.ok(statSync(path).size<1_600_000,file+" is too large");
    }
   }
+ }finally{
+  rmSync(dir,{recursive:true,force:true});
+ }
+});
+
+test("every generated page includes the Pinterest domain verification tag",()=>{
+ const dir=mkdtempSync(join(tmpdir(),"revenue-site-pinterest-"));
+ try{
+  buildSite(dir);
+  const pages=htmlFiles(dir);
+  assert.ok(pages.length>=20);
+  for(const file of pages){
+   const html=readFileSync(file,"utf8");
+   const head=html.match(/<head>[\s\S]*?<\/head>/);
+   assert.ok(head,file+" missing head");
+   assert.match(head[0],/<meta name="p:domain_verify" content="f5b61fdffa8d589df7ca78b391da9563"\/>/);
+  }
+  assert.match(readFileSync(join(dir,"index.html"),"utf8"),/<meta name="p:domain_verify" content="f5b61fdffa8d589df7ca78b391da9563"\/>/);
  }finally{
   rmSync(dir,{recursive:true,force:true});
  }

@@ -35,6 +35,7 @@ function layout({title,description,path,body,disclosure,imageId}){
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="p:domain_verify" content="f5b61fdffa8d589df7ca78b391da9563"/>
 <title>${esc(title)} · ${SITE_NAME}</title>
 <meta name="description" content="${esc(description)}">
 <meta property="og:type" content="website">
