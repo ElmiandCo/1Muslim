@@ -2012,3 +2012,29 @@ test("Look-ahead skips the already assigned current asset across repeated narrat
  assert.equal(spokenPhotos.hudHudNextAssignedPhotoSrc(cues,0,resolve,40),null);
  assert.equal(spokenPhotos.hudHudNextAssignedPhotoSrc(cues,0,cue=>cue.start===0?null:resolve(cue)),first+"?w=640");
 });
+
+
+test("Encoded path separators never merge distinct narrated photo assets",()=>{
+ const pairs=[
+  ["https://fixture.invalid/Prayer%2FMeal.jpg","https://fixture.invalid/Prayer/Meal.jpg",false],
+  ["https://fixture.invalid/Prayer//Meal.jpg","https://fixture.invalid/Prayer/Meal.jpg",false],
+  ["https://fixture.invalid/image%3Fid=meal","https://fixture.invalid/image?id=meal",false],
+  ["https://fixture.invalid/Prayer%252FMeal.jpg","https://fixture.invalid/Prayer%2FMeal.jpg",false],
+  ["https://fixture.invalid/%ZZ?id=meal","https://fixture.invalid/%ZZ?id=prayer",false],
+  ["https://fixture.invalid/%4Deal.jpg?width=640","https://fixture.invalid/Meal.jpg?width=800",true],
+  ["https://fixture.invalid/Prayer%2fMeal.jpg?width=640","https://fixture.invalid/Prayer%2FMeal.jpg?width=800",true],
+  ["https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Family_Meal.jpg/640px-Family_Meal.jpg","https://upload.wikimedia.org/wikipedia/commons/a/ab/Family_Meal.jpg",true],
+  ["https://fixture.invalid/Meal.jpg","https://fixture.invalid/meal.jpg",false],
+  ["https://fixture.invalid/image?id=meal&width=640","https://fixture.invalid/image?width=800&id=meal",true]
+ ];
+ for(const [a,b,equal] of pairs)assert.equal(hudHudPhotoAssetKey(a)===hudHudPhotoAssetKey(b),equal,a+" / "+b);
+ const {spokenPhotos}=hudHudMediaTestModules();
+ const cues=hudHudVisualKeywordCues("Explain Muslim family travel","1. Planning Salah: Stop for prayers.\n2. Halal Food: Bring meals.");
+ const prayer={title:"Muslims praying in mosque",imageUrl:pairs[0][0]};
+ const meal={title:"Halal food picnic",imageUrl:pairs[0][1]};
+ const chosen=spokenPhotos.hudHudReserveSpokenPhotos([prayer,meal],cues,2,hudHudPhotoAssetKey);
+ assert.equal(chosen.length,2);
+ const assigned=spokenPhotos.hudHudAssignSpokenPhotos(cues,chosen,hudHudPhotoAssetKey);
+ assert.equal(assigned.get("muslim salah prayer mosque"),prayer);
+ assert.equal(assigned.get("halal food meals picnic"),meal);
+});

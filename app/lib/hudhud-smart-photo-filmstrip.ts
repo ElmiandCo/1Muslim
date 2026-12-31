@@ -69,7 +69,13 @@ export function hudHudPhotoAssetKey(raw:string):string{
   const host=url.hostname.toLowerCase().replace(/^www\./,"");
   // URL hosts are case-insensitive; source object paths are not. Keep distinct
   // assets such as /Meal.jpg and /meal.jpg available for different cues.
-  let path=decodeURIComponent(url.pathname);
+  // Decode only RFC 3986 unreserved characters. Encoded separators
+  // belong to the object name; decoding them can collapse two different
+  // narrated assets (or turn an encoded question mark into a query).
+  let path=url.pathname.replace(/%[0-9a-f]{2}/gi,escape=>{
+   const char=String.fromCharCode(parseInt(escape.slice(1),16));
+   return /[A-Za-z0-9._~-]/.test(char)?char:escape.toUpperCase();
+  });
   if(host==="upload.wikimedia.org"&&path.includes("/thumb/")){
    path=path.replace("/thumb/","/").replace(/\/\d+px-[^/]+$/,"");
   }
@@ -83,7 +89,7 @@ export function hudHudPhotoAssetKey(raw:string):string{
   if(host==="images.unsplash.com")for(const name of ["q","ixid","ixlib"])identity.delete(name);
   identity.sort();
   const query=identity.toString();
-  return host+path.replace(/\/{2,}/g,"/")+(query?"?"+query:"");
+  return host+path+(query?"?"+query:"");
  }catch{return raw.trim().split(/[?#]/,1)[0].toLowerCase()}
 }
 /** Deduplicate original assets, not unrelated pictures published on one page.
