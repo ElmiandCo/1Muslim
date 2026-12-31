@@ -448,3 +448,131 @@ end $$;
 rollback;
 \echo 'Stories PostgreSQL export revision fixture passed (rollback only)'
 
+
+-- The preceding regression remains rollback-only. This separate multi-session
+-- test requires committed synthetic setup visible across connections. It runs
+-- ONLY in the existing disposable, network-none PostgreSQL 17 CI container,
+-- connected on loopback as its bootstrap user. CI destroys the entire instance.
+do $$
+begin
+ if current_database()<>'postgres' or current_user<>'postgres'
+ or inet_server_addr() is distinct from '127.0.0.1'::inet
+ or current_setting('server_version_num')::integer not between 170000 and 179999
+ then raise exception 'concurrency fixture requires disposable local PostgreSQL 17'; end if;
+end $$;
+begin;
+create role anon nologin;
+create role authenticated nologin;
+create role service_role nologin;
+create schema auth;
+create table auth.users(id uuid primary key);
+create function auth.uid() returns uuid language sql as $$ select null::uuid $$;
+create function auth.jwt() returns jsonb language sql as $$ select '{}'::jsonb $$;
+\ir ../supabase/migrations/20261215032754_stories_character_library.sql
+\ir ../supabase/migrations/20261215043026_stories_character_portraits.sql
+\ir ../supabase/schema-review/stories-pilot-jobs.sql
+\ir ../supabase/schema-review/stories-pilot-authorization.sql
+\ir ../supabase/schema-review/stories-pilot-journal.sql
+\ir ../supabase/schema-review/stories-pilot-media-authorization.sql
+\ir ../supabase/schema-review/stories-pilot-export-index.sql
+\ir ../supabase/schema-review/stories-pilot-erasure-quarantine.sql
+
+
+create extension dblink;
+do $$
+declare
+ o constant uuid := '00000000-0000-4000-8000-000000000101';
+ j constant uuid := '00000000-0000-4000-8000-000000000102';
+ v constant uuid := '00000000-0000-4000-8000-000000000103';
+ b constant bytea := convert_to('synthetic-concurrent-claim','UTF8');
+ ref jsonb := jsonb_build_object('characterId','fixture','version',v,'sha256',encode(sha256(b),'hex'));
+begin
+ insert into auth.users values(o);
+ insert into public.stories_character_libraries values(o,1,'[{"id":"fixture"}]');
+ insert into public.stories_character_portraits(user_id,character_id,version,webp_base64)
+ values(o,'fixture',v,encode(b,'base64'));
+ insert into public.stories_pilot_budget(owner_id,cap_cents,enabled,expires_at)
+ values(o,500,true,clock_timestamp()+interval '1 hour');
+ if public.stories_pilot_reserve(j,o,ref,7,8) is null then raise exception 'race fixture reserve failed'; end if;
+ insert into public.stories_pilot_submission_grants(job_id,owner_id,reference,synthetic_only,temporary_atlas_media_consent,spend_approved,granted_at,expires_at)
+ values(j,o,ref,true,true,true,clock_timestamp()-interval '1 minute',clock_timestamp()+interval '1 hour');
+end $$;
+commit;
+
+-- Observe actual lock waits, not timing guesses. Remote sessions have bounded
+-- statement/lock timeouts and are closed if the psql fixture fails.
+select dblink_connect('stories_claim','dbname=postgres user=postgres application_name=stories_fixture_claim');
+select dblink_connect('stories_revoke','dbname=postgres user=postgres application_name=stories_fixture_revoke');
+select dblink_exec('stories_claim','set statement_timeout = ''15s''');
+select dblink_exec('stories_revoke','set statement_timeout = ''15s''');
+select dblink_exec('stories_claim','set lock_timeout = ''12s''');
+select dblink_exec('stories_revoke','set lock_timeout = ''12s''');
+
+do $$
+declare
+ o constant uuid := '00000000-0000-4000-8000-000000000101';
+ j constant uuid := '00000000-0000-4000-8000-000000000102';
+ original jsonb;
+ claimed jsonb;
+ claim_sql text;
+ revoke_sql text;
+ ok boolean;
+ waiting boolean := false;
+begin
+ select state into strict original from public.stories_pilot_jobs where id=j;
+ claimed:=jsonb_set(jsonb_set(jsonb_set(original,'{revision}','1'),'{committedCents}','70'),
+  '{shots,0,attempt}','{"id":"race-claim","phase":"submitting","operation":null}');
+ claim_sql:=format('select public.stories_pilot_cas(%L::uuid,%L::uuid,0,%L::jsonb)',j,o,claimed);
+ revoke_sql:=format('update public.stories_pilot_submission_grants set revoked_at=clock_timestamp() where job_id=%L::uuid',j);
+
+ -- Revocation holds the row first. The paid claim must wait, then see the
+ -- committed revocation and reject without mutating the job or exposure.
+ perform dblink_exec('stories_revoke','begin');
+ if dblink_exec('stories_revoke',revoke_sql) is distinct from 'UPDATE 1'
+ then raise exception 'race fixture revoke did not find grant'; end if;
+ if dblink_send_query('stories_claim',claim_sql) is distinct from 1
+ then raise exception 'race fixture claim did not start'; end if;
+ for n in 1..100 loop
+  perform pg_stat_clear_snapshot();
+  select exists(select 1 from pg_stat_activity where application_name='stories_fixture_claim' and wait_event_type='Lock') into waiting;
+  exit when waiting;
+  perform pg_sleep(0.05);
+ end loop;
+ if not waiting then raise exception 'paid claim failed to serialize with grant revocation'; end if;
+ perform dblink_exec('stories_revoke','commit');
+ select result into strict ok from dblink_get_result('stories_claim') as r(result boolean);
+ perform result from dblink_get_result('stories_claim') as r(result boolean);
+ if ok is distinct from false or not exists(select 1 from public.stories_pilot_jobs where id=j and revision=0 and committed_cents=0 and state=original)
+ then raise exception 'revocation-first admission changed job'; end if;
+
+ -- Restore ONLY the synthetic grant via the remote autocommit connection.
+ if dblink_exec('stories_revoke',format('update public.stories_pilot_submission_grants set revoked_at=null where job_id=%L::uuid',j)) is distinct from 'UPDATE 1'
+ then raise exception 'race fixture restore failed'; end if;
+ -- Claim holds the grant row first. A concurrent revocation must wait;
+ -- after the claim commits it must still revoke, with exposure preserved.
+ perform dblink_exec('stories_claim','begin');
+ select result into strict ok from dblink('stories_claim',claim_sql) as r(result boolean);
+ if ok is distinct from true then raise exception 'valid concurrent claim denied'; end if;
+ if dblink_send_query('stories_revoke',revoke_sql||' returning true') is distinct from 1
+ then raise exception 'race fixture second revoke did not start'; end if;
+ waiting:=false;
+ for n in 1..100 loop
+  perform pg_stat_clear_snapshot();
+  select exists(select 1 from pg_stat_activity where application_name='stories_fixture_revoke' and wait_event_type='Lock') into waiting;
+  exit when waiting;
+  perform pg_sleep(0.05);
+ end loop;
+ if not waiting then raise exception 'revocation failed to serialize with admitted paid claim'; end if;
+ perform dblink_exec('stories_claim','commit');
+ select result into strict ok from dblink_get_result('stories_revoke') as r(result boolean);
+ perform result from dblink_get_result('stories_revoke') as r(result boolean);
+ if ok is distinct from true
+ or not exists(select 1 from public.stories_pilot_jobs where id=j and revision=1 and committed_cents=70 and state=claimed)
+ or not exists(select 1 from public.stories_pilot_submission_grants where job_id=j and revoked_at is not null)
+ then raise exception 'claim-first revocation or conservative exposure mismatch'; end if;
+ if public.stories_pilot_authorize_media(o,j,1,original->'reference') is distinct from false
+ then raise exception 'revoked grant still authorizes transport'; end if;
+end $$;
+select dblink_disconnect('stories_claim');
+select dblink_disconnect('stories_revoke');
+\echo 'Stories concurrent paid claim/revocation fixture passed (disposable local instance only)'
