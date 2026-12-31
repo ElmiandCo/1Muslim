@@ -827,10 +827,14 @@ export default function SearchHudHudCardStack({
    // resized aliases, before taking the preferred or Africa fallback lane.
    const approvedPreferred=preferred?sourceImages.find(item=>item.imageUrl===preferred.imageUrl):null;
    const usedAssets=new Set(Array.from(used,hudHudPhotoAssetKey));
-   const selected=approvedPreferred&&!usedAssets.has(hudHudPhotoAssetKey(approvedPreferred.imageUrl))&&hudHudPhotoIsRelevant(approvedPreferred.title,question,beat)?
-    approvedPreferred:selectHudHudNarratedPhoto(visualPlan,beat,question,used)||
-     (!africa&&used.size<5?selectHudHudNarratedPhoto(sourceImages,beat,question,used):null)||
-     (africa?visualPlan.find(item=>!usedAssets.has(hudHudPhotoAssetKey(item.imageUrl))&&hudHudPhotoIsRelevant(item.title,question,beat))||null:null);
+   // The selector may intentionally hold a matching image when its input
+   // is exhausted. Do not let that short-circuit allocation of an unused
+   // source outside the five-frame overview plan, or reserve an alias twice.
+   const unused=(item:(typeof sourceImages)[number])=>!usedAssets.has(hudHudPhotoAssetKey(item.imageUrl));
+   const selected=approvedPreferred&&unused(approvedPreferred)&&hudHudPhotoIsRelevant(approvedPreferred.title,question,beat)?
+    approvedPreferred:selectHudHudNarratedPhoto(visualPlan.filter(unused),beat,question,used)||
+     (!africa?selectHudHudNarratedPhoto(sourceImages.filter(unused),beat,question,used):null)||
+     (africa?visualPlan.find(item=>unused(item)&&hudHudPhotoIsRelevant(item.title,question,beat))||null:null);
    if(selected)used.add(selected.imageUrl);
    return selected;
   });

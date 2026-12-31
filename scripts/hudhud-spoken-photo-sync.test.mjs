@@ -297,3 +297,24 @@ test("Home context-only fallback cannot choose unrelated first source during nar
  for(const [expected,pool,extra,matched,scene,line,beat] of cases)
   assert.equal(run("generic",extra,matched,pool,()=>true,scene,line,relevant,"family road trip",beat)??null,expected);
 });
+
+
+test("Home allocates unused segment photos beyond the overview plan and never re-reserves a resized asset",()=>{
+ const home=read("app/search/SearchHudHudCardStack.tsx");
+ const block=home.slice(home.indexOf("const scenePhotos=useMemo"),home.indexOf(" // First-party TTS/storyboard tracks"));
+ const evaluate=new Function("useMemo","scenes","question","sourceImages","visualPlan","africa","hudHudPhotoIsRelevant","selectHudHudNarratedPhoto","hudHudPhotoAssetKey",block.replace("new Set<string>()","new Set()").replace("(item:(typeof sourceImages)[number])","(item)")+";return scenePhotos;");
+ const assetKey=raw=>raw.replace(/\?width=800$/,"");
+ const mk=(id,title)=>({imageUrl:"https://example.org/"+id+".jpg",pageUrl:"https://example.org/source",title});
+ const a=mk("a","prayer"),alias={...a,imageUrl:a.imageUrl+"?width=800"},b=mk("b","prayer");
+ const rest=Array.from({length:7},(_,i)=>mk("later"+i,"beat"+i));
+ const scene=narration=>({kind:"text",narration});
+ const pick=(pool,beat,q,used)=>{const eligible=pool.filter(x=>x.title===beat);return eligible.find(x=>!Array.from(used,assetKey).includes(assetKey(x.imageUrl)))||eligible[0]||null};
+ const cases=[
+  [[scene("prayer"),scene("prayer")],[a,alias,b],[a,alias],false,[a,b]],
+  [[scene("prayer"),scene("prayer")],[a,alias],[a,alias],false,[a,null]],
+  [rest.map(x=>scene(x.title)),rest,rest.slice(0,5),false,rest],
+  [[scene("prayer"),scene("prayer")],[a,alias],[a,alias],true,[a,null]],
+  [[scene("prayer"),scene("food")],[a],[a],false,[a,null]]
+ ];
+ for(const [scenes,pool,plan,africa,want] of cases)assert.deepEqual(evaluate(f=>f(),scenes,"family trip",pool,plan,africa,(title,q,beat)=>title===beat,pick,assetKey),want);
+});
