@@ -38,7 +38,18 @@ async function notifications(db:DB,owner:string):Promise<Group|null>{
  // Explicit outgoing block check plus restrictive member visibility RLS.
  const hidden=new Set(list(blocks.data).map(row=>row.blocked_id)),visible=list(profile.data).filter(row=>!hidden.has(row.id));
  const peerRows=list(peers.data);
- const evidence={messages:messageRows,accepted:list(threads.data).map(row=>row.id),memberships:list(own.data),senders:peerRows};
+ // The reference read precedes the eligibility queries. An unsend in
+ // that interval must not leave its old text or badge in the projection.
+ // Re-read active references and reject unexpected identity changes. This
+ // is defense in depth, not a substitute for a consistent SQL snapshot.
+ const currentDm=messageIds.length?await db.from("dm_messages").select("id,conversation_id,sender_id,body,attachment_type,created_at,deleted_at").in("id",messageIds).is("deleted_at",null):empty;
+ if(currentDm.error)return null;
+ const originalById=new Map(messageRows.map(row=>[row.id,row]));
+ const currentRows=list(currentDm.data).filter(row=>{
+  const original=originalById.get(row.id);
+  return original&&original.conversation_id===row.conversation_id&&original.sender_id===row.sender_id&&row.deleted_at===null;
+ });
+ const evidence={messages:currentRows,accepted:list(threads.data).map(row=>row.id),memberships:list(own.data),senders:peerRows};
  const complete=!unread.error&&unread.count===unreadRows.length&&peers.count===peerRows.length;
  return {kind:"notifications",rows:projectIncomingNotifications(raw,visible,owner,origin,evidence),unread:complete?eligibleIncomingNotifications(unreadRows,visible,owner,evidence).length:null};
 }

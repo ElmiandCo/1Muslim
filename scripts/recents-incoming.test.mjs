@@ -392,3 +392,54 @@ test("late block during message reads suppresses both private preview and badge;
   assert.equal(probe.result,null);
  }
 });
+
+
+// Exercise the actual notification route with a referenced DM unsent after
+// the initial read. No hosted data or paid provider is used by this fixture.
+async function probeNotificationUnsend(source,mode){
+ const start=source.indexOf("async function notifications(db:DB,owner:string):Promise<Group|null>"),end=source.indexOf("async function messages",start);
+ if(start<0||end<0)throw Error("notifications source missing");
+ const body=source.slice(start,end).replace("async function notifications(db:DB,owner:string):Promise<Group|null>","async function notifications(db,owner)");
+ const n={id,recipient_id:owner,actor_id:null,type:"dm_message",title:"New private message",body:"Stale private copy",entity_type:"dm_message",entity_id:id,read_at:null,created_at:at};
+ let messageReads=0;
+ const db={from(table){
+  const q={};
+  const chain={
+   select(fields,opts){q.opts=opts;return chain},
+   eq(field,value){q[field]=value;return chain},
+   in(){return chain},order(){return chain},limit(){return chain},is(){return chain},
+   then(resolve){
+    let result;
+    if(table==="notifications")result={data:[n],count:1,error:null};
+    else if(table==="dm_messages"){
+     messageReads++;
+     result=messageReads>1&&mode==="error"?{data:null,error:{message:"Unavailable"}}:
+      {data:messageReads>1&&mode==="unsent"?[]:[messageReads>1&&mode==="identity-change"?{...message,sender_id:blocked}:message],error:null};
+    }else if(table==="profiles")result={data:profiles,error:null};
+    else if(table==="dm_blocks")result={data:[],error:null};
+    else if(table==="dm_conversations")result={data:[{id:cid}],error:null};
+    else if(table==="dm_participants")result=q.user_id===owner?{data:[memberships[0]],error:null}:{data:[peers[0]],count:1,error:null};
+    else throw Error("Unexpected table");
+    return Promise.resolve(resolve(result));
+   }
+  };return chain;
+ }};
+ const run=new Function("list","validIncomingId","isIncomingDmNotification","profileFields","projectIncomingNotifications","eligibleIncomingNotifications","origin",body+"\nreturn notifications;")(v=>Array.isArray(v)?v:[],v=>typeof v==="string"&&/^[0-9a-f-]{36}$/.test(v),row=>["dm","dm_message","message"].includes(row.entity_type)||["dm_message","dm_reply"].includes(row.type),"id,display_name,avatar_url",projectIncomingNotifications,eligibleIncomingNotifications,origin);
+ return {result:await run(db,owner),messageReads};
+}
+test("late unsend or changed reference suppresses notification preview and unread; failed recheck fails closed",async()=>{
+ const source=readFileSync(new URL("../app/api/recents/incoming/route.ts",import.meta.url),"utf8");
+ const allowed=await probeNotificationUnsend(source,"allowed");
+ assert.equal(allowed.messageReads,2);
+ assert.equal(allowed.result.rows[0].body,"Real message");
+ assert.equal(allowed.result.unread,1);
+ for(const mode of ["unsent","identity-change"]){
+  const probe=await probeNotificationUnsend(source,mode);
+  assert.equal(probe.messageReads,2);
+  assert.deepEqual(probe.result.rows,[]);
+  assert.equal(probe.result.unread,0);
+ }
+ const failed=await probeNotificationUnsend(source,"error");
+ assert.equal(failed.messageReads,2);
+ assert.equal(failed.result,null);
+});
