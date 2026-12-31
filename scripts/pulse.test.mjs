@@ -184,8 +184,9 @@ test("1Shop before Explore has real rotating discovery collections and a working
  assert.ok(page.includes('selection===undefined?'));
  assert.ok(detail.includes('selected?products.find(p=>p.productUrl===selected):products[0]'));
  assert.ok(detail.includes('amazonProductAffiliateUrl(product.productUrl,product.merchant)'));
- assert.ok(shop.includes('No verified listings available'));assert.ok(shop.includes('AMAZON_AFFILIATE_DISCLOSURE'));
- assert.ok(shop.includes("Curated collections · not a sales ranking"));
+ assert.ok(shop.includes('No verified listings available'));assert.ok(!shop.includes('AMAZON_AFFILIATE_DISCLOSURE'));
+ assert.ok(shop.includes('Prices and availability are shown by the retailer. Check each product’s suitability before buying.'));
+ assert.ok(shop.includes('description="Curated collections"'));assert.ok(!shop.includes('not a sales ranking'));
  assert.ok(shop.includes('href="/shop/to-buy"')&&shop.includes("Save what you love")&&shop.includes("Open cart"));
  assert.doesNotMatch(shop,/localStorage|sessionStorage|gtag\(|fetch\(/);
  assert.ok(shop.includes('prefers-reduced-motion: reduce'));assert.doesNotMatch(shop,/setInterval/);assert.ok(shop.includes("new IntersectionObserver")&&shop.includes("document.hidden"));
