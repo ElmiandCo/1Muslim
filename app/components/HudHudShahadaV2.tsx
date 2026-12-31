@@ -348,8 +348,17 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
    granted=stream;
    if(!mounted.current||!attempts.current.owns(token)){stream.getTracks().forEach(t=>t.stop());return}
    if(document.hidden){stream.getTracks().forEach(t=>t.stop());stop(false);setState("ready");setMessage("Recording stopped while you were away. Tap Start to retry.");return}
-   const mime=["audio/mp4","audio/webm;codecs=opus","audio/webm"].find(x=>MediaRecorder.isTypeSupported(x));
-   const recorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);
+   // Capability reporting is advisory. Some browsers reject a listed MIME
+   // at construction time; reuse the granted stream with the native default.
+   const mime=["audio/mp4","audio/webm;codecs=opus","audio/webm"].find(x=>{
+    try{return typeof MediaRecorder.isTypeSupported==="function"&&MediaRecorder.isTypeSupported(x)}catch{return false}
+   });
+   let recorder:MediaRecorder;
+   let requestedMime:string|undefined;
+   if(mime){
+    try{recorder=new MediaRecorder(stream,{mimeType:mime});requestedMime=mime}
+    catch{recorder=new MediaRecorder(stream)}
+   }else{recorder=new MediaRecorder(stream)}
    const s={token,stream,recorder,recognition:null as WebRecognition|null,chunks:[] as BlobPart[],detachTrackEnds:()=>{}};
    session.current=s;active.current=true;done.current=false;startedAt.current=Date.now();
    recorder.ondataavailable=e=>{if(session.current===s&&e.data.size)s.chunks.push(e.data)};
@@ -368,7 +377,11 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
      resetTimers();
      if(session.current===s)session.current=null;
      if(mounted.current){
-      const blob=new Blob(s.chunks,{type:recorder.mimeType||mime||"audio/webm"});
+      const recordedMime=recorder.mimeType||s.chunks.find((chunk):chunk is Blob=>chunk instanceof Blob&&Boolean(chunk.type))?.type||requestedMime;
+      if(!recordedMime){
+       s.chunks.length=0;setRetryMic(true);setState("unavailable");setMessage("Couldn't identify the recorded audio format. Restart the microphone or type your declaration.");return;
+      }
+      const blob=new Blob(s.chunks,{type:recordedMime});
       s.chunks.length=0;
       void finalizeRef.current("speech-recognition-semantic-match",blob);
      }

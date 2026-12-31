@@ -496,3 +496,36 @@ test("microphone track loss stops only its owning Shahada attempt and permits fr
  assert.match(source,/recorder\.onstop=\(\)=>\{\s*s\.detachTrackEnds\(\)/);
  assert.match(source,/if\(!attempts\.current\.owns\(token\)\|\|session\.current!==s\)return;\s*stop\(false\)/);
 });
+
+test("Shahada recorder falls back to native MIME on unsupported or misleading browser capability reports",()=>{
+ const source=readFileSync(new URL("../app/components/HudHudShahadaV2.tsx",import.meta.url),"utf8");
+ const start=source.indexOf('   const mime=["audio/mp4"');
+ const end=source.indexOf("\n   const s={token,stream,recorder",start);
+ assert.ok(start>=0&&end>start);
+ const body=source.slice(start,end).replace("let recorder:MediaRecorder;","let recorder;").replace("let requestedMime:string|undefined;","let requestedMime;");
+ const make=new Function("MediaRecorder","stream",body+"\nreturn {recorder,requestedMime};");
+ for(const scenario of ["supported","missing-probe","throwing-probe","reject-preferred","reject-both","no-supported"]){
+  const stream={id:"one-granted-stream"},calls=[];
+  class Recorder{
+   constructor(s,options){
+    assert.equal(s,stream);calls.push(options?.mimeType??"default");
+    if(scenario==="reject-both"||(scenario==="reject-preferred"&&options?.mimeType))throw Error("constructor rejected");
+    this.mimeType=options?.mimeType??"audio/webm";
+   }
+  }
+  if(scenario!=="missing-probe")Recorder.isTypeSupported=()=>{
+   if(scenario==="throwing-probe")throw Error("probe rejected");
+   return scenario!=="no-supported";
+  };
+  if(scenario==="reject-both")assert.throws(()=>make(Recorder,stream),/constructor rejected/);
+  else{
+   const {recorder,requestedMime}=make(Recorder,stream);
+   assert.equal(recorder.mimeType,scenario==="supported"?"audio/mp4":"audio/webm",scenario);
+   assert.equal(requestedMime,scenario==="supported"?"audio/mp4":undefined,scenario);
+  }
+  assert.deepEqual(calls,["reject-preferred","reject-both"].includes(scenario)?["audio/mp4","default"]:scenario==="supported"?["audio/mp4"]:["default"],scenario);
+ }
+ assert.match(source,/const recordedMime=recorder\.mimeType\|\|s\.chunks\.find\([\s\S]*?\?\.type\|\|requestedMime;/);
+ assert.match(source,/if\(!recordedMime\)\{[\s\S]*?setState\("unavailable"\)[\s\S]*?return;/);
+ assert.match(source,/new Blob\(s\.chunks,\{type:recordedMime\}\)/);
+});
