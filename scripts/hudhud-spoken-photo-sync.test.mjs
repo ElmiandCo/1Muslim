@@ -77,8 +77,9 @@ test("Both Home and fullscreen use TTS storyboard cursor; no new audio or layout
  const home=read("app/search/SearchHudHudCardStack.tsx");
  const layers=read("app/components/HudHudLayeredPresentation.tsx");
  assert.match(home,/hudHudSpokenCueAtChar\(sceneCues,activeChar\)/);
- assert.match(home,/hudHudPhotoMatchesSpokenCue\(image\.title,activeCue\)/);
- assert.match(home,/activeCue\?matchedCuePhoto/);
+ assert.match(home,/hudHudAssignSpokenPhotos\(/);
+ assert.match(home,/hudHudNextAssignedPhotoSrc\(sceneCues,activeChar/);
+ assert.match(home,/activeCue\?\(\(portraitActive&&portrait\)\|\|matchedCuePhoto\)/);
  assert.match(home,/!hasSceneBeats&&!multiKeywordSpeech/);
  assert.match(layers,/hudHudSpokenCueAtChar\(spokenVisualCues,storyboard\?\.activeChar\?\?-1\)/);
  assert.match(layers,/if\(syncedPhoto\?\.src\)offer\(syncedPhoto,"spoken"\)/);
@@ -126,4 +127,27 @@ test("Privacy, no-image requests, and scripture remain image-free",()=>{
  for(const q of ["My private account and email","Show my child's photo","No images please","Quote a Quran verse about patience"]){
   assert.deepEqual(visualTrack.hudHudVisualKeywordCues(q,answer),[],q);
  }
+});
+
+test("Home fallback and lookahead share distinct cross-scene narration assignments",()=>{
+ const home=read("app/search/SearchHudHudCardStack.tsx");
+ const block=home.slice(home.indexOf("const homeSpokenAssignments="),home.indexOf(" useEffect(()=>{\n  if(!nextCuePhotoSrc)return;"));
+ assert.ok(block.includes("const matchedCuePhoto=")&&block.includes("const nextCuePhotoSrc="));
+ const evaluate=new Function("useMemo","hudHudAssignSpokenPhotos","hudHudVisualKeywordCues","hudHudNextAssignedPhotoSrc","safeGalleryUrl","scenes","question","sourceImages","activeCue","spokenCueEnabled","sceneCues","activeChar",block+";return {matchedCuePhoto,nextCuePhotoSrc};");
+ const q="Explain Muslim family travel";
+ const text="1. Halal Food: Bring meals.\n2. Family Bonding: Spend time together.";
+ const cues=visualTrack.hudHudVisualKeywordCues(q,text);
+ assert.equal(cues.length,2);
+ const shared=photo("Family together at halal food picnic","shared");
+ const alias={...shared,imageUrl:shared.imageUrl+"?width=800"};
+ const food=photo("Halal food meals","food");
+ const bonding=photo("Family together outdoors","bonding");
+ const run=(pool,index,enabled=true)=>evaluate(fn=>fn(),spokenPhotos.hudHudAssignSpokenPhotos,visualTrack.hudHudVisualKeywordCues,spokenPhotos.hudHudNextAssignedPhotoSrc,x=>x||null,[{narration:text}],q,pool,enabled?cues[index]:null,enabled,cues,cues[index].start);
+ assert.equal(run([shared,alias,food],0).matchedCuePhoto?.imageUrl,food.imageUrl);
+ assert.equal(run([shared,alias,food],0).nextCuePhotoSrc,shared.imageUrl);
+ assert.equal(run([shared,alias,food],1).matchedCuePhoto?.imageUrl,shared.imageUrl);
+ assert.equal(run([shared,alias],1).matchedCuePhoto,null);
+ assert.equal(run([shared,alias,bonding],0).nextCuePhotoSrc,bonding.imageUrl);
+ assert.deepEqual(run([shared,food],0,false),{matchedCuePhoto:null,nextCuePhotoSrc:null});
+ assert.ok(home.includes("},[readerSession,line,nextCuePhotoSrc]);"));
 });

@@ -70,7 +70,7 @@ import {useHudHudLiveVoicePhotos} from "./useHudHudLiveVoicePhotos";
 import {selectHudHudNarratedPhoto} from "../lib/hudhud-narrated-scene-photo";
 import {hudHudPublicBeatFocus} from "../lib/hudhud-public-scene-topics";
 import {hudHudVisualKeywordCues} from "../lib/hudhud-visual-keyword-timeline";
-import {hudHudPhotoMatchesSpokenCue,hudHudSpokenCueAtChar} from "../lib/hudhud-spoken-photo-sync";
+import {hudHudAssignSpokenPhotos,hudHudNextAssignedPhotoSrc,hudHudPhotoMatchesSpokenCue,hudHudSpokenCueAtChar} from "../lib/hudhud-spoken-photo-sync";
 import {hudHudPhotoIsRelevant} from "../lib/hudhud-media-relevance";
 import {hudHudConversationNeedsNoWebPhotos,hudHudFamilyPhotoMetadataAllowed,hudHudPhotoIsSuitableDisplayFormat} from "../lib/hudhud-family-visual-safety.ts";
 import {hudHudPublicPersonMention,hudHudPublicPersonCaptionMatches} from "../lib/hudhud-live-followup";
@@ -838,17 +838,27 @@ export default function SearchHudHudCardStack({
   [question,scene?.narration]);
  const activeCue=spokenCueEnabled?hudHudSpokenCueAtChar(sceneCues,activeChar):null;
  const rapidCueTransition=hudHudRapidCueTransition(sceneCues,activeCue);
+ // Match the same cross-scene distinct-asset allocation as the layered
+ // presenter. An independently selected first match can steal the only
+ // photograph for another narrated subject, or repeat a resized alias.
+ const homeSpokenAssignments=useMemo(()=>hudHudAssignSpokenPhotos(
+  scenes.flatMap(part=>hudHudVisualKeywordCues(question,part.narration||"",20)),
+  sourceImages.flatMap(item=>{
+   const src=safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl);
+   return src?[{...item,imageUrl:src}]:[];
+  })
+ ),[question,scenes,sourceImages]);
  const matchedCuePhoto=activeCue?
-  sourceImages.find(image=>hudHudPhotoMatchesSpokenCue(image.title,activeCue))||null:null;
- // Warm exactly one next sourced image before the corresponding phrase.
+  homeSpokenAssignments.get(activeCue.query.trim().replace(/\s+/g," ").toLowerCase())||null:null;
+ // Warm only a distinct assigned future asset. A missing intermediate cue
+ // must not prevent the next relevant image from decoding.
+ const nextCuePhotoSrc=spokenCueEnabled?hudHudNextAssignedPhotoSrc(sceneCues,activeChar,cue=>
+  homeSpokenAssignments.get(cue.query.trim().replace(/\s+/g," ").toLowerCase())?.imageUrl||null):null;
  useEffect(()=>{
-  if(!spokenCueEnabled)return;
-  const upcoming=sceneCues.find(cue=>cue.start>activeChar&&cue.start-activeChar<=180);
-  if(!upcoming)return;
-  const next=sourceImages.find(photo=>hudHudPhotoMatchesSpokenCue(photo.title,upcoming));
-  const url=next&&(safeGalleryUrl(next.imageUrl)||safeGalleryUrl(next.thumbnailUrl));
-  if(url){const image=new Image();image.referrerPolicy="no-referrer";image.src=url;if(image.decode)void image.decode().catch(()=>{});}
- },[spokenCueEnabled,sceneCues,activeChar,sourceImages]);
+  if(!nextCuePhotoSrc)return;
+  const image=new Image();image.referrerPolicy="no-referrer";image.src=nextCuePhotoSrc;
+  if(image.decode)void image.decode().catch(()=>{});
+ },[readerSession,line,nextCuePhotoSrc]);
  const frameKey=homeFrameKey(readerSession,question,compound||line?.homeVisual==="photo"?0:sceneIndex,
   line?.homeVisual==="photo"?"":activeCue?.query||"");
  const [promotedPhoto,setPromotedPhoto]=useState<{frameKey:string;photo:NonNullable<HudHudLine["images"]>[number]}|null>(null);
