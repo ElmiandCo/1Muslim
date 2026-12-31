@@ -957,7 +957,12 @@ export default function SearchHudHudCardStack({
  const portrait=portraitActive&&portraits.photo&&!failedUrls?.includes(portraits.photo.imageUrl)?portraits.photo:null;
  const lastInAnswer=paintedHomePhoto.current.line===line?paintedHomePhoto.current.src:null;
  const heldSource=portraitActive&&!portrait?sourceImages.find(item=>item.imageUrl===lastInAnswer):null;
- const matchingBeat=exactBeat?[extraPhoto,matchedCuePhoto,...sourceImages].find(p=>p&&matchesContext(p.title,exactBeat)):null;
+ // Context matching is permissive for an unrecognized subject. Automatic
+ // narration must also have positive current-beat evidence, even for the
+ // first candidate in the source pool. Explicit photo tours keep their lane.
+ const matchingBeat=exactBeat?[extraPhoto,matchedCuePhoto,...sourceImages].find(p=>p&&matchesContext(p.title,exactBeat)&&
+  (!scene?.narration||line?.homeVisual==="photo"||
+   (hudHudPhotoIsRelevant(p.title,question,scene.narration)&&(!beatSubject||beatSubject.caption.test(p.title))))):null;
  // Revalidate the actual decoded early URL against the answer's current
  // approved source list and spoken beat; don't retain a rejected source.
  const heldEarlyPhoto=hasReply&&!preparing&&!privateConversation&&!noWebPhotos&&!requestedVerseKey&&!directionMode&&!pinned&&!manualPhoto&&!galleryPage&&readerSession&&decodedEarlyPhoto?.scope===earlyPhotoScope?

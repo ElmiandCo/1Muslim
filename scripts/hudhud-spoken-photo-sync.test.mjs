@@ -278,3 +278,22 @@ test("Explicit dash and wrapped colon headings own their narration windows",()=>
   assert.equal(windows(narration).find(w=>at>=w.start&&at<w.end)?.query??null,expected,needle);
  }
 });
+
+
+test("Home context-only fallback cannot choose unrelated first source during narration",()=>{
+ const home=read("app/search/SearchHudHudCardStack.tsx");
+ const block=home.slice(home.indexOf("const matchingBeat="),home.indexOf(" // Revalidate the actual decoded early URL"));
+ const run=new Function("exactBeat","extraPhoto","matchedCuePhoto","sourceImages","matchesContext","scene","line","hudHudPhotoIsRelevant","question","beatSubject",block+";return matchingBeat;");
+ const car=photo("Sports car","car"),meal=photo("Halal meals","meal"),prayer=photo("Muslim prayer","prayer");
+ const relevant=(title,q,passage)=>title===passage;
+ const cases=[
+  [meal,[car,meal],null,null,{narration:"Halal meals"},{},{caption:/halal/i}],
+  [null,[car],null,null,{narration:"Halal meals"},{},{caption:/halal/i}],
+  [prayer,[car,prayer],car,null,{narration:"Muslim prayer"},{},{caption:/prayer/i}],
+  [car,[car,meal],null,null,{narration:"Halal meals"},{homeVisual:"photo"},{caption:/halal/i}],
+  [car,[car],null,null,null,{},null],
+  [meal,[car,meal],null,car,{narration:"Halal meals"},{},null],
+ ];
+ for(const [expected,pool,extra,matched,scene,line,beat] of cases)
+  assert.equal(run("generic",extra,matched,pool,()=>true,scene,line,relevant,"family road trip",beat)??null,expected);
+});
