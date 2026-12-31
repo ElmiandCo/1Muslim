@@ -14,6 +14,9 @@ export default function HomeHudHudAccessGate({onYes,onNo}:{onYes:()=>void;onNo:(
  const [voiceState,setVoiceState]=useState<"starting"|"speaking"|"ready"|"needs-tap"|"muted">("starting");
  const [imageReady,setImageReady]=useState(true);
  const [voiceAllowed,setVoiceAllowed]=useState(true);
+ const [selectedAction,setSelectedAction]=useState<"membership"|"free"|null>(null);
+ const choiceLock=useRef(false);
+ const choiceTimer=useRef<number|null>(null);
  const isLive=useRef(true);
  const play=()=>{
   if(!hudHudVoiceEnabled()){setVoiceState("muted");return}
@@ -36,11 +39,20 @@ export default function HomeHudHudAccessGate({onYes,onNo}:{onYes:()=>void;onNo:(
   };
   window.addEventListener("1muslim:hudhud-voice-preference",onPreference);
   return()=>{isLive.current=false;window.removeEventListener("1muslim:hudhud-voice-preference",onPreference);
+   if(choiceTimer.current!==null)window.clearTimeout(choiceTimer.current);
    voice.current?.dispose();voice.current=null};
  },[]);
  const choose=(pay:boolean)=>{
+  if(choiceLock.current)return;
+  choiceLock.current=true;
+  setSelectedAction(pay?"membership":"free");
   voice.current?.stop();
-  if(pay)onYes();else onNo();
+  // Give touch, mouse and keyboard users a brief, visible confirmation
+  // before the existing onYes/onNo navigation. No checkout occurs here.
+  choiceTimer.current=window.setTimeout(()=>{
+   if(!isLive.current)return;
+   if(pay)onYes();else onNo();
+  },220);
  };
  return <main className="hgeScreen" role="dialog" aria-modal="true" aria-labelledby="hgeQuestion" aria-describedby="hgeExplainer">
   <header className="hgeHeader">
@@ -60,9 +72,21 @@ export default function HomeHudHudAccessGate({onYes,onNo}:{onYes:()=>void;onNo:(
     <h1 id="hgeQuestion">Welcome to 1Muslim.Live</h1>
     <p id="hgeExplainer">Explore 1Muslim freely, or discover <strong>$1 lifetime Security Access</strong> and our HudHud plans. Your choice.</p>
     <div className="hgeSpeech"><span>HUDHUD SAYS</span><p>“Your journey is yours. You can continue to Search, or explore membership.”</p></div>
-    <div className="hgeDecisions" role="group" aria-label="Choose whether to explore payment">
-     <button type="button" className="hgeYes" onClick={()=>choose(true)}><span>Explore membership</span><b aria-hidden="true">→</b></button>
-     <button type="button" className="hgeNo" onClick={()=>choose(false)}>Continue to Search · free</button>
+    <div className="hgeDecisions" role="group" aria-label="Choose to view membership or enter free Search" data-busy={selectedAction!==null?"true":"false"}>
+     <button type="button" className="hgeYes hgeChoiceButton" data-selected={selectedAction==="membership"?"true":"false"} disabled={selectedAction!==null} aria-busy={selectedAction==="membership"} onClick={()=>choose(true)}>
+      <span className="hgeChoiceIcon" aria-hidden="true">
+       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2.8 19.5 6v5.7c0 4.5-3 7.7-7.5 9.5-4.5-1.8-7.5-5-7.5-9.5V6L12 2.8Z"/><path d="m9 11.9 2.1 2.1 4.1-4.2"/></svg>
+      </span>
+      <span className="hgeChoiceText"><strong aria-live="polite">{selectedAction==="membership"?"Opening plans…":"Explore membership"}</strong><small>$1 lifetime Security Access &amp; plans</small></span>
+      <span className="hgeChoiceArrow" aria-hidden="true">→</span>
+     </button>
+     <button type="button" className="hgeNo hgeChoiceButton" data-selected={selectedAction==="free"?"true":"false"} disabled={selectedAction!==null} aria-busy={selectedAction==="free"} onClick={()=>choose(false)}>
+      <span className="hgeChoiceIcon" aria-hidden="true">
+       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="10.8" cy="10.8" r="6.6"/><path d="m16 16 4.1 4.1"/></svg>
+      </span>
+      <span className="hgeChoiceText"><strong aria-live="polite">{selectedAction==="free"?"Opening Search…":"Continue to Search"}</strong><small><span className="hgeFreePill">Free</span><span className="hgeFreeCaption"> · No payment needed</span></small></span>
+      <span className="hgeChoiceArrow" aria-hidden="true">→</span>
+     </button>
     </div>
     <p className="hgeFootnote">Continue to Search and your available free HudHud responses, or review plans. This screen never charges you.</p>
    </section>
