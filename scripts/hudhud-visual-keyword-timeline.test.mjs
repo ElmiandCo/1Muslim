@@ -1959,18 +1959,18 @@ test("Upcoming narration lookup and shared provider cache use the same whitespac
  const source=readFileSync(new URL("../app/lib/hudhud-spoken-photo-sync.ts",import.meta.url),"utf8");
  const body=source.match(/export function hudHudNextSpokenPhoto[\s\S]*?\|null\{([\s\S]*?)\n\}/)?.[1];
  assert.ok(body);
- const nextPhoto=new Function("question","narration","activeChar","photos","hudHudVisualKeywordCues","hudHudAssignSpokenPhotos",body);
+ const nextPhoto=new Function("question","narration","activeChar","photos","hudHudVisualKeywordCues","hudHudAssignSpokenPhotos","hudHudSpokenCueAtChar","hudHudPhotoAssetKey",body);
  const prayer={query:"Muslim prayer mosque",start:0};
  const meal={query:"  HALAL   food picnic  ",start:100};
  const image={title:"Halal food picnic",imageUrl:"https://fixture.invalid/meal.jpg"};
  const lookup=()=>new Map([["halal food picnic",image]]);
- assert.deepEqual(nextPhoto("","",0,[image],()=>[prayer,meal],lookup),{cue:meal,photo:image});
- assert.equal(nextPhoto("","",100,[image],()=>[prayer,meal],lookup),null);
- assert.equal(nextPhoto("","",0,[],()=>[prayer,meal],()=>new Map()),null);
+ assert.deepEqual(nextPhoto("","",0,[image],()=>[prayer,meal],lookup,(cues,char)=>cues.filter(cue=>cue.start<=char).at(-1)||null,url=>url.split("?")[0]),{cue:meal,photo:image});
+ assert.equal(nextPhoto("","",100,[image],()=>[prayer,meal],lookup,(cues,char)=>cues.filter(cue=>cue.start<=char).at(-1)||null,url=>url.split("?")[0]),null);
+ assert.equal(nextPhoto("","",0,[],()=>[prayer,meal],()=>new Map(),(cues,char)=>cues.filter(cue=>cue.start<=char).at(-1)||null,url=>url.split("?")[0]),null);
  const missing={query:"family learning",start:50};
- assert.deepEqual(nextPhoto("","",0,[image],()=>[prayer,missing,meal],lookup),{cue:meal,photo:image});
- assert.equal(nextPhoto("","",NaN,[image],()=>[meal],lookup),null);
- assert.equal(nextPhoto("","",-1,[image],()=>[meal],lookup),null);
+ assert.deepEqual(nextPhoto("","",0,[image],()=>[prayer,missing,meal],lookup,(cues,char)=>cues.filter(cue=>cue.start<=char).at(-1)||null,url=>url.split("?")[0]),{cue:meal,photo:image});
+ assert.equal(nextPhoto("","",NaN,[image],()=>[meal],lookup,(cues,char)=>cues.filter(cue=>cue.start<=char).at(-1)||null,url=>url.split("?")[0]),null);
+ assert.equal(nextPhoto("","",-1,[image],()=>[meal],lookup,(cues,char)=>cues.filter(cue=>cue.start<=char).at(-1)||null,url=>url.split("?")[0]),null);
  const hook=readFileSync(new URL("../app/search/useHudHudTopicImages.ts",import.meta.url),"utf8");
  const keyExpression=hook.match(/const key=(visualVersion[^;]+);/)?.[1];
  assert.ok(keyExpression);
@@ -1998,4 +1998,17 @@ test("Shared subject aliases retain all narrated heading evidence in coverage an
  assert.equal(spokenPhotos.hudHudLookupPhotoMatches(cooling.title,q,cues,true),false);
  assert.equal(spokenPhotos.hudHudLookupPhotoMatches(both.title,q,cues,true),true);
  assert.equal(spokenPhotos.hudHudSharedOpeningCovered([cooling,photo(cooling.title,"cool2"),photo(cooling.title,"cool3")],q,key,cues),false);
+});
+
+
+test("Look-ahead skips the already assigned current asset across repeated narration cues",()=>{
+ const {spokenPhotos}=hudHudMediaTestModules();
+ const cues=[{query:"prayer",start:0},{query:"prayer",start:30},{query:"meals",start:60}];
+ const first="https://fixture.invalid/prayer.jpg";
+ const second="https://fixture.invalid/meals.jpg";
+ const resolve=cue=>cue.query==="meals"?second:cue.start===30?first+"?w=640":first;
+ assert.equal(spokenPhotos.hudHudNextAssignedPhotoSrc(cues,0,resolve),second);
+ assert.equal(spokenPhotos.hudHudNextAssignedPhotoSrc(cues.slice(0,2),0,resolve),null);
+ assert.equal(spokenPhotos.hudHudNextAssignedPhotoSrc(cues,0,resolve,40),null);
+ assert.equal(spokenPhotos.hudHudNextAssignedPhotoSrc(cues,0,cue=>cue.start===0?null:resolve(cue)),first+"?w=640");
 });

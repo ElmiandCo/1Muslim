@@ -317,10 +317,13 @@ export function hudHudNextSpokenPhoto<T extends HudHudCueImage>(
  const cues=hudHudVisualKeywordCues(question,narration,20);
  if(!Number.isFinite(activeChar)||activeChar<0)return null;
  const assignments=hudHudAssignSpokenPhotos(cues,photos);
+ const current=hudHudSpokenCueAtChar(cues,activeChar);
+ const currentPhoto=current&&assignments.get(current.query.trim().replace(/\s+/g," ").toLowerCase());
+ const currentAsset=currentPhoto?hudHudPhotoAssetKey(currentPhoto.imageUrl):"";
  for(const next of cues){
   if(next.start<=activeChar)continue;
   const photo=assignments.get(next.query.trim().replace(/\s+/g," ").toLowerCase());
-  if(photo)return {cue:next,photo};
+  if(photo&&hudHudPhotoAssetKey(photo.imageUrl)!==currentAsset)return {cue:next,photo};
  }
  return null;
 }
@@ -333,10 +336,13 @@ export function hudHudNextAssignedPhotoSrc(
  resolve:(cue:HudHudKeywordCue)=>string|null,maxAhead=180
 ):string|null{
  if(!Number.isFinite(activeChar)||activeChar<0||!Number.isFinite(maxAhead)||maxAhead<=0)return null;
+ const current=hudHudSpokenCueAtChar(cues,activeChar);
+ const currentSrc=current?resolve(current):null;
+ const currentAsset=currentSrc?hudHudPhotoAssetKey(currentSrc):"";
  for(const cue of cues){
   if(cue.start<=activeChar||cue.start-activeChar>maxAhead)continue;
   const src=resolve(cue);
-  if(src)return src;
+  if(src&&hudHudPhotoAssetKey(src)!==currentAsset)return src;
  }
  return null;
 }
