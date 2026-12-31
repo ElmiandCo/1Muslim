@@ -309,7 +309,7 @@ export function hudHudNextSpokenPhoto<T extends HudHudCueImage>(
  const cues=hudHudVisualKeywordCues(question,narration,20);
  const next=cues.find(cue=>cue.start>activeChar);
  if(!next)return null;
- const photo=hudHudAssignSpokenPhotos(cues,photos).get(next.query.trim().toLowerCase());
+ const photo=hudHudAssignSpokenPhotos(cues,photos).get(next.query.trim().replace(/\s+/g," ").toLowerCase());
  return photo?{cue:next,photo}:null;
 }
 

@@ -75,7 +75,7 @@ const TTL=180_000;
  */
 function sourcePhotos(subject:string,signal?:AbortSignal,retryMissing=true):Promise<HudHudImage[]>{
  if(signal?.aborted)return Promise.resolve([]);
- const key=visualVersion+":"+subject.toLowerCase().trim();
+ const key=visualVersion+":"+subject.trim().replace(/\s+/g," ").toLowerCase();
  const cached=cache.get(key);
  if(cached&&Date.now()-cached.time<TTL){
   const issued=generation;

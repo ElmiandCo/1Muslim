@@ -1952,3 +1952,25 @@ test("Formatting aliases cannot consume another narration subject's reserved pho
  assert.deepEqual(spokenPhotos.hudHudReserveSpokenPhotos(pool,cues,3,key),[a,c,b]);
  assert.deepEqual(spokenPhotos.hudHudReserveSpokenPhotos([a,b],cues,2,key),[a,b]);
 });
+
+
+test("Upcoming narration lookup and shared provider cache use the same whitespace-normalized subject identities",()=>{
+ const source=readFileSync(new URL("../app/lib/hudhud-spoken-photo-sync.ts",import.meta.url),"utf8");
+ const body=source.match(/export function hudHudNextSpokenPhoto[\s\S]*?\|null\{([\s\S]*?)\n\}/)?.[1];
+ assert.ok(body);
+ const nextPhoto=new Function("question","narration","activeChar","photos","hudHudVisualKeywordCues","hudHudAssignSpokenPhotos",body);
+ const prayer={query:"Muslim prayer mosque",start:0};
+ const meal={query:"  HALAL   food picnic  ",start:100};
+ const image={title:"Halal food picnic",imageUrl:"https://fixture.invalid/meal.jpg"};
+ const lookup=()=>new Map([["halal food picnic",image]]);
+ assert.deepEqual(nextPhoto("","",0,[image],()=>[prayer,meal],lookup),{cue:meal,photo:image});
+ assert.equal(nextPhoto("","",100,[image],()=>[prayer,meal],lookup),null);
+ assert.equal(nextPhoto("","",0,[],()=>[prayer,meal],()=>new Map()),null);
+ const hook=readFileSync(new URL("../app/search/useHudHudTopicImages.ts",import.meta.url),"utf8");
+ const keyExpression=hook.match(/const key=(visualVersion[^;]+);/)?.[1];
+ assert.ok(keyExpression);
+ const key=new Function("visualVersion","subject","return "+keyExpression);
+ assert.equal(key("v1","  HALAL   food picnic  "),key("v1","halal food picnic"));
+ assert.notEqual(key("v1","halal food picnic"),key("v1","Muslim prayer mosque"));
+ assert.notEqual(key("v1","halal food picnic"),key("v2","halal food picnic"));
+});
