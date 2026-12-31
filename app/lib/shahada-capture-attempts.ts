@@ -27,3 +27,20 @@ export function requestShahadaMicrophone<T>(request:()=>Promise<T>):Promise<T>|n
   permissionPending=false;throw error;
  }
 }
+
+/** A live attempt must stop when its actual microphone disappears, even if a
+ * browser delays MediaRecorder.onstop. Detach before intentional teardown. */
+export function observeShahadaAudioTracks(tracks:readonly MediaStreamTrack[],onLost:()=>void){
+ let watching=true;
+ const detach=()=>{
+  if(!watching)return;
+  watching=false;
+  for(const track of tracks)track.removeEventListener("ended",lost);
+ };
+ const lost=()=>{if(!watching)return;detach();onLost()};
+ for(const track of tracks)track.addEventListener("ended",lost);
+ return {detach,check(){
+  if(!tracks.length||tracks.some(track=>track.readyState!=="live")){lost();return false}
+  return watching;
+ }};
+}

@@ -315,7 +315,7 @@ test("mounted Shahada recorder uses existing stream and playback waits for confi
  assert.match(css,/\.hudV2CaptureCollapse\[data-active=true\]/);
 });
 
-import {requestShahadaMicrophone} from "../app/lib/shahada-capture-attempts.ts";
+import {requestShahadaMicrophone,observeShahadaAudioTracks} from "../app/lib/shahada-capture-attempts.ts";
 test("cancel and remount cannot launch overlapping native Shahada permission requests",async()=>{
  const original=createShahadaCaptureAttempts(),replacement=createShahadaCaptureAttempts();
  const first=original.begin();let calls=0,resolvePermission;
@@ -467,4 +467,32 @@ test("Shahada initial history lookup never restores a choice across page suspens
   assert.equal(state.reads,["hidden-before","suspended-before"].includes(scenario)?0:1,scenario);
   if(state.ready&&scenario!=="normal")assert.match(state.message,/Check your saved history preference/);
  }
+});
+
+test("microphone track loss stops only its owning Shahada attempt and permits fresh capture",()=>{
+ class Track {
+  readyState="live";handlers=new Set();
+  addEventListener(type,fn){assert.equal(type,"ended");this.handlers.add(fn)}
+  removeEventListener(type,fn){assert.equal(type,"ended");this.handlers.delete(fn)}
+  end(){this.readyState="ended";for(const fn of [...this.handlers])fn()}
+ }
+ let losses=0;const a=new Track(),b=new Track();
+ const first=observeShahadaAudioTracks([a,b],()=>losses++);
+ assert.equal(first.check(),true);
+ const stale=[...a.handlers][0];
+ a.end();assert.equal(losses,1);assert.equal(a.handlers.size,0);assert.equal(b.handlers.size,0);
+ b.end();stale();first.detach();assert.equal(losses,1);
+ const fresh=new Track(),second=observeShahadaAudioTracks([fresh],()=>losses++);
+ assert.equal(second.check(),true);stale();assert.equal(losses,1);
+ second.detach();fresh.end();assert.equal(losses,1);assert.equal(fresh.handlers.size,0);
+ const ended=new Track();ended.end();
+ const invalid=observeShahadaAudioTracks([ended],()=>losses++);
+ assert.equal(invalid.check(),false);assert.equal(losses,2);assert.equal(ended.handlers.size,0);
+ assert.equal(observeShahadaAudioTracks([],()=>losses++).check(),false);assert.equal(losses,3);
+ const source=readFileSync(new URL("../app/components/HudHudShahadaV2.tsx",import.meta.url),"utf8");
+ assert.match(source,/observeShahadaAudioTracks\(stream\.getAudioTracks\(\),failCapture\)/);
+ assert.match(source,/s\.detachTrackEnds=trackObserver\.detach;\s*if\(!trackObserver\.check\(\)\)return;/);
+ assert.match(source,/if\(!s\)return;\s*s\.detachTrackEnds\(\)/);
+ assert.match(source,/recorder\.onstop=\(\)=>\{\s*s\.detachTrackEnds\(\)/);
+ assert.match(source,/if\(!attempts\.current\.owns\(token\)\|\|session\.current!==s\)return;\s*stop\(false\)/);
 });

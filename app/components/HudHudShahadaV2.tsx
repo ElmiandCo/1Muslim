@@ -7,7 +7,7 @@ import HudHudShahadaGuide from "./HudHudShahadaGuide";
 import {ShahadaRecordingWave,ShahadaPlayback} from "./ShahadaCaptureMedia";
 import {HUDHUD_SHAHADA_QUESTION_LIMIT,hudHudShahadaQuickAnswer} from "../lib/hudhud-shahada-quick-guidance";
 import {hasShahada,SHAHADA_ARABIC,SHAHADA_ENGLISH,type ShahadaLanguage} from "../lib/shahada-recognition";
-import {createShahadaCaptureAttempts,requestShahadaMicrophone} from "../lib/shahada-capture-attempts";
+import {createShahadaCaptureAttempts,requestShahadaMicrophone,observeShahadaAudioTracks} from "../lib/shahada-capture-attempts";
 import {SHAHADA_NO_WORDS_MS,mergeShahadaSpeech,readShahadaRecognition,shahadaMicHealth} from "../lib/shahada-live-transcript";
 import {selectShahadaReturn} from "../lib/shahada-return";
 import "./hudhud-shahada-v2.css";
@@ -66,7 +66,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
  const previewRef=useRef<string|null>(null),previewEpoch=useRef(0);
  const playbackRef=useRef<HTMLAudioElement|null>(null);
  const attempts=useRef(createShahadaCaptureAttempts());
- const session=useRef<{token:number;stream:MediaStream;recorder:MediaRecorder;recognition:WebRecognition|null;chunks:BlobPart[]}|null>(null);
+ const session=useRef<{token:number;stream:MediaStream;recorder:MediaRecorder;recognition:WebRecognition|null;chunks:BlobPart[];detachTrackEnds:()=>void}|null>(null);
  const active=useRef(false),done=useRef(false),startedAt=useRef(0);
  const timer=useRef<ReturnType<typeof setInterval>|null>(null);
  const reminders=useRef<Array<ReturnType<typeof setTimeout>>>([]);
@@ -110,6 +110,7 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
   active.current=false;resetTimers();stopGuidance();
   if(mounted.current)setHeardSpeech(false);
   if(!s)return;
+  s.detachTrackEnds();
   if(!accept){
    // Discard cancelled audio and detach queued recorder callbacks before stop.
    s.recorder.ondataavailable=null;s.recorder.onerror=null;s.recorder.onstop=null;
@@ -349,15 +350,19 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
    if(document.hidden){stream.getTracks().forEach(t=>t.stop());stop(false);setState("ready");setMessage("Recording stopped while you were away. Tap Start to retry.");return}
    const mime=["audio/mp4","audio/webm;codecs=opus","audio/webm"].find(x=>MediaRecorder.isTypeSupported(x));
    const recorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);
-   const s={token,stream,recorder,recognition:null as WebRecognition|null,chunks:[] as BlobPart[]};
+   const s={token,stream,recorder,recognition:null as WebRecognition|null,chunks:[] as BlobPart[],detachTrackEnds:()=>{}};
    session.current=s;active.current=true;done.current=false;startedAt.current=Date.now();
    recorder.ondataavailable=e=>{if(session.current===s&&e.data.size)s.chunks.push(e.data)};
    const failCapture=()=>{
     if(!attempts.current.owns(token)||session.current!==s)return;
     stop(false);setRetryMic(true);setState("unavailable");setMessage("Recording was interrupted. Restart the microphone or type your declaration.");
    };
+   const trackObserver=observeShahadaAudioTracks(stream.getAudioTracks(),failCapture);
+   s.detachTrackEnds=trackObserver.detach;
+   if(!trackObserver.check())return;
    recorder.onerror=failCapture;
    recorder.onstop=()=>{
+    s.detachTrackEnds();
     s.stream.getTracks().forEach(t=>t.stop());
     if(attempts.current.consume(token)){
      resetTimers();

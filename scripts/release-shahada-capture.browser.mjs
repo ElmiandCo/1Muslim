@@ -183,6 +183,16 @@ async function exercise(browser,mobile,path,returnCase=null,historyCase="initial
   await tap(start);
   await button("Pause").waitFor();
   assert.equal(await page.evaluate(()=>window.releaseShahadaProbe.calls),5,tag+" restart after private Help");
+  // Simulate a microphone removed by the browser; stop() itself does not emit ended.
+  await page.evaluate(()=>{const p=window.releaseShahadaProbe,t=p.tracks.at(-1);t.stop();t.dispatchEvent(new Event("ended"))});
+  await status("Recording was interrupted");
+  await page.waitForFunction(()=>window.releaseShahadaProbe.tracks.every(t=>t.readyState==="ended")&&window.releaseShahadaProbe.recognizer===null);
+  await tap(start);
+  await button("Pause").waitFor();
+  assert.equal(await page.evaluate(()=>window.releaseShahadaProbe.calls),6,tag+" fresh recording after track loss");
+  await page.evaluate(()=>window.releaseShahadaProbe.tracks.at(-2).dispatchEvent(new Event("ended")));
+  await button("Pause").waitFor();
+  assert.equal(await page.evaluate(()=>window.releaseShahadaProbe.tracks.at(-1).readyState),"live",tag+" stale ended event cannot stop current attempt");
   await page.evaluate(()=>window.dispatchEvent(new Event("pagehide")));
   await page.waitForFunction(()=>window.releaseShahadaProbe.tracks.every(t=>t.readyState==="ended"));
   await button(start).waitFor();
@@ -194,7 +204,7 @@ async function exercise(browser,mobile,path,returnCase=null,historyCase="initial
   await tap("Check history preference");
   await historyBox.waitFor();
   assert.equal(await historyBox.isChecked(),false,tag+" interrupted unsaved opt-in stays off");
-  assert.equal(await page.evaluate(()=>window.releaseShahadaProbe.calls),5,tag+" preference check does not capture");
+  assert.equal(await page.evaluate(()=>window.releaseShahadaProbe.calls),6,tag+" preference check does not capture");
   await tap("Type declaration");
   await root.getByRole("textbox",{name:/Type your Shahada/}).waitFor();
   assert.equal(await button("Continue →").isEnabled(),false,tag+" incomplete typed fallback cannot submit");
