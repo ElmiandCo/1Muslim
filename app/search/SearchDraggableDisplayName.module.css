@@ -26,6 +26,9 @@
 }
 .nameButton:active{cursor:grabbing!important}
 .nameButton:focus-visible{outline:2px solid currentColor;outline-offset:3px;border-radius:12px}
+.nameLine{display:flex;align-items:center;justify-content:center;gap:8px;max-width:100%}
+.micDot{flex:0 0 8px;width:8px;height:8px;border-radius:50%;background:#16b478;box-shadow:0 0 0 3px #16b47826}
+.micDot[data-state="ready"]{background:#7d9d90;box-shadow:0 0 0 2px rgba(100,139,122,.16)}
 .nameText{display:block;max-width:100%;overflow-wrap:anywhere;word-break:normal;text-wrap:balance}
 .hudLabel{
  display:block;max-width:100%;font-size:clamp(10px,1.3vw,13px);font-weight:500;

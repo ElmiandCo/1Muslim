@@ -30,6 +30,7 @@ import {useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
 import {useHudHudGuestVoiceCaption} from "../lib/use-hudhud-guest-voice-caption";
 import "./hudhud-guest-live-voice.css";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
+import {setHudHudVoiceAccount} from "../lib/hudhud-voice-speed";
 import {hudHudMeaningfulInterim,hudHudListeningCue} from "../lib/hudhud-listening-yield";
 import {hudHudQuickGreeting,hudHudLocalIdentityReply} from "../lib/hudhud-quick-greeting";
 import {hudHudLanguageCommand,hudHudLanguageAck,hudHudResponseLanguage,setHudHudLanguage} from "../lib/hudhud-language-preference";
@@ -79,6 +80,7 @@ type Props={night?:boolean;question:string;requestId:number;voiceOn:boolean;onSp
  */
 export default function SearchGuestHudHudHome({night=false,localCommands,submittedScene,question,requestId,voiceOn,onSpeakerToggle,onOpenResults,onVoiceQuestion,onPublicSearch,registerMicStop,registerMicToggle,registerMicPowerToggle,registerMicDecline,onMicStateChange,onMicPowerStateChange,composer,onRequestBegin}:Props){
  const router=useRouter();
+ useEffect(()=>{setHudHudVoiceAccount(null)},[]);
  const [conversation]=useState(createHomeConversation);
  const fallbackPort:FusionPort=useRef(null);
  const fusionPort=localCommands??fallbackPort;
@@ -188,9 +190,13 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
    if(turn===epoch.current){const index=approximateStoryWordChar(narration,elapsed,duration);setWelcomeChars(index);if(entry&&entryNarrating.current)publishHomeEntryProgress(duration&&duration>0?elapsed/duration:index/narration.length)}
   },onBoundary:index=>{if(turn===epoch.current){setWelcomeChars(index);if(entry&&entryNarrating.current)publishHomeEntryProgress(index/narration.length)}}}).then(played=>{
    if(turn!==epoch.current)return;
-   setWelcomeActive(false);
    if(entry&&entryNarrating.current){entryNarrating.current=false;publishHomeEntryProgress(1,true)}
-   if(!played){greeted.current=false;if(entry)entryStarted.current=false;}
+   if(!played){
+    // Keep the visual intro on screen when autoplay is blocked; a later tap primes audio.
+    greeted.current=false;if(entry)entryStarted.current=false;
+    return;
+   }
+   setWelcomeActive(false);
   });
  };
  const resetGuestPresentation=()=>{
@@ -394,16 +400,23 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
  // Gate taps invoke this exact guest recognizer, not a separate stream.
  useHomeEntryMic({active:dictation.active,available:dictation.available,status:dictation.status,
   start:dictation.ensureListening,stop:dictation.deferPermission});
- // A deliberate tap starts the tour. Mic permission and speaker preference remain separate.
+ // Landing starts the Home intro automatically. Touch, tap and scroll must not cancel it.
+ const welcomeRef=useRef(welcome);welcomeRef.current=welcome;
+ const autoWelcomeStarted=useRef(false);
+ useEffect(()=>{
+  if(autoWelcomeStarted.current||welcomeActive||welcomeInterrupted.current||greeted.current||!arrival.offer)return;
+  autoWelcomeStarted.current=true;
+  welcomeRef.current(false,false);
+ },[arrival.offer,welcomeActive]);
+ // Explicit Tap to stop still ends the tour. Incidental pointer and scroll do not.
  useEffect(()=>{
   if(!welcomeActive)return;
-  const interrupt=(event:Event)=>{
-   if(event.target instanceof Element&&event.target.closest(".hhWelcomeDemo button,.hhEntryOverlay,.hhArrivalBrands button,.hhArrivalBrands a"))return;
+  const stopFromKeyboard=(event:KeyboardEvent)=>{
+   if(event.key!=="Escape")return;
    welcomeInterrupted.current=true;stop();
   };
-  document.addEventListener("pointerdown",interrupt,true);
-  document.addEventListener("keydown",interrupt,true);
-  return()=>{document.removeEventListener("pointerdown",interrupt,true);document.removeEventListener("keydown",interrupt,true)};
+  document.addEventListener("keydown",stopFromKeyboard,true);
+  return()=>document.removeEventListener("keydown",stopFromKeyboard,true);
  },[welcomeActive]);
  // Register the ACTUAL mic handler with the shared guest header. The browser
  // requires recognition.start() to run synchronously during the tap gesture,
@@ -614,6 +627,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
    if(!voiceOn)return;
    const p=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
    p.prime();
+   if(welcomeActive&&!welcomeInterrupted.current&&!greeted.current)welcomeRef.current(false,true);
   };
   document.addEventListener("pointerdown",prime,{capture:true,passive:true});
   document.addEventListener("keydown",prime,{capture:true});
@@ -621,13 +635,13 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
    document.removeEventListener("pointerdown",prime,true);
    document.removeEventListener("keydown",prime,true);
   };
- },[voiceOn]);
+ },[voiceOn,welcomeActive]);
  useEffect(()=>()=>{++epoch.current;player.current?.dispose()},[]);
  // Reuse the ONE existing microphone for the extra blank touch surface.
  const activateCommandMic=()=>{
   if(dictation.active)return;
-  welcomeInterrupted.current=true;
-  if(welcomeActive||speaking||storyboard?.playing)stop();
+  // Arming the microphone is independent of the landing intro.
+  if(!welcomeActive&&(speaking||storyboard?.playing))stop();
   dictation.ensureListening();
  };
  const narrateShop:HudHudShopVoice=async(text,{gesture,signal,onStart})=>{
