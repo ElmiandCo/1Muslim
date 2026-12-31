@@ -215,3 +215,19 @@ grant execute on function public.stories_pilot_erasure_claim_unsubmitted_drain(u
  public.stories_pilot_erasure_authorize_unsubmitted_drain(uuid,uuid) to service_role;
 -- Authorizes bounded private namespace inspection/removal only; not physical
 -- deletion, dependent-row purge, or a historical/uncertain provider attempt.
+
+-- Distinct input exposure inventory, bound to the same quarantined owner
+-- and bounded journal. A missing upload ticket on an older prediction
+-- attempt is explicitly untracked, NOT proof of no upload.
+create function public.stories_pilot_erasure_upload_inventory(p_owner uuid)
+returns jsonb language sql stable security definer set search_path='' as $$
+ select case when public.stories_pilot_erasure_provider_inventory(p_owner) is null then null
+ else (select coalesce(jsonb_agg(jsonb_build_object(
+  'jobId',k.job_id,'shot',k.shot,'attemptId',k.attempt_id,
+  'phase',coalesce(k.upload_phase,'untracked'),'digest',k.upload_digest)
+  order by k.job_id,k.shot,k.attempt_id),'[]'::jsonb)
+  from public.stories_pilot_journal k where k.owner_id=p_owner) end;
+$$;
+revoke all on function public.stories_pilot_erasure_upload_inventory(uuid)
+ from public,anon,authenticated,service_role;
+grant execute on function public.stories_pilot_erasure_upload_inventory(uuid) to service_role;

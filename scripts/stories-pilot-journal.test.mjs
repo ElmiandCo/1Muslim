@@ -25,3 +25,16 @@ const run=async function run(assert,make){
  throws=true;assert.equal(await s.begin(c),false);assert.equal(await s.record(c,{kind:'accepted',operation:'valid'}),false);
 };
 test('journal binds owner and attempt, passes only opaque receipts, and fails closed',()=>run(assert,storiesPilotJournal));
+
+test('upload journal accepts only exact owner/attempt and private digest, never URL',async()=>{
+ const owner='11111111-1111-4111-8111-111111111111',job='22222222-2222-4222-8222-222222222222';
+ const calls=[],s=storiesPilotJournal({rpc:async(name,args)=>{calls.push([name,args]);return {data:true}}},owner);
+ const c={ownerId:owner,jobId:job,shot:1,attemptId:'a'},a={p_job:job,p_owner:owner,p_shot:1,p_attempt:'a'};
+ assert.equal(await s.beginUpload(c),true);
+ assert.equal(await s.recordUpload(c,{kind:'uploaded',digest:'a'.repeat(64),url:'https://private.invalid/media'}),true);
+ assert.equal(await s.recordUpload(c,{kind:'uncertain'}),true);
+ assert.equal(await s.beginUpload({...c,ownerId:job}),false);
+ assert.equal(await s.recordUpload(c,{kind:'uploaded',digest:'https://private.invalid/media'}),false);
+ assert.equal(await s.recordUpload(c,{kind:'uncertain',digest:'a'.repeat(64)}),false);
+ assert.deepEqual(calls,[['stories_pilot_upload_begin',a],['stories_pilot_upload_record',{...a,p_digest:'a'.repeat(64)}],['stories_pilot_upload_record',{...a,p_digest:null}]]);
+});

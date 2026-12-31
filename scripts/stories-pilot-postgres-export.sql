@@ -64,11 +64,26 @@ begin
   end loop;
   if not exists(select 1 from public.stories_pilot_jobs where id=j and revision=1 and committed_cents=70 and state=claimed)
   then raise exception 'valid paid admission did not persist'; end if;
+  if public.stories_pilot_journal_begin(j,o,0,'fixture-claim') is distinct from true
+  or public.stories_pilot_upload_begin(j,o,0,'fixture-claim') is distinct from true
+  or public.stories_pilot_upload_begin(j,o,0,'fixture-claim') is distinct from false
+  then raise exception 'upload admission not insert-once'; end if;
+  if has_function_privilege('anon','public.stories_pilot_upload_begin(uuid,uuid,integer,text)','EXECUTE')
+  or has_function_privilege('authenticated','public.stories_pilot_upload_record(uuid,uuid,integer,text,text)','EXECUTE')
+  or has_function_privilege('authenticated','public.stories_pilot_erasure_upload_inventory(uuid)','EXECUTE')
+  then raise exception 'unexpected upload exposure privilege'; end if;
   update public.stories_pilot_submission_grants set revoked_at=clock_timestamp() where job_id=j;
+  if public.stories_pilot_upload_record(j,o,0,'fixture-claim',repeat('a',64)) is distinct from true
+  or public.stories_pilot_upload_record(j,o,0,'fixture-claim',repeat('a',64)) is distinct from true
+  or public.stories_pilot_upload_record(j,o,0,'fixture-claim',null) is distinct from false
+  or public.stories_pilot_upload_record(j,'00000000-0000-4000-8000-000000000099',0,'fixture-claim',repeat('a',64)) is distinct from false
+  or not exists(select 1 from public.stories_pilot_journal where job_id=j and attempt_id='fixture-claim' and upload_phase='uploaded' and phase='begun' and operation is null)
+  then raise exception 'late upload-only receipt did not persist independently'; end if;
   if public.stories_pilot_cas(j,o,1,jsonb_set(jsonb_set(claimed,'{revision}','2'),'{cancelled}','true')) is distinct from true
   then raise exception 'revocation prevented zero-cost cancellation'; end if;
   -- Restore the independent completed-export fixture below. This is a
   -- disposable transaction, not a production refund or retry mechanism.
+  delete from public.stories_pilot_journal where job_id=j and attempt_id='fixture-claim';
   delete from public.stories_pilot_submission_grants where job_id=j;
  end;
  -- Emulate a trusted completed job without a provider call.
