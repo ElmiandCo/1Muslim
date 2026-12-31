@@ -137,7 +137,7 @@ test("light keyboard reuses Home command routing and preserves the native input 
  assert.match(keyboard,/const \[writing,setWriting\]=useState\(emptyWritingDraft\)/);
  assert.match(keyboard,/const draft=writing\.text/);
  assert.match(keyboard,/onFocus=\{\(\)=>\{begin\(\);setNative\(true\)\}\}/);
- assert.match(keyboard,/onBlur=\{\(\)=>setNative\(false\)\}/);
+ assert.match(keyboard,/onBlur=\{blurNative\}/);
  assert.match(keyboard,/inert=\{!visible\}/);
  assert.match(keyboard,/onSend\(draft\.trim\(\)\)/);
  assert.match(keyboard,/setDraft\(old=>\(old\+value\)\.slice\(0,LIMIT\)\)/);
@@ -264,7 +264,23 @@ test("P0 #2223: clean lower canvas retains native composer without floating voic
  assert.doesNotMatch(keyboard,/className="hhLightModeToggle"/);
  assert.doesNotMatch(ribbon,/className="hhConversationTalk"/);
  assert.doesNotMatch(keyboard,/inert=\{voiceMode\}/);
- assert.ok(keyboard.includes("const visible=available&&compact&&!native&&"));
+ // Preserve original keyboard intent and voice semantics; gate only the rendered
+ // deck to prevent invisible desktop layout reservation during focus transfers.
+ const predicates=keyboard.match(/const wantsKeys=([^;]+);\s*const visible=([^;]+);\s*const voiceMode=([^;]+);/);
+ assert.ok(predicates,"keyboard request, effective visibility and voice predicates");
+ const evaluate=new Function("available","compact","native","mode","idle","listening","preparing","desktopKeyboard","drafting",
+  "const wantsKeys="+predicates[1]+";const visible="+predicates[2]+";const voiceMode="+predicates[3]+";return {wantsKeys,visible,voiceMode}");
+ for(let flags=0;flags<256;flags++){
+  const [available,compact,native,idle,listening,preparing,desktopKeyboard,drafting]=Array.from({length:8},(_,i)=>Boolean(flags&(1<<i)));
+  for(const mode of ["keys","auto","voice"]){
+   const requested=available&&compact&&!native&&(mode==="keys"||(mode==="auto"&&(idle||!listening&&!preparing)));
+   const originalVoice=compact&&!native&&!drafting&&(mode==="voice"||(mode==="auto"&&listening&&!requested));
+   assert.deepEqual(evaluate(available,compact,native,mode,idle,listening,preparing,desktopKeyboard,drafting),
+    {wantsKeys:requested,visible:requested&&!desktopKeyboard,voiceMode:originalVoice});
+  }
+ }
+ assert.match(keyboard,/data-visible=\{visible\?"true":"false"\}/);
+ assert.match(keyboard,/inert=\{!visible\} aria-hidden=\{!visible\}/);
  assert.ok(css.includes(".shcRestoredCommandDock .shcVoiceFloat .hhChatExpand{display:none!important}"));
  assert.ok(css.includes("inset:10px 10px auto"));
  assert.ok(css.includes("border:0;border-radius:0;background:transparent"));
@@ -334,7 +350,7 @@ test("ordinary typing never opts into new writing speech interception",()=>{
  assert.match(keys,/const begin=\(\)=>\{setDrafting\(true\);setMode\("keys"\)\}/);
  assert.match(keys,/if\(event\.defaultPrevented\|\|document\.hidden\|\|!draftingRef\.current/);
  assert.match(keys,/begin\(\);draftingRef\.current=Symbol\(\);setDictating\(true\)/);
- assert.match(keys,/const finishDraft=\(\)=>\{stopDraftDictation\(\);setDrafting\(false\)\}/);
+ assert.match(keys,/const finishDraft=\(\)=>\{stopDraftDictation\(\);setDrafting\(false\);setNative\(false\)\}/);
  assert.match(inline,/if\(event\.defaultPrevented\|\|document\.hidden\|\|!dictationIntent\.current/);
  assert.match(inline,/dictationIntent\.current=Symbol\(\);setDictating\(true\);if\(!listening\)onMicrophone\(\)/);
  assert.match(inline,/aria-pressed=\{dictating\}/);
@@ -409,4 +425,64 @@ test("idle preview selects a local visual preference and never starts audio reco
  assert.ok(stack.includes('onSelectSlide(next)'));
  assert.ok(stack.includes('className="hhVisualizerSaved"'));
  assert.doesNotMatch(ribbon,/getUserMedia|SpeechRecognition|speechSynthesis/);
+});
+
+test("native mobile draft keeps virtual deck closed through Send blur and releases it on completion",()=>{
+ const keyboard=read("app/search/HudHudLightKeyboard.tsx");
+ const blur=keyboard.match(/const blurNative=\(\)=>\{([^}]+)\}/);
+ assert.ok(blur);
+ const run=new Function("desktopKeyboard","draft","setNative",blur[1]);
+ for(const [desktop,draft,expected] of [[false,"question",[]],[false," ",[false]],[true,"question",[false]],[true,"",[false]]]){
+  const changes=[];run(desktop,draft,value=>changes.push(value));assert.deepEqual(changes,expected);
+ }
+ const finish=keyboard.match(/const finishDraft=\(\)=>\{([^}]+)\}/);
+ assert.ok(finish);
+ const changes=[];
+ new Function("stopDraftDictation","setDrafting","setNative",finish[1])(()=>changes.push("stop"),v=>changes.push(["drafting",v]),v=>changes.push(["native",v]));
+ assert.deepEqual(changes,["stop",["drafting",false],["native",false]]);
+ assert.match(keyboard,/const keys=\(\)=>\{input.current\?\.blur\(\);setNative\(false\)/);
+});
+test("native mobile composer reveals offscreen Send on focus and viewport resize, not desktop or stale fields",()=>{
+ const keyboard=read("app/search/HudHudLightKeyboard.tsx");
+ const start=keyboard.indexOf("  if(!native||!compact||desktopKeyboard)return;");
+ const end=keyboard.indexOf("\n },[native,compact,desktopKeyboard]);",start);
+ assert.ok(start>=0&&end>start);
+ const run=new Function("native","compact","desktopKeyboard","window","document","input",keyboard.slice(start,end));
+ const callbacks=new Map(),listeners=new Map(),scrolls=[];
+ let next=0,rect={top:912,bottom:942};
+ const events={addEventListener:(k,f)=>listeners.set(k,f),removeEventListener:(k,f)=>{assert.equal(listeners.get(k),f);listeners.delete(k)}};
+ const viewport={offsetTop:0,height:844,...events};
+ const window={visualViewport:viewport,innerHeight:844,requestAnimationFrame:f=>{callbacks.set(++next,f);return next},cancelAnimationFrame:id=>callbacks.delete(id)};
+ const send={getBoundingClientRect:()=>rect,scrollIntoView:o=>scrolls.push(o)};
+ const field={...events,form:{querySelector:s=>{assert.equal(s,'button[type="submit"]');return send}}};
+ const document={activeElement:field},input={current:field};
+ const flush=()=>{const pending=[...callbacks.values()];callbacks.clear();for(const f of pending)f()};
+ assert.equal(run(true,true,true,window,document,input),undefined);assert.equal(callbacks.size,0);
+ const dispose=run(true,true,false,window,document,input);flush();
+ assert.equal(scrolls.length,1);assert.equal(scrolls[0].behavior,"instant");
+ rect={top:700,bottom:730};listeners.get("resize")();flush();assert.equal(scrolls.length,1);
+ viewport.height=600;listeners.get("resize")();flush();assert.equal(scrolls.length,2);
+ document.activeElement=null;listeners.get("resize")();flush();assert.equal(scrolls.length,2);
+ document.activeElement=field;listeners.get("focus")();flush();assert.equal(scrolls.length,3);
+ input.current=null;listeners.get("resize")();flush();assert.equal(scrolls.length,3);
+ listeners.get("resize")();dispose();assert.equal(callbacks.size,0);assert.equal(listeners.size,0);
+});
+
+test("desktop auto-focus respects hidden, inert and unavailable legacy composers",()=>{
+ const keyboard=read("app/search/HudHudLightKeyboard.tsx");
+ const focus=keyboard.match(/const frame=window.requestAnimationFrame\(\(\)=>\{\n(.*?)\n  \}\);/s);
+ assert.ok(focus&&focus[1].includes("box.focus"));
+ const run=new Function("input","isDesktop","document",focus[1]);
+ for(let flags=0;flags<64;flags++){
+  const [desktop,disabled,connected,visible,inert,bodyActive]=Array.from({length:6},(_,i)=>Boolean(flags&(1<<i)));
+  const calls=[];
+  const box={disabled,isConnected:connected,getClientRects:()=>({length:visible?1:0}),closest:()=>inert?{}:null,focus:options=>calls.push(options)};
+  const document={body:{},documentElement:{}};document.activeElement=bodyActive?document.body:{};
+  run({current:box},()=>desktop,document);
+  assert.deepEqual(calls,desktop&&!disabled&&connected&&visible&&!inert&&bodyActive?[{preventScroll:true}]:[]);
+ }
+ const document={body:{},documentElement:{}};document.activeElement=document.body;
+ assert.doesNotThrow(()=>run({current:null},()=>true,document));
+ assert.match(keyboard,/isHudHudDirectTypingKey\(event\)/);
+ assert.match(keyboard,/if\(!window.matchMedia\(DESKTOP_KEYBOARD_QUERY\).matches\)input.current\?\.blur\(\)/);
 });

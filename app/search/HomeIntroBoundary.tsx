@@ -4,7 +4,6 @@ import {createPortal} from "react-dom";
 import HomeEntryTopicWallpaper from "./HomeEntryTopicWallpaper";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
 import {HOME_ENTRY_EXIT_MS,HOME_ENTRY_REVEALED,HOME_ENTRY_PROGRESS,HOME_ENTRY_PRIME,HOME_ENTRY_CANCEL,homeEntryAllowed,offerHomeEntryNarration,requestHomeEntryNarration} from "./hudhud-entry";
-import HomeEntryPromoDock from "./HomeEntryPromoDock";
 import HudHudNanoOrb from "../components/HudHudNanoOrb";
 import HomeEntryOrbitMenu,{EntryDestinationIcon} from "./HomeEntryOrbitMenu";
 import {entryOrbContains} from "../lib/hudhud-entry-sphere";
@@ -15,6 +14,7 @@ import {EntryCelestialDial,useEntryDirection} from "./HomeEntryCelestial";
 import "./hudhud-entry.css";
 import "./hudhud-entry-commercial.css";
 import "./hudhud-entry-promo-dock.css";
+import "./hudhud-entry-owner-polish.css";
 
 const EntryReady=createContext(true);
 export const useHomeEntryReady=()=>useContext(EntryReady);
@@ -77,7 +77,8 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
   if(checked.current)return;checked.current=true;allowed.current=!bypassIntro&&claim();setPortalTarget(document.body);setOpen(allowed.current);
  },[bypassIntro]);
  const [exiting,setExiting]=useState(false),[night,setNight]=useState(false);
- const [adActive,setAdActive]=useState(true);
+ const [adActive,setAdActive]=useState(false);
+ const [watchAd,setWatchAd]=useState(false);
  const [adPortrait,setAdPortrait]=useState(false),[adLeaving,setAdLeaving]=useState(false);
  const [introActive,setIntroActive]=useState(false),[introSpeaking,setIntroSpeaking]=useState(false),[introEnergy,setIntroEnergy]=useState(0);
  const intro=useRef(false),interacted=useRef(false),introTimer=useRef(0),adTimer=useRef(0);
@@ -203,6 +204,22 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
   introTimer.current=window.setTimeout(()=>{if(intro.current&&!interacted.current)beginExit(false)},16000);
  };
  const autoExit=useRef(()=>beginExit(false));autoExit.current=()=>beginExit(false);
+ // Leave the gate after seven seconds without a button or gesture. Keep the
+ // countdown paused while viewing a requested ad or calibrating Qibla.
+ useEffect(()=>{
+  if(!open||exiting||watchAd||navigationFocused)return;
+  let timeout=0;
+  const reset=()=>{
+   clearTimeout(timeout);
+   if(!document.hidden)timeout=window.setTimeout(()=>{if(!exit.current)autoExit.current()},7000);
+  };
+  const target=gate.current;
+  target?.addEventListener("pointerdown",reset,{capture:true,passive:true});
+  target?.addEventListener("keydown",reset,true);
+  document.addEventListener("visibilitychange",reset);
+  reset();
+  return()=>{clearTimeout(timeout);target?.removeEventListener("pointerdown",reset,true);target?.removeEventListener("keydown",reset,true);document.removeEventListener("visibilitychange",reset)};
+ },[open,exiting,watchAd,navigationFocused]);
  useEffect(()=>{
   if(!open)return;
   const progress=(event:Event)=>{
@@ -231,17 +248,15 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
   if(intro.current){beginExit(false);return}
   if(!orbLoaded){launchTopic("search");return}
   if(selectedTopic==="kaaba"){
-   if(navigationFocused){
-    if(captured){launchTopic("kaaba");return}
-    releaseDirection();return;
-   }
-   if(captured){launchTopic("kaaba");return}
-   launchTopic("kaaba");return;
+   if(navigationFocused){releaseDirection();return}
+   // Kaaba always offers direction; never navigate to Hajj on the next tap.
+   offerQibla();return;
   }
   launchTopic(selectedTopic);
  };
  const selectTopic=(topic:EntryTopic)=>{
   if(exiting||navigationFocused)return;
+  if(topic==="kaaba"){offerQibla();return}
   chooseManually();setSelectedTopic(topic);setOrbLoaded(true);setQiblaPrompt(false);
   requestAnimationFrame(()=>{if(gate.current?.contains(document.activeElement))gate.current.querySelector<HTMLButtonElement>(".hhEntryGo")?.focus({preventScroll:true})});
  };
@@ -287,6 +302,13 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
   return()=>{observer.disconnect();document.removeEventListener("pointerdown",outside,true);document.removeEventListener("keydown",outside,true);window.removeEventListener("scroll",dismiss,true)};
  },[open,promoHandoff]);
  const openPlans=()=>{chooseManually();onOpenPlans?.()};
+ const toggleTheme=()=>{
+  const next=!night;setNight(next);
+  try{localStorage.setItem("1muslim-theme-mode",next?"night":"day");localStorage.setItem("1muslim-theme",next?"dark":"light")}catch{}
+  document.documentElement.classList.toggle("light",!next);
+  window.dispatchEvent(new Event("1muslim:appearance-updated"));
+  window.dispatchEvent(new Event("1muslim:theme-changed"));
+ };
  const utilities=(position:"top"|"bottom")=><div className="hhEntryUtilities" data-position={position} role="group" aria-label={position==="top"?"Top entrance preferences and account":"Bottom entrance preferences and account"}>
        <button type="button" className="hhEntryMic" aria-label={mic?.active?"Turn microphone off":"Enable HudHud microphone"} aria-pressed={!!mic?.active}
         aria-busy={micRequested} disabled={!mic?.available&&!mic?.active&&!micRequested} title={mic?.status||(mic?.active?"Microphone on":"Microphone off")} onClick={toggleMic}>
@@ -295,8 +317,10 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
        <button type="button" className="hhEntrySpeaker" aria-label={speaker?"Mute HudHud voice":"Enable HudHud voice"} aria-pressed={speaker} title={speaker?"HudHud sound on":"HudHud sound off"} onClick={toggleSpeaker}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4"/>{speaker?<><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/></>:<path d="m17 9 5 6m0-6-5 6"/>}</svg>
        </button>
-       {position==="bottom"&&<span className="hhEntrySrOnly" role="status">{micRequested?"Waiting for microphone permission.":mic?.status||(mic?.active?"Microphone listening.":"Microphone off.")}</span>}
-       <span className="hhEntryAccount">{onOpenPlans&&<button type="button" className="hhEntryPro" onClick={openPlans}>Pro · Plans</button>}<button type="button" className="hhEntryContinue" aria-label="Enter Home" onClick={enter}>Enter ↗</button>{onSignOut?<button type="button" onClick={()=>void onSignOut()}>Sign out</button>:<><button type="button" onClick={onSignIn}>Sign in</button><button type="button" onClick={onSignUp}>Create account</button></>}</span>
+       <button type="button" className="hhEntryTheme" onClick={toggleTheme} aria-pressed={night} aria-label={night?"Switch to day mode":"Switch to night mode"} title={night?"Day mode":"Night mode"}><span aria-hidden="true">{night?"☀":"☾"}</span></button>
+        {onOpenPlans&&<button type="button" className="hhEntryPro" onClick={openPlans}>Pro · Plans</button>}
+        {position==="bottom"&&<span className="hhEntrySrOnly" role="status">{micRequested?"Waiting for microphone permission.":mic?.status||(mic?.active?"Microphone listening.":"Microphone off.")}</span>}
+       <span className="hhEntryAccount"><button type="button" className="hhEntryContinue" aria-label="Enter Home" onClick={enter}>Enter ↗</button>{onSignOut?<button type="button" onClick={()=>void onSignOut()}>Sign out</button>:<><button type="button" onClick={onSignIn}>Sign in</button><button type="button" onClick={onSignUp}>Create account</button></>}</span>
       </div>;
  return <EntryReady.Provider value={!open}><EntryLaunch.Provider value={{topic:launch,clear:clearLaunch,open:setLaunch}}><EntryMicRegister.Provider value={open?registerMic:null}>
   <div className="hhEntryHost" data-ready={!open} data-entered={revealed}>
@@ -304,7 +328,7 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
    {(open||promoHandoff)&&portalTarget&&createPortal(<section ref={gate} className="hhEntryOverlay" data-state={!open?"home":exiting?"exiting":"ready"} data-night={night} data-qibla-captured={captured}
     role={open?"dialog":undefined} aria-modal={open||undefined} aria-labelledby={open?"hhEntryTitle":undefined} onKeyDown={event=>{
      if(!open)return;
-     if(event.key==="Escape"){event.preventDefault();enter();return}
+     if(event.key==="Escape"){event.preventDefault();if(watchAd)setWatchAd(false);else enter();return}
      if(event.key==="Tab"){
       const buttons=Array.from(gate.current?.querySelectorAll<HTMLElement>('button:not([disabled]):not([tabindex="-1"]),a[href]:not([tabindex="-1"])')||[]);
       const first=buttons[0],last=buttons.at(-1);
@@ -318,10 +342,7 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
     <h1 id="hhEntryTitle" className="hhEntrySrOnly">As-salāmu ʿalaykum — welcome to 1Muslim.Live</h1>
     <div className="hhEntryBody" data-portrait-ad={orbitHold??((adActive||adLeaving)&&adPortrait)} data-intro={introActive} data-single-orb={introActive&&!adLeaving}>
      {utilities("top")}
-     {(!introActive||adLeaving)&&<figure ref={promoAnchor} className="hhEntryPhoto" data-wallpaper-topic={selectedTopic} data-commercial={adActive||adLeaving} data-intro={introActive}>
-      <div className="hhEntryCommercialRest" aria-hidden="true"><strong>1Muslim.Live</strong></div>
-
-     </figure>}
+     <div className="hhEntryWordmark" aria-hidden="true"><strong>One Muslim</strong><span>.Live</span></div>
      <div className="hhEntryLockZone" data-navigation={navigationStarted?"active":"idle"} data-navigation-focused={navigationFocused} data-qibla-offer={qiblaPrompt} data-handoff={handoff} data-visual-night={night} data-captured={captured} data-topic={selectedTopic} data-intro-speaking={introSpeaking}>
       <svg className="hhEntryConstellations" viewBox="0 0 400 320" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
        <g fill="none" stroke="currentColor" strokeWidth=".65" opacity=".5"><path d="M16 58l34-24 30 18 23-35M306 30l28 29 43-11 11 40M12 245l37-28 29 15 24 42M292 268l27-32 37 16 32-31"/></g>
@@ -353,22 +374,23 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
       <HomeEntryOrbitMenu selected={selectedTopic} loaded={orbLoaded&&!navigationFocused} onSelect={selectTopic} onSpinStart={spinStarted} onSpinEnd={spinEnded} captured={captured} focused={navigationFocused}/>
       </div>
       {qiblaPrompt&&!navigationFocused&&!exiting&&selectedTopic==="kaaba"&&<section className="hhEntryQiblaOffer" aria-label="Qibla navigation option">
-       <p role="status">Would you like to know which way the Kaaba is?</p>
-       <div><button type="button" className="hhEntryQiblaYes" onClick={activateDirection}>Yes · Find Qibla</button><button type="button" onClick={()=>setQiblaPrompt(false)}>Not now</button></div>
-      </section>}
-      <div className="hhEntryStatusRow">
-      {orbLoaded&&!navigationFocused&&<button type="button" className="hhEntryClearLens" onClick={clearOrb} aria-label="Remove app from orb">Release {chosen.label} ↗</button>}
-      {selectedTopic==="kaaba"&&navigationStarted&&!captured&&<button type="button" className="hhEntryKaabaManual" onClick={()=>launchTopic("kaaba")}>Explore Kaaba ↗</button>}
-      <button type="button" className="hhEntryDirectionAction" data-live={direction.live} onClick={navigationFocused?activateDirection:offerQibla} disabled={orbitHold!==null||direction.status==="locating"}
-       aria-label={direction.bearing===null?"Enable location and motion to find the direction of the Kaaba":direction.live?"Recalibrate direction to the Kaaba": "Enable live direction; bearing "+Math.round(direction.bearing)+" degrees from true north"}>
-       <span aria-hidden="true">✧</span> {direction.status==="locating"?"Finding direction…":direction.bearing!==null?(direction.live?(direction.aligned?"Qibla aligned":"Direction active"):Math.round(direction.bearing)+"° · north reference"):direction.status==="denied"?"Allow direction access":direction.status==="unavailable"?"Retry direction":"Enable direction"}
-      </button>
+        <p role="status">Find the direction of the Kaaba?</p>
+        <div><button type="button" className="hhEntryQiblaYes" onClick={activateDirection}>Enable direction</button><button type="button" onClick={()=>setQiblaPrompt(false)}>Not now</button></div>
+       </section>}
+      <div className="hhEntryStatusRow" role="group" aria-label="Entrance quick actions">
+       {orbLoaded&&!navigationFocused&&selectedTopic!=="kaaba"&&<button type="button" className="hhEntryClearLens" onClick={clearOrb} aria-label="Release app from orb">Release {chosen.label} ↗</button>}
+       <button type="button" className="hhEntryWatchAdAction" onClick={()=>setWatchAd(true)}>Watch Ad</button>
+       <span className="hhEntryStatusDivider" aria-hidden="true"/>
+       <button type="button" className="hhEntryOpenSiteAction" onClick={enter}>Open Site ↗</button>
       </div>
       {utilities("bottom")}
      </div>
     </div>
     </>}
-    <HomeEntryPromoDock key="entry-promo" active={adActive&&!promoFailed&&(open||promoHandoff)} home={promoHandoff} moving={open&&exiting} anchor={promoAnchor} content={content} onPortraitChange={setAdPortrait} onAudioGesture={primeIntro} onEnded={commercialEnded} onFailed={commercialFailed}/>
+    {watchAd&&<div className="hhEntryOnDemandAd" role="dialog" aria-modal="true" aria-label="Watch 1Muslim introduction">
+      <button type="button" className="hhEntryAdClose" onClick={()=>setWatchAd(false)} aria-label="Close advertisement">✕ Close</button>
+      <video src="/videos/1muslim-commercial.mp4" controls autoPlay playsInline preload="metadata" onEnded={()=>setWatchAd(false)} aria-label="1Muslim introduction video"/>
+     </div>}
    </section>,portalTarget)}
   </div>
  </EntryMicRegister.Provider></EntryLaunch.Provider></EntryReady.Provider>;

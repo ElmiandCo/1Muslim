@@ -171,12 +171,14 @@ export function mountPaneCamera(root:HTMLElement,reveal:(pane:Pane)=>void,onLowe
   }
  }
  function touch(e:TouchEvent){
+  if(root.dataset.threeCards==="true")return;
   const [a,b]=Array.from(e.touches);
   if(finishingPinch){
    if(e.type==="touchstart"&&e.touches.length===1)finishingPinch=false;
    else {if(e.cancelable)e.preventDefault();e.stopPropagation();finishingPinch=e.touches.length>0;return}
   }
   if(!pinch&&a&&b&&e.type==="touchstart"&&e.touches.length===2){
+   if(root.dataset.threeCards==="true")return;
    const pane=paneOf(a.target);if(!pane||pane!==paneOf(b.target)||native(a.target)||native(b.target)||root.dataset.exchanging)return;
    const standard=normalPanels();if(!standard&&pane==="top"&&top.dataset.mediaGestures)return;
    cancelLowerTap();selected=pane;last=null;
