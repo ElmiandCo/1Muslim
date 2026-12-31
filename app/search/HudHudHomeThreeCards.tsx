@@ -21,7 +21,7 @@ function panels(root:HTMLElement){
  return Array.from(root.children).filter((child):child is HTMLElement=>child instanceof HTMLElement)
   .filter(child=>child.dataset.threePanel!==undefined);
 }
-export function useThreeHomeCards(scope:string){
+export function useThreeHomeCards(scope:string,enabled=true){
  const [order,setOrder]=useState<Card[]>(DEFAULT);
  const [detailExpanded,setDetailExpanded]=useState(false);
  const [detailsCollapsed,setDetailsCollapsed]=useState(false);
@@ -120,10 +120,14 @@ export function useThreeHomeCards(scope:string){
   });
  },[sizeKey]);
  useEffect(()=>{
+  if(!enabled)return;
   let frame=0,root:HTMLElement|undefined;
+  let ownedHeight:string|undefined;
+  let previousHeight:string|undefined;
   const bind=()=>{
    root=threePanelRoot(scope);
    if(!root){frame=requestAnimationFrame(bind);return}
+   previousHeight=root.style.height;
    apply();
    window.addEventListener("scroll",onScroll,{passive:true});
    window.addEventListener("resize",onScroll);
@@ -131,7 +135,7 @@ export function useThreeHomeCards(scope:string){
   const apply=()=>{
    frame=0;
    const pane=root;
-   if(!pane||pane.dataset.reordering==="true"||pane.dataset.pinching==="true")return;
+   if(!pane||!pane.isConnected||pane.dataset.threeCards!=="true"||pane.dataset.reordering==="true"||pane.dataset.pinching==="true")return;
    const nodes=panels(pane);
    let total=0;
    for(const node of nodes){
@@ -140,12 +144,21 @@ export function useThreeHomeCards(scope:string){
     pane.style.setProperty("--three-"+kind+"-track",height+"px");
     total+=height;
    }
-   pane.style.height=(total+20)+"px";
+   ownedHeight=(total+20)+"px";
+   pane.style.height=ownedHeight;
   };
   const onScroll=()=>{if(!frame)frame=requestAnimationFrame(apply)};
   bind();
-  return()=>{window.removeEventListener("scroll",onScroll);window.removeEventListener("resize",onScroll);if(frame)cancelAnimationFrame(frame)};
- },[scope,order,userHeights,detailsCollapsed]);
+  return()=>{
+   window.removeEventListener("scroll",onScroll);window.removeEventListener("resize",onScroll);
+   if(frame)cancelAnimationFrame(frame);
+   // The same pane node is reused for Shop, Qibla and other two-pane modes.
+   if(root){
+    for(const kind of DEFAULT)root.style.removeProperty("--three-"+kind+"-track");
+    if(ownedHeight!==undefined&&root.style.height===ownedHeight)root.style.height=previousHeight??"";
+   }
+  };
+ },[scope,enabled,order,userHeights,detailsCollapsed]);
  return {order,reorder,move,style,detailExpanded,setDetailExpanded,detailsCollapsed,setDetailsCollapsed,mediaExpanded,setMediaExpanded,userHeights,setUserHeight};
 }
 export function useThreeCardGestures(scope:string,enabled:boolean,layout:ThreeLayout){
@@ -160,7 +173,7 @@ export function useThreeCardGestures(scope:string,enabled:boolean,layout:ThreeLa
    return kind==="media"||kind==="details"||kind==="speech"?kind:null;
   };
   const start=(event:TouchEvent)=>{
-   if(!root||event.touches.length!==2)return;
+   if(!root||root.dataset.threeCards!=="true"||event.touches.length!==2)return;
    const [a,b]=[event.touches[0],event.touches[1]];
    const kind=panelOf(a.target);
    if(!kind||kind!==panelOf(b.target)||kind==="speech")return;
@@ -173,7 +186,7 @@ export function useThreeCardGestures(scope:string,enabled:boolean,layout:ThreeLa
    };
   };
   const move=(event:TouchEvent)=>{
-   if(!root||!pinch||event.touches.length!==2)return;
+   if(!root||root.dataset.threeCards!=="true"||!pinch||event.touches.length!==2)return;
    const [a,b]=[event.touches[0],event.touches[1]];
    const dx=b.clientX-a.clientX,dy=b.clientY-a.clientY;
    if(!pinch.axis)pinch.axis=pinch.kind==="details"?"vertical":pinchAxis(dx,dy);
@@ -219,7 +232,7 @@ export function useThreeCardGestures(scope:string,enabled:boolean,layout:ThreeLa
    root.addEventListener("touchcancel",end,{capture:true,passive:true});
   };
   bind();
-  return()=>{detach();if(frame)cancelAnimationFrame(frame)};
+  return()=>{detach();if(frame)cancelAnimationFrame(frame);if(root)delete root.dataset.pinching};
  },[scope,enabled,layout.setUserHeight]);
 }
 type ThreeLayout=ReturnType<typeof useThreeHomeCards>;

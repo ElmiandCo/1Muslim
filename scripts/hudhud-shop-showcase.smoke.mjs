@@ -124,21 +124,24 @@ for(const config of cases.filter(test=>!selected||test.name===selected)){
     await later.waitFor({state:"detached"});
    }
   }
-  const threeCard=await page.locator(".hhPanes[data-three-cards=true]").count()>0;
   const conversation=page.getByRole("region",{name:"Conversation and request card",exact:true});
-  const ensureConversation=async()=>{
-   if(!threeCard)return;
-   await conversation.waitFor();
-   const expand=conversation.getByRole("button",{name:"Expand conversation card",exact:true});
-   if(await expand.isVisible()){if(config.mobile)await expand.tap();else await expand.click()}
-  };
-  await ensureConversation();
-  const input=threeCard?conversation.getByRole("textbox",{name:"Ask a question",exact:true}):page.getByRole("textbox",{name:"Ask HudHud using your device keyboard",exact:true});
-  await input.waitFor();
-  const send=async text=>{
-   await ensureConversation();
-   await input.fill(text);
+  const activeComposer=async()=>{
+   // Shop changes Home to two-pane mode. Re-read the mounted layout for each submission.
+   const threeCard=await page.locator(".hhPanes[data-three-cards=true]").count()>0;
+   if(threeCard){
+    await conversation.waitFor();
+    const expand=conversation.getByRole("button",{name:"Expand conversation card",exact:true});
+    if(await expand.isVisible()){if(config.mobile)await expand.tap();else await expand.click()}
+   }
+   const input=threeCard?conversation.getByRole("textbox",{name:"Ask a question",exact:true}):page.getByRole("textbox",{name:"Ask HudHud using your device keyboard",exact:true});
    const button=threeCard?conversation.getByRole("button",{name:"Send question",exact:true}):page.getByRole("button",{name:"Send message to HudHud",exact:true});
+   await input.waitFor();
+   return {input,button,threeCard};
+  };
+  const initialComposer=await activeComposer();
+  const send=async text=>{
+   const {input,button}=await activeComposer();
+   await input.fill(text);
    if(config.mobile)await button.tap();else await button.click();
   };
   assert.equal(shopRequests.length,0,"No budgeted product request before submission");
@@ -272,8 +275,9 @@ for(const config of cases.filter(test=>!selected||test.name===selected)){
   }
   await hero.getByRole("button",{name:"Close shopping",exact:true}).click();
   await hero.waitFor({state:"detached"});
-  if(threeCard){await ensureConversation();assert.ok(await input.isVisible(),"Closing restores the visible Home composer")}
-  else assert.ok(await page.locator(".shcRestoredCommandDock").count(),"Closing restores Home");
+  const restoredComposer=await activeComposer();
+  assert.equal(restoredComposer.threeCard,initialComposer.threeCard,"Closing restores the original Home layout");
+  assert.ok(await restoredComposer.input.isVisible(),"Closing restores the visible Home composer");
   assert.deepEqual(errors,[],"No uncaught browser errors");
   assert.deepEqual(unexpected,[],"Muted shopping makes no voice, answer or checkout requests");
   report.push({name:config.name,engine,pass:true,geometry,shopRequests:shopRequests.length,backgroundShopRequests:backgroundShopRequests.length});

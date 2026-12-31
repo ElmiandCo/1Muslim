@@ -145,3 +145,16 @@ test("desktop two-pane grid and overlay rules cannot collapse the three-card Hom
  assert.match(three,/grid-template-rows:var\(--three-card-rows\)!important/);
  assert.match(three,/grid-row:var\(--three-details-slot\)!important/);
 });
+
+test("three-card scroll and pinch effects cannot resize the reused two-pane Shop root",()=>{
+ const stack=read("app/search/SearchHudHudCardStack.tsx");
+ const cards=read("app/search/HudHudHomeThreeCards.tsx");
+ assert.match(stack,/useThreeHomeCards\(dragStorageKey,triple\)/);
+ assert.match(stack,/useThreeCardGestures\(dragStorageKey,triple,threeCards\)/);
+ assert.match(cards,/pane\.dataset\.threeCards!=="true"/);
+ assert.match(cards,/root\.style\.removeProperty\("--three-"\+kind\+"-track"\)/);
+ assert.match(cards,/root\.style\.height===ownedHeight\)root\.style\.height=previousHeight/);
+ const shop=read("scripts/hudhud-shop-showcase.smoke.mjs");
+ assert.match(shop,/const \{input,button\}=await activeComposer\(\)/);
+ assert.match(shop,/restoredComposer\.threeCard,initialComposer\.threeCard/);
+});
