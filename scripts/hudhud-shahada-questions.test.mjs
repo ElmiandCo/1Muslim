@@ -529,3 +529,27 @@ test("Shahada recorder falls back to native MIME on unsupported or misleading br
  assert.match(source,/if\(!recordedMime\)\{[\s\S]*?setState\("unavailable"\)[\s\S]*?return;/);
  assert.match(source,/new Blob\(s\.chunks,\{type:recordedMime\}\)/);
 });
+
+
+test("Shahada accepted recorder with empty audio retries locally without invoking private finalization",()=>{
+ const source=readFileSync(new URL("../app/components/HudHudShahadaV2.tsx",import.meta.url),"utf8");
+ const start=source.indexOf("   recorder.onstop=()=>{");
+ const end=source.indexOf("\n   recorder.start(250);",start);
+ assert.ok(start>=0&&end>start);
+ const body=source.slice(start,end).replace("(chunk):chunk is Blob=>","(chunk)=>");
+ const run=new Function("env","with(env){"+body+";recorder.onstop()}");
+ for(const scenario of ["empty","valid","no-format","stale","unmounted"]){
+  const result={finalize:0,size:0,retry:false,state:"recognized",message:"",stops:0,detach:0,reset:0};
+  const recorder={mimeType:scenario==="no-format"?"":"audio/webm"};
+  const s={detachTrackEnds:()=>result.detach++,stream:{getTracks:()=>[{stop:()=>result.stops++}]},chunks:["valid","stale"].includes(scenario)?[new Blob(["sample"],{type:"audio/webm"})]:[]};
+  const env={recorder,s,attempts:{current:{consume:()=>scenario!=="stale",owns:()=>false}},token:1,resetTimers:()=>result.reset++,session:{current:s},mounted:{current:scenario!=="unmounted"},requestedMime:undefined,setRetryMic:v=>result.retry=v,setState:v=>result.state=v,setMessage:v=>result.message=v,finalizeRef:{current:(method,clip)=>{assert.equal(method,"speech-recognition-semantic-match");result.finalize++;result.size=clip.size}},failCapture:()=>assert.fail("unexpected failure"),Blob};
+  run(env);
+  assert.equal(result.finalize,scenario==="valid"?1:0,scenario);
+  assert.equal(result.size,scenario==="valid"?6:0,scenario);
+  assert.equal(result.retry,["empty","no-format"].includes(scenario),scenario);
+  assert.equal(result.state,result.retry?"unavailable":"recognized",scenario);
+  assert.equal(result.stops,1,scenario);assert.equal(result.detach,1,scenario);
+  assert.equal(result.reset,scenario==="stale"?0:1,scenario);
+  if(scenario==="empty"){assert.match(result.message,/couldn't capture your audio/);assert.equal(s.chunks.length,0);assert.equal(env.session.current,null)}
+ }
+});

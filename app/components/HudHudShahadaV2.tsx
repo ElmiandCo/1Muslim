@@ -383,6 +383,11 @@ export default function HudHudShahadaV2({embedded=false,returnTo="/search",onCom
       }
       const blob=new Blob(s.chunks,{type:recordedMime});
       s.chunks.length=0;
+      // Recognition is not a recording. An empty native recorder result must
+      // not enter the history preference or private-vault finalization path.
+      if(!blob.size){
+       setRetryMic(true);setState("unavailable");setMessage("We couldn't capture your audio. Restart the microphone or type your declaration.");return;
+      }
       void finalizeRef.current("speech-recognition-semantic-match",blob);
      }
     }else if(attempts.current.owns(token)){
