@@ -413,3 +413,21 @@ test("rapid distinct spoken cues use one bounded transition; long passages and r
   assert.match(read(path),/280ms/);assert.match(read(path),/prefers-reduced-motion:reduce/);
  }
 });
+
+
+test("director treats resized variants as one source asset during narration",()=>{
+ const a=item("road","Family road trip","scene",0);
+ const resized={...a,photo:{...a.photo,src:a.photo.src+"?w=900"},lane:"spoken",order:1};
+ const b=item("family","Family road trip","scene",2);
+ const context="Family road trip";
+ assert.equal(hudHudChooseThreeQueuedPhotos([resized,b],a.photo.src,context)?.photo.src,b.photo.src);
+ assert.equal(hudHudChooseThreeQueuedPhotos([resized,b],null,context,[a.photo.src])?.photo.src,b.photo.src);
+ assert.equal(hudHudChooseThreeQueuedPhotos([resized],a.photo.src,context),null);
+ assert.equal(hudHudChooseThreeQueuedPhotos([resized],null,context,[a.photo.src]),null);
+ assert.equal(hudHudChooseThreeQueuedPhotos([a,resized,b],null,context)?.photo.src,resized.photo.src);
+ const first={...a,photo:{...a.photo,src:"https://images.example.org/view?id=1"}};
+ const second={...resized,photo:{...resized.photo,src:"https://images.example.org/view?id=2"}};
+ assert.equal(hudHudChooseThreeQueuedPhotos([first,second],first.photo.src,context)?.photo.src,second.photo.src);
+ const duplicates=Array.from({length:8},(_,i)=>({...a,order:i+1,photo:{...a.photo,src:a.photo.src+"?w="+(i+10)}}));
+ assert.equal(hudHudChooseThreeQueuedPhotos([a,...duplicates,{...b,lane:"spoken",order:20}],null,context)?.photo.src,b.photo.src);
+});

@@ -1,3 +1,4 @@
+import {hudHudPhotoAssetKey} from "./hudhud-smart-photo-filmstrip.ts";
 import {hudHudNamedBirdCaption} from "./hudhud-public-scene-topics.ts";
 
 /** One source-backed cinematic photo director, shared by all HudHud cards.
@@ -27,21 +28,25 @@ export function hudHudChooseThreeQueuedPhotos(
 ):HudHudQueuedPhoto|null{
  const unique=new Map<string,HudHudQueuedPhoto>();
  const namedBird=hudHudNamedBirdCaption(spokenContext);
+ const activeKey=activeSrc?hudHudPhotoAssetKey(activeSrc):null;
+ const recentKeys=new Set(recent.map(hudHudPhotoAssetKey));
  for(const entry of entries){
   // The exact named species owns the narrated photo beat. "Bird" is not
   // sufficient evidence for a blue jay; reject a pelican before queueing.
   if(namedBird&&!namedBird.test(entry.photo.title||""))continue;
-  if(!/^https:\/\//i.test(entry.photo.src)||entry.photo.src===activeSrc)continue;
-  const existing=unique.get(entry.photo.src);
+  if(!/^https:\/\//i.test(entry.photo.src))continue;
+  const key=hudHudPhotoAssetKey(entry.photo.src);
+  if(!key||key===activeKey)continue;
+  const existing=unique.get(key);
   if(!existing||hudHudPhotoQueueScore(entry,spokenContext)>hudHudPhotoQueueScore(existing,spokenContext))
-   unique.set(entry.photo.src,entry);
+   unique.set(key,entry);
  }
  // Rank up to EIGHT distinct provider-approved photographs, not just three.
  // Once the audience has seen all relevant frames, the clock holds the last
  // frame instead of bouncing endlessly between the first couple of images.
  const pool=[...unique.values()].sort((a,b)=>a.order-b.order).slice(0,HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX);
  if(!pool.length)return null;
- const fresh=pool.filter(x=>!recent.includes(x.photo.src));
+ const fresh=pool.filter(x=>!recentKeys.has(hudHudPhotoAssetKey(x.photo.src)));
  // Every unique photo is used at most once per narration. Hold the final
  // verified frame instead of endlessly recycling four mountain pictures.
  if(!fresh.length&&recent.length)return null;
