@@ -2038,3 +2038,23 @@ test("Encoded path separators never merge distinct narrated photo assets",()=>{
  assert.equal(assigned.get("muslim salah prayer mosque"),prayer);
  assert.equal(assigned.get("halal food meals picnic"),meal);
 });
+
+test("Verified shared opening cannot reenter the bounded network queue through exact or facet aliases",()=>{
+ const {director}=hudHudMediaTestModules();
+ const pick=director.hudHudBoundedTopicSearch;
+ const opening="family road trip minivan SUV luggage";
+ const prayer="Muslim salah prayer mosque",meal="halal food meals picnic",learning="family children educational activities books games";
+ const alias=opening.toUpperCase().replaceAll(" ","  ");
+ const cases=[
+  [alias,[prayer,meal],[opening,learning],[prayer,meal],opening,[prayer,meal,learning]],
+  ["",[prayer,meal],[alias,learning],[prayer,meal],opening,[prayer,meal,learning]],
+  ["",[prayer,opening,meal],[alias],[prayer,opening,meal],opening,[prayer,meal]],
+  [opening,[prayer,meal],[alias,learning],[prayer,meal],"",[opening,prayer,meal,learning]],
+  [alias,[prayer,meal],Array.from({length:9},(_,i)=>"facet "+i),[prayer,meal],opening,[prayer,meal,...Array.from({length:8},(_,i)=>"facet "+i)]],
+  ["",[prayer,meal],[learning],[prayer,meal],opening,[prayer,meal,learning]]
+ ];
+ for(const [exact,base,facets,cues,covered,expected] of cases)
+  assert.deepEqual(pick(exact,base,facets,cues,covered),expected);
+ const hook=readFileSync(new URL("../app/search/useHudHudTopicImages.ts",import.meta.url),"utf8");
+ assert.ok(hook.includes("sharedOpeningCovered?decision.topics[0]:undefined"));
+});

@@ -38,7 +38,7 @@ export function hudHudBoundedPresentationTopics(original:string[],openTopics:str
 /** Keep the existing ten-query network cap without letting overview facets
  * crowd out planned narration subjects. Only already-approved plan topics
  * can be promoted; a spoken cue is not itself permission for a new search. */
-export function hudHudBoundedTopicSearch(exact:string,base:string[],facets:string[],cues:string[]):string[]{
+export function hudHudBoundedTopicSearch(exact:string,base:string[],facets:string[],cues:string[],coveredOpening=""):string[]{
  const identity=(value:string)=>value.trim().replace(/\s+/g," ").toLowerCase();
  const unique=(topics:(string|undefined)[])=>{
   const seen=new Set<string>();
@@ -49,6 +49,15 @@ export function hudHudBoundedTopicSearch(exact:string,base:string[],facets:strin
    seen.add(key);return true;
   });
  };
+ // A verified shared opening must stay omitted even when an exact focus
+ // or facet repeats it. Filter before the cap so a distinct later beat
+ // can use the freed request slot.
+ const covered=identity(coveredOpening);
+ if(covered){
+  if(identity(exact)===covered)exact="";
+  base=base.filter(topic=>identity(topic)!==covered);
+  facets=facets.filter(topic=>identity(topic)!==covered);
+ }
  const ordinary=unique([exact,base[0],...facets,...base.slice(1)]);
  // Preserve the same set of normalized requests for a short queue, including
  // the original spelling selected by deduplication. Prioritize narration even

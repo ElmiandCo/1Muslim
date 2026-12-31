@@ -205,7 +205,8 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  const subjects=blockedMedia||noWebPhotos||skipWeb?[]:screenSubject?decision.topics.slice(0,2):compound?decision.topics.slice(0,6):
   africaRequest(question)?africaQueries:heelQueries.length?heelQueries:
   historicalTopic(question)?["Industrial Revolution","Industrial Revolution 19th century textile mill","Industrial Revolution steam engine"]:
-  hudHudBoundedTopicSearch(exact,base,facets.map(item=>item.query),decision.keywordCues.map(cue=>cue.query));
+  hudHudBoundedTopicSearch(exact,base,facets.map(item=>item.query),decision.keywordCues.map(cue=>cue.query),
+   sharedOpeningCovered?decision.topics[0]:undefined);
  const imageLimit=Math.min(30,Math.max(decision.photoTarget,minimumImageTarget,shared.length,
   africaRequest(question)?10:facets.length?10:1));
  // Shared network requests stay deduplicated by public label. Published
