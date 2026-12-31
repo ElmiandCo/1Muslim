@@ -302,13 +302,13 @@ const erasureOwner='11111111-1111-1111-1111-111111111111';
 const erasureAttempt={jobId:'22222222-2222-2222-2222-222222222222',shot:1,attemptId:'historical-attempt',phase:'accepted',operation:'historical-prediction'};
 function erasureFixture(){
  const f={rows:[{...erasureAttempt}],dbCalls:0,fetchCalls:0,afterFetch:null,status:200,body:{code:0,data:{id:erasureAttempt.operation,model:MODEL,status:'completed',outputs:['https://media.example.com/private.mp4']}}};
- f.db={rpc:async(name,args)=>{assert.equal(name,'stories_pilot_erasure_provider_inventory');assert.deepEqual(args,{p_owner:erasureOwner});f.dbCalls++;return {data:f.rows,error:null};}};
+ f.db={rpc:async(name,args)=>{assert.deepEqual(args,{p_owner:erasureOwner});f.dbCalls++;if(name==='stories_pilot_erasure_provider_inventory')return {data:f.rows,error:null};assert.equal(name,'stories_pilot_erasure_upload_inventory');return {data:f.uploads!==undefined?f.uploads:Array.isArray(f.rows)?f.rows.map(({jobId,shot,attemptId})=>({jobId,shot,attemptId,phase:'untracked',digest:null})):null,error:null};}};
  f.fetchImpl=async(url,init)=>{f.fetchCalls++;assert.equal(url,'https://api.atlascloud.ai/api/v1/model/prediction/'+erasureAttempt.operation);assert.equal(init.method,'GET');assert.equal(init.redirect,'error');if(f.afterFetch)f.afterFetch();return {ok:f.status===200,status:f.status,json:async()=>f.body};};
  f.run=(patch={})=>inspectAtlasErasureAttempt({db:f.db,verifiedOwnerId:erasureOwner,attempt:{...erasureAttempt},key:'apikey-fixture',fetchImpl:f.fetchImpl,...patch});
  return f;
 }
 test('quarantined historical accepted operation reports terminal state only, not media or deletion',async()=>{
- const f=erasureFixture();assert.deepEqual(await f.run(),{kind:'provider-terminal-success'});assert.equal(f.dbCalls,2);assert.equal(f.fetchCalls,1);
+ const f=erasureFixture();assert.deepEqual(await f.run(),{kind:'provider-terminal-success'});assert.equal(f.dbCalls,4);assert.equal(f.fetchCalls,1);
  f.body.data.status='failed';f.body.data.outputs=[];f.body.data.error_code=12;assert.deepEqual(await f.run(),{kind:'provider-terminal-failure'});
  delete f.body.data.error_code;f.body.data.status='processing';assert.deepEqual(await f.run(),{kind:'provider-pending'});
 });
@@ -328,7 +328,7 @@ test('expired or malformed prediction and inconsistent terminal output are never
  f.body={code:400,data:good};assert.deepEqual(await f.run(),{kind:'unresolved'});
 });
 test('late inventory change or unavailable authorization invalidates an otherwise valid terminal response',async()=>{
- const f=erasureFixture();f.afterFetch=()=>{f.rows=null;};assert.deepEqual(await f.run(),{kind:'unresolved'});assert.equal(f.dbCalls,2);
+ const f=erasureFixture();f.afterFetch=()=>{f.rows=null;};assert.deepEqual(await f.run(),{kind:'unresolved'});assert.equal(f.dbCalls,4);
  const g=erasureFixture();g.db.rpc=async()=>{throw Error('unavailable');};assert.deepEqual(await g.run(),{kind:'unresolved'});assert.equal(g.fetchCalls,0);
 });
 
@@ -358,5 +358,19 @@ test('nonterminal Atlas receipts must not advertise output descriptors',()=>{
   assert.equal(atlasStatus(job,ctx,{data}).kind,'pending');
   assert.equal(atlasStatus(job,ctx,{data:{...data,outputs:[]}}).kind,'pending');
   for(const invalid of [null,{},'https://media.example.com/clip.mp4',['https://media.example.com/clip.mp4']])assert.equal(atlasStatus(job,ctx,{data:{...data,outputs:invalid}}).kind,'unknown');
+ }
+});
+
+test('historical prediction observation binds late input receipts and exact upload inventory identities',async()=>{
+ const {jobId,shot,attemptId}=erasureAttempt;
+ const begun={jobId,shot,attemptId,phase:'begun',digest:null};
+ const uploaded={...begun,phase:'uploaded',digest:'a'.repeat(64)};
+ const f=erasureFixture();f.uploads=[begun];f.afterFetch=()=>{f.uploads=[uploaded]};
+ assert.deepEqual(await f.run(),{kind:'unresolved'});
+ assert.equal(f.fetchCalls,1);
+ const stable=erasureFixture();stable.uploads=[uploaded];assert.deepEqual(await stable.run(),{kind:'provider-terminal-success'});
+ for(const uploads of [null,[],[begun,begun],[{...begun,jobId:'33333333-3333-3333-3333-333333333333'}],[{...begun,shot:0}],[{...begun,phase:'uploaded'}],[{...begun,digest:'a'.repeat(64)}],[{...uploaded,digest:'https://private.example.com/ref.webp'}],[{...begun,extra:true}]]){
+  const bad=erasureFixture();bad.uploads=uploads;
+  assert.deepEqual(await bad.run(),{kind:'unresolved'});assert.equal(bad.fetchCalls,0);
  }
 });
