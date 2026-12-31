@@ -1,0 +1,36 @@
+
+/* Profile editor typography — separate personalities for each panel. */
+.profileCommandPage[data-editor-active=true][data-editor-tone=serious] :is(.profileEditor,.profileEditorToolbar,.profileTabs){font-family:Georgia,"Times New Roman",serif!important}
+.profileCommandPage[data-editor-active=true][data-editor-tone=hipster] :is(.avatarEditor,.profileEditorToolbar,.profileTabs){font-family:"Avenir Next","Century Gothic",sans-serif!important;letter-spacing:.025em}
+.profileCommandPage[data-editor-active=true][data-editor-tone=casual] :is(.headerEditor,.profileEditorToolbar,.profileTabs){font-family:"Trebuchet MS",system-ui,sans-serif!important}
+.profileCommandPage[data-editor-active=true][data-editor-tone=personal] :is(.profileBillingPanel,.profileEditorToolbar,.profileTabs){font-family:ui-rounded,"Avenir Next",system-ui,sans-serif!important}
+.profileCommandPage[data-editor-active=true][data-editor-tone=boring] :is(.profileEditor,.profileEditorToolbar,.profileTabs){font-family:Arial,Helvetica,sans-serif!important}
+.profileCommandPage[data-editor-active=true] .profileTabs{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.profileCommandPage[data-editor-active=true] .profileTabs button{font-weight:700;letter-spacing:normal;transition:background .2s ease,box-shadow .2s ease,transform .2s ease!important}
+.profileCommandPage[data-editor-active=true] .profileTabs button:active{transform:scale(.98)}
+.profileCommandPage[data-editor-active=true] .profileEditor :is(input,select,textarea){min-height:46px;max-width:100%;font-family:inherit!important}
+.profileMyPostsSection{margin:20px 0 28px}
+.profileMyPostsToggle{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:56px;background:linear-gradient(110deg,#fff,#f6f9fd);color:#172f47;border:1px solid #dbe4ef;border-radius:17px;padding:12px 20px;font:750 16px system-ui,sans-serif;cursor:pointer;box-shadow:0 5px 20px #152e4315;transition:box-shadow .25s ease,transform .25s ease}
+.profileMyPostsToggle:hover{box-shadow:0 10px 24px #152e4325}
+.profileMyPostsToggle:focus-visible{outline:3px solid #5e86c5;outline-offset:3px}
+.profileMyPostsChevron{font-size:24px;font-weight:400;transition:transform .3s ease}
+.profileMyPostsToggle[aria-expanded=true] .profileMyPostsChevron{transform:rotate(180deg)}
+.profileMyPostsDrawer{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .48s cubic-bezier(.2,.8,.2,1),opacity .3s ease;pointer-events:none}
+.profileMyPostsDrawer.isOpen{grid-template-rows:1fr;opacity:1;pointer-events:auto}
+.profileMyPostsDrawer>div{min-height:0;overflow:hidden}
+.profileBillingPanel .profileBillingGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.profileBillingTile{padding:18px;border:1px solid #dbe5f0;border-radius:18px;background:linear-gradient(140deg,#fff,#f6f8fc);box-shadow:0 6px 18px #0e213012}
+.profileBillingTile strong{font-size:17px}.profileBillingTile p{font-size:13px;line-height:1.5;min-height:38px}
+.profileBillingTile a{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:750;padding:9px 12px;text-decoration:none;color:#1c477e;border:1px solid #cbdcea;border-radius:999px}
+.profileBillingPrivacy{font-size:12px;color:#64748b}
+.profileCommandPage[data-editor-active=true][data-editor-night=true]{background:#050506!important;color:#f5f5f5!important;background-image:none!important}
+.profileCommandPage[data-editor-active=true][data-editor-night=true] .profileShell{background:#050506!important;color:#f5f5f5!important}
+.profileCommandPage[data-editor-active=true][data-editor-night=true] :is(.profileEditor,.avatarEditor,.headerEditor,.profileEditorToolbar,.profileTabs,.profileMyPostsToggle,.profileBillingTile){background:#0b0b0c!important;color:#f5f5f5!important;border-color:#303238!important;box-shadow:0 6px 22px #0005!important}
+.profileCommandPage[data-editor-active=true][data-editor-night=true] :is(.profileEditor h2,.profileEditor h3,.headerEditor h2,.avatarEditor h2,.profileMyPostsToggle,.profileBillingTile strong){color:#f4f4f5!important}
+.profileCommandPage[data-editor-active=true][data-editor-night=true] :is(.profileEditor p,.headerEditor p,.avatarEditor p,.profileBillingPrivacy,.fieldNote){color:#b9bdc8!important}
+.profileCommandPage[data-editor-active=true][data-editor-night=true] .profileTabs button{background:#15161b!important;color:#f5f5f5!important;border-color:#3b4049!important}
+.profileCommandPage[data-editor-active=true][data-editor-night=true] .profileTabs button.active{background:#e6ebf8!important;color:#111827!important}
+.profileCommandPage[data-editor-active=true][data-editor-night=true] .profileEditor :is(input,select,textarea){background:#17191d!important;color:#fff!important;border-color:#444a52!important;color-scheme:dark}
+.profileCommandPage[data-editor-active=true][data-editor-night=true] .profileBillingTile a{color:#d5e2ff;border-color:#5d6a81}
+.profileCommandPage[data-editor-active=true][data-editor-night=true] .avatarSettingsCard{background:#111216!important;color:#f4f4f5!important}
+@media(prefers-reduced-motion:reduce){.profileMyPostsDrawer,.profileMyPostsChevron{transition:none!important}}
