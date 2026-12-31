@@ -227,7 +227,7 @@ test("Home preferred and Africa fallback lanes revalidate current source metadat
  const home=read("app/search/SearchHudHudCardStack.tsx");
  const checks=(()=>{
  const block=home.slice(home.indexOf("const scenePhotos=useMemo"),home.indexOf(" // First-party TTS/storyboard tracks"));
- const evaluate=new Function("useMemo","scenes","question","sourceImages","visualPlan","africa","hudHudPhotoIsRelevant","selectHudHudNarratedPhoto","hudHudPhotoAssetKey",block.replace("new Set<string>()","new Set()")+";return scenePhotos;");
+ const evaluate=new Function("useMemo","scenes","question","sourceImages","visualPlan","africa","hudHudPhotoIsRelevant","selectHudHudNarratedPhoto","hudHudPhotoAssetKey",block.replace("new Set<string>()","new Set()").replace("(item:(typeof sourceImages)[number])","(item)")+";return scenePhotos;");
  // Isolate the two bypass lanes with deterministic dependency doubles.
  const assetKey=raw=>raw.replace(/\?width=800$/,"");
  const a=photo("prayer","prayer"),alias={...a,imageUrl:a.imageUrl+"?width=800"},b=photo("food","food");
