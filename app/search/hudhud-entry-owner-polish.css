@@ -59,3 +59,10 @@
  .hhEntryOverlay[data-state=exiting] .hhEntryWordmark *,
  .hhEntryOverlay[data-state=exiting] .hhEntryUtilities *{animation:none!important}
 }
+
+/* A dragged satellite pulls the core a few pixels, then springs to center. */
+.hhEntryOverlay[data-state=ready] .hhEntryDialStage>.hhEntryGo{
+ transform:translate3d(var(--hh-orb-offset-x,0px),var(--hh-orb-offset-y,0px),0) rotate(var(--hh-orb-tilt,0deg));
+ transition:transform .6s cubic-bezier(.2,1.28,.2,1)!important}
+.hhEntryOverlay[data-state=ready] .hhEntryDialStage[data-orb-dragging=true]>.hhEntryGo{transition-duration:.10s!important;transition-timing-function:ease-out!important}
+.hhEntryOverlay .hhEntryOrbitItems button[data-ejected=true]{pointer-events:none}
