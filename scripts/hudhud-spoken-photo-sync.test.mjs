@@ -267,3 +267,14 @@ test("Home overview and decoded early photo cannot bypass the current narrated s
  ];
  for(const [actual,expected] of cases)assert.equal(actual,expected);
 });
+
+
+test("Explicit dash and wrapped colon headings own their narration windows",()=>{
+ const source=read("app/lib/hudhud-visual-keyword-timeline.ts");
+ const {publicTopics}=hudHudMediaTestModules();
+ const windows=new Function("HUDHUD_PUBLIC_PHOTO_TOPICS",source.slice(source.indexOf("function hudHudPublicHeadingWindows"),source.indexOf("/** Select meaningful")).replace("source:string,openBeats:readonly HudHudKeywordCue[]=[]","source,openBeats=[]").replace("open!.query","open.query")+";return hudHudPublicHeadingWindows;")(publicTopics.HUDHUD_PUBLIC_PHOTO_TOPICS);
+ for(const [narration,needle,expected] of [["2. **Planning Salah** — park the family car.\nHalal Food: meals.","family car","Muslim salah prayer mosque"],["Halal Food: Pack meals.\nKeep the family car cool.\nFamily Bonding: Play together.","family car","halal food meals picnic"],["**Entertainment & Learning** – bring books on the family road trip.\n**Family Bonding** — talk together.","family road trip","family children educational activities books games"],["**Family Bonding** — take a break.\n**Halal Food** — eat together.","Halal Food","halal food meals picnic"],["Planning Salah: Park safely.\n\nFamily car choices are different.","Family car",null],["Cats and dogs: a comparison.","dogs",null],["**Cats**: Learn about cats.\nDogs are a comparison.\n**Dogs**: A new subject.","Dogs are","domestic cat animal"],["An incidental sentence — cats and dogs.","cats",null]]){
+  const at=narration.indexOf(needle);
+  assert.equal(windows(narration).find(w=>at>=w.start&&at<w.end)?.query??null,expected,needle);
+ }
+});

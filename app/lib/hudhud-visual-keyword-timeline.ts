@@ -35,12 +35,19 @@ function hudHudPublicHeadingWindows(source:string,openBeats:readonly HudHudKeywo
   const plainHeading=plain&&HUDHUD_PUBLIC_PHOTO_TOPICS.some(topic=>{
    const hit=plain.match(topic.spoken);return hit?.[0].toLowerCase()===plain.toLowerCase();
   })?plain:"";
-  const heading=(inline?.[1]||standalone?.[1]||standalone?.[2]||plainHeading||"").replace(/\*/g,"").trim();
-  const marked=Boolean(standalone||/^[ \t]*(?:#{1,4}[ \t]+|(?:\d{1,2}[.)]|[-•])[ \t]+|\*\*)/.test(line));
+  // Bold labels followed by a dash are explicit scene headings too.
+  const dash=line.match(/^[ \t]*(?:#{1,4}[ \t]+)?(?:(?:\d{1,2}[.)]|[-•])[ \t]+)?\*\*([^:\r\n]{3,75}?)\*\*[ \t]+(?:—|–|-)[ \t]+([^\r\n]*)$/);
+  const heading=(dash?.[1]||inline?.[1]||standalone?.[1]||standalone?.[2]||plainHeading||"").replace(/\*/g,"").trim();
+  const marked=Boolean(dash||standalone||/^[ \t]*(?:#{1,4}[ \t]+|(?:\d{1,2}[.)]|[-•])[ \t]+|\*\*)/.test(line));
+  // A complete known public label with a colon can own a wrapped paragraph
+  // even without a Markdown marker. Do not extend arbitrary prose labels.
+  const explicitKnownLabel=Boolean(inline&&HUDHUD_PUBLIC_PHOTO_TOPICS.some(topic=>{
+   const hit=heading.match(topic.spoken);return hit?.[0].toLowerCase()===heading.toLowerCase();
+  }));
   // An unknown short numbered heading still ends the PREVIOUS topic's
   // window. It must not suppress the new segment's own public cues.
   const boundary=Boolean(heading||plain&&/^\s*\d{1,2}[.)][ \t]+/.test(line)&&plain.split(/\s+/).length<=8);
-  return {start,end,heading,marked,boundary,hasBody:Boolean(inline&&line.slice(line.indexOf(":")+1).replace(/\*/g,"").trim())};
+  return {start,end,heading,marked:marked||explicitKnownLabel,boundary,hasBody:Boolean(dash?dash[2].trim():inline&&line.slice(line.indexOf(":")+1).replace(/\*/g,"").trim())};
  });
  return lines.flatMap((entry,index)=>{
   const {heading,start}=entry;
