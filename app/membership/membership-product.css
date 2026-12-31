@@ -119,3 +119,77 @@
 .mp-checkoutPage:has(.mp-liveOrder[data-plan="pro"])::after{opacity:.045}
 .mp-checkoutPage .mp-payment[data-annual=true] :is(button,a):focus-visible{outline:2px solid #fff;outline-offset:-4px}
 @media(prefers-reduced-motion:reduce){.mp-changingText>.mp-textTarget{color:inherit!important}.mp-changingText>.mp-textVisual{display:none}.mp-checkoutPage .mp-planSelector[data-switching=true] .mp-choice[aria-pressed=true]{animation:none!important;transform:none}.mp-payment[data-annual=true]::after{animation:none;display:none}.mp-checkoutPage::after{transition:none}}
+
+/* Sponsor experience — shared membership metal, compact community gallery and elastic counter. */
+.mp-checkoutPage .mp-sponsorPremium{--sp-metal:#4c2d87;--sp-edge:#a991dc;display:grid;gap:10px;margin:12px 0 0;padding:16px 17px 0;border:1px solid var(--sp-edge);border-radius:21px;overflow:hidden;isolation:isolate;position:relative;background:linear-gradient(132deg,#ffffff20,transparent 43%,#ffffff0b 77%,#ffffff16),var(--sp-metal);color:#fff;box-shadow:0 9px 24px #21142b26,inset 0 1px 1px #fff3;transition:background-color .5s ease,border-color .5s ease,box-shadow .5s ease}
+.mp-checkoutPage .mp-sponsorPremium[data-plan="unlocked"]{--sp-metal:#185c43;--sp-edge:#8fc9b0}
+.mp-checkoutPage .mp-sponsorPremium[data-plan="pro"]{--sp-metal:#17191f;--sp-edge:#656973}
+.mp-checkoutPage .mp-sponsorPremium::before{content:"";position:absolute;right:-45px;top:-73px;width:215px;height:215px;border:1px solid #ffffff16;box-shadow:0 0 0 25px #ffffff08,0 0 0 52px #ffffff05;border-radius:50%;pointer-events:none;z-index:-1}
+.mp-sponsorCardTop{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.mp-sponsorCardMark{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:#ffffff17;border:1px solid #ffffff30;box-shadow:inset 0 1px 1px #fff2}
+.mp-sponsorCardCount{display:grid;text-align:right;line-height:1.12;font-variant-numeric:tabular-nums}
+.mp-sponsorCardCount strong{font-size:30px;letter-spacing:-.045em}
+.mp-sponsorCardCount small{font-size:10px;color:#ffffffe0}
+.mp-checkoutPage .mp-sponsorPremium .mp-kicker{color:#ffffffe0;font-size:10px}
+.mp-checkoutPage .mp-sponsorPremium h2{font-size:20px;letter-spacing:-.035em;margin:3px 0 4px;color:#fff}
+.mp-checkoutPage .mp-sponsorPremium p{font-size:12px;color:#ffffffe0;line-height:1.4}
+.mp-checkoutPage .mp-sponsorPremium .mp-sponsorLink{max-width:none;width:calc(100% + 34px);margin:0 -17px;justify-content:space-between;min-height:50px;padding:12px 17px;border-top:1px solid #ffffff32;color:#fff!important;font-size:13px;background:#ffffff0a;transition:background-color .25s ease}
+.mp-checkoutPage .mp-sponsorPremium .mp-sponsorLink:hover{background:#ffffff1c}
+.mp-checkoutPage .mp-sponsorPremium .mp-sponsorLink:focus-visible{outline:2px solid white;outline-offset:-4px}
+.mp-sponsorPage{background:radial-gradient(ellipse at 12% 0%,#dcd0fa 0%,transparent 44%),radial-gradient(ellipse at 100% 45%,#d8eee3 0%,transparent 44%),#f6f5fa}
+.mp-sponsorPage .mp-sponsorHeader{padding-bottom:7px}
+.mp-sponsorPage .mp-poolMotion{margin:0 0 9px}
+.mp-sponsorPage .mp-poolInteractive{height:128px}
+.mp-sponsorPage .mp-poolFace{padding:12px 65px 12px 15px;gap:1px;background:linear-gradient(135deg,#ffffff20,transparent 53%,#ffffff12),#29223f;color:#fff;border-color:#6e5e90;box-shadow:inset 0 1px 1px #ffffff30,0 8px 18px #30234b1c}
+.mp-sponsorPage .mp-poolReverse{background:linear-gradient(135deg,#ffffff17,transparent),#1c5742;border-color:#7ba58e}
+.mp-sponsorPage .mp-poolFace :is(.mp-kicker,.mp-poolCaption,.mp-poolMini,.mp-poolStatus){color:#ffffffe0}
+.mp-sponsorPage .mp-poolFace :is(.mp-poolNumber,.mp-poolMini b){color:#fff}
+.mp-sponsorPage .mp-poolNumber{font-size:clamp(31px,7vw,42px);margin-top:1px}
+.mp-sponsorPage .mp-poolStatus{font-size:10px}
+.mp-sponsorPage .mp-poolRefresh{background:#ffffff19;color:#fff;border-color:#ffffff40}
+.mp-sponsorPage .mp-poolGestureHint{margin-top:3px}
+.mp-learningGallery{margin:0 0 5px;min-width:0}
+.mp-learningFrame{display:block;position:relative;width:100%;height:clamp(155px,39vw,220px);overflow:hidden;border:1px solid #c5b8d8;border-radius:20px;isolation:isolate;background:linear-gradient(135deg,#695d87,#2d403d);padding:0;cursor:pointer;touch-action:pan-y;-webkit-tap-highlight-color:transparent;text-align:left;color:#fff;box-shadow:0 8px 23px #382b451b}
+.mp-learningTrack{display:flex;height:100%;width:100%;transition:transform .5s cubic-bezier(.22,.72,.23,1);will-change:transform}
+.mp-learningSlide{display:block;position:relative;flex:0 0 100%;height:100%;overflow:hidden;background:radial-gradient(ellipse at 75% 10%,#bdacd9,#465a58 60%,#272b40)}
+.mp-learningSlide img{width:100%;height:100%;display:block;object-fit:cover;pointer-events:none}
+.mp-learningOverlay{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:14px 15px;background:linear-gradient(0deg,#11121ddc,transparent 82%);pointer-events:none}
+.mp-learningOverlay small{font-size:9px;font-weight:800;letter-spacing:.1em;color:#fff}
+.mp-learningOverlay strong{font:800 clamp(19px,5vw,27px)/1.15 system-ui,sans-serif;letter-spacing:-.045em;margin:3px 0}
+.mp-learningOverlay>span{font-size:11px;color:#fff}
+.mp-learningIndex{position:absolute;right:10px;top:10px;display:block;padding:4px 8px;background:#20222cbb;border:1px solid #ffffff42;border-radius:999px;font-size:10px;font-weight:750;color:#fff;pointer-events:none}
+.mp-learningMeta{display:flex;align-items:center;justify-content:space-between;gap:3px;padding:2px 2px 0}
+.mp-learningMeta p{font-size:9px;color:#5f556e;line-height:1.3;margin:0;flex:1}
+.mp-learningMeta a{text-decoration:underline}
+.mp-learningDots{display:flex;align-items:center;flex:none}
+.mp-learningDots button{display:grid;place-items:center;width:29px;height:44px;padding:0;background:none;border:0;cursor:pointer}
+.mp-learningDots button span{width:7px;height:7px;border-radius:7px;background:#b3a6c9;transition:width .5s ease,background-color .5s ease}
+.mp-learningDots button[aria-pressed=true] span{width:18px;background:#6243a9}
+.mp-sponsorPage .mp-sponsorIntro{padding:2px 2px 10px}
+.mp-sponsorPage .mp-intentSwitch{margin-bottom:8px}
+.mp-sponsorPage .mp-givePanel,.mp-sponsorPage .mp-receivePanel{border-radius:22px;padding:14px;box-shadow:0 5px 20px #291c4610;transition:background-color .5s ease,border-color .5s ease,box-shadow .5s ease}
+.mp-sponsorPage .mp-givePanel.is-selected{background:linear-gradient(155deg,#f1eaff,#fff 55%);border-color:#c0a9e9}
+.mp-sponsorPage .mp-receivePanel{margin-top:10px}
+.mp-sponsorPage .mp-giveTop{margin-bottom:8px;grid-template-columns:88px minmax(0,1fr) 44px;gap:10px}
+.mp-sponsorPage .mp-compactHeart{width:88px;height:94px;border-radius:22px;background:radial-gradient(ellipse at 24% 8%,#956fdf,#432783 68%,#2b1757);border-color:#9274d0;box-shadow:inset 0 1px 2px #fff5,0 6px 15px #52329533;color:#fff;perspective:240px}
+.mp-tapOrbit{position:absolute;width:67px;height:67px;border:1px solid #ffffff36;border-radius:50%;box-shadow:0 0 0 8px #ffffff0c,0 0 0 18px #ffffff06;pointer-events:none}
+.mp-sponsorPage .mp-compactHeart .mp-artToken{width:47px;height:47px;border-radius:15px;background:linear-gradient(150deg,#fff,#d8c8ff 68%,#a98cdf);color:#5932a5;box-shadow:0 5px 0 #37206d,0 8px 15px #1b0b4c80,inset 0 1px 2px #fff;transition:transform .16s ease;transform-origin:center}
+.mp-sponsorPage .mp-compactHeart small{position:relative;color:#fff;font-size:9px}
+.mp-sponsorPage .mp-compactHeart:active:not(:disabled) .mp-artToken{transform:translateY(3px) scale(.91)}
+.mp-sponsorPage .mp-heartBounce{animation:mp-contribution-spring .5s cubic-bezier(.2,.7,.28,1) both}
+@keyframes mp-contribution-spring{0%{transform:translateY(3px) scale(.88) rotateX(13deg)}35%{transform:translateY(-8px) scale(1.13) rotateX(-12deg)}67%{transform:translateY(2px) scale(.98)}85%{transform:translateY(-1px) scale(1.025)}100%{transform:none}}
+.mp-amountArrival{animation:mp-amount-rise .5s cubic-bezier(.16,.8,.25,1) both;transform-origin:left center}
+@keyframes mp-amount-rise{0%{opacity:.55;transform:translateY(6px) scale(.97)}55%{opacity:1;transform:translateY(-1px) scale(1.025)}100%{transform:none;opacity:1}}
+.mp-addHeading{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#665477;font-size:11px;font-weight:750}
+.mp-resetContribution{border:0;background:transparent;color:#6642ae;font:inherit;font-weight:800;min-height:44px;padding:0 8px;cursor:pointer;text-decoration:underline}
+.mp-sponsorPage .mp-compactPresets{margin:0;gap:6px}
+.mp-sponsorPage .mp-compactPresets button{min-height:46px;border-radius:13px;border:1px solid #d5c8eb;background:linear-gradient(145deg,#fff,#eee6fb);color:#56359c;box-shadow:0 3px 0 #dfd4ef;font-size:17px;transition:transform .17s ease,box-shadow .17s ease,background-color .5s ease}
+.mp-sponsorPage .mp-compactPresets button span{font-size:14px;margin-right:2px}
+.mp-sponsorPage .mp-compactPresets button:active:not(:disabled){transform:translateY(3px) scale(.96);box-shadow:0 0 0 #dfd4ef}
+.mp-sponsorPage .mp-givePanel .mp-contributionLimit{font-size:10px;margin:7px 0 9px;color:#6d627b}
+.mp-sponsorPage .mp-giveAdjust button{background:linear-gradient(145deg,#fff,#eee6fb);box-shadow:0 2px 0 #ded3ed;transition:transform .17s,box-shadow .17s}
+.mp-sponsorPage .mp-giveAdjust button:active:not(:disabled){transform:translateY(2px);box-shadow:none}
+.mp-sponsorPage .mp-sponsorPay{background:linear-gradient(145deg,#7953c9,#51329c);box-shadow:0 5px 14px #5935aa30}
+.mp-sponsorPage .mp-sponsorHow{margin-top:10px;border-radius:22px;box-shadow:0 5px 16px #291c460d}
+@media(max-width:360px){.mp-sponsorPage .mp-giveTop{grid-template-columns:73px minmax(0,1fr) 44px;gap:7px}.mp-sponsorPage .mp-compactHeart{width:73px}.mp-sponsorPage .mp-poolInteractive{height:143px}.mp-sponsorPage .mp-poolFace{padding-left:12px}}
+@media(prefers-reduced-motion:reduce){.mp-learningTrack,.mp-learningDots button span,.mp-sponsorPage .mp-heartBounce,.mp-amountArrival{animation:none!important;transition:none!important}.mp-sponsorPage .mp-compactHeart:active:not(:disabled) .mp-artToken,.mp-sponsorPage .mp-compactPresets button:active:not(:disabled),.mp-sponsorPage .mp-giveAdjust button:active:not(:disabled){transform:none}}

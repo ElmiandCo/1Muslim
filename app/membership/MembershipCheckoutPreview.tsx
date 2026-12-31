@@ -154,6 +154,10 @@ export default function MembershipCheckoutPreview(){
    {message&&<p className="mp-notice" role="alert">{message}</p>}
    <p className="mp-fine">Stripe verifies payment before membership activation. Apple Pay may appear where supported.</p>
   </section>
-  <section className="mp-sponsorStrip" id="sponsor" aria-label="Community sponsored access"><div><div className="mp-kicker">COMMUNITY ACCESS</div><h2><TierText value={tier==="security"?"Need help with the $1?":"Sponsor another member"} animate={transitioning}/></h2><p>{poolAvailable===null?"Sponsored places are verified before allocation.":poolAvailable.toLocaleString("en-US")+" sponsored places available."} $1 per lifetime place.</p></div><Link href={sponsorHref} className="mp-sponsorLink">Visit the sponsor pool <span aria-hidden="true">↗</span></Link></section>
+  <section className="mp-sponsorStrip mp-sponsorPremium" data-plan={tier} id="sponsor" aria-label="Community sponsored access">
+   <div className="mp-sponsorCardTop"><div className="mp-sponsorCardMark" aria-hidden="true"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M20.8 8.8c0 4.3-8.8 9.5-8.8 9.5S3.2 13.1 3.2 8.8A4.6 4.6 0 0 1 12 6.5a4.6 4.6 0 0 1 8.8 2.3Z"/><path d="M12 9v5m-2.5-2.5h5"/></svg></div><span className="mp-sponsorCardCount" aria-live="polite"><strong>{poolAvailable===null?"—":poolAvailable.toLocaleString("en-US")}</strong><small>{poolAvailable===null?"Balance unavailable":"Places available"}</small></span></div>
+   <div><div className="mp-kicker">COMMUNITY ACCESS</div><h2><TierText value={tier==="security"?"Need help with the $1?":"Sponsor another member"} animate={transitioning}/></h2><p>$1 per lifetime place. Sponsored access is verified before allocation.</p></div>
+   <Link href={sponsorHref} className="mp-sponsorLink">Visit the sponsor pool <span aria-hidden="true">↗</span></Link>
+  </section>
  </>;
 }

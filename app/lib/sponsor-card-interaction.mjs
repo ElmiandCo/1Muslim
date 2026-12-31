@@ -30,3 +30,10 @@ export function stepSponsorSpring(state,target,elapsedMs){
  return {position,velocity};
 }
 export function isSponsorSpringResting(state,target){return Math.abs(state.position-target)<.15&&Math.abs(state.velocity)<1.5}
+
+// Local contribution selection only. Checkout still validates the exact amount server-side.
+export function adjustSponsorCount(current,delta){
+ const count=Number.isSafeInteger(current)?Math.max(0,Math.min(100,current)):0;
+ if(delta==="reset")return 0;
+ return Number.isSafeInteger(delta)?Math.max(0,Math.min(100,count+delta)):count;
+}
