@@ -221,3 +221,27 @@ test("Manual Home photo choices cannot resurrect after a frame revisit and use c
  assert.ok(home.includes("setPromotedPhoto({scope:frameScope,src:sourceImages[next].imageUrl})"));
  assert.ok(home.includes("setPromotedPhoto({scope:frameScope,src:photo.imageUrl})"));
 });
+
+
+test("Home preferred and Africa fallback lanes revalidate current source metadata and reject resized duplicates",()=>{
+ const home=read("app/search/SearchHudHudCardStack.tsx");
+ const checks=(()=>{
+ const block=home.slice(home.indexOf("const scenePhotos=useMemo"),home.indexOf(" // First-party TTS/storyboard tracks"));
+ const evaluate=new Function("useMemo","scenes","question","sourceImages","visualPlan","africa","hudHudPhotoIsRelevant","selectHudHudNarratedPhoto","hudHudPhotoAssetKey",block.replace("new Set<string>()","new Set()")+";return scenePhotos;");
+ // Isolate the two bypass lanes with deterministic dependency doubles.
+ const assetKey=raw=>raw.replace(/\?width=800$/,"");
+ const a=photo("prayer","prayer"),alias={...a,imageUrl:a.imageUrl+"?width=800"},b=photo("food","food");
+ const corrected={...a,title:"food"};
+ const scene=(image,narration)=>({kind:"image",image,narration});
+ const run=(scenes,pool,africa=false,plan=[])=>evaluate(fn=>fn(),scenes,"family travel",pool,plan,africa,(title,q,beat)=>title===beat,()=>null,assetKey);
+ return [
+ [run([scene(a,"prayer"),scene(alias,"prayer")],[a,alias])[1],null],
+ [run([scene(a,"prayer")],[corrected])[0],null],
+ [run([scene(a,"food")],[corrected])[0],corrected],
+ [run([scene(a,"prayer")],[a])[0],a],
+ [run([scene(a,"prayer"),scene(b,"food")],[a,b])[1],b],
+ [run([scene(a,"prayer"),{kind:"text",narration:"food"}],[a,alias,b],true,[alias,b])[1],b],
+ ];
+ })();
+ for(const [actual,expected] of checks)assert.equal(actual,expected);
+});

@@ -67,6 +67,7 @@ import type {InterestSlide} from "./home-interest-engine";
 import {useHudHudPortraits} from "./useHudHudPortraits";
 import {useHudHudTopicImages} from "./useHudHudTopicImages";
 import {useHudHudLiveVoicePhotos} from "./useHudHudLiveVoicePhotos";
+import {hudHudPhotoAssetKey} from "../lib/hudhud-smart-photo-filmstrip";
 import {selectHudHudNarratedPhoto} from "../lib/hudhud-narrated-scene-photo";
 import {hudHudPublicBeatFocus} from "../lib/hudhud-public-scene-topics";
 import {hudHudVisualKeywordCues} from "../lib/hudhud-visual-keyword-timeline";
@@ -821,10 +822,15 @@ export default function SearchHudHudCardStack({
    const beat=part.narration||question;
    const preferred=part.kind==="image"||part.kind==="image-expanded"?part.image:
     part.kind==="gallery"?part.images[0]:null;
-   const selected=preferred&&!used.has(preferred.imageUrl)&&hudHudPhotoIsRelevant(preferred.title,question,beat)&&sourceImages.some(item=>item.imageUrl===preferred.imageUrl)?
-    preferred:selectHudHudNarratedPhoto(visualPlan,beat,question,used)||
+   // Storyboard metadata can predate the current approved source list.
+   // Revalidate that record and compare original asset identities, including
+   // resized aliases, before taking the preferred or Africa fallback lane.
+   const approvedPreferred=preferred?sourceImages.find(item=>item.imageUrl===preferred.imageUrl):null;
+   const usedAssets=new Set(Array.from(used,hudHudPhotoAssetKey));
+   const selected=approvedPreferred&&!usedAssets.has(hudHudPhotoAssetKey(approvedPreferred.imageUrl))&&hudHudPhotoIsRelevant(approvedPreferred.title,question,beat)?
+    approvedPreferred:selectHudHudNarratedPhoto(visualPlan,beat,question,used)||
      (!africa&&used.size<5?selectHudHudNarratedPhoto(sourceImages,beat,question,used):null)||
-     (africa?visualPlan.find(item=>!used.has(item.imageUrl)):null);
+     (africa?visualPlan.find(item=>!usedAssets.has(hudHudPhotoAssetKey(item.imageUrl))):null);
    if(selected)used.add(selected.imageUrl);
    return selected;
   });
