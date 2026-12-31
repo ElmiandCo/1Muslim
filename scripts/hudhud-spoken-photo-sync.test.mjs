@@ -241,7 +241,29 @@ test("Home preferred and Africa fallback lanes revalidate current source metadat
  [run([scene(a,"prayer")],[a])[0],a],
  [run([scene(a,"prayer"),scene(b,"food")],[a,b])[1],b],
  [run([scene(a,"prayer"),{kind:"text",narration:"food"}],[a,alias,b],true,[alias,b])[1],b],
+ [run([{kind:"text",narration:"food"}],[a],true,[a])[0],null],
  ];
  })();
  for(const [actual,expected] of checks)assert.equal(actual,expected);
+});
+
+test("Home overview and decoded early photo cannot bypass the current narrated subject",()=>{
+ const home=read("app/search/SearchHudHudCardStack.tsx");
+ const start=home.includes("const overviewPhoto=")?"const overviewPhoto=":"const plannedPhoto=";
+ const planBlock=home.slice(home.indexOf(start),home.indexOf(" const [pinned,setPinned]"));
+ const plan=new Function("africa","visualPlan","primarySlot","scene","line","question","beatSubject","hudHudPhotoIsRelevant",planBlock+";return plannedPhoto;");
+ const holdBlock=home.slice(home.indexOf("const heldEarlyPhoto="),home.indexOf(" const currentPhoto="));
+ const hold=new Function("hasReply","preparing","privateConversation","noWebPhotos","requestedVerseKey","directionMode","pinned","manualPhoto","galleryPage","readerSession","decodedEarlyPhoto","earlyPhotoScope","sourceImages","safeGalleryUrl","activeCue","hudHudPhotoMatchesSpokenCue","exactBeat","matchesContext","scene","line","question","beatSubject","hudHudPhotoIsRelevant",holdBlock+";return heldEarlyPhoto;");
+ const car=photo("Family car","car"),food=photo("Halal meals","food");
+ const scene={narration:"Halal meals"},q="Family road trip in Africa",beat={caption:/halal meals/i};
+ const relevant=(title,question,passage)=>title===passage;
+ const p=(item,sceneArg=scene,line={})=>plan(true,[item],0,sceneArg,line,q,beat,relevant);
+ const scope={};
+ const h=(item,sceneArg=scene,line={},cue=null)=>hold(true,false,false,false,false,false,false,false,0,"session",{scope,src:item.imageUrl},scope,[item],x=>x,cue,(title,c)=>title===c.query,null,()=>true,sceneArg,line,q,beat,relevant);
+ const cases=[
+  [p(car),null],[p(food),food],[p(car,null),car],[p(car,scene,{homeVisual:"photo"}),car],
+  [h(car),null],[h(food),food],[h(car,null),car],[h(car,scene,{homeVisual:"photo"}),car],
+  [h(car,scene,{}, {query:"Family car"}),car],[h(car,scene,{}, {query:"Halal meals"}),null],
+ ];
+ for(const [actual,expected] of cases)assert.equal(actual,expected);
 });

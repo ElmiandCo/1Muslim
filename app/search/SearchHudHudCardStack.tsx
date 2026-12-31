@@ -830,7 +830,7 @@ export default function SearchHudHudCardStack({
    const selected=approvedPreferred&&!usedAssets.has(hudHudPhotoAssetKey(approvedPreferred.imageUrl))&&hudHudPhotoIsRelevant(approvedPreferred.title,question,beat)?
     approvedPreferred:selectHudHudNarratedPhoto(visualPlan,beat,question,used)||
      (!africa&&used.size<5?selectHudHudNarratedPhoto(sourceImages,beat,question,used):null)||
-     (africa?visualPlan.find(item=>!usedAssets.has(hudHudPhotoAssetKey(item.imageUrl))):null);
+     (africa?visualPlan.find(item=>!usedAssets.has(hudHudPhotoAssetKey(item.imageUrl))&&hudHudPhotoIsRelevant(item.title,question,beat))||null:null);
    if(selected)used.add(selected.imageUrl);
    return selected;
   });
@@ -942,7 +942,10 @@ export default function SearchHudHudCardStack({
  const extraPhoto=rotating?visualPlan[index]:null;
  const narrationPosition=Math.max(0,sceneIndex)+(scene?.narration.length?activeChar/scene.narration.length:0);
  const primarySlot=Math.min(visualPlan.length-1,Math.floor(narrationPosition*Math.min(visualPlan.length,Math.max(1,scenes.length))/Math.max(1,scenes.length)));
- const plannedPhoto=africa&&visualPlan.length?visualPlan[Math.max(0,primarySlot)]:null;
+ // The overview tour must not outrank a different narrated subject.
+ const overviewPhoto=africa&&visualPlan.length?visualPlan[Math.max(0,primarySlot)]:null;
+ const plannedPhoto=overviewPhoto&&(!scene?.narration||line?.homeVisual==="photo"||
+  (hudHudPhotoIsRelevant(overviewPhoto.title,question,scene.narration)&&(!beatSubject||beatSubject.caption.test(overviewPhoto.title))))?overviewPhoto:null;
  const [pinned,setPinned]=useState<PanePair|null>(null);
  // Both Home renderers follow one decoded portrait and the existing speech clock.
  const portraits=useHudHudPortraits(Boolean(hasReply&&!pinned&&!singleHero&&!privateConversation&&!requestedVerseKey&&
@@ -958,7 +961,9 @@ export default function SearchHudHudCardStack({
  // Revalidate the actual decoded early URL against the answer's current
  // approved source list and spoken beat; don't retain a rejected source.
  const heldEarlyPhoto=hasReply&&!preparing&&!privateConversation&&!noWebPhotos&&!requestedVerseKey&&!directionMode&&!pinned&&!manualPhoto&&!galleryPage&&readerSession&&decodedEarlyPhoto?.scope===earlyPhotoScope?
-  sourceImages.find(photo=>safeGalleryUrl(photo.imageUrl)===decodedEarlyPhoto.src&&(!activeCue||hudHudPhotoMatchesSpokenCue(photo.title,activeCue))&&(!exactBeat||matchesContext(photo.title,exactBeat)))||null:null;
+  sourceImages.find(photo=>safeGalleryUrl(photo.imageUrl)===decodedEarlyPhoto.src&&(!activeCue||hudHudPhotoMatchesSpokenCue(photo.title,activeCue))&&(!exactBeat||matchesContext(photo.title,exactBeat))&&
+   (activeCue||!scene?.narration||line?.homeVisual==="photo"||
+    (hudHudPhotoIsRelevant(photo.title,question,scene.narration)&&(!beatSubject||beatSubject.caption.test(photo.title)))))||null:null;
  const currentPhoto=hasReply?(
   manualPhoto||(activeCue?((portraitActive&&portrait)||matchedCuePhoto):
    ((portraitActive&&(portrait||heldSource))||
