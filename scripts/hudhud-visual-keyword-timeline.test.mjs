@@ -2095,3 +2095,23 @@ test("Shared Explore media evaluates each narrated subject rather than the entir
  assert.ok(hook.includes("hudHudSharedPhotoMatchesPresentation(photo.title,decision.keywordCues,"));
  assert.ok(hook.includes("sourceEligible(photo)"));
 });
+
+test("Presenter rejects unsourced and private-turn photos before reserving narrated assets",()=>{
+ const source=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
+ const start=source.indexOf("const eligible=",source.indexOf(" const mediaPhotos=useMemo"));
+ const end=source.indexOf("  const cap=",start);
+ assert.ok(start>=0&&end>start);
+ const names=["privateConversation","hudHudConversationNeedsNoWebPhotos","question","line","searchedPhotos","viablePhotoSrc","hudHudPhotoAssetKey","topicalTitle","visualEvidence","compound","safeGalleryUrl","hudHudHeelEvidence","historicalImageEvidence","hudHudFamilyPhotoMetadataAllowed","hudHudPhotoIsSuitableDisplayFormat","isBlockedPhoto","africaRequest","hudHudPhotoIsRelevant","visualQuestion","mediaPlan","sceneTopics","scenes","hudHudPhotoMatchesSpokenCue","hudHudSourceMatchesSubject","hudHudApprovedPlaceVisual"];
+ const evaluate=new Function(...names,"const seen=new Set();"+source.slice(start,end)+"return eligible;");
+ const safe=v=>typeof v==="string"&&v.startsWith("https://fixture.invalid/")?v:null;
+ const run=(photos,priv)=>evaluate(priv,()=>false,"family road trip",{images:photos,content:"Planning Salah"},[],p=>safe(p.imageUrl),v=>v.split("?")[0],()=>true,()=>true,null,safe,()=>null,()=>null,()=>true,()=>true,()=>false,()=>false,()=>true,"family road trip",{keywordCues:[]},[],[],()=>true,()=>true,()=>true);
+ const valid={title:"Planning Salah",imageUrl:"https://fixture.invalid/prayer.jpg",pageUrl:"https://fixture.invalid/approved"};
+ const missing={...valid,pageUrl:undefined},invalid={...valid,pageUrl:"javascript:bad"};
+ assert.deepEqual(run([missing,valid],false),[valid]);
+ assert.deepEqual(run([invalid,valid],false),[valid]);
+ assert.deepEqual(run([valid],false),[valid]);
+ assert.deepEqual(run([valid],true),[]);
+ assert.deepEqual(run([missing],false),[]);
+ assert.deepEqual(run([valid,valid],false),[valid]);
+ assert.ok(source.includes("scenes,rejectedPhotoUrls,failedPhotoUrls,rejectedByOwner,privateConversation]);"));
+});

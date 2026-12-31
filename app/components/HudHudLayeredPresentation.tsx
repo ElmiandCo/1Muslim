@@ -224,11 +224,11 @@ export default function HudHudLayeredPresentation({
  ])].slice(0,12),[question,line.content]);
  const mediaPhotos=useMemo(()=>{
   const seen=new Set<string>();
-  const eligible=hudHudConversationNeedsNoWebPhotos(question)?[]:[...(line.images||[]),...searchedPhotos]
+  const eligible=privateConversation||hudHudConversationNeedsNoWebPhotos(question)?[]:[...(line.images||[]),...searchedPhotos]
    .flatMap(photo=>{
     const src=viablePhotoSrc(photo);
     const candidateKey=JSON.stringify([hudHudPhotoAssetKey(src||""),(photo.title||"").trim().toLowerCase()]);
-    if(!topicalTitle(photo.title,question)||!visualEvidence(photo.title,compound)||!src||hudHudHeelEvidence(photo.title,question)===false||historicalImageEvidence(photo.title,question)===false||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,question)||
+    if(!topicalTitle(photo.title,question)||!visualEvidence(photo.title,compound)||!src||!safeGalleryUrl(photo.pageUrl)||hudHudHeelEvidence(photo.title,question)===false||historicalImageEvidence(photo.title,question)===false||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,question)||
      seen.has(candidateKey)||isBlockedPhoto(src)||
      !(compound||africaRequest(question)||hudHudPhotoIsRelevant(photo.title,visualQuestion,line.content)||
        mediaPlan.keywordCues.some(cue=>hudHudPhotoMatchesSpokenCue(photo.title,cue))||
@@ -248,7 +248,7 @@ export default function HudHudLayeredPresentation({
   return hudHudReserveSpokenPhotos(eligible.map(photo=>({
    ...photo,imageUrl:safeGalleryUrl(photo.imageUrl)||safeGalleryUrl(photo.thumbnailUrl)||"",original:photo
   })),spokenCues,cap,hudHudPhotoAssetKey).map(photo=>photo.original);
- },[line.images,searchedPhotos,mediaPlan.photoTarget,mediaPlan.keywordCues,question,compound,staticHomeMedia,visualQuestion,line.content,sceneTopics,scenes,rejectedPhotoUrls,failedPhotoUrls,rejectedByOwner]);
+ },[line.images,searchedPhotos,mediaPlan.photoTarget,mediaPlan.keywordCues,question,compound,staticHomeMedia,visualQuestion,line.content,sceneTopics,scenes,rejectedPhotoUrls,failedPhotoUrls,rejectedByOwner,privateConversation]);
  const [photoPage,setPhotoPage]=useState(0);
  const [showMediaInfo,setShowMediaInfo]=useState(false);
  const [showVideo,setShowVideo]=useState(false);
