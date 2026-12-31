@@ -34,3 +34,8 @@
 .profileCommandPage[data-editor-active=true][data-editor-night=true] .profileBillingTile a{color:#d5e2ff;border-color:#5d6a81}
 .profileCommandPage[data-editor-active=true][data-editor-night=true] .avatarSettingsCard{background:#111216!important;color:#f4f4f5!important}
 @media(prefers-reduced-motion:reduce){.profileMyPostsDrawer,.profileMyPostsChevron{transition:none!important}}
+
+.profileBillingTile button{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:750;padding:9px 12px;color:#1c477e;background:#fff;border:1px solid #cbdcea;border-radius:999px;cursor:pointer}
+.profileBillingTile button:disabled{opacity:.6;cursor:progress}
+.profileBillingTile small[role=alert]{display:block;margin-top:7px;color:#b83d42}
+.profileCommandPage[data-editor-active=true][data-editor-night=true] .profileBillingTile button{background:#171a20;color:#d5e2ff;border-color:#5d6a81}

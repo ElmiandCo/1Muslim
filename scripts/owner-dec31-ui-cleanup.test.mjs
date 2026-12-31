@@ -51,7 +51,7 @@ test("editable self-reported birth date, billing and one collapsible media libra
  assert.doesNotMatch(profile,/Gender is selected once during onboarding and cannot be changed/);
  assert.match(profile,/value="male">Male/);assert.match(profile,/value="female">Female/);
  assert.match(profile,/label:"Billing & Usage"/);
- assert.match(billing,/verifiedHudHudQuota/);
+ assert.match(billing,/verifiedHudHudQuota/);assert.match(billing,/fetch\("\/api\/stripe\/portal",\{method:"POST"/);assert.match(billing,/target.hostname.endsWith\("\.stripe.com"\)/);
  assert.equal((profile.match(/<ProfileContentSections userId=\{profile\.id\}/g)||[]).length,1);
  assert.match(profile,/aria-expanded=\{myPostsOpen\}/);
  assert.match(library,/href="\/create" className="shareProfile"/);
