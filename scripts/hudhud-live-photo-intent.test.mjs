@@ -48,7 +48,8 @@ test("speculative sources reuse the verified photo pipeline without a fixed disp
  assert.match(stage,/const previewCandidate=\(!directionMode&&fastPhoto.photo\)/);
  // Speculative images remain available before the answer, but a late old
  // preview must never replace a manually selected or differently narrated image.
- assert.match(stage,/const displayedPreview=hasReply&&\(manualPhoto\|\|activeCue&&\(!previewCandidate\|\|!hudHudPhotoMatchesSpokenCue\(previewCandidate.title\|\|"",activeCue\)\)\)\?null:previewCandidate/);
+ assert.match(stage,/const displayedPreview=hasReply&&\(manualPhoto\|\|!previewCandidate\|\|/);
+ assert.match(stage,/Boolean\(exactBeat&&!matchesContext\(previewCandidate.title\|\|"",exactBeat\)\)/);
  assert.match(stage,/fastPhoto.onPhotoLoaded\(imageUrl\)/);
  assert.match(stage,/fastPhoto.holdUrl/);
  assert.match(fast,/!hudHudFamilyPhotoMetadataAllowed\(photo\)/);
@@ -75,13 +76,18 @@ test("preview promotion cannot replace the current spoken subject or explicit se
  const stage=file("app/search/SearchHudHudCardStack.tsx");
  const match=stage.match(/const displayedPreview=([^;]+);/);
  assert.ok(match,"mounted preview selection expression");
- const select=new Function("hasReply","manualPhoto","activeCue","previewCandidate","hudHudPhotoMatchesSpokenCue","return "+match[1]);
+ const select=new Function("hasReply","manualPhoto","activeCue","previewCandidate","hudHudPhotoMatchesSpokenCue","exactBeat","matchesContext","return "+match[1]);
  const first={title:"Transformers 2007"},second={title:"Dark of the Moon 2011"};
  const matches=(title,cue)=>title===cue.query;
- assert.equal(select(false,null,{query:second.title},first,matches),first);
- assert.equal(select(true,null,{query:second.title},first,matches),null);
- assert.equal(select(true,null,{query:second.title},second,matches),second);
- assert.equal(select(true,null,null,first,matches),first);
- assert.equal(select(true,second,{query:second.title},first,matches),null);
- assert.equal(select(true,null,{query:second.title},null,matches),null);
+ const contextMatches=(title,beat)=>title===beat;
+ const pick=(hasReply,manualPhoto,activeCue,previewCandidate,beat="")=>select(hasReply,manualPhoto,activeCue,previewCandidate,matches,beat,contextMatches);
+ assert.equal(pick(false,null,{query:second.title},first),first);
+ assert.equal(pick(true,null,{query:second.title},first),null);
+ assert.equal(pick(true,null,{query:second.title},second),second);
+ assert.equal(pick(true,null,null,first),first);
+ assert.equal(pick(true,second,{query:second.title},first),null);
+ assert.equal(pick(true,null,{query:second.title},null),null);
+ assert.equal(pick(true,null,null,first,second.title),null);
+ assert.equal(pick(true,null,null,second,second.title),second);
+ assert.equal(pick(true,null,null,null,second.title),null);
 });
