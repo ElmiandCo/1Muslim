@@ -1981,7 +1981,7 @@ export default function SearchHudHudCardStack({
        if(canToggleNarration)onPause?.();else togglePanelMicrophone(true);
       }
      }}>
-     {allowCardDrag&&<button {...drag.gripProps("text")}><span aria-hidden="true">⠿</span></button>}
+     
      <div className="shcVoiceHeading" data-voice-active={voiceIndicatorActive?"true":"false"}>
        <span className="shcBars" aria-hidden="true"><i/><i/><i/><i/><i/></span>
        {currentSpeakerLabel!=="HudHud"&&<span key={currentSpeakerLabel} aria-hidden={!voiceIndicatorActive} className={commandCenter?"shcSpeakerTurnStatus":undefined}>{currentSpeakerLabel}</span>}
@@ -2394,7 +2394,7 @@ export default function SearchHudHudCardStack({
      onTouchStart={event=>{const touch=event.touches[0];touchStart.current=touch?{x:touch.clientX,y:touch.clientY}:null}}
     onTouchEnd={event=>{const touch=event.changedTouches[0];if(touch)onTouchEnd(touch.clientX,touch.clientY)}}
     onTouchCancel={()=>{touchStart.current=null}}>
-    {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}
+    
     <div className="shcPhotoFloat" data-prophet-active={prophetVisual?"true":"false"} data-nano-transparent={techOrbOnly?"true":"false"} data-idle-motion={idleMotionActive?"true":"false"} data-quran-analytics={quranAnalytics?"true":"false"}>
      {historyArrowsReady&&historyNavigation&&(historyNavigation.older||historyNavigation.newer)&&<nav className="hhHistoryPresentationNav" aria-label="Saved presentation history">{historyNavigation.older&&<button type="button" aria-label="Previous saved presentation" onClick={event=>{event.stopPropagation();historyNavigation.older?.()}}>‹</button>}{historyNavigation.newer&&<button type="button" aria-label="Next saved presentation" onClick={event=>{event.stopPropagation();historyNavigation.newer?.()}}>›</button>}</nav>}
      {visualizerSaved&&<div className="hhVisualizerSaved" role="status" aria-live="polite"><strong>Okay, got it.</strong><span aria-hidden="true">👍</span></div>}
@@ -2597,7 +2597,7 @@ export default function SearchHudHudCardStack({
     data-command-resizing={commandResizing?"true":"false"}
    style={{"--shc-command-height":(inlineComposer?.active?Math.max(commandHeight,340):commandHeight)+"px"} as CSSProperties}
    aria-label="HudHud Command Center, spoken words and your microphone transcript">
-   {triple&&<><ThreeCardReorderGrip kind="speech" layout={threeCards}/><HudHudHomeVisualizer listening={listening} speaking={speaking||welcomeActive} preparing={preparing||voicePending} paused={playbackPaused} transcript={liveTranscript} heardText={heardText} answer={latestAnswer} onTalk={onMessengerMicrophone??onCommandCenterTap??onOrbListen} bands={audioBands}/></>}
+   {triple&&<><HudHudHomeVisualizer listening={listening} speaking={speaking||welcomeActive} preparing={preparing||voicePending} paused={playbackPaused} transcript={liveTranscript} heardText={heardText} answer={latestAnswer} onTalk={onMessengerMicrophone??onCommandCenterTap??onOrbListen} bands={audioBands} links={sourceImages.filter(item=>Boolean(safeGalleryUrl(item.pageUrl))).slice(0,3).map(item=>({title:item.title||"Related source",url:safeGalleryUrl(item.pageUrl)||"/search"}))}/></>}
    {voiceCard}
    {nasa.expanded&&!inlineComposer?.active&&<HudHudNasaConversation listening={listening} answer={visualConfirmation} onMic={()=>togglePanelMicrophone(false)} onAsk={text=>(onMessengerSend??onIdlePhotoQuery)?.("NASA question: "+text)} onGuide={()=>onDescribeMedia?.("Drag to look around, pinch to zoom, and use NASA’s menu to choose a planet or spacecraft. Tap the microphone or type your question below. Tell me the name of the object you are exploring.")}/>}
    {parallelDock&&!suspended&&<span className="hhParallelDock" data-parallel-dock="true" aria-hidden="true"/>}
