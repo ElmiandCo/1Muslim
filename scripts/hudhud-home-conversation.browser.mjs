@@ -119,35 +119,48 @@ async function exercise(browser,member,mobile){
     await later.waitFor({state:"detached"});
    }
   }
-  // Use the actual dock's editable native field and visible Send button.
-  const input=page.getByRole("textbox",{name:"Ask HudHud using your device keyboard",exact:true});
+  // Test the mounted three-card composer when Home intentionally hides its legacy dock.
+  const threeCard=await page.locator(".hhPanes[data-three-cards=true]").count()>0;
+  const conversation=page.getByRole("region",{name:"Conversation and request card",exact:true});
+  const ensureConversation=async()=>{
+   if(!threeCard)return;
+   await conversation.waitFor();
+   const expand=conversation.getByRole("button",{name:"Expand conversation card",exact:true});
+   if(await expand.isVisible()){if(mobile)await expand.tap();else await expand.click()}
+  };
+  await ensureConversation();
+  const input=threeCard?conversation.getByRole("textbox",{name:"Ask a question",exact:true}):page.getByRole("textbox",{name:"Ask HudHud using your device keyboard",exact:true});
   await input.waitFor();
   const send=async s=>{
-   if(isolated)await page.evaluate(expected=>{
+   await ensureConversation();
+   if(isolated)await page.evaluate(({expected,threeCard})=>{
     // Observe real events only; never prevent, synthesize or retarget interaction.
     window.releaseSendTrace?.dispose();
     const events=[],types=["focusin","focusout","pointerdown","pointerup","touchstart","touchend","click","submit"];
-    const label=node=>node?.closest?.('button[aria-label="Send message to HudHud"]')?"send":
-     node?.matches?.('textarea[aria-label="Ask HudHud using your device keyboard"]')?"input":
-     node?.matches?.("form.hhOpenChatBar")?"composer":node?.closest?.("form.hhOpenChatBar")?"composer-child":"other";
+    const formSelector=threeCard?"form.hhThirdComposer":"form.hhOpenChatBar";
+    const buttonSelector=threeCard?'button[aria-label="Send question"]':'button[aria-label="Send message to HudHud"]';
+    const fieldSelector=threeCard?'input[aria-label="Ask a question"]':'textarea[aria-label="Ask HudHud using your device keyboard"]';
+    const label=node=>node?.closest?.(buttonSelector)?"send":
+     node?.matches?.(fieldSelector)?"input":
+     node?.matches?.(formSelector)?"composer":node?.closest?.(formSelector)?"composer-child":"other";
     const observe=event=>{
      if(events.length>=48)return;
-     const form=document.querySelector("form.hhOpenChatBar");
-     const button=form?.querySelector('button[aria-label="Send message to HudHud"]');
-     const field=form?.querySelector('textarea[aria-label="Ask HudHud using your device keyboard"]');
+     const form=document.querySelector(formSelector);
+     const button=form?.querySelector(buttonSelector);
+     const field=form?.querySelector(fieldSelector);
      const box=button?.getBoundingClientRect();
      const sample={type:event.type,target:label(event.target),active:label(document.activeElement),
       trusted:event.isTrusted,defaultPrevented:event.defaultPrevented,
-      fieldMatchesFixture:field?.value===expected,formCount:document.querySelectorAll("form.hhOpenChatBar").length,
+      fieldMatchesFixture:field?.value===expected,formCount:document.querySelectorAll(formSelector).length,
       sendBox:box?[Math.round(box.x),Math.round(box.y),Math.round(box.width),Math.round(box.height)]:null};
      events.push(sample);
      queueMicrotask(()=>{sample.defaultPreventedAfter=event.defaultPrevented});
     };
     for(const type of types)document.addEventListener(type,observe,true);
     window.releaseSendTrace={events,dispose(){for(const type of types)document.removeEventListener(type,observe,true)}};
-   },s);
+   },{expected:s,threeCard});
    await input.fill(s);
-   const button=page.getByRole("button",{name:"Send message to HudHud",exact:true});
+   const button=threeCard?conversation.getByRole("button",{name:"Send question",exact:true}):page.getByRole("button",{name:"Send message to HudHud",exact:true});
    try{
     if(mobile)await button.tap();else await button.click();
    }catch(error){
@@ -254,8 +267,23 @@ async function exercise(browser,member,mobile){
    await page.waitForFunction(()=>document.querySelector(".smhCinematicSky")?.width>1);
    console.log("PASS",tag,"reference sky, real canvas, theme, motion and location-free rendering");
   }
+  // Collect real Send evidence before legacy shelf checks; preserve the latter.
+  if(threeCard){
+   await send("Quiz me on Islamic history");
+   await conversation.locator(".hhThirdAssistant p").waitFor();
+   assert.equal(calls.length,1,tag+" exactly one real question");
+   assert.equal(calls[0].chat,true);assert.deepEqual(calls[0].history,[]);
+   assert.equal(await input.inputValue(),"");
+   assert.equal(await conversation.locator(".hhThirdAssistant p").innerText(),ark);
+   if(isolated){
+    const trace=await page.evaluate(()=>window.releaseSendTrace?.events??[]);
+    assert.ok(trace.some(e=>e.type==="click"&&e.target==="send"&&e.trusted),tag+" trusted current composer click");
+    assert.ok(trace.some(e=>e.type==="submit"&&e.target==="composer"),tag+" native current composer submit");
+   }
+   console.log("PASS",tag,"three-card current composer, real Send and fixture response");
+  }else{await send("Quiz me on Islamic history")}
   await checkPane("hidden");
-  await send("Quiz me on Islamic history");await done(1);
+  await done(1);
   assert.equal(calls[0].chat,true);assert.deepEqual(calls[0].history,[]);
   await readableOnBlack(".shcCinemaNow");
   await drawer("Enter");await checkPane("half");
