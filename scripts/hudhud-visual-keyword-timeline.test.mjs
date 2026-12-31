@@ -2089,6 +2089,8 @@ test("Shared Explore media evaluates each narrated subject rather than the entir
  assert.equal(hudHudSharedPhotoMatchesPresentation("Sports car",cues,passage=>passage==="Texas"),false);
  assert.equal(hudHudSharedPhotoMatchesPresentation("Hollywood Sign",cues,()=>false),false);
  assert.equal(hudHudSharedPhotoMatchesPresentation("Overview",[],passage=>passage===""),true);
+ assert.equal(hudHudSharedPhotoMatchesPresentation("Resolved answer image",[],passage=>passage==="Resolved narration","Resolved narration"),true);
+ assert.equal(hudHudSharedPhotoMatchesPresentation("Wrong image",cues,passage=>passage==="Resolved narration","Resolved narration"),false);
  const hook=readFileSync(new URL("../app/search/useHudHudTopicImages.ts",import.meta.url),"utf8");
  assert.ok(hook.includes("hudHudSharedPhotoMatchesPresentation(photo.title,decision.keywordCues,"));
  assert.ok(hook.includes("sourceEligible(photo)"));

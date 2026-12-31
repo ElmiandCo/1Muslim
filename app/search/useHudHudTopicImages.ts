@@ -168,7 +168,7 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
   if(!url)return [];
   return Boolean(sourceEligible(photo)&&url&&
    (africaRequest(question)||hudHudSharedPhotoMatchesPresentation(photo.title,decision.keywordCues,
-    passage=>hudHudPhotoIsRelevant(photo.title,question,passage)))&&
+    passage=>hudHudPhotoIsRelevant(photo.title,question,passage),answer))&&
    hudHudApprovedPlaceVisual(url,question,answer,photo.pageUrl))?
    [{...photo,imageUrl:url}]:[];
  }),[visibleSearchResults,question,answer,sourceEligible,decision.keywordCues]);

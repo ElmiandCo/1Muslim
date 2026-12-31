@@ -71,9 +71,10 @@ export function hudHudLookupPhotoMatches(
  * caller retains the existing question-level safety and explicit constraints. */
 export function hudHudSharedPhotoMatchesPresentation(
  title:string,cues:readonly HudHudKeywordCue[],
- isRelevant:(passage:string)=>boolean
+ isRelevant:(passage:string)=>boolean,fallbackPassage=""
 ):boolean{
  if(!title.trim())return false;
+ if(!cues.length)return isRelevant(fallbackPassage);
  if(isRelevant(""))return true;
  return cues.some(cue=>hudHudLookupPhotoMatches(title,cue.query,cues,false)&&isRelevant(cue.spoken));
 }
