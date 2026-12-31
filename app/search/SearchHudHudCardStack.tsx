@@ -861,13 +861,13 @@ export default function SearchHudHudCardStack({
  },[readerSession,line,nextCuePhotoSrc]);
  const frameKey=homeFrameKey(readerSession,question,compound||line?.homeVisual==="photo"?0:sceneIndex,
   line?.homeVisual==="photo"?"":activeCue?.query||"");
- const [promotedPhoto,setPromotedPhoto]=useState<{frameKey:string;photo:NonNullable<HudHudLine["images"]>[number]}|null>(null);
  // Visible Home media follows the SAME image decisions as the voice story.
  // No duplicate photo director or separate narration slideshow in front.
  type StagePhoto={src:string;title?:string;source?:string;pinned?:boolean};
  // A frame key can repeat after a revised reply or returning to a scene.
  // Both the stored selection and callbacks belong to a single render epoch.
  const frameScope=useMemo(()=>({line,frameKey}),[line,frameKey]);
+ const [promotedPhoto,setPromotedPhoto]=useState<{scope:typeof frameScope;src:string}|null>(null);
  const [directedPresentationPhoto,setDirectedPresentationPhoto]=useState<{
   scope:typeof frameScope;photo:StagePhoto|null
  }|null>(null);
@@ -902,7 +902,10 @@ export default function SearchHudHudCardStack({
    setDepartingHomePhoto(null);homeFadeTimer.current=null;
   },rapidCueTransition?HUDHUD_RAPID_CUE_TRANSITION_MS+40:(voiceLabel?HUDHUD_CINEMATIC_IMAGE_FADE_MS:HUDHUD_HOME_TOPIC_IMAGE_FADE_MS)+100);
  };
- const manualPhoto=promotedPhoto?.frameKey===frameKey&&sourceImages.some(item=>item.imageUrl===promotedPhoto.photo.imageUrl)?promotedPhoto.photo:null;
+ // A manual choice is local to the committed frame, and its metadata must
+ // come from the current approved list, not a retained previous snapshot.
+ const manualPhoto=promotedPhoto?.scope===frameScope?
+  sourceImages.find(item=>item.imageUrl===promotedPhoto.src)||null:null;
  // The current beat may temporarily lack a newly sourced picture. Retain
  // the most recent verified photo from THIS answer while its next image
  // loads. Never carry an image across unrelated searches.
@@ -1257,7 +1260,7 @@ export default function SearchHudHudCardStack({
   if(sourceImages.length>1){
    const current=sourceImages.findIndex(item=>item.imageUrl===currentPhoto?.imageUrl);
    const next=(Math.max(0,current)+direction+sourceImages.length)%sourceImages.length;
-   setPromotedPhoto({frameKey,photo:sourceImages[next]});setGalleryPage(0);
+   setPromotedPhoto({scope:frameScope,src:sourceImages[next].imageUrl});setGalleryPage(0);
   }
  };
  const adaptive=useHudHudAdaptive({
@@ -2188,7 +2191,7 @@ export default function SearchHudHudCardStack({
        {selectedGallery.map((photo,index)=><button type="button"
         className={"shcGalleryChoice"+(index===0?" shcGalleryTall":"")} key={photo.imageUrl}
         aria-label={"Show "+(photo.title||"source photograph")+" as HudHud's main image"} title={photo.title}
-        onClick={event=>{event.stopPropagation();trackUnsplashPhotoSelection(photo);setPromotedPhoto({frameKey,photo});setGalleryPage(0)}}>
+        onClick={event=>{event.stopPropagation();trackUnsplashPhotoSelection(photo);setPromotedPhoto({scope:frameScope,src:photo.imageUrl});setGalleryPage(0)}}>
         <img src={safeGalleryUrl(photo.thumbnailUrl)||safeGalleryUrl(photo.imageUrl)||""}
          alt={photo.title||"Relevant source photograph"} loading="lazy" referrerPolicy="no-referrer"/>
        </button>)}

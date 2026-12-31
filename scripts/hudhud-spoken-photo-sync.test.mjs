@@ -197,3 +197,27 @@ test("Home hides a previously stored director selection before a revisited frame
  assert.equal(visible(state,line,frameKey,revisit),fresh);
  assert.equal(visible(state,line,frameKey,original),null);
 });
+
+
+test("Manual Home photo choices cannot resurrect after a frame revisit and use current approved metadata",()=>{
+ const home=read("app/search/SearchHudHudCardStack.tsx");
+ const expression=home.slice(home.indexOf("const manualPhoto="),home.indexOf(" // The current beat may temporarily"));
+ const evaluate=new Function("promotedPhoto","frameScope","frameKey","sourceImages",expression+"return manualPhoto;");
+ const line={id:"answer"},frameKey="same";
+ const first={line,frameKey},revisit={line,frameKey},other={line:{id:"new"},frameKey};
+ const photo={imageUrl:"https://example.org/photo.jpg",title:"old caption"};
+ const current={...photo,title:"current approved caption"};
+ const retained={frameKey,photo,scope:first,src:photo.imageUrl};
+ const cases=[
+ [retained,first,[photo],photo],
+ [retained,revisit,[photo],null],
+ [retained,other,[photo],null],
+ [retained,first,[],null],
+ [retained,first,[current],current],
+ [null,first,[photo],null],
+ ];
+
+ for(const [state,scope,pool,expected] of cases)assert.equal(evaluate(state,scope,frameKey,pool),expected);
+ assert.ok(home.includes("setPromotedPhoto({scope:frameScope,src:sourceImages[next].imageUrl})"));
+ assert.ok(home.includes("setPromotedPhoto({scope:frameScope,src:photo.imageUrl})"));
+});
