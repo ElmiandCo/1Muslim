@@ -66,3 +66,29 @@
  transition:transform .6s cubic-bezier(.2,1.28,.2,1)!important}
 .hhEntryOverlay[data-state=ready] .hhEntryDialStage[data-orb-dragging=true]>.hhEntryGo{transition-duration:.10s!important;transition-timing-function:ease-out!important}
 .hhEntryOverlay .hhEntryOrbitItems button[data-ejected=true]{pointer-events:none}
+
+
+/* Owner mobile correction (2026-12-31). Keep the Kaaba permission prompt
+ * compact and centered in the viewport, not stretched by inherited
+ * top/bottom offsets or displaced by the prior transform keyframes. */
+.hhEntryOverlay .hhEntryQiblaOffer{
+ position:fixed!important;
+ inset:50% auto auto 50%!important;
+ top:50%!important;left:50%!important;right:auto!important;bottom:auto!important;
+ transform:translate(-50%,-50%)!important;
+ box-sizing:border-box!important;
+ width:min(340px,calc(100vw - 32px))!important;
+ max-width:calc(100vw - 32px)!important;
+ height:auto!important;min-height:0!important;max-height:calc(100dvh - 40px)!important;
+ padding:18px 16px!important;overflow-y:auto!important;z-index:30!important;
+ animation:hhEntryQiblaCenteredFade .22s ease-out both!important;
+}
+.hhEntryOverlay .hhEntryQiblaOffer p{
+ margin:0 0 12px!important;font-size:clamp(14px,4vw,17px)!important;line-height:1.35!important;
+}
+.hhEntryOverlay .hhEntryQiblaOffer>div{gap:8px!important}
+.hhEntryOverlay .hhEntryQiblaOffer button{min-height:44px!important}
+@keyframes hhEntryQiblaCenteredFade{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){
+ .hhEntryOverlay .hhEntryQiblaOffer{animation:none!important}
+}
