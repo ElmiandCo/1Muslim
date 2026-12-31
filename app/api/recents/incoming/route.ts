@@ -71,7 +71,21 @@ async function messages(db:DB,owner:string):Promise<Group|null>{
   complete&&unreadFilter?db.from("dm_messages").select("id",{count:"exact",head:true}).is("deleted_at",null).or(unreadFilter):Promise.resolve({count:null,error:null})
  ]);
  if(latest.error)return null;
- return {kind:"messages",rows:projectIncomingMessages(list(latest.data),scopes,profileRows,origin),unread:count.error?null:count.count};
+ // Hosted message RLS checks participation, not reverse blocks. Revalidate
+ // every counted sender after both reads. If eligibility changed, discard
+ // the whole group, including its count. This narrows the race; a consistent
+ // server-side snapshot and independent privacy acceptance are still required.
+ const recheckIds=[...new Set(scopes.flatMap(scope=>scope.senders))];
+ const [finalProfiles,finalBlocks]=await Promise.all([
+  db.from("profiles").select(profileFields).in("id",recheckIds),
+  db.from("dm_blocks").select("blocked_id").eq("blocker_id",owner).in("blocked_id",recheckIds)
+ ]);
+ if(finalProfiles.error||finalBlocks.error)return null;
+ const finalHidden=new Set(list(finalBlocks.data).map(row=>row.blocked_id));
+ const finalVisible=list(finalProfiles.data).filter(row=>!finalHidden.has(row.id));
+ const finalIds=new Set(finalVisible.map(row=>row.id));
+ if(recheckIds.some(id=>!finalIds.has(id)))return null;
+ return {kind:"messages",rows:projectIncomingMessages(list(latest.data),scopes,finalVisible,origin),unread:count.error?null:count.count};
 }
 export async function GET(request:Request){
  try{

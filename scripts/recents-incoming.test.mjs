@@ -351,8 +351,11 @@ async function probeMessageBlockProjection(source,blockMode){
     let result;
     if(table==="dm_participants")result=q.user_id===owner?{data:[memberships[0]],count:1,error:null}:{data:peers.slice(0,2),count:2,error:null};
     else if(table==="dm_conversations")result={data:[{id:cid}],error:null};
-    else if(table==="profiles")result={data:[...profiles,{id:blocked,display_name:"Synthetic blocked sender"}],error:null};
-    else if(table==="dm_blocks")result=blockMode==="error"?{data:null,error:{message:"Unavailable"}}:{data:blockMode==="blocked"?[{blocked_id:blocked}]:[],error:null};
+    else if(table==="profiles"){
+     const afterMessages=queries.some(q=>q.table==="dm_messages");
+     result=afterMessages&&blockMode==="final-error"?{data:null,error:{message:"Unavailable"}}:{data:[...profiles,...(afterMessages&&blockMode==="reverse-late"?[]:[{id:blocked,display_name:"Synthetic blocked sender"}])].filter(row=>q.id.includes(row.id)),error:null};
+    }
+    else if(table==="dm_blocks")result=blockMode==="error"?{data:null,error:{message:"Unavailable"}}:{data:(blockMode==="blocked"||(blockMode==="outgoing-late"&&queries.some(q=>q.table==="dm_messages")))?[{blocked_id:blocked}]:[],error:null};
     else if(table==="dm_messages"){
      const rows=fakeRows.filter(row=>q.filter.includes(row.sender_id));
      result={data:q.opts?.head?null:rows,count:rows.length,error:null};
@@ -378,4 +381,14 @@ test("outgoing blocks independently suppress both message preview and exact coun
  const failed=await probeMessageBlockProjection(source,"error");
  assert.equal(failed.result,null);
  assert.equal(failed.reads,0);
+});
+
+
+test("late block during message reads suppresses both private preview and badge; final lookup failure fails closed",async()=>{
+ const source=readFileSync(new URL("../app/api/recents/incoming/route.ts",import.meta.url),"utf8");
+ for(const mode of ["reverse-late","outgoing-late","final-error"]){
+  const probe=await probeMessageBlockProjection(source,mode);
+  assert.equal(probe.reads,2);
+  assert.equal(probe.result,null);
+ }
 });
