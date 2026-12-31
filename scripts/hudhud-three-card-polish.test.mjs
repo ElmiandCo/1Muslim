@@ -21,7 +21,7 @@ test("middle card uses the original live visualizer and speech handlers",()=>{
  assert.match(mid,/import HudHudVoiceRibbon/);
  assert.match(mid,/onPointerUp=\{onUp\}/);
  assert.match(mid,/onTalk\?\.\(\)/);
- assert.match(mid,/saveVisualizer\(next\)/);
+ assert.match(mid,/saveVisualizer\(pending\)/);
  assert.doesNotMatch(mid,/Ready to respond|Speak or type to begin/);
 });
 

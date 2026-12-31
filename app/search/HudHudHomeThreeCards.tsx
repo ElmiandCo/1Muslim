@@ -9,7 +9,7 @@ const same=(value:unknown):value is Card[]=>Array.isArray(value)&&value.length==
 const slotOf=(order:Card[],kind:Card)=>order.indexOf(kind)+1;
 const rowSize=(kind:Card,detailExpanded:boolean,detailsCollapsed:boolean)=>{
  if(kind==="media")return "minmax(230px, 1fr)";
- if(kind==="speech")return "142px";
+ if(kind==="speech")return "128px";
  return detailsCollapsed?"58px":detailExpanded?"minmax(330px, 1.2fr)":"minmax(215px, .86fr)";
 };
 type BeforeMove={rects:Map<Card,DOMRect>;kind:Card;root:HTMLElement};
