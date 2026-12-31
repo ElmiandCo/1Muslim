@@ -180,8 +180,10 @@ function bindIntro(){
  }
  intro.hidden=false;
  const finish=()=>{
-  intro.hidden=true;
+  intro.classList.add("is-leaving");
+  window.setTimeout(()=>{intro.hidden=true},420);
   try{sessionStorage.setItem(INTRO_KEY,"1")}catch{}
+  document.dispatchEvent(new Event("muslimshop:intro-done"));
  };
  intro.addEventListener("click",finish);
  const skip=$("[data-intro-skip]",intro);
@@ -253,7 +255,102 @@ function bindAnalytics(){
  if(!ANALYTICS.enabled)document.documentElement.dataset.analytics="off";
 }
 
+function motionAllowed(){
+ if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)return false;
+ const connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
+ if(connection&&connection.saveData)return false;
+ return true;
+}
+
+function attachPromo(video){
+ if(!video||video.dataset.bound==="1")return;
+ const desktop=window.matchMedia("(min-width: 760px)").matches;
+ const webm=desktop?video.dataset.desktopWebm:video.dataset.mobileWebm;
+ const mp4=desktop?video.dataset.desktopMp4:video.dataset.mobileMp4;
+ video.innerHTML=`<source src="${webm}" type="video/webm"><source src="${mp4}" type="video/mp4">`;
+ video.dataset.bound="1";
+ video.addEventListener("loadeddata",()=>video.classList.add("is-ready"),{once:true});
+}
+
+function bindHeroCarousel(){
+ const root=$("[data-hero-carousel]");
+ if(!root)return;
+ const slides=$all("[data-hero-slide]",root);
+ const dots=$all("[data-hero-dot]",root);
+ const pause=$("[data-hero-pause]",root);
+ let index=0;
+ let paused=!motionAllowed();
+ const show=next=>{
+  index=(next+slides.length)%slides.length;
+  slides.forEach((slide,i)=>{
+   slide.hidden=i!==index;
+   slide.classList.toggle("is-active",i===index);
+   const video=$("[data-promo-video]",slide);
+   if(!video)return;
+   if(i===index&&!paused&&motionAllowed()){
+    attachPromo(video);
+    video.play().catch(()=>{});
+   }else video.pause();
+  });
+  dots.forEach((dot,i)=>{
+   dot.classList.toggle("is-active",i===index);
+   dot.setAttribute("aria-pressed",i===index?"true":"false");
+  });
+ };
+ const start=()=>{
+  if(!motionAllowed()){
+   paused=true;
+   if(pause){pause.hidden=true}
+   show(0);
+   return;
+  }
+  show(index);
+ };
+ if(pause)pause.addEventListener("click",()=>{
+  paused=!paused;
+  pause.setAttribute("aria-pressed",paused?"true":"false");
+  pause.textContent=paused?"Play":"Pause";
+  show(index);
+ });
+ for(const dot of dots)dot.addEventListener("click",()=>show(Number(dot.dataset.heroDot)));
+ let startX=0;
+ root.addEventListener("touchstart",event=>{startX=event.changedTouches[0].clientX},{passive:true});
+ root.addEventListener("touchend",event=>{
+  const delta=event.changedTouches[0].clientX-startX;
+  if(delta>40)show(index-1);
+  if(delta<-40)show(index+1);
+ },{passive:true});
+ const active=$("[data-promo-video]",slides[0]);
+ if(active)active.addEventListener("ended",()=>{if(!paused)show(index+1)});
+ for(const slide of slides){
+  const video=$("[data-promo-video]",slide);
+  if(video)video.loop=false;
+ }
+ document.addEventListener("muslimshop:intro-done",start);
+ if($("[data-intro]")?.hidden!==false)start();
+ else window.setTimeout(start,2600);
+}
+
+function bindWatchGuides(){
+ const blocks=$all("[data-watch-guide]");
+ if(!blocks.length)return;
+ if(!motionAllowed())return;
+ const observer=new IntersectionObserver(entries=>{
+  for(const entry of entries){
+   const video=$("[data-promo-video]",entry.target);
+   if(!video)continue;
+   if(entry.isIntersecting){
+    attachPromo(video);
+    video.play().catch(()=>{});
+   }else video.pause();
+  }
+ },{threshold:.35});
+ for(const block of blocks)observer.observe(block);
+}
+
 bindIntro();
+bindHeroCarousel();
+bindWatchGuides();
 bindReveal();
 bindNav();
 bindSaved();

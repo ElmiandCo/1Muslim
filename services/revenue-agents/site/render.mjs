@@ -3,6 +3,7 @@ import {AMAZON_ASSOCIATE_TAG} from "../affiliate-links.mjs";
 import {IMAGE_CREDITS,PAGE_IMAGES,collectionImage,guideImages,ogImage,picture} from "./images.mjs";
 import {SITE_ORIGIN} from "./config.mjs";
 import {CATEGORIES,GIFT_BANDS,GIFT_COLLECTIONS,GIFT_RECIPIENTS,OCCASIONS,PICKS,SHOP_OCCASIONS,TYPES,categoryById,categoryPath,giftAmazonUrl,giftFinder,giftPath,pickAmazonUrl,pickPath,relatedPicks} from "./catalog.mjs";
+import {PROMO_CLIPS,clipByHref,clipSources} from "./clips.mjs";
 
 export {SITE_ORIGIN};
 export const SITE_NAME="Muslim Shop";
@@ -131,6 +132,41 @@ function optionList(values,label){
  return `<option value="">${esc(label)}</option>`+values.map(value=>`<option value="${esc(value)}">${esc(value)}</option>`).join("");
 }
 
+function promoVideo(clip,{eager=false}={}){
+ const sources=clipSources(clip);
+ const poster=picture(clip.posterImage,{eager,className:eager?"hero-image":"watch-poster",sizes:eager?"(min-width: 900px) 28rem, 100vw":"(min-width: 760px) 22rem, 100vw"});
+ return `<div class="promo-frame">
+${poster}
+<video class="promo-video" muted loop playsinline preload="metadata" poster="${esc(sources.poster)}" data-promo-video data-mobile-webm="${esc(sources.mobileWebm)}" data-mobile-mp4="${esc(sources.mobileMp4)}" data-desktop-webm="${esc(sources.desktopWebm)}" data-desktop-mp4="${esc(sources.desktopMp4)}" aria-label="${esc(clip.title)}"></video>
+</div>`;
+}
+
+function heroCarousel(){
+ const slides=PROMO_CLIPS.map((clip,index)=>`<figure class="hero-slide${index?"":" is-active"}" data-hero-slide ${index?"hidden":""}>
+${promoVideo(clip,{eager:index===0})}
+<figcaption><a href="${esc(clip.href)}">${esc(clip.title)}</a></figcaption>
+</figure>`).join("");
+ const dots=PROMO_CLIPS.map((clip,index)=>`<button type="button" class="hero-dot${index?"":" is-active"}" data-hero-dot="${index}" aria-label="Show ${esc(clip.title)}" aria-pressed="${index?"false":"true"}"></button>`).join("");
+ return `<div class="hero-media" data-hero-carousel>
+${slides}
+<div class="hero-controls">
+<button type="button" class="hero-pause" data-hero-pause aria-pressed="false">Pause</button>
+<div class="hero-dots" aria-label="Promo clips">${dots}</div>
+</div>
+</div>`;
+}
+
+function watchGuide(href){
+ const clip=clipByHref(href);
+ if(!clip)return "";
+ return `<section class="watch-guide" data-watch-guide>
+<h2>Watch the guide</h2>
+<p class="note">${esc(clip.title)}. The clip uses licensed photographs from this site. It is an ad for Muslim Shop.</p>
+${promoVideo(clip)}
+<p><a href="${esc(clip.href)}">${esc(clip.title)}</a></p>
+</section>`;
+}
+
 function giftFinderSection(){
  const recipients=GIFT_RECIPIENTS.map(item=>`<option value="${esc(item.id)}">${esc(item.label)}</option>`).join("");
  const bands=GIFT_BANDS.map(item=>`<option value="${esc(item.id)}">${esc(item.label)}</option>`).join("");
@@ -170,7 +206,7 @@ export function renderHome(content){
 <a class="button ghost" href="/categories.html">Shop Collections</a>
 </div>
 </div>
-<div class="hero-media">${picture(PAGE_IMAGES.homeHero,{eager:true,className:"hero-image",sizes:"(min-width: 900px) 46vw, 100vw"})}</div>
+${heroCarousel()}
 </div>
 </section>
 <section class="carousel-band reveal" aria-labelledby="categories-title"><div class="wrap section-head"><h2 id="categories-title">Categories</h2><a href="/categories.html">See all</a></div>${categoryRail()}</section>
@@ -202,7 +238,7 @@ export function renderCategory(category,content){
   path:categoryPath(category.id),
   disclosure:content.disclosure,
   imageId:category.imageId,
-  body:`<article class="category-page" data-collection-page="${esc(category.id)}"><div class="category-hero">${picture(category.imageId,{eager:true,className:"cover",sizes:"100vw"})}</div><div class="wrap"><p class="eyebrow">Category</p><h1>${esc(category.title)}</h1><p>${esc(category.blurb)}</p><p class="note">These are curated shopping searches. Open a pick for details, or shop the search on Amazon.</p><div class="masonry">${picks.map(pickCard).join("\n")}</div><p class="disclosure">${esc(content.disclosure)}</p></div></article>`
+  body:`<article class="category-page" data-collection-page="${esc(category.id)}"><div class="category-hero">${picture(category.imageId,{eager:true,className:"cover",sizes:"100vw"})}</div><div class="wrap"><p class="eyebrow">Category</p><h1>${esc(category.title)}</h1><p>${esc(category.blurb)}</p><p class="note">These are curated shopping searches. Open a pick for details, or shop the search on Amazon.</p>${watchGuide(categoryPath(category.id))}<div class="masonry">${picks.map(pickCard).join("\n")}</div><p class="disclosure">${esc(content.disclosure)}</p></div></article>`
  });
 }
 
@@ -290,7 +326,7 @@ export function renderGift(gift,content){
   path:giftPath(gift.id),
   disclosure:content.disclosure,
   imageId:picks[0]?.imageIds[0]||"gift",
-  body:`<article class="wrap" data-collection-page="${esc(gift.id)}"><p class="eyebrow">Gift collection</p><h1>${esc(gift.title)}</h1><p>${esc(gift.blurb)}</p><p>${shopLink(giftAmazonUrl(gift),"Shop this gift search on Amazon")}</p><p class="disclosure">${esc(content.disclosure)}</p><div class="masonry">${picks.map(pickCard).join("\n")}</div></article>`
+  body:`<article class="wrap" data-collection-page="${esc(gift.id)}"><p class="eyebrow">Gift collection</p><h1>${esc(gift.title)}</h1><p>${esc(gift.blurb)}</p><p>${shopLink(giftAmazonUrl(gift),"Shop this gift search on Amazon")}</p><p class="disclosure">${esc(content.disclosure)}</p>${watchGuide(giftPath(gift.id))}<div class="masonry">${picks.map(pickCard).join("\n")}</div></article>`
  });
 }
 

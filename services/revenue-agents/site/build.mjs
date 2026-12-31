@@ -55,6 +55,7 @@ export function buildSite(outDir=DIST){
  writeTo("catalog.json",JSON.stringify(publicCatalog())+"\n");
  for(const file of ["styles.css","app.js","saved.mjs","analytics.mjs","favicon.svg","icon.svg"])cpSync(join(here,file),join(target,file));
  cpSync(join(here,"images"),join(target,"images"),{recursive:true});
+ cpSync(join(here,"media"),join(target,"media"),{recursive:true});
  writeFileSync(join(target,"build-manifest.json"),JSON.stringify({pages:paths,origin:SITE_ORIGIN},null,2)+"\n");
  if(target===DIST){
   rmSync(PUBLIC,{recursive:true,force:true});

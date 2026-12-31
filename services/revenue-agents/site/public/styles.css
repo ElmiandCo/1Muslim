@@ -45,6 +45,7 @@ h2{font-size:clamp(1.45rem,3vw,2.05rem)}
  background:var(--navy);color:var(--ivory);
 }
 .intro[hidden]{display:none}
+.intro.is-leaving{opacity:0;transition:opacity .4s ease}
 .intro-skip{
  position:absolute;top:1rem;right:1rem;
  min-height:44px;padding:.5rem .9rem;
@@ -88,8 +89,23 @@ h2{font-size:clamp(1.45rem,3vw,2.05rem)}
 .hero-pattern .pattern:last-child{bottom:-3rem;left:-3rem}
 .hero-grid{position:relative;display:grid;gap:1.2rem}
 .hero .lede,.hero .eyebrow{color:#efe6d6}
-.hero-media{border:1px solid rgba(196,164,106,.55);border-radius:28px;overflow:hidden;box-shadow:var(--shadow)}
-.hero-image{width:100%;aspect-ratio:4/5;object-fit:cover}
+.hero-media{border:1px solid rgba(196,164,106,.55);border-radius:28px;overflow:hidden;box-shadow:var(--shadow);background:var(--navy)}
+.hero-image,.watch-poster,.promo-video{width:100%;aspect-ratio:4/5;object-fit:cover}
+.promo-frame{position:relative}
+.promo-video{position:absolute;inset:0;height:100%;background:transparent}
+.promo-video:not(.is-ready){opacity:0;pointer-events:none}
+.hero-slide{margin:0}
+.hero-slide figcaption{padding:.7rem .9rem 0;background:var(--navy)}
+.hero-slide figcaption a{color:var(--gold);text-decoration:none;font-family:"Palatino Linotype",Palatino,Georgia,serif}
+.hero-controls{display:flex;justify-content:space-between;align-items:center;gap:.6rem;padding:.7rem .8rem .85rem;background:var(--navy)}
+.hero-pause,.hero-dot{border:1px solid var(--gold);background:transparent;color:var(--ivory);cursor:pointer}
+.hero-pause{min-height:40px;border-radius:999px;padding:.35rem .8rem;font:inherit}
+.hero-dots{display:flex;gap:.4rem}
+.hero-dot{width:44px;height:44px;border-radius:50%;padding:0;background:transparent;box-shadow:inset 0 0 0 12px transparent}
+.hero-dot::after{content:"";display:block;width:12px;height:12px;margin:15px auto;border-radius:50%;border:1px solid var(--gold)}
+.hero-dot.is-active::after{background:var(--gold)}
+.watch-guide{margin:1.2rem 0}
+.watch-guide .promo-frame{max-width:22rem;border:1px solid var(--line);border-radius:22px;overflow:hidden}
 .eyebrow{color:var(--gold-deep);text-transform:uppercase;letter-spacing:.16em;font-size:.75rem;font-weight:700}
 .lede{font-size:1.08rem;color:var(--muted);max-width:36rem}
 .hero-actions,.pick-actions,.link-row{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
@@ -176,6 +192,7 @@ html.reveal-ready .reveal.is-in{opacity:1;transform:none}
  .desk-nav{display:flex}
  .mobile-nav{display:none}
  .hero-grid{grid-template-columns:1.05fr .95fr;align-items:center;padding:1.4rem 0}
+ .hero-image,.watch-poster,.promo-video{aspect-ratio:4/5}
  .masonry{columns:2}
  .gift-grid,.occasion-grid{grid-template-columns:repeat(2,1fr)}
  .category-grid{grid-template-columns:repeat(3,1fr)}
@@ -203,4 +220,5 @@ html.reveal-ready .reveal.is-in{opacity:1;transform:none}
  .pick-card:hover,.pick-card:hover .pick-image{transform:none}
  .intro{display:none!important}
  html.reveal-ready .reveal{opacity:1;transform:none}
+ .promo-video{display:none!important}
 }

@@ -247,6 +247,48 @@ test("v3 storefront keeps the intro, occasion shop and gift finder honest",()=>{
  }
 });
 
+test("promo clips stay local, captioned and placed on the matching pages",()=>{
+ const dir=mkdtempSync(join(tmpdir(),"revenue-site-clips-"));
+ try{
+  buildSite(dir);
+  const home=readFileSync(join(dir,"index.html"),"utf8");
+  assert.match(home,/data-hero-carousel/);
+  assert.match(home,/data-hero-pause/);
+  assert.match(home,/data-hero-dot="4"/);
+  assert.match(home,/<img class="hero-image"[^>]*fetchpriority="high"/);
+  assert.match(home,/Three Ramadan 2027 gift ideas/);
+  assert.match(home,/href="\/categories\/gifts.html"/);
+  assert.equal((home.match(/data-promo-video/g)||[]).length,5);
+  assert.match(home,/muted loop playsinline preload="metadata"/);
+  assert.doesNotMatch(home,/<video\b[^>]*\ssrc=/);
+  const gifts=readFileSync(join(dir,"categories/gifts.html"),"utf8");
+  const mats=readFileSync(join(dir,"categories/prayer-mats.html"),"utf8");
+  const abayas=readFileSync(join(dir,"categories/abayas.html"),"utf8");
+  const newcomers=readFileSync(join(dir,"gifts/new-muslims.html"),"utf8");
+  const wedding=readFileSync(join(dir,"gifts/wedding.html"),"utf8");
+  for(const html of [gifts,mats,abayas,newcomers,wedding]){
+   assert.match(html,/Watch the guide/);
+   assert.match(html,/data-watch-guide/);
+   assert.match(html,/data-promo-video/);
+  }
+  const app=readFileSync(join(dir,"app.js"),"utf8");
+  assert.match(app,/saveData/);
+  assert.match(app,/prefers-reduced-motion/);
+  const css=readFileSync(join(dir,"styles.css"),"utf8");
+  assert.match(css,/prefers-reduced-motion:reduce/);
+  assert.match(css,/\.promo-video\{display:none!important\}/);
+  for(const id of ["ramadan-gifts","new-muslim","prayer-mat","eid-abaya","wedding-gifts"]){
+   for(const file of [`${id}-720x1280.webm`,`${id}-720x1280.mp4`,`${id}-720x900.webm`,`${id}-720x900.mp4`,`${id}-poster.webp`]){
+    const path=join(dir,"media",file);
+    assert.equal(statSync(path).isFile(),true,file);
+    assert.ok(statSync(path).size<1_600_000,file+" is too large");
+   }
+  }
+ }finally{
+  rmSync(dir,{recursive:true,force:true});
+ }
+});
+
 test("traffic plans reference built guide paths",()=>{
  const dir=mkdtempSync(join(tmpdir(),"revenue-site-traffic-"));
  try{
