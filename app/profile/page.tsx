@@ -1245,7 +1245,7 @@ const [avatarPage,setAvatarPage]=useState(0);
   </div>
  </section>}
     {tab==="header"&&<ProfileSpotlightEditor userId={profile.id}/>}
-    {tab==="billing"&&<ProfileBillingUsage/>}
+    {tab==="billing"&&<><ProfileSubscriptionStatus/><ProfileBillingUsage/></>}
     <section className="profileMyPostsSection" aria-label="My posts and media">
      <button type="button" className="profileMyPostsToggle" aria-expanded={myPostsOpen} aria-controls="profile-my-posts-drawer" onClick={()=>setMyPostsOpen(open=>!open)}>
       <span>My Posts</span><span className="profileMyPostsChevron" aria-hidden="true">{myPostsOpen?"−":"＋"}</span>
