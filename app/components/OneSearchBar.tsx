@@ -6,9 +6,9 @@ export default function OneSearchBar() {
     <div className={styles.inputRow}><span aria-hidden="true" className={styles.icon}>⌕</span>
       <input type="search" name="q" minLength={2} maxLength={120} required
         aria-label="Search the worldwide web and 1Muslim"
-        placeholder="Search anything across the world…"/>
+        placeholder="Search anything…"/>
       <button type="submit">Search <span aria-hidden="true">↗</span></button>
     </div>
-    <p>Global results, with Muslim-relevant sources highlighted · Browse without signing in</p>
+    <p>Search the open web and 1Muslim · Browse without signing in</p>
   </form>;
 }
