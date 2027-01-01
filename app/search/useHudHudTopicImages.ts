@@ -59,20 +59,35 @@ const inflight=new Map<string,Lookup>();
 function subscribe(lookup:Lookup,signal?:AbortSignal){
  lookup.users++;
  const issued=generation;
- let done=false;
- const leave=()=>{
-  if(done)return;
-  done=true;signal?.removeEventListener("abort",leave);lookup.users--;
-  // Give the newly mounted presentation a chance to adopt a shared lookup.
-  queueMicrotask(()=>{if(!lookup.users)lookup.controller.abort()});
- };
- signal?.addEventListener("abort",leave,{once:true});
- // A shared request can finish after a consumer switches turns or after
- // cache invalidation even if its transport ignores abort. Live consumers
- // retain the shared request; cancelled consumers never receive its images.
- return lookup.promise.then(images=>
-  signal?.aborted||lookup.controller.signal.aborted||issued!==generation?[]:images
- ).finally(leave);
+ const transport=lookup.controller.signal;
+ return new Promise<HudHudImage[]>((resolve,reject)=>{
+  let done=false;
+  const leave=()=>{
+   if(done)return;
+   done=true;
+   signal?.removeEventListener("abort",cancel);
+   transport.removeEventListener("abort",cancel);
+   lookup.users--;
+   // Give a newly mounted presentation a chance to adopt the shared lookup.
+   queueMicrotask(()=>{if(!lookup.users)lookup.controller.abort()});
+  };
+  const cancel=()=>{if(!done){leave();resolve([])}};
+  const stale=()=>signal?.aborted||transport.aborted||issued!==generation;
+  signal?.addEventListener("abort",cancel,{once:true});
+  transport.addEventListener("abort",cancel,{once:true});
+  // Release cancelled consumers immediately even if fetch ignores abort.
+  // Keep the rejection handler attached for late provider errors.
+  lookup.promise.then(images=>{
+   if(done)return;
+   if(stale()){cancel();return}
+   leave();resolve(images);
+  },error=>{
+   if(done)return;
+   if(stale()){cancel();return}
+   leave();reject(error);
+  });
+  if(stale())cancel();
+ });
 }
 const TTL=180_000;
 

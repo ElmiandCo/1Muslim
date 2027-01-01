@@ -2142,3 +2142,43 @@ test("Invalidated image revision probes cannot certify or clear a replacement ge
  requests[2]("new-policy");
  assert.equal(await next,"new-policy");
 });
+
+test("Cancelled image consumers settle without waiting for an abort-ignoring transport",async()=>{
+ const source=readFileSync(new URL("../app/search/useHudHudTopicImages.ts",import.meta.url),"utf8");
+ const subscribe=source.match(/function subscribe\(lookup:Lookup,signal\?:AbortSignal\)\{[\s\S]*?\n\}/)?.[0]
+  .replace("lookup:Lookup,signal?:AbortSignal","lookup,signal").replace("new Promise<HudHudImage[]>","new Promise");
+ assert.ok(subscribe);
+ const runtime=new Function("queueMicrotask","let generation=0;"+subscribe+";return {subscribe,invalidate:()=>generation++};")(queueMicrotask);
+ const defer=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b});return {promise,resolve,reject,controller:new AbortController(),users:0}};
+ const tick=async()=>{for(let i=0;i<8;i++)await Promise.resolve()};
+ const job=defer(),a=new AbortController(),b=new AbortController();
+ let aResult="waiting",bResult="waiting";
+ const first=runtime.subscribe(job,a.signal).then(value=>{aResult=value});
+ const second=runtime.subscribe(job,b.signal).then(value=>{bResult=value});
+ a.abort();await tick();
+ assert.deepEqual(aResult,[]);
+ assert.equal(job.users,1);
+ assert.equal(job.controller.signal.aborted,false);
+ assert.equal(bResult,"waiting");
+ job.resolve(["fresh"]);await Promise.all([first,second]);
+ assert.deepEqual(bResult,["fresh"]);
+ assert.equal(job.users,0);
+ const timedOut=defer();let result="waiting";
+ const pending=runtime.subscribe(timedOut).then(value=>{result=value});
+ timedOut.controller.abort();await tick();
+ assert.deepEqual(result,[]);
+ assert.equal(timedOut.users,0);
+ timedOut.reject(new Error("late provider rejection"));await pending;await tick();
+ assert.deepEqual(result,[]);
+ const failure=defer(),failed=runtime.subscribe(failure);
+ failure.reject(new Error("provider error"));
+ await assert.rejects(failed,/provider error/);
+ const invalidated=defer(),old=runtime.subscribe(invalidated);
+ runtime.invalidate();invalidated.resolve(["obsolete"]);
+ assert.deepEqual(await old,[]);
+ const last=defer(),only=new AbortController();
+ const cancelled=runtime.subscribe(last,only.signal);
+ only.abort();assert.deepEqual(await cancelled,[]);await tick();
+ assert.equal(last.controller.signal.aborted,true);
+ last.resolve(["ignored"]);
+});
