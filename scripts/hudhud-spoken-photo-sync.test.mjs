@@ -510,3 +510,23 @@ test("Commons file page spelling variants share one original across spoken subje
  assert.equal(assigned.get(salah.query.toLowerCase()),prayer);
  assert.equal(assigned.get(halal.query.toLowerCase()),meal);
 });
+
+test("Provider pools join URL and Commons page aliases before reserving narration visuals",()=>{
+ const {interleaveHudHudProviderPhotos:interleave,excludeHudHudRankedProviderPhotos:exclude}=filmstripModule.exports;
+ const file="https://commons.wikimedia.org/wiki/File:";
+ const a={imageUrl:"https://img.example/prayer.jpg?w=300",pageUrl:file+"Prayer.jpg"};
+ const b={imageUrl:"https://img.example/prayer.jpg?w=600",pageUrl:"https://example.com/article"};
+ const c={imageUrl:"https://other.example/prayer.jpg",pageUrl:file+"Prayer.jpg"};
+ const d={imageUrl:"https://other.example/prayer.jpg?w=600",pageUrl:file+"Another_name.jpg"};
+ const e={imageUrl:"https://third.example/prayer.jpg",pageUrl:file+"Another_name.jpg"};
+ const meal={imageUrl:"https://img.example/meal.jpg",pageUrl:"https://example.com/article"};
+ const learning={imageUrl:"https://img.example/learning.jpg",pageUrl:"https://example.com/article"};
+ assert.deepEqual(interleave([[a,meal],[b,learning]]),[a,meal,learning]);
+ assert.deepEqual(interleave([[a,c,e],[b,d,meal]]),[a,meal]);
+ assert.deepEqual(exclude([b,c,d,e,meal],[a]),[meal]);
+ assert.deepEqual(interleave([[a,c,meal]],x=>x!==a),[c,meal]);
+ assert.deepEqual(interleave([[a,b,meal,learning]],x=>x!==a),[b,meal,learning]);
+ assert.deepEqual(interleave([[meal,learning]]),[meal,learning]);
+ assert.deepEqual(exclude([meal,learning],[a]),[meal,learning]);
+ assert.equal(interleave([Array.from({length:61},(_,i)=>({imageUrl:"https://img.example/"+i+".jpg",pageUrl:""}))]).length,60);
+});

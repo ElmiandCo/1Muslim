@@ -113,22 +113,49 @@ export function hudHudCommonsFileIdentity(raw?:string):string|null{
 export function hudHudProviderPhotoAssetKey(photo:{imageUrl:string;pageUrl:string}):string{
  return hudHudCommonsFileIdentity(photo.pageUrl)||hudHudPhotoAssetKey(photo.imageUrl);
 }
+/** Resolve both display URL and Commons File page to one original asset
+ * within the candidate pool. Ordinary article pages can contain many images.
+ * Preserve URL aliases even when only one source record supplies a page. */
+export function hudHudPhotoPoolIdentity(photos:readonly {imageUrl:string;pageUrl?:string}[],assetKey:(url:string)=>string=hudHudPhotoAssetKey){
+ const parents=new Map<string,string>();
+ const root=(key:string):string=>{
+  let current=key;
+  while(parents.has(current))current=parents.get(current)!;
+  return current;
+ };
+ const pageOwners=new Map<string,string>();
+ for(const photo of photos){
+  const key=assetKey(photo.imageUrl);
+  const page=hudHudCommonsFileIdentity(photo.pageUrl);
+  if(!key||!page)continue;
+  const earlier=pageOwners.get(page);
+  if(!earlier){pageOwners.set(page,key);continue}
+  const first=root(earlier),current=root(key);
+  if(current!==first)parents.set(current,first);
+ }
+ return (photo:{imageUrl:string})=>root(assetKey(photo.imageUrl));
+}
+
 export function interleaveHudHudProviderPhotos<T extends {imageUrl:string;pageUrl:string}>(groups:readonly (readonly T[])[],eligible:(photo:T)=>boolean=()=>true):T[]{
- const seen=new Set<string>(),out:T[]=[];
+ const ordered:T[]=[];
  for(let i=0;i<60;i++)for(const group of groups){
   const photo=group[i];
-  // Reject unsuitable source records before they can reserve an original.
-  if(!photo||!eligible(photo))continue;
-  const id=hudHudProviderPhotoAssetKey(photo);
-  if(seen.has(id))continue;
+  if(photo&&eligible(photo))ordered.push(photo);
+ }
+ const identity=hudHudPhotoPoolIdentity(ordered);
+ const seen=new Set<string>(),out:T[]=[];
+ for(const photo of ordered){
+  const id=identity(photo);
+  if(!id||seen.has(id))continue;
   seen.add(id);out.push(photo);
   if(out.length>=110)return out;
  }
  return out;
 }
 export function excludeHudHudRankedProviderPhotos<T extends {imageUrl:string;pageUrl:string}>(sources:readonly T[],ranked:readonly T[]):T[]{
- const seen=new Set(ranked.map(hudHudProviderPhotoAssetKey));
- return sources.filter(photo=>!seen.has(hudHudProviderPhotoAssetKey(photo)));
+ const identity=hudHudPhotoPoolIdentity([...ranked,...sources]);
+ const seen=new Set(ranked.map(identity));
+ return sources.filter(photo=>!seen.has(identity(photo)));
 }
 const key=hudHudPhotoAssetKey;
 /** Allocate only caller-vetted photos, retaining preference order unless moving an

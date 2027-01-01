@@ -4,7 +4,7 @@ import {hudHudVisualKeywordCues,type HudHudKeywordCue} from "./hudhud-visual-key
 import {hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches,hudHudScreenPortraitSubject,hudHudScreenPortraitCaptionMatches} from "./hudhud-screen-media.ts";
 import {hudHudExactPublicEntityCaptionMatches} from "./hudhud-exact-public-entities.ts";
 import {hudHudMediaTitleMatchesCaption} from "./hudhud-scene-topics.ts";
-import {hudHudPhotoAssetKey,hudHudCommonsFileIdentity} from "./hudhud-smart-photo-filmstrip.ts";
+import {hudHudPhotoAssetKey,hudHudPhotoPoolIdentity as hudHudCueAssetKeys} from "./hudhud-smart-photo-filmstrip.ts";
 
 /** This is only an in-memory visual decision. The first-party storyboard's
  * activeChar is a real browser speech boundary where supported, otherwise its
@@ -21,29 +21,6 @@ export function hudHudImageResponseMatches(expected:string,actual:unknown):boole
 
 export type HudHudCueImage={title:string;imageUrl:string;thumbnailUrl?:string;source?:string;pageUrl?:string};
 export type HudHudSpokenPhoto<T extends HudHudCueImage>={cue:HudHudKeywordCue;photo:T};
-/** Resolve both display URL and Commons File page to one original asset
- * within the candidate pool. Ordinary article pages can contain many images.
- * Preserve URL aliases even when only one source record supplies a page. */
-function hudHudCueAssetKeys(photos:readonly HudHudCueImage[],assetKey:(url:string)=>string){
- const parents=new Map<string,string>();
- const root=(key:string):string=>{
-  let current=key;
-  while(parents.has(current))current=parents.get(current)!;
-  return current;
- };
- const pageOwners=new Map<string,string>();
- for(const photo of photos){
-  const key=assetKey(photo.imageUrl);
-  const page=hudHudCommonsFileIdentity(photo.pageUrl);
-  if(!key||!page)continue;
-  const earlier=pageOwners.get(page);
-  if(!earlier){pageOwners.set(page,key);continue}
-  const first=root(earlier),current=root(key);
-  if(current!==first)parents.set(current,first);
- }
- return (photo:HudHudCueImage)=>root(assetKey(photo.imageUrl));
-}
-
 /** Explore may contain later narration photos or resized copies of one asset.
  * Skip the first planned lookup only when three distinct, already vetted
  * shared photos actually cover that opening subject. */
