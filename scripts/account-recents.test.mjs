@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {readDrawerOrbPose,planDrawerOrbPath,sampleDrawerOrbPath,reverseDrawerOrbPath} from "../app/search/home-drawer-orb.mjs";
 import {recentTargetForLocation,recentTargetView,decodeRecentTarget,recentStorageKey,appendAccountRecent,readAccountRecents,groupAccountRecents,ACCOUNT_RECENTS_MAX,ACCOUNT_RECENTS_MAX_AGE} from "../app/lib/account-recents.mjs";
 const id="00000000-0000-4000-8000-000000000001",other="00000000-0000-4000-8000-000000000002";
 test("first-party routes use explicit deep links without copying search, identity or secret data",()=>{
@@ -67,4 +68,46 @@ test("clean 1LiveReCents shell does not turn owner verification into fake activi
  assert.doesNotMatch(drawer,/new (?:AudioContext|MediaRecorder)|getUserMedia\(/);
  assert.match(drawer,/onClick=\{\(\)=>navigate\("\/drive"\)\}/);
  assert.match(css,/prefers-reduced-motion:reduce/);
+});
+
+test("real drawer orb route shrinks, clears the exposed edge, follows slot height, and reverses",()=>{
+ const from={x:180,y:570,r:65},to={x:46,y:270,r:20};
+ const panel={left:0,right:320,top:0,bottom:820},view={left:0,right:390,top:0,bottom:844};
+ const path=planDrawerOrbPath(from,to,panel,view);
+ assert.equal(path.length,5);
+ assert.equal(path[0].r,65);
+ assert.equal(path[1].r,20);
+ assert.ok(path[2].x-path[2].r>panel.right);
+ assert.equal(path[2].x,path[3].x);
+ assert.ok(path[3].y<path[2].y);
+ assert.equal(path[3].y,to.y);
+ assert.deepEqual(sampleDrawerOrbPath(path,1),{...to,t:1});
+ const reverse=reverseDrawerOrbPath(path);
+ assert.deepEqual(sampleDrawerOrbPath(reverse,0),{...to,t:0});
+ assert.deepEqual(sampleDrawerOrbPath(reverse,1),{...from,t:1});
+ for(let n=0;n<=100;n++){const p=sampleDrawerOrbPath(path,n/100);assert.ok(Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.r>0)}
+ const right=planDrawerOrbPath(from,{x:344,y:270,r:20},{left:70,right:390,top:0,bottom:820},view);
+ assert.ok(right[2].x+right[2].r<70);
+ const tight=planDrawerOrbPath(from,to,{...panel,right:385},view);
+ assert.equal(tight.length,2);
+ assert.deepEqual(readDrawerOrbPose("translate3d(10px, -20px, 0px) scale(0.5)",{left:10,top:30,width:300,height:500}),{x:170,y:260,r:50.25});
+ assert.equal(readDrawerOrbPose("none",{left:0,top:0,width:390,height:844}),null);
+ assert.equal(readDrawerOrbPose("translate3d(0px,0px,0) scale(0)",{left:0,top:0,width:390,height:844}),null);
+});
+test("drawer moves existing renderer only, cleans top layer and retains real callbacks",()=>{
+ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const drawer=read("app/search/HomeAccountDrawer.tsx"),flight=read("app/search/home-drawer-orb.mjs"),css=read("app/search/home-account-drawer.css");
+ assert.match(drawer,/opener\.current\?\.closest<HTMLElement>\("main\.smhPage"\)/);
+ assert.match(drawer,/mountDrawerOrbFlight\(\{root,target,panel,isBlocked:/);
+ assert.match(drawer,/dockFlight\.current\?\.close\(\)/);
+ assert.match(drawer,/dockFlight\.current\?\.dispose\(\)/);
+ assert.match(flight,/matches\.length===1/);
+ assert.match(flight,/entry\.layer\.showPopover\(\)/);
+ assert.match(flight,/old\.layer\.hidePopover\(\)/);
+ assert.match(flight,/window\.addEventListener\("pagehide",dispose\)/);
+ assert.match(flight,/motion\.matches\?1:/);
+ assert.match(flight,/!inBounds\(tb,pb\)/);
+ assert.doesNotMatch(flight,/cloneNode\(|appendChild\(|getUserMedia\(|new AudioContext|fetch\(/);
+ assert.match(css,/--hh-recents-transform\)!important/);
+ assert.match(css,/\.hhOrbHandle\{visibility:hidden!important;pointer-events:none!important\}/);
 });

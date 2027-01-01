@@ -1,10 +1,11 @@
 "use client";
-import {useEffect,useRef,useState,type ReactNode,type RefObject,type PointerEvent as ReactPointerEvent,type MouseEvent as ReactMouseEvent,type CSSProperties} from "react";
+import {useEffect,useLayoutEffect,useRef,useState,type ReactNode,type RefObject,type PointerEvent as ReactPointerEvent,type MouseEvent as ReactMouseEvent,type CSSProperties} from "react";
 import {createPortal} from "react-dom";
 import SocialConnectionsWidget from "../components/SocialConnectionsWidget";
 import HomeSavedChats from "./HomeSavedChats";
 import AccountRecentGroups from "./AccountRecentGroups";
 import AccountIncomingRecents from "./AccountIncomingRecents";
+import {mountDrawerOrbFlight} from "./home-drawer-orb.mjs";
 import {visibleHomeRequestActivity,type HomeRequestActivityState} from "./home-request-activity.mjs";
 import {syncHomeDrawerMotion,drawerPrivateScope,drawerBoundaryFocus,drawerDragOffset,drawerShouldClose,type HomeDrawerMotion,type DrawerFocusPosition} from "./home-drawer-motion.mjs";
 function LrcIcon({kind}:{kind:"home"|"bell"|"messages"|"files"|"settings"|"plugins"|"connections"|"privacy"}){
@@ -156,6 +157,17 @@ export default function HomeAccountDrawer({audio,hudHudDock,onSignOutRequest,ope
  const firstControl=useRef<HTMLButtonElement>(null);
  const lastControl=useRef<HTMLButtonElement>(null);
  const drawer=useRef<HTMLElement>(null);
+ const dockTarget=useRef<HTMLButtonElement>(null);
+ const dockFlight=useRef<ReturnType<typeof mountDrawerOrbFlight>|null>(null);
+ const dockEnabled=Boolean(hudHudDock);
+ useLayoutEffect(()=>{
+  if(!open||!dockEnabled){dockFlight.current?.close();return}
+  const root=opener.current?.closest<HTMLElement>("main.smhPage"),target=dockTarget.current,panel=drawer.current;
+  if(!mounted||!root||!target||!panel)return;
+  dockFlight.current?.dispose();
+  dockFlight.current=mountDrawerOrbFlight({root,target,panel,isBlocked:()=>homeDrawerIsBlocked()||Boolean(document.querySelector('.sf-wrap,[role="dialog"][aria-modal="true"]'))});
+ },[open,mounted,dockEnabled,opener]);
+ useLayoutEffect(()=>()=>{dockFlight.current?.dispose();dockFlight.current=null},[]);
  const restoreAfterBlock=useRef(false);
  const closeRef=useRef(onClose);closeRef.current=onClose;
  const drag=useDrawerDismissDrag(open,drawer,()=>{if(!homeDrawerIsBlocked())closeRef.current()});
@@ -262,7 +274,7 @@ export default function HomeAccountDrawer({audio,hudHudDock,onSignOutRequest,ope
     <button type="button" className="smhDrawerRow" onClick={()=>settings("home")}><span className="smhDrawerIcon" aria-hidden="true"><LrcIcon kind="settings"/></span><span>Settings</span><i aria-hidden="true">›</i></button>
    </nav>
    {/* The existing Home renderer owns the visible orb. This is only its physical, accessible target. */}
-   {hudHudDock&&<button type="button" className="smhDrawerHudHudDock" data-hudhud-drawer-dock="true" data-listening={hudHudDock.listening?"true":"false"} aria-label={hudHudDock.listening?"HudHud is listening":"Talk to HudHud"} disabled={hudHudDock.disabled} onClick={hudHudDock.onListen}/>}
+   {hudHudDock&&<button type="button" ref={dockTarget} className="smhDrawerHudHudDock" data-hudhud-drawer-dock="true" data-listening={hudHudDock.listening?"true":"false"} aria-label={hudHudDock.listening?"HudHud is listening":"Talk to HudHud"} disabled={hudHudDock.disabled} onClick={hudHudDock.onListen}><span aria-hidden="true">{hudHudDock.listening?"Listening":"Talk to HudHud"}</span></button>}
    <h2 className="smhRecentScreenReader">1LiveReCents</h2>
    {open&&(guest||privateScope)&&<HomeRequestActivity state={requestActivity} ownerId={guest?null:privateScope} sessionId={requestSessionId} onSelect={onSelectActivity?async id=>{const selected=await onSelectActivity(id);if(selected)onClose();return selected}:undefined}/>}
    {!privateScope&&<p className="smhDrawerEmpty">Sign in for your recent app activity.</p>}
