@@ -679,18 +679,18 @@ test("member parallel public research does not take ownership from private Stori
 test("actual mounted hero attachment invalidates same-URL readiness before its own decode",()=>{
  const source=readFileSync(new URL("../app/search/SearchHudHudCardStack.tsx",import.meta.url),"utf8");
  const callback=source.slice(source.indexOf(" const commitHomePhotoElement="),source.indexOf(" const isCurrentHomePhoto="));
- const element={current:null},attempt={current:null},decode={current:null};
- const attachments=[];const commit=new Function("useCallback","homePhotoElement","homePhotoAttempt","homePhotoDecode","setMountedHomePhoto",callback.replace("(node:HTMLImageElement|null)","(node)")+"\nreturn commitHomePhotoElement;")(fn=>fn,element,attempt,decode,value=>attachments.push(value));
+ const element={current:null},attempt={current:null},settled={current:null},decode={current:null};
+ const attachments=[];const commit=new Function("useCallback","homePhotoElement","homePhotoAttempt","settledHomePhotoAttempt","homePhotoDecode","setMountedHomePhoto",callback.replace("(node:HTMLImageElement|null)","(node)")+"\nreturn commitHomePhotoElement;")(fn=>fn,element,attempt,settled,decode,value=>attachments.push(value));
  const mount=()=>({dataset:{ready:"true"},currentSrc:"/cat.webp",isConnected:true,complete:true,naturalWidth:100,naturalHeight:100});
  const old=mount(),replacement=mount();
  commit(old);
  assert.equal(old.dataset.ready,"false");
  const first=attachments.at(-1);
  const oldAttempt={line:{},frameKey:"scene",src:old.currentSrc,node:old};
- attempt.current=oldAttempt;decode.current={attempt:oldAttempt,img:old};old.dataset.ready="true";
- commit(old);assert.equal(attachments.length,1);assert.equal(attempt.current,oldAttempt);
+ attempt.current=oldAttempt;settled.current=oldAttempt;decode.current={attempt:oldAttempt,img:old};old.dataset.ready="true";
+ commit(old);assert.equal(attachments.length,1);assert.equal(attempt.current,oldAttempt);assert.equal(settled.current,oldAttempt);
  commit(null);commit(replacement);
- assert.equal(element.current,replacement);assert.equal(attempt.current,null);assert.equal(decode.current,null);
+ assert.equal(element.current,replacement);assert.equal(attempt.current,null);assert.equal(settled.current,null);assert.equal(decode.current,null);
  assert.equal(replacement.dataset.ready,"false");
  assert.notEqual(attachments.at(-1),first);assert.equal(attachments.at(-1).node,replacement);
  const sameUrlAttempt={...oldAttempt,node:replacement};
