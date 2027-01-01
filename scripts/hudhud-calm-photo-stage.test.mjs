@@ -51,7 +51,8 @@ test("source images are contained in white matte with load-triggered crossfade, 
  assert.match(source,/if\(img\.decode\)await img\.decode\(\);\s*if\(!live\)return;\s*if\(!img\.naturalWidth\|\|!img\.naturalHeight\)\{imageLoadFailed\(photo\.src\);return\}\s*lastSettledPicture\.current=photo;setLoadedPicture\(\{key:pictureKey,src:photo\.src\}\)/);
  assert.match(source,/const loadedPhotoSrc=loadedPicture\?\.key===pictureKey\?loadedPicture\.src:""/);
  assert.match(source,/return\(\)=>\{live=false;img\.onload=null;img\.onerror=null\}/);
- assert.match(source,/const previousPicture=previousPictureState\?\.key===pictureKey&&\s*matchesContext\(previousPictureState\.photo\.title\|\|"",exactBeat\)&&\s*!blockedPhotos\.has\(previousPictureState\.photo\.src\)/);
+ assert.match(source,/const previousPicture=previousPictureState\?\.key===pictureKey&&mayRetainPicture\(previousPictureState\.photo\)\?previousPictureState\.photo:null/);
+ assert.match(source,/const mayRetainPicture=.*?Boolean\(candidate&&!privateConversation&&\s*matchesContext\(candidate\.title\|\|"",exactBeat\)&&!blockedPhotos\.has\(candidate\.src\)&&\s*\(!syncedCue\|\|hudHudPhotoMatchesSpokenCue\(candidate\.title\|\|"",syncedCue\)\)&&\s*\(!scenes\[visualIndex\]\?\.narration\|\|hudHudPhotoIsRelevant\(candidate\.title\|\|"",question,scenes\[visualIndex\]\.narration\)\)\)/);
  assert.doesNotMatch(source,/onLoad=\{\(\)=>\{lastSettledPicture\.current=photo/);
  assert.match(source,/if\(!previousPicture\?\.src\|\|!photo\?\.src\|\|loadedPhotoSrc!==photo\.src\)return/);
 });
