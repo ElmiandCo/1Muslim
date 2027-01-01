@@ -140,6 +140,12 @@ export function hudHudVisualKeywordCues(
   for(const match of source.matchAll(expression)){
    const start=match.index??-1;
    if(start<0)continue;
+   // A named landmark mentioned as travel context inside a marked activity
+   // scene is not a new scene. Do not displace its prayer/meal/learning/
+   // bonding visual; actual landmark headings and unstructured tours remain.
+   if(headingWindows.some(window=>start>=window.start&&start<window.end&&
+    HUDHUD_PUBLIC_PHOTO_TOPICS.some(topic=>topic.query===window.query&&
+     ["family-road-trip","salah-prayer","halal-meals","family-learning","family-bonding"].includes(topic.id))))continue;
    cues.push({start,end:start+match[0].length,spoken:match[0],query:landmark,kind:"landmark"});
   }
  }
