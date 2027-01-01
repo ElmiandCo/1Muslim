@@ -2125,7 +2125,7 @@ test("Invalidated image revision probes cannot certify or clear a replacement ge
  assert.ok(clear&&probe);
  const requests=[];
  const fakeFetch=()=>new Promise(resolve=>requests.push(revision=>resolve({ok:true,json:async()=>({revision})})));
- const runtime=new Function("fetch","AbortSignal","let generation=0,checking=null;const cache=new Map(),inflight=new Map(),subscribers=new Set();const clearHomeSourcedPhotos=()=>{};"+clear+"\n"+probe+"\nreturn {currentRevision,clearVisualCache};")(fakeFetch,{timeout:()=>({})});
+ const runtime=new Function("fetch","AbortSignal","let generation=0,checking=null;const cache=new Map(),inflight=new Map(),subscribers=new Set();const clearHomeSourcedPhotos=()=>{};"+clear+"\n"+probe+"\nreturn {currentRevision,clearVisualCache};")(fakeFetch,{timeout:()=>new AbortController().signal});
  const old=runtime.currentRevision();
  assert.equal(runtime.currentRevision(),old);
  runtime.clearVisualCache();
@@ -2181,4 +2181,40 @@ test("Cancelled image consumers settle without waiting for an abort-ignoring tra
  only.abort();assert.deepEqual(await cancelled,[]);await tick();
  assert.equal(last.controller.signal.aborted,true);
  last.resolve(["ignored"]);
+});
+
+
+test("Shared image revision deadline releases cached segment lookups even when transport ignores abort",async()=>{
+ const source=readFileSync(new URL("../app/search/useHudHudTopicImages.ts",import.meta.url),"utf8");
+ const probe=source.match(/function currentRevision\(\)\{[\s\S]*?\n\}/)?.[0]
+  .replace(" as string","").replace("new Promise<string>","new Promise").replace("(revision:string)","(revision)");
+ assert.ok(probe);
+ const requests=[],deadlines=[];
+ const fetch=()=>new Promise((resolve,reject)=>requests.push({resolve,reject}));
+ const timeout=()=>{const controller=new AbortController();deadlines.push(controller);return controller.signal};
+ const runtime=new Function("fetch","AbortSignal","let generation=0,checking=null;"+probe+";return {currentRevision};")(fetch,{timeout});
+ const tick=async()=>{for(let i=0;i<12;i++)await Promise.resolve()};
+ const stale=runtime.currentRevision();
+ assert.equal(runtime.currentRevision(),stale);
+ let result="waiting";void stale.then(value=>{result=value});
+ deadlines[0].abort();await tick();
+ assert.equal(result,"");
+ const next=runtime.currentRevision();
+ assert.notEqual(next,stale);
+ assert.equal(requests.length,2);
+ requests[0].reject(new Error("late transport error"));await tick();
+ assert.equal(runtime.currentRevision(),next);
+ let decode;
+ requests[1].resolve({ok:true,json:()=>new Promise(resolve=>{decode=resolve})});await tick();
+ assert.equal(typeof decode,"function");
+ deadlines[1].abort();await tick();
+ assert.equal(await next,"");
+ const fresh=runtime.currentRevision();
+ decode({revision:"obsolete"});await tick();
+ assert.equal(runtime.currentRevision(),fresh);
+ requests[2].resolve({ok:true,json:async()=>({revision:"fresh"})});
+ assert.equal(await fresh,"fresh");
+ const error=runtime.currentRevision();
+ requests[3].reject(new Error("network error"));
+ assert.equal(await error,"");
 });

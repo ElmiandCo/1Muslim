@@ -47,8 +47,21 @@ let checking:Promise<string>|null=null;
 function currentRevision(){
  if(checking)return checking;
  const issued=generation;
- const request=fetch("/api/web-search/images?revision=1",{cache:"no-store",signal:AbortSignal.timeout(2000)})
-  .then(async r=>r.ok?(await r.json()).revision as string:"").catch(()=>"")
+ const signal=AbortSignal.timeout(2000);
+ // The revision probe is shared by every cached segment. Release it at the
+ // deadline even if the transport or response decoder ignores cancellation.
+ const request=new Promise<string>(resolve=>{
+  const finish=(revision:string)=>{
+   signal.removeEventListener("abort",cancel);
+   resolve(signal.aborted?"":revision);
+  };
+  const cancel=()=>finish("");
+  signal.addEventListener("abort",cancel,{once:true});
+  if(signal.aborted){cancel();return}
+  fetch("/api/web-search/images?revision=1",{cache:"no-store",signal})
+   .then(async r=>r.ok?(await r.json()).revision as string:"")
+   .then(finish,()=>finish(""));
+ })
   .then(revision=>issued===generation?revision:"")
   .finally(()=>{if(checking===request)checking=null});
  checking=request;
