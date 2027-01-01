@@ -17,20 +17,21 @@ export default function CloudFilesWorkspace({ownerId}:{ownerId:string}){
  useEffect(()=>{
   const db=createClient();let disposed=false,ticket=0,verification:AbortController|null=null,authTimer:number|undefined;
   const clear=(preservePending=false)=>{active.current=false;epoch.current++;request.current?.abort();request.current=null;verification?.abort();verification=null;setAuthorized(false);setReady(false);operation.current=null;setFile(null);setBusy(false);if(!preservePending||pendingSelection.current?.ownerId!==ownerId)pendingSelection.current=null};
-  const verify=async()=>{const t=++ticket;try{
+  const verify=async()=>{const t=++ticket;let authVerified=false;try{
    const {data:{user},error}=await db.auth.getUser();
    if(disposed||t!==ticket||document.hidden)return;
    if(error){clear(true);setNotice("Private access could not be verified.");return}
    if(!user||user.is_anonymous||user.id!==ownerId){clear();setNotice("");return}
-   active.current=true;setAuthorized(true);verification?.abort();const controller=new AbortController();verification=controller;
+   authVerified=true;active.current=true;setAuthorized(true);verification?.abort();const controller=new AbortController();verification=controller;
    const res=await fetch("/api/drive/snapshot",{cache:"no-store",credentials:"same-origin",headers:{"x-drive-owner":ownerId},signal:controller.signal});
+   if(!disposed&&t===ticket&&!controller.signal.aborted&&(res.status===401||res.status===403)){clear(true);setNotice("Private access could not be verified.");return}
    const data=res.ok?await res.json():null;
    if(!disposed&&t===ticket&&!controller.signal.aborted&&active.current){
     const available=Boolean(res.ok&&parseDriveSnapshot(data?.snapshot,null,0));
     setReady(available);if(!available)setNotice("Private cloud backend is unavailable. Your device files are unchanged.");
     else if(!operation.current&&pendingSelection.current?.ownerId===ownerId){const pending=pendingSelection.current;operation.current=pending.operationId;setFile(pending.file);setNotice("Previous save not confirmed. Retry the same selection to check its receipt.")}
    }
-  }catch{if(!disposed&&t===ticket){setReady(false);setNotice("Private cloud is unavailable.")}}};
+  }catch{if(!disposed&&t===ticket){if(!authVerified){clear(true);setNotice("Private access could not be verified.")}else{setReady(false);setNotice("Private cloud is unavailable.")}}}};
   verifyRef.current=()=>void verify();
   const hide=()=>{ticket++;clear(true);setNotice("")};
   const visible=()=>{if(document.hidden)hide();else void verify()};
@@ -62,7 +63,7 @@ export default function CloudFilesWorkspace({ownerId}:{ownerId:string}){
  <p className={styles.scope}>Explicit uploads only. Initial cloud uploads support PNG, JPEG, MP4, TXT and supported audio up to 3 MB, with 50 uploaded files and 64 MB total per account. Larger existing generated presentations use their own reviewed pipeline.</p>
  {notice&&<p role="status" className={styles.notice}>{notice}</p>}
  {authorized&&<><div className={styles.actions}><button type="button" aria-expanded={presentationsOpen} onClick={()=>setPresentationsOpen(v=>!v)}>Presentations</button></div>{presentationsOpen&&<SavedPresentations key={ownerId} ownerId={ownerId}/>}</>}
- {!authorized?<p role="status">Verifying private access…</p>:!ready?<><p>Private storage is not available. This is not an empty-library claim.</p><button type="button" onClick={()=>verifyRef.current()}>Retry private cloud</button></>:<>
+ {!authorized?<>{notice?<button type="button" onClick={()=>verifyRef.current()}>Retry private access</button>:<p role="status">Verifying private access…</p>}</>:!ready?<><p>Private storage is not available. This is not an empty-library claim.</p><button type="button" onClick={()=>verifyRef.current()}>Retry private cloud</button></>:<>
  <section className={styles.editor} aria-label="Upload a private file"><h2>Save to cloud</h2><input type="file" aria-label="Select private file" accept="image/png,image/jpeg,video/mp4,text/plain,audio/mp4,audio/webm,audio/ogg,audio/wav" disabled={busy||Boolean(pendingSelection.current)} onChange={e=>{choose(e.target.files?.[0]);e.target.value=""}}/>
  {file&&<><p>{file.name} · {file.size.toLocaleString()} bytes</p><p>Save this file to your private account? No AI service receives it.</p><div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void save()}>{busy?"Saving…":"Yes, save privately"}</button><button type="button" disabled={busy} onClick={()=>{const attempted=Boolean(pendingSelection.current);pendingSelection.current=null;operation.current=null;setFile(null);setNotice(attempted?"The save may already have completed. Check your private Files before selecting it again.":"")}}>{pendingSelection.current?"Dismiss pending save":"No"}</button></div></>}
  </section><DriveFolderBrowser key={revision} ownerSessionKey={ownerId}/></>}

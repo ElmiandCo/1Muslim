@@ -83,16 +83,16 @@ test("cloud upload backgrounding retains only the attempted owner-bound operatio
   .replace("verification:AbortController|null","verification").replace("authTimer:number|undefined","authTimer");
  const ref=current=>({current});
  const ownerId="owner-a",file={name:"fixture.txt"},pending={ownerId,operationId:"operation-a",file};
- let user={id:ownerId,is_anonymous:false},error=null,authCallback,fetchCount=0,unsubscribed=false;
+ let user={id:ownerId,is_anonymous:false},error=null,throwAuth=false,snapshotStatus=200,authCallback,fetchCount=0,unsubscribed=false;
  const windowEvents=new Map(),documentEvents=new Map();
  const window={addEventListener:(k,f)=>windowEvents.set(k,f),removeEventListener:k=>windowEvents.delete(k),clearTimeout(){},setTimeout:f=>{f();return 1}};
  const document={hidden:false,addEventListener:(k,f)=>documentEvents.set(k,f),removeEventListener:k=>documentEvents.delete(k)};
- const db={auth:{getUser:async()=>({data:{user},error}),onAuthStateChange:f=>{authCallback=f;return {data:{subscription:{unsubscribe:()=>{unsubscribed=true}}}}}}};
+ const db={auth:{getUser:async()=>{if(throwAuth)throw Error("auth transport failed");return {data:{user},error}},onAuthStateChange:f=>{authCallback=f;return {data:{subscription:{unsubscribe:()=>{unsubscribed=true}}}}}}};
  const states={file,authorized:true,ready:true,busy:true,notice:""};
  const active=ref(true),epoch=ref(0),request=ref(new AbortController()),verifyRef=ref(()=>{}),operation=ref(pending.operationId),pendingSelection=ref(pending);
  const oldRequest=request.current;
  const env={ownerId,active,epoch,request,verifyRef,operation,pendingSelection,window,document,AbortController,createClient:()=>db,
-  fetch:async()=>{fetchCount++;return {ok:true,json:async()=>({snapshot:{}})}},parseDriveSnapshot:()=>true,
+  fetch:async()=>{fetchCount++;return {ok:snapshotStatus===200,status:snapshotStatus,json:async()=>({snapshot:{}})}},parseDriveSnapshot:()=>true,
   ...Object.fromEntries(["file","authorized","ready","busy","notice"].map(k=>["set"+k[0].toUpperCase()+k.slice(1),v=>{states[k]=v}]))};
  const cleanup=Function(...Object.keys(env),effect)(...Object.values(env));
  const settle=async()=>{for(let i=0;i<12;i++)await Promise.resolve()};
@@ -105,10 +105,16 @@ test("cloud upload backgrounding retains only the attempted owner-bound operatio
  error=null;verifyRef.current();await settle();
  assert.equal(operation.current,pending.operationId);assert.equal(states.file,file);assert.equal(states.authorized,true);assert.equal(states.ready,true);
  assert.match(states.notice,/Retry the same selection/);assert.equal(fetchCount,2);
+ // A verification rejection while already visible must also revoke mounted private access.
+ throwAuth=true;verifyRef.current();await settle();
+ assert.equal(states.authorized,false);assert.equal(active.current,false);assert.equal(states.file,null);assert.equal(operation.current,null);assert.equal(pendingSelection.current,pending);
+ throwAuth=false;verifyRef.current();await settle();assert.equal(states.authorized,true);assert.equal(states.file,file);
+ for(const status of [401,403]){snapshotStatus=status;verifyRef.current();await settle();assert.equal(states.authorized,false);assert.equal(active.current,false);assert.equal(states.file,null);assert.equal(pendingSelection.current,pending);snapshotStatus=200;verifyRef.current();await settle();assert.equal(states.authorized,true);assert.equal(states.file,file);}
+ assert.equal(fetchCount,7);
  document.hidden=true;documentEvents.get("visibilitychange")();
  authCallback("SIGNED_OUT",null);assert.equal(pendingSelection.current,null);assert.equal(operation.current,null);
  document.hidden=false;user={id:"owner-b"};documentEvents.get("visibilitychange")();await settle();
- assert.equal(states.file,null);assert.equal(states.authorized,false);assert.equal(operation.current,null);assert.equal(fetchCount,2);
+ assert.equal(states.file,null);assert.equal(states.authorized,false);assert.equal(operation.current,null);assert.equal(fetchCount,7);
  cleanup();assert.equal(unsubscribed,true);assert.equal(windowEvents.size,0);assert.equal(documentEvents.size,0);
  assert.match(source,/pendingSelection\.current=\{ownerId,operationId,file:selected\}/);
  assert.match(source,/pendingSelection\.current=null;operation\.current=null;setFile\(null\);setRevision/);
