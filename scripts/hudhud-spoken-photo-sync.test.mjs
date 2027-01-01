@@ -635,3 +635,21 @@ test("Direct Commons uploads and article-linked thumbnails reserve one original 
  const distinct=hudHudPhotoPoolIdentity([mismatched,meal]);
  assert.notEqual(distinct(mismatched),distinct(meal));
 });
+
+test("Distinct Commons filenames with numeric suffixes remain distinct narration assets",()=>{
+ const {hudHudPhotoAssetKey,hudHudPhotoPoolIdentity}=filmstripModule.exports;
+ const root="https://upload.wikimedia.org/wikipedia/commons";
+ const prayer={...photo("Muslim prayer in a mosque","prayer-original"),imageUrl:root+"/a/ab/Scene_640.jpg",pageUrl:"https://example.com/article"};
+ const meal={...photo("Halal food picnic","meal-original"),imageUrl:root+"/a/ab/Scene.jpg",pageUrl:"https://example.com/another-article"};
+ const thumb={...prayer,imageUrl:root+"/thumb/a/ab/Scene_640.jpg/320px-Scene_640.jpg"};
+ assert.notEqual(hudHudPhotoAssetKey(prayer.imageUrl),hudHudPhotoAssetKey(meal.imageUrl));
+ assert.equal(hudHudPhotoAssetKey(prayer.imageUrl),hudHudPhotoAssetKey(thumb.imageUrl));
+ const identity=hudHudPhotoPoolIdentity([prayer,meal,thumb]);
+ assert.notEqual(identity(prayer),identity(meal));
+ assert.equal(identity(prayer),identity(thumb));
+ const cues=[{start:0,end:5,spoken:"Salah",query:"Muslim salah prayer mosque",kind:"topic"},
+  {start:10,end:20,spoken:"Halal food",query:"halal food meals picnic",kind:"topic"}];
+ const assigned=spokenPhotos.hudHudAssignSpokenPhotos(cues,[prayer,thumb,meal]);
+ assert.equal(assigned.get(cues[0].query),prayer);
+ assert.equal(assigned.get(cues[1].query),meal);
+});

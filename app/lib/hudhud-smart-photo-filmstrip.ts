@@ -62,6 +62,11 @@ export function hudHudGoogleThumbnailIdentity(raw:string):string|null{
  }catch{return null}
 }
 export function hudHudPhotoAssetKey(raw:string):string{
+ // Commons file names can legitimately end in _640 or _1024. Resolve the
+ // authoritative original before generic CDN resize stripping can conflate
+ // two distinct originals (and starve a later narration beat).
+ const commons=hudHudCommonsUploadIdentity(raw.trim());
+ if(commons)return commons;
  const thumbnail=hudHudGoogleThumbnailIdentity(raw);
  if(thumbnail)return thumbnail;
  try{
