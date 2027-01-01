@@ -490,3 +490,23 @@ test("Commons File aliases cannot fill independent narration slots or opening co
  assert.equal(spokenPhotos.hudHudAssignSpokenPhotos(cues,ordinary,key).size,2);
  assert.equal(spokenPhotos.hudHudSharedOpeningCovered([prayer,photo(prayer.title,"other"),photo(prayer.title,"third")],salah.query,key,cues),true);
 });
+
+test("Commons file page spelling variants share one original across spoken subjects",()=>{
+ const salah={start:0,end:5,spoken:"Salah",query:"Muslim salah prayer mosque",kind:"topic"};
+ const halal={start:10,end:20,spoken:"Halal food",query:"halal food meals picnic",kind:"topic"};
+ const prayer={...photo("Muslim prayer in a mosque","prayer-spelling"),pageUrl:"https://commons.wikimedia.org/wiki/File:Prayer%20Mat.jpg#file"};
+ const alias={...photo("Halal food picnic","meal-spelling"),pageUrl:"https://commons.wikimedia.org/wiki/File:prayer_Mat.jpg?uselang=en"};
+ const meal={...photo("Halal food picnic","real-meal"),pageUrl:"https://commons.wikimedia.org/wiki/File:Prayer_mat.jpg"};
+ const identity=filmstripModule.exports.hudHudCommonsFileIdentity;
+ assert.equal(identity(prayer.pageUrl),identity(alias.pageUrl));
+ assert.notEqual(identity(prayer.pageUrl),identity(meal.pageUrl));
+ assert.equal(identity("https://commons.wikimedia.org/wiki/Prayer"),null);
+ assert.equal(identity("https://commons.wikimedia.org.evil.test/wiki/File:Prayer_Mat.jpg"),null);
+ assert.equal(identity("https://commons.wikimedia.org/wiki/File:%ZZ"),null);
+ assert.equal(filmstripModule.exports.hudHudProviderPhotoAssetKey(prayer),filmstripModule.exports.hudHudProviderPhotoAssetKey(alias));
+ const cues=[salah,halal];
+ assert.equal(spokenPhotos.hudHudAssignSpokenPhotos(cues,[prayer,alias]).size,1);
+ const assigned=spokenPhotos.hudHudAssignSpokenPhotos(cues,[prayer,alias,meal]);
+ assert.equal(assigned.get(salah.query.toLowerCase()),prayer);
+ assert.equal(assigned.get(halal.query.toLowerCase()),meal);
+});

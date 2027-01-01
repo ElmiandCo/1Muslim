@@ -4,7 +4,7 @@ import {hudHudVisualKeywordCues,type HudHudKeywordCue} from "./hudhud-visual-key
 import {hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches,hudHudScreenPortraitSubject,hudHudScreenPortraitCaptionMatches} from "./hudhud-screen-media.ts";
 import {hudHudExactPublicEntityCaptionMatches} from "./hudhud-exact-public-entities.ts";
 import {hudHudMediaTitleMatchesCaption} from "./hudhud-scene-topics.ts";
-import {hudHudPhotoAssetKey} from "./hudhud-smart-photo-filmstrip.ts";
+import {hudHudPhotoAssetKey,hudHudCommonsFileIdentity} from "./hudhud-smart-photo-filmstrip.ts";
 
 /** This is only an in-memory visual decision. The first-party storyboard's
  * activeChar is a real browser speech boundary where supported, otherwise its
@@ -34,8 +34,7 @@ function hudHudCueAssetKeys(photos:readonly HudHudCueImage[],assetKey:(url:strin
  const pageOwners=new Map<string,string>();
  for(const photo of photos){
   const key=assetKey(photo.imageUrl);
-  const page=photo.pageUrl?.startsWith("https://commons.wikimedia.org/wiki/File:")?
-   photo.pageUrl.split("#")[0]:"";
+  const page=hudHudCommonsFileIdentity(photo.pageUrl);
   if(!key||!page)continue;
   const earlier=pageOwners.get(page);
   if(!earlier){pageOwners.set(page,key);continue}

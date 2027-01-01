@@ -94,9 +94,24 @@ export function hudHudPhotoAssetKey(raw:string):string{
 }
 /** Deduplicate original assets, not unrelated pictures published on one page.
  * Commons File pages identify one original even across its thumbnail hosts. */
+/** Canonical identity for direct Commons File pages only. MediaWiki treats
+ * spaces and underscores (including percent-encoded spaces) as equivalent.
+ * Preserve filename case after the first letter and never group article URLs. */
+export function hudHudCommonsFileIdentity(raw?:string):string|null{
+ if(!raw)return null;
+ try{
+  const url=new URL(raw);
+  if(url.protocol!=="https:"||url.hostname!=="commons.wikimedia.org"||
+   url.username||url.password||url.port||!url.pathname.startsWith("/wiki/File:"))return null;
+  const title=decodeURIComponent(url.pathname.slice("/wiki/File:".length))
+   .normalize("NFC").replace(/[ _]+/g," ").trim();
+  if(!title)return null;
+  const canonical=title.replace(/^[a-z]/,letter=>letter.toUpperCase()).replace(/ /g,"_");
+  return "https://commons.wikimedia.org/wiki/File:"+encodeURIComponent(canonical);
+ }catch{return null}
+}
 export function hudHudProviderPhotoAssetKey(photo:{imageUrl:string;pageUrl:string}):string{
- return photo.pageUrl.startsWith("https://commons.wikimedia.org/wiki/File:")?
-  photo.pageUrl.split("#")[0]:hudHudPhotoAssetKey(photo.imageUrl);
+ return hudHudCommonsFileIdentity(photo.pageUrl)||hudHudPhotoAssetKey(photo.imageUrl);
 }
 export function interleaveHudHudProviderPhotos<T extends {imageUrl:string;pageUrl:string}>(groups:readonly (readonly T[])[],eligible:(photo:T)=>boolean=()=>true):T[]{
  const seen=new Set<string>(),out:T[]=[];
