@@ -7,6 +7,7 @@ import {applyWritingSpeech,editWritingDraft,undoWritingDraft,tidyWritingDraft,em
 import "./hudhud-writing-keyboard.css";
 import {isHudHudDirectTypingKey} from "../lib/hudhud-desktop-typing";
 
+const DESKTOP_KEYBOARD_QUERY="(min-width: 1024px) and (pointer: fine)";
 const LETTERS=["qwertyuiop","asdfghjkl","zxcvbnm"];
 const SYMBOLS=["1234567890","@#$%&*()-","!?.,:;/'"];
 const EMOJI=["😊","❤️","😂","👍","✨","🤔","🤲","☝️","🌙","📚","💚","👋","🙏","🌍","✅"];
@@ -27,7 +28,7 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
  const draftingRef=useRef<symbol|null>(null);
  const begin=()=>{setDrafting(true);setMode("keys")};
  const stopDraftDictation=()=>{endWritingDictation(draftingRef.current);draftingRef.current=null;setDictating(false);setInterim("")};
- const finishDraft=()=>{stopDraftDictation();setDrafting(false)};
+ const finishDraft=()=>{stopDraftDictation();setDrafting(false);setNative(false)};
  const setDraft=(next:string|((old:string)=>string))=>setWriting(old=>editWritingDraft(old,typeof next==="function"?next(old.text):next));
  const flash=(key:string)=>{if(popTimer.current)clearTimeout(popTimer.current);setKeyPop({key,seq:++popSeq.current});popTimer.current=setTimeout(()=>setKeyPop(null),230)};
  const [desktopEcho,setDesktopEcho]=useState<{key:string;row:number;column:number;seq:number}|null>(null);
@@ -40,13 +41,23 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
    if(row<0)return;
    const target=event.target;
    if(target instanceof HTMLElement&&(target.isContentEditable||target.closest('[role="dialog"]')))return;
-   if(!window.matchMedia("(min-width: 1024px) and (pointer: fine)").matches)return;
+   if(!window.matchMedia(DESKTOP_KEYBOARD_QUERY).matches)return;
    if(echoTimer.current)clearTimeout(echoTimer.current);
    setDesktopEcho({key:event.key,row,column:LETTERS[row].indexOf(key),seq:Date.now()});
    echoTimer.current=setTimeout(()=>setDesktopEcho(null),380);
   };
   window.addEventListener("keydown",onKey);
   return()=>{window.removeEventListener("keydown",onKey);if(echoTimer.current)clearTimeout(echoTimer.current)};
+ },[]);
+ // CSS hiding the key deck alone still activates the ancestor :has() layout
+ // reservation. Keep the DOM visibility contract in sync with the device.
+ const [desktopKeyboard,setDesktopKeyboard]=useState(true);
+ useEffect(()=>{
+  const media=window.matchMedia(DESKTOP_KEYBOARD_QUERY);
+  const sync=()=>setDesktopKeyboard(media.matches);
+  media.addEventListener("change",sync);
+  sync();
+  return()=>media.removeEventListener("change",sync);
  },[]);
  const [native,setNative]=useState(false);
  const [shift,setShift]=useState(false);
@@ -57,15 +68,40 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
  const [preview,setPreview]=useState("");
  const [notice,setNotice]=useState("");
  const input=useRef<HTMLTextAreaElement>(null),fileInput=useRef<HTMLInputElement>(null);
- const visible=available&&compact&&!native&&(mode==="keys"||(mode==="auto"&&(idle||compact&&!listening&&!preparing)));
+ const wantsKeys=available&&compact&&!native&&(mode==="keys"||(mode==="auto"&&(idle||compact&&!listening&&!preparing)));
+ const visible=!desktopKeyboard&&wantsKeys;
+ const voiceMode=compact&&!native&&!drafting&&(mode==="voice"||mode==="auto"&&listening&&!wantsKeys);
+ // Keep the virtual deck closed while a native draft is unsent: Safari may
+ // blur the textarea before Send's trusted click and shift its hit target.
+ const blurNative=()=>{if(desktopKeyboard||!draft.trim())setNative(false)};
+ useEffect(()=>{
+  if(!native||!compact||desktopKeyboard)return;
+  const viewport=window.visualViewport,field=input.current;
+  let frame=0;
+  const reveal=()=>{
+   if(frame)window.cancelAnimationFrame(frame);
+   frame=window.requestAnimationFrame(()=>{
+    frame=0;
+    if(!field||input.current!==field||document.activeElement!==field)return;
+    const send=field.form?.querySelector('button[type="submit"]');
+    if(!send)return;
+    const rect=send.getBoundingClientRect();
+    const top=viewport?.offsetTop??0,bottom=top+(viewport?.height??window.innerHeight);
+    if(rect.bottom>bottom||rect.top<top)send.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
+   });
+  };
+  reveal();field?.addEventListener("focus",reveal);viewport?.addEventListener("resize",reveal);
+  return()=>{if(frame)window.cancelAnimationFrame(frame);field?.removeEventListener("focus",reveal);viewport?.removeEventListener("resize",reveal)};
+ },[native,compact,desktopKeyboard]);
  // Physical keyboard users can start typing without finding a small floating
  // input first. Never consume shortcuts or keys destined for other controls.
  useEffect(()=>{
   if(!available||!compact)return;
-  const isDesktop=()=>window.matchMedia("(min-width: 1024px) and (pointer: fine)").matches;
+  const isDesktop=()=>window.matchMedia(DESKTOP_KEYBOARD_QUERY).matches;
   const frame=window.requestAnimationFrame(()=>{
-   if(isDesktop()&&(document.activeElement===document.body||document.activeElement===document.documentElement))
-    input.current?.focus({preventScroll:true});
+   const box=input.current;
+   if(isDesktop()&&box&&!box.disabled&&box.isConnected&&box.getClientRects().length&&!box.closest("[inert]")&&(document.activeElement===document.body||document.activeElement===document.documentElement))
+    box.focus({preventScroll:true});
   });
   const onKey=(event:KeyboardEvent)=>{
    if(!isDesktop()||!isHudHudDirectTypingKey(event)||document.hidden)return;
@@ -82,7 +118,6 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
   document.addEventListener("keydown",onKey);
   return()=>{window.cancelAnimationFrame(frame);document.removeEventListener("keydown",onKey)};
  },[available,compact]);
- const voiceMode=compact&&!native&&!drafting&&(mode==="voice"||mode==="auto"&&listening&&!visible);
  useEffect(()=>{
   if(!available||!compact)return;
   const receive=(event:Event)=>{
@@ -131,7 +166,7 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
   event?.preventDefault();
   if(photo){setNotice("Remove the photo to send text. Image sending is not connected here yet.");return}
   if(!draft.trim()){onHistory();return}
-  if(!window.matchMedia("(min-width: 1024px) and (pointer: fine)").matches)input.current?.blur();
+  if(!window.matchMedia(DESKTOP_KEYBOARD_QUERY).matches)input.current?.blur();
   animateHudHudPage("scroll-top");
   finishDraft();onSend(draft.trim());setWriting(emptyWritingDraft);setShift(false);setSymbols(false);setEmoji(false);setNotice("");
  };
@@ -172,7 +207,7 @@ export default function HudHudLightKeyboard({idle,available,searchKey,listening,
    <input type="file" accept="image/*" ref={fileInput} hidden onChange={attach} aria-label="Choose a photo"/></>}
    <textarea ref={input} rows={1} aria-label="Ask HudHud using your device keyboard" placeholder=""
     value={draft} maxLength={LIMIT} dir="auto" autoComplete="off"
-    onChange={event=>{begin();setDraft(event.target.value)}} onFocus={()=>{begin();setNative(true)}} onBlur={()=>setNative(false)}
+    onChange={event=>{begin();setDraft(event.target.value)}} onFocus={()=>{begin();setNative(true)}} onBlur={blurNative}
     onKeyDown={event=>{if(event.nativeEvent.isComposing)return;if(event.key==="Enter"&&!event.shiftKey&&matchMedia("(pointer:fine)").matches){event.preventDefault();send()}}}/>
    {available&&compact&&<button type="button" className="hhDraftMic" aria-label={dictating?"Stop dictating into draft":"Dictate into draft"} aria-pressed={dictating} onClick={()=>{if(draftingRef.current){stopDraftDictation();return}begin();draftingRef.current=Symbol();setDictating(true);if(!listening)onTalk?.()}}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></svg></button>}
    <button type="submit" aria-label={draft.trim()?"Send message to HudHud":"Open chat history"} disabled={!!photo}>↑</button>

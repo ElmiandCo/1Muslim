@@ -294,7 +294,6 @@ export default function HudHudLayeredPresentation({
  useEffect(()=>{
   if(!gridViewRequest||gridViewRequest===lastExternalGridRequest.current)return;
   lastExternalGridRequest.current=gridViewRequest;
-  if(!gridOpen&&storyboard?.playing&&!playbackPaused)onPause?.();
   setGridOpen(!gridOpen);
  },[gridViewRequest]);
  const [clearedKey,setClearedKey]=useState<string|null>(null);
@@ -558,6 +557,7 @@ export default function HudHudLayeredPresentation({
  const lastPicture=useRef<Photo|null>(null);
  // Keep the previous decoded frame through even rapid slide changes.
  const lastSettledPicture=useRef<Photo|null>(null);
+ const lastSettledPresentationKey=useRef(presentationKey);
  const pictureKey=JSON.stringify([presentationKey,visualIndex,syncedCue?.start,portraitMode]);
  const lastPictureKey=useRef(pictureKey);
  const [previousPictureState,setPreviousPicture]=useState<{key:string;photo:Photo}|null>(null);
@@ -565,25 +565,21 @@ export default function HudHudLayeredPresentation({
  // Scope readiness at render time, before effects run. A portrait or
  // repeated URL in a new scene must not inherit an earlier decode.
  const loadedPhotoSrc=loadedPicture?.key===pictureKey?loadedPicture.src:"";
- const previousPicture=previousPictureState?.key===pictureKey&&
-  matchesContext(previousPictureState.photo.title||"",exactBeat)&&
-  !blockedPhotos.has(previousPictureState.photo.src)?previousPictureState.photo:null;
+ const mayRetainPicture=(candidate:Photo|null|undefined):candidate is Photo=>Boolean(candidate&&!privateConversation&&
+  matchesContext(candidate.title||"",exactBeat)&&!blockedPhotos.has(candidate.src)&&
+  (!syncedCue||hudHudPhotoMatchesSpokenCue(candidate.title||"",syncedCue))&&
+  (!scenes[visualIndex]?.narration||hudHudPhotoIsRelevant(candidate.title||"",question,scenes[visualIndex].narration)));
+ const previousPicture=previousPictureState?.key===pictureKey&&mayRetainPicture(previousPictureState.photo)?previousPictureState.photo:null;
  useLayoutEffect(()=>{
-  const sameAnswer=lastPictureKey.current===pictureKey;
-  // A metadata/owner-rejection update must not clear a still-current decode.
-  // The render-time relevance and blocklist guards still reject old frames.
-  if(sameAnswer&&lastPicture.current?.src===photo?.src)return;
-  // A partially loaded candidate never displaces the last settled photo.
-  // Distinct requests cannot inherit an unrelated predecessor.
-  if(!sameAnswer){
-   lastPictureKey.current=pictureKey;
-   lastSettledPicture.current=null;
-  }
-  const old=sameAnswer&&lastSettledPicture.current?.src!==photo?.src&&matchesContext(lastSettledPicture.current?.title||"",exactBeat)&&
-   !blockedPhotos.has(lastSettledPicture.current?.src||"")?
-   lastSettledPicture.current:null;
-  if(old?.src===photo?.src)return;
-  setPreviousPicture(old&&old.src!==photo?.src?{key:pictureKey,photo:old}:null);
+  const sameFrame=lastPictureKey.current===pictureKey;
+  const sameAnswer=lastSettledPresentationKey.current===presentationKey;
+  // Preserve decoded pixels during a cue change only when the same answer
+  // and the successor's own relevance rules still approve the old photo.
+  if(sameFrame&&sameAnswer&&lastPicture.current?.src===photo?.src)return;
+  if(!sameAnswer){lastSettledPicture.current=null;lastSettledPresentationKey.current=presentationKey}
+  lastPictureKey.current=pictureKey;
+  const old=sameAnswer&&mayRetainPicture(lastSettledPicture.current)?lastSettledPicture.current:null;
+  setPreviousPicture(old?{key:pictureKey,photo:old}:null);
   setLoadedPicture(null);
   lastPicture.current=photo||null;
  },[photo?.src,pictureKey,exactBeat,rejectedByOwner]);
@@ -784,44 +780,26 @@ export default function HudHudLayeredPresentation({
   return list.slice(0,72);
  },[scenes,sceneVisualTopics,perScenePhotos,mediaPhotos,visualQuestion,question,compound,rejectedByOwner,
      rejectedPhotoUrls,failedPhotoUrls,hasVideo,embeddedId,videoBeat,videoPoster,videoCandidate?.title,video?.title,staticHomeMedia]);
+ const stillGridEntries=gridEntries.filter(entry=>entry.kind==="image"&&Boolean(entry.src));
  const chooseGridEntry=(entry:(typeof gridEntries)[number])=>{
-  setVisualSelection(null);
-  setGridOpen(false);setViewIndex(entry.sceneIndex);setVisualIndex(entry.sceneIndex);
-  setBrowsing(false);setPhotoPage(0);setMediaExpanded(false);
-  setPinnedPhoto(entry.kind==="image"&&entry.src?{
-   src:entry.src,title:entry.title,source:entry.source}:null);
-  if(entry.kind==="image"&&entry.src)trackUnsplashPhotoSelection(mediaPhotos.find(item=>
-   item.imageUrl===entry.src||item.thumbnailUrl===entry.src));
-  setShowVideo(entry.kind==="video");
-  setVideoPlaying(false);
-  if(entry.kind==="video")setVideoMenuOpen(true);
-  // The FIRST tap selects this distinct source image on the large stage.
-  // It does not start a new search or restart a narrated answer.
-  revealTransport();
-  if(entry.kind==="image"&&entry.src){
-   if(storyboard?.playing&&!playbackPaused)onPause?.();
-   onSelectSlide?.(entry.sceneIndex);
-  }else if(entry.kind!=="video"){
-   if(onPlayFrom)onPlayFrom(entry.sceneIndex);
-   else onSelectSlide?.(entry.sceneIndex);
-  }
+  if(entry.kind!=="image"||!entry.src||blockedPhotos.has(entry.src))return;
+  const full=mediaPhotos.find(item=>item.imageUrl===entry.src||item.thumbnailUrl===entry.src);
+  setVisualSelection(null);setGridOpen(false);setBrowsing(false);
+  setPhotoPage(0);setMediaExpanded(false);setShowVideo(false);setVideoMenuOpen(false);
+  setPinnedPhoto(full?{...full,src:entry.src}:{src:entry.src,title:entry.title,source:entry.source});
+  trackUnsplashPhotoSelection(full);revealTransport();
  };
  const independentEntries=useMemo(()=>hudHudIndependentVisualTrack(gridEntries,scenes,line.content),[gridEntries,scenes,line.content]);
+ const stillEntries=independentEntries.filter(entry=>entry.kind==="photo"&&Boolean(entry.src)&&!blockedPhotos.has(entry.src!));
  const chosenVisual=visualSelection?.key===presentationKey?independentEntries.find(entry=>entry.id===visualSelection.id):undefined;
  const chooseVisual=(entry:HudHudTrackEntry)=>{
+  if(entry.kind!=="photo"||!entry.src||blockedPhotos.has(entry.src))return;
+  const full=mediaPhotos.find(item=>item.imageUrl===entry.src||item.thumbnailUrl===entry.src);
   setVisualSelection({key:presentationKey,id:entry.id});
-  setGridOpen(false);setViewIndex(entry.sceneIndex);setVisualIndex(entry.sceneIndex);
-  setBrowsing(true);setPhotoPage(0);setMediaExpanded(false);setVideoPlaying(false);
-  setShowVideo(entry.kind==="video");setVideoMenuOpen(entry.kind==="video");
-  if(entry.kind==="photo"&&entry.src){
-   const full=mediaPhotos.find(item=>item.imageUrl===entry.src||item.thumbnailUrl===entry.src);
-   setPinnedPhoto(full?{...full,src:entry.src}: {src:entry.src,title:entry.title,source:entry.source});
-   trackUnsplashPhotoSelection(full);
-  }else setPinnedPhoto(null);
-  revealTransport();
-  // Scrolling the rail is inert; an explicit selection is a single seek.
-  if(storyboard?.playing&&!playbackPaused)onPause?.();
-  if(entry.sceneIndex!==liveIndex||storyboard?.playing||playbackPaused)onSelectSlide?.(entry.sceneIndex);
+  setGridOpen(false);setBrowsing(false);setPhotoPage(0);setMediaExpanded(false);
+  setShowVideo(false);setVideoMenuOpen(false);
+  setPinnedPhoto(full?{...full,src:entry.src}:{src:entry.src,title:entry.title,source:entry.source});
+  trackUnsplashPhotoSelection(full);revealTransport();
  };
  const quoteKey=scene?.kind==="verse"?scene.verse.key:citedVerseKey(scene?.narration||"");
  const [verifiedQuote,setVerifiedQuote]=useState<VerifiedVerse|null>(null);
@@ -1047,11 +1025,13 @@ export default function HudHudLayeredPresentation({
     hudHudPhotoIsRelevant(item.title,visualQuestion,scene?.narration||""))
     .map(item=>({src:safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl)||"",title:item.title,source:item.source}))
     .filter(item=>Boolean(item.src)&&!blockedPhotos.has(item.src));
-  if(pool.length<2){go(direction);return}
+  if(pool.length<2)return;
   const index=pool.findIndex(item=>item.src===(pinnedPhoto?.src||photo?.src));
   const next=(Math.max(0,index)+direction+pool.length)%pool.length;
   
-  setPinnedPhoto(pool[next]);setBrowsing(true);setInteractionKey(key=>key+1);
+  const selectedPhoto=pool[next];
+  const full=mediaPhotos.find(item=>item.imageUrl===selectedPhoto.src||item.thumbnailUrl===selectedPhoto.src);
+  setPinnedPhoto(full?{...full,src:selectedPhoto.src}:selectedPhoto);setBrowsing(false);setInteractionKey(key=>key+1);
   setMediaExpanded(false);setPhotoPage(0);
  };
  const go=(direction:number)=>{
@@ -1092,9 +1072,12 @@ export default function HudHudLayeredPresentation({
    if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.3){
     ignoreSwipeTap.current=true;
     window.setTimeout(()=>{ignoreSwipeTap.current=false},450);
-    if(staticHomeMedia&&independentTrack&&independentEntries.length>1){
-     const i=independentEntries.findIndex(entry=>entry.id===currentVisualId);
-     chooseVisual(independentEntries[Math.max(0,Math.min(independentEntries.length-1,i<0?0:i+(dx<0?1:-1)))]);return;
+    if(staticHomeMedia&&independentTrack){
+     if(stillEntries.length>1){
+      const i=stillEntries.findIndex(entry=>entry.id===currentVisualId);
+      chooseVisual(stillEntries[Math.max(0,Math.min(stillEntries.length-1,i<0?0:i+(dx<0?1:-1)))]);
+     }
+     return;
     }
     if(staticHomeMedia){go(dx<0?1:-1);return}
     if((event.target as HTMLElement).closest(".hldMedia")&&mediaPhotos.length>1&&!videoMode){
@@ -1141,7 +1124,6 @@ export default function HudHudLayeredPresentation({
      <button type="button" aria-label={gridOpen?"Close presentation grid":"Show presentation grid"}
       aria-expanded={gridOpen} aria-controls="hudhud-media-grid"
       onClick={event=>{event.stopPropagation();revealTransport();
-       if(!gridOpen&&storyboard?.playing&&!playbackPaused)onPause?.();
        setGridOpen(open=>!open)}}>
       <HudHudMovieIcon name="grid"/>
      </button>
@@ -1245,11 +1227,11 @@ export default function HudHudLayeredPresentation({
      </div>:
     mediaKind==="generated"&&closingIllustration?
     <div className="hldGeneratedArtwork">
-      <img src={closingIllustration.src} alt={closingIllustration.title||"HudHud's generated closing illustration"} loading="eager"/>
-      <span>AI-generated illustration · HudHud by One Muslim · not a documentary photograph</span>
+      <img src={closingIllustration.src} alt={"AI-generated illustration, not a documentary photograph. "+(closingIllustration.title||"HudHud illustration")} loading="eager"/>
+
     </div>:
     photo&&hasLoadedPicture?<><div className="hldPhotoCrossfade" data-transition={hudHudCinematicTransitionFor(photo.src,visualIndex)}>
-       {lastPictureKey.current===pictureKey&&previousPicture?.src&&previousPicture.src!==photo.src&&
+       {lastPictureKey.current===pictureKey&&previousPicture?.src&&(previousPicture.src!==photo.src||loadedPhotoSrc!==photo.src)&&
         <img className="hldPhotoPrevious" src={previousPicture.src} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
        <img className="hldPhotoCurrent" key={photo.src} data-ready={loadedPhotoSrc===photo.src?"true":"false"}
         src={photo.src} alt={photo.title||"Relevant source photo"} loading="eager" referrerPolicy="no-referrer"
@@ -1292,16 +1274,14 @@ export default function HudHudLayeredPresentation({
    {scenes.length>0&&<div id="hudhud-media-grid" className="hldMovieGrid" data-open={gridOpen?"true":"false"}
     aria-hidden={!gridOpen} role="region" aria-label="Presentation images and videos by narrated slide">
     <div className="hldMovieGridScroller">
-     {gridEntries.map((entry,index)=><button key={entry.sceneIndex+"|"+entry.kind+"|"+entry.src+"|"+index}
+     {stillGridEntries.map((entry,index)=><button key={entry.sceneIndex+"|"+entry.kind+"|"+entry.src+"|"+index}
        type="button" tabIndex={gridOpen?0:-1}
        className="hldMovieGridItem" data-current={chosen===entry.sceneIndex?"true":"false"}
-       aria-label={"Jump to slide "+(entry.sceneIndex+1)+": "+entry.title}
+       aria-label={"Show image "+(index+1)+": "+entry.title}
        title={entry.title} onClick={event=>{event.stopPropagation();chooseGridEntry(entry)}}>
        {entry.src&&<img src={entry.src} alt="" loading="lazy" referrerPolicy="no-referrer"
         onError={()=>{if(entry.kind==="image")imageLoadFailed(entry.src||"")}}/>}
-       {(entry.kind==="video"||entry.kind==="verse")&&
-        <span className="hldMovieGridSymbol"><HudHudMovieIcon name={entry.kind==="video"?"film":"verse"}/></span>}
-       <span className="hldMovieGridCaption">{entry.sceneIndex+1} · {entry.title}</span>
+
       </button>)}
     </div>
    </div>}
@@ -1312,11 +1292,11 @@ export default function HudHudLayeredPresentation({
    <strong>{manualCard.title}</strong><p dir="auto">{manualCard.kind==="text"?plain(line.content):manualCard.description||"Returned result"}</p>
    {manualCard.href&&<a href={manualCard.href} target="_blank" rel="noopener noreferrer">Open {manualCard.kind==="app"?"app":"source"} ↗</a>}
   </article>}
-  {placeTransport(<HudHudVisualTrack entries={independentEntries} activeId={currentVisualId}
+  {placeTransport(<HudHudVisualTrack entries={stillEntries} activeId={currentVisualId}
    onInteraction={unifiedTrack?presenterActivity:undefined}
    onExport={unifiedTrack?()=>{if(!videoExport.busy&&!videoExport.download&&storyboard?.playing&&!playbackPaused)onPause?.();videoExport.action()}:undefined}
    exportBusy={videoExport.busy} exportStatus={videoExport.status} exportHold={videoExport.hold} exportDownload={videoExport.download} onDownloadSaved={videoExport.markSaved}
-   onGrid={unifiedTrack?()=>{if(!gridOpen&&storyboard?.playing&&!playbackPaused)onPause?.();setGridOpen(open=>!open)}:undefined}
+   onGrid={unifiedTrack?()=>setGridOpen(open=>!open):undefined}
    gridOpen={gridOpen}
    onRotate={unifiedTrack?()=>editorHost?.closest(".hhPanes")?.dispatchEvent(new CustomEvent("hudhud:rotate",{detail:{angle:90,both:true}})):undefined}
    playing={!!storyboard?.playing&&!playbackPaused&&speakerOn}
@@ -1402,6 +1382,7 @@ export default function HudHudLayeredPresentation({
   {showMediaInfo&&<aside className="hldMediaInfo" aria-label="HudHud media descriptions">
     <button type="button" className="hldMediaClose" onClick={()=>setShowMediaInfo(false)} aria-label="Close media descriptions">×</button>
     <strong>HudHud's media report</strong>
+    {mediaKind==="generated"&&<p>AI-generated illustration · HudHud by One Muslim · not a documentary photograph.</p>}
     <p>{mediaSummary}</p>
     {mediaPhotos.length>0&&<ol className="hldMediaCatalog" aria-label="Photos and their sources">
       {mediaPhotos.map((item,index)=><li key={item.imageUrl+index}>
@@ -1480,16 +1461,15 @@ export default function HudHudLayeredPresentation({
          title={"Slide "+(sceneIndex+1)+" · "+(next.title||"Sourced photograph")}
          onClick={event=>{
           event.stopPropagation();
-          // Selecting a thumbnail never starts another AI turn.
-          if(storyboard?.playing&&!playbackPaused)onPause?.();
-          setViewIndex(sceneIndex);setVisualIndex(sceneIndex);
-          setPinnedPhoto({src:next.src,title:next.title,source:next.source});
-          setBrowsing(true);setInteractionKey(key=>key+1);
-          onSelectSlide?.(sceneIndex);
+          // A photo preview does not seek or pause the existing explanation.
+          const full=mediaPhotos.find(item=>item.imageUrl===next.src||item.thumbnailUrl===next.src);
+          setPinnedPhoto(full?{...full,src:next.src}:{src:next.src,title:next.title,source:next.source});
+          setBrowsing(false);setInteractionKey(key=>key+1);
+          trackUnsplashPhotoSelection(full);
          }}>
          <img src={next.src} alt={next.title||"Sourced photograph"} loading="lazy" referrerPolicy="no-referrer"
           onError={()=>imageLoadFailed(next.src)}/>
-         <small>{"Slide "+(sceneIndex+1)+(option>1?" · view "+option:"")+" · "+(next.title||"Photo").slice(0,28)}</small>
+
         </button>
        ):inlinePhotos.map((item,index)=>{
        const src=safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl)||"";
@@ -1504,7 +1484,7 @@ export default function HudHudLayeredPresentation({
          setMediaExpanded(false);setPhotoPage(0);setFront("text")}}>
         <img src={src} alt={item.title} loading="lazy" referrerPolicy="no-referrer"
          onError={()=>imageLoadFailed(src)}/>
-        <small>{(item.title||"Photo").slice(0,40)}</small>
+
        </button>;
       })}</div>
       {!staticHomeMedia&&inlinePhotos.some(item=>item.photographerUrl)&&<div className="hldInlineUnsplashCredits"

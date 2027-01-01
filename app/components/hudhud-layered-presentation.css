@@ -908,3 +908,10 @@
 .hldTripleUnsplashCredits span,.hldTripleUnsplashCredits a{color:#fff;font-size:9px}
 .hldInlineUnsplashCredits{display:flex;flex-wrap:wrap;gap:3px 9px;max-height:65px;overflow-y:auto}
 .hldInlineUnsplashCredits span{font-size:9px}
+
+/* A fade is only valid over an approved outgoing photograph. Keep the photo
+ * canvas matte stable, and reveal a first decoded frame without a white fade. */
+.hldDeck[data-media="photo"] .hldPhotoCrossfade{background:#29323a!important}
+.hldDeck[data-media="photo"] .hldPhotoCrossfade:not(:has(>img.hldPhotoPrevious)) .hldPhotoCurrent[data-ready="true"]{
+ animation:none!important;transition:none!important;opacity:1!important;
+}

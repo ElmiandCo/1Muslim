@@ -62,9 +62,10 @@ test("keep the previous DECODED photo visible through slow or interrupted provid
  // Readiness belongs to the current scene's decode, not just a URL.
  assert.match(stage,/if\(img\.decode\)await img\.decode\(\);\s*if\(!live\)return;\s*if\(!img\.naturalWidth\|\|!img\.naturalHeight\)\{imageLoadFailed\(photo\.src\);return\}\s*lastSettledPicture\.current=photo;setLoadedPicture\(\{key:pictureKey,src:photo\.src\}\)/);
  assert.match(stage,/const loadedPhotoSrc=loadedPicture\?\.key===pictureKey\?loadedPicture\.src:""/);
- assert.match(stage,/const previousPicture=previousPictureState\?\.key===pictureKey&&\s*matchesContext\(previousPictureState\.photo\.title\|\|"",exactBeat\)&&\s*!blockedPhotos\.has\(previousPictureState\.photo\.src\)/);
+ assert.match(stage,/const previousPicture=previousPictureState\?\.key===pictureKey&&mayRetainPicture\(previousPictureState\.photo\)\?previousPictureState\.photo:null/);
+ assert.match(stage,/const mayRetainPicture=.*?Boolean\(candidate&&!privateConversation&&\s*matchesContext\(candidate\.title\|\|"",exactBeat\)&&!blockedPhotos\.has\(candidate\.src\)&&\s*\(!syncedCue\|\|hudHudPhotoMatchesSpokenCue\(candidate\.title\|\|"",syncedCue\)\)&&\s*\(!scenes\[visualIndex\]\?\.narration\|\|hudHudPhotoIsRelevant\(candidate\.title\|\|"",question,scenes\[visualIndex\]\.narration\)\)\)/);
  assert.match(stage,/return\(\)=>\{live=false;img\.onload=null;img\.onerror=null\}/);
- assert.match(stage,/const old=sameAnswer&&lastSettledPicture\.current\?\.src!==photo\?\.src/);
+ assert.match(stage,/const old=sameAnswer&&mayRetainPicture\(lastSettledPicture\.current\)\?lastSettledPicture\.current:null/);
  assert.match(stage,/lastSettledPicture\.current=null/);
  assert.match(stage,/HUDHUD_IMAGE_DISSOLVE_MS\+100/);
  assert.match(stage,/HUDHUD_CINEMATIC_IMAGE_FADE_MS/);

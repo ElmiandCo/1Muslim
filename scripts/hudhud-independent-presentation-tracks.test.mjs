@@ -56,7 +56,7 @@ test("portrait and repeated URLs never inherit another scene's preloader readine
  const stage=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
  assert.match(stage,/const pictureKey=JSON\.stringify\(\[presentationKey,visualIndex,syncedCue\?\.start,portraitMode\]\)/);
  assert.match(stage,/const loadedPhotoSrc=loadedPicture\?\.key===pictureKey\?loadedPicture\.src:""/);
- assert.match(stage,/const previousPicture=previousPictureState\?\.key===pictureKey&&\s*matchesContext\(previousPictureState\.photo\.title\|\|"",exactBeat\)&&\s*!blockedPhotos\.has\(previousPictureState\.photo\.src\)\?previousPictureState\.photo:null/);
+ assert.match(stage,/const previousPicture=previousPictureState\?\.key===pictureKey&&mayRetainPicture\(previousPictureState\.photo\)\?previousPictureState\.photo:null/);
  assert.match(stage,/setLoadedPicture\(\{key:pictureKey,src:photo\.src\}\)/);
  assert.match(stage,/const hasLoadedPicture=Boolean\(photo&&\(loadedPhotoSrc===photo\.src\|\|\s*previousPicture\?\.src\)\)/);
  assert.match(stage,/const shownPhotoSrc=photo&&loadedPhotoSrc===photo\.src\?photo\.src:previousPicture\?\.src/);
@@ -66,10 +66,10 @@ test("portrait and repeated URLs never inherit another scene's preloader readine
  assert.ok(start>=0&&end>start,"extract only render predicates, not effect hooks");
  const ready=stage.match(/const hasLoadedPicture=Boolean\([^;]+;/)[0];
  const shown=stage.match(/const shownPhotoSrc=[^;]+;/)[0];
- const check=new Function("loadedPicture","previousPictureState","pictureKey","matchesContext","exactBeat","blockedPhotos","photo",stage.slice(start,end)+ready+shown+"return {loadedPhotoSrc,hasLoadedPicture,shownPhotoSrc};");
+ const check=new Function("loadedPicture","previousPictureState","pictureKey","matchesContext","exactBeat","blockedPhotos","photo","privateConversation","syncedCue","hudHudPhotoMatchesSpokenCue","scenes","visualIndex","question","hudHudPhotoIsRelevant",stage.slice(start,end).replace("(candidate:Photo|null|undefined):candidate is Photo","(candidate)")+ready+shown+"return {loadedPhotoSrc,hasLoadedPicture,shownPhotoSrc};");
  const photo={src:"https://example.org/cat.jpg",title:"cat"};
  const old={src:"https://example.org/old.jpg",title:"cat"};
- const run=(loaded,previous,scope="new",blocked=[],beat="cat")=>check(loaded,previous,scope,(title,subject)=>title===subject,beat,new Set(blocked),photo);
+ const run=(loaded,previous,scope="new",blocked=[],beat="cat",options={})=>check(loaded,previous,scope,(title,subject)=>title===subject,beat,new Set(blocked),photo,Boolean(options.private),options.cue,(title,cue)=>title===cue.subject,[{narration:options.narration||"cat"}],0,"question",(title,_question,narration)=>title===narration);
  assert.equal(run({key:"old",src:photo.src},null).hasLoadedPicture,false);
  assert.equal(run(null,{key:"old",photo:old}).shownPhotoSrc,undefined);
  assert.equal(run(null,{key:"new",photo:old},"new",[],"dog").hasLoadedPicture,false);
@@ -77,12 +77,18 @@ test("portrait and repeated URLs never inherit another scene's preloader readine
  assert.equal(run(null,{key:"new",photo:old}).shownPhotoSrc,old.src);
  assert.equal(run({key:"new",src:photo.src},null).shownPhotoSrc,photo.src);
  assert.equal(run(null,null).hasLoadedPicture,false);
+ assert.equal(run(null,{key:"new",photo:old},"new",[],"cat",{private:true}).hasLoadedPicture,false);
+ assert.equal(run(null,{key:"new",photo:old},"new",[],"cat",{cue:{subject:"dog"}}).hasLoadedPicture,false);
+ assert.equal(run(null,{key:"new",photo:old},"new",[],"cat",{narration:"dog"}).hasLoadedPicture,false);
+ assert.equal(run(null,{key:"new",photo:old},"new",[],"cat",{cue:{subject:"cat"}}).shownPhotoSrc,old.src);
 });
 
 test("scene replacement invalidates pending image decode before paint and retains unchanged readiness",async()=>{
  const {readFileSync}=await import("node:fs");
  const stage=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
- assert.match(stage,/useLayoutEffect\(\(\)=>\{\s*const sameAnswer=lastPictureKey\.current===pictureKey;[\s\S]*?if\(sameAnswer&&lastPicture\.current\?\.src===photo\?\.src\)return;/);
+ assert.match(stage,/useLayoutEffect\(\(\)=>\{\s*const sameFrame=lastPictureKey\.current===pictureKey;\s*const sameAnswer=lastSettledPresentationKey\.current===presentationKey;[\s\S]*?if\(sameFrame&&sameAnswer&&lastPicture\.current\?\.src===photo\?\.src\)return;/);
+ assert.match(stage,/if\(!sameAnswer\)\{lastSettledPicture\.current=null;lastSettledPresentationKey\.current=presentationKey\}/);
+ assert.match(stage,/const old=sameAnswer&&mayRetainPicture\(lastSettledPicture\.current\)\?lastSettledPicture\.current:null/);
  const start=stage.indexOf(" useLayoutEffect(()=>{\n  if(!photo?.src)return;\n  let live=true;");
  assert.ok(start>=0,"decode invalidation is a layout cleanup");
  const end=stage.indexOf("\n },[photo?.src,pictureKey]);",start);
@@ -105,7 +111,7 @@ test("scene replacement invalidates pending image decode before paint and retain
  assert.deepEqual(ready,[{key:"new",src:"https://example.org/cat.jpg"}]);
  assert.equal(last.current.src,"https://example.org/cat.jpg");
  stopB();
- assert.match(stage,/if\(staticHomeMedia&&independentTrack&&independentEntries\.length>1\)\{[\s\S]*?chooseVisual\(independentEntries\[[\s\S]*?return;\s*\}\s*if\(staticHomeMedia\)\{go\(dx<0\?1:-1\);return\}/);
+ assert.match(stage,/if\(staticHomeMedia&&independentTrack\)\{[\s\S]*?chooseVisual\(stillEntries\[[\s\S]*?return;\s*\}\s*if\(staticHomeMedia\)\{go\(dx<0\?1:-1\);return\}/);
 });
 
 test("retained decoded photo retains its own caption and credit until the successor is ready",async()=>{
@@ -457,4 +463,50 @@ test("presentation follow is the accessible adjacent control, not a second micro
  assert.ok(css.includes("clamp(16px,calc(2.8vw + 2px),22px)"));
  assert.ok(css.includes("background:transparent"));
  assert.ok(images.includes('replace(/wedding flowers$/,"wedding bouquet")'));
+});
+
+test("still-image tray filters genuine photos without changing the full export track or explanation transport",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const stage=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
+ const tray=readFileSync(new URL("../app/search/HudHudPresentationTracks.tsx",import.meta.url),"utf8");
+ const entries=[{kind:"photo",id:"p",src:"https://example.org/p.jpg",title:"Photo"},{kind:"photo",id:"bad",src:"https://example.org/bad.jpg"},{kind:"text",id:"t",src:null},{kind:"video",id:"v",src:"https://example.org/poster.jpg"}];
+ const source=stage.match(/const stillEntries=([^;]+);/)[1].replace("entry.src!","entry.src");
+ const filtered=new Function("independentEntries","blockedPhotos","return "+source)(entries,new Set([entries[1].src]));
+ assert.deepEqual(filtered.map(e=>e.id),["p"]);
+ assert.equal(entries.length,4);
+ const begin=stage.indexOf("const chooseVisual="),end=stage.indexOf(" const quoteKey=",begin);
+ const body=stage.slice(begin,end).replace("(entry:HudHudTrackEntry)","(entry)")+"return chooseVisual;";
+ const actions=[],photo={imageUrl:entries[0].src,photographerUrl:"https://example.org/creator",title:"Photo"};
+ const names=["setVisualSelection","setGridOpen","setBrowsing","setPhotoPage","setMediaExpanded","setShowVideo","setVideoMenuOpen","setPinnedPhoto","trackUnsplashPhotoSelection","revealTransport"];
+ const choose=new Function("blockedPhotos","mediaPhotos","presentationKey",...names,body)(new Set([entries[1].src]),[photo],"session",...names.map(name=>value=>actions.push([name,value])));
+ choose(entries[1]);choose(entries[2]);choose(entries[3]);assert.equal(actions.length,0);
+ choose(entries[0]);assert.deepEqual(actions.find(a=>a[0]==="setPinnedPhoto")[1],{...photo,src:photo.imageUrl});
+ assert.deepEqual(actions.find(a=>a[0]==="setBrowsing"),["setBrowsing",false]);
+ assert.doesNotMatch(body,/onPause|onSelectSlide|onPlayFrom|setViewIndex|setVisualIndex/);
+ assert.match(stage,/useHudHudPresentationExport\(\{[^\n]+entries:independentEntries/);
+ assert.match(tray,/entries\.length\}<\/strong>/);
+ assert.doesNotMatch(tray,/entries\.length\+" available"|hhVisualTrackTileIndex|hhVisualTrackGlyph|<small>\{entry.title\}/);
+ assert.match(stage,/stillGridEntries\.map/);
+ assert.doesNotMatch(stage,/hldMovieGridCaption|hldMovieGridSymbol/);
+});
+
+test("three-card Home cannot re-expose the overlapped legacy composer",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+ const legacy=read("app/search/search-cinematic-black.css");
+ const triple=read("app/search/hudhud-home-three-cards.css");
+ const stack=read("app/search/SearchHudHudCardStack.tsx");
+ const card=read("app/search/HudHudHomeThreeCards.tsx");
+ const original=".smhPage.smhEditorialFit .shcRestoredCommandDock>.shcVoiceEntrance";
+ const guard='.smhPage.smhEditorialFit .hhPanes[data-three-cards="true"]>.shcRestoredCommandDock>.shcVoiceEntrance';
+ assert.ok(legacy.includes(original+"{"));
+ assert.ok(legacy.includes("display:block!important;overflow:hidden!important;"));
+ assert.ok(legacy.includes(guard+"{display:none!important}"));
+ assert.ok(triple.includes('.hhPanes[data-three-cards="true"]>.shcRestoredCommandDock>.shcVoiceEntrance{display:none!important}'));
+ assert.ok(stack.includes('data-three-cards={triple?"true":undefined}'));
+ assert.ok(stack.includes('{triple&&<HudHudHomeThirdCard'));
+ assert.ok(stack.includes('<HudHudHomeVisualizer'));
+ assert.ok(card.includes('className="hhThirdComposer"'));
+ assert.ok(card.includes('aria-label="Ask a question"'));
+ assert.ok(card.includes('aria-label="Send question"'));
 });
