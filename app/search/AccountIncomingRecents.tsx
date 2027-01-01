@@ -37,6 +37,11 @@ export default function AccountIncomingRecents({ownerId,onNavigate}:{ownerId:str
   const refresh=async()=>{
    if(disposed||pageSuspended||!authorized||document.hidden||request)return;
    const epoch=live.current,controller=new AbortController();request=controller;
+   // A stalled fetch or response body must not leave private previews visible indefinitely.
+   const deadline=window.setTimeout(()=>{
+    if(disposed||epoch!==live.current||request!==controller)return;
+    clear();setUnavailable(true);
+   },10000);
    try{
     const res=await fetch("/api/recents/incoming",{credentials:"same-origin",cache:"no-store",headers:{"x-recents-owner":ownerId},signal:controller.signal});
     // A definitive server authorization rejection revokes the current owner lease.
@@ -50,7 +55,7 @@ export default function AccountIncomingRecents({ownerId,onNavigate}:{ownerId:str
     if(!next)throw Error("Invalid response");
     if(!disposed&&!pageSuspended&&authorized&&!document.hidden&&epoch===live.current&&request===controller){setGroups(next);setUnavailable(value.partial===true)}
    }catch{if(!disposed&&!controller.signal.aborted&&epoch===live.current&&request===controller){setGroups([]);setUnavailable(true)}}
-   finally{if(request===controller)request=null}
+   finally{window.clearTimeout(deadline);if(request===controller)request=null}
   };
   // Retire prior authorization before awaiting Auth; late results cannot refill private rows.
   const verify=async()=>{if(disposed||pageSuspended||document.hidden||!authAllowed)return;const ticket=++verifyEpoch;authorized=false;retryAuth=false;clear();try{

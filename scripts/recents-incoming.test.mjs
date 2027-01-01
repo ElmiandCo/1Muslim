@@ -128,11 +128,12 @@ async function probeIncomingAuthRecheck(source,mode){
  const start=source.indexOf("  const db=createClient();let disposed="),end=source.indexOf("\n },[ownerId]);",start);
  if(start<0||end<0)throw Error("effect source missing");
  const body=source.slice(start,end).replace("request:AbortController|null=null","request=null").replace("authTimer:number|undefined","authTimer");
- const users=[],responses=[],timers=[],handlers={},groups=[],live={current:0};
+ const users=[],responses=[],timers=[],handlers={},groups=[],live={current:0},deadlines=new Map();
+ let nextDeadline=100;
  let authListener,interval;
  const pending=queue=>new Promise(resolve=>queue.push(resolve));
  const db={auth:{getUser:()=>pending(users),onAuthStateChange:cb=>{authListener=cb;return {data:{subscription:{unsubscribe(){}}}}}}};
- const win={addEventListener:(n,fn)=>{handlers[n]=fn},removeEventListener(){},setInterval:fn=>{interval=fn;return 1},clearInterval(){},setTimeout:fn=>{timers.push(fn);return timers.length},clearTimeout(){}};
+ const win={addEventListener:(n,fn)=>{handlers[n]=fn},removeEventListener(){},setInterval:fn=>{interval=fn;return 1},clearInterval(){},setTimeout:(fn,ms)=>{if(ms===10000){const id=++nextDeadline;deadlines.set(id,fn);return id}timers.push(fn);return timers.length},clearTimeout(id){deadlines.delete(id)}};
  const doc={hidden:false,addEventListener(){},removeEventListener(){}};
  const flush=async()=>{for(let i=0;i<12;i++)await Promise.resolve()};
  const owned={data:{user:{id:"owner",is_anonymous:false}},error:null};
@@ -234,6 +235,24 @@ async function probeIncomingAuthRecheck(source,mode){
    while(responses.length)responses.shift()({ok:true,json:async()=>payload});
    await flush();
    return {staleAuth,staleFetch,privateAfterTransition,recoveryAuth,recoveryFetch,recovered:groups.at(-1)?.length===1};
+  }
+  if(mode==="http-hang"||mode==="http-hang-denied"){
+   interval();await flush();
+   const old=responses.shift();
+   const expiry=[...deadlines.entries()][0];
+   if(!expiry)return {deadline:false,cleared:groups.at(-1)?.length===0};
+   deadlines.delete(expiry[0]);expiry[1]();await flush();
+   const cleared=groups.at(-1)?.length===0;
+   interval();await flush();const retry=responses.length;
+   responses.shift()?.({ok:true,json:async()=>payload});await flush();
+   const beforeLate=delivered();
+   old(mode==="http-hang-denied"?{ok:false,status:401}:{ok:true,json:async()=>payload});
+   await flush();
+   const late=delivered()-beforeLate;
+   const restored=groups.at(-1)?.length===1;
+   interval();await flush();const nextPoll=responses.length;
+   responses.shift()?.({ok:true,json:async()=>payload});await flush();
+   return {deadline:true,cleared,retry,late,restored,nextPoll};
   }
   if(mode==="http-503"){
    interval();await flush();responses.shift()({ok:false,status:503});await flush();
@@ -457,4 +476,10 @@ test("late block after notification reference recheck suppresses private preview
   assert.equal(probe.messageReads,2);
   assert.equal(probe.result,null);
  }
+});
+
+
+test("stalled incoming request expires, clears private rows, retries and ignores late success or denial",async()=>{
+ const source=readFileSync(new URL("../app/search/AccountIncomingRecents.tsx",import.meta.url),"utf8");
+ for(const mode of ["http-hang","http-hang-denied"])assert.deepEqual(await probeIncomingAuthRecheck(source,mode),{deadline:true,cleared:true,retry:1,late:0,restored:true,nextPoll:1});
 });
