@@ -460,6 +460,7 @@ export default function SearchHudHudCardStack({
  // One dock follows the active physical pane. The movie editor keeps its
  // own controls, audio callbacks, slide cursor and one-second visibility.
  const [editorHost,setEditorHost]=useState<HTMLDivElement|null>(null);
+ const [visualizerControlHost,setVisualizerControlHost]=useState<HTMLDivElement|null>(null);
  const [creditHost,setCreditHost]=useState<HTMLDivElement|null>(null);
  const [creditFooterHost,setCreditFooterHost]=useState<HTMLDivElement|null>(null);
  const [narrationReel,setNarrationReel]=useState<{session:string;photos:NarrationPhoto[]}|null>(null);
@@ -2597,7 +2598,10 @@ export default function SearchHudHudCardStack({
     data-command-resizing={commandResizing?"true":"false"}
    style={{"--shc-command-height":(inlineComposer?.active?Math.max(commandHeight,340):commandHeight)+"px"} as CSSProperties}
    aria-label="HudHud Command Center, spoken words and your microphone transcript">
-   {triple&&<><HudHudHomeVisualizer listening={listening} speaking={speaking||welcomeActive} preparing={preparing||voicePending} paused={playbackPaused} transcript={liveTranscript} heardText={heardText} answer={latestAnswer} onTalk={onMessengerMicrophone??onCommandCenterTap??onOrbListen} bands={audioBands} links={sourceImages.filter(item=>Boolean(safeGalleryUrl(item.pageUrl))).slice(0,3).map(item=>({title:item.title||"Related source",url:safeGalleryUrl(item.pageUrl)||"/search"}))}/></>}
+   {triple&&<><HudHudHomeVisualizer listening={listening} speaking={speaking||welcomeActive||Boolean(storyboard?.playing&&!playbackPaused)} preparing={preparing||voicePending} paused={playbackPaused} transcript={liveTranscript} heardText={heardText}
+     answer={welcomeActive?welcomeText.slice(0,welcomeChars):latestAnswer} presenting={Boolean(hasReply&&presentationVisible)} currentSpeech={scene?.narration||""} speechChar={activeChar} onControlHost={setVisualizerControlHost}
+     onTalk={onMessengerMicrophone??onCommandCenterTap??onOrbListen} bands={audioBands}
+     links={hasReply&&presentationVisible?sourceImages.filter(item=>Boolean(safeGalleryUrl(item.pageUrl))).map(item=>({title:item.title||"Related source",url:safeGalleryUrl(item.pageUrl)||"/search"})):[]}/></>}
    {voiceCard}
    {nasa.expanded&&!inlineComposer?.active&&<HudHudNasaConversation listening={listening} answer={visualConfirmation} onMic={()=>togglePanelMicrophone(false)} onAsk={text=>(onMessengerSend??onIdlePhotoQuery)?.("NASA question: "+text)} onGuide={()=>onDescribeMedia?.("Drag to look around, pinch to zoom, and use NASA’s menu to choose a planet or spacecraft. Tap the microphone or type your question below. Tell me the name of the object you are exploring.")}/>}
    {parallelDock&&!suspended&&<span className="hhParallelDock" data-parallel-dock="true" aria-hidden="true"/>}
@@ -2651,6 +2655,7 @@ export default function SearchHudHudCardStack({
     spoken={welcomeText.slice(0,welcomeChars)}/>}
  {pair&&<HudHudPinnedScenes pair={pair} clear={()=>setPinned(null)}/>}
  {interactiveMedia&&<HudHudDualMedia key={pair?"pins":readerSession} host={panes.root} onEditorHost={setEditorHost}
+    controlHost={triple&&hasReply&&presentationVisible?visualizerControlHost:null}
    pinned={!!pair} idleFrame={ambientImage?idlePhoto?.imageUrl:undefined}
    cinema={cinema.open} player={pair?null:activePlayer} count={pair?0:slideCount}
    index={completed&&slideCount>0?slideCount-1:Math.max(0,sceneIndex)} progress={slideProgress} playing={playing} paused={playbackPaused}

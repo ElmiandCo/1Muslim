@@ -35,7 +35,7 @@ test("voice colors preview before committing, source links work while voice play
  assert.match(visual,/saveVisualizer\(pending\)/);
  assert.match(visual,/Tap to select/);assert.match(visual,/Got it/);
  assert.match(visual,/hhMiddleRelated/);
- assert.match(home,/links=\{sourceImages\.filter/);
+ assert.match(home,/links=\{hasReply&&presentationVisible\?sourceImages\.filter/);
  assert.doesNotMatch(home,/drag\.gripProps\("media"\)|drag\.gripProps\("text"\)/);
  assert.doesNotMatch(home,/<ThreeCardReorderGrip kind="speech"/);
  assert.match(card,/if\(kind==="speech"\)return "128px"/);

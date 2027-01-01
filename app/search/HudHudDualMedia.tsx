@@ -12,6 +12,7 @@ import "./hudhud-dual-media.css";
 type Props = {
  host:RefObject<HTMLDivElement|null>;
  onEditorHost?:(node:HTMLDivElement|null)=>void;
+ controlHost?:HTMLDivElement|null;
  cinema:boolean;
  pinned?:boolean;
  speakerOn?:boolean;
@@ -215,7 +216,7 @@ export default function HudHudDualMedia(props:Props){
  return <><div className="hhDesktopVisualDetails" data-open={detailOpen?"true":"false"}>
   <button type="button" className="hhDesktopVisualGrip" aria-label={detailOpen?"Expand image panel":"Reveal additional visual detail"} aria-expanded={detailOpen} onPointerDown={beginDetailDrag} onPointerUp={endDetailDrag} onPointerCancel={()=>{dragStart.current=null}}><span/></button>
   {detailOpen&&visualDetail&&<div className="hhDesktopVisualDetailCard"><img src={visualDetail} alt="Current presentation visual" loading="lazy"/><p>Current presentation visual</p></div>}
- </div><HudHudMediaControls onEditorHost={props.onEditorHost} pane={pane} activity={activity}
+ </div><HudHudMediaControls onEditorHost={props.onEditorHost} controlHost={props.controlHost} pane={pane} activity={activity}
   playing={transport?.playing??(playing&&props.speakerOn!==false)} onExit={props.onExit} canPlay={player?transport?.ready!==false:Boolean(count&&playFrom)}
   canSeek={player?!!transport?.canSeek:count>1&&!!select&&!!playFrom}
   unit={player?"seconds":"slides"} nativeControls={!!player}

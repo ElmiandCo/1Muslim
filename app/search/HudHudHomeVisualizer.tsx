@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useId,useRef,useState,type PointerEvent as ReactPointerEvent,type KeyboardEvent as ReactKeyboardEvent} from "react";
 import HudHudVoiceRibbon from "../components/HudHudVoiceRibbon";
+import {hudHudMiddleLiveCaption,hudHudUniquePresentationLinks} from "../lib/hudhud-live-middle-caption.mjs";
 import "./hudhud-home-owner-polish.css";
 import type {HudHudAudioBands} from "../components/HudHudSpectralWaves";
 import {VISUALIZERS,VISUALIZER_CHANGE,readVisualizer,saveVisualizer,visualizerIndex,visualizerTransform} from "../components/hudhud-visualizer-preference";
@@ -13,10 +14,11 @@ import {RIBBON_STRANDS,strandPath} from "../lib/hudhud-ribbon";
 type Props={
  listening:boolean;speaking:boolean;preparing:boolean;paused:boolean;
  transcript:string;heardText:string;answer:string;onTalk?:()=>void;
+ presenting?:boolean;currentSpeech?:string;speechChar?:number;onControlHost?:(node:HTMLDivElement|null)=>void;
  bands:HudHudAudioBands;
  links?:{title:string;url:string}[];
 };
-export default function HudHudHomeVisualizer({listening,speaking,preparing,paused,transcript,heardText,answer,onTalk,bands,links=[]}:Props){
+export default function HudHudHomeVisualizer({listening,speaking,preparing,paused,transcript,heardText,answer,onTalk,presenting=false,currentSpeech="",speechChar=0,onControlHost,bands,links=[]}:Props){
  const [preset,setPreset]=useState(0);
  const [lastSwipe,setLastSwipe]=useState<"left"|"right"|null>(null);
  const [pending,setPending]=useState<number|null>(null),[confirmation,setConfirmation]=useState(false);
@@ -61,15 +63,16 @@ export default function HudHudHomeVisualizer({listening,speaking,preparing,pause
   if(event.key==="Enter"||event.key===" "){event.preventDefault();tap()}
  };
  const userText=transcript.trim();
- const text=userText||speaking&&answer.trim()||preparing&&"Thinking…"
+ const currentCaption=presenting&&speaking&&!paused?hudHudMiddleLiveCaption(currentSpeech||answer,speechChar):"";
+ const text=userText||currentCaption||!presenting&&speaking&&answer.trim().slice(-150)||preparing&&"Thinking…"
   ||!listening&&heardText.trim()||"";
  const identity=userText||!speaking&&!preparing&&heardText.trim()?"You":speaking?"HudHud":preparing?"HudHud":"";
  const preview=pending??preset;
- const shownLinks=links.length?links.slice(0,3):[{title:"Qur’an",url:"/quran-library"},{title:"Explore",url:"/search"}];
+ const shownLinks=presenting?hudHudUniquePresentationLinks(links):[];
  return <section className="hhMiddleVisualizer" aria-label="Speech visualizer. Tap to speak, swipe left or right to change colors."
   role="group" tabIndex={0} onPointerDown={onDown} onPointerUp={onUp} onPointerCancel={()=>origin.current=null}
   onKeyDown={onKey} data-visualizer={preview} data-swipe={lastSwipe||"none"} data-pending={pending!==null?"true":"false"}
-  data-listening={listening?"true":"false"} data-speaking={speaking?"true":"false"}>
+  data-listening={listening?"true":"false"} data-speaking={speaking?"true":"false"} data-presenting={presenting?"true":"false"}>
   <div className="hhMiddleAmbient" aria-hidden="true">
    <svg className="hhMiddleStaticWaves" viewBox="0 0 600 120" preserveAspectRatio="none">
     <defs><linearGradient id={"mid-"+uid} x1="0%" y1="0%" x2="100%" y2="0%">{VISUALIZERS[preview].colors.map((color,index)=>
@@ -81,14 +84,15 @@ export default function HudHudHomeVisualizer({listening,speaking,preparing,pause
    </svg>
    <HudHudVoiceRibbon bands={bands} listening={listening} speaking={speaking} paused={paused}/>
   </div>
-  <aside className="hhMiddleRelated" aria-label="Related links">
-   <span aria-hidden="true" className="hhMiddleRelatedKicker">EXPLORE</span>
-   {shownLinks.map(link=><a key={link.url} href={link.url} target={link.url.startsWith("http")?"_blank":undefined} rel={link.url.startsWith("http")?"noopener noreferrer":undefined} title={link.title}>{link.title.slice(0,25)} <span aria-hidden="true">↗</span></a>)}
-  </aside>
+  {shownLinks.length>0&&<aside className="hhMiddleRelated" aria-label="Related links">
+   {shownLinks.map((link:{title:string;url:string})=><a key={link.url} href={link.url} target={link.url.startsWith("http")?"_blank":undefined} rel={link.url.startsWith("http")?"noopener noreferrer":undefined} title={link.title} aria-label={"Open source: "+link.title}><span className="hhMiddleLinkDomain">{new URL(link.url,"https://1muslim.live").hostname.replace(/^www\./,"")}</span><span aria-hidden="true">↗</span></a>)}
+  </aside>}
   {text&&<div className="hhMiddleSpoken" data-speaker={identity} aria-live="polite">
    {identity&&<span className="hhMiddleSpeaker">{identity}</span>}
-   <p dir="auto" key={identity}>{text.slice(0,360)}</p>
+   <p dir="auto" key={identity+":"+(presenting?Math.floor(speechChar/80):"idle")}>{text.slice(0,180)}</p>
   </div>}
+  <div className="hhMiddlePresentationControls" ref={onControlHost}
+   data-active={presenting?"true":"false"} aria-label="Presentation playback and timer"/>
   <div className="hhMiddleVisualizerBottom" aria-hidden="true">
    <span className="hhMiddlePreset" key={preview}>{VISUALIZERS[preview].name}</span>
    <span className="hhMiddlePrompt" key={pending===null?"default":pending} aria-live="polite">{confirmation?"Got it":pending!==null?"Tap to select":listening?"Listening":speaking?"Speaking":preparing?"Responding":"Swipe colors · Tap to speak"}</span>
