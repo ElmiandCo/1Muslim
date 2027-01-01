@@ -530,3 +530,21 @@ test("Provider pools join URL and Commons page aliases before reserving narratio
  assert.deepEqual(exclude([meal,learning],[a]),[meal,learning]);
  assert.equal(interleave([Array.from({length:61},(_,i)=>({imageUrl:"https://img.example/"+i+".jpg",pageUrl:""}))]).length,60);
 });
+
+test("Numbered scenes and visual rail reserve originals across Commons URL aliases",()=>{
+ const {buildHudHudFilmstrip}=filmstripModule.exports;
+ const file="https://commons.wikimedia.org/wiki/File:";
+ const prayer={src:"https://img.example/prayer.jpg",title:"Muslim prayer",pageUrl:file+"Prayer.jpg"};
+ const alias={src:"https://mirror.example/same-prayer.jpg",title:"Halal meal",pageUrl:file+"Prayer.jpg"};
+ const meal={src:"https://img.example/meal.jpg",title:"Halal meal",pageUrl:file+"Meal.jpg"};
+ const learning={src:"https://img.example/learning.jpg",title:"Educational books",pageUrl:file+"Learning.jpg"};
+ const missingPage={src:prayer.src+"?w=800",title:prayer.title};
+ assert.deepEqual(allocateHudHudBeatPhotos([[prayer],[alias]]),[prayer,null]);
+ assert.deepEqual(allocateHudHudBeatPhotos([[prayer],[alias,meal],[learning]]),[prayer,meal,learning]);
+ assert.deepEqual(allocateHudHudBeatPhotos([[missingPage,prayer],[alias]]),[missingPage,null]);
+ assert.deepEqual(buildHudHudFilmstrip([prayer,null,learning],[[],[alias,meal],[]],0).map(x=>x.photo),[meal,learning]);
+ assert.deepEqual(buildHudHudFilmstrip([prayer,null],[[],[alias,meal]],0,10,prayer.src).map(x=>x.photo),[meal]);
+ const article="https://example.org/travel";
+ const distinct=[{...prayer,pageUrl:article},{...meal,pageUrl:article}];
+ assert.deepEqual(allocateHudHudBeatPhotos(distinct.map(x=>[x])),distinct);
+});

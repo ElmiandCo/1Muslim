@@ -2,7 +2,7 @@
  * These are metadata heuristics, NOT vision or proof of an image's content.
  * Callers MUST apply safe-source, exact-subject and beat-category gates first.
  */
-export type HudHudPhotoChoice={src:string;title?:string;source?:string};
+export type HudHudPhotoChoice={src:string;title?:string;source?:string;pageUrl?:string};
 export type HudHudFilmstripEntry<T extends HudHudPhotoChoice>={
  photo:T;sceneIndex:number;option:number;
 };
@@ -158,23 +158,29 @@ export function excludeHudHudRankedProviderPhotos<T extends {imageUrl:string;pag
  return sources.filter(photo=>!seen.has(identity(photo)));
 }
 const key=hudHudPhotoAssetKey;
+// Preserve source-page identity across rendered URLs for numbered scenes and the rail.
+function scenePhotoIdentity(photos:readonly HudHudPhotoChoice[],assetKey:(url:string)=>string=key){
+ const identify=hudHudPhotoPoolIdentity(photos.map(photo=>({imageUrl:photo.src,pageUrl:photo.pageUrl})),assetKey);
+ return (photo:HudHudPhotoChoice)=>identify({imageUrl:photo.src});
+}
 /** Allocate only caller-vetted photos, retaining preference order unless moving an
  * earlier assignment gives another narration beat its own distinct image. */
 export function allocateHudHudBeatPhotos<T extends HudHudPhotoChoice>(choices:readonly (readonly T[])[],assetKey:(src:string)=>string=key): (T|null)[]{
  const selected:(T|null)[]=Array.from({length:choices.length},()=>null);
+ const identity=scenePhotoIdentity(choices.flat(),assetKey);
  const owners=new Map<string,number>();
  const assign=(index:number,visited:Set<number>):boolean=>{
   if(visited.has(index))return false;
   visited.add(index);
-  const options=choices[index].filter(photo=>photo?.src&&photo.title?.trim()&&assetKey(photo.src));
+  const options=choices[index].filter(photo=>photo?.src&&photo.title?.trim()&&identity(photo));
   const claim=(photo:T)=>{
    selected[index]=photo;
-   owners.set(assetKey(photo.src),index);
+   owners.set(identity(photo),index);
    return true;
   };
-  for(const photo of options)if(!owners.has(assetKey(photo.src)))return claim(photo);
+  for(const photo of options)if(!owners.has(identity(photo)))return claim(photo);
   for(const photo of options){
-   const other=owners.get(assetKey(photo.src));
+   const other=owners.get(identity(photo));
    if(other!==undefined&&assign(other,visited))return claim(photo);
   }
   return false;
@@ -196,17 +202,21 @@ export function buildHudHudFilmstrip<T extends HudHudPhotoChoice>(
  // If at the final beat, offer other verified angles for that beat.
  if(!target.length)target.push(Math.max(0,Math.min(primary.length-1,currentIndex)));
  const seen=new Set<string>(),result:HudHudFilmstripEntry<T>[]=[];
+ const identity=scenePhotoIdentity([
+  ...primary.filter((photo):photo is T=>Boolean(photo)),...alternatives.flat(),
+  ...(currentSrc?.trim()?[{src:currentSrc}]:[])
+ ]);
  // Exclude the actual current frame, including CDN-size variants.
- if(currentSrc?.trim())seen.add(key(currentSrc));
+ if(currentSrc?.trim())seen.add(identity({src:currentSrc}));
  const represented=new Set<number>();
  // Reserve ALL numbered-beat primaries, even those outside the upcoming
  // rail. An earlier beat's asset must not masquerade as a later alternative
  // when the active frame is an alternate or a spoken-cue image.
  const reservedForOtherScene=(id:string,sceneIndex:number)=>primary.some((photo,index)=>
-  index!==sceneIndex&&Boolean(photo?.src)&&key(photo!.src)===id);
+  index!==sceneIndex&&Boolean(photo?.src)&&identity(photo!)===id);
  const add=(image:T|null|undefined,sceneIndex:number)=>{
   if(!image?.src||!image.title?.trim())return false;
-  const id=key(image.src);if(!id||seen.has(id)||reservedForOtherScene(id,sceneIndex))return false;
+  const id=identity(image);if(!id||seen.has(id)||reservedForOtherScene(id,sceneIndex))return false;
   seen.add(id);
   represented.add(sceneIndex);
   result.push({photo:image,sceneIndex,
@@ -224,14 +234,14 @@ export function buildHudHudFilmstrip<T extends HudHudPhotoChoice>(
   if(visited.has(index))return false;
   visited.add(index);
   const options=(alternatives[index]||[]).filter(image=>
-   image?.src&&image.title?.trim()&&!seen.has(key(image.src))&&Boolean(key(image.src))&&
-   !reservedForOtherScene(key(image.src),index));
+   image?.src&&image.title?.trim()&&!seen.has(identity(image))&&Boolean(identity(image))&&
+   !reservedForOtherScene(identity(image),index));
   const use=(image:T)=>{
-   pending.set(index,image);owners.set(key(image.src),index);return true;
+   pending.set(index,image);owners.set(identity(image),index);return true;
   };
-  for(const image of options)if(!owners.has(key(image.src)))return use(image);
+  for(const image of options)if(!owners.has(identity(image)))return use(image);
   for(const image of options){
-   const previous=owners.get(key(image.src));
+   const previous=owners.get(identity(image));
    if(previous!==undefined&&assign(previous,visited))return use(image);
   }
   return false;

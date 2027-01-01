@@ -454,7 +454,7 @@ export default function HudHudLayeredPresentation({
     if(!src||seen.has(hudHudPhotoAssetKey(src))||isBlockedPhoto(src)||
      !hudHudApprovedPlaceVisual(src,visualQuestion,line.content))continue;
     seen.add(hudHudPhotoAssetKey(src));
-    choices.push({src,title:item.title||"Relevant sourced photograph",source:item.source});
+    choices.push({src,title:item.title||"Relevant sourced photograph",source:item.source,pageUrl:item.pageUrl});
    }
    // Never recycle the same image into another numbered slide. When there
    // are fewer approved pictures, show fewer distinct pictures instead.
@@ -466,7 +466,7 @@ export default function HudHudLayeredPresentation({
     (!named||hudHudSourceMatchesSubject(curated.title,named))&&
     hudHudPhotoIsRelevant(curated.title,visualQuestion,beat)&&
     hudHudCarBrandMatches(curated.title,beat)){
-    choices.push({src:url,title:curated.title,source:curated.source});
+    choices.push({src:url,title:curated.title,source:curated.source,pageUrl:curated.pageUrl});
    }
    return choices; // An honest missing visual beats a misleading one.
   });
@@ -1153,7 +1153,7 @@ export default function HudHudLayeredPresentation({
    });
    return rankHudHudBeatPhotos(candidates,beat,visualQuestion)
     .map(item=>({src:safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl)||"",
-     title:item.title,source:item.source}));
+     title:item.title,source:item.source,pageUrl:item.pageUrl}));
   });
   return buildHudHudFilmstrip<Photo>(perScenePhotos,alternates,chosen,10,shownPhotoSrc||photo?.src);
  },[perScenePhotos,scenes,chosen,sceneVisualTopics,mediaPhotos,visualQuestion,
