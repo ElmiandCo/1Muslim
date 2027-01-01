@@ -58,7 +58,7 @@ export default function HudHudMediaControls({
     const read=()=>{const next=Boolean(node.querySelector(".hhVisualTrack"));unifiedNow.current=next;setUnified(next)};
     const observer=new MutationObserver(read);observer.observe(node,{childList:true,subtree:true});read();
     return()=>observer.disconnect();
-  },[]);
+  },[controlHost]);
   const total = Number.isFinite(duration) && duration > 0 ? duration : 0;
   const slides = unit === "slides";
   const seekable = canSeek && total > (slides ? 1 : 0);

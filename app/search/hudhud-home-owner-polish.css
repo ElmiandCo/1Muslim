@@ -131,3 +131,13 @@
 @media(forced-colors:active){
  .hhPanes[data-three-cards="true"] .hhMiddlePresentationControls .hhControlDock{background:Canvas!important;color:CanvasText!important}
 }
+
+/* Preserve every filmstrip button and seek target after the original media
+   timer fades. The speech pane controls stay fully operable while speaking. */
+.hhPanes[data-three-cards="true"] .hhMiddlePresentationControls[data-speaking="true"] .hhControlDock:has(.hhVisualTrack)[data-open=false],
+.hhPanes[data-three-cards="true"] .hhMiddlePresentationControls[data-speaking="true"] .hhControlDock:has(.hhVisualTrack)[data-open=false] *{
+ opacity:1!important;pointer-events:auto!important;
+}
+.hhPanes[data-three-cards="true"] .hhMiddleVisualizer:not(:has(.hhMiddleRelated)) .hhMiddleSpoken{
+ margin-left:0;width:min(90%,720px);
+}
