@@ -110,8 +110,21 @@ export function hudHudCommonsFileIdentity(raw?:string):string|null{
   return "https://commons.wikimedia.org/wiki/File:"+encodeURIComponent(canonical);
  }catch{return null}
 }
+/** Wikimedia's own Commons upload path identifies the original even when a
+ * provider links to a generic article rather than the File page. Do not
+ * infer identity from filenames on arbitrary hosts or other wiki projects. */
+export function hudHudCommonsUploadIdentity(raw:string):string|null{
+ try{
+  const url=new URL(raw);
+  if(url.protocol!=="https:"||url.hostname!=="upload.wikimedia.org"||
+   url.username||url.password||url.port)return null;
+  const file=url.pathname.match(/^\/wikipedia\/commons\/[a-f0-9]\/[a-f0-9]{2}\/([^/]+)$/)||
+   url.pathname.match(/^\/wikipedia\/commons\/thumb\/[a-f0-9]\/[a-f0-9]{2}\/([^/]+)\/[^/]+$/);
+  return file?hudHudCommonsFileIdentity("https://commons.wikimedia.org/wiki/File:"+file[1]):null;
+ }catch{return null}
+}
 export function hudHudProviderPhotoAssetKey(photo:{imageUrl:string;pageUrl:string}):string{
- return hudHudCommonsFileIdentity(photo.pageUrl)||hudHudPhotoAssetKey(photo.imageUrl);
+ return hudHudCommonsUploadIdentity(photo.imageUrl)||hudHudCommonsFileIdentity(photo.pageUrl)||hudHudPhotoAssetKey(photo.imageUrl);
 }
 /** Resolve both display URL and Commons File page to one original asset
  * within the candidate pool. Ordinary article pages can contain many images.
@@ -126,7 +139,7 @@ export function hudHudPhotoPoolIdentity(photos:readonly {imageUrl:string;pageUrl
  const pageOwners=new Map<string,string>();
  for(const photo of photos){
   const key=assetKey(photo.imageUrl);
-  const page=hudHudCommonsFileIdentity(photo.pageUrl);
+  const page=hudHudCommonsUploadIdentity(photo.imageUrl)||hudHudCommonsFileIdentity(photo.pageUrl);
   if(!key||!page)continue;
   const earlier=pageOwners.get(page);
   if(!earlier){pageOwners.set(page,key);continue}

@@ -603,3 +603,35 @@ test("Final Home eligibility retains approved original-asset evidence before spo
  assert.equal(assigned.get(cues[1].query),filtered[3]);
  assert.equal(spokenPhotos.hudHudAssignSpokenPhotos(cues,filtered.slice(0,3)).size,1);
 });
+
+
+test("Direct Commons uploads and article-linked thumbnails reserve one original across spoken beats",()=>{
+ const {hudHudCommonsUploadIdentity,hudHudCommonsFileIdentity,hudHudPhotoPoolIdentity,
+  hudHudProviderPhotoAssetKey}=filmstripModule.exports;
+ const file="https://commons.wikimedia.org/wiki/File:Prayer_Mat.jpg";
+ const upload="https://upload.wikimedia.org/wikipedia/commons/a/ab/Prayer_Mat.jpg";
+ const thumb="https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Prayer_Mat.jpg/640px-Prayer_Mat.jpg";
+ const prayer={...photo("Muslim prayer in a mosque","direct-prayer"),imageUrl:thumb,pageUrl:"https://example.com/article"};
+ const alias={...photo("Halal food picnic","proxy-prayer"),pageUrl:file};
+ const meal=photo("Halal food picnic","real-direct-meal");
+ assert.equal(hudHudCommonsUploadIdentity(upload),hudHudCommonsFileIdentity(file));
+ assert.equal(hudHudCommonsUploadIdentity(thumb),hudHudCommonsFileIdentity(file));
+ assert.equal(hudHudProviderPhotoAssetKey(prayer),hudHudCommonsFileIdentity(file));
+ const id=hudHudPhotoPoolIdentity([prayer,alias,meal]);
+ assert.equal(id(prayer),id(alias));
+ assert.notEqual(id(prayer),id(meal));
+ const cues=[{start:0,end:5,spoken:"Salah",query:"Muslim salah prayer mosque",kind:"topic"},
+  {start:10,end:20,spoken:"Halal food",query:"halal food meals picnic",kind:"topic"}];
+ assert.equal(spokenPhotos.hudHudAssignSpokenPhotos(cues,[prayer,alias]).size,1);
+ assert.equal(spokenPhotos.hudHudAssignSpokenPhotos(cues,[prayer,alias,meal]).get(cues[1].query),meal);
+ for(const invalid of [upload.replace("upload.wikimedia.org","upload.wikimedia.org.example.com"),
+  upload.replace("/commons/","/en/"),upload.replace("https:","http:"),
+  upload.replace("https://","https://user@"),"https://example.com/Prayer_Mat.jpg"]){
+  assert.equal(hudHudCommonsUploadIdentity(invalid),null);
+ }
+ assert.notEqual(hudHudCommonsUploadIdentity(upload.replace("Prayer_Mat","Prayer_mat")),
+  hudHudCommonsUploadIdentity(upload));
+ const mismatched={...prayer,pageUrl:meal.pageUrl};
+ const distinct=hudHudPhotoPoolIdentity([mismatched,meal]);
+ assert.notEqual(distinct(mismatched),distinct(meal));
+});
