@@ -920,6 +920,7 @@ export default function SearchHudHudCardStack({
  const currentFrame=useRef(frameKey);
  useLayoutEffect(()=>{currentFrame.current=frameKey},[frameKey]);
  const homePhotoAttempt=useRef<HomePhotoAttempt<typeof line>|null>(null);
+ const settledHomePhotoAttempt=useRef<HomePhotoAttempt<typeof line>|null>(null);
  const homePhotoElement=useRef<HTMLImageElement|null>(null);
  const homePhotoDecode=useRef<{attempt:HomePhotoAttempt<typeof line>;img:HTMLImageElement}|null>(null);
  // The exact DOM attachment owns its own decode lease, even when a pane
@@ -929,6 +930,7 @@ export default function SearchHudHudCardStack({
   if(homePhotoElement.current===node)return;
   homePhotoElement.current=node;
   homePhotoAttempt.current=null;
+  settledHomePhotoAttempt.current=null;
   homePhotoDecode.current=null;
   if(node?.dataset.ready==="true")node.dataset.ready="false";
   setMountedHomePhoto(node?{node}:null);
@@ -939,8 +941,11 @@ export default function SearchHudHudCardStack({
   if(!attempt||!line||!src||currentFrame.current!==frameKey||!isCurrentHomePhoto(attempt,src))return;
   // A returned URL must earn readiness under its NEW mounted attempt, even
   // when the previous painted frame has the same URL.
+  // Mark readiness synchronously: the network timeout may run before React's
+  // next commit. Never reject pixels that have already decoded successfully.
+  settledHomePhotoAttempt.current=attempt;
   setSettledHomePhoto(attempt);
-  const previous=paintedHomePhoto.current.line===line&&(portraitActive||africa||paintedHomePhoto.current.frameKey===frameKey)?paintedHomePhoto.current.src:null;
+  const previous=paintedHomePhoto.current.line===line?paintedHomePhoto.current.src:null;
   if(previous===src&&paintedHomePhoto.current.frameKey===frameKey)return;
   paintedHomePhoto.current={line,frameKey,src};
   setDepartingHomePhoto(previous&&previous!==src?{line,frameKey,src:previous}:null);
@@ -1326,22 +1331,31 @@ export default function SearchHudHudCardStack({
   if(!downloading||!imageUrl)return;
   // Rotate a stalled candidate quickly when an alternative exists. Give
   // the last source its full network budget, including the decode step.
-  const attempt=homePhotoAttempt.current;
-  const timer=window.setTimeout(()=>failHomePhoto(imageUrl,attempt),sourceImages.length>1?2200:20000);
+  const attempt=renderPhotoAttempt;
+  if(!attempt||homePhotoAttempt.current!==attempt||settledHomePhotoAttempt.current===attempt)return;
+  const timer=window.setTimeout(()=>{
+   if(homePhotoAttempt.current===attempt&&settledHomePhotoAttempt.current!==attempt)failHomePhoto(imageUrl,attempt);
+  },sourceImages.length>1?8000:20000);
   return ()=>clearTimeout(timer);
- },[imageUrl,frameKey,line,sourceImages.length,downloading]);
- const lastPainted=portraitActive||africa?lastInAnswer:paintedHomePhoto.current.line===line&&paintedHomePhoto.current.frameKey===frameKey?paintedHomePhoto.current.src:null;
- const previousPaintedCandidate=hasReply&&imageUrl&&galleryPage===0&&(!exactBeat||matchesContext(sourceImages.find(p=>p.imageUrl===lastPainted)?.title||"",exactBeat))?
-  (imageUrl!==lastPainted?lastPainted:
+ },[imageUrl,frameKey,line,sourceImages.length,downloading,renderPhotoAttempt]);
+ // Frame boundaries can occur while the replacement image is still loading.
+ // Keep the last painted same-answer URL only when the new beat independently
+ // approves it below; never let a reused URL imply readiness for a new lease.
+ const currentHomePhotoReady=Boolean(imageUrl&&settledHomePhoto===renderPhotoAttempt&&settledHomePhoto?.line===line&&settledHomePhoto?.frameKey===frameKey&&settledHomePhoto?.src===imageUrl);
+ const lastPainted=paintedHomePhoto.current.line===line?paintedHomePhoto.current.src:null;
+ const previousPaintedCandidate=hasReply&&imageUrl&&galleryPage===0?
+  (!currentHomePhotoReady||imageUrl!==lastPainted?lastPainted:
    departingHomePhoto?.line===line&&departingHomePhoto.frameKey===frameKey?departingHomePhoto.src:null):null;
  // The outgoing single-hero image must itself remain verified for this turn.
  // A rejected/failed source may still exist in the painted ref or fade timer.
  // Revalidate the exact outgoing URL (including the actual thumbnail), never
  // use the successor's caption to authorize it. Dedicated illustrations keep
  // their existing renderer and are outside this public-photo fallback lane.
- const previousPresentedUrl=!salahGuide&&!salahRequest&&(line?.homeVisual==="photo"||line?.homeVisual==="unavailable")?
+ const previousPresentedUrl=privateConversation?null:!salahGuide&&!salahRequest?
   revalidateRetainedHeroPhoto(previousPaintedCandidate,sourceImages
    .filter(photo=>!exactBeat||matchesContext(photo.title,exactBeat))
+   .filter(photo=>!activeCue||hudHudPhotoMatchesSpokenCue(photo.title,activeCue))
+   .filter(photo=>line?.homeVisual==="photo"||!scene?.narration||hudHudPhotoIsRelevant(photo.title,question,scene.narration))
    .flatMap(photo=>[safeGalleryUrl(photo.imageUrl),safeGalleryUrl(photo.thumbnailUrl)])
    .filter((url):url is string=>typeof url==="string"&&url.length>0&&!failedUrls?.includes(url))):
   previousPaintedCandidate;
@@ -2448,6 +2462,7 @@ export default function SearchHudHudCardStack({
        {previousGalleryUrl&&!hasReply&&!question.trim()&&!preparing&&<img className="shcCyclePrevious" src={previousGalleryUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
        <img ref={commitHomePhotoElement} key={frameKey+"|"+imageUrl} className={hasReply?"shcPresentCurrent":previousGalleryUrl?"shcCycleCurrent":""} data-home-photo=""
         data-ready={hasReply?(settledHomePhoto?.line===line&&settledHomePhoto.frameKey===frameKey&&settledHomePhoto.src===imageUrl&&settledHomePhoto===renderPhotoAttempt?"true":"false"):undefined}
+        data-photo-blend={hasReply&&previousPresentedUrl&&previousPresentedUrl!==imageUrl?"true":undefined}
         data-transition={hasReply?hudHudCinematicTransitionFor(imageUrl,sceneIndex):undefined}
         src={imageUrl} alt={portrait?.title||displayedPreview?.title||(hasReply?(manualPhoto?.title||activeDirectedPhoto?.title||currentPhoto?.title||""):galleryPhoto.title)}
         loading="eager" referrerPolicy="no-referrer"

@@ -380,3 +380,7 @@
  outline:2px solid #237f69!important;
  outline-offset:-3px!important;
 }
+
+/* Presentation photographs use a stable matte beneath decoded layers. The
+ * white landing intro and the other cards retain their existing styling. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack>.shcPhotoEntrance:not([data-nano-transparent="true"]) .shcPhotoFloat:has(>img.shcPresentCurrent){background:#29323a!important}

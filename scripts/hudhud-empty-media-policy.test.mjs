@@ -143,7 +143,7 @@ test("shared stage checks attempt before and after real decode and scopes timeou
  assert.match(source,/homePhotoDecode\.current=\{attempt,img\};\s*const ready=await decodeHomePhoto\(img,url\);\s*if\(!img\.isConnected\|\|homePhotoElement\.current!==img\|\|currentFrame\.current!==frameKey\|\|!isCurrentHomePhoto\(attempt,url\)\)return;\s*if\(!ready\)\{failHomePhoto\(url,attempt\);return\}\s*if\(!presentationVisible\)fastPhoto\.onPhotoLoaded\(url\);\s*if\(hasReply\)homePhotoReady\(url,attempt\)/);
  assert.match(source,/onLoad=\{event=>\{void settleMountedHomePhoto\(event.currentTarget,imageUrl,homePhotoAttempt.current\)\}\}/);
  assert.match(source,/if\(imageUrl&&img\?\.complete&&img\.naturalWidth>0&&img\.naturalHeight>0\)\s*void settleMountedHomePhoto\(img,imageUrl,homePhotoAttempt.current\);/);
- assert.match(source,/setTimeout\(\(\)=>failHomePhoto\(imageUrl,attempt\)/);
+ assert.match(source,/homePhotoAttempt\.current===attempt&&settledHomePhotoAttempt\.current!==attempt\)failHomePhoto\(imageUrl,attempt\)/);
 });
 
 test("decoded-photo exit selects a safe edge, not the photo center",()=>{
@@ -770,4 +770,25 @@ test("decoded image departure finds a clear off-photo corridor between controls"
  assert.ok(target);assert.ok(clearance(media)>=radius);assert.ok(blocked.every(o=>clearance(o)>=radius));
  assert.ok(target.y>=other.top+radius&&target.y<=other.bottom-radius);
  assert.equal(emptyMediaExitTarget({position:{x:195,y:160},media,other,visible,radius,blocked:[media,other]}),null);
+});
+
+
+test("a decoded Home photo cannot be rejected by the delayed load timeout",()=>{
+ const source=readFileSync(new URL("../app/search/SearchHudHudCardStack.tsx",import.meta.url),"utf8");
+ assert.match(source,/settledHomePhotoAttempt\.current=attempt;\s*setSettledHomePhoto\(attempt\)/);
+ const guard=source.match(/if\((homePhotoAttempt\.current===attempt&&settledHomePhotoAttempt\.current!==attempt)\)failHomePhoto\(imageUrl,attempt\)/)?.[1];
+ assert.ok(guard);
+ const pending=new Function("homePhotoAttempt","settledHomePhotoAttempt","attempt","return "+guard);
+ const active={},stale={};
+ assert.equal(pending({current:active},{current:null},active),true);
+ assert.equal(pending({current:active},{current:active},active),false);
+ assert.equal(pending({current:active},{current:null},stale),false);
+ assert.match(source,/sourceImages\.length>1\?8000:20000/);
+});
+test("an incoming photo without an approved predecessor does not fade from white",()=>{
+ const source=readFileSync(new URL("../app/search/SearchHudHudCardStack.tsx",import.meta.url),"utf8");
+ const css=readFileSync(new URL("../app/search/search-hudhud-stable-presentation.css",import.meta.url),"utf8");
+ assert.match(source,/data-photo-blend=\{hasReply&&previousPresentedUrl&&previousPresentedUrl!==imageUrl/);
+ assert.match(css,/data-ready="true"\]:not\(\[data-photo-blend="true"\]\)\{\s*animation:none!important;transition:none!important;opacity:1!important/);
+ assert.match(css,/data-ready="false"\]\{\s*animation:none!important;transition:none!important;opacity:0!important;visibility:hidden!important/);
 });

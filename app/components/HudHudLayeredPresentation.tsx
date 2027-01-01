@@ -557,6 +557,7 @@ export default function HudHudLayeredPresentation({
  const lastPicture=useRef<Photo|null>(null);
  // Keep the previous decoded frame through even rapid slide changes.
  const lastSettledPicture=useRef<Photo|null>(null);
+ const lastSettledPresentationKey=useRef(presentationKey);
  const pictureKey=JSON.stringify([presentationKey,visualIndex,syncedCue?.start,portraitMode]);
  const lastPictureKey=useRef(pictureKey);
  const [previousPictureState,setPreviousPicture]=useState<{key:string;photo:Photo}|null>(null);
@@ -564,25 +565,21 @@ export default function HudHudLayeredPresentation({
  // Scope readiness at render time, before effects run. A portrait or
  // repeated URL in a new scene must not inherit an earlier decode.
  const loadedPhotoSrc=loadedPicture?.key===pictureKey?loadedPicture.src:"";
- const previousPicture=previousPictureState?.key===pictureKey&&
-  matchesContext(previousPictureState.photo.title||"",exactBeat)&&
-  !blockedPhotos.has(previousPictureState.photo.src)?previousPictureState.photo:null;
+ const mayRetainPicture=(candidate:Photo|null|undefined):candidate is Photo=>Boolean(candidate&&!privateConversation&&
+  matchesContext(candidate.title||"",exactBeat)&&!blockedPhotos.has(candidate.src)&&
+  (!syncedCue||hudHudPhotoMatchesSpokenCue(candidate.title||"",syncedCue))&&
+  (!scenes[visualIndex]?.narration||hudHudPhotoIsRelevant(candidate.title||"",question,scenes[visualIndex].narration)));
+ const previousPicture=previousPictureState?.key===pictureKey&&mayRetainPicture(previousPictureState.photo)?previousPictureState.photo:null;
  useLayoutEffect(()=>{
-  const sameAnswer=lastPictureKey.current===pictureKey;
-  // A metadata/owner-rejection update must not clear a still-current decode.
-  // The render-time relevance and blocklist guards still reject old frames.
-  if(sameAnswer&&lastPicture.current?.src===photo?.src)return;
-  // A partially loaded candidate never displaces the last settled photo.
-  // Distinct requests cannot inherit an unrelated predecessor.
-  if(!sameAnswer){
-   lastPictureKey.current=pictureKey;
-   lastSettledPicture.current=null;
-  }
-  const old=sameAnswer&&lastSettledPicture.current?.src!==photo?.src&&matchesContext(lastSettledPicture.current?.title||"",exactBeat)&&
-   !blockedPhotos.has(lastSettledPicture.current?.src||"")?
-   lastSettledPicture.current:null;
-  if(old?.src===photo?.src)return;
-  setPreviousPicture(old&&old.src!==photo?.src?{key:pictureKey,photo:old}:null);
+  const sameFrame=lastPictureKey.current===pictureKey;
+  const sameAnswer=lastSettledPresentationKey.current===presentationKey;
+  // Preserve decoded pixels during a cue change only when the same answer
+  // and the successor's own relevance rules still approve the old photo.
+  if(sameFrame&&sameAnswer&&lastPicture.current?.src===photo?.src)return;
+  if(!sameAnswer){lastSettledPicture.current=null;lastSettledPresentationKey.current=presentationKey}
+  lastPictureKey.current=pictureKey;
+  const old=sameAnswer&&mayRetainPicture(lastSettledPicture.current)?lastSettledPicture.current:null;
+  setPreviousPicture(old?{key:pictureKey,photo:old}:null);
   setLoadedPicture(null);
   lastPicture.current=photo||null;
  },[photo?.src,pictureKey,exactBeat,rejectedByOwner]);
@@ -1234,7 +1231,7 @@ export default function HudHudLayeredPresentation({
 
     </div>:
     photo&&hasLoadedPicture?<><div className="hldPhotoCrossfade" data-transition={hudHudCinematicTransitionFor(photo.src,visualIndex)}>
-       {lastPictureKey.current===pictureKey&&previousPicture?.src&&previousPicture.src!==photo.src&&
+       {lastPictureKey.current===pictureKey&&previousPicture?.src&&(previousPicture.src!==photo.src||loadedPhotoSrc!==photo.src)&&
         <img className="hldPhotoPrevious" src={previousPicture.src} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
        <img className="hldPhotoCurrent" key={photo.src} data-ready={loadedPhotoSrc===photo.src?"true":"false"}
         src={photo.src} alt={photo.title||"Relevant source photo"} loading="eager" referrerPolicy="no-referrer"
