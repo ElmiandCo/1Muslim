@@ -199,6 +199,16 @@ export function hudHudPhotoIsRelevant(title:string,question:string,passage:strin
  // mountain, mosque, or portrait cannot stand in for the Cave of Hira.
  if(hudHudVerifiedPlaceSubject(question,passage)===HIRA_VISUAL_SUBJECT)
   return hudHudTitleMatchesHiraSite(title);
+ // A marked family-travel activity heading owns its visual, rather than a
+ // vehicle model mentioned incidentally in the body. Retain the hard
+ // question-level constraints above and exact vehicle headings below.
+ const travelHeading=passage.match(/^\s*(?:#{1,4}\s*)?(?:\d{1,2}[.)]\s*)?(?:\*\*)?([^\n:]{3,85})(?:\*\*|:|\n)/)?.[1];
+ if(travelHeading&&travelHeading.trim().split(/\s+/).length<=8&&
+  hudHudPublicBeatFocus(question)?.id==="family-road-trip"){
+  const headingFocus=hudHudPublicBeatFocus(travelHeading);
+  if(headingFocus&&["salah-prayer","halal-meals","family-learning","family-bonding"].includes(headingFocus.id))
+   return headingFocus.caption.test(title);
+ }
  // A newly spoken MODEL is more specific than the user's broad "cars"
  // question. Permit its exact source photo even if the title omits "car".
  const beatModel=hudHudNamedCarModel(passage);

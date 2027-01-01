@@ -374,3 +374,21 @@ test("Home reserves the only specific photo for its later beat instead of a broa
    choices=>allocateHudHudBeatPhotos(choices,key)),want);
  }
 });
+
+test("Family travel activity headings outrank a car model mentioned only in the body",()=>{
+ const {relevance}=hudHudMediaTestModules();
+ const q="What about Muslim family road trip car?";
+ const car="Toyota Supra car";
+ for(const [heading,caption] of [
+  ["Planning Salah","Muslim prayer in a mosque"],
+  ["Halal Food","Halal food meals picnic"],
+  ["Entertainment & Learning","Children reading educational books"],
+  ["Family Bonding","Family together outdoors"]
+ ]){
+  const beat="1. "+heading+": On your Toyota Supra journey, plan ahead.";
+  assert.equal(relevance.hudHudPhotoIsRelevant(caption,q,beat),true,heading);
+  assert.equal(relevance.hudHudPhotoIsRelevant(car,q,beat),false,heading);
+ }
+ assert.equal(relevance.hudHudPhotoIsRelevant(car,"Compare cars","1. Toyota Supra: A sports car."),true);
+ assert.equal(relevance.hudHudPhotoIsRelevant("Ford Mustang car","Compare cars","1. Toyota Supra: A sports car."),false);
+});
