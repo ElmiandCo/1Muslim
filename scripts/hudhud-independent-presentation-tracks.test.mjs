@@ -56,7 +56,7 @@ test("portrait and repeated URLs never inherit another scene's preloader readine
  const stage=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
  assert.match(stage,/const pictureKey=JSON\.stringify\(\[presentationKey,visualIndex,syncedCue\?\.start,portraitMode\]\)/);
  assert.match(stage,/const loadedPhotoSrc=loadedPicture\?\.key===pictureKey\?loadedPicture\.src:""/);
- assert.match(stage,/const previousPicture=previousPictureState\?\.key===pictureKey&&\s*matchesContext\(previousPictureState\.photo\.title\|\|"",exactBeat\)&&\s*!blockedPhotos\.has\(previousPictureState\.photo\.src\)\?previousPictureState\.photo:null/);
+ assert.match(stage,/const previousPicture=previousPictureState\?\.key===pictureKey&&mayRetainPicture\(previousPictureState\.photo\)\?previousPictureState\.photo:null/);
  assert.match(stage,/setLoadedPicture\(\{key:pictureKey,src:photo\.src\}\)/);
  assert.match(stage,/const hasLoadedPicture=Boolean\(photo&&\(loadedPhotoSrc===photo\.src\|\|\s*previousPicture\?\.src\)\)/);
  assert.match(stage,/const shownPhotoSrc=photo&&loadedPhotoSrc===photo\.src\?photo\.src:previousPicture\?\.src/);
@@ -66,10 +66,10 @@ test("portrait and repeated URLs never inherit another scene's preloader readine
  assert.ok(start>=0&&end>start,"extract only render predicates, not effect hooks");
  const ready=stage.match(/const hasLoadedPicture=Boolean\([^;]+;/)[0];
  const shown=stage.match(/const shownPhotoSrc=[^;]+;/)[0];
- const check=new Function("loadedPicture","previousPictureState","pictureKey","matchesContext","exactBeat","blockedPhotos","photo",stage.slice(start,end)+ready+shown+"return {loadedPhotoSrc,hasLoadedPicture,shownPhotoSrc};");
+ const check=new Function("loadedPicture","previousPictureState","pictureKey","matchesContext","exactBeat","blockedPhotos","photo","privateConversation","syncedCue","hudHudPhotoMatchesSpokenCue","scenes","visualIndex","question","hudHudPhotoIsRelevant",stage.slice(start,end).replace("(candidate:Photo|null|undefined):candidate is Photo","(candidate)")+ready+shown+"return {loadedPhotoSrc,hasLoadedPicture,shownPhotoSrc};");
  const photo={src:"https://example.org/cat.jpg",title:"cat"};
  const old={src:"https://example.org/old.jpg",title:"cat"};
- const run=(loaded,previous,scope="new",blocked=[],beat="cat")=>check(loaded,previous,scope,(title,subject)=>title===subject,beat,new Set(blocked),photo);
+ const run=(loaded,previous,scope="new",blocked=[],beat="cat",options={})=>check(loaded,previous,scope,(title,subject)=>title===subject,beat,new Set(blocked),photo,Boolean(options.private),options.cue,(title,cue)=>title===cue.subject,[{narration:options.narration||"cat"}],0,"question",(title,_question,narration)=>title===narration);
  assert.equal(run({key:"old",src:photo.src},null).hasLoadedPicture,false);
  assert.equal(run(null,{key:"old",photo:old}).shownPhotoSrc,undefined);
  assert.equal(run(null,{key:"new",photo:old},"new",[],"dog").hasLoadedPicture,false);
@@ -77,12 +77,18 @@ test("portrait and repeated URLs never inherit another scene's preloader readine
  assert.equal(run(null,{key:"new",photo:old}).shownPhotoSrc,old.src);
  assert.equal(run({key:"new",src:photo.src},null).shownPhotoSrc,photo.src);
  assert.equal(run(null,null).hasLoadedPicture,false);
+ assert.equal(run(null,{key:"new",photo:old},"new",[],"cat",{private:true}).hasLoadedPicture,false);
+ assert.equal(run(null,{key:"new",photo:old},"new",[],"cat",{cue:{subject:"dog"}}).hasLoadedPicture,false);
+ assert.equal(run(null,{key:"new",photo:old},"new",[],"cat",{narration:"dog"}).hasLoadedPicture,false);
+ assert.equal(run(null,{key:"new",photo:old},"new",[],"cat",{cue:{subject:"cat"}}).shownPhotoSrc,old.src);
 });
 
 test("scene replacement invalidates pending image decode before paint and retains unchanged readiness",async()=>{
  const {readFileSync}=await import("node:fs");
  const stage=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
- assert.match(stage,/useLayoutEffect\(\(\)=>\{\s*const sameAnswer=lastPictureKey\.current===pictureKey;[\s\S]*?if\(sameAnswer&&lastPicture\.current\?\.src===photo\?\.src\)return;/);
+ assert.match(stage,/useLayoutEffect\(\(\)=>\{\s*const sameFrame=lastPictureKey\.current===pictureKey;\s*const sameAnswer=lastSettledPresentationKey\.current===presentationKey;[\s\S]*?if\(sameFrame&&sameAnswer&&lastPicture\.current\?\.src===photo\?\.src\)return;/);
+ assert.match(stage,/if\(!sameAnswer\)\{lastSettledPicture\.current=null;lastSettledPresentationKey\.current=presentationKey\}/);
+ assert.match(stage,/const old=sameAnswer&&mayRetainPicture\(lastSettledPicture\.current\)\?lastSettledPicture\.current:null/);
  const start=stage.indexOf(" useLayoutEffect(()=>{\n  if(!photo?.src)return;\n  let live=true;");
  assert.ok(start>=0,"decode invalidation is a layout cleanup");
  const end=stage.indexOf("\n },[photo?.src,pictureKey]);",start);
