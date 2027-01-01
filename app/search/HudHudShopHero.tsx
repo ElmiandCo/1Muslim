@@ -6,6 +6,7 @@ import {ShopSaveButtons,ShopSavedBoundary,ShopSaveNotice} from "../shop/ShopSave
 import {shopMerchantHome,shopProductDetails,shopProductOpinion,type HudHudShopVoice} from "../lib/hudhud-shop-presentation";
 import type {HudHudShopProduct} from "../lib/hudhud-shopping-intent";
 import {amazonProductAffiliateUrl,AMAZON_AFFILIATE_DISCLOSURE} from "../lib/one-shop-amazon";
+import AmazonBuyNow,{AMAZON_TRADEMARK_NOTICE} from "../components/AmazonBuyNow";
 import {useHudHudShopResults} from "./useHudHudShopResults";
 import {useHudHudShopNarration} from "./useHudHudShopNarration";
 import "./hudhud-shopping-home.css";
@@ -195,14 +196,14 @@ function HudHudShopHeroContent({subject,onClose,speakerOn=true,onNarrate,onInter
      <div className="shcShopActions">
       {product.availability==="Out of stock"?<button type="button" className="shcShopBuy" disabled><Icon kind="bag"/>Sold out</button>:
        <a className="shcShopBuy" data-amazon={Boolean(amazonHref)} href={amazonHref||product.productUrl} target="_blank" rel={amazonHref?"sponsored noopener noreferrer":"noopener noreferrer"}
-        title={"Shop at "+product.merchant+" (opens in a new tab)"}>{amazonHref?<span>Available at Amazon<small>Paid link</small></span>:<><Icon kind="bag"/><span>{product.availability==="Preorder"?"Preorder at ":"Shop at "}{product.merchant}</span></>}</a>}
+        title={"Shop at "+product.merchant+" (opens in a new tab)"}>{amazonHref?<span><AmazonBuyNow/><small>Paid link</small></span>:<><Icon kind="bag"/><span>{product.availability==="Preorder"?"Preorder at ":"Shop at "}{product.merchant}</span></>}</a>}
       <a href={shopMerchantHome(product)} target="_blank" rel="noopener noreferrer"
        title={"Visit "+product.merchant+" (opens in a new tab)"}>Visit Store<Icon kind="arrow"/></a>
       <button type="button" onClick={()=>{onInteraction?.();setShowSimilar(value=>!value)}} aria-expanded={showSimilar} aria-controls={similarId}
        disabled={products.length<2}><Icon kind="similar"/>Similar<span className="shcShopCount">{Math.max(0,products.length-1)}</span></button>
      </div>
      <ShopSaveButtons product={product}/><ShopSaveNotice/>
-     {amazonHref&&product.availability!=="Out of stock"&&<p className="shcShopAffiliateDisclosure">{AMAZON_AFFILIATE_DISCLOSURE}</p>}
+     {amazonHref&&product.availability!=="Out of stock"&&<><p className="shcShopAffiliateDisclosure">{AMAZON_AFFILIATE_DISCLOSURE}</p><p className="shcShopAmazonTrademark">{AMAZON_TRADEMARK_NOTICE}</p></>}
      {showSimilar&&products.length>1&&<div className="shcShopSimilar" id={similarId}>
       <div className="shcShopSimilarHeading"><span>Explore similar</span><small>{products.length>3?"Swipe for more":"Tap a photo"}</small></div>
       <div className="shcShopOthers" role="group" aria-label="Similar products">

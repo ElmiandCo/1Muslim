@@ -18,6 +18,9 @@ import {normalizeSpokenHudHudQuestion} from "../lib/hudhud-speech";
 import {hudHudQuietInterrupt,hudHudVoiceSlideStep,hudHudVoiceSearchQuery} from "../lib/hudhud-voice-turn";
 import {HUDHUD_MAX_INPUT_CHARS,HUDHUD_MAX_INPUT_WORDS,HUDHUD_ACK_DELAY_MS,hudHudWordCount,limitHudHudInput,chooseHudHudThinkingAck,hudHudComposerHeight} from "../lib/hudhud-conversation-flow";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
+import {HUDHUD_VOICE_SPEEDS} from "../lib/hudhud-voice-speed";
+import {useHudHudVoiceSpeed} from "../lib/use-hudhud-voice-speed";
+import {isHudHudDirectTypingKey} from "../lib/hudhud-desktop-typing";
 import {announceHudHudAnswerMoment} from "../lib/hudhud-answer-moment";
 import {hudHudRevisionIntent,hudHudExplicitStyle,hudHudBackchannelCue} from "../lib/hudhud-interaction-intelligence";
 import {useHudHudBargeIn} from "../lib/use-hudhud-barge-in";
@@ -149,6 +152,7 @@ function HudHudPageInner(){
  const [settingsOpen,setSettingsOpen]=useState(false);
  const [actionsOpen,setActionsOpen]=useState(false);
  const [readAloud,setReadAloud]=useState(true);
+ const [voiceSpeed,setVoiceSpeed]=useHudHudVoiceSpeed();
  const voicePlayer=useRef<ReturnType<typeof createHudHudAiVoicePlayer>|null>(null);
  const thinkingTimer=useRef<number|null>(null);
  const thinkingRun=useRef(0);
@@ -172,7 +176,7 @@ function HudHudPageInner(){
    if(!readAloud||!hudHudVoiceEnabled())return;
    const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
    thinkingSpeech.current=true;
-   void player.play(text).finally(()=>{
+   void player.play(text,undefined,{rate:voiceSpeed}).finally(()=>{
     if(thinkingRun.current===run)thinkingSpeech.current=false;
    });
   },HUDHUD_ACK_DELAY_MS);
@@ -231,6 +235,27 @@ function HudHudPageInner(){
  const dictationSilence=useRef<ReturnType<typeof setTimeout>|null>(null);
  const micPermissionRequest=useRef(0);
  const input=useRef<HTMLTextAreaElement>(null);
+ // Physical keyboard entry never needs an extra click or starts the microphone.
+ useEffect(()=>{
+  const desktop=()=>window.matchMedia("(min-width: 1024px) and (pointer: fine)").matches;
+  const frame=window.requestAnimationFrame(()=>{
+   if(desktop()&&(document.activeElement===document.body||document.activeElement===document.documentElement))
+    input.current?.focus({preventScroll:true});
+  });
+  const type=(event:KeyboardEvent)=>{
+   if(!desktop()||document.hidden||!isHudHudDirectTypingKey(event))return;
+   const target=event.target instanceof Element?event.target:null;
+   if(target?.closest('input,textarea,select,button,a,[contenteditable],[role="dialog"]'))return;
+   if(document.querySelector('[aria-modal="true"],.hudSettings[role="dialog"],.hudDrawerCover'))return;
+   const composer=input.current;
+   if(!composer||!composer.isConnected||!composer.getClientRects().length)return;
+   event.preventDefault();
+   setDraft(old=>limitHudHudInput(old+event.key));
+   composer.focus({preventScroll:true});
+  };
+  document.addEventListener("keydown",type);
+  return()=>{window.cancelAnimationFrame(frame);document.removeEventListener("keydown",type)};
+ },[]);
  const [composerExpanded,setComposerExpanded]=useState(false);
  // Expand typed, pasted and live speech transcripts smoothly upward. Measure
  // after text changes, and again when the iPhone keyboard changes the usable
@@ -456,6 +481,7 @@ function HudHudPageInner(){
      if(storyRun.current!==run)return;
      started=true;setSpeechPending(false);setSpeaking(true);setSpeakingAt(target);
     },{
+     rate:voiceSpeed,
      onBoundary:char=>{
       if(storyRun.current!==run||narrationPausedRef.current)return;
       sawNativeBoundary=true;
@@ -1054,7 +1080,7 @@ function HudHudPageInner(){
      onDescribeMedia={description=>{
       cancelStoryboard(true);
       const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
-      player.prime();void player.play(description.slice(0,700));
+      player.prime();void player.play(description.slice(0,700),undefined,{rate:voiceSpeed});
      }}
      onStoryboardPlayFrom={sceneIndex=>{
       const last=[...lines].reverse().find(line=>line.role==="assistant");
@@ -1072,6 +1098,7 @@ function HudHudPageInner(){
    onClose={()=>{setImageStudioPrompt(null);setMicPaused(studioMicPausedBefore.current)}}
    onCreated={item=>{setCreatedImage(item);setBusy(false);}}/>}
 
+  {!voiceNeedsTap&&readAloud&&lastVoiceReply.current&&<button type="button" className="hudVoiceReplay" aria-label="Replay last HudHud response" title="Replay last HudHud response" onClick={retryLastVoice}><span aria-hidden="true">↻</span></button>}
   {voiceNeedsTap&&readAloud&&<button type="button" className="hudVoiceReplay" aria-label="Hear HudHud's reply" title="Hear HudHud's reply" onClick={retryLastVoice}><span aria-hidden="true">▶</span></button>}
   {error&&!exhausted&&!voiceNeedsTap&&!((micAccess==="denied"||micAccess==="needs-tap"||micAccess==="unavailable")&&/microphone|speech recognition|voice recognition/i.test(error))&&<p className={"hudError"+(!error.startsWith("HudHud voice muted.")?" hudErrorNeutral":"")} role="status">{error}</p>}
   <div className="hudComposerArea">
@@ -1091,7 +1118,7 @@ function HudHudPageInner(){
     {(listening||Boolean(liveTranscript.trim()))&&<span className="hudSpeechCascade hudCascadeAbove" aria-hidden="true">I'm listening <span>{liveTranscript.trim().split(/\s+/).slice(-6).join(" ")}</span></span>}
     <div className={"hudInputPill"+(composerExpanded?" hudInputExpanded":"")}>
      <button className="hudPlus" type="button" aria-label="More HudHud actions" aria-expanded={actionsOpen} onClick={()=>setActionsOpen(!actionsOpen)}><Glyph name="plus"/></button>
-     <textarea ref={input} rows={1} inputMode="text" enterKeyHint="send" value={draft} maxLength={HUDHUD_MAX_INPUT_CHARS} autoComplete="off" aria-label="Ask HudHud" placeholder={exhausted?"Type a navigation command or exit":"Ask HudHud"} onFocus={()=>{setFocused(true);if(autoListening&&!micPaused&&micAccess==="granted")window.setTimeout(()=>startVoice("auto"),0)}} onBlur={()=>setFocused(false)} onChange={event=>setDraft(limitHudHudInput(event.target.value))}
+     <textarea ref={input} rows={1} inputMode="text" enterKeyHint="send" value={draft} maxLength={HUDHUD_MAX_INPUT_CHARS} autoComplete="off" aria-label="Ask HudHud" placeholder={exhausted?"Type a navigation command or exit":"Ask HudHud"} onFocus={()=>{setFocused(true);if(autoListening&&!micPaused&&micAccess==="granted"){if(!window.matchMedia("(min-width: 1024px) and (pointer: fine)").matches)window.setTimeout(()=>startVoice("auto"),0)}}} onBlur={()=>setFocused(false)} onChange={event=>setDraft(limitHudHudInput(event.target.value))}
       onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();void ask()}}}
       aria-busy={busy}/>
     </div>
@@ -1113,6 +1140,7 @@ function HudHudPageInner(){
   {settingsOpen&&<div className="hudSettings" role="dialog" aria-label="HudHud settings">
     <h2>HudHud settings</h2>
 
+    <label className="hudVoiceSpeedSetting"><span>AI voice playback speed</span><select aria-label="HudHud AI voice speed" value={voiceSpeed} onChange={event=>setVoiceSpeed(Number(event.target.value) as typeof voiceSpeed)}>{HUDHUD_VOICE_SPEEDS.map(rate=><option key={rate} value={rate}>{rate}×</option>)}</select></label>
     <div className="hudMicSettings"><span>Microphone access<small>{micAccess==="granted"?(autoListening&&!micPaused?"Allowed · auto-listening is on":"Allowed · tap microphone to speak"):micAccess==="checking"?"Checking browser permission…":"Not enabled · you can still type"}</small></span><button type="button" onClick={()=>void requestMicrophonePermission()}>Enable mic</button></div>
     {memorySignedIn?<><label><span>Remember conversations<small>{HUDHUD_HISTORY_NOTICE}</small></span><input type="checkbox" checked={memoryEnabled} disabled={memoryPending} onChange={e=>void updateMemory(e.target.checked)}/></label>
       <button type="button" disabled={memoryPending} onClick={()=>void clearMemory()}>Clear saved conversations</button></>

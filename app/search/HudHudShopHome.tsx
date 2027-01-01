@@ -6,6 +6,7 @@ import ShopListingMedia from "./ShopListingMedia";
 import {ShopSaveButtons,ShopSavedBoundary,ShopSaveNotice} from "../shop/ShopSavedLists";
 import {ShopSearchPill} from "../shop/ShopHeader";
 import {AMAZON_COLLECTIONS,AMAZON_AFFILIATE_DISCLOSURE,amazonCollectionUrl} from "../lib/one-shop-amazon";
+import AmazonBuyNow,{AMAZON_TRADEMARK_NOTICE} from "../components/AmazonBuyNow";
 import {hudHudShoppingIntent,type HudHudShopProduct} from "../lib/hudhud-shopping-intent";
 import type {HudHudShopVoice} from "../lib/hudhud-shop-presentation";
 import {DecodedPublicPhoto} from "../components/DecodedPublicPhoto";
@@ -23,13 +24,14 @@ function AmazonCollections({filter,onInteraction}:{filter:string;onInteraction?:
  return <section className="oneShopAmazon" aria-label="Amazon shopping collections">
   <header className="oneShopAmazonHeader"><div><small>1SHOP · CURATED COLLECTIONS</small><h3>Explore on Amazon</h3></div><span className="oneShopAmazonBadge">External retailer</span></header>
   <p className="oneShopAmazonDisclosure">{AMAZON_AFFILIATE_DISCLOSURE}</p>
+  <p className="oneShopAmazonTrademark">{AMAZON_TRADEMARK_NOTICE}</p>
   <p className="oneShopAmazonNote">Browse suggested categories on Amazon. These links open external search results, not individually reviewed listings. Check each product, its seller, price and suitability before buying.</p>
   <div className="oneShopAmazonGrid">{visible.map(item=>{
    const href=amazonCollectionUrl(item.id);
    if(!href)return null;
    return <article key={item.id} className="oneShopAmazonCard">
     <small>{item.group}</small><h4>{item.title}</h4><p>{item.tip}</p>
-    <a href={href} target="_blank" rel="sponsored noopener" onClick={()=>onInteraction?.()} aria-label={"Browse "+item.title+" on Amazon (paid link, opens in a new tab)"}>Browse on Amazon <span aria-hidden="true">↗</span><small>Paid link</small></a>
+    <a href={href} target="_blank" rel="sponsored noopener" onClick={()=>onInteraction?.()} aria-label={"Buy now, "+item.title+" (paid link, opens in a new tab)"}><AmazonBuyNow/><small>Paid link</small></a>
    </article>;
   })}</div>
   {filter==="All"&&collections.length>6&&<button className="oneShopAmazonMore" type="button" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?"Show fewer collections":"View all "+collections.length+" collections"}</button>}
