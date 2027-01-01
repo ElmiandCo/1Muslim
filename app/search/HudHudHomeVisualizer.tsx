@@ -85,15 +85,14 @@ export default function HudHudHomeVisualizer({listening,speaking,preparing,pause
    <HudHudVoiceRibbon bands={bands} listening={listening} speaking={speaking} paused={paused}/>
   </div>
   {shownLinks.length>0&&<aside className="hhMiddleRelated" aria-label="Related links">
-   <span aria-hidden="true" className="hhMiddleRelatedKicker">EXPLORE</span>
-   {shownLinks.map((link:{title:string;url:string})=><a key={link.url} href={link.url} target={link.url.startsWith("http")?"_blank":undefined} rel={link.url.startsWith("http")?"noopener noreferrer":undefined} title={link.title}>{link.title.slice(0,25)} <span aria-hidden="true">↗</span></a>)}
+   {shownLinks.map((link:{title:string;url:string})=><a key={link.url} href={link.url} target={link.url.startsWith("http")?"_blank":undefined} rel={link.url.startsWith("http")?"noopener noreferrer":undefined} title={link.title} aria-label={"Open source: "+link.title}><span className="hhMiddleLinkDomain">{new URL(link.url,"https://1muslim.live").hostname.replace(/^www\./,"")}</span><span aria-hidden="true">↗</span></a>)}
   </aside>}
   {text&&<div className="hhMiddleSpoken" data-speaker={identity} aria-live="polite">
    {identity&&<span className="hhMiddleSpeaker">{identity}</span>}
    <p dir="auto" key={identity+":"+(presenting?Math.floor(speechChar/80):"idle")}>{text.slice(0,180)}</p>
   </div>}
   <div className="hhMiddlePresentationControls" ref={onControlHost}
-   data-speaking={presenting&&speaking&&!paused?"true":"false"} aria-label="Presentation playback and timer"/>
+   data-active={presenting?"true":"false"} aria-label="Presentation playback and timer"/>
   <div className="hhMiddleVisualizerBottom" aria-hidden="true">
    <span className="hhMiddlePreset" key={preview}>{VISUALIZERS[preview].name}</span>
    <span className="hhMiddlePrompt" key={pending===null?"default":pending} aria-live="polite">{confirmation?"Got it":pending!==null?"Tap to select":listening?"Listening":speaking?"Speaking":preparing?"Responding":"Swipe colors · Tap to speak"}</span>
