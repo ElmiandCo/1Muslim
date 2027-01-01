@@ -48,7 +48,7 @@ test('real adapters connect claim, journal, durable authorization, quote and rec
  const f=fixture(),submit=createStoriesPilotSubmitter({...f,verifiedOwnerId:owner,policy});
  const result=await submit(event,prepared);assert.deepEqual(result,{kind:'recorded'});
  assert.equal(f.state.shots[0].attempt.operation,'pred1');assert.equal(f.entries.get('a1'),'pred1');
- assert.equal(f.calls.filter(x=>x==='stories_pilot_authorize_submission').length,8);
+ assert.equal(f.calls.filter(x=>x==='stories_pilot_authorize_submission').length,10);
  assert.ok(f.calls.indexOf('stories_pilot_journal_begin')<f.calls.indexOf('stories_pilot_upload_begin'));
  assert.ok(f.calls.indexOf('stories_pilot_upload_begin')<f.calls.indexOf('/api/v1/model/uploadMedia'));
  assert.ok(f.calls.indexOf('stories_pilot_upload_record')<f.calls.indexOf('/api/v1/model/calculate'));
@@ -57,14 +57,15 @@ test('real adapters connect claim, journal, durable authorization, quote and rec
  assert.equal(f.calls.filter(x=>x.endsWith('/generateVideo')).length,1);
 }));
 test('missing grant or revoked grant after upload never invokes paid generation',()=>withFakeKey(async()=>{
- for(const options of [{grant:false},...Array.from({length:8},(_,i)=>({denyAt:i+1}))]){
+ for(const options of [{grant:false},...Array.from({length:10},(_,i)=>({denyAt:i+1}))]){
   const f=fixture(options),submit=createStoriesPilotSubmitter({...f,verifiedOwnerId:owner,policy});
   assert.deepEqual(await submit(event,prepared),{kind:'recorded-uncertain'});
   assert.equal(f.paid.length,0);
-  assert.equal(f.uploaded.length,options.grant===false||options.denyAt<=4?0:1);
-  assert.equal(f.calls.filter(x=>x.endsWith('/calculate')).length,options.grant===false||options.denyAt<=6?0:1);
+  assert.equal(f.uploaded.length,options.grant===false||options.denyAt<=6?0:1);
+  assert.equal(f.calls.filter(x=>x.endsWith('/calculate')).length,options.grant===false||options.denyAt<=8?0:1);
   assert.equal(f.state.committedCents,70);assert.equal(f.state.shots[0].attempt.phase,'unknown');
   if(f.uploaded.length)assert.equal(f.uploadEntries.get('a1')?.phase,'uploaded');
+  else if(options.grant!==false&&options.denyAt>=5&&options.denyAt<=6)assert.deepEqual(f.uploadEntries.get('a1'),{phase:'begun'});
   else assert.equal(f.uploadEntries.size,0);
  }
 }));

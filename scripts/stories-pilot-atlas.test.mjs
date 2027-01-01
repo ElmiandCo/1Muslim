@@ -104,13 +104,19 @@ test('fresh authorization is required before upload, quote and paid generation',
  const ref={characterId:'amara',version:'v1',sha256:createHash('sha256').update(bytes).digest('hex')};
  const j={id:'j',ownerId:'o',reference:ref,reservedCents:230,committedCents:70,shots:[{seconds:7,attempt:{id:'a',phase:'submitting'}}]};
  const prepared={ok:true,reference:ref,shots:[{...options,duration:7,resolution:'1280x720',aspectRatio:'16:9',n:1,generateAudio:false,inputReferences:[{data,mediaType:'image/webp'}]}]};
- for(const failAt of [1,2,3]){
+ for(const failAt of [1,2,3,4]){
   let checks=0;const calls=[];
   const authorize=async c=>{assert.equal(c.ownerId,'o');assert.equal(c.attemptId,'a');assert.deepEqual(c.reference,ref);return ++checks!==failAt};
   const fetchImpl=async u=>{calls.push(u);return {ok:true,json:async()=>u.endsWith('uploadMedia')?{url:'https://media.example.com/ref.webp'}:{code:0,data:{price:0.7}}}};
   assert.deepEqual(await startAtlasPilot(j,0,prepared,policy,{key:'apikey-fixture',uploadJournal:uploadFixture,authorize,fetchImpl}),{kind:'blocked'});
-  assert.equal(calls.length,failAt-1);assert.ok(!calls.some(u=>u.endsWith('generateVideo')));
+  assert.equal(calls.length,Math.max(0,failAt-2));assert.ok(!calls.some(u=>u.endsWith('generateVideo')));
  }
+ // Revocation during the durable upload-ticket RPC must prevent even input
+ // exposure. Keep the ticket conservative; never fabricate an upload receipt.
+ let granted=true;
+ const events=[];
+ assert.deepEqual(await startAtlasPilot(j,0,prepared,policy,{key:'apikey-fixture',authorize:async()=>{events.push('authorize');return granted},uploadJournal:{begin:async()=>{events.push('ticket');granted=false;return true},record:async()=>{events.push('receipt');return true}},fetchImpl:async()=>{events.push('transport');throw Error('unexpected transport')}}),{kind:'blocked'});
+ assert.deepEqual(events,['authorize','ticket','authorize']);
  let calls=0;const fetchImpl=async()=>{calls++;throw Error('unexpected transport')};
  for(const authorize of [undefined,async()=>1,async()=>{throw Error('offline')}])assert.deepEqual(await startAtlasPilot(j,0,prepared,policy,{key:'apikey-fixture',uploadJournal:uploadFixture,authorize,fetchImpl}),{kind:'blocked'});
  assert.equal(calls,0);
