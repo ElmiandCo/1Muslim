@@ -2218,3 +2218,31 @@ test("Shared image revision deadline releases cached segment lookups even when t
  requests[3].reject(new Error("network error"));
  assert.equal(await error,"");
 });
+
+
+test("A cancelled cached segment detaches without cancelling another turn's shared revision probe",async()=>{
+ const source=readFileSync(new URL("../app/search/useHudHudTopicImages.ts",import.meta.url),"utf8");
+ const helper=source.match(/function revisionForConsumer\(signal\?:AbortSignal\):Promise<string>\{[\s\S]*?\n\}/)?.[0]
+  .replace("signal?:AbortSignal):Promise<string>","signal)").replace("new Promise<string>","new Promise").replace("(revision:string)","(revision)");
+ assert.ok(helper);
+ assert.ok(source.includes("return revisionForConsumer(signal).then(revision=>{"));
+ let resolveProbe,requests=0;
+ const shared=new Promise(resolve=>{resolveProbe=resolve});
+ const currentRevision=()=>{requests++;return shared};
+ const runtime=new Function("currentRevision",helper+";return revisionForConsumer;")(currentRevision);
+ const a=new AbortController(),b=new AbortController();
+ const tick=async()=>{for(let i=0;i<8;i++)await Promise.resolve()};
+ let first="waiting",second="waiting";
+ const one=runtime(a.signal).then(value=>{first=value});
+ const two=runtime(b.signal).then(value=>{second=value});
+ a.abort();await tick();
+ assert.equal(first,"");
+ assert.equal(second,"waiting");
+ assert.equal(b.signal.aborted,false);
+ assert.equal(requests,2);
+ assert.equal(await runtime(a.signal),"");
+ assert.equal(requests,2);
+ resolveProbe("current-policy");await Promise.all([one,two]);
+ assert.equal(first,"");
+ assert.equal(second,"current-policy");
+});

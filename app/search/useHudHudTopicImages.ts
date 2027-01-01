@@ -67,6 +67,25 @@ function currentRevision(){
  checking=request;
  return request;
 }
+// Cache validation is shared, but each presentation owns its cancellation.
+// A switched turn must not wait for the shared policy probe or cancel it for
+// another still-active presentation.
+function revisionForConsumer(signal?:AbortSignal):Promise<string>{
+ if(signal?.aborted)return Promise.resolve("");
+ return new Promise<string>(resolve=>{
+  let done=false;
+  const finish=(revision:string)=>{
+   if(done)return;
+   done=true;
+   signal?.removeEventListener("abort",cancel);
+   resolve(signal?.aborted?"":revision);
+  };
+  const cancel=()=>finish("");
+  signal?.addEventListener("abort",cancel,{once:true});
+  if(signal?.aborted){cancel();return}
+  currentRevision().then(finish,()=>finish(""));
+ });
+}
 type Lookup={promise:Promise<HudHudImage[]>;controller:AbortController;users:number};
 const inflight=new Map<string,Lookup>();
 function subscribe(lookup:Lookup,signal?:AbortSignal){
@@ -114,7 +133,7 @@ function sourcePhotos(subject:string,signal?:AbortSignal,retryMissing=true):Prom
  const cached=cache.get(key);
  if(cached&&Date.now()-cached.time<TTL){
   const issued=generation;
-  return currentRevision().then(revision=>{
+  return revisionForConsumer(signal).then(revision=>{
    if(signal?.aborted||issued!==generation)return [];
    if(revision&&cached.revision===revision)return cached.images;
    if(cache.get(key)===cached)cache.delete(key);
