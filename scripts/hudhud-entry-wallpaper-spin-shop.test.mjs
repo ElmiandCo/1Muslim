@@ -229,7 +229,7 @@ test("1Shop To-Buy and Liked are distinct, validated local saved references",asy
 
 test("Home 1Shop uses real category photo slides and the existing To-Buy route",()=>{
  const ui=read("app/search/HomeShopExplore.tsx"),css=read("app/search/home-shop-explore.css");
- assert.ok(ui.includes('useHudHudShopResults("shop for "+item.query,seen)'));
+ assert.ok(ui.includes('useHudHudShopResults("shop for "+item.query,true,true)'));
  assert.ok(ui.includes("new IntersectionObserver")&&ui.includes("distinctProductSlides"));
  assert.ok(ui.includes("merchants.has(p.merchant)")&&ui.includes("images.has(src)"));
  assert.ok(ui.includes("img.decode")&&ui.includes("prefers-reduced-motion: reduce"));
@@ -245,7 +245,7 @@ test("Home 1Shop banner is a real accessible shopping slideshow with bounded pin
  const ui=read("app/search/HomeShopExplore.tsx"),css=read("app/search/home-shop-explore.css");
  for(const id of [38879791,4046983,11792247,4199255])assert.ok(ui.includes("pexels-photo-"+id+".jpeg"),id);
  assert.ok(ui.includes("pinchRef")&&ui.includes("touches.length>=2")&&ui.includes("Math.max(.5,Math.min(1,value))"));
- assert.ok(ui.includes("Math.round(138*zoom)")&&ui.includes("Math.round(240*zoom)"));
+ assert.ok(ui.includes("Math.round(240*zoom)")&&ui.includes("Math.round(440*zoom)"));
  assert.ok(ui.includes("setRequest(old=>")&&ui.includes("onTouchEnd="));
  assert.ok(ui.includes("advance(request!.direction,true)")&&ui.includes("!manual&&!allowed()"));
  assert.ok(ui.includes("suppressLinkUntil")&&ui.includes("event.preventDefault();event.stopPropagation()"));
@@ -253,7 +253,7 @@ test("Home 1Shop banner is a real accessible shopping slideshow with bounded pin
  assert.ok(ui.includes("Prices and availability are shown by the retailer."));
  assert.ok(!ui.includes("AMAZON_AFFILIATE_DISCLOSURE")&&!ui.includes("not a sales ranking"));
  assert.ok(css.includes(".homeShopFullStore .homeShopSlide{z-index:0")&&css.includes(".homeShopFullStore::after{"));
- assert.ok(css.includes("100%);z-index:1")&&css.includes("z-index:2;position:relative;color:#fff!important"));
+ assert.ok(css.includes(".homeShopFullStore::after{display:none}")&&css.includes(".homeShopFullStore .homeShopStoreSign"));
  assert.ok(css.includes(".homeShopExplore a.homeShopCart{")&&css.includes("color:#fff!important"));
  assert.ok(css.includes("prefers-reduced-motion:reduce"));
 });
@@ -277,4 +277,29 @@ test("1Shop uses accessible icon-only saves across actual product cards",()=>{
  assert.ok(shop.includes('</button><ShopSaveButtons product={product}/></article>'));
  assert.ok(hero.includes('</button><ShopSaveButtons product={item}/></article>'));
  assert.ok(shop.includes('<ShopSavedBoundary><HudHudShopHomeContent')&&hero.includes('<ShopSavedBoundary><HudHudShopHeroContent'));
+});
+
+test("Home shop prepares all category cards independently of scroll, and does not reveal loading tiles",()=>{
+ const ui=read("app/search/HomeShopExplore.tsx"),hook=read("app/search/useHudHudShopResults.ts");
+ assert.ok(ui.includes('useHudHudShopResults("shop for "+item.query,true,true)'));
+ assert.ok(ui.includes("newestCategories.every(item=>prepared[item.query])")&&ui.includes("hottestCategories.every(item=>prepared[item.query])"));
+ assert.ok(ui.includes("data-prepared={ready}")&&!ui.includes("Checking retailer photos"));
+ assert.ok(hook.includes("preloadsActive<3")&&hook.includes("productsFor(subject).then(resolve,reject)"));
+ assert.ok(ui.includes("warming<4")&&ui.includes("warmShopPhoto(candidate.src,()=>alive)"));
+});
+test("Shop carousels use native momentum and reversible right-side reveal; all photos fit",()=>{
+ const ui=read("app/search/HomeShopExplore.tsx"),css=read("app/search/home-shop-explore.css");
+ assert.ok(ui.includes("window.addEventListener(\"scroll\",schedule,{capture:true,passive:true})"));
+ assert.ok(ui.includes("((1-ease)*distance)")&&ui.includes("Math.max(0,Math.min(1,raw))"));
+ assert.ok(css.includes("-webkit-overflow-scrolling:touch")&&css.includes("scroll-snap-stop:normal"));
+ assert.ok(css.includes("object-fit:contain;object-position:center;animation:none;transform:none"));
+ assert.ok(css.includes(".homeShopCategories button{border:0;background:transparent"));
+ assert.ok(css.includes("data-frame=pending]{opacity:0;visibility:hidden"));
+ const promote=ui.match(/return ok\?\{\.\.\.old,outgoing:old\.front,front:candidate,pending:null\}:\{\.\.\.old,pending:null,failed:\[\.\.\.old\.failed,candidate\.src\]\}/)?.[0];
+ assert.ok(promote);
+ const apply=new Function("ok","old","candidate",promote);
+ const a={src:"a"},b={src:"b"},old={front:a,pending:b,failed:[]};
+ assert.equal(apply(false,old,b).front,a);
+ assert.equal(apply(true,old,b).outgoing,a);
+ assert.equal(apply(true,old,b).front,b);
 });

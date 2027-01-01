@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import {useEffect,useMemo,useRef,useState,type ReactNode} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import OneShopLogo from "../components/OneShopLogo";
 import {SHOP_HOME_CATEGORIES,homeShopProductHref,homeShopUsdPrice,type ShopHomeCategory} from "../lib/hudhud-shop-home";
 import type {HudHudShopProduct} from "../lib/hudhud-shopping-intent";
@@ -26,57 +26,147 @@ const lifestyle:Slide[]=[
  {src:"https://images.pexels.com/photos/4199255/pexels-photo-4199255.jpeg?auto=compress&cs=tinysrgb&w=1280",alt:"Couple shopping for groceries together"}
 ];
 
-/** Read the existing moderated, quota-bounded category endpoint only when
- * the actual card comes into view. No refresh or merchant request per slide. */
+/** Visibility controls motion only. Fetching and decoding start before scroll. */
 function useVisibleCard(){
  const ref=useRef<HTMLDivElement>(null);
- const [visible,setVisible]=useState(false),[seen,setSeen]=useState(false);
+ const [visible,setVisible]=useState(false);
  useEffect(()=>{
   const node=ref.current;if(!node)return;
-  if(typeof IntersectionObserver==="undefined"){setVisible(true);setSeen(true);return}
-  const observer=new IntersectionObserver(([entry])=>{setVisible(entry.isIntersecting);if(entry.isIntersecting)setSeen(true)},{threshold:.2});
+  if(typeof IntersectionObserver==="undefined"){setVisible(true);return}
+  const observer=new IntersectionObserver(([entry])=>setVisible(entry.isIntersecting),{threshold:.2});
   observer.observe(node);return()=>observer.disconnect();
  },[]);
- return {ref,visible,seen};
+ return {ref,visible};
 }
 
-function PhotoSlideshow({slides,visible,paused,cover=false,request}:{slides:Slide[];visible:boolean;paused:boolean;cover?:boolean;request?:{tick:number;direction:1|-1}}){
+/** Native iOS/desktop overflow scrolling owns fling, deceleration and catching.
+ * Entrance is independent of scrollLeft and reverses as the section leaves. */
+function useShopReveal<T extends HTMLElement>(distance=48,delay=0){
+ const ref=useRef<T>(null);
+ useEffect(()=>{
+  const node=ref.current;if(!node)return;
+  let raf=0;
+  const motion=window.matchMedia("(prefers-reduced-motion: reduce)");
+  const paint=()=>{
+   raf=0;
+   const viewport=window.innerHeight;
+   const raw=(viewport-node.getBoundingClientRect().top-delay)/Math.min(170,viewport*.24);
+   const progress=motion.matches?1:Math.max(0,Math.min(1,raw));
+   const ease=1-Math.pow(1-progress,3);
+   node.style.setProperty("--shop-enter-x",((1-ease)*distance).toFixed(2)+"px");
+   node.style.setProperty("--shop-enter-opacity",String(.25+.75*ease));
+  };
+  const schedule=()=>{if(!raf)raf=requestAnimationFrame(paint)};
+  paint();window.addEventListener("scroll",schedule,{capture:true,passive:true});
+  window.addEventListener("resize",schedule);motion.addEventListener("change",schedule);
+  return()=>{if(raf)cancelAnimationFrame(raf);window.removeEventListener("scroll",schedule,true);window.removeEventListener("resize",schedule);motion.removeEventListener("change",schedule)};
+ },[distance,delay]);
+ return ref;
+}
+
+// Image decoding has its own small queue, separate from the existing fixed
+// retailer query budget. No scroll-triggered requests and no fake stock photos.
+let warming=0;
+const warmQueue:(()=>void)[]=[];
+function drainWarmQueue(){while(warming<4&&warmQueue.length)warmQueue.shift()?.()}
+function warmShopPhoto(src:string,wanted:()=>boolean):Promise<boolean>{
+ return new Promise(resolve=>{
+  warmQueue.push(()=>{
+   if(!wanted()){resolve(false);return}
+   warming++;
+   const img=new Image();img.referrerPolicy="no-referrer";img.decoding="async";
+   let done=false;
+   const finish=(ok:boolean)=>{
+    if(done)return;done=true;clearTimeout(timer);img.onload=null;img.onerror=null;
+    warming--;resolve(ok);drainWarmQueue();
+   };
+   const timer=window.setTimeout(()=>finish(false),6500);
+   img.onload=()=>{void (img.decode?img.decode():Promise.resolve()).then(()=>finish(Boolean(img.naturalWidth&&img.naturalHeight)),()=>finish(false))};
+   img.onerror=()=>finish(false);img.src=src;
+  });
+  drainWarmQueue();
+ });
+}
+type PhotoDeck={signature:string;slides:Slide[];done:boolean};
+type PhotoView={signature:string;front:Slide|null;pending:Slide|null;outgoing:Slide|null;failed:string[]};
+const emptyPhotoView=(signature:string):PhotoView=>({signature,front:null,pending:null,outgoing:null,failed:[]});
+function PhotoSlideshow({slides,visible,paused,request,onSettled}:{slides:Slide[];visible:boolean;paused:boolean;request?:{tick:number;direction:1|-1};onSettled?:(settled:boolean,hasPhoto:boolean)=>void}){
  const signature=JSON.stringify(slides);
- const [frame,setFrame]=useState<Slide|null>(null);
- const frameRef=useRef<Slide|null>(null);
+ const [deck,setDeck]=useState<PhotoDeck>({signature:"",slides:[],done:false});
+ const [view,setView]=useState<PhotoView>(()=>emptyPhotoView(signature));
+ const current=view.signature===signature?view:emptyPhotoView(signature);
  const lastRequest=useRef(request?.tick??0);
  useEffect(()=>{
-  const choices=JSON.parse(signature) as Slide[];
-  if(!choices.length){frameRef.current=null;setFrame(null);return}
-  let stopped=false,timer=0,loading:HTMLImageElement|null=null,attempt=0;
+  let alive=true;const choices=JSON.parse(signature) as Slide[];
+  const good:Slide[]=[];
+  setDeck({signature,slides:[],done:false});
+  // First eligible photo of every card is queued before its later slides.
+  // Later frames are prewarmed too, never requested because a user flicked.
+  void (async()=>{
+   for(const candidate of choices){
+    if(!alive)return;
+    if(await warmShopPhoto(candidate.src,()=>alive)){
+     if(!alive)return;good.push(candidate);setDeck({signature,slides:[...good],done:false});
+    }
+   }
+   if(alive)setDeck({signature,slides:[...good],done:true});
+  })();
+  return()=>{alive=false};
+ },[signature]);
+ const usable=useMemo(()=>deck.signature===signature?deck.slides.filter(photo=>!current.failed.includes(photo.src)):[],[deck,signature,view]);
+ useEffect(()=>{
+  if(view.signature!==signature){setView(emptyPhotoView(signature));return}
+  if(!view.front&&!view.pending&&usable.length)setView(old=>old.signature===signature&&!old.front&&!old.pending?{...old,pending:usable[0]}:old);
+ },[signature,view,usable]);
+ // Actual mounted pixels, not just an HTTP load or detached preloader, own
+ // promotion. The old frame stays opaque underneath until the new one decodes.
+ const finish=(candidate:Slide,ok:boolean)=>{
+  setView(old=>{
+   if(old.signature!==signature||old.pending!==candidate)return old;
+   return ok?{...old,outgoing:old.front,front:candidate,pending:null}:{...old,pending:null,failed:[...old.failed,candidate.src]};
+  });
+ };
+ const settle=async(img:HTMLImageElement,candidate:Slide)=>{
+  try{
+   if(img.decode)await img.decode();
+   if(!img.isConnected)return;
+   finish(candidate,Boolean(img.naturalWidth&&img.naturalHeight));
+  }catch{if(img.isConnected)finish(candidate,false)}
+ };
+ useEffect(()=>{
+  if(!current.outgoing)return;
+  const old=current.outgoing;
+  const timer=window.setTimeout(()=>setView(v=>v.signature===signature&&v.outgoing===old?{...v,outgoing:null}:v),450);
+  return()=>clearTimeout(timer);
+ },[signature,current.outgoing]);
+ const hasPhoto=Boolean(current.front);
+ const settled=hasPhoto||(deck.signature===signature&&deck.done&&!usable.length&&!current.pending);
+ useEffect(()=>{onSettled?.(settled,hasPhoto)},[settled,hasPhoto,onSettled]);
+ useEffect(()=>{
+  if(!current.front||current.pending||current.outgoing||usable.length<2)return;
   const motion=window.matchMedia("(prefers-reduced-motion: reduce)");
-  const clear=()=>{window.clearTimeout(timer);if(loading){loading.onload=null;loading.onerror=null;loading=null}};
+  let timer=0;
   const allowed=()=>visible&&!paused&&!document.hidden&&!motion.matches;
-  let index=choices.findIndex(item=>item.src===frameRef.current?.src);
-  if(index<0){frameRef.current=null;setFrame(null)}
-  const schedule=()=>{if(choices.length>1&&allowed())timer=window.setTimeout(advance,4000)};
   const advance=(direction:1|-1=1,manual=false)=>{
-   if(stopped||document.hidden||!visible)return;
-   if(frameRef.current&&!manual&&!allowed())return;
-   if(attempt>=choices.length)return;
-   index=(index+direction+choices.length)%choices.length;const candidate=choices[index];attempt++;
-   const img=new Image();loading=img;img.referrerPolicy="no-referrer";img.decoding="async";
-   const finish=(ok:boolean)=>{
-    if(stopped||loading!==img)return;clear();
-    if(!ok){advance(direction,manual);return}
-    frameRef.current=candidate;setFrame(candidate);attempt=0;schedule();
-   };
-   img.onload=()=>{void (img.decode?img.decode():Promise.resolve()).then(()=>finish(Boolean(img.naturalWidth&&img.naturalHeight)),()=>finish(false))};
-   img.onerror=()=>finish(false);timer=window.setTimeout(()=>finish(false),6500);img.src=candidate.src;
+   if(!manual&&!allowed())return;
+   const index=usable.findIndex(item=>item.src===current.front?.src);
+   const candidate=usable[(index+direction+usable.length)%usable.length];
+   setView(old=>old.signature===signature&&!old.pending&&!old.outgoing&&old.front?.src!==candidate.src?{...old,pending:candidate}:old);
   };
-  const restart=()=>{clear();attempt=0;if(frameRef.current)schedule();else advance()};
+  const restart=()=>{clearTimeout(timer);if(deck.done&&allowed())timer=window.setTimeout(()=>advance(),4000)};
   const manual=Boolean(request&&request.tick!==lastRequest.current);
-  if(request)lastRequest.current=request.tick;
-  if(manual){clear();attempt=0;advance(request!.direction,true)}else restart();
+  if(manual){lastRequest.current=request!.tick;advance(request!.direction,true)}else restart();
   document.addEventListener("visibilitychange",restart);motion.addEventListener("change",restart);
-  return()=>{stopped=true;clear();document.removeEventListener("visibilitychange",restart);motion.removeEventListener("change",restart)};
- },[signature,visible,paused,request?.tick,request?.direction]);
- return <span className="homeShopSlide" data-cover={cover}>{frame&&<img key={frame.src} src={frame.src} alt={frame.alt} referrerPolicy="no-referrer" onError={()=>{frameRef.current=null;setFrame(null)}}/>}</span>;
+  return()=>{clearTimeout(timer);document.removeEventListener("visibilitychange",restart);motion.removeEventListener("change",restart)};
+ },[signature,deck.done,usable,current.front,current.pending,current.outgoing,visible,paused,request?.tick,request?.direction]);
+ const frames=[current.outgoing,current.front,current.pending].filter((photo):photo is Slide=>Boolean(photo));
+ return <span className="homeShopSlide">{frames.map(photo=><img key={photo.src} src={photo.src}
+  alt={photo===current.front?photo.alt:""} aria-hidden={photo!==current.front}
+  data-frame={photo===current.pending?"pending":photo===current.outgoing?"outgoing":"front"}
+  data-blend={photo===current.front&&Boolean(current.outgoing)?"true":undefined}
+  loading="eager" referrerPolicy="no-referrer"
+  onLoad={event=>{if(photo===current.pending)void settle(event.currentTarget,photo)}}
+  onError={()=>{if(photo===current.pending)finish(photo,false)}}/>)}</span>;
 }
 
 function distinctProductSlides(products:HudHudShopProduct[]){
@@ -89,38 +179,45 @@ function distinctProductSlides(products:HudHudShopProduct[]){
  const first=unique.filter(p=>{if(merchants.has(p.merchant))return false;merchants.add(p.merchant);return true});
  return [...first,...unique.filter(p=>!first.includes(p))].slice(0,6).map(({src,alt})=>({src,alt}));
 }
-function CategoryCard({item,onChoose,paused}:{item:ShopHomeCategory;onChoose:(item:ShopHomeCategory)=>void;paused:boolean}){
- const {ref,visible,seen}=useVisibleCard();
- const {products,status}=useHudHudShopResults("shop for "+item.query,seen);
+function CategoryCard({item,onChoose,paused,onReady}:{item:ShopHomeCategory;onChoose:(item:ShopHomeCategory)=>void;paused:boolean;onReady:(query:string,ready:boolean)=>void}){
+ const {ref,visible}=useVisibleCard();
+ const {products,status}=useHudHudShopResults("shop for "+item.query,true,true);
  const slides=useMemo(()=>distinctProductSlides(products),[products]);
- return <div ref={ref} className="homeShopCategoryWrap"><button type="button" className="homeShopTile homeShopCategoryCard" aria-label={"Open "+item.label+" collection"} onClick={()=>onChoose(item)}>
-  <span className="homeShopCategoryPhoto"><PhotoSlideshow slides={slides} visible={visible} paused={paused}/>
-  {!slides.length&&<span className="homeShopPhotoStatus">{seen&&status!=="loading"?"No verified photo yet":"Checking retailer photos…"}</span>}</span>
+ const [hasPhoto,setHasPhoto]=useState(false);
+ const prepared=useCallback((settled:boolean,photo:boolean)=>{
+  setHasPhoto(photo);onReady(item.query,status!=="loading"&&status!=="idle"&&settled);
+ },[item.query,status,onReady]);
+ return <div ref={ref} className="homeShopCategoryWrap"><button type="button" className="homeShopTile homeShopCategoryCard" data-no-photo={!hasPhoto} aria-label={"Open "+item.label+" collection"} onClick={()=>onChoose(item)}>
+  <span className="homeShopCategoryPhoto"><PhotoSlideshow slides={slides} visible={visible} paused={paused} onSettled={prepared}/></span>
   <span className="homeShopCategoryCaption"><strong>{item.label}</strong><span aria-hidden="true">↗</span></span>
  </button></div>;
 }
 function ProductCard({product}:{product:Listing}){
  const amount=homeShopUsdPrice(product);
  return <article className="homeShopTile homeShopProductCard"><Link className="homeShopProductLink" href={product.href} prefetch={false} aria-label={"View "+product.title+" from "+product.merchant+" in 1Shop"}>
-  <span className="homeShopProductPhoto">{product.image?<DecodedPublicPhoto key={product.image} src={product.image} alt={product.title} loading="lazy"/>:<span>Photo unavailable</span>}</span>
+  <span className="homeShopProductPhoto">{product.image?<DecodedPublicPhoto key={product.image} src={product.image} alt={product.title} loading="eager"/>:<span>Photo unavailable</span>}</span>
   <span className="homeShopTileCopy"><strong>{product.title}</strong><b>{amount===null?"See store price":new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(amount)}</b><small>{product.merchant}</small></span>
  </Link><ShopSaveButtons product={product}/></article>;
 }
-function Carousel({title,description,children}:{title:string;description:string;children:ReactNode}){
- return <section className="homeShopLane" aria-label={title+" on 1Shop"}>
+function Carousel({title,description,children,ready=true}:{title:string;description:string;children:ReactNode;ready?:boolean}){
+ const reveal=useShopReveal<HTMLElement>();
+ return <section ref={reveal} className="homeShopLane" aria-label={title+" on 1Shop"} aria-busy={!ready}>
   <header className="homeShopLaneHeading"><div><h3>{title}</h3><p>{description}</p></div></header>
-  <div className="homeShopMosaic" role="group" aria-label={title+" items"} tabIndex={0} onKeyDown={event=>{
+  <div className="homeShopRevealRail">
+  {!ready&&<p className="homeShopPreparing" role="status">Preparing collections…</p>}
+  <div className="homeShopMosaic" data-prepared={ready} aria-hidden={!ready} role="group" aria-label={title+" items"} tabIndex={0} onKeyDown={event=>{
    if(event.target!==event.currentTarget||!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;
    event.preventDefault();const node=event.currentTarget;
    const behavior=window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth";
    if(event.key==="Home"||event.key==="End"){node.scrollTo({left:event.key==="Home"?0:node.scrollWidth,behavior});return;}
    const step=(node.firstElementChild?.getBoundingClientRect().width||node.clientWidth)+10;
    node.scrollBy({left:event.key==="ArrowLeft"?-step:step,behavior});
-  }}>{children}</div>
+  }}>{children}</div></div>
  </section>;
 }
 function FullStore({paused}:{paused:boolean}){
  const {ref,visible}=useVisibleCard();
+ const reveal=useShopReveal<HTMLDivElement>(20,30);
  const [zoom,setZoom]=useState(1);
  const zoomRef=useRef(1);
  const pinchRef=useRef<{distance:number;startZoom:number}|null>(null);
@@ -131,9 +228,9 @@ function FullStore({paused}:{paused:boolean}){
  const updateZoom=(value:number)=>{const bounded=Math.max(.5,Math.min(1,value));zoomRef.current=bounded;setZoom(bounded)};
  // Height is the only layout dimension that changes: the Newest section above
  // stays anchored while Hottest, cart and disclosures below naturally reflow.
- const height="clamp("+Math.round(138*zoom)+"px, "+(20*zoom).toFixed(2)+"vw, "+Math.round(240*zoom)+"px)";
- return <div ref={ref} className="homeShopStoreWrap">
-  <Link className="homeShopFullStore" href="/shop" prefetch={false} style={{height}}
+ const height="clamp("+Math.round(240*zoom)+"px, "+(68*zoom).toFixed(2)+"vw, "+Math.round(440*zoom)+"px)";
+ return <div ref={reveal} className="homeShopStoreWrap"><div ref={ref} className="homeShopStoreReveal">
+  <Link className="homeShopFullStore" href="/shop" prefetch={false}
    aria-label="Open the full 1Shop store. Swipe sideways for photos. Pinch to resize the banner."
    onTouchStart={event=>{
     if(event.touches.length>=2){
@@ -169,15 +266,17 @@ function FullStore({paused}:{paused:boolean}){
      event.preventDefault();updateZoom(zoomRef.current+(event.key==="ArrowUp"?.1:-.1));
     }
    }}>
-   <PhotoSlideshow slides={lifestyle} visible={visible} paused={paused} cover request={request}/>
-   <span className="homeShopStoreCopy"><strong>Open the full store</strong><small>Discover 1Shop</small></span>
-   <span className="homeShopStoreArrow" aria-hidden="true">↗</span>
-  </Link>
+   <span className="homeShopStoreMedia" style={{height}}><PhotoSlideshow slides={lifestyle} visible={visible} paused={paused} request={request}/></span>
+   <span className="homeShopStoreSign"><span className="homeShopStoreCopy"><small>1Muslim</small><strong>Open the full store</strong><small>Discover 1Shop</small></span>
+    <span className="homeShopStoreArrow" aria-hidden="true">↗</span></span>
+  </Link></div>
  </div>;
 }
 export default function HomeShopExplore(){
  const [category,setCategory]=useState<ShopHomeCategory|null>(null),[paused,setPaused]=useState(false);
  const choose=(item:ShopHomeCategory)=>setCategory(item);
+ const [prepared,setPrepared]=useState<Record<string,boolean>>({});
+ const markReady=useCallback((query:string,ready:boolean)=>setPrepared(old=>old[query]===ready?old:{...old,[query]:ready}),[]);
  const {products,status}=useHudHudShopResults(category?"shop for "+category.query:"",category!==null);
  const listings:Listing[]=products.flatMap(product=>{
   const href=category&&safeGalleryUrl(product.productUrl)&&homeShopProductHref(category.query,product.productUrl);
@@ -189,13 +288,14 @@ export default function HomeShopExplore(){
   <button className="homeShopPause" type="button" aria-pressed={paused} onClick={()=>setPaused(v=>!v)}>{paused?"Resume slides":"Pause slides"}</button>
   {category?<ShopSavedBoundary><ShopSaveNotice/><Carousel title={category.label} description={status==="loading"?"Finding retailer listings…":listings.length?"Recently checked retailer listings":"No verified listings available. Explore another category."}>
    {listings.map(product=><ProductCard key={product.productUrl} product={product}/>)}
-  </Carousel></ShopSavedBoundary>:<Carousel title="Newest" description="Discover retailer collections">
-   {newestCategories.map(item=><CategoryCard key={item.query} item={item} onChoose={choose} paused={paused}/>)}
-  </Carousel>}
+  </Carousel></ShopSavedBoundary>:null}
+  <div hidden={Boolean(category)}><Carousel title="Newest" description="Discover retailer collections" ready={newestCategories.every(item=>prepared[item.query])}>
+   {newestCategories.map(item=><CategoryCard key={item.query} item={item} onChoose={choose} paused={paused} onReady={markReady}/>)}
+  </Carousel></div>
   <FullStore paused={paused}/>
-  {!category&&<Carousel title="Hottest" description="Curated collections">
-   {hottestCategories.map(item=><CategoryCard key={item.query} item={item} onChoose={choose} paused={paused}/>)}
-  </Carousel>}
+  <div hidden={Boolean(category)}><Carousel title="Hottest" description="Curated collections" ready={hottestCategories.every(item=>prepared[item.query])}>
+   {hottestCategories.map(item=><CategoryCard key={item.query} item={item} onChoose={choose} paused={paused} onReady={markReady}/>)}
+  </Carousel></div>
   <section className="homeShopClub" aria-label="Save what you love">
    <div className="homeShopClubMark" aria-hidden="true">♡</div><div className="homeShopClubCopy"><h3>Save what you love</h3><p>Your liked items and to-buy list, all together.</p></div>
    <Link className="homeShopCart" href="/shop/to-buy" prefetch={false}>Open cart</Link>

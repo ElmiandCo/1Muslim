@@ -32,7 +32,24 @@ async function productsFor(subject:string):Promise<HudHudShopProduct[]>{
  })().finally(()=>inflight.delete(key));
  inflight.set(key,request);return request;
 }
-export function useHudHudShopResults(question:string,enabled:boolean){
+// Eager Home collection loading shares the existing cache, inflight requests
+// and server quota. Bound cold category lookups and skip abandoned queue work.
+let preloadsActive=0;
+const preloadQueue:(()=>void)[]=[];
+function drainShopPreloads(){
+ while(preloadsActive<3&&preloadQueue.length)preloadQueue.shift()?.();
+}
+function queuedShopProducts(subject:string,wanted:()=>boolean):Promise<HudHudShopProduct[]>{
+ return new Promise((resolve,reject)=>{
+  preloadQueue.push(()=>{
+   if(!wanted()){resolve([]);return}
+   preloadsActive++;
+   void productsFor(subject).then(resolve,reject).finally(()=>{preloadsActive--;drainShopPreloads()});
+  });
+  drainShopPreloads();
+ });
+}
+export function useHudHudShopResults(question:string,enabled:boolean,preload=false){
  const subject=useMemo(()=>enabled?hudHudShoppingIntent(question):null,[question,enabled]);
  const [state,setState]=useState<State>(empty);
  const [attempt,setAttempt]=useState(0);
@@ -41,14 +58,15 @@ export function useHudHudShopResults(question:string,enabled:boolean){
   if(!subject){setState(empty);return}
   let disposed=false;
   setState({subject,products:[],status:"loading"});
-  void productsFor(subject).then(products=>{
+  const pending=preload?queuedShopProducts(subject,()=>!disposed):productsFor(subject);
+  void pending.then(products=>{
    if(!disposed)setState({subject,products,status:products.length?"ready":"empty"});
   },error=>{
    if(!disposed)setState({subject,products:[],status:"error",
     error:error instanceof Error&&error.name!=="TimeoutError"&&error.name!=="AbortError"&&["Live search limit reached. Try again later or browse retailer collections.","Please sign in again to search stores.","Store search is temporarily unavailable."].includes(error.message)?error.message:"Store search is temporarily unavailable."});
   });
   return()=>{disposed=true};
- },[subject,attempt]);
+ },[subject,attempt,preload]);
  return {subject,retry,products:subject&&state.subject===subject?state.products:[],
   status:!subject?"idle":state.subject===subject?state.status:"loading",
   error:subject&&state.subject===subject?state.error:undefined};
