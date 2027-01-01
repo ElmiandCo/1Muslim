@@ -39,10 +39,10 @@
  display:block;min-width:0;pointer-events:none;transition:opacity .15s ease;
 }
 .hhPanes[data-three-cards="true"] .hhMiddleVisualizer:not(:has(.hhMiddleRelated)) .hhMiddlePresentationControls{left:8px}
-.hhPanes[data-three-cards="true"] .hhMiddlePresentationControls[data-speaking="false"]{
+.hhPanes[data-three-cards="true"] .hhMiddlePresentationControls[data-active="false"]{
  opacity:0!important;visibility:hidden!important;pointer-events:none!important;
 }
-.hhPanes[data-three-cards="true"] .hhMiddlePresentationControls[data-speaking="true"]{
+.hhPanes[data-three-cards="true"] .hhMiddlePresentationControls[data-active="true"]{
  opacity:1!important;visibility:visible!important;pointer-events:auto!important;
 }
 .hhPanes[data-three-cards="true"] .hhMiddlePresentationControls .hhControlDock[data-dock]{
@@ -110,11 +110,11 @@
 .hhPanes[data-three-cards="true"] .hhMiddlePresentationControls :is(button,input):focus-visible{
  outline:2px solid #147755!important;outline-offset:1px;
 }
-.hhPanes[data-three-cards="true"] .hhMiddleVisualizer:has(.hhMiddlePresentationControls[data-speaking="true"]) .hhMiddleSpoken{
+.hhPanes[data-three-cards="true"] .hhMiddleVisualizer:has(.hhMiddlePresentationControls[data-active="true"]) .hhMiddleSpoken{
  position:absolute;top:74px;bottom:17px;max-height:none;height:auto;justify-content:center;
  padding-block:0;animation:none;
 }
-.hhPanes[data-three-cards="true"] .hhMiddleVisualizer:has(.hhMiddlePresentationControls[data-speaking="true"]) .hhMiddleSpoken p{
+.hhPanes[data-three-cards="true"] .hhMiddleVisualizer:has(.hhMiddlePresentationControls[data-active="true"]) .hhMiddleSpoken p{
  -webkit-line-clamp:2;font-size:clamp(13px,2.85vw,21px)!important;
 }
 @media(max-width:430px){
@@ -134,10 +134,75 @@
 
 /* Preserve every filmstrip button and seek target after the original media
    timer fades. The speech pane controls stay fully operable while speaking. */
-.hhPanes[data-three-cards="true"] .hhMiddlePresentationControls[data-speaking="true"] .hhControlDock:has(.hhVisualTrack)[data-open=false],
-.hhPanes[data-three-cards="true"] .hhMiddlePresentationControls[data-speaking="true"] .hhControlDock:has(.hhVisualTrack)[data-open=false] *{
+.hhPanes[data-three-cards="true"] .hhMiddlePresentationControls[data-active="true"] .hhControlDock:has(.hhVisualTrack)[data-open=false],
+.hhPanes[data-three-cards="true"] .hhMiddlePresentationControls[data-active="true"] .hhControlDock:has(.hhVisualTrack)[data-open=false] *{
  opacity:1!important;pointer-events:auto!important;
 }
 .hhPanes[data-three-cards="true"] .hhMiddleVisualizer:not(:has(.hhMiddleRelated)) .hhMiddleSpoken{
  margin-left:0;width:min(90%,720px);
+}
+
+/* Jan 1 owner: iPhone-style single playback line, floating publisher link.
+   Keep the same transport through pause, drag, release, and replay. */
+.hhPanes[data-three-cards="true"] .hhMiddleVisualizer .hhMiddlePresentationControls{
+ left:8px!important;right:8px!important;top:auto!important;bottom:3px!important;
+}
+.hhPanes[data-three-cards="true"] .hhMiddlePresentationControls:not(:has(.hhControlDock)){
+ display:none!important;
+}
+.hhPanes[data-three-cards="true"] .hhMiddlePresentationControls .hhControlDock[data-dock]{
+ padding:0 3px 29px!important;border:0!important;border-radius:0!important;
+ background:transparent!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ color:#25282b!important;font-variant-numeric:tabular-nums;--key:29px;
+}
+.hhPanes[data-three-cards="true"] .hhMiddlePresentationControls .hhControlDock:not(:has(.hhVisualTrack)){
+ justify-content:center;
+}
+.hhPanes[data-three-cards="true"] .hhMiddlePresentationControls .hhControlDock .hhScrubTrack{
+ left:5px;right:5px;bottom:0;height:29px;gap:9px;overflow:visible;
+}
+.hhPanes[data-three-cards="true"] .hhMiddlePresentationControls :is(.hhMediaTime,.hhMediaDuration){
+ display:block!important;flex:none;color:#25282b!important;font:600 11px/1.2 system-ui,sans-serif;
+ font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+.hhPanes[data-three-cards="true"] .hhMiddlePresentationControls .hhMediaSeek{
+ height:29px;--track:linear-gradient(90deg,#34373b var(--hh-progress),#a6a8ac var(--hh-progress));
+}
+.hhPanes[data-three-cards="true"] .hhMiddlePresentationControls .hhMediaSeek::-webkit-slider-runnable-track{height:4px;box-shadow:none}
+.hhPanes[data-three-cards="true"] .hhMiddlePresentationControls .hhMediaSeek::-moz-range-track{height:4px;box-shadow:none}
+.hhPanes[data-three-cards="true"] .hhMiddlePresentationControls .hhMediaSeek::-webkit-slider-thumb{width:13px;height:13px;margin-top:-4.5px;background:#34373b;box-shadow:none}
+.hhPanes[data-three-cards="true"] .hhMiddlePresentationControls .hhMediaSeek::-moz-range-thumb{width:13px;height:13px;background:#34373b;box-shadow:none}
+.hhPanes[data-three-cards="true"][data-night=true] .hhMiddlePresentationControls .hhControlDock[data-dock],
+.hhPanes[data-three-cards="true"][data-night=true] .hhMiddlePresentationControls :is(.hhMediaTime,.hhMediaDuration,.hhVisualTrack,.hhVisualTrackCount,.hhVisualTrackNav button,.hhVisualGrid){color:#e2e3e5!important}
+.hhPanes[data-three-cards="true"][data-night=true] .hhMiddlePresentationControls .hhMediaSeek{
+ --track:linear-gradient(90deg,#e2e3e5 var(--hh-progress),#64676d var(--hh-progress));
+}
+.hhPanes[data-three-cards="true"][data-night=true] .hhMiddlePresentationControls .hhMediaSeek::-webkit-slider-thumb{background:#e2e3e5}
+.hhPanes[data-three-cards="true"][data-night=true] .hhMiddlePresentationControls .hhMediaSeek::-moz-range-thumb{background:#e2e3e5}
+.hhPanes[data-three-cards="true"] .hhMiddleVisualizer:has(.hhMiddlePresentationControls[data-active="true"] .hhControlDock) .hhMiddleSpoken{
+ top:4px;bottom:57px;padding:0 4px;max-height:none;justify-content:center;
+}
+.hhPanes[data-three-cards="true"] .hhMiddleVisualizer:has(.hhMiddlePresentationControls[data-active="true"] .hhControlDock) .hhMiddleVisualizerBottom{
+ top:3px;bottom:auto;opacity:.6;pointer-events:none;
+}
+.hhPanes[data-three-cards="true"] .hhMiddleVisualizer .hhMiddleRelated{
+ top:25px;transform:none;padding:0;gap:0;background:transparent!important;border:0!important;
+ border-radius:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;
+ animation:hhMiddleSourceIn .35s ease both;
+}
+.hhPanes[data-three-cards="true"] .hhMiddleVisualizer .hhMiddleRelated a{
+ display:flex;align-items:center;justify-content:flex-start;gap:3px;min-height:29px;
+ padding:2px 0;background:transparent!important;border:0;color:inherit;
+ text-decoration:underline;text-underline-offset:2px;font-weight:600;
+}
+.hhPanes[data-three-cards="true"] .hhMiddleVisualizer .hhMiddleRelated a .hhMiddleLinkDomain{
+ min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.hhPanes[data-three-cards="true"]:not([data-night=true]) .hhMiddleVisualizer .hhMiddleRelated a{color:#34373b!important}
+.hhPanes[data-three-cards="true"][data-night=true] .hhMiddleVisualizer .hhMiddleRelated a{color:#e2e3e5!important}
+@keyframes hhMiddleSourceIn{from{opacity:0;translate:-5px 0}to{opacity:1;translate:0 0}}
+@media(prefers-reduced-motion:reduce){.hhPanes[data-three-cards="true"] .hhMiddleVisualizer .hhMiddleRelated{animation:none!important}}
+@media(forced-colors:active){
+ .hhPanes[data-three-cards="true"] .hhMiddlePresentationControls .hhMediaSeek{appearance:auto!important;forced-color-adjust:auto}
+ .hhPanes[data-three-cards="true"] .hhMiddleVisualizer .hhMiddleRelated a{color:LinkText!important}
 }
