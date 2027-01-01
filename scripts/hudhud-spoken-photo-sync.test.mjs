@@ -548,3 +548,17 @@ test("Numbered scenes and visual rail reserve originals across Commons URL alias
  const distinct=[{...prayer,pageUrl:article},{...meal,pageUrl:article}];
  assert.deepEqual(allocateHudHudBeatPhotos(distinct.map(x=>[x])),distinct);
 });
+
+test("Scene rotations and gallery reject a different rendition of another beat's original",()=>{
+ const reserve=spokenPhotos.hudHudPhotoReservedForOtherScene;
+ const page="https://commons.wikimedia.org/wiki/File:Prayer.jpg";
+ const prayer={src:"https://img.example/prayer.jpg",pageUrl:page};
+ const alias={src:"https://mirror.example/prayer.jpg",pageUrl:page};
+ const meal={src:"https://img.example/meal.jpg",pageUrl:"https://commons.wikimedia.org/wiki/File:Meal.jpg"};
+ assert.equal(reserve(alias,[prayer,meal],1),true);
+ assert.equal(reserve(alias,[prayer,meal],0),false);
+ assert.equal(reserve(meal,[prayer,meal],1),false);
+ assert.equal(reserve(prayer.src,[prayer,meal],1),true);
+ const article="https://example.org/travel";
+ assert.equal(reserve({...alias,pageUrl:article},[{...prayer,pageUrl:article},meal],1),false);
+});

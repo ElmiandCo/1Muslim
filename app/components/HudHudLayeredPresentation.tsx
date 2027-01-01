@@ -504,7 +504,7 @@ export default function HudHudLayeredPresentation({
   hudHudCarryPhotoForScene(perScenePhotos,sceneVisualTopics.map(entry=>entry?.topic),visualIndex,approvedFallback);
  const automaticPhoto=perScenePhotos[visualIndex]||lastRelevantPhoto||
   (chosen===liveIndex&&visualIndex===liveIndex&&fallbackPhoto&&approvedFallback(fallbackPhoto)&&
-   !hudHudPhotoReservedForOtherScene(fallbackPhoto.src,perScenePhotos,visualIndex)?
+   !hudHudPhotoReservedForOtherScene(fallbackPhoto,perScenePhotos,visualIndex)?
    fallbackPhoto:null);
  // A narrated TOPIC may have several verified photographs. While HudHud
  // speaks, rotate these roughly every second so a long explanation never
@@ -521,12 +521,12 @@ export default function HudHudLayeredPresentation({
     hudHudPhotoIsRelevant(item.title,visualQuestion,beat)&&
     hudHudCarBrandMatches(item.title,beat))),beat,visualQuestion)
    .map(item=>({src:safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl)||"",
-    title:item.title,source:item.source}));
+    title:item.title,source:item.source,pageUrl:item.pageUrl}));
   const seen=new Set<string>();
   const all:Array<Photo|null>=[primary,...candidates];
   const approved=all.filter((item):item is Photo=>{
    if(!item?.src||isBlockedPhoto(item.src)||seen.has(hudHudPhotoAssetKey(item.src))||
-     hudHudPhotoReservedForOtherScene(item.src,perScenePhotos,visualIndex)||
+     hudHudPhotoReservedForOtherScene(item,perScenePhotos,visualIndex)||
      !hudHudApprovedPlaceVisual(item.src,visualQuestion,line.content))return false;
    seen.add(hudHudPhotoAssetKey(item.src));
    return true;
@@ -562,7 +562,7 @@ export default function HudHudLayeredPresentation({
   spokenAssignments.get(syncedCue.query.trim().replace(/\s+/g," ").toLowerCase())||null:null;
  const syncedPhoto=syncedCandidate?{
   src:safeGalleryUrl(syncedCandidate.imageUrl)||safeGalleryUrl(syncedCandidate.thumbnailUrl)||"",
-  title:syncedCandidate.title,source:syncedCandidate.source
+  title:syncedCandidate.title,source:syncedCandidate.source,pageUrl:syncedCandidate.pageUrl
  }:null;
  // The ONE photo director below owns every automatic transition.
  // Source requests, numbered-word cues and timed alternatives do not compete
@@ -583,7 +583,7 @@ export default function HudHudLayeredPresentation({
  const nextScenePhoto=perScenePhotos[visualIndex+1];
  const nextScenePhotoSrc=canPreloadPhoto&&
   nextScenePhoto?.src&&!isBlockedPhoto(nextScenePhoto.src)&&
-  !hudHudPhotoReservedForOtherScene(nextScenePhoto.src,perScenePhotos,visualIndex+1)?nextScenePhoto.src:null;
+  !hudHudPhotoReservedForOtherScene(nextScenePhoto,perScenePhotos,visualIndex+1)?nextScenePhoto.src:null;
  const nextSpokenPhotoSrc=nextCuePhotoSrc||nextScenePhotoSrc;
  useEffect(()=>{
   if(!nextSpokenPhotoSrc)return;
@@ -598,7 +598,7 @@ export default function HudHudLayeredPresentation({
   const offer=(candidate:Photo|null|undefined,lane:HudHudPhotoLane)=>{
    if(syncedCue?!hudHudPhotoMatchesSpokenCue(candidate?.title||"",syncedCue):!matchesContext(candidate?.title||"",exactBeat))return;
    if(!candidate?.src||!visualEvidence(candidate.title||"",compound)||isBlockedPhoto(candidate.src)||present.has(hudHudPhotoAssetKey(candidate.src))||
-    (!syncedCue&&(hudHudPhotoReservedForOtherScene(candidate.src,perScenePhotos,visualIndex)||
+    (!syncedCue&&(hudHudPhotoReservedForOtherScene(candidate,perScenePhotos,visualIndex)||
      !approvedFallback(candidate))))return;
    present.add(hudHudPhotoAssetKey(candidate.src));
    next.push({photo:candidate,lane,order:next.length});
@@ -644,7 +644,7 @@ export default function HudHudLayeredPresentation({
   (!syncedCue||Boolean(portraitFrame&&hudHudPhotoMatchesSpokenCue(portraitFrame.title||"",syncedCue)));
  const photo:Photo|null=pinnedPhoto&&!isBlockedPhoto(pinnedPhoto.src)?{...pinnedPhoto,pinned:true}:
   portraitMode?(portraitFrame&&!isBlockedPhoto(portraitFrame.src)?portraitFrame:null):directedPhoto&&(syncedCue?Boolean(syncedPhoto?.src&&hudHudPhotoAssetKey(directedPhoto.src)===hudHudPhotoAssetKey(syncedPhoto.src)&&hudHudPhotoMatchesSpokenCue(directedPhoto.title||"",syncedCue)):(matchesContext(directedPhoto.title||"",exactBeat)&&
-   !hudHudPhotoReservedForOtherScene(directedPhoto.src,perScenePhotos,visualIndex)&&
+   !hudHudPhotoReservedForOtherScene(directedPhoto,perScenePhotos,visualIndex)&&
    approvedFallback(directedPhoto)))&&!isBlockedPhoto(directedPhoto.src)?directedPhoto:null;
  // Signed-in and guest Search Home display this SAME accepted frame in their
  // fixed top media stage. Only this director decides when it changes.
@@ -674,7 +674,7 @@ export default function HudHudLayeredPresentation({
   (syncedCue?Boolean(syncedPhoto?.src&&
     hudHudPhotoAssetKey(candidate.src)===hudHudPhotoAssetKey(syncedPhoto.src)&&
     hudHudPhotoMatchesSpokenCue(candidate.title||"",syncedCue)):
-   !hudHudPhotoReservedForOtherScene(candidate.src,perScenePhotos,visualIndex)&&
+   !hudHudPhotoReservedForOtherScene(candidate,perScenePhotos,visualIndex)&&
    approvedFallback(candidate)&&matchesContext(candidate.title||"",exactBeat)));
  const previousPicture=previousPictureState?.key===pictureKey&&
   approvedRetainedPicture(previousPictureState.photo)?previousPictureState.photo:null;
@@ -887,11 +887,11 @@ export default function HudHudLayeredPresentation({
     hudHudPhotoIsRelevant(image.title,visualQuestion,beat)&&
     hudHudCarBrandMatches(image.title,beat))
     .map(image=>({src:safeGalleryUrl(image.imageUrl)||safeGalleryUrl(image.thumbnailUrl)||"",
-     title:image.title,source:image.source}))];
+     title:image.title,source:image.source,pageUrl:image.pageUrl}))];
    let added=0;
    for(const item of candidates){
     if(!item?.src||isBlockedPhoto(item.src)||used.has(hudHudPhotoAssetKey(item.src))||
-       hudHudPhotoReservedForOtherScene(item.src,perScenePhotos,index))continue;
+       hudHudPhotoReservedForOtherScene(item,perScenePhotos,index))continue;
     if(!matchesContext(item.title||"",gridSubject)||!visualEvidence(item.title||"",compound))continue;
     used.add(hudHudPhotoAssetKey(item.src));
     list.push({sceneIndex:index,src:item.src,title:item.title||"Sourced image",
@@ -1126,7 +1126,7 @@ export default function HudHudLayeredPresentation({
   return ordered.filter(item=>{
    const url=safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl);
    if(!url||isBlockedPhoto(url)||seen.has(hudHudPhotoAssetKey(url))||
-    hudHudPhotoReservedForOtherScene(url,perScenePhotos,chosen)||
+    hudHudPhotoReservedForOtherScene({src:url,pageUrl:item.pageUrl},perScenePhotos,chosen)||
     !hudHudApprovedPlaceVisual(url,visualQuestion,line.content,item.pageUrl))return false;
    seen.add(hudHudPhotoAssetKey(url));return true;
   }).slice(0,3);

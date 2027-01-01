@@ -113,12 +113,17 @@ export function hudHudVisualIndexForPresentation(
 /** Rotation must not borrow an asset allocated to another numbered scene.
  * Compare canonical asset identity, not the provider's resized URL. */
 export function hudHudPhotoReservedForOtherScene(
- url:string,photos:readonly ({src:string}|null)[],activeIndex:number,
+ candidate:string|{src:string;pageUrl?:string},
+ photos:readonly ({src:string;pageUrl?:string}|null)[],activeIndex:number,
  assetKey:(url:string)=>string=hudHudPhotoAssetKey
 ):boolean{
- const key=assetKey(url);
+ const photo=typeof candidate==="string"?{src:candidate}:candidate;
+ if(!assetKey(photo.src))return false;
+ const pool=[photo,...photos.filter((item):item is {src:string;pageUrl?:string}=>Boolean(item))];
+ const identity=hudHudCueAssetKeys(pool.map(item=>({imageUrl:item.src,pageUrl:item.pageUrl})),assetKey);
+ const key=identity({imageUrl:photo.src});
  return Boolean(key&&photos.some((item,index)=>
-  index!==activeIndex&&item&&assetKey(item.src)===key));
+  index!==activeIndex&&item&&identity({imageUrl:item.src})===key));
 }
 
 /** Carry only an actually relevant earlier frame within the same category.
