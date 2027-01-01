@@ -137,7 +137,7 @@ export default function HudHudMediaControls({
     reveal();
   }
 
-  const open = visible || preview !== null || dock.holding || (canPlay&&!playing);
+  const open = Boolean(controlHost) || visible || preview !== null || dock.holding || (canPlay&&!playing);
   // The very same timeline/editor can live inside the speech visualizer.
   // Portaling preserves the existing handlers and avoids a duplicate player.
   const controlDock = (
@@ -182,7 +182,7 @@ export default function HudHudMediaControls({
     </div>
     {seekable && <div className="hhScrubTrack">
       <span className="hhMediaTime" aria-hidden="true">
-        {slides ? index + 1 : clock(time)}<span> / {slides ? total : clock(total)}</span>
+        {slides ? index + 1 : clock(time)}{!controlHost&&<span> / {slides ? total : clock(total)}</span>}
       </span>
       <input type="range" className="hhMediaSeek" dir="ltr" aria-label="Seek media"
       min={0} max={total} step="any" value={time} aria-valuetext={label}
@@ -204,6 +204,7 @@ export default function HudHudMediaControls({
         event.preventDefault();
         seek(event.key === "Home" ? 0 : total - 1);
       }}/>
+      {controlHost&&<span className="hhMediaDuration" aria-hidden="true">{slides ? total : clock(total)}</span>}
     </div>}
    </div>
   );
