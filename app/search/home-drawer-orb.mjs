@@ -51,6 +51,8 @@ const shifted=(a,b)=>!a||Math.abs(a.x-b.x)>1||Math.abs(a.y-b.y)>1||Math.abs(a.r-
 export function mountDrawerOrbFlight({root,target,panel,isBlocked}){
  let active=null,frame=0,disposed=false,closing=false,returnAt=0,returnFrom=null,returnPanel=null;
  let from=null,last=null,lastPanel=null,lastTarget=null,startAt=0,lastMeasure=-Infinity,nextLookup=0;
+ let settleTarget=null,settleSince=0;
+ const resetSettling=()=>{settleTarget=null;settleSince=0};
  const motion=window.matchMedia("(prefers-reduced-motion: reduce)");
  const viewport=()=>{const v=window.visualViewport,left=v?.offsetLeft||0,top=v?.offsetTop||0;
   return {left,top,right:left+(v?.width||document.documentElement.clientWidth),bottom:top+(v?.height||window.innerHeight)}};
@@ -99,7 +101,7 @@ export function mountDrawerOrbFlight({root,target,panel,isBlocked}){
  const schedule=()=>{if(!disposed)frame=requestAnimationFrame(tick)};
  function tick(now){
   if(disposed)return;
-  if(blocked()){release();if(closing||!root.isConnected||document.hidden)dispose();else schedule();return}
+  if(blocked()){release();resetSettling();if(closing||!root.isConnected||document.hidden)dispose();else schedule();return}
   if(active&&(!active.layer.isConnected||!active.plane.isConnected||active.plane.dataset.exiting==="true"||getComputedStyle(active.plane).visibility==="hidden"))release();
   if(closing){
    if(!active||!returnFrom||!returnPanel||motion.matches){dispose();return}
@@ -118,17 +120,28 @@ export function mountDrawerOrbFlight({root,target,panel,isBlocked}){
   lastMeasure=now;
   const pb=panel.getBoundingClientRect(),tb=target.getBoundingClientRect(),vb=viewport();
   if(panel.parentElement?.dataset.dragging==="true"||!inBounds(tb,pb)||!inBounds(tb,vb)){
-   release();schedule();return;
+   release();resetSettling();schedule();return;
   }
   const to=circle(tb);
   if(!active){
+   // The drawer's own entrance transition moves the slot. Starting the orb
+   // while that slot is moving would snap its 760ms flight to completion on
+   // the very next frame. Wait for stationary geometry; reduced motion does
+   // not wait or animate. This also prevents docking during a scrolling drag.
+   if(!motion.matches){
+    const panelAnimating=typeof panel.getAnimations==="function"&&panel.getAnimations().some(animation=>animation.playState==="running"||animation.pending);
+    if(panelAnimating||!settleTarget||Math.abs(settleTarget.x-to.x)>.25||Math.abs(settleTarget.y-to.y)>.25||Math.abs(settleTarget.r-to.r)>.25){
+     settleTarget=to;settleSince=now;schedule();return;
+    }
+    if(now-settleSince<80){schedule();return}
+   }
    if(now<nextLookup){schedule();return}
    nextLookup=now+150;
    const entry=source();
    if(!entry){schedule();return}
    const box=entry.plane.getBoundingClientRect(),pose=readDrawerOrbPose(entry.layer.style.transform,box);
    if(!pose||!lift(entry,pose,box)){schedule();return}
-   from=pose;last=pose;lastTarget=to;lastPanel=pb;startAt=now;
+   from=pose;last=pose;lastTarget=to;lastPanel=pb;startAt=now;resetSettling();
   }
   const box=active.plane.getBoundingClientRect();
   // Directly follow a moved/scrolling destination rather than animating

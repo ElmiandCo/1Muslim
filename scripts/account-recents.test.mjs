@@ -456,3 +456,54 @@ test("member and guest docks use existing native gesture handlers; footer reuses
  assert.match(drawer,/onClick=\{hudHudDock\.onListen\}/);
  assert.doesNotMatch(drawer,/\.auth\.signOut\(|getUserMedia\(/);
 });
+
+
+// Synthetic frame/geometry adapter: exercise the actual module body, not a duplicate flight model.
+function exerciseMovingDock(mount, reduced=false, supportsAnimations=true){
+ let time=0,frame=0,frameFn=null,lifts=0,releaseCount=0,offset=-30,animating=true;
+ const makeBox=(left,top,width,height)=>({left,top,right:left+width,bottom:top+height,width,height});
+ const attrs=new Map(),targetAttrs=new Map(),vars=new Map();
+ const style={transform:"translate3d(-15px, 180px, 0) scale(0.5)",setProperty:(k,v)=>vars.set(k,v),removeProperty:k=>vars.delete(k)};
+ const handle={disabled:false,dataset:{}};
+ const host={querySelector:()=>handle};
+ const plane={parentElement:host,dataset:{},isConnected:true,getBoundingClientRect:()=>makeBox(0,0,390,780)};
+ const layer={parentElement:plane,isConnected:true,style,hasAttribute:k=>attrs.has(k),setAttribute:(k,v)=>attrs.set(k,v),removeAttribute:k=>attrs.delete(k),showPopover:()=>{lifts++},hidePopover:()=>{releaseCount++}};
+ const target={isConnected:true,getBoundingClientRect:()=>makeBox(24+offset,250,48,48),setAttribute:(k,v)=>targetAttrs.set(k,v),removeAttribute:k=>targetAttrs.delete(k)};
+ const panel={isConnected:true,parentElement:{dataset:{}},getBoundingClientRect:()=>makeBox(offset,0,320,820),...(supportsAnimations?{getAnimations:()=>animating?[{playState:"running"}]:[]}: {})};
+ const root={isConnected:true,querySelectorAll:()=>[layer]};
+ const doc={hidden:false,documentElement:{clientWidth:390},addEventListener(){},removeEventListener(){}};
+ const win={innerHeight:844,matchMedia:()=>({matches:reduced}),addEventListener(){},removeEventListener(){}};
+ const clock={now:()=>time};
+ const raf=f=>{frameFn=f;return ++frame};
+ const caf=()=>{frameFn=null};
+ const getComputedStyle=()=>({visibility:"visible",display:"block",opacity:"1"});
+ const run=mount({window:win,document:doc,performance:clock,requestAnimationFrame:raf,cancelAnimationFrame:caf,getComputedStyle},{root,target,panel,isBlocked:()=>false});
+ const at=(t,x,active)=>{time=t;offset=x;animating=active;const f=frameFn;frameFn=null;f?.(time)};
+ at(0,-30,true);at(16,-12,true);at(32,-6,true);at(48,-2,true);at(64,0,false);
+ const early=lifts;
+ at(96,0,false);at(128,0,false);at(160,0,false);
+ const settled=lifts;
+ const initialTransform=vars.get("--hh-recents-transform");
+ at(350,0,false);const middleTransform=vars.get("--hh-recents-transform");
+ at(950,0,false);const finalTransform=vars.get("--hh-recents-transform");
+ run.dispose();
+ return {early,settled,initialTransform,middleTransform,finalTransform,releaseCount,clean:attrs.size===0&&targetAttrs.size===0&&vars.size===0};
+}
+test("drawer entrance does not short-circuit the actual orb flight when the slot moves",()=>{
+ const source=readFileSync(new URL("../app/search/home-drawer-orb.mjs",import.meta.url),"utf8");
+ const mount=new Function("env","args","const {window,document,performance,requestAnimationFrame,cancelAnimationFrame,getComputedStyle}=env;\n"+source.replace(/export /g,"")+"\nreturn mountDrawerOrbFlight(args);");
+ for(const supportsAnimations of [true,false]){
+  const r=exerciseMovingDock(mount,false,supportsAnimations);
+  assert.equal(r.early,0,"no lift while the real slot is moving");
+  assert.equal(r.settled,1);
+  assert.notEqual(r.initialTransform,r.middleTransform);
+  assert.notEqual(r.middleTransform,r.finalTransform);
+  assert.equal(r.finalTransform,"translate3d(-147px,-116px,0) scale("+20/(.335*390)+")");
+  assert.equal(r.releaseCount,1);assert.equal(r.clean,true);
+ }
+ const reduced=exerciseMovingDock(mount,true);
+ assert.equal(reduced.early,1,"reduced motion does not wait for an animated flight");
+ assert.equal(reduced.settled,1);
+ assert.equal(reduced.initialTransform,reduced.finalTransform);
+ assert.equal(reduced.releaseCount,1);assert.equal(reduced.clean,true);
+});
