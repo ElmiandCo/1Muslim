@@ -650,7 +650,7 @@ export default function HudHudLayeredPresentation({
  // fixed top media stage. Only this director decides when it changes.
  useEffect(()=>{
   if(staticHomeMedia&&chosen===visualIndex)onDirectedPhotoChange?.(photo);
- },[presentationKey,photo?.src,photo?.title,photo?.source,photo?.pinned,staticHomeMedia,onDirectedPhotoChange,chosen,visualIndex]);
+ },[presentationKey,photo?.src,photo?.title,photo?.source,photo?.pageUrl,photo?.pinned,staticHomeMedia,onDirectedPhotoChange,chosen,visualIndex]);
  // Never flash to white while a new remote image loads.
  // Keep the old image underneath until the next is confirmed decoded/onLoad.
  const lastPicture=useRef<Photo|null>(null);
@@ -670,7 +670,7 @@ export default function HudHudLayeredPresentation({
  const approvedRetainedPicture=(candidate:Photo|null|undefined)=>Boolean(candidate?.src&&!candidate.pinned&&
   !portraitMode&&!privateConversation&&!isBlockedPhoto(candidate.src)&&
   visualEvidence(candidate.title||"",compound)&&
-  hudHudApprovedPlaceVisual(candidate.src,visualQuestion,line.content)&&
+  hudHudApprovedPlaceVisual(candidate.src,visualQuestion,line.content,candidate.pageUrl)&&
   (syncedCue?Boolean(syncedPhoto?.src&&
     hudHudPhotoAssetKey(candidate.src)===hudHudPhotoAssetKey(syncedPhoto.src)&&
     hudHudPhotoMatchesSpokenCue(candidate.title||"",syncedCue)):

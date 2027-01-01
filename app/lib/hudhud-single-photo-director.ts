@@ -1,4 +1,4 @@
-import {hudHudPhotoAssetKey} from "./hudhud-smart-photo-filmstrip.ts";
+import {hudHudPhotoPoolIdentity} from "./hudhud-smart-photo-filmstrip.ts";
 import {hudHudNamedBirdCaption} from "./hudhud-public-scene-topics.ts";
 
 /** One source-backed cinematic photo director, shared by all HudHud cards.
@@ -8,7 +8,7 @@ import {hudHudNamedBirdCaption} from "./hudhud-public-scene-topics.ts";
 export const HUDHUD_SINGLE_DIRECTOR_FADE_MS=1000;
 export const HUDHUD_SINGLE_DIRECTOR_HOLD_MS=3200;
 export const HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX=8;
-export type HudHudDirectedPhoto={src:string;title?:string;source?:string};
+export type HudHudDirectedPhoto={src:string;title?:string;source?:string;pageUrl?:string};
 export type HudHudPhotoLane="spoken"|"scene"|"rotation";
 export type HudHudQueuedPhoto={photo:HudHudDirectedPhoto;lane:HudHudPhotoLane;order:number};
 const weights:Record<HudHudPhotoLane,number>={spoken:300,scene:220,rotation:100};
@@ -28,14 +28,16 @@ export function hudHudChooseThreeQueuedPhotos(
 ):HudHudQueuedPhoto|null{
  const unique=new Map<string,HudHudQueuedPhoto>();
  const namedBird=hudHudNamedBirdCaption(spokenContext);
- const activeKey=activeSrc?hudHudPhotoAssetKey(activeSrc):null;
- const recentKeys=new Set(recent.map(hudHudPhotoAssetKey));
+ const identity=hudHudPhotoPoolIdentity(entries.map(({photo})=>({imageUrl:photo.src,pageUrl:photo.pageUrl})));
+ const assetKey=(src:string)=>identity({imageUrl:src});
+ const activeKey=activeSrc?assetKey(activeSrc):null;
+ const recentKeys=new Set(recent.map(assetKey));
  for(const entry of entries){
   // The exact named species owns the narrated photo beat. "Bird" is not
   // sufficient evidence for a blue jay; reject a pelican before queueing.
   if(namedBird&&!namedBird.test(entry.photo.title||""))continue;
   if(!/^https:\/\//i.test(entry.photo.src))continue;
-  const key=hudHudPhotoAssetKey(entry.photo.src);
+  const key=assetKey(entry.photo.src);
   if(!key||key===activeKey||recentKeys.has(key))continue;
   const existing=unique.get(key);
   if(!existing||hudHudPhotoQueueScore(entry,spokenContext)>hudHudPhotoQueueScore(existing,spokenContext))

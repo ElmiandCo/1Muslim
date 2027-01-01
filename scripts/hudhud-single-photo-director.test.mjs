@@ -446,3 +446,23 @@ test("fresh spoken cue is not starved by the first eight queue entries",()=>{
  const tied={...late,photo:{...late.photo,src:"https://images.example.org/other.jpg"},order:23};
  assert.equal(hudHudChooseThreeQueuedPhotos([late,tied],null,"Road trip")?.photo.src,late.photo.src);
 });
+
+
+test("Director cannot rotate to another rendition of the already displayed original",()=>{
+ const a=item("first","Family praying together","scene",0);
+ const alias=item("alias","Family praying together","spoken",1);
+ const b=item("meal","Family sharing halal meal","rotation",2);
+ a.photo.pageUrl=alias.photo.pageUrl="https://commons.wikimedia.org/wiki/File:Family_prayer.jpg";
+ assert.equal(hudHudChooseThreeQueuedPhotos([a,alias,b],a.photo.src,"Family prayer")?.photo.src,b.photo.src);
+ assert.equal(hudHudChooseThreeQueuedPhotos([a,alias,b],null,"Family prayer",[a.photo.src])?.photo.src,b.photo.src);
+ assert.equal(hudHudChooseThreeQueuedPhotos([a,alias],alias.photo.src,"Family prayer"),null);
+ // Normal article pages can contain several distinct photos.
+ a.photo.pageUrl=alias.photo.pageUrl="https://example.org/family";
+ assert.equal(hudHudChooseThreeQueuedPhotos([a,alias],a.photo.src,"Family prayer")?.photo.src,alias.photo.src);
+ const hook=read("app/lib/use-hudhud-single-photo-director.ts");
+ assert.ok(hook.includes("x.photo.source,x.photo.pageUrl"));
+ assert.ok(hook.includes("previous?.pageUrl===next?.pageUrl"));
+ const stage=read("app/components/HudHudLayeredPresentation.tsx");
+ assert.ok(stage.includes("photo?.source,photo?.pageUrl,photo?.pinned"));
+ assert.ok(stage.includes("line.content,candidate.pageUrl)&&"));
+});

@@ -17,7 +17,7 @@ export function useHudHudSinglePhotoDirector({
  const state=useRef<DirectorState>({key:"",scene:"",current:null,pinned:false});
  const eligible=contenders.filter(item=>!blocked.includes(item.photo.src)&&
   Boolean(hudHudChooseThreeQueuedPhotos([item],null,spokenContext)));
- const signature=JSON.stringify(eligible.map(x=>[x.lane,x.order,x.photo.src,x.photo.title,x.photo.source]));
+ const signature=JSON.stringify(eligible.map(x=>[x.lane,x.order,x.photo.src,x.photo.title,x.photo.source,x.photo.pageUrl]));
  const safePin=pinned&&/^https:\/\//i.test(pinned.src)&&!blocked.includes(pinned.src)?pinned:null;
  useLayoutEffect(()=>{
   const st=state.current;
@@ -44,8 +44,8 @@ export function useHudHudSinglePhotoDirector({
    (!st.pinned&&!(changedScene&&manualScene)?retained:null)||hero)||null;
   st.current=next;st.pinned=Boolean(safePin);
   setDisplayed(previous=>previous?.src===next?.src&&previous?.title===next?.title&&
-   previous?.source===next?.source?previous:next);
- },[presentationKey,sceneKey,signature,spokenContext,playing,manualScene,narrationChar,narrationLength,safePin?.src,safePin?.title,safePin?.source,blocked.join("|")]);
+   previous?.source===next?.source&&previous?.pageUrl===next?.pageUrl?previous:next);
+ },[presentationKey,sceneKey,signature,spokenContext,playing,manualScene,narrationChar,narrationLength,safePin?.src,safePin?.title,safePin?.source,safePin?.pageUrl,blocked.join("|")]);
  if(state.current.key!==presentationKey)return null;
  if(safePin)return safePin;
  if(!displayed||blocked.includes(displayed.src))return null;
