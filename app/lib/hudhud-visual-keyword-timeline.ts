@@ -126,13 +126,12 @@ export function hudHudVisualKeywordCues(
    spoken:person.name,query:hudHudScreenActorQuery(person.name),kind:"topic"});
  }
  // Public names and models are tied to real speech offsets, not invented TTS timecodes.
- for(const entity of hudHudExactPublicEntityCues(question,source,20)){
-  // A catalogue-owned scene already has a specific public visual subject.
-  // Incidental car makes/models must not override it (including generic
-  // family-travel scenes, whose caption rules reject sports cars). Keep
-  // exact model comparisons in unstructured and open vehicle scenes.
-  if(entity.kind==="vehicle"&&headingWindows.some(window=>entity.start>=window.start&&entity.start<window.end&&
-   HUDHUD_PUBLIC_PHOTO_TOPICS.some(topic=>topic.query===window.query)))continue;
+ // Reject incidental vehicle cues before the exact-entity extractor dedupes.
+ // Otherwise an incidental first mention consumes a later explicit model
+ // heading (and the finite budget), even though the first cue is discarded.
+ for(const entity of hudHudExactPublicEntityCues(question,source,20,entity=>
+  !(entity.kind==="vehicle"&&headingWindows.some(window=>entity.start>=window.start&&entity.start<window.end&&
+   HUDHUD_PUBLIC_PHOTO_TOPICS.some(topic=>topic.query===window.query))))){
   cues.push(entity);
  }
  for(const landmark of hudHudNamedSceneTopics(source,20)){

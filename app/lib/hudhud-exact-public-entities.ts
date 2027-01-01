@@ -29,7 +29,7 @@ const norm=(s:string)=>s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f
 const escapeName=(s:string)=>s.split("").map(c=>"\\^$.*+?()[]{}|".includes(c)?"\\"+c:c).join("");
 const exact=(text:string,name:string)=>(" "+norm(text)+" ").includes(" "+norm(name)+" ");
 /** Finite, caption-verifiable entity candidates with exact narration offsets. */
-export function hudHudExactPublicEntityCues(question:string,answer:string,limit=12):HudHudExactEntity[]{
+export function hudHudExactPublicEntityCues(question:string,answer:string,limit=12,accept:(cue:HudHudExactEntity)=>boolean=()=>true):HudHudExactEntity[]{
  if(typeof question!=="string"||typeof answer!=="string"||PRIVATE.test(question)||
  NO_MEDIA.test(question)||!answer.trim()||!Number.isFinite(limit)||limit<1)return [];
  const text=answer.slice(0,7000),matches:HudHudExactEntity[]=[];
@@ -49,6 +49,8 @@ export function hudHudExactPublicEntityCues(question:string,answer:string,limit=
  matches.sort((a,b)=>a.start-b.start||(b.end-b.start)-(a.end-a.start));
  const selected:HudHudExactEntity[]=[],seen=new Set<string>();
  for(const cue of matches){
+  // Apply scene ownership before deduplication and the bounded cue budget.
+  if(!accept(cue))continue;
   if(selected.some(c=>c.start<cue.end&&cue.start<c.end))continue;
   const preceding=text.slice(Math.max(0,cue.start-52),cue.start);
   if(/\b(?:my|our|your|his|her)\s+(?:friend|colleague|neighbor|spouse|child|daughter|son|patient)\s*$/i.test(preceding))continue;

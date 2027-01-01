@@ -436,3 +436,19 @@ test("Incidental landmarks do not hijack explicit family activity narration scen
   assert.deepEqual([...new Set(cues.map(cue=>cue.query))],expected,narration);
  }
 });
+
+test("Discarded incidental vehicle mentions do not consume later exact spoken model cues",()=>{
+ const question="What about Muslim family road trip car?";
+ for(const [first,model] of [
+  ["Planning Salah","Toyota Supra"],
+  ["Halal Food","Ford Mustang"],
+  ["Entertainment & Learning","Tesla Model 3"],
+  ["Family Bonding","Honda Civic"]
+ ]){
+  const narration="**"+first+"**: Plan ahead while traveling in a "+model+".\n**"+model+"**: Here is the vehicle.";
+  const firstMention=narration.indexOf(model), headingMention=narration.lastIndexOf(model);
+  const cues=visualTrack.hudHudVisualKeywordCues(question,narration);
+  assert.ok(cues.some(cue=>cue.query===model&&cue.start===headingMention),narration);
+  assert.ok(!cues.some(cue=>cue.kind==="vehicle"&&cue.start===firstMention),narration);
+ }
+});
