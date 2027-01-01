@@ -133,3 +133,6 @@ body:has(.hhPanes[data-full],.smhDialogBackdrop,.smhAudioIntroOverlay,.gscBackdr
 .hhPanes:has(> .hhFlight > .shcNanoIdleLayer[data-hudhud-drawer-flight="true"]) > .hhOrbHandle{visibility:hidden!important;pointer-events:none!important}
 .smhDrawerHudHudDock>span{font:650 9px/1.1 system-ui;display:block;overflow-wrap:anywhere}
 .smhDrawerHudHudDock[data-hudhud-orb-present="true"]>span{visibility:hidden}
+
+.smhDrawerHudHudDock:active{background:var(--drawer-soft)}
+.smhDrawerHudHudStatus{font:500 11px/1.35 system-ui;color:var(--drawer-muted);margin:0 4px 8px;overflow-wrap:anywhere}

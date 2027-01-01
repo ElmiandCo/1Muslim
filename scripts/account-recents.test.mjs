@@ -111,3 +111,21 @@ test("drawer moves existing renderer only, cleans top layer and retains real cal
  assert.match(css,/--hh-recents-transform\)!important/);
  assert.match(css,/\.hhOrbHandle\{visibility:hidden!important;pointer-events:none!important\}/);
 });
+
+test("member and guest docks use existing native gesture handlers; footer reuses confirmed member sign-out",()=>{
+ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const member=read("app/search/SearchMemberHome.tsx"),guest=read("app/search/SearchGuestLanding.tsx"),presenter=read("app/search/SearchGuestHudHudHome.tsx"),drawer=read("app/search/HomeAccountDrawer.tsx");
+ assert.match(member,/hudHudDock=\{\{onListen:ensureMicListening,listening:listening\|\|bargeInActive/);
+ assert.match(member,/onSignOutRequest=\{requestSignOut\}/);
+ assert.match(member,/onClick=\{requestSignOut\} aria-label="Sign out"/);
+ assert.equal((member.match(/window\.confirm\("Sign out of 1Muslim\?"\)/g)||[]).length,1);
+ assert.match(member,/const requestSignOut=\(\)=>\{if\(window\.confirm\("Sign out of 1Muslim\?"\)\)void onSignOut\(\)\}/);
+ assert.match(guest,/hudHudDock=\{\{onListen:\(\)=>micListen\.current\?\.\(\),listening:micPower\.active/);
+ assert.match(guest,/registerMicListen=\{registerMicListen\}/);
+ assert.doesNotMatch(guest,/onSignOutRequest=/);
+ assert.match(presenter,/registerMicListen\?\.\(dictation\.ensureListening\)/);
+ assert.match(presenter,/return\(\)=>registerMicListen\?\.\(null\)/);
+ assert.match(drawer,/onSignOutRequest=\{account\?onSignOutRequest:undefined\}/);
+ assert.match(drawer,/onClick=\{hudHudDock\.onListen\}/);
+ assert.doesNotMatch(drawer,/\.auth\.signOut\(|getUserMedia\(/);
+});

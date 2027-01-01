@@ -47,3 +47,36 @@ test("Continue reading derives only from the current identity's saved bookmarks"
  assert.match(page,/const lastVerse=bookmarkKey&&bookmarkScope===bookmarkKey\?bookmarks\[bookmarks\.length-1\]\|\|"":""/);
  assert.doesNotMatch(page,/1muslim:quran-magazine-last/);
 });
+
+
+import {alignQuranWords,splitQuranWords,quranWordAudioUrl} from "../app/quran-library/quran-word-data.mjs";
+test("Original Qur'an words and whitespace round-trip; standalone stop marks are not study words",()=>{
+ const original="بِسْمِ  ٱللَّهِ ۚ الرَّحْمَٰنِ";
+ const parts=splitQuranWords(original);
+ assert.equal(parts.map(p=>p.text).join(""),original);
+ assert.deepEqual(parts.filter(p=>p.index!==null).map(p=>p.index),[0,1,2]);
+ const rows=["بِسْمِ","ٱللَّهِ","الرَّحْمَٰنِ"].map((text_uthmani,i)=>({text_uthmani,position:i+1,char_type_name:"word"}));
+ assert.deepEqual(alignQuranWords(original,[...rows,{char_type_name:"end"}]),rows);
+ assert.equal(alignQuranWords(original,[rows[1],rows[0],rows[2]]),null);
+ assert.equal(alignQuranWords(original,rows.slice(0,2)),null);
+ assert.equal(alignQuranWords(original,[...rows.slice(0,2),{...rows[2],text_uthmani:"رَبّ"}]),null);
+});
+test("Only source-provided Quran CDN word audio is accepted",()=>{
+ assert.equal(quranWordAudioUrl("wbw/001_001_001.mp3"),"https://audio.qurancdn.com/wbw/001_001_001.mp3");
+ assert.equal(quranWordAudioUrl("https://evil.invalid/wbw/001_001_001.mp3"),null);
+ assert.equal(quranWordAudioUrl("https://audio.qurancdn.com/wbw/001_001_001.mp3?x=1"),null);
+ assert.equal(quranWordAudioUrl(undefined),null);
+});
+test("Arabic/English reader size toggle persists independent values; verse study retains source and recording",()=>{
+ assert.match(page,/setSizeLanguage\(v=>v==="ar"\?"en":"ar"\)/);
+ assert.match(page,/1muslim:quran-english-text-zoom/);
+ assert.match(page,/--qm-english-scale/);
+ assert.match(page,/--qm-arabic-scale/);
+ assert.match(page,/textZoom\.startPinch/);
+ assert.match(page,/<QuranWordStudy verseKey=\{v\.verse_key\} text=\{v\.arabic\}/);
+ assert.match(page,/tafsirs\/en-tafisr-ibn-kathir/);
+ assert.match(page,/Open chapter recording studio/);
+ assert.match(css,/Amiri Quran/);
+ assert.match(css,/var\(--qm-english-scale,1\)/);
+ assert.match(read("app/quran-library/QuranWordStudy.tsx"),/alignQuranWords\(text,payload\.verse\.words\)/);
+});

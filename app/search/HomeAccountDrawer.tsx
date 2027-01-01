@@ -24,7 +24,7 @@ function LrcIcon({kind}:{kind:"home"|"bell"|"messages"|"files"|"settings"|"plugi
 type AudioToggle={enabled:boolean;onToggle:()=>void;statusLabel?:string;disabled?:boolean};
 export type HomeDrawerAudioControls={speaker:AudioToggle;microphone?:AudioToggle;hudhud?:AudioToggle&{status:"listening"|"speaking"|"idle"};level?:number|null};
 /** Shared Home controller supplies callbacks; this drawer never starts a separate session. */
-export type HomeDrawerHudHudDock={onListen:()=>void;listening:boolean;disabled?:boolean};
+export type HomeDrawerHudHudDock={onListen:()=>void;listening:boolean;disabled?:boolean;status?:string};
 type Props={audio?:HomeDrawerAudioControls;hudHudDock?:HomeDrawerHudHudDock;onSignOutRequest?:()=>void;open:boolean;night:boolean;avatarUrl:string;name:string;opener:RefObject<HTMLButtonElement|null>;onClose:()=>void;onProfile:()=>void;children?:ReactNode;guest?:boolean;privateOwnerId?:string|null;privateContent?:ReactNode;requestActivity?:HomeRequestActivityState;requestSessionId?:string;onSelectHistory?:(id:string)=>Promise<boolean>;onSelectActivity?:(id:string)=>Promise<boolean>};
 
 const homeDrawerBlockingSurface='.hhPanes[data-full],.smhDialogBackdrop,.smhAudioIntroOverlay,.gscBackdrop,.gscSheet[aria-modal="true"],dialog[open]:not(.smhDrawerHost *)';
@@ -275,6 +275,7 @@ export default function HomeAccountDrawer({audio,hudHudDock,onSignOutRequest,ope
    </nav>
    {/* The existing Home renderer owns the visible orb. This is only its physical, accessible target. */}
    {hudHudDock&&<button type="button" ref={dockTarget} className="smhDrawerHudHudDock" data-hudhud-drawer-dock="true" data-listening={hudHudDock.listening?"true":"false"} aria-label={hudHudDock.listening?"HudHud is listening":"Talk to HudHud"} disabled={hudHudDock.disabled} onClick={hudHudDock.onListen}><span aria-hidden="true">{hudHudDock.listening?"Listening":"Talk to HudHud"}</span></button>}
+   {hudHudDock?.status&&<p className="smhDrawerHudHudStatus" role="status">{hudHudDock.status}</p>}
    <h2 className="smhRecentScreenReader">1LiveReCents</h2>
    {open&&(guest||privateScope)&&<HomeRequestActivity state={requestActivity} ownerId={guest?null:privateScope} sessionId={requestSessionId} onSelect={onSelectActivity?async id=>{const selected=await onSelectActivity(id);if(selected)onClose();return selected}:undefined}/>}
    {!privateScope&&<p className="smhDrawerEmpty">Sign in for your recent app activity.</p>}

@@ -67,6 +67,7 @@ type Props={night?:boolean;question:string;requestId:number;voiceOn:boolean;onSp
  submittedScene?:{current:ReturnType<typeof captureHomeReference>};
  registerMicStop?:(stop:(()=>void)|null)=>void;
  registerMicToggle?:(toggle:(()=>void)|null)=>void;
+ registerMicListen?:(listen:(()=>void)|null)=>void;
  registerMicPowerToggle?:(toggle:(()=>void)|null)=>void;
  onMicPowerStateChange?:(armed:boolean,active:boolean,available:boolean)=>void;
  registerMicDecline?:(decline:(()=>void)|null)=>void;
@@ -78,7 +79,7 @@ type Props={night?:boolean;question:string;requestId:number;voiceOn:boolean;onSp
  * route; the separate classic results view opens only through an explicit
  * "All search results" action. No invented images, links or search results.
  */
-export default function SearchGuestHudHudHome({night=false,localCommands,submittedScene,question,requestId,voiceOn,onSpeakerToggle,onOpenResults,onVoiceQuestion,onPublicSearch,registerMicStop,registerMicToggle,registerMicPowerToggle,registerMicDecline,onMicStateChange,onMicPowerStateChange,composer,onRequestBegin}:Props){
+export default function SearchGuestHudHudHome({night=false,localCommands,submittedScene,question,requestId,voiceOn,onSpeakerToggle,onOpenResults,onVoiceQuestion,onPublicSearch,registerMicStop,registerMicToggle,registerMicListen,registerMicPowerToggle,registerMicDecline,onMicStateChange,onMicPowerStateChange,composer,onRequestBegin}:Props){
  const router=useRouter();
  useEffect(()=>{setHudHudVoiceAccount(null)},[]);
  const [conversation]=useState(createHomeConversation);
@@ -425,6 +426,11 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   registerMicToggle?.(dictation.active?dictation.toggle:dictation.ensureListening);
   return()=>registerMicToggle?.(null);
  },[registerMicToggle,dictation.active,dictation.toggle,dictation.ensureListening]);
+ // The dock is an explicit start/recovery gesture, never a power toggle.
+ useEffect(()=>{
+  registerMicListen?.(dictation.ensureListening);
+  return()=>registerMicListen?.(null);
+ },[registerMicListen,dictation.ensureListening]);
  // Unlike a recovery tap, the drawer's power toggle must disarm even
  // while native recognition is starting or reconnecting.
  useEffect(()=>{
