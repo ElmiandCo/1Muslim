@@ -104,7 +104,10 @@
 .homeShopCategoryCaption strong{text-shadow:none;font-size:14px}
 .homeShopCategoryCard[data-no-photo=true] .homeShopCategoryPhoto{background:var(--shop-soft)}
 .homeShopCategoryCard[data-no-photo=true] .homeShopCategoryCaption{color:var(--shop-ink)}
-.homeShopCategoryCard[data-no-photo=true] .homeShopCategoryPhoto::after{content:"";position:absolute;inset:20%;border:1px solid var(--shop-line);border-radius:50%;opacity:.35}
+.homeShopCategoryCard[data-no-photo=true]{min-height:clamp(200px,53vw,290px);justify-content:center;background:var(--shop-soft)}
+.homeShopCategoryCard[data-no-photo=true] .homeShopCategoryPhoto{position:absolute;inset:0;height:100%;aspect-ratio:auto;visibility:hidden}
+.homeShopCategoryCard[data-no-photo=true] .homeShopCategoryCaption{background:transparent;justify-content:space-between;padding:16px;text-align:start}
+.homeShopCategoryCard[data-no-photo=true] .homeShopCategoryCaption strong{font-size:18px}
 .homeShopFullStore{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0;background:transparent;color:var(--shop-ink)!important;overflow:hidden;border:0;box-shadow:none;transition:none}
 .homeShopFullStore::after{display:none}
 .homeShopFullStore>span:first-child.homeShopStoreMedia{position:relative;display:block;width:100%;min-height:0;overflow:hidden;border-radius:15px 15px 0 0;background:var(--shop-paper);transition:height .12s ease}
@@ -115,3 +118,7 @@
 .homeShopFullStore .homeShopStoreArrow{flex:none;font-size:22px}
 @media(prefers-reduced-motion:reduce){.homeShopRevealRail,.homeShopStoreReveal{transform:none!important;opacity:1!important}.homeShopSlide img[data-frame=front][data-blend=true]{animation:none!important}.homeShopFullStore>span:first-child.homeShopStoreMedia{transition:none}}
 @media(forced-colors:active){.homeShopCategories button[aria-pressed=true]{text-decoration:underline;text-decoration-thickness:3px;box-shadow:none}}
+
+/* Never expose a partially loaded lifestyle photograph or an empty image panel. */
+.homeShopFullStore>span:first-child.homeShopStoreMedia[data-has-photo=false]{height:0!important;border-radius:0;visibility:hidden}
+.homeShopFullStore>span:first-child.homeShopStoreMedia[data-has-photo=true]{visibility:visible}

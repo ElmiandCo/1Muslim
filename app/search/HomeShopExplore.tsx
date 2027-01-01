@@ -139,6 +139,14 @@ function PhotoSlideshow({slides,visible,paused,request,onSettled}:{slides:Slide[
   const timer=window.setTimeout(()=>setView(v=>v.signature===signature&&v.outgoing===old?{...v,outgoing:null}:v),450);
   return()=>clearTimeout(timer);
  },[signature,current.outgoing]);
+ // If a real mounted rendition stalls, retain the last front and try another.
+ useEffect(()=>{
+  const candidate=current.pending;if(!candidate)return;
+  const timer=window.setTimeout(()=>{
+   setView(old=>old.signature===signature&&old.pending===candidate?{...old,pending:null,failed:[...old.failed,candidate.src]}:old);
+  },10000);
+  return()=>clearTimeout(timer);
+ },[signature,current.pending]);
  const hasPhoto=Boolean(current.front);
  const settled=hasPhoto||(deck.signature===signature&&deck.done&&!usable.length&&!current.pending);
  useEffect(()=>{onSettled?.(settled,hasPhoto)},[settled,hasPhoto,onSettled]);
@@ -219,6 +227,8 @@ function FullStore({paused}:{paused:boolean}){
  const {ref,visible}=useVisibleCard();
  const reveal=useShopReveal<HTMLDivElement>(20,30);
  const [zoom,setZoom]=useState(1);
+ const [bannerPhoto,setBannerPhoto]=useState({settled:false,hasPhoto:false});
+ const bannerSettled=useCallback((settled:boolean,hasPhoto:boolean)=>setBannerPhoto(old=>old.settled===settled&&old.hasPhoto===hasPhoto?old:{settled,hasPhoto}),[]);
  const zoomRef=useRef(1);
  const pinchRef=useRef<{distance:number;startZoom:number}|null>(null);
  const swipeX=useRef<number|null>(null);
@@ -266,7 +276,7 @@ function FullStore({paused}:{paused:boolean}){
      event.preventDefault();updateZoom(zoomRef.current+(event.key==="ArrowUp"?.1:-.1));
     }
    }}>
-   <span className="homeShopStoreMedia" style={{height}}><PhotoSlideshow slides={lifestyle} visible={visible} paused={paused} request={request}/></span>
+   <span className="homeShopStoreMedia" data-prepared={bannerPhoto.settled} data-has-photo={bannerPhoto.hasPhoto} style={{height}}><PhotoSlideshow slides={lifestyle} visible={visible} paused={paused} request={request} onSettled={bannerSettled}/></span>
    <span className="homeShopStoreSign"><span className="homeShopStoreCopy"><small>1Muslim</small><strong>Open the full store</strong><small>Discover 1Shop</small></span>
     <span className="homeShopStoreArrow" aria-hidden="true">↗</span></span>
   </Link></div>

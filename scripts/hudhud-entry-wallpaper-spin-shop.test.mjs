@@ -303,3 +303,11 @@ test("Shop carousels use native momentum and reversible right-side reveal; all p
  assert.equal(apply(true,old,b).outgoing,a);
  assert.equal(apply(true,old,b).front,b);
 });
+
+test("Home shop has no empty photo slot for unavailable categories or the lifestyle banner",()=>{
+ const ui=read("app/search/HomeShopExplore.tsx"),css=read("app/search/home-shop-explore.css");
+ assert.ok(ui.includes("data-has-photo={bannerPhoto.hasPhoto}")&&ui.includes("onSettled={bannerSettled}"));
+ assert.ok(css.includes(".homeShopStoreMedia[data-has-photo=false]{height:0!important"));
+ assert.ok(css.includes(".homeShopCategoryCard[data-no-photo=true]{min-height:")&&css.includes("justify-content:center"));
+ assert.ok(ui.includes("old.pending===candidate?{...old,pending:null,failed:"));
+});
