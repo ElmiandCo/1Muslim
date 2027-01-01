@@ -58,7 +58,13 @@ test("clean 1LiveReCents shell does not turn owner verification into fake activi
  assert.match(groups,/slice\(0,10\)/);
  assert.match(groups,/key=\{group.group\}/);
  assert.match(drawer,/smhPinnedHome" onClick=\{onClose\}/);
- assert.match(drawer,/src="\/images\/1liverecents-wordmark.png"/);
+ assert.doesNotMatch(drawer,/1liverecents-wordmark\.png/);
+ assert.match(drawer,/<h2 className="smhRecentScreenReader">1LiveReCents<\/h2>/);
+ assert.match(drawer,/\{hudHudDock&&<button[^\n]*data-hudhud-drawer-dock="true"[^\n]*onClick=\{hudHudDock\.onListen\}/);
+ assert.match(drawer,/onSignOutRequest=\{account\?onSignOutRequest:undefined\}/);
+ assert.match(drawer,/<footer>\{privateScope&&onSignOutRequest\?[\s\S]*?ref=\{lastControl\} className="smhDrawerReturn smhDrawerSignOut" onClick=\{onSignOutRequest\}/);
+ assert.match(css,/\.smhDrawerHudHudDock\{[^}]*width:48px;height:48px[^}]*border:0;border-radius:50%;background:transparent/);
+ assert.doesNotMatch(drawer,/new (?:AudioContext|MediaRecorder)|getUserMedia\(/);
  assert.match(drawer,/onClick=\{\(\)=>navigate\("\/drive"\)\}/);
  assert.match(css,/prefers-reduced-motion:reduce/);
 });

@@ -22,7 +22,9 @@ function LrcIcon({kind}:{kind:"home"|"bell"|"messages"|"files"|"settings"|"plugi
 }
 type AudioToggle={enabled:boolean;onToggle:()=>void;statusLabel?:string;disabled?:boolean};
 export type HomeDrawerAudioControls={speaker:AudioToggle;microphone?:AudioToggle;hudhud?:AudioToggle&{status:"listening"|"speaking"|"idle"};level?:number|null};
-type Props={audio?:HomeDrawerAudioControls;open:boolean;night:boolean;avatarUrl:string;name:string;opener:RefObject<HTMLButtonElement|null>;onClose:()=>void;onProfile:()=>void;children?:ReactNode;guest?:boolean;privateOwnerId?:string|null;privateContent?:ReactNode;requestActivity?:HomeRequestActivityState;requestSessionId?:string;onSelectHistory?:(id:string)=>Promise<boolean>;onSelectActivity?:(id:string)=>Promise<boolean>};
+/** Shared Home controller supplies callbacks; this drawer never starts a separate session. */
+export type HomeDrawerHudHudDock={onListen:()=>void;listening:boolean;disabled?:boolean};
+type Props={audio?:HomeDrawerAudioControls;hudHudDock?:HomeDrawerHudHudDock;onSignOutRequest?:()=>void;open:boolean;night:boolean;avatarUrl:string;name:string;opener:RefObject<HTMLButtonElement|null>;onClose:()=>void;onProfile:()=>void;children?:ReactNode;guest?:boolean;privateOwnerId?:string|null;privateContent?:ReactNode;requestActivity?:HomeRequestActivityState;requestSessionId?:string;onSelectHistory?:(id:string)=>Promise<boolean>;onSelectActivity?:(id:string)=>Promise<boolean>};
 
 const homeDrawerBlockingSurface='.hhPanes[data-full],.smhDialogBackdrop,.smhAudioIntroOverlay,.gscBackdrop,.gscSheet[aria-modal="true"],dialog[open]:not(.smhDrawerHost *)';
 function homeDrawerIsBlocked(){
@@ -76,6 +78,10 @@ export function HomeDrawerToggleIcon(){
 type HeaderEntryProps={
  night:boolean;
  audio?:HomeDrawerAudioControls;
+ /** One actual Home orb; its renderer follows the mounted data-hudhud-drawer-dock target. */
+ hudHudDock?:HomeDrawerHudHudDock;
+ /** Existing member Home sign-out confirmation; never call auth from the drawer. */
+ onSignOutRequest?:()=>void;
  openerRef?:RefObject<HTMLButtonElement|null>;
  /** Actual controller-owned, ephemeral request state. Never pass raw prompts or a global session. */
  requestActivity?:HomeRequestActivityState;
@@ -95,7 +101,7 @@ type HeaderEntryProps={
 export function HomeDrawerHeaderEntry(props:HeaderEntryProps){
  return <HomeDrawerHeaderSession key={props.account?.id?"member:"+props.account.id:"guest"} {...props}/>;
 }
-function HomeDrawerHeaderSession({night,account,onSignIn,onOpenProfile,privateContent,audio,openerRef,requestActivity,requestSessionId,onSelectHistory,onSelectActivity,blocked=false}:HeaderEntryProps){
+function HomeDrawerHeaderSession({night,account,onSignIn,onOpenProfile,privateContent,audio,hudHudDock,onSignOutRequest,openerRef,requestActivity,requestSessionId,onSelectHistory,onSelectActivity,blocked=false}:HeaderEntryProps){
  const [open,setOpen]=useState(false);
  const localOpener=useRef<HTMLButtonElement>(null);
  // Stable identity independent of which external opener ref is supplied.
@@ -107,7 +113,7 @@ function HomeDrawerHeaderSession({night,account,onSignIn,onOpenProfile,privateCo
  useEffect(()=>{const closeOther=(event:Event)=>{if((event as CustomEvent).detail?.owner!==drawerInstance.current)setOpen(false)};window.addEventListener("1muslim:liverecents-open",closeOther);return()=>window.removeEventListener("1muslim:liverecents-open",closeOther)},[]);
  return <>
   <button type="button" ref={opener} className={audio?"smhHeaderSpeaker smhHomeDrawerToggle":"smhOrb hhHomeTheme smhHomeDrawerToggle"} aria-label={visible?"Close Home drawer":"Open Home drawer"} title={visible?"Close menu":"Open menu"} aria-expanded={visible} aria-controls="smhAccountDrawer" disabled={blocked} onClick={toggle}><HomeDrawerToggleIcon/></button>
-  <HomeAccountDrawer audio={audio} open={visible} night={night} avatarUrl={account?.avatarUrl||""} name={account?.name||"Guest"} guest={!account} privateOwnerId={account?.id||null}
+  <HomeAccountDrawer audio={audio} hudHudDock={hudHudDock} onSignOutRequest={account?onSignOutRequest:undefined} open={visible} night={night} avatarUrl={account?.avatarUrl||""} name={account?.name||"Guest"} guest={!account} privateOwnerId={account?.id||null}
    opener={opener} onClose={()=>setOpen(false)} onProfile={()=>{setOpen(false);if(account)onOpenProfile?.();else onSignIn?.()}}
    privateContent={privateContent} requestActivity={requestActivity} requestSessionId={requestSessionId} onSelectHistory={onSelectHistory} onSelectActivity={onSelectActivity}/>
  </>;
@@ -134,7 +140,7 @@ function HomeRequestActivity({state,ownerId,sessionId,onSelect}:{state?:HomeRequ
 
 /** A navigation surface, not a second HudHud session. It never touches the
  * presenter, recognition, playback, volume state or search lifecycle. */
-export default function HomeAccountDrawer({audio,open,night,avatarUrl,name,opener,onClose,onProfile,children,guest=false,privateOwnerId=null,privateContent,requestActivity,requestSessionId,onSelectHistory,onSelectActivity}:Props){
+export default function HomeAccountDrawer({audio,hudHudDock,onSignOutRequest,open,night,avatarUrl,name,opener,onClose,onProfile,children,guest=false,privateOwnerId=null,privateContent,requestActivity,requestSessionId,onSelectHistory,onSelectActivity}:Props){
  const [motion,setMotion]=useState<HomeDrawerMotion>(()=>({open,side:"left",hasOpened:open}));
  // Adjust on a prop transition before commit, not after an entrance frame.
  // Opening and closing use the same left edge. Home is never remounted.
@@ -255,7 +261,9 @@ export default function HomeAccountDrawer({audio,open,night,avatarUrl,name,opene
     <button type="button" className="smhDrawerRow" onClick={()=>navigate("/drive")}><span className="smhDrawerIcon" aria-hidden="true"><LrcIcon kind="files"/></span><span>Files<small>Open your Files workspace</small></span><i aria-hidden="true" className="smhFilesPlus">+</i></button>
     <button type="button" className="smhDrawerRow" onClick={()=>settings("home")}><span className="smhDrawerIcon" aria-hidden="true"><LrcIcon kind="settings"/></span><span>Settings</span><i aria-hidden="true">›</i></button>
    </nav>
-   <h2 className="smhDrawerRecentsHeading"><img className="smhRecentsWordmark" src="/images/1liverecents-wordmark.png" width={138} height={26} alt="1LiveReCents"/></h2>
+   {/* The existing Home renderer owns the visible orb. This is only its physical, accessible target. */}
+   {hudHudDock&&<button type="button" className="smhDrawerHudHudDock" data-hudhud-drawer-dock="true" data-listening={hudHudDock.listening?"true":"false"} aria-label={hudHudDock.listening?"HudHud is listening":"Talk to HudHud"} disabled={hudHudDock.disabled} onClick={hudHudDock.onListen}/>}
+   <h2 className="smhRecentScreenReader">1LiveReCents</h2>
    {open&&(guest||privateScope)&&<HomeRequestActivity state={requestActivity} ownerId={guest?null:privateScope} sessionId={requestSessionId} onSelect={onSelectActivity?async id=>{const selected=await onSelectActivity(id);if(selected)onClose();return selected}:undefined}/>}
    {!privateScope&&<p className="smhDrawerEmpty">Sign in for your recent app activity.</p>}
    {privateScope&&<AccountIncomingRecents key={privateScope} ownerId={privateScope} onNavigate={navigate}/>}
@@ -274,7 +282,10 @@ export default function HomeAccountDrawer({audio,open,night,avatarUrl,name,opene
    {/* Legacy non-private controls may stay mounted on this draft. The integrated
        header entry never reparents live HudHud controls into this slot. */}
    {!guest&&<div className="smhDrawerAdmin">{children}</div>}
-   <footer><button type="button" ref={lastControl} className="smhDrawerReturn" onClick={onClose}>Return to Home</button></footer>
+   <footer>{privateScope&&onSignOutRequest?<>
+    <button type="button" className="smhDrawerReturn" onClick={onClose}>Return to Home</button>
+    <button type="button" ref={lastControl} className="smhDrawerReturn smhDrawerSignOut" onClick={onSignOutRequest}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5"/><path d="M14 8l4 4-4 4M18 12H8"/></svg>Sign out</button>
+   </>:<button type="button" ref={lastControl} className="smhDrawerReturn" onClick={onClose}>Return to Home</button>}</footer>
   </aside>
   {open&&<button type="button" className="smhDrawerDismiss" tabIndex={-1} {...drag.handlers} onClick={event=>{if(!drag.consumeClick(event))onClose()}} aria-label="Return to the ongoing presentation"/>}
  </div>,document.body);
