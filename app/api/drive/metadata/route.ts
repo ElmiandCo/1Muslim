@@ -1,3 +1,4 @@
+import {GUEST_MAINTENANCE} from "../../../lib/guest-maintenance";
 import {NextResponse} from "next/server";
 import {createClient} from "../../../../utils/supabase/server";
 import {isDriveCommandRequest,readDriveCommand} from "../../../lib/drive-metadata-command";
@@ -10,10 +11,12 @@ const reply=(body:object,status=200)=>NextResponse.json(body,{status,headers});
 // Only owner-derived metadata RPCs. No byte upload, service key, owner ID or storage path.
 export async function POST(request:Request){
  try{
+  if(GUEST_MAINTENANCE)return reply({error:"Private cloud unavailable"},503);
+  const owner=request.headers.get("x-drive-owner");
   if(!isDriveCommandRequest(request))return reply({error:"Invalid request"},403);
   const client=await createClient();
   const {data:{user},error:authError}=await client.auth.getUser();
-  if(authError||!user||user.is_anonymous)return reply({error:"Sign in required"},401);
+  if(authError||!user||user.is_anonymous||user.id!==owner)return reply({error:"Sign in required"},401);
   const command=await readDriveCommand(request);
   if(!command)return reply({error:"Invalid command"},400);
   const result=command.kind==="folder"

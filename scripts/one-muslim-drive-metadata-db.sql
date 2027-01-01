@@ -14,7 +14,7 @@ grant execute on function auth.jwt() to authenticated,anon,service_role;
 grant usage on schema auth to authenticated,anon,service_role;
 grant execute on function auth.uid() to authenticated,anon,service_role;
 insert into auth.users values ('00000000-0000-0000-0000-000000000001'),('00000000-0000-0000-0000-000000000002');
-create table public.hudhud_private_collection_items(id uuid primary key,owner_id uuid not null references auth.users(id),deleted_at timestamptz,media_type text not null default 'image/png',byte_count bigint not null default 128,created_at timestamptz not null default now());
+create table public.hudhud_private_collection_items(id uuid primary key,owner_id uuid not null references auth.users(id),deleted_at timestamptz,media_type text not null default 'image/png',byte_count bigint not null default 128,display_name text,created_at timestamptz not null default now());
 alter table public.hudhud_private_collection_items enable row level security;
 grant select on public.hudhud_private_collection_items to authenticated;
 create policy test_source_own on public.hudhud_private_collection_items for select to authenticated using(owner_id=auth.uid());

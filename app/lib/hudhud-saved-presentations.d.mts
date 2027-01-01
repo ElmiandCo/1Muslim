@@ -1,0 +1,2 @@
+export type SavedPresentationCard={id:string;sessionId:string;turnIndex:number;title:string;question:string;answer:string;kind:"image"|"verse"|"text";verse:{key:string;arabic:string;english:string}|null;source:{url:string;title:string;source:string}|null};
+export function savedPresentationPage(payload:unknown,ownerId:string,offset:number):{cards:SavedPresentationCard[];nextOffset:number|null;enabled:boolean}|null;
