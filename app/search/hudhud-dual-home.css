@@ -51,6 +51,12 @@ body:has(.hhPanes[data-full]){overflow:hidden}
  min-width:0!important;min-height:0!important;height:100%!important;max-height:100%!important;
  width:100%!important;box-sizing:border-box!important;
 }
+/* The decorative breathing transform must not move native Send hit targets
+   during focus or the draft-preserving blur before a trusted tap. Keep the
+   guard in the Home geometry layer; standalone cards retain their motion. */
+.hhPanes .shcRestoredCommandDock .shcVoiceFloat:has(.hhLightChatBar:is(:focus-within,[data-drafting=true])){
+ animation:none!important;transform:none!important;
+}
 .hhPanes .shcStoryOverlay{inset:0!important}
 .hhPanes .shcPhotoEntrance{grid-row:1!important;grid-column:1!important}
 .hhPanes :is(.shcPhotoEntrance,.shcVoiceFloat,.hldMedia,.shcQuranReadingBody){touch-action:pan-y!important}

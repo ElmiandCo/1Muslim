@@ -94,27 +94,62 @@ test("visitors can search without signing in, while private account controls are
   assert.match(css,/\.dsResultsNight \.dsGuestAccount/);
 });
 
-test("retired guest maintenance keeps the normal shell and all account features",()=>{
+test("Search Home shell follows the retired maintenance flag and preserves private route guards",()=>{
   const layout=read("app/layout.tsx");
   const css=read("app/globals.css");
   const shell=read("app/components/AppShellLifecycle.tsx");
   const page=read("app/search/page.tsx");
-  const card=read("app/search/FridayOwnershipCelebration.tsx");
-  // Maintenance was retired. The old assertion expected a layout branch that
-  // no longer exists and blocked Home regression CI on current main.
-  assert.match(read("app/lib/guest-maintenance.ts"),/export const GUEST_MAINTENANCE = false;/);
-  assert.doesNotMatch(layout,/if\(GUEST_MAINTENANCE\)return/);
-  assert.doesNotMatch(page,/GuestMaintenanceHome|SearchHubNormal/);
-  assert.match(page,/if\(account==="guest"&&!showAuth&&homeMode\)return <HomeIntroBoundary bypassIntro=\{GUEST_MAINTENANCE\}[\s\S]*?<SearchGuestLanding/);
-  assert.match(card,/if\(GUEST_MAINTENANCE\)return <aside className="focRibbon"/);
-  assert.match(card,/Dismiss HudHud service update/);
-  assert.match(read("app/lib/guest-maintenance.ts"),/HudHud is going through significant upgrades and will resume full services shortly\./);
-  assert.match(layout,/<HudHudMotionShell><GlobalNavigation\s*\/>\{children\}<\/HudHudMotionShell>/);
-  assert.match(layout,/<PersistentMessengerCall\s*\/>/);
+  const flag=read("app/lib/guest-maintenance.ts");
+  const maintenance=layout.match(/if\(GUEST_MAINTENANCE\)return ([^\n]+)/)?.[1];
+  if(/export const GUEST_MAINTENANCE\s*=\s*false\s*;/.test(flag)){
+    // The restored shell is intentional; the old emergency shell must not
+    // remain a required rendering path after member access is restored.
+    assert.equal(maintenance,undefined);
+    const card=read("app/search/FridayOwnershipCelebration.tsx");
+    assert.match(read("app/lib/guest-maintenance.ts"),/export const GUEST_MAINTENANCE = false;/);
+    assert.doesNotMatch(layout,/if\(GUEST_MAINTENANCE\)return/);
+    assert.doesNotMatch(page,/GuestMaintenanceHome|SearchHubNormal/);
+    assert.match(page,/if\(account==="guest"&&!showAuth&&homeMode\)return <HomeIntroBoundary bypassIntro=\{GUEST_MAINTENANCE\}[\s\S]*?<SearchGuestLanding/);
+    assert.match(card,/if\(GUEST_MAINTENANCE\)return <aside className="focRibbon"/);
+    assert.match(card,/Dismiss HudHud service update/);
+    assert.match(read("app/lib/guest-maintenance.ts"),/HudHud is going through significant upgrades and will resume full services shortly\./);
+    assert.match(layout,/<HudHudMotionShell><GlobalNavigation\s*\/>\{children\}<\/HudHudMotionShell>/);
+    assert.match(layout,/<PersistentMessengerCall\s*\/>/);
+    assert.match(css,/html:not\(\[data-one-shell-ready="true"\]\) body::after\{opacity:1\}/);
+    assert.match(shell,/root\.dataset\.oneShellReady="true"/);
+    assert.match(shell,/frame=requestAnimationFrame\(\(\)=>\{frame=requestAnimationFrame\(reveal\)\}\)/);
+    assert.match(layout,/return <html lang="en"><body><AppShellLifecycle\s*\/>\s*<Suspense fallback=\{null\}><AccountRecentCapture\/><\/Suspense><PulseHomeOverlay/);
+    assert.match(page,/if\(account==="guest"&&!showAuth&&homeMode\)return <HomeIntroBoundary[\s\S]*?<SearchGuestLanding/);
+    assert.match(page,/if\(account==="member"&&!showAuth&&!fullResultsOpen\)return <HomeIntroBoundary[\s\S]*?<SearchMemberHome/);
+  }else{
+    // Older coordinator baselines still contain the emergency shell. Keep
+    // its existing isolation checks until that baseline is reconciled.
+    assert.match(flag,/export const GUEST_MAINTENANCE\s*=\s*process\.env\.NEXT_PUBLIC_HUDHUD_GUEST_MAINTENANCE\s*!==\s*"off"/);
+    assert.ok(maintenance,"maintenance layout must be explicit");
+    assert.match(maintenance,/<html lang="en" data-one-shell-ready="true"><body><AppShellLifecycle\s*\/>/);
+    const card=read("app/search/FridayOwnershipCelebration.tsx");
+    assert.doesNotMatch(page,/GuestMaintenanceHome|SearchHubNormal/);
+    assert.match(page,/if\(account==="guest"&&!showAuth&&homeMode\)return <HomeIntroBoundary bypassIntro=\{GUEST_MAINTENANCE\}[\s\S]*?<SearchGuestLanding/);
+    assert.match(card,/if\(GUEST_MAINTENANCE\)return <aside className="focRibbon"/);
+    assert.match(card,/Dismiss HudHud service update/);
+    assert.match(flag,/HudHud is going through significant upgrades and will resume full services shortly\./);
+    assert.match(maintenance,/<HudHudMotionShell>\{children\}<\/HudHudMotionShell>/);
+    assert.match(maintenance,/<MaintenanceAccountNotice\s*\/>/);
+    assert.doesNotMatch(maintenance,/<(?:SitePresenceHeartbeat|PersistentMessengerCall|GlobalNavigation|PersistentMuslimSync|AccountRecentCapture)\b/);
+  }
   assert.match(css,/html:not\(\[data-one-shell-ready="true"\]\) body::after\{opacity:1\}/);
   assert.match(shell,/root\.dataset\.oneShellReady="true"/);
   assert.match(shell,/frame=requestAnimationFrame\(\(\)=>\{frame=requestAnimationFrame\(reveal\)\}\)/);
   assert.match(layout,/return <html lang="en"><body><AppShellLifecycle\s*\/>\s*<Suspense fallback=\{null\}><AccountRecentCapture\/><\/Suspense><PulseHomeOverlay/);
+  // Exercise the exact normal-route allowlist expressions, not a duplicate
+  // hardcoded allowlist. No Supabase connection or production requests.
+  const proxy=read("utils/supabase/proxy.ts");
+  const expressions=proxy.match(/const publicInformationPage\s*=([\s\S]*?);\s*const guestAllowed\s*=([\s\S]*?);/);
+  assert.ok(expressions,"normal public/private route expressions must exist");
+  const isGuestAllowed=new Function("pathname","process","const publicInformationPage = "+expressions[1]+"; return Boolean("+expressions[2]+");");
+  for(const path of ["/","/search","/auth","/about","/privacy"])assert.equal(isGuestAllowed(path,{env:{}}),true,path);
+  for(const path of ["/drive","/drive/cloud","/hudhud","/profile","/settings"])assert.equal(isGuestAllowed(path,{env:{}}),false,path);
+  assert.match(proxy,/if \(!guestAllowed\)\s*\{[\s\S]*?supabase\.auth\.getUser\(\)[\s\S]*?if \(!user\)\s*\{[\s\S]*?loginUrl\.pathname = "\/auth";[\s\S]*?loginUrl\.searchParams\.set\("next", pathname \+ request\.nextUrl\.search\);[\s\S]*?return redirect;/);
 });
 
 test("personalized Search Profile keeps immersive search but relegates own posts to full profile",()=>{

@@ -132,3 +132,29 @@ test("three Home panes follow day white and night black theme surfaces",()=>{
  assert.match(css,/\.hhThirdComposer input\{color:#14211c!important/);
  assert.match(css,/\[data-night="true"\] \.hhThirdComposer input\{color:#fff!important/);
 });
+
+test("desktop two-pane grid and overlay rules cannot collapse the three-card Home composer",()=>{
+ const css=read("app/search/hudhud-desktop-workspace.css");
+ const layer=css.slice(css.indexOf("@layer homePanes"));
+ const selectors=[...layer.matchAll(/\.hhPanes\[data-desktop-layout(?:=side|=stack)?\]([^{]*)\{/g)];
+ assert.ok(selectors.length>=11,"retain side, stack, media and voice placement rules");
+ for(const [,rest] of selectors)assert.ok(rest.includes(':not([data-three-cards="true"])'),rest);
+ assert.match(layer,/grid-template-columns:calc\(var\(--split\)/);
+ assert.match(layer,/grid-template-columns:repeat\(100,minmax\(0,1fr\)\)/);
+ const three=read("app/search/hudhud-home-three-cards.css");
+ assert.match(three,/grid-template-rows:var\(--three-card-rows\)!important/);
+ assert.match(three,/grid-row:var\(--three-details-slot\)!important/);
+});
+
+test("three-card scroll and pinch effects cannot resize the reused two-pane Shop root",()=>{
+ const stack=read("app/search/SearchHudHudCardStack.tsx");
+ const cards=read("app/search/HudHudHomeThreeCards.tsx");
+ assert.match(stack,/useThreeHomeCards\(dragStorageKey,triple\)/);
+ assert.match(stack,/useThreeCardGestures\(dragStorageKey,triple,threeCards\)/);
+ assert.match(cards,/pane\.dataset\.threeCards!=="true"/);
+ assert.match(cards,/root\.style\.removeProperty\("--three-"\+kind\+"-track"\)/);
+ assert.match(cards,/root\.style\.height===ownedHeight\)root\.style\.height=previousHeight/);
+ const shop=read("scripts/hudhud-shop-showcase.smoke.mjs");
+ assert.match(shop,/const \{input,button\}=await activeComposer\(\)/);
+ assert.match(shop,/restoredComposer\.threeCard,initialComposer\.threeCard/);
+});

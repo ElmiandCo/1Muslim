@@ -38,46 +38,48 @@
  .hhPanes[data-desktop-layout=stack]>.hhDesktopDivider span{width:38px;height:4px}
  .hhPanes:is([data-cinema],[data-nasa=true],[data-pinned=true],[data-chart-full=true],[data-chat-full=true])>:is(.hhDesktopToolbar,.hhDesktopDivider),.hhPanes:not([data-prices=hidden])>.hhDesktopDivider,.hhPanes[data-focus-pane]>.hhDesktopDivider{display:none!important}
 }
+/* Legacy two-pane tracks must not override independently ordered three-card Home.
+   Important declarations inside this layer outrank unlayered important rules. */
 @layer homePanes {
  @media(min-width:900px) and (hover:hover) and (pointer:fine){
-  .hhPanes[data-desktop-layout]:not([data-cinema],[data-nasa=true],[data-pinned=true],[data-chart-full=true],[data-chat-full=true]){
+  .hhPanes[data-desktop-layout]:not([data-three-cards="true"]):not([data-cinema],[data-nasa=true],[data-pinned=true],[data-chart-full=true],[data-chat-full=true]){
    --hh-first-column:1 / 2;--hh-last-column:3 / 4;--hh-first-row:1 / 2;--hh-last-row:1 / 2;
    width:100%!important;max-width:none!important;
    grid-template-columns:calc(var(--split) - 3px) var(--gap) calc(100% - var(--split) - 3px)!important;
    grid-template-rows:calc(100% - var(--prices)) var(--prices)!important;
    height:clamp(340px,calc(100svh - 165px),1000px);
   }
-  .hhPanes[data-desktop-layout=stack]:not([data-cinema],[data-nasa=true],[data-pinned=true],[data-chart-full=true],[data-chat-full=true]){
+  .hhPanes[data-desktop-layout=stack]:not([data-three-cards="true"]):not([data-cinema],[data-nasa=true],[data-pinned=true],[data-chart-full=true],[data-chat-full=true]){
    --hh-first-row:1 / 2;--hh-last-row:3 / 4;
    grid-template-columns:repeat(100,minmax(0,1fr))!important;
    grid-template-rows:calc(var(--split) - 3px - var(--prices)/2) calc(var(--gap) + var(--prices)) calc(100% - var(--split) - 3px - var(--prices)/2)!important;
    height:clamp(640px,calc(100svh - 120px),1200px)
   }
-  .hhPanes[data-desktop-layout]:not([data-cinema],[data-nasa=true],[data-pinned=true],[data-chart-full=true],[data-chat-full=true]){
+  .hhPanes[data-desktop-layout]:not([data-three-cards="true"]):not([data-cinema],[data-nasa=true],[data-pinned=true],[data-chart-full=true],[data-chat-full=true]){
    --hh-media-row:var(--hh-first-row);--hh-voice-row:var(--hh-last-row);
    --hh-media-column:var(--hh-first-column);--hh-voice-column:var(--hh-last-column);
   }
-  .hhPanes[data-desktop-layout][data-media-pane=bottom]:not([data-cinema],[data-nasa=true],[data-pinned=true],[data-chart-full=true],[data-chat-full=true]){
+  .hhPanes[data-desktop-layout]:not([data-three-cards="true"])[data-media-pane=bottom]:not([data-cinema],[data-nasa=true],[data-pinned=true],[data-chart-full=true],[data-chat-full=true]){
    --hh-media-row:var(--hh-last-row);--hh-voice-row:var(--hh-first-row);
    --hh-media-column:var(--hh-last-column);--hh-voice-column:var(--hh-first-column)
   }
-  .hhPanes[data-desktop-layout=stack]:not([data-cinema],[data-nasa=true],[data-pinned=true],[data-chart-full=true],[data-chat-full=true]){
+  .hhPanes[data-desktop-layout=stack]:not([data-three-cards="true"]):not([data-cinema],[data-nasa=true],[data-pinned=true],[data-chart-full=true],[data-chat-full=true]){
    --hh-media-column:var(--hh-desktop-media-start,1) / span var(--hh-desktop-media-width,100);
    --hh-voice-column:var(--hh-desktop-voice-start,1) / span var(--hh-desktop-voice-width,100)
   }
-  .hhPanes[data-desktop-layout=stack][data-media-pane=bottom]:not([data-cinema],[data-nasa=true],[data-pinned=true],[data-chart-full=true],[data-chat-full=true]){
+  .hhPanes[data-desktop-layout=stack]:not([data-three-cards="true"])[data-media-pane=bottom]:not([data-cinema],[data-nasa=true],[data-pinned=true],[data-chart-full=true],[data-chat-full=true]){
    --hh-media-column:var(--hh-desktop-media-start,1) / span var(--hh-desktop-media-width,100);
    --hh-voice-column:var(--hh-desktop-voice-start,1) / span var(--hh-desktop-voice-width,100)
   }
-  .hhPanes[data-desktop-layout]:not([data-cinema],[data-nasa=true],[data-pinned=true],[data-chart-full=true],[data-chat-full=true])>:is(.shcStableRoot,.hhMediaControls,.hhPresentationTools.hhTransport,.hhAmbientVeil,.hhArrival,.hhActPhoto,.hhWelcomeDemo){
+  .hhPanes[data-desktop-layout]:not([data-three-cards="true"]):not([data-cinema],[data-nasa=true],[data-pinned=true],[data-chart-full=true],[data-chat-full=true])>:is(.shcStableRoot,.hhMediaControls,.hhPresentationTools.hhTransport,.hhAmbientVeil,.hhArrival,.hhActPhoto,.hhWelcomeDemo){
    grid-row:var(--hh-media-row)!important;grid-column:var(--hh-media-column)!important
   }
-  .hhPanes[data-desktop-layout]:not([data-cinema],[data-nasa=true],[data-pinned=true],[data-chart-full=true],[data-chat-full=true])>:is(.shcRestoredCommandDock,.hhMicTools.hhTransport,.hhCaptionSky,.hvrRoot,.hhLivingQuery,.hhMicGuide){
+  .hhPanes[data-desktop-layout]:not([data-three-cards="true"]):not([data-cinema],[data-nasa=true],[data-pinned=true],[data-chart-full=true],[data-chat-full=true])>:is(.shcRestoredCommandDock,.hhMicTools.hhTransport,.hhCaptionSky,.hvrRoot,.hhLivingQuery,.hhMicGuide){
    grid-row:var(--hh-voice-row)!important;grid-column:var(--hh-voice-column)!important
   }
-  .hhPanes[data-desktop-layout]:not([data-cinema],[data-nasa=true],[data-pinned=true],[data-chart-full=true],[data-chat-full=true])>.shcTierChooser{grid-area:2/1/3/-1!important}
-  .hhPanes[data-desktop-layout=side] .hhFlight{--direction:to right;bottom:var(--prices)}
-  .hhPanes[data-desktop-layout=stack] .hhFlight{--direction:to bottom;bottom:0}
+  .hhPanes[data-desktop-layout]:not([data-three-cards="true"]):not([data-cinema],[data-nasa=true],[data-pinned=true],[data-chart-full=true],[data-chat-full=true])>.shcTierChooser{grid-area:2/1/3/-1!important}
+  .hhPanes[data-desktop-layout=side]:not([data-three-cards="true"]) .hhFlight{--direction:to right;bottom:var(--prices)}
+  .hhPanes[data-desktop-layout=stack]:not([data-three-cards="true"]) .hhFlight{--direction:to bottom;bottom:0}
   .hhPanes[data-desktop-resizing]{transition:none!important}
  }
 }

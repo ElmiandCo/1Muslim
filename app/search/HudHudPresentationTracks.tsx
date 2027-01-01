@@ -23,8 +23,8 @@ export function HudHudVisualTrack({entries,activeId,onSelect,onPlay,onAuto,onErr
   if(b.left<a.left||b.right>a.right)row.scrollTo({left:row.scrollLeft+(b.left+b.width/2)-(a.left+a.width/2),
    behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
  },[activeId,expanded]);
- if(!entries.length)return null;
  const move=(step:number)=>{
+  if(!entries.length)return;
   const next=Math.max(0,Math.min(entries.length-1,index<0?(step>0?0:entries.length-1):index+step));
   manualUntil.current=Date.now()+3500;onSelect(entries[next]);
  };
@@ -32,14 +32,14 @@ export function HudHudVisualTrack({entries,activeId,onSelect,onPlay,onAuto,onErr
    onPointerDown={event=>{event.stopPropagation();onInteraction?.()}} onTouchStart={event=>event.stopPropagation()}
    onTouchEnd={event=>event.stopPropagation()} onFocusCapture={onInteraction} onKeyDown={event=>{event.stopPropagation();onInteraction?.()}}>
    <div className="hhVisualTrackHead">
-    {onGrid&&<button type="button" className="hhVisualGrid" aria-label={gridOpen?"Close presentation grid":"Show presentation grid"} aria-expanded={gridOpen} aria-controls="hudhud-media-grid" onClick={onGrid}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></button>}
+    {onGrid&&<button type="button" className="hhVisualGrid" aria-label={gridOpen?"Close presentation grid":"Show presentation grid"} aria-expanded={gridOpen} aria-controls="hudhud-media-grid" disabled={!entries.length&&!gridOpen} onClick={onGrid}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></button>}
     <button type="button" onClick={()=>setExpanded(value=>!value)} aria-expanded={expanded} aria-label={(expanded?"Hide":"Show")+" visual thumbnails, "+(index>=0?index+1+" of ":"")+entries.length+" visuals"} className="hhVisualTrackCount">
-     <span>Visuals</span><strong>{index>=0?index+1+" / "+entries.length:entries.length+" available"}</strong><span aria-hidden="true">{expanded?"⌄":"›"}</span>
+     <span>Visuals</span><strong>{index>=0?index+1+" / "+entries.length:entries.length}</strong><span aria-hidden="true">{expanded?"⌄":"›"}</span>
     </button>
     <span className="hhVisualTrackNav">
      {onRotate&&<button type="button" aria-label="Rotate both panes clockwise 90 degrees" onClick={onRotate}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 5a10 10 0 0 1 15 8m-4-3 4 3 2-4"/><rect x="3" y="9" width="12" height="11" rx="2"/></svg></button>}
-     <button type="button" aria-label="Previous visual" disabled={index===0} onClick={()=>move(-1)}>‹</button>
-     <button type="button" aria-label="Next visual" disabled={index===entries.length-1} onClick={()=>move(1)}>›</button>
+     <button type="button" aria-label="Previous visual" disabled={!entries.length||index===0} onClick={()=>move(-1)}>‹</button>
+     <button type="button" aria-label="Next visual" disabled={!entries.length||index===entries.length-1} onClick={()=>move(1)}>›</button>
      {onTogglePlayback?<button type="button" aria-label={playing?"Pause presentation":"Play presentation"} onClick={onTogglePlayback}><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={playing?"M5 4h5v16H5zM14 4h5v16h-5z":"M6 3v18l15-9z"}/></svg></button>:index>=0&&onPlay&&<button type="button" aria-label="Start explanation at this visual" onClick={()=>onPlay(entries[index])}>▶</button>}
      {onRestart?<button type="button" aria-label="Restart presentation" onClick={()=>{manualUntil.current=0;onRestart()}}>↻</button>:onAuto&&<button type="button" aria-label="Follow HudHud's automatic visuals" onClick={()=>{manualUntil.current=0;onAuto()}}>↻</button>}
      {onExport&&<button type="button" aria-label={exportBusy?"Cancel video export":"Download presentation as video"} onClick={onExport}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{exportBusy?<path d="m6 6 12 12M18 6 6 18"/>:<><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></>}</svg></button>}
@@ -52,10 +52,8 @@ export function HudHudVisualTrack({entries,activeId,onSelect,onPlay,onAuto,onErr
      className="hhVisualTrackTile" aria-pressed={entry.id===activeId} title={entry.title}
      aria-label={entry.kind+" "+(i+1)+": "+entry.title+", explanation section "+(entry.sceneIndex+1)}
      onClick={()=>onSelect(entry)}>
-     {entry.src?<img src={entry.src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false}
-      onError={()=>{if(entry.kind==="photo"&&entry.src)onError?.(entry.src)}}/>:
-      <span className="hhVisualTrackGlyph" aria-hidden="true">{entry.kind==="video"?"▶":entry.kind==="app"?"↗":entry.kind==="result"?"◎":"Aa"}</span>}
-     <span className="hhVisualTrackTileIndex">{i+1}</span><small>{entry.title}</small>
+     {entry.src&&<img src={entry.src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false}
+      onError={()=>{if(entry.kind==="photo"&&entry.src)onError?.(entry.src)}}/>}
     </button>)}
    </div>}
   </aside>;

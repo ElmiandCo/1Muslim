@@ -1070,8 +1070,7 @@ export default function SearchHudHudCardStack({
   idleType:"still" as const,assetId:"still:"+illustration.imageUrl.split("?")[0]};
  const dockedCommand=editorial&&!allowCardDrag;
  const dual=dockedCommand&&gamePhase==="off";
- const threeCards=useThreeHomeCards(dragStorageKey);
- useThreeCardGestures(dragStorageKey,true,threeCards);
+ // Three-card layout effects are bound below, after the active mode is known.
  const panes=useHomePanes(dual,freeLimitReached,requestedVerseKey||question+"|"+sceneIndex);
  const [sourcePlayer,setSourcePlayer]=useState<HudHudClipTransport|null>(null);
  const cinema=useHudHudCinema({
@@ -2333,6 +2332,8 @@ export default function SearchHudHudCardStack({
   return publishEmptyMediaStageSignal(panes.root.current,drag.stageRef.current,emptyHeroMode==="current"&&!evidence?"center":emptyHeroMode,emptyHeroScope,evidence);
  },[emptyHeroScope,emptyHeroMode,renderPhotoAttempt,panes.root,drag.stageRef]);
  const triple=dual&&!cinema.open&&!nasa.open&&!shopping&&!directionMode&&!quranAnalytics&&!requestedVerseKey&&!entryPreview&&!pair;
+ const threeCards=useThreeHomeCards(dragStorageKey,triple);
+ useThreeCardGestures(dragStorageKey,triple,threeCards);
  const latestAnswer=(line?.content||visualConfirmation||"").trim();
  return <div data-three-cards={triple?"true":undefined} data-three-scope={triple?dragStorageKey:undefined} data-three-order={triple?threeCards.order.join("-"):undefined} data-three-details-collapsed={triple&&threeCards.detailsCollapsed?"true":undefined} data-three-details-expanded={triple&&threeCards.detailExpanded?"true":undefined} data-three-media-expanded={triple&&threeCards.mediaExpanded?"true":undefined} data-nasa={nasa.open?"true":undefined} data-nasa-expanded={nasa.expanded?"true":undefined} data-entry-kaaba={entryPreview?"true":undefined} data-pinned={pair?"true":undefined} data-idle-deck={idleDeck?"true":undefined} data-cinema={cinema.open?(cinema.closing?"closing":"open"):undefined} data-orb-mode={techOrbVisible&&!entryPreview&&!shopping&&!cinema.open&&!nasa.open?orb.mode:"free"} ref={panes.root} className={dual?"hhPanes":"hhPassThrough"}
    data-quick-reaction={quickReaction?"true":undefined} data-flight-session={readerSession} data-mic-live={listening?"true":"false"} data-idle-mic-canvas={canCanvasMic&&!listening?"true":undefined}
