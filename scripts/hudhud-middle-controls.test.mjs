@@ -25,7 +25,7 @@ test("presentation source links have no fake idle defaults or duplicate publishe
   {title:"Example report",url:"https://example.org/report"},
   {title:"Unsafe",url:"javascript:alert(1)"}
  ]);
- assert.deepEqual(links.map(x=>x.title),["Google","Example report"]);
+ assert.deepEqual(links.map(x=>x.title),["Google"]);
 });
 
 test("original transport and scrub are portaled rather than recreated",()=>{

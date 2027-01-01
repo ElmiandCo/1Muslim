@@ -14,8 +14,8 @@ export function hudHudMiddleLiveCaption(raw,activeChar=0){
   .map(word=>word[0]).join(" ").slice(0,180);
 }
 
-/** Show up to three actual, distinct source publishers (no idle defaults). */
-export function hudHudUniquePresentationLinks(links,limit=3){
+/** Show the single most relevant unique source link (no idle defaults). */
+export function hudHudUniquePresentationLinks(links,limit=1){
  const results=[],seenUrls=new Set(),seenTitles=new Set(),seenPublishers=new Set();
  if(!Array.isArray(links))return results;
  for(const link of links){
