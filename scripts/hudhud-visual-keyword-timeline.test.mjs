@@ -2115,3 +2115,30 @@ test("Presenter rejects unsourced and private-turn photos before reserving narra
  assert.deepEqual(run([valid,valid],false),[valid]);
  assert.ok(source.includes("scenes,rejectedPhotoUrls,failedPhotoUrls,rejectedByOwner,privateConversation]);"));
 });
+
+
+test("Invalidated image revision probes cannot certify or clear a replacement generation",async()=>{
+ const source=readFileSync(new URL("../app/search/useHudHudTopicImages.ts",import.meta.url),"utf8");
+ const clear=source.match(/export function clearVisualCache\(revision\?:string\)\{[\s\S]*?\n\}/)?.[0]
+  .replace("export function clearVisualCache(revision?:string)","function clearVisualCache(revision)");
+ const probe=source.match(/function currentRevision\(\)\{[\s\S]*?\n\}/)?.[0].replace(" as string","");
+ assert.ok(clear&&probe);
+ const requests=[];
+ const fakeFetch=()=>new Promise(resolve=>requests.push(revision=>resolve({ok:true,json:async()=>({revision})})));
+ const runtime=new Function("fetch","AbortSignal","let generation=0,checking=null;const cache=new Map(),inflight=new Map(),subscribers=new Set();const clearHomeSourcedPhotos=()=>{};"+clear+"\n"+probe+"\nreturn {currentRevision,clearVisualCache};")(fakeFetch,{timeout:()=>({})});
+ const old=runtime.currentRevision();
+ assert.equal(runtime.currentRevision(),old);
+ runtime.clearVisualCache();
+ const fresh=runtime.currentRevision();
+ assert.equal(requests.length,2);
+ assert.notEqual(fresh,old);
+ requests[0]("old-policy");
+ assert.equal(await old,"");
+ assert.equal(runtime.currentRevision(),fresh);
+ requests[1]("new-policy");
+ assert.equal(await fresh,"new-policy");
+ const next=runtime.currentRevision();
+ assert.equal(requests.length,3);
+ requests[2]("new-policy");
+ assert.equal(await next,"new-policy");
+});

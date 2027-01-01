@@ -33,6 +33,8 @@ const subscribeRelease=(listener:()=>void)=>{
 function onStorage(event:StorageEvent){if(event.key===releaseKey)clearVisualCache()}
 export function clearVisualCache(revision?:string){
  generation++;
+ // An earlier revision probe must not validate a new generation's photos.
+ checking=null;
  cache.clear();
  for(const job of inflight.values())job.controller.abort();
  inflight.clear();
@@ -43,9 +45,14 @@ export function clearVisualCache(revision?:string){
 const cache=new Map<string,{time:number;images:HudHudImage[];revision:string}>();
 let checking:Promise<string>|null=null;
 function currentRevision(){
- if(!checking)checking=fetch("/api/web-search/images?revision=1",{cache:"no-store",signal:AbortSignal.timeout(2000)})
-  .then(async r=>r.ok?(await r.json()).revision as string:"").catch(()=>"").finally(()=>{checking=null});
- return checking;
+ if(checking)return checking;
+ const issued=generation;
+ const request=fetch("/api/web-search/images?revision=1",{cache:"no-store",signal:AbortSignal.timeout(2000)})
+  .then(async r=>r.ok?(await r.json()).revision as string:"").catch(()=>"")
+  .then(revision=>issued===generation?revision:"")
+  .finally(()=>{if(checking===request)checking=null});
+ checking=request;
+ return request;
 }
 type Lookup={promise:Promise<HudHudImage[]>;controller:AbortController;users:number};
 const inflight=new Map<string,Lookup>();
