@@ -29,7 +29,7 @@ function overviewSentences(value:string):string[]{
  return (parts.length?parts:[clean]).slice(0,5);
 }
 const titles:Record<GlobalSearchMode,string>={
-  All:"Search the world",Web:"Web results",Images:"Images",Videos:"Videos",News:"Latest news","AI Overview":"HudHud AI Overview"
+  All:"All Results",Web:"Web results",Images:"Images",Videos:"Videos",News:"Latest news","AI Overview":"HudHud AI Overview"
 };
 
 export default function WebSearchPanel({query,mode="All"}:{query:string;mode?:GlobalSearchMode}){
@@ -144,6 +144,7 @@ export default function WebSearchPanel({query,mode="All"}:{query:string;mode?:Gl
   const regularResults=mode==="All"&&relatedVideos.length?
     results.filter(item=>!relatedVideos.some(video=>video.url===item.url)):results;
   return <section className={styles.section} aria-label={titles[mode]}>
+    {mode==="All"&&<div className={styles.metaLine}><span><strong>All Results</strong> · Open-web results based on your query</span><Link href="/pulse">PuLsE discovery · For You ↗</Link></div>}
     {busy&&<div className={styles.status} role="status">{isImages?"Finding images…":"Searching the web…"}</div>}
     {error&&<div className={styles.warning} role="status"><strong>Web results temporarily unavailable</strong><p>{error}</p><small>1Muslim community results remain available below.</small></div>}
     {isImages ? (images&&<div>
