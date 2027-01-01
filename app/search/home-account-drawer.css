@@ -100,8 +100,11 @@ body:has(.hhPanes[data-full],.smhDialogBackdrop,.smhAudioIntroOverlay,.gscBackdr
 .smhRecentGroups{margin:8px 0 14px;min-width:0}.smhRecentGroupIntro{display:flex;align-items:center;justify-content:space-between;padding:5px 7px;font:650 12px/1.4 system-ui;color:var(--drawer-muted)}.smhRecentGroupIntro>span{font-size:11px}.smhRecentGroup{border:1px solid var(--drawer-line);border-radius:11px;margin:5px 0;overflow:hidden;background:var(--drawer-soft)}.smhRecentGroupToggle{width:100%;display:flex;align-items:center;gap:9px;background:transparent;border:0;color:inherit;min-height:43px;padding:9px 11px;text-align:left;cursor:pointer;font:inherit}.smhRecentGroupToggle strong{flex:1;font-size:13px}.smhRecentGroupToggle>span{font-size:11px;min-width:24px;text-align:center;padding:3px 6px;border-radius:8px;background:var(--drawer-line)}.smhRecentGroupToggle i,.smhRecentGroupRows i{font-style:normal;opacity:.65}.smhRecentGroupRows{display:grid;gap:0;border-top:1px solid var(--drawer-line);animation:smhRecentGroupOpen .24s ease both}.smhRecentGroupRows button{display:flex;gap:8px;align-items:center;justify-content:space-between;text-align:left;color:inherit;background:transparent;border:0;border-bottom:1px solid var(--drawer-line);padding:9px 13px;min-height:44px;cursor:pointer}.smhRecentGroupRows button:last-child{border-bottom:0}.smhRecentGroupRows button>span{display:grid;gap:3px;min-width:0}.smhRecentGroupRows strong{font:600 12px/1.3 system-ui}.smhRecentGroupRows small,.smhRecentGroups p,.smhRecentPrivacy{font:450 11px/1.5 system-ui;color:var(--drawer-muted)}.smhRecentPrivacy{margin:8px 6px}.smhRecentPrivacy summary{cursor:pointer;padding:8px 0}.smhRecentPrivacy button{border:1px solid var(--drawer-line);border-radius:8px;min-height:36px;margin:3px 5px 3px 0;background:transparent;color:inherit;padding:6px 8px;font:inherit;cursor:pointer}.smhRecentGroups button:focus-visible{outline:2px solid currentColor;outline-offset:-2px}@keyframes smhRecentGroupOpen{from{opacity:.2;transform:translateY(-5px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.smhRecentGroupRows{animation:none}}
 
 /* 1LiveReCents: concise branding and real activity, never placeholder rows. */
-.smhRecentsWordmark{display:block;width:auto;height:24px;max-width:150px;object-fit:contain;object-position:left center}
-.smhDrawerHost[data-night="true"] .smhRecentsWordmark{filter:invert(1) hue-rotate(180deg)}
+.smhDrawerHudHudDock{display:block;align-self:flex-start;flex:none;width:48px;height:48px;min-width:48px;min-height:48px;margin:5px 4px 8px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--drawer-ink);cursor:pointer;touch-action:manipulation}
+.smhDrawerHudHudDock:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.smhDrawerHudHudDock:disabled{cursor:default}
+.smhDrawerSignOut{display:flex;align-items:center;justify-content:center;gap:8px}
+.smhDrawerSignOut svg{width:20px;height:20px;flex:none}
 .smhPinnedHome{background:var(--drawer-soft);border:1px solid var(--drawer-line)}
 .smhFilesPlus{font-size:24px!important;font-weight:400!important}
 .smhRecentScreenReader{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
@@ -113,3 +116,20 @@ body:has(.hhPanes[data-full],.smhDialogBackdrop,.smhAudioIntroOverlay,.gscBackdr
 @keyframes smhRecentCardArrive{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}
 @keyframes smhRecentPreviewIn{from{opacity:.2;translate:0 3px}to{opacity:1;translate:0 0}}
 @media(prefers-reduced-motion:reduce){.smhRecentCard,.smhRecentPreview{animation:none!important;translate:none!important}}
+
+/* Only the unique real Home visual enters the browser top layer. No clone,
+   backdrop, hit target or React DOM reparenting; normal flight styles survive. */
+.hhPanes > .hhFlight > .shcNanoIdleLayer[data-hudhud-drawer-flight="true"]{
+ position:fixed!important;inset:auto!important;left:var(--hh-recents-x)!important;top:var(--hh-recents-y)!important;
+ width:var(--hh-recents-w)!important;height:var(--hh-recents-h)!important;margin:0!important;padding:0!important;
+ border:0!important;box-sizing:border-box!important;background:transparent!important;overflow:visible!important;
+ pointer-events:none!important;opacity:1!important;visibility:visible!important;
+ transform-origin:center center!important;transform:var(--hh-recents-transform)!important;
+}
+.hhPanes > .hhFlight > .shcNanoIdleLayer[data-hudhud-drawer-flight="true"]::backdrop{background:transparent;pointer-events:none}
+.hhPanes:has(> .hhFlight > .shcNanoIdleLayer[data-hudhud-drawer-flight="true"]) > .hhOrbHandle{visibility:hidden!important;pointer-events:none!important}
+.smhDrawerHudHudDock>span{font:650 9px/1.1 system-ui;display:block;overflow-wrap:anywhere}
+.smhDrawerHudHudDock[data-hudhud-orb-present="true"]>span{visibility:hidden}
+
+.smhDrawerHudHudDock:active{background:var(--drawer-soft)}
+.smhDrawerHudHudStatus{font:500 11px/1.35 system-ui;color:var(--drawer-muted);margin:0 4px 8px;overflow-wrap:anywhere}

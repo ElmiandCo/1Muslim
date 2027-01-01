@@ -1,5 +1,5 @@
 "use client";
-import {useLayoutEffect,useRef,type PointerEvent,type ComponentType} from "react";
+import {useLayoutEffect,useRef,type PointerEvent,type ComponentType,type CSSProperties} from "react";
 import {ENTRY_TOPICS,type EntryTopic} from "../lib/hudhud-entry-launch";
 import {SPHERE_DESTINATIONS,SPHERE_RINGS,destinationMoonPoint,entryOrbContains,focusSphere,projectSphere,orbitPoint,orbitalQuaternionPaths,SPHERE_IDENTITY,sphereQuaternionFromPose,composeSphereQuaternion,rotateSphereQuaternion,sphereTrackball,sphereDragDelta,applySphereAngularDelta,coastSphere,type SpherePoint} from "../lib/hudhud-entry-sphere";
 type Props={selected:EntryTopic;loaded?:boolean;onSelect:(id:EntryTopic)=>void;onSpinStart?:()=>void;onSpinEnd?:()=>void;Icon:ComponentType<{id:EntryTopic}>};
@@ -14,6 +14,13 @@ export default function HomeEntrySphere({selected,loaded=false,onSelect,onSpinSt
  const callbacks=useRef({onSelect,onSpinStart,onSpinEnd});callbacks.current={onSelect,onSpinStart,onSpinEnd};
  const stored=useRef({selected,loaded});stored.current={selected,loaded};
  const hover=(inside:boolean)=>{const stage=root.current?.parentElement;if(stage)stage.dataset.orbHover=String(inside)};
+ const shiftCore=(x:number,y:number,active:boolean)=>{
+  const stage=root.current?.parentElement;if(!stage)return;
+  stage.dataset.orbDragging=String(active);
+  stage.style.setProperty("--hh-orb-offset-x",(active?Math.max(-16,Math.min(16,(x-.5)*28)):0)+"px");
+  stage.style.setProperty("--hh-orb-offset-y",(active?Math.max(-12,Math.min(12,(y-.5)*20)):0)+"px");
+  stage.style.setProperty("--hh-orb-tilt",(active?Math.max(-3,Math.min(3,(x-.5)*7)):0)+"deg");
+ };
  const feedback=()=>{if(reduced.current)return;try{navigator.vibrate?.(12)}catch{}};
  const begin=()=>{if(spinning.current)return;spinning.current=true;if(root.current)root.current.dataset.spinning="true";callbacks.current.onSpinStart?.()};
  const end=()=>{velocity.current=zero();if(!spinning.current)return;spinning.current=false;if(root.current)root.current.dataset.spinning="false";callbacks.current.onSpinEnd?.()};
@@ -29,6 +36,11 @@ export default function HomeEntrySphere({selected,loaded=false,onSelect,onSpinSt
   }
   for(let i=0;i<items.length;i++){
    const p=projectSphere(rotateSphereQuaternion(destinationMoonPoint(i,t),visual)),b=buttons.current[i];if(!b)continue;
+   if(b.dataset.ejected==="true")continue;
+   const exitSide=p.x<200?-1:1;
+   b.style.setProperty("--exit-x",exitSide*(90+(i%3)*9)+"vw");
+   b.style.setProperty("--exit-y",Math.round((p.y-200)*.15)+"vh");
+   b.style.setProperty("--exit-bend",Math.round((p.y-200)*.055)+"vh");
    const held=drag.current?.moved&&drag.current.item===i?drag.current:null;
    if(held){
     b.style.setProperty("--sphere-x",held.px*100+"%");b.style.setProperty("--sphere-y",held.py*100+"%");
@@ -69,7 +81,7 @@ export default function HomeEntrySphere({selected,loaded=false,onSelect,onSpinSt
    frame=requestAnimationFrame(tick);
   };
   paint();frame=requestAnimationFrame(tick);
-  return()=>{cancelAnimationFrame(frame);media.removeEventListener("change",changed);drag.current=null;hover(false);end()};
+  return()=>{cancelAnimationFrame(frame);media.removeEventListener("change",changed);drag.current=null;hover(false);shiftCore(.5,.5,false);end()};
  },[]);
  const pointAt=(x:number,y:number)=>{
   const rect=root.current?.getBoundingClientRect();
@@ -90,7 +102,7 @@ export default function HomeEntrySphere({selected,loaded=false,onSelect,onSpinSt
   const d=drag.current;if(!d||d.pointer!==e.pointerId)return;
   if(!d.moved){if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<5)return;d.moved=true;begin();try{e.currentTarget.setPointerCapture(e.pointerId)}catch{}}
   if(d.item!==null){
-   const n=normalized(e.clientX,e.clientY);d.px=n.x;d.py=n.y;
+   const n=normalized(e.clientX,e.clientY);d.px=n.x;d.py=n.y;shiftCore(n.x,n.y,true);
    const inside=entryOrbContains(n.x,n.y,stored.current.loaded);if(inside&&!d.inside)feedback();d.inside=inside;hover(inside);
    if(e.cancelable)e.preventDefault();paint();return;
   }
@@ -107,12 +119,22 @@ export default function HomeEntrySphere({selected,loaded=false,onSelect,onSpinSt
   if(reduced.current)paint();
  };
  const stop=(e:PointerEvent<HTMLDivElement>,commit:boolean)=>{
-  const d=drag.current;if(!d||d.pointer!==e.pointerId)return;drag.current=null;
+  const d=drag.current;if(!d||d.pointer!==e.pointerId)return;drag.current=null;shiftCore(.5,.5,false);
   if(!d.moved)return;
   suppressClickUntil.current=performance.now()+350;
   if(d.item!==null){
    const n=normalized(e.clientX,e.clientY);hover(false);end();
    if(commit&&entryOrbContains(n.x,n.y,stored.current.loaded)){feedback();callbacks.current.onSelect(items[d.item].id)}
+   else if(commit){
+    // A thrown-out satellite gracefully returns to its existing orbit.
+    const b=buttons.current[d.item];
+    if(b&&!reduced.current){
+     b.dataset.ejected="true";
+     const flight=b.animate([{scale:"1",opacity:1},{scale:"1.16",opacity:.62,offset:.22},{scale:".89",opacity:.88,offset:.65},{scale:"1",opacity:1}],{duration:640,easing:"cubic-bezier(.2,.82,.26,1)"});
+     flight.onfinish=()=>{delete b.dataset.ejected;paint()};
+     flight.oncancel=()=>{delete b.dataset.ejected;paint()};
+    }
+   }
    paint();return;
   }
   if(commit&&!reduced.current&&!keyboard.current&&performance.now()-d.lastTime<110&&speed(d.velocity)>.055){velocity.current=d.velocity;return}
@@ -139,7 +161,7 @@ export default function HomeEntrySphere({selected,loaded=false,onSelect,onSpinSt
     onFocus={e=>{if(e.currentTarget.matches(":focus-visible")){keyboard.current=true;end();bringForward(i)}}}
     onBlur={()=>{keyboard.current=false}}
     onKeyDown={e=>{if(!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key))return;e.preventDefault();const step=(e.key==="ArrowLeft"||e.key==="ArrowUp")?-1:1;let next=(i+step+items.length)%items.length;if(loaded&&items[next].id===selected)next=(next+step+items.length)%items.length;buttons.current[next]?.focus({preventScroll:true});bringForward(next)}}
-    onClick={()=>{end();callbacks.current.onSelect(item.id)}}>
+    onClick={()=>{end();callbacks.current.onSelect(item.id)}} style={{"--float-time":(2.8+(i%5)*.57)+"s","--float-delay":(-i*.47)+"s","--float-x":((i%2?-1:1)*(2+(i%3)))+"px","--float-y":((i%3)-1)*3+"px","--exit-time":(.85+(i%4)*.11)+"s"} as CSSProperties}>
     <span className="hhEntryOrbitIcon"><Icon id={item.id}/></span><span className="hhEntryOrbitLabel">{item.label}</span>
    </button>)}
   </div>

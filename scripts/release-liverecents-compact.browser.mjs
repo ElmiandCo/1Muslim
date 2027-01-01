@@ -70,6 +70,16 @@ try{
      await page.addInitScript(()=>{
       localStorage.setItem("1muslim:hudhud:voice-read-aloud","off");
       localStorage.setItem("1muslim:hudhud:auto-listen","off");
+      localStorage.setItem("1muslim:feedback-v2:later",String(Date.now()));
+      // Real mounted controller, synthetic OS permission denial: no mic or provider.
+      window.__fixtureDockMicStarts=0;
+      class FixtureDeniedSpeech{
+       start(){window.__fixtureDockMicStarts++;setTimeout(()=>this.onerror?.({error:"not-allowed"}),0)}
+       stop(){this.onend?.()}
+       abort(){this.onend?.()}
+      }
+      Object.defineProperty(window,"SpeechRecognition",{configurable:true,value:FixtureDeniedSpeech});
+      Object.defineProperty(window,"webkitSpeechRecognition",{configurable:true,value:FixtureDeniedSpeech});
      });
      const tap=loc=>mobile?loc.tap():loc.click();
      await page.goto(origin+"/search",{waitUntil:"domcontentloaded"});
@@ -95,8 +105,41 @@ try{
      const close=()=>tap(page.getByRole("button",{name:"Close account menu",exact:true}));
      const drawer=page.getByRole("complementary",{name:"Live ReCents menu",exact:true});
      const groups=page.getByRole("region",{name:"Recent app activity",exact:true});
+     const priorVisual=await page.evaluate(()=>{
+      const nodes=Array.from(document.querySelectorAll("main.smhPage .hhPanes > .hhFlight > .shcNanoIdleLayer")).filter(el=>{
+       const plane=el.parentElement,handle=plane?.parentElement?.querySelector(":scope > .hhOrbHandle");
+       return plane&&handle&&!handle.disabled&&plane.dataset.exiting!=="true"&&getComputedStyle(plane).visibility!=="hidden"&&Number(getComputedStyle(plane).opacity)>.05&&Number(getComputedStyle(el).opacity)>.05&&el.style.transform.startsWith("translate3d(");
+      });
+      window.__fixtureRecentsOrb=nodes.length===1?nodes[0]:null;return Boolean(window.__fixtureRecentsOrb);
+     });
+     const micBefore=await page.evaluate(()=>window.__fixtureDockMicStarts);
      await open();await drawer.waitFor();
      assert.equal(await drawer.count(),1,tag+" one mounted drawer");
+     assert.equal(await drawer.locator('img[src="/images/1liverecents-wordmark.png"]').count(),0,tag+" obsolete broken image removed");
+     const dock=drawer.locator('[data-hudhud-drawer-dock="true"]');await dock.waitFor();
+     assert.equal(await dock.count(),1,tag+" one accessible HudHud dock");
+     assert.equal(await drawer.getByRole("button",{name:"Sign out",exact:true}).count(),member?1:0,tag+" member-only footer");
+     if(priorVisual&&await page.evaluate(()=>typeof HTMLElement.prototype.showPopover==="function")){
+      await page.waitForFunction(()=>window.__fixtureRecentsOrb?.matches(":popover-open"));
+      await page.waitForFunction(()=>{const orb=window.__fixtureRecentsOrb,target=document.querySelector('[data-hudhud-drawer-dock="true"]');if(!orb||!target)return false;const a=orb.getBoundingClientRect(),b=target.getBoundingClientRect();return Math.hypot(a.x+a.width/2-b.x-b.width/2,a.y+a.height/2-b.y-b.height/2)<3});
+      assert.equal(await page.locator('.hhPanes > .hhFlight > .shcNanoIdleLayer[data-hudhud-drawer-flight="true"]').count(),1,tag+" same visual directly docked in reduced motion");
+     }
+     assert.equal(await page.evaluate(()=>window.__fixtureDockMicStarts),micBefore,tag+" opening does not start recognition");
+     await dock.waitFor({state:"visible"});
+     if(await dock.isEnabled()){
+      await tap(dock);
+      await page.waitForFunction(n=>window.__fixtureDockMicStarts>n,micBefore);
+      assert.equal(await page.evaluate(()=>window.__fixtureDockMicStarts),micBefore+1,tag+" one native controller start on explicit tap");
+      await drawer.locator(".smhDrawerHudHudStatus").filter({hasText:/Microphone (?:access denied|unavailable)/}).waitFor();
+     }
+     if(member){
+      const signout=drawer.getByRole("button",{name:"Sign out",exact:true});
+      assert.equal(await drawer.locator("footer button").last().textContent(),"Sign out",tag+" sign out is final scrollable control");
+      const confirmation=page.waitForEvent("dialog").then(async dialog=>{assert.equal(dialog.message(),"Sign out of 1Muslim?");await dialog.dismiss()});
+      await Promise.all([confirmation,tap(signout)]);
+      assert.equal(await drawer.isVisible(),true,tag+" canceled sign-out keeps drawer and session");
+      await drawer.evaluate(el=>el.scrollTop=0);
+     }
      const pinned=drawer.getByRole("navigation",{name:"Pinned",exact:true});
      await pinned.waitFor();
      const heights=await pinned.locator(".smhDrawerRow").evaluateAll(rows=>rows.map(r=>r.getBoundingClientRect().height));
@@ -127,6 +170,8 @@ try{
       assert.equal(await priorToggle.getAttribute("aria-expanded"),"true");
       const search=groups.getByRole("searchbox",{name:"Search recent activity",exact:true});
       assert.equal(await search.count(),1);
+      assert.equal(await drawer.locator('input[placeholder="Search your activity"]').count(),1,tag+" exactly one visible activity search");
+      assert.equal(await drawer.locator(".smhRecentPrivacy").count(),1,tag+" exactly one activity privacy control");
       await search.fill("Conversation studio");
       await groups.locator('[data-recent-group="current:Messages"]').waitFor({state:"detached"});
       assert.equal(await current.count(),1);assert.equal(await prior.count(),1);
