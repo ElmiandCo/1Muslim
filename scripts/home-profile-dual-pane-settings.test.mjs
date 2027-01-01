@@ -137,7 +137,7 @@ test("news, community topics, posting promotion, shop and HudHud learning mount 
  assert.doesNotMatch(discovery,/\.insert\(|\.update\(|\.delete\(|localStorage|NEXT_PUBLIC_/);
 });
 
-import {profileVerificationChecklist} from "../app/lib/profile-verification-checklist.ts";
+import {profileVerificationChecklist,HUDHUD_TRAINING_LESSON_IDS,completedHudHudTrainingLessons} from "../app/lib/profile-verification-checklist.ts";
 test("Complete your profile opens the existing private Verification editor from both actions",()=>{
  const world=read("app/search/HudHudProfileWorld.tsx"),slide=read("app/search/HudHudProfileSlide.tsx"),profile=read("app/profile/page.tsx"),checklist=read("app/components/ProfileVerificationChecklist.tsx");
  assert.ok(world.includes('label:"Verification",href:"/profile?edit=shahada"'));
@@ -153,9 +153,13 @@ test("Complete your profile opens the existing private Verification editor from 
 });
 test("verification checklist measures saved profile fields and actual confirmed account contact without granting identity",()=>{
  const missing=profileVerificationChecklist({display_name:" ",username:null,bio:"",shahada_verified_at:null},{email:"person@example.com"});
- assert.equal(missing.length,5);assert.equal(missing.filter(item=>item.complete).length,0);
+ assert.equal(missing.length,6);assert.equal(missing.filter(item=>item.complete).length,0);
  const full=profileVerificationChecklist({display_name:"Member",username:"member",bio:"Hello",shahada_verified_at:"2026-12-20"},{email:"person@example.com",email_confirmed_at:"2026-12-20"});
  assert.equal(full.filter(item=>item.complete).length,5);
+ const completed=profileVerificationChecklist({}, {user_metadata:{hudhud_training_v1:HUDHUD_TRAINING_LESSON_IDS}});
+ assert.deepEqual(completed.filter(item=>item.complete).map(item=>item.id),["hudhud-training"]);
+ assert.deepEqual(completedHudHudTrainingLessons({hudhud_training_v1:["ask","ask","unknown"]}),["ask"]);
+ assert.equal(profileVerificationChecklist({}, {user_metadata:{hudhud_training_v1:["ask"]}}).find(item=>item.id==="hudhud-training").complete,false);
  const phone=profileVerificationChecklist({}, {phone:"+15555550100",phone_confirmed_at:"2026-12-20"});
  assert.deepEqual(phone.filter(item=>item.complete).map(item=>item.id),["contact"]);
  assert.equal(profileVerificationChecklist({}, {email_confirmed_at:"2026-12-20"}).find(item=>item.id==="contact").complete,false);
