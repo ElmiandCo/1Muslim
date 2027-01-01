@@ -50,9 +50,10 @@ try{
       if(p===endpoint){
        calls.push({method,owner:req.headers()["x-recents-owner"]});
        if(!member||method!=="GET"||req.headers()["x-recents-owner"]!==owner){forbidden.push(method+" "+p);return route.abort()}
-       if(mode==="hold"){
+       if(mode==="hold"||mode==="hold-timeout"){
+        const staleTitle=mode==="hold"?"Stale closed drawer":"Stale timed-out drawer";
         await new Promise(resolve=>{releasePending=resolve});
-        return json(fixture(owner,"Stale closed drawer")).catch(()=>{});
+        return json(fixture(owner,staleTitle)).catch(()=>{});
        }
        if(mode==="temporary")return json({error:"Unavailable"},503);
        if(mode==="denied")return json({error:"Unauthorized"},401);
@@ -123,6 +124,26 @@ try{
       mode="normal";
       await incoming.getByLabel("1 unread",{exact:true}).waitFor({timeout:22000});
       await unavailable.waitFor({state:"detached"});
+      // Keep the same mounted drawer open during an actual stalled poll.
+      // No focus/visibility/auth event is injected: deadline and recovery are native.
+      mode="hold-timeout";
+      for(let i=0;i<220&&!releasePending;i++)await page.waitForTimeout(100);
+      assert.equal(typeof releasePending,"function",tag+" held-open poll requested");
+      const late=releasePending;releasePending=undefined;
+      try{
+       mode="normal";
+       assert.equal(await incoming.getByLabel("1 unread",{exact:true}).count(),1,tag+" original badge visible before deadline");
+       await unavailable.waitFor({timeout:12500});
+       assert.equal(await incoming.getByLabel("1 unread",{exact:true}).count(),0,tag+" timeout clears unread badge");
+       assert.equal(await incoming.getByText("Fixture sender",{exact:true}).count(),0,tag+" timeout clears private preview");
+       await incoming.getByLabel("1 unread",{exact:true}).waitFor({timeout:22000});
+       await unavailable.waitFor({state:"detached"});
+       await incoming.getByText("Fixture sender",{exact:true}).waitFor();
+       late();
+       await page.waitForTimeout(200);
+       assert.equal(await incoming.getByText("Stale timed-out drawer",{exact:true}).count(),0,tag+" late response cannot replace recovered projection");
+       assert.equal(await incoming.getByLabel("1 unread",{exact:true}).count(),1,tag+" recovered badge remains");
+      }finally{late()}
       // A definitive denial must not be undone merely by a successful later endpoint.
       mode="denied";
       await unavailable.waitFor({timeout:22000});
