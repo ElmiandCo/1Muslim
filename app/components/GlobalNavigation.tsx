@@ -178,6 +178,7 @@ function GlobalNavigationActive(){
  // Keep the global bottom dock off both destinations (including reader/studio aliases).
  if(/^\/(?:messages|notifications)(?:\/|$)/.test(pathname||""))return null;
  if(pathname?.startsWith("/deepwatch")||pathname?.startsWith("/quran")||pathname?.startsWith("/elm-tent/quran"))return null;
+ if(pathname==="/features/hudhud-ai")return null;
  // Stories owns its studio navigation, including its subroutes.
  if(pathname==="/stories"||pathname?.startsWith("/stories/"))return null;
  // Signed-in Search Home has its own small account controls and immersive search surface.

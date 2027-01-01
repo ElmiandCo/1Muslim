@@ -3,6 +3,7 @@ import Link from "next/link";
 import {notFound} from "next/navigation";
 import {featureBySlug,featurePages} from "../feature-content";
 import styles from "../features.module.css";
+import HudHudTraining from "../HudHudTraining";
 
 type Props={params:Promise<{slug:string}>};
 export const dynamicParams=false;
@@ -38,16 +39,17 @@ export default async function FeatureDetailPage({params}:Props){
    {"@type":"ListItem",position:3,name:item.label,item:url}
   ]}
  ];
- return <main className={styles.page}>
+ return <main className={styles.page} data-hudhud-academy={isHudHud?"true":undefined}>
   <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(structured).replace(/</g,"\\u003c")}}/>
   <div className={styles.shell}>
-   <nav className={styles.nav}><Link href="/features">← All 1Muslim features</Link><span>ONE MUSLIM · ONE PLATFORM</span><Link href="/auth">Join free ↗</Link></nav>
-   <section className={styles.hero}>
+   <nav className={styles.nav}><Link href="/features">{isHudHud?"← Exit training":"← All 1Muslim features"}</Link><span>ONE MUSLIM · ONE PLATFORM</span><Link href={isHudHud?"/profile?edit=shahada":"/auth"}>{isHudHud?"My progress ↗":"Join free ↗"}</Link></nav>
+   {isHudHud?<HudHudTraining/>:<section className={styles.hero}>
     <p className={styles.eyebrow}>{item.label}</p>
     <h1>{item.headline}</h1>
     <p>{item.lead}</p>
     <div className={styles.ctaRow}><Link href={item.primary.href} className={styles.primary}>{item.primary.label} ↗</Link><Link href={item.secondary.href} className={styles.secondary}>{item.secondary.label} ↗</Link></div>
-   </section>
+   </section>}
+   {isHudHud&&<div className={styles.ctaRow}><Link href={item.primary.href} className={styles.primary}>{item.primary.label} ↗</Link><Link href={item.secondary.href} className={styles.secondary}>{item.secondary.label} ↗</Link></div>}
    <section className={styles.intro}>
     {isHudHud && <>
      <h2>Why the name HudHud?</h2>
@@ -56,8 +58,8 @@ export default async function FeatureDetailPage({params}:Props){
     </>}
     <p>{item.summary}</p>
    </section>
-   <section className={styles.section}><p className={styles.eyebrow}>{isHudHud ? "VOICE COMMANDS" : "WHAT 1MUSLIM ACTUALLY OFFERS"}</p>
-    <h2>{isHudHud ? "Try saying these to HudHud" : "Explore the experience."}</h2>
+   <section className={styles.section}><p className={styles.eyebrow}>{isHudHud ? "COMMAND LIBRARY" : "WHAT 1MUSLIM ACTUALLY OFFERS"}</p>
+    <h2>{isHudHud ? "Review HudHud commands" : "Explore the experience."}</h2>
     <div className={styles.grid}>{item.highlights.map((highlight,index)=><article className={styles.card} key={highlight.title}>
      <span className={styles.number}>{String(index+1).padStart(2,"0")}</span><h3>{highlight.title}</h3><p>{highlight.body}</p>
     </article>)}</div>
