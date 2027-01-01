@@ -67,7 +67,7 @@ import type {InterestSlide} from "./home-interest-engine";
 import {useHudHudPortraits} from "./useHudHudPortraits";
 import {useHudHudTopicImages} from "./useHudHudTopicImages";
 import {useHudHudLiveVoicePhotos} from "./useHudHudLiveVoicePhotos";
-import {hudHudPhotoAssetKey} from "../lib/hudhud-smart-photo-filmstrip";
+import {hudHudPhotoAssetKey,allocateHudHudBeatPhotos} from "../lib/hudhud-smart-photo-filmstrip";
 import {selectHudHudNarratedPhoto} from "../lib/hudhud-narrated-scene-photo";
 import {hudHudPublicBeatFocus} from "../lib/hudhud-public-scene-topics";
 import {hudHudVisualKeywordCues} from "../lib/hudhud-visual-keyword-timeline";
@@ -821,27 +821,43 @@ export default function SearchHudHudCardStack({
  const visualPlan=useMemo(()=>planHomeFrames(sourceImages,question,scenes.map(s=>s.narration)),
   [sourceImages,question,scenes]);
  const scenePhotos=useMemo(()=>{
-  const used=new Set<string>();
-  return scenes.map(part=>{
+  // Build each beat's vetted choices independently, then allocate distinct
+  // assets across the entire story. A broad early beat must not consume the
+  // only matching photo for a later, more specific beat.
+  const choices=scenes.map(part=>{
    const beat=part.narration||question;
    const preferred=part.kind==="image"||part.kind==="image-expanded"?part.image:
     part.kind==="gallery"?part.images[0]:null;
-   // Storyboard metadata can predate the current approved source list.
-   // Revalidate that record and compare original asset identities, including
-   // resized aliases, before taking the preferred or Africa fallback lane.
-   const approvedPreferred=preferred?sourceImages.find(item=>item.imageUrl===preferred.imageUrl):null;
-   const usedAssets=new Set(Array.from(used,hudHudPhotoAssetKey));
-   // The selector may intentionally hold a matching image when its input
-   // is exhausted. Do not let that short-circuit allocation of an unused
-   // source outside the five-frame overview plan, or reserve an alias twice.
-   const unused=(item:(typeof sourceImages)[number])=>!usedAssets.has(hudHudPhotoAssetKey(item.imageUrl));
-   const selected=approvedPreferred&&unused(approvedPreferred)&&hudHudPhotoIsRelevant(approvedPreferred.title,question,beat)?
-    approvedPreferred:selectHudHudNarratedPhoto(visualPlan.filter(unused),beat,question,used)||
-     (!africa?selectHudHudNarratedPhoto(sourceImages.filter(unused),beat,question,used):null)||
-     (africa?visualPlan.find(item=>unused(item)&&hudHudPhotoIsRelevant(item.title,question,beat))||null:null);
-   if(selected)used.add(selected.imageUrl);
-   return selected;
+   const seen=new Set<string>();
+   const options=sourceImages.slice(0,0);
+   const add=(item:(typeof sourceImages)[number])=>{
+    const key=hudHudPhotoAssetKey(item.imageUrl);
+    if(seen.has(key))return;
+    seen.add(key);options.push(item);
+   };
+   // Preserve the storyboard preference only if CURRENT caption evidence
+   // supports it. Multiple source records can describe the same URL.
+   for(const item of sourceImages){
+    if(preferred&&item.imageUrl===preferred.imageUrl&&hudHudPhotoIsRelevant(item.title,question,beat))add(item);
+   }
+   const rank=(pool:typeof sourceImages)=>{
+    let remaining=pool.filter(item=>!seen.has(hudHudPhotoAssetKey(item.imageUrl)));
+    while(remaining.length){
+     const selected=selectHudHudNarratedPhoto(remaining,beat,question);
+     if(!selected)break;
+     add(selected);
+     const key=hudHudPhotoAssetKey(selected.imageUrl);
+     remaining=remaining.filter(item=>hudHudPhotoAssetKey(item.imageUrl)!==key);
+    }
+   };
+   rank(visualPlan);
+   if(!africa)rank(sourceImages);
+   else for(const item of visualPlan){
+    if(hudHudPhotoIsRelevant(item.title,question,beat))add(item);
+   }
+   return options.map(image=>({src:image.imageUrl,title:image.title,image}));
   });
+  return allocateHudHudBeatPhotos(choices).map(item=>item?.image??null);
  },[scenes,sourceImages,question,visualPlan,africa]);
  // First-party TTS/storyboard tracks char offsets from browser speech
  // boundaries when available; its existing fallback is best-effort only.

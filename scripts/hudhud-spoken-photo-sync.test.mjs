@@ -1,11 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import ts from "typescript";
 import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
 const {spokenPhotos,visualTrack}=hudHudMediaTestModules();
 const {hudHudPhotoForSpokenChar,hudHudNextSpokenPhoto,
  hudHudPhotoMatchesSpokenCue,hudHudSpokenCueAtChar}=spokenPhotos;
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+const filmstripModule={exports:{}};
+new Function("exports",ts.transpileModule(read("app/lib/hudhud-smart-photo-filmstrip.ts"),{
+ compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}
+}).outputText)(filmstripModule.exports);
+const {allocateHudHudBeatPhotos}=filmstripModule.exports;
+
 const photo=(title,id)=>({title,imageUrl:"https://example.com/"+id+".jpg",
  thumbnailUrl:"https://example.com/thumb-"+id+".jpg",
  pageUrl:"https://commons.wikimedia.org/wiki/File:"+id+".jpg",
@@ -227,13 +234,13 @@ test("Home preferred and Africa fallback lanes revalidate current source metadat
  const home=read("app/search/SearchHudHudCardStack.tsx");
  const checks=(()=>{
  const block=home.slice(home.indexOf("const scenePhotos=useMemo"),home.indexOf(" // First-party TTS/storyboard tracks"));
- const evaluate=new Function("useMemo","scenes","question","sourceImages","visualPlan","africa","hudHudPhotoIsRelevant","selectHudHudNarratedPhoto","hudHudPhotoAssetKey",block.replace("new Set<string>()","new Set()").replace("(item:(typeof sourceImages)[number])","(item)")+";return scenePhotos;");
+ const evaluate=new Function("useMemo","scenes","question","sourceImages","visualPlan","africa","hudHudPhotoIsRelevant","selectHudHudNarratedPhoto","hudHudPhotoAssetKey","allocateHudHudBeatPhotos",block.replaceAll("new Set<string>()","new Set()").replaceAll("(item:(typeof sourceImages)[number])","(item)").replace("(pool:typeof sourceImages)","(pool)")+";return scenePhotos;");
  // Isolate the two bypass lanes with deterministic dependency doubles.
  const assetKey=raw=>raw.replace(/\?width=800$/,"");
  const a=photo("prayer","prayer"),alias={...a,imageUrl:a.imageUrl+"?width=800"},b=photo("food","food");
  const corrected={...a,title:"food"};
  const scene=(image,narration)=>({kind:"image",image,narration});
- const run=(scenes,pool,africa=false,plan=[])=>evaluate(fn=>fn(),scenes,"family travel",pool,plan,africa,(title,q,beat)=>title===beat,()=>null,assetKey);
+ const run=(scenes,pool,africa=false,plan=[])=>evaluate(fn=>fn(),scenes,"family travel",pool,plan,africa,(title,q,beat)=>title===beat,()=>null,assetKey,(choices)=>allocateHudHudBeatPhotos(choices,assetKey));
  return [
  [run([scene(a,"prayer"),scene(alias,"prayer")],[a,alias])[1],null],
  [run([scene(a,"prayer")],[corrected])[0],null],
@@ -302,13 +309,13 @@ test("Home context-only fallback cannot choose unrelated first source during nar
 test("Home allocates unused segment photos beyond the overview plan and never re-reserves a resized asset",()=>{
  const home=read("app/search/SearchHudHudCardStack.tsx");
  const block=home.slice(home.indexOf("const scenePhotos=useMemo"),home.indexOf(" // First-party TTS/storyboard tracks"));
- const evaluate=new Function("useMemo","scenes","question","sourceImages","visualPlan","africa","hudHudPhotoIsRelevant","selectHudHudNarratedPhoto","hudHudPhotoAssetKey",block.replace("new Set<string>()","new Set()").replace("(item:(typeof sourceImages)[number])","(item)")+";return scenePhotos;");
+ const evaluate=new Function("useMemo","scenes","question","sourceImages","visualPlan","africa","hudHudPhotoIsRelevant","selectHudHudNarratedPhoto","hudHudPhotoAssetKey","allocateHudHudBeatPhotos",block.replaceAll("new Set<string>()","new Set()").replaceAll("(item:(typeof sourceImages)[number])","(item)").replace("(pool:typeof sourceImages)","(pool)")+";return scenePhotos;");
  const assetKey=raw=>raw.replace(/\?width=800$/,"");
  const mk=(id,title)=>({imageUrl:"https://example.org/"+id+".jpg",pageUrl:"https://example.org/source",title});
  const a=mk("a","prayer"),alias={...a,imageUrl:a.imageUrl+"?width=800"},b=mk("b","prayer");
  const rest=Array.from({length:7},(_,i)=>mk("later"+i,"beat"+i));
  const scene=narration=>({kind:"text",narration});
- const pick=(pool,beat,q,used)=>{const eligible=pool.filter(x=>x.title===beat);return eligible.find(x=>!Array.from(used,assetKey).includes(assetKey(x.imageUrl)))||eligible[0]||null};
+ const pick=(pool,beat,q,used=new Set())=>{const eligible=pool.filter(x=>x.title===beat);return eligible.find(x=>!Array.from(used,assetKey).includes(assetKey(x.imageUrl)))||eligible[0]||null};
  const cases=[
   [[scene("prayer"),scene("prayer")],[a,alias,b],[a,alias],false,[a,b]],
   [[scene("prayer"),scene("prayer")],[a,alias],[a,alias],false,[a,null]],
@@ -316,7 +323,7 @@ test("Home allocates unused segment photos beyond the overview plan and never re
   [[scene("prayer"),scene("prayer")],[a,alias],[a,alias],true,[a,null]],
   [[scene("prayer"),scene("food")],[a],[a],false,[a,null]]
  ];
- for(const [scenes,pool,plan,africa,want] of cases)assert.deepEqual(evaluate(f=>f(),scenes,"family trip",pool,plan,africa,(title,q,beat)=>title===beat,pick,assetKey),want);
+ for(const [scenes,pool,plan,africa,want] of cases)assert.deepEqual(evaluate(f=>f(),scenes,"family trip",pool,plan,africa,(title,q,beat)=>title===beat,pick,assetKey,(choices)=>allocateHudHudBeatPhotos(choices,assetKey)),want);
 });
 
 
@@ -343,4 +350,27 @@ test("Home pool keeps segment evidence and normalizes viable renditions before a
  ];
  for(const [pool,failed,rejected,expected] of cases)
   assert.deepEqual(view(evaluate(pool,failed,rejected)),view(expected));
+});
+
+
+test("Home reserves the only specific photo for its later beat instead of a broad earlier beat",()=>{
+ const home=read("app/search/SearchHudHudCardStack.tsx");
+ const block=home.slice(home.indexOf("const scenePhotos=useMemo"),home.indexOf(" // First-party TTS/storyboard tracks"));
+ const evaluate=new Function("useMemo","scenes","question","sourceImages","visualPlan","africa","hudHudPhotoIsRelevant","selectHudHudNarratedPhoto","hudHudPhotoAssetKey","allocateHudHudBeatPhotos",block.replaceAll("new Set<string>()","new Set()").replaceAll("(item:(typeof sourceImages)[number])","(item)").replace("(pool:typeof sourceImages)","(pool)")+";return scenePhotos;");
+ const key=raw=>raw.replace(/\?width=800$/,"");
+ const a=photo("family prayer","a"),b=photo("family car","b"),food=photo("halal meal","c"),alias={...a,imageUrl:a.imageUrl+"?width=800"},bad={...a,title:"sports car"};
+ const scene=narration=>({kind:"text",narration});
+ const relevant=(title,q,beat)=>beat==="family"?title.startsWith("family"):beat==="prayer"?title==="family prayer":beat==="meal"?title==="halal meal":false;
+ const pick=(pool,beat,q)=>pool.find(p=>relevant(p.title,q,beat))??null;
+ for(const [scenes,pool,plan,want] of [
+  [[scene("family"),scene("prayer")],[a,b],[a,b],[b,a]],
+  [[scene("family"),scene("prayer"),scene("meal")],[a,alias,b,food],[a,alias,b],[b,a,food]],
+  [[scene("prayer"),scene("prayer")],[a,alias],[a,alias],[a,null]],
+  [[{kind:"image",image:a,narration:"prayer"}],[bad,a],[],[a]],
+  [[scene("prayer"),scene("meal")],[a,food],[a],[a,food]],
+  [[scene("prayer"),scene("meal")],[a],[a],[a,null]]
+ ]){
+  assert.deepEqual(evaluate(f=>f(),scenes,"family trip",pool,plan,false,relevant,pick,key,
+   choices=>allocateHudHudBeatPhotos(choices,key)),want);
+ }
 });
