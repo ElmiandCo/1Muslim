@@ -2246,3 +2246,22 @@ test("A cancelled cached segment detaches without cancelling another turn's shar
  assert.equal(first,"");
  assert.equal(second,"current-policy");
 });
+
+
+test("Explicit plain dash-delimited scene headings retain their distinct narration subjects",()=>{
+ const source=readFileSync(new URL("../app/lib/hudhud-visual-keyword-timeline.ts",import.meta.url),"utf8");
+ const helper=source.slice(source.indexOf("function hudHudPublicHeadingWindows"),source.indexOf("/** Select meaningful mention"))
+  .replace("source:string,openBeats:readonly HudHudKeywordCue[]=[]","source,openBeats=[]").replace("open!.query","open.query");
+ const windows=new Function("HUDHUD_PUBLIC_PHOTO_TOPICS",helper+";return hudHudPublicHeadingWindows")(HUDHUD_PUBLIC_PHOTO_TOPICS);
+ const cases=[["1. Planning Salah — Stop in a town and avoid the Ferrari.","Muslim salah prayer mosque"],["2. Halal Food – Pack snacks and leave the Porsche parked.","halal food meals picnic"],["- Entertainment & Learning - Read books in the sports car.","family children educational activities books games"],["### Family Bonding — Have fun together.","family bonding together outdoor picnic activities"],["1. **Planning Salah** — Pray at the mosque.","Muslim salah prayer mosque"],["Planning Salah — An unmarked narrative line.",null],["1. Halal Food and Salah — Mixed comparison.",null],["1. Planning Salah — Stop in town.\nContinue after leaving the car.\n2. Halal Food — Pack meals.","Muslim salah prayer mosque"]];
+ for(const [narration,query] of cases)assert.equal(windows(narration)[0]?.query||null,query,narration);
+ const wrapped=cases[7][0],result=windows(wrapped);
+ assert.equal(result.length,2);
+ assert.equal(result[0].end,wrapped.indexOf("\n2."));
+ assert.equal(result[1].query,"halal food meals picnic");
+ const narration="1. Family road trip — A Porsche 911 is not a practical choice.\n2. Planning Salah — Stop even when driving a Ferrari F40.\n3. Halal Food – Pack snacks in a Toyota Camry.\n4. Entertainment & Learning - Read books in a Ford Mustang.\n5. Family Bonding — Spend time together, not shopping for a Tesla Model 3.";
+ const cues=hudHudVisualKeywordCues("what about Muslim family road trip car",narration);
+ assert.deepEqual(cues.map(cue=>cue.query),["family road trip minivan SUV luggage","Muslim salah prayer mosque","halal food meals picnic","family children educational activities books games","family bonding together outdoor picnic activities"]);
+ assert.ok(cues.every(cue=>narration.slice(cue.start,cue.end)===cue.spoken));
+ assert.ok(!cues.some(cue=>cue.kind==="vehicle"),"incidental vehicle must not hijack a marked family scene");
+});

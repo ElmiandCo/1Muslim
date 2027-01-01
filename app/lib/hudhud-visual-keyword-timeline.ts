@@ -35,8 +35,10 @@ function hudHudPublicHeadingWindows(source:string,openBeats:readonly HudHudKeywo
   const plainHeading=plain&&HUDHUD_PUBLIC_PHOTO_TOPICS.some(topic=>{
    const hit=plain.match(topic.spoken);return hit?.[0].toLowerCase()===plain.toLowerCase();
   })?plain:"";
-  // Bold labels followed by a dash are explicit scene headings too.
-  const dash=line.match(/^[ \t]*(?:#{1,4}[ \t]+)?(?:(?:\d{1,2}[.)]|[-•])[ \t]+)?\*\*([^:\r\n]{3,75}?)\*\*[ \t]+(?:—|–|-)[ \t]+([^\r\n]*)$/);
+  // Bold or explicitly numbered/bulleted/Markdown labels followed by a dash
+  // own the scene too. Do not interpret unmarked prose as a new heading.
+  const dash=line.match(/^[ \t]*(?:#{1,4}[ \t]+)?(?:(?:\d{1,2}[.)]|[-•])[ \t]+)?\*\*([^:\r\n]{3,75}?)\*\*[ \t]+(?:—|–|-)[ \t]+([^\r\n]*)$/)||
+   line.match(/^[ \t]*(?:#{1,4}[ \t]+(?:(?:\d{1,2}[.)]|[-•])[ \t]+)?|(?:\d{1,2}[.)]|[-•])[ \t]+)([^:\r\n*]{3,75}?)[ \t]+(?:—|–|-)[ \t]+([^\r\n]*)$/);
   const heading=(dash?.[1]||inline?.[1]||standalone?.[1]||standalone?.[2]||plainHeading||"").replace(/\*/g,"").trim();
   const marked=Boolean(dash||standalone||/^[ \t]*(?:#{1,4}[ \t]+|(?:\d{1,2}[.)]|[-•])[ \t]+|\*\*)/.test(line));
   // A complete known public label with a colon can own a wrapped paragraph
