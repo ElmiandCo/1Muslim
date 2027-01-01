@@ -318,3 +318,29 @@ test("Home allocates unused segment photos beyond the overview plan and never re
  ];
  for(const [scenes,pool,plan,africa,want] of cases)assert.deepEqual(evaluate(f=>f(),scenes,"family trip",pool,plan,africa,(title,q,beat)=>title===beat,pick,assetKey),want);
 });
+
+
+test("Home pool keeps segment evidence and normalizes viable renditions before asset reservation",()=>{
+ const home=read("app/search/SearchHudHudCardStack.tsx");
+ const block=home.slice(home.indexOf(" const sourceImages=useMemo"),home.indexOf(" // Each slide has its own"));
+ const run=new Function("useMemo","line","topicImages","question","scenes","keywordCues","requestedVerseKey","failedUrls","noWebPhotos","blockedByOwner","spaceDiscovery","compound","africa","safeGalleryUrl","hudHudPhotoAssetKey","hudHudConversationNeedsNoWebPhotos","topicalTitle","hudHudHeelEvidence","historicalImageEvidence","hudHudFamilyPhotoMetadataAllowed","hudHudPhotoIsSuitableDisplayFormat","hudHudPhotoIsRelevant","hudHudPhotoMatchesSpokenCue","hudHudBroadSpaceCaptionMatches","visualEvidence",block.replaceAll("new Set<string>()","new Set()")+";return sourceImages;");
+ const mk=(id,title)=>({title,imageUrl:"https://example.org/"+id+".jpg",thumbnailUrl:"https://example.org/thumb-"+id+".jpg",pageUrl:"https://example.org/source",source:"Licensed"});
+ const a=mk("a","prayer"),b=mk("b","meal"),alias={...a,imageUrl:a.imageUrl+"?width=800"},caption={...a,title:"meal"};
+ const invalid={...b,imageUrl:"http://invalid.test/image"};
+ const safe=url=>typeof url==="string"&&url.startsWith("https://")?url:null;
+ const key=url=>url.replace(/\?width=800$/,"");
+ const yes=()=>true;
+ const evaluate=(pool,failed=[],rejected=[])=>run(f=>f(),{images:pool},[],"family trip",[],[],null,failed,false,rejected,false,null,false,safe,key,()=>false,yes,yes,yes,yes,yes,yes,yes,yes,yes);
+ const view=items=>items.map(x=>[x.title,x.imageUrl]);
+ const cases=[
+  [[a,caption],[],[],[a,caption]],
+  [[a,alias],[],[],[a]],
+  [[invalid],[],[],[{...invalid,imageUrl:invalid.thumbnailUrl}]],
+  [[a,b],[a.imageUrl],[],[{...a,imageUrl:a.thumbnailUrl},b]],
+  [[alias,b],[],[a.imageUrl],[b]],
+  [[a],[a.imageUrl,a.thumbnailUrl],[],[]],
+  [[a,caption],[a.imageUrl],[],[{...a,imageUrl:a.thumbnailUrl},{...caption,imageUrl:caption.thumbnailUrl}]]
+ ];
+ for(const [pool,failed,rejected,expected] of cases)
+  assert.deepEqual(view(evaluate(pool,failed,rejected)),view(expected));
+});

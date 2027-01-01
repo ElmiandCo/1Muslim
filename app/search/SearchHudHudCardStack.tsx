@@ -793,23 +793,27 @@ export default function SearchHudHudCardStack({
   if(line?.homeVisual==="reference")return (line.images||[]).filter(photo=>
    safeGalleryUrl(photo.imageUrl)&&safeGalleryUrl(photo.pageUrl)&&hudHudFamilyPhotoMetadataAllowed(photo)&&
    !failedUrls?.includes(photo.imageUrl));
-  return requestedVerseKey||hudHudConversationNeedsNoWebPhotos(question)?[]:[...(line?.images||[]),...topicImages].filter(image=>{
-   const src=safeGalleryUrl(image.imageUrl)||safeGalleryUrl(image.thumbnailUrl);
+  const rejectedAssets=new Set((blockedByOwner||[]).map(hudHudPhotoAssetKey));
+  return requestedVerseKey||hudHudConversationNeedsNoWebPhotos(question)?[]:[...(line?.images||[]),...topicImages].flatMap(image=>{
+   // Normalize the actual display rendition before deduplication. Failed
+   // URLs are transient; explicit rejection applies to the original asset.
+   const primary=safeGalleryUrl(image.imageUrl),thumbnail=safeGalleryUrl(image.thumbnailUrl);
+   const src=primary&&!failedUrls?.includes(primary)?primary:
+    thumbnail&&!failedUrls?.includes(thumbnail)?thumbnail:null;
    const page=safeGalleryUrl(image.pageUrl);
    // A precise later beat may not occur in the first words of the full
    // overview. Validate its title against EACH bounded spoken passage.
-    if(spaceDiscovery&&!hudHudBroadSpaceCaptionMatches(image.title))return false;
+    if(spaceDiscovery&&!hudHudBroadSpaceCaptionMatches(image.title))return [];
    const relevant=compound?visualEvidence(image.title,compound):africa||hudHudPhotoIsRelevant(image.title,question,"")||
     keywordCues.some(cue=>hudHudPhotoMatchesSpokenCue(image.title,cue))||
     scenes.some(part=>hudHudPhotoIsRelevant(image.title,question,part.narration));
-   if(blockedByOwner?.includes(image.imageUrl)||blockedByOwner?.includes(image.thumbnailUrl||""))return false;
+   if([primary,thumbnail].some(url=>url&&rejectedAssets.has(hudHudPhotoAssetKey(url))))return [];
    if(!src||!page||!topicalTitle(image.title,question)||hudHudHeelEvidence(image.title,question)===false||historicalImageEvidence(image.title,question)===false||!hudHudFamilyPhotoMetadataAllowed(image)||!hudHudPhotoIsSuitableDisplayFormat(image,question)||
-    seen.has(src)||!image.title?.trim()||!relevant)return false;
-   seen.add(src);return true;
-  }).flatMap(image=>{
-   if(!failedUrls?.includes(image.imageUrl))return [image];
-   const alt=safeGalleryUrl(image.thumbnailUrl);
-   return alt&&!failedUrls.includes(alt)?[{...image,imageUrl:alt}]:[];
+    !image.title?.trim()||!relevant)return [];
+   // Preserve distinct vetted caption evidence until narration allocation.
+   const candidateKey=JSON.stringify([hudHudPhotoAssetKey(src),image.title.trim().toLowerCase(),page,image.source]);
+   if(seen.has(candidateKey))return [];
+   seen.add(candidateKey);return [{...image,imageUrl:src}];
   });
  },[line?.images,line?.homeVisual,topicImages,question,scenes,keywordCues,requestedVerseKey,failedUrls,noWebPhotos,blockedByOwner,spaceDiscovery]);
  // Each slide has its own source-caption-verified photograph. Never allow
