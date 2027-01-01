@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import {createHash} from "node:crypto";
 import {savePrivateCloudUpload} from "../lib/server/private-cloud-upload.mjs";
 import {privateMediaName,privateObjectPath,PRIVATE_UPLOAD_MAX_BYTES} from "../app/lib/private-collection-media.mjs";
@@ -72,4 +73,44 @@ test("explicit operation racing a prior publisher rechecks committed receipt wit
 test("cleanup failure retains the reservation rather than forgetting an unremoved object",async()=>{
  const f=fixture({read:async()=>new Uint8Array([3]),remove:async()=>{throw Error("cleanup failed")}});
  assert.equal((await savePrivateCloudUpload(input,f.deps)).kind,"unavailable");assert.deepEqual(f.calls,["reserve","put","abort"]);
+});
+
+test("cloud upload backgrounding retains only the attempted owner-bound operation and restores it after verification",async()=>{
+ const source=readFileSync(new URL("../app/drive/cloud/CloudFilesWorkspace.tsx",import.meta.url),"utf8");
+ const start=source.indexOf(" useEffect(()=>{"),end=source.indexOf(" },[ownerId]);",start);
+ assert.ok(start>=0&&end>start);
+ const effect=source.slice(start+" useEffect(()=>{".length,end)
+  .replace("verification:AbortController|null","verification").replace("authTimer:number|undefined","authTimer");
+ const ref=current=>({current});
+ const ownerId="owner-a",file={name:"fixture.txt"},pending={ownerId,operationId:"operation-a",file};
+ let user={id:ownerId,is_anonymous:false},error=null,authCallback,fetchCount=0,unsubscribed=false;
+ const windowEvents=new Map(),documentEvents=new Map();
+ const window={addEventListener:(k,f)=>windowEvents.set(k,f),removeEventListener:k=>windowEvents.delete(k),clearTimeout(){},setTimeout:f=>{f();return 1}};
+ const document={hidden:false,addEventListener:(k,f)=>documentEvents.set(k,f),removeEventListener:k=>documentEvents.delete(k)};
+ const db={auth:{getUser:async()=>({data:{user},error}),onAuthStateChange:f=>{authCallback=f;return {data:{subscription:{unsubscribe:()=>{unsubscribed=true}}}}}}};
+ const states={file,authorized:true,ready:true,busy:true,notice:""};
+ const active=ref(true),epoch=ref(0),request=ref(new AbortController()),verifyRef=ref(()=>{}),operation=ref(pending.operationId),pendingSelection=ref(pending);
+ const oldRequest=request.current;
+ const env={ownerId,active,epoch,request,verifyRef,operation,pendingSelection,window,document,AbortController,createClient:()=>db,
+  fetch:async()=>{fetchCount++;return {ok:true,json:async()=>({snapshot:{}})}},parseDriveSnapshot:()=>true,
+  ...Object.fromEntries(["file","authorized","ready","busy","notice"].map(k=>["set"+k[0].toUpperCase()+k.slice(1),v=>{states[k]=v}]))};
+ const cleanup=Function(...Object.keys(env),effect)(...Object.values(env));
+ const settle=async()=>{for(let i=0;i<12;i++)await Promise.resolve()};
+ await settle();
+ document.hidden=true;documentEvents.get("visibilitychange")();
+ assert.equal(oldRequest.signal.aborted,true);assert.equal(states.file,null);assert.equal(states.authorized,false);assert.equal(states.ready,false);
+ assert.equal(operation.current,null);assert.equal(pendingSelection.current,pending);
+ document.hidden=false;error=Error("temporary auth error");documentEvents.get("visibilitychange")();await settle();
+ assert.equal(states.file,null);assert.equal(pendingSelection.current,pending);assert.equal(states.authorized,false);
+ error=null;verifyRef.current();await settle();
+ assert.equal(operation.current,pending.operationId);assert.equal(states.file,file);assert.equal(states.authorized,true);assert.equal(states.ready,true);
+ assert.match(states.notice,/Retry the same selection/);assert.equal(fetchCount,2);
+ document.hidden=true;documentEvents.get("visibilitychange")();
+ authCallback("SIGNED_OUT",null);assert.equal(pendingSelection.current,null);assert.equal(operation.current,null);
+ document.hidden=false;user={id:"owner-b"};documentEvents.get("visibilitychange")();await settle();
+ assert.equal(states.file,null);assert.equal(states.authorized,false);assert.equal(operation.current,null);assert.equal(fetchCount,2);
+ cleanup();assert.equal(unsubscribed,true);assert.equal(windowEvents.size,0);assert.equal(documentEvents.size,0);
+ assert.match(source,/pendingSelection\.current=\{ownerId,operationId,file:selected\}/);
+ assert.match(source,/pendingSelection\.current=null;operation\.current=null;setFile\(null\);setRevision/);
+ assert.match(source,/if\(!selected\|\|!active\.current\|\|!ready\|\|request\.current\|\|pendingSelection\.current\)return/);
 });
