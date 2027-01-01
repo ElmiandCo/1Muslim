@@ -90,8 +90,9 @@ test("cloud upload backgrounding retains only the attempted owner-bound operatio
  const db={auth:{getUser:async()=>{if(throwAuth)throw Error("auth transport failed");return {data:{user},error}},onAuthStateChange:f=>{authCallback=f;return {data:{subscription:{unsubscribe:()=>{unsubscribed=true}}}}}}};
  const states={file,authorized:true,ready:true,busy:true,notice:""};
  const active=ref(true),epoch=ref(0),request=ref(new AbortController()),verifyRef=ref(()=>{}),operation=ref(pending.operationId),pendingSelection=ref(pending);
+ const revokeRef=ref(()=>{});
  const oldRequest=request.current;
- const env={ownerId,active,epoch,request,verifyRef,operation,pendingSelection,window,document,AbortController,createClient:()=>db,
+ const env={ownerId,active,epoch,request,verifyRef,revokeRef,operation,pendingSelection,window,document,AbortController,createClient:()=>db,
   fetch:async()=>{fetchCount++;return {ok:snapshotStatus===200,status:snapshotStatus,json:async()=>({snapshot:{}})}},parseDriveSnapshot:()=>true,
   ...Object.fromEntries(["file","authorized","ready","busy","notice"].map(k=>["set"+k[0].toUpperCase()+k.slice(1),v=>{states[k]=v}]))};
  const cleanup=Function(...Object.keys(env),effect)(...Object.values(env));
@@ -119,4 +120,31 @@ test("cloud upload backgrounding retains only the attempted owner-bound operatio
  assert.match(source,/pendingSelection\.current=\{ownerId,operationId,file:selected\}/);
  assert.match(source,/pendingSelection\.current=null;operation\.current=null;setFile\(null\);setRevision/);
  assert.match(source,/if\(!selected\|\|!active\.current\|\|!ready\|\|request\.current\|\|pendingSelection\.current\)return/);
+});
+
+test("upload authorization failure revokes private render before allowing retry",async()=>{
+ const source=readFileSync(new URL("../app/drive/cloud/CloudFilesWorkspace.tsx",import.meta.url),"utf8");
+ const start=source.indexOf(" const save=async()=>{"),end=source.indexOf("\n return <main",start);
+ assert.ok(start>=0&&end>start);
+ const body=source.slice(start,end)+"\nreturn save;";
+ for(const scenario of ["auth-error","auth-throw","wrong-owner","anonymous","no-user","401","403","network","ok","stale"]){
+  const ownerId="owner-a",file={name:"fixture.txt",type:"text/plain"},busy=false;
+  const ref=current=>({current});
+  const request=ref(null),pendingSelection=ref(null),operation=ref("operation-a"),epoch=ref(0),active=ref(true);
+  let calls=0,revoked=[],notice="",chosen=file,revision=0;
+  const revokeRef=ref(preserve=>{revoked.push(preserve);active.current=false;epoch.current++;request.current?.abort();request.current=null;operation.current=null;chosen=null;if(!preserve)pendingSelection.current=null});
+  const env={ownerId,file,busy,ready:true,request,pendingSelection,operation,epoch,active,revokeRef,AbortController,privateMediaType:x=>x,
+   setBusy(){},setNotice:v=>{notice=v},setFile:v=>{chosen=v},setRevision:f=>{revision=f(revision)},
+   createClient:()=>({auth:{getUser:async()=>{
+    if(scenario==="auth-throw")throw Error("auth transport");
+    if(scenario==="stale"){epoch.current++;active.current=false;request.current.abort()}
+    return {data:{user:scenario==="no-user"?null:{id:scenario==="wrong-owner"?"owner-b":ownerId,is_anonymous:scenario==="anonymous"}},error:scenario==="auth-error"?Error("auth"):null}
+   }}}),fetch:async()=>{calls++;if(scenario==="network")throw Error("network");const status=Number(scenario)||200;return {status,ok:status===200,json:async()=>{if(status!==200)throw Error("non-JSON denial");return {ok:true,item:{id:"operation-a"}}}}}};
+  await Function(...Object.keys(env),body)(...Object.values(env))();
+  if(["auth-error","auth-throw","401","403"].includes(scenario)){assert.deepEqual(revoked,[true]);assert.equal(active.current,false);assert.equal(pendingSelection.current?.ownerId,ownerId);assert.equal(chosen,null)}
+  else if(["wrong-owner","anonymous","no-user"].includes(scenario)){assert.deepEqual(revoked,[false]);assert.equal(active.current,false);assert.equal(pendingSelection.current,null);assert.equal(chosen,null)}
+  else {assert.deepEqual(revoked,[]);if(scenario==="ok"){assert.equal(revision,1);assert.equal(pendingSelection.current,null)}if(scenario==="network"){assert.equal(pendingSelection.current?.operationId,"operation-a");assert.match(notice,/Save not confirmed/)}}
+  assert.equal(calls,["401","403","network","ok"].includes(scenario)?1:0);
+ }
+ assert.match(source,/revokeRef\.current=\(preserve\)=>\{ticket\+\+;clear\(preserve\)/);
 });
