@@ -392,3 +392,47 @@ test("Family travel activity headings outrank a car model mentioned only in the 
  assert.equal(relevance.hudHudPhotoIsRelevant(car,"Compare cars","1. Toyota Supra: A sports car."),true);
  assert.equal(relevance.hudHudPhotoIsRelevant("Ford Mustang car","Compare cars","1. Toyota Supra: A sports car."),false);
 });
+
+test("Incidental landmarks do not hijack explicit family activity narration scenes",()=>{
+ const q="What about Muslim family road trip car?";
+ for(const [narration,expected] of [
+  [
+    "1. **Planning Salah**: Plan prayer near the Empire State Building.\n2. **Halal Food**: Eat near Rockefeller Center.",
+    [
+      "Muslim salah prayer mosque",
+      "halal food meals picnic"
+    ]
+  ],
+  [
+    "**Entertainment & Learning** — read about the Empire State Building.\n**Family Bonding** — talk together near Rockefeller Center.",
+    [
+      "family children educational activities books games",
+      "family bonding together outdoor picnic activities"
+    ]
+  ],
+  [
+    "**Planning Salah**: Plan ahead.\nVisit the Empire State Building before leaving.\n**Family Bonding**: Enjoy time together.",
+    [
+      "Muslim salah prayer mosque",
+      "family bonding together outdoor picnic activities"
+    ]
+  ],
+  [
+    "Empire State Building and Rockefeller Center",
+    [
+      "Empire State Building",
+      "Rockefeller Center"
+    ]
+  ],
+  [
+    "**Planning Salah**: Plan ahead.\n\n**Empire State Building**: Explore the tower.",
+    [
+      "Muslim salah prayer mosque",
+      "Empire State Building"
+    ]
+  ]
+]){
+  const cues=visualTrack.hudHudVisualKeywordCues(q,narration);
+  assert.deepEqual([...new Set(cues.map(cue=>cue.query))],expected,narration);
+ }
+});
