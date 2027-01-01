@@ -28,9 +28,10 @@ const names=[
 ] as const;
 const escaped=(s:string)=>s.split("").map(char=>"\\^$.*+?()[]{}|".includes(char)?"\\"+char:char).join("");
 const named=new RegExp("\\b(?:"+names.map(escaped).join("|")+")\\b","gi");
-export function hudHudNamedSceneTopics(answer:string,limit=12):string[]{
+export function hudHudNamedSceneTopics(answer:string,limit=12,accept:(start:number)=>boolean=()=>true):string[]{
  if(!answer||limit<1)return [];
- const found=[...answer.matchAll(named)].map(match=>match[0]);
+ // Apply scene ownership before unique labels consume the bounded topic budget.
+ const found=[...answer.matchAll(named)].filter(match=>accept(match.index??-1)).map(match=>match[0]);
  const uniq=new Set<string>();
  const result:string[]=[];
  for(const label of found){

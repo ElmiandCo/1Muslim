@@ -452,3 +452,16 @@ test("Discarded incidental vehicle mentions do not consume later exact spoken mo
   assert.ok(!cues.some(cue=>cue.kind==="vehicle"&&cue.start===firstMention),narration);
  }
 });
+
+
+test("Incidental landmarks cannot exhaust the later explicit scene's bounded lookup budget",()=>{
+ const incidental=["Rockefeller Center","Empire State Building","One World Trade Center","Chrysler Building","Flatiron Building","Brooklyn Bridge","Manhattan Bridge","Times Square","Central Park","Grand Central Terminal","New York Public Library","Madison Square Garden","Washington Square Arch","The High Line","Statue of Liberty","Eiffel Tower","Golden Gate Bridge","Grand Canyon","Mount Everest","Niagara Falls"];
+ for(const [heading,subject] of [["Planning Salah","Taj Mahal"],["Halal Food","Big Ben"],["Family Bonding","Machu Picchu"]]){
+  const narration="**"+heading+"**: Plan around "+incidental.join(", ")+".\n**"+subject+"**: Explore this landmark.";
+  const cues=visualTrack.hudHudVisualKeywordCues("What about Muslim family road trip car?",narration);
+  assert.ok(cues.some(cue=>cue.kind==="landmark"&&cue.query===subject&&cue.start===narration.lastIndexOf(subject)),narration);
+  assert.ok(!cues.some(cue=>cue.kind==="landmark"&&cue.start<narration.lastIndexOf(subject)),narration);
+ }
+ const plain=visualTrack.hudHudVisualKeywordCues("Explain famous landmarks","Taj Mahal and Big Ben");
+ assert.deepEqual(plain.filter(cue=>cue.kind==="landmark").map(cue=>cue.query),["Taj Mahal","Big Ben"]);
+});
