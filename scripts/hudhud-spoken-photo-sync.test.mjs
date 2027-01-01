@@ -562,3 +562,19 @@ test("Scene rotations and gallery reject a different rendition of another beat's
  const article="https://example.org/travel";
  assert.equal(reserve({...alias,pageUrl:article},[{...prayer,pageUrl:article},meal],1),false);
 });
+
+
+test("Compound contender retains original source identity and memo invalidates on metadata changes",()=>{
+ const layers=read("app/components/HudHudLayeredPresentation.tsx");
+ const statement=layers.split("\n").find(line=>line.includes('if(src)offer({src,title:item.title,source:item.source'));
+ const item={title:"Halal meal",source:"Commons",pageUrl:"https://commons.wikimedia.org/wiki/File:Prayer.jpg"};
+ let offered;
+ new Function("src","item","offer",statement)("https://mirror.example/prayer.jpg",item,(photo,lane)=>{offered={photo,lane}});
+ assert.equal(offered.photo.pageUrl,item.pageUrl);
+ assert.equal(offered.lane,"scene");
+ assert.equal(spokenPhotos.hudHudPhotoReservedForOtherScene(offered.photo,[{src:"https://img.example/prayer.jpg",pageUrl:item.pageUrl},null],1),true);
+ assert.ok(layers.includes("automaticPhoto?.pageUrl"));
+ assert.ok(layers.includes("syncedPhoto?.pageUrl"));
+ assert.ok(layers.includes("line.content,candidate.pageUrl));"));
+ assert.ok(layers.includes("line.content,item.pageUrl))return false;"));
+});

@@ -499,7 +499,7 @@ export default function HudHudLayeredPresentation({
    (!currentNamedPlace||hudHudSourceMatchesSubject(candidate.title||"",currentNamedPlace))&&
    hudHudPhotoIsRelevant(candidate.title||"",visualQuestion,activeVisualBeat)&&
    hudHudCarBrandMatches(candidate.title||"",activeVisualBeat)&&
-   hudHudApprovedPlaceVisual(candidate.src,visualQuestion,line.content));
+   hudHudApprovedPlaceVisual(candidate.src,visualQuestion,line.content,candidate.pageUrl));
  const lastRelevantPhoto=currentNamedPlace||currentBrand?null:
   hudHudCarryPhotoForScene(perScenePhotos,sceneVisualTopics.map(entry=>entry?.topic),visualIndex,approvedFallback);
  const automaticPhoto=perScenePhotos[visualIndex]||lastRelevantPhoto||
@@ -527,7 +527,7 @@ export default function HudHudLayeredPresentation({
   const approved=all.filter((item):item is Photo=>{
    if(!item?.src||isBlockedPhoto(item.src)||seen.has(hudHudPhotoAssetKey(item.src))||
      hudHudPhotoReservedForOtherScene(item,perScenePhotos,visualIndex)||
-     !hudHudApprovedPlaceVisual(item.src,visualQuestion,line.content))return false;
+     !hudHudApprovedPlaceVisual(item.src,visualQuestion,line.content,item.pageUrl))return false;
    seen.add(hudHudPhotoAssetKey(item.src));
    return true;
   });
@@ -617,14 +617,14 @@ export default function HudHudLayeredPresentation({
    offer(automaticPhoto,"scene");
    for(const item of mediaPhotos){
     const src=safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl);
-    if(src)offer({src,title:item.title,source:item.source},"scene");
+    if(src)offer({src,title:item.title,source:item.source,pageUrl:item.pageUrl},"scene");
    }
    return next;
   }
   offer(automaticPhoto,"scene");
   if(!syncedCue)for(const entry of scenePhotoPool)offer(entry,"rotation");
   return next;
- },[compound,mediaPhotos,automaticPhoto?.src,automaticPhoto?.title,automaticPhoto?.source,syncedPhoto?.src,syncedPhoto?.title,syncedPhoto?.source,syncedCue,
+ },[compound,mediaPhotos,automaticPhoto?.src,automaticPhoto?.title,automaticPhoto?.source,automaticPhoto?.pageUrl,syncedPhoto?.src,syncedPhoto?.title,syncedPhoto?.source,syncedPhoto?.pageUrl,syncedCue,
     scenePhotoPool,rejectedPhotoUrls,failedPhotoUrls,rejectedByOwner,exactBeat,perScenePhotos,visualIndex,
     activeVisualBeat,activeVisualSubject,activeBeatCategory,currentNamedPlace,screenPosterStory,visualQuestion,line.content]);
  // A repeated spoken topic can occur in separate numbered beats. Decode
