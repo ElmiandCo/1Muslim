@@ -465,3 +465,28 @@ test("Incidental landmarks cannot exhaust the later explicit scene's bounded loo
  const plain=visualTrack.hudHudVisualKeywordCues("Explain famous landmarks","Taj Mahal and Big Ben");
  assert.deepEqual(plain.filter(cue=>cue.kind==="landmark").map(cue=>cue.query),["Taj Mahal","Big Ben"]);
 });
+
+
+test("Commons File aliases cannot fill independent narration slots or opening coverage",()=>{
+ const salah={start:0,end:5,spoken:"Salah",query:"Muslim salah prayer mosque",kind:"topic"};
+ const halal={start:10,end:20,spoken:"Halal food",query:"halal food meals picnic",kind:"topic"};
+ const cues=[salah,halal];
+ const prayer=photo("Muslim prayer in a mosque","prayer");
+ const same=(title,id)=>({...photo(title,id),pageUrl:prayer.pageUrl});
+ const alias=same("Halal food picnic","different-host-rendition");
+ const extraPrayer=[same(prayer.title,"small-rendition"),same(prayer.title,"large-rendition")];
+ const meal=photo("Halal meals at a picnic","meal");
+ const key=raw=>raw.replace(/\?width=800$/,"");
+ assert.equal(spokenPhotos.hudHudSharedOpeningCovered([prayer,...extraPrayer],salah.query,key,cues),false);
+ assert.equal(spokenPhotos.hudHudAssignSpokenPhotos(cues,[prayer,alias],key).size,1);
+ const assigned=spokenPhotos.hudHudAssignSpokenPhotos(cues,[prayer,alias,meal],key);
+ assert.equal(assigned.get(salah.query.toLowerCase()),prayer);
+ assert.equal(assigned.get(halal.query.toLowerCase()),meal);
+ assert.deepEqual(spokenPhotos.hudHudReserveSpokenPhotos([prayer,alias,meal],cues,5,key),[prayer,meal]);
+ const noPage={...prayer,pageUrl:undefined};
+ assert.equal(spokenPhotos.hudHudAssignSpokenPhotos(cues,[noPage,prayer,alias],key).size,1);
+ const article="https://example.com/article";
+ const ordinary=[{...prayer,pageUrl:article},{...meal,pageUrl:article}];
+ assert.equal(spokenPhotos.hudHudAssignSpokenPhotos(cues,ordinary,key).size,2);
+ assert.equal(spokenPhotos.hudHudSharedOpeningCovered([prayer,photo(prayer.title,"other"),photo(prayer.title,"third")],salah.query,key,cues),true);
+});

@@ -21,6 +21,30 @@ export function hudHudImageResponseMatches(expected:string,actual:unknown):boole
 
 export type HudHudCueImage={title:string;imageUrl:string;thumbnailUrl?:string;source?:string;pageUrl?:string};
 export type HudHudSpokenPhoto<T extends HudHudCueImage>={cue:HudHudKeywordCue;photo:T};
+/** Resolve both display URL and Commons File page to one original asset
+ * within the candidate pool. Ordinary article pages can contain many images.
+ * Preserve URL aliases even when only one source record supplies a page. */
+function hudHudCueAssetKeys(photos:readonly HudHudCueImage[],assetKey:(url:string)=>string){
+ const parents=new Map<string,string>();
+ const root=(key:string):string=>{
+  let current=key;
+  while(parents.has(current))current=parents.get(current)!;
+  return current;
+ };
+ const pageOwners=new Map<string,string>();
+ for(const photo of photos){
+  const key=assetKey(photo.imageUrl);
+  const page=photo.pageUrl?.startsWith("https://commons.wikimedia.org/wiki/File:")?
+   photo.pageUrl.split("#")[0]:"";
+  if(!key||!page)continue;
+  const earlier=pageOwners.get(page);
+  if(!earlier){pageOwners.set(page,key);continue}
+  const first=root(earlier),current=root(key);
+  if(current!==first)parents.set(current,first);
+ }
+ return (photo:HudHudCueImage)=>root(assetKey(photo.imageUrl));
+}
+
 /** Explore may contain later narration photos or resized copies of one asset.
  * Skip the first planned lookup only when three distinct, already vetted
  * shared photos actually cover that opening subject. */
@@ -30,9 +54,10 @@ export function hudHudSharedOpeningCovered(
  cues:readonly HudHudKeywordCue[]=[]
 ):boolean{
  if(!subject.trim())return false;
+ const identity=hudHudCueAssetKeys(photos,assetKey);
  const seen=new Set<string>();
  for(const photo of photos){
-  const key=assetKey(photo.imageUrl);
+  const key=identity(photo);
   if(!key||seen.has(key)||!photo.title.trim())continue;
   // Apply the same narrated-subject evidence as an actual lookup. A loose
   // catalog caption must not suppress retrieval for a stricter spoken cue.
@@ -216,10 +241,11 @@ export function hudHudReserveSpokenPhotos<T extends HudHudCueImage>(
  const subjects=[...unique.values()];
  // Even a single recognized beat needs reservation before overview photos.
  // With no cues, retain input order but still canonical-deduplicate.
+ const identity=hudHudCueAssetKeys(photos,assetKey);
  const chosen:T[]=[];
  const seen=new Set<string>();
  const add=(photo:T)=>{
-  const key=assetKey(photo.imageUrl);
+  const key=identity(photo);
   if(!key||seen.has(key)||chosen.length>=cap)return false;
   seen.add(key);chosen.push(photo);return true;
  };
@@ -233,7 +259,7 @@ export function hudHudReserveSpokenPhotos<T extends HudHudCueImage>(
  // A generic overview alias must not consume the canonical asset before its
  // segment-specific, vetted caption can be retained. The assignment wins.
  if(opening&&!Array.from(assignments.values()).some(photo=>
-  assetKey(photo.imageUrl)===assetKey(opening.imageUrl)))add(opening);
+  identity(photo)===identity(opening)))add(opening);
  for(const cue of subjects){
   if(chosen.length>=cap)break;
   const candidate=assignments.get(cue.query.trim().replace(/\s+/g," ").toLowerCase());
@@ -255,6 +281,7 @@ export function hudHudAssignSpokenPhotos<T extends HudHudCueImage>(
  cues:readonly HudHudKeywordCue[],photos:readonly T[],
  assetKey:(url:string)=>string=hudHudPhotoAssetKey
 ):Map<string,T>{
+ const identity=hudHudCueAssetKeys(photos,assetKey);
  const assignments=new Map<string,T>();
  const owners=new Map<string,string>();
  const candidates=new Map<string,{key:string;photo:T}[]>();
@@ -270,7 +297,7 @@ export function hudHudAssignSpokenPhotos<T extends HudHudCueImage>(
  for(const [subject,group] of grouped){
   const seen=new Set<string>();
   candidates.set(subject,photos.flatMap(photo=>{
-   const key=assetKey(photo.imageUrl);
+   const key=identity(photo);
    if(!key||seen.has(key)||!group.every(cue=>hudHudPhotoMatchesSpokenCue(photo.title,cue)))return [];
    seen.add(key);return [{key,photo}];
   }));
@@ -330,14 +357,15 @@ export function hudHudNextSpokenPhoto<T extends HudHudCueImage>(
 ):HudHudSpokenPhoto<T>|null{
  const cues=hudHudVisualKeywordCues(question,narration,20);
  if(!Number.isFinite(activeChar)||activeChar<0)return null;
+ const identity=hudHudCueAssetKeys(photos,hudHudPhotoAssetKey);
  const assignments=hudHudAssignSpokenPhotos(cues,photos);
  const current=hudHudSpokenCueAtChar(cues,activeChar);
  const currentPhoto=current&&assignments.get(current.query.trim().replace(/\s+/g," ").toLowerCase());
- const currentAsset=currentPhoto?hudHudPhotoAssetKey(currentPhoto.imageUrl):"";
+ const currentAsset=currentPhoto?identity(currentPhoto):"";
  for(const next of cues){
   if(next.start<=activeChar)continue;
   const photo=assignments.get(next.query.trim().replace(/\s+/g," ").toLowerCase());
-  if(photo&&hudHudPhotoAssetKey(photo.imageUrl)!==currentAsset)return {cue:next,photo};
+  if(photo&&identity(photo)!==currentAsset)return {cue:next,photo};
  }
  return null;
 }
