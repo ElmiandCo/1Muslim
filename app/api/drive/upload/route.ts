@@ -23,6 +23,8 @@ export async function POST(request:Request){
   if(GUEST_MAINTENANCE)return reply({error:"Private cloud unavailable."},503);
   if(request.headers.get("origin")!==new URL(request.url).origin)return reply({error:"Invalid request"},403);
   const owner=request.headers.get("x-drive-owner"),mediaType=privateMediaType(request.headers.get("content-type"));
+  const operationId=request.headers.get("x-drive-operation");
+  if(!operationId||!validPrivateItemId(operationId))return reply({error:"Invalid upload operation"},400);
   if(!validPrivateItemId(owner))return reply({error:"Sign in required"},401);
   if(!mediaType)return reply({error:"Unsupported file type"},415);
   const encoded=request.headers.get("x-drive-name")??"Private%20file";
@@ -37,7 +39,7 @@ export async function POST(request:Request){
   const quota=await db.rpc("claim_search_api_quota",{p_key:"private-cloud-upload:"+owner+":"+new Date().toISOString().slice(0,10),p_max:40,p_window_seconds:86400});
   if(quota.error||quota.data!==true)return reply({error:"Private upload limit reached or unavailable."},429);
   const rpc=async(name:string,args:Record<string,unknown>)=>{const {data,error}=await db.rpc(name,args);if(error)throw Error("Private upload unavailable");return data===true};
-  const result=await savePrivateCloudUpload({owner,bytes,mediaType,filename},{
+  const result=await savePrivateCloudUpload({owner,operationId,bytes,mediaType,filename},{
    newId:randomUUID,digest:data=>createHash("sha256").update(data).digest("hex"),
    decodeText:data=>new TextDecoder("utf-8",{fatal:true}).decode(data),
    verifyImage:async(data,type)=>{
@@ -47,19 +49,19 @@ export async function POST(request:Request){
     await image.stats();return true;
    },
    bucketReady:async()=>{const {data,error}=await db.storage.getBucket(PRIVATE_COLLECTION_BUCKET);return !error&&data?.id===PRIVATE_COLLECTION_BUCKET&&data.public===false},
-   reserve:b=>rpc("hudhud_private_upload_reserve",{p_owner:b.owner,p_id:b.id,p_type:b.mediaType,p_bytes:b.bytes,p_sha:b.sha,p_name:b.displayName}),
-   findReservation:async b=>{const {data,error}=await db.from("hudhud_private_collection_uploads").select("id,owner_id,media_type,byte_count,content_sha256,display_name,aborted_at").eq("owner_id",b.owner).eq("id",b.id).maybeSingle();if(error)throw Error("Private reservation confirmation unavailable");return data},
+   reserve:b=>rpc("hudhud_private_upload_reserve",{p_owner:b.owner,p_id:b.id,p_attempt:b.attempt,p_type:b.mediaType,p_bytes:b.bytes,p_sha:b.sha,p_name:b.displayName}),
+   findReservation:async b=>{const {data,error}=await db.from("hudhud_private_collection_uploads").select("id,owner_id,media_type,byte_count,content_sha256,display_name,aborted_at,attempt_id").eq("owner_id",b.owner).eq("id",b.id).maybeSingle();if(error)throw Error("Private reservation confirmation unavailable");return data},
    put:async(path,data,type)=>{const result=await bucket.upload(path,Buffer.from(data),{contentType:type,upsert:false,cacheControl:"0"});return !result.error&&result.data?.path===path},
    read:async path=>{const {data,error}=await bucket.download(path);if(error||!data||data.size>PRIVATE_UPLOAD_MAX_BYTES)throw Error("Readback unavailable");return new Uint8Array(await data.arrayBuffer())},
-   finish:b=>rpc("hudhud_private_upload_finish",{p_owner:b.owner,p_id:b.id}),
+   finish:b=>rpc("hudhud_private_upload_finish",{p_owner:b.owner,p_id:b.id,p_attempt:b.attempt}),
    findPublished:async b=>{const {data,error}=await db.from("hudhud_private_collection_items").select("id,owner_id,object_path,media_type,byte_count,content_sha256,display_name,deleted_at,created_at").eq("owner_id",b.owner).eq("id",b.id).maybeSingle();if(error)throw Error("Private upload confirmation unavailable");return data},
-   abort:b=>rpc("hudhud_private_upload_abort",{p_owner:b.owner,p_id:b.id}),
+   abort:b=>rpc("hudhud_private_upload_abort",{p_owner:b.owner,p_id:b.id,p_attempt:b.attempt}),
    remove:async path=>{const {error}=await bucket.remove([path]);if(error)throw Error("Private cleanup unavailable")},
-   forget:b=>rpc("hudhud_private_upload_forget",{p_owner:b.owner,p_id:b.id})
+   forget:b=>rpc("hudhud_private_upload_forget",{p_owner:b.owner,p_id:b.id,p_attempt:b.attempt})
   });
   if(result.kind==="saved")return reply({ok:true,item:result.item},201);
   if(result.kind==="invalid")return reply({error:"File content does not match a supported format."},422);
   if(result.kind==="limit")return reply({error:"Private upload capacity reached. Existing files are unchanged."},409);
-  return reply({error:"Cloud save was not confirmed. Refresh your library before retrying. Your device file is unchanged."},503);
+  return reply({error:"Cloud save was not confirmed or capacity is unavailable. Retry the same selection to check its receipt. Your device file is unchanged."},503);
  }catch{return reply({error:"Private cloud upload unavailable"},503)}
 }

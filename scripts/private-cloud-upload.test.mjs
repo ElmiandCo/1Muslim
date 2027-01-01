@@ -21,7 +21,7 @@ test("failed readback aborts unpublished reservation before cleanup",async()=>{c
 test("uncertain or unexpected published row never deleted",async()=>{for(const findPublished of [async()=>{throw Error("network")},async()=>({id:"unexpected"})]){const f=fixture({findPublished});assert.equal((await savePrivateCloudUpload(input,f.deps)).kind,"unavailable");assert.equal(f.calls.includes("remove"),false)}});
 test("canonical paths and safe names",()=>{assert.equal(privateObjectPath(owner,id,"text/plain"),owner+"/"+id+".txt");assert.equal(privateObjectPath("other",id,"image/png"),null);assert.equal(privateMediaName("../private\\file.html","image/png"),"_private_file.png");assert.equal(privateMediaName("take.webm","audio/webm;codecs=opus"),"take.webm")});
 
-function reservationRow(b){return {id:b.id,owner_id:b.owner,media_type:b.mediaType,byte_count:b.bytes,content_sha256:b.sha,display_name:b.displayName,aborted_at:null}}
+function reservationRow(b){return {id:b.id,owner_id:b.owner,media_type:b.mediaType,byte_count:b.bytes,content_sha256:b.sha,display_name:b.displayName,aborted_at:null,attempt_id:b.attempt}}
 test("lost reserve reply recovers only the exact committed binding",async()=>{
  let binding;
  const f=fixture({reserve:async b=>{binding=b;throw Error("lost reply")},findReservation:async()=>reservationRow(binding)});
@@ -45,4 +45,31 @@ test("unconfirmed Storage POST retains an aborted reservation for late-write rec
   assert.equal((await savePrivateCloudUpload(input,f.deps)).kind,"unavailable");
   assert.deepEqual(f.calls,["reserve","abort"]);
  }
+});
+
+test("same explicit operation recovers committed receipt after lost confirmation without duplicate upload",async()=>{
+ const f=fixture(),op={...input,operationId:id};let reads=0;
+ const real=f.deps.findPublished;f.deps.findPublished=async b=>{if(++reads===2)throw Error("lost confirmation");return real(b)};
+ assert.equal((await savePrivateCloudUpload(op,f.deps)).kind,"unavailable");
+ const result=await savePrivateCloudUpload(op,f.deps);assert.equal(result.kind,"saved");assert.equal(result.item.id,id);
+ assert.deepEqual(f.calls,["reserve","put","finish"]);
+ assert.equal((await savePrivateCloudUpload({...op,filename:"different.txt"},f.deps)).kind,"unavailable");
+ assert.deepEqual(f.calls,["reserve","put","finish"]);
+});
+test("same operation cannot adopt a reservation made by a different transport attempt",async()=>{
+ let binding;const other="cccccccc-cccc-cccc-cccc-cccccccccccc";
+ const f=fixture({reserve:async b=>{binding=b;throw Error("lost reply")},findReservation:async()=>({...reservationRow(binding),attempt_id:other})});
+ assert.equal((await savePrivateCloudUpload({...input,operationId:id},f.deps)).kind,"unavailable");assert.deepEqual(f.calls,[]);
+});
+test("explicit operation racing a prior publisher rechecks committed receipt without writing",async()=>{
+ const f=fixture();const op={...input,operationId:id};
+ assert.equal((await savePrivateCloudUpload(op,f.deps)).kind,"saved");
+ let reads=0;const real=f.deps.findPublished;f.deps.findPublished=async b=>++reads===1?null:real(b);
+ f.deps.reserve=async()=>false;
+ assert.equal((await savePrivateCloudUpload(op,f.deps)).kind,"saved");
+ assert.deepEqual(f.calls,["reserve","put","finish"]);
+});
+test("cleanup failure retains the reservation rather than forgetting an unremoved object",async()=>{
+ const f=fixture({read:async()=>new Uint8Array([3]),remove:async()=>{throw Error("cleanup failed")}});
+ assert.equal((await savePrivateCloudUpload(input,f.deps)).kind,"unavailable");assert.deepEqual(f.calls,["reserve","put","abort"]);
 });

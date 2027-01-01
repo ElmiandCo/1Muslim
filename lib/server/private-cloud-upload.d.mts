@@ -1,5 +1,5 @@
-export type UploadInput={owner:string;bytes:Uint8Array;mediaType:unknown;filename:unknown};
-export type UploadBinding={id:string;owner:string;path:string;mediaType:string;displayName:string;bytes:number;sha:string};
+export type UploadInput={owner:string;operationId?:string;bytes:Uint8Array;mediaType:unknown;filename:unknown};
+export type UploadBinding={id:string;attempt:string;owner:string;path:string;mediaType:string;displayName:string;bytes:number;sha:string};
 export type UploadItem={id:string;mediaType:string;displayName:string;bytes:number;createdAt:string};
 export type UploadResult={kind:"unauthorized"|"invalid"|"unavailable"|"limit"}|{kind:"saved";item:UploadItem};
 export function inspectPrivateCloudUpload(input:Omit<UploadInput,"owner">,deps:{verifyImage:(bytes:Uint8Array,type:string)=>Promise<boolean>;decodeText:(bytes:Uint8Array)=>string}):Promise<{mediaType:string;displayName:string;bytes:Uint8Array}|null>;
