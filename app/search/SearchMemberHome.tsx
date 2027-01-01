@@ -2047,6 +2047,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   else{setMember(old=>old?{...old,display_name:next}:old);setDisplayedName(next);setNameEditor(false)}
   setNameSaving(false);
  };
+ // Both entry points use the same confirmed, account-owned sign-out path.
+ const requestSignOut=()=>{if(window.confirm("Sign out of 1Muslim?"))void onSignOut()};
+ const drawerMicStatus=/^(?:Microphone|Tap the microphone|Voice recognition)/.test(voiceError)?voiceError:"";
  const displayName=nameOf(member);
  const coverSetting=member?.avatar_config?.profileCoverUrl;
  const profileCover=typeof coverSetting==="string"&&/^(https:\/\/|\/assets\/)/.test(coverSetting)?coverSetting:
@@ -2055,7 +2058,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   <SearchCinematicRipples/>
   <header className="smhHeader">
    <div className="smhHeaderLeft">{member?.id&&<HomeDrawerHeaderEntry night={night} account={{id:member.id,name:displayName,avatarUrl:avatar(member)}} requestActivity={activity.requestActivity} requestSessionId={activity.requestSessionId} onSelectActivity={selectActivity}
-     onOpenProfile={()=>{if(!profileSlideOpen)runQuestion("show my profile","hudhud")}} onSelectHistory={openHistory} blocked={nameEditor||Boolean(imageStudioPrompt)}/> }<Link className="smhLogo" href="/search" aria-label="One Muslim.Live home"><AnimatedMuslimBrand/><span className="smhLogoLive">.Live</span></Link>
+     onOpenProfile={()=>{if(!profileSlideOpen)runQuestion("show my profile","hudhud")}} onSelectHistory={openHistory} blocked={nameEditor||Boolean(imageStudioPrompt)}
+     hudHudDock={{onListen:ensureMicListening,listening:listening||bargeInActive,disabled:micPermission==="unsupported",status:drawerMicStatus}} onSignOutRequest={requestSignOut}/> }<Link className="smhLogo" href="/search" aria-label="One Muslim.Live home"><AnimatedMuslimBrand/><span className="smhLogoLive">.Live</span></Link>
     {member?.id&&<HudHudVisualMode key={member.id} userId={member.id} night={night} listening={listening}
      speaker={voiceOn} onSound={toggleVoice} channel={visualSpeech} silence={stopAudio} pause={disarmMic}
      listen={ensureMicListening} say={text=>say(text)} error={voiceError}/>}
@@ -2068,7 +2072,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     {canOpenStories&&<button className="smhOrb" type="button" aria-label="Open Stories by HudHud" title="Stories by HudHud" onClick={()=>openStories()}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3Z"/></svg></button>}
     <Link className="smhOrb smhPlus" href="/create" aria-label="Open Creator Studio to add a post" title="Create">+</Link>
     <button className="smhOrb" aria-label="Settings" title="Settings" type="button" onClick={()=>{if(member)runQuestion("show my profile","hudhud");else window.dispatchEvent(new CustomEvent("1muslim:open-settings",{detail:{section:"home"}}))}}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M10 2h4l.6 2.4 1.6.9 2.4-.7 2 3.5-1.8 1.7v1.9l1.8 1.7-2 3.5-2.4-.7-1.6.9L14 20h-4l-.6-2.4-1.6-.9-2.4.7-2-3.5 1.8-1.7v-1.9L3.4 8.6l2-3.5 2.4.7 1.6-.9L10 2Z"/></svg></button>
-    <button className="smhOrb" type="button" onClick={()=>{if(window.confirm("Sign out of 1Muslim?"))void onSignOut()}} aria-label="Sign out" title="Sign out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5"/><path d="M14 8l4 4-4 4M18 12H8"/></svg></button>
+    <button className="smhOrb" type="button" onClick={requestSignOut} aria-label="Sign out" title="Sign out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5"/><path d="M14 8l4 4-4 4M18 12H8"/></svg></button>
    </nav>
   </header>
   {profileSlideOpen&&member&&<HudHudProfileSlide memberId={member.id} name={displayName} username={member.username} hideId={member.hide_1muslim_id}

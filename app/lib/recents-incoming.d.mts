@@ -1,0 +1,15 @@
+export type IncomingRow={id:string;title:string;body:string;avatar:string|null;at:string;unread:boolean;href:string};
+export type IncomingGroup={kind:"messages"|"notifications";rows:IncomingRow[];unread:number|null;latest:number};
+export type IncomingScope={id:string;last:string|null;senders:string[]};
+export function validIncomingId(v:unknown):v is string;
+export function incomingText(v:unknown,max?:number):string;
+export function incomingAvatar(v:unknown,origin?:string):string|null;
+export function notificationDestination(row:unknown):string;
+export function incomingMessageScopes(owner:string,memberships:unknown[],accepted:unknown[],peers:unknown[],profiles:unknown[]):IncomingScope[];
+export function incomingMessageFilter(scopes:IncomingScope[],unread?:boolean):string;
+export function projectIncomingMessages(rows:unknown[],scopes:IncomingScope[],profiles:unknown[],origin?:string):IncomingRow[];
+export type IncomingNotificationEvidence={messages?:unknown[];accepted?:unknown[];memberships?:unknown[];senders?:unknown[]};
+export function isIncomingDmNotification(row:unknown):boolean;
+export function eligibleIncomingNotifications(rows:unknown[],profiles:unknown[],owner:string,evidence?:IncomingNotificationEvidence):unknown[];
+export function projectIncomingNotifications(rows:unknown[],profiles:unknown[],owner:string,origin?:string,evidence?:IncomingNotificationEvidence):IncomingRow[];
+export function decodeIncomingView(value:unknown,owner:string,origin?:string):IncomingGroup[]|null;
