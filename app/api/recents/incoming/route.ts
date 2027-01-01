@@ -36,7 +36,7 @@ async function notifications(db:DB,owner:string):Promise<Group|null>{
  ]);
  if(profile.error||blocks.error||threads.error||own.error||peers.error)return null;
  // Explicit outgoing block check plus restrictive member visibility RLS.
- const hidden=new Set(list(blocks.data).map(row=>row.blocked_id)),visible=list(profile.data).filter(row=>!hidden.has(row.id));
+ const hidden=new Set(list(blocks.data).map(row=>row.blocked_id)),initialVisible=list(profile.data).filter(row=>!hidden.has(row.id));
  const peerRows=list(peers.data);
  // The reference read precedes the eligibility queries. An unsend in
  // that interval must not leave its old text or badge in the projection.
@@ -49,6 +49,18 @@ async function notifications(db:DB,owner:string):Promise<Group|null>{
   const original=originalById.get(row.id);
   return original&&original.conversation_id===row.conversation_id&&original.sender_id===row.sender_id&&row.deleted_at===null;
  });
+ // The final reference read can race with a new block. Recheck actors
+ // once more, including null-actor DM trigger copies resolved to their sender.
+ // Intersect with the original eligible set; never admit a newly visible actor
+ // on an older reference snapshot. A failed eligibility lookup suppresses the group.
+ const finalActorIds=[...new Set(initialVisible.map(row=>row.id).filter(validIncomingId))];
+ const [finalProfiles,finalBlocks]=await Promise.all([
+  finalActorIds.length?db.from("profiles").select(profileFields).in("id",finalActorIds):empty,
+  finalActorIds.length?db.from("dm_blocks").select("blocked_id").eq("blocker_id",owner).in("blocked_id",finalActorIds):empty
+ ]);
+ if(finalProfiles.error||finalBlocks.error)return null;
+ const initiallyVisible=new Set(finalActorIds),finalHidden=new Set(list(finalBlocks.data).map(row=>row.blocked_id));
+ const visible=list(finalProfiles.data).filter(row=>validIncomingId(row.id)&&initiallyVisible.has(row.id)&&!finalHidden.has(row.id));
  const evidence={messages:currentRows,accepted:list(threads.data).map(row=>row.id),memberships:list(own.data),senders:peerRows};
  const complete=!unread.error&&unread.count===unreadRows.length&&peers.count===peerRows.length;
  return {kind:"notifications",rows:projectIncomingNotifications(raw,visible,owner,origin,evidence),unread:complete?eligibleIncomingNotifications(unreadRows,visible,owner,evidence).length:null};

@@ -415,8 +415,8 @@ async function probeNotificationUnsend(source,mode){
      messageReads++;
      result=messageReads>1&&mode==="error"?{data:null,error:{message:"Unavailable"}}:
       {data:messageReads>1&&mode==="unsent"?[]:[messageReads>1&&mode==="identity-change"?{...message,sender_id:blocked}:message],error:null};
-    }else if(table==="profiles")result={data:profiles,error:null};
-    else if(table==="dm_blocks")result={data:[],error:null};
+    }else if(table==="profiles")result=messageReads>1&&mode==="final-profile-error"?{data:null,error:{message:"Unavailable"}}:{data:messageReads>1&&mode==="reverse-late"?[]:profiles,error:null};
+    else if(table==="dm_blocks")result=messageReads>1&&mode==="final-block-error"?{data:null,error:{message:"Unavailable"}}:{data:messageReads>1&&mode==="outgoing-late"?[{blocked_id:peer}]:[],error:null};
     else if(table==="dm_conversations")result={data:[{id:cid}],error:null};
     else if(table==="dm_participants")result=q.user_id===owner?{data:[memberships[0]],error:null}:{data:[peers[0]],count:1,error:null};
     else throw Error("Unexpected table");
@@ -442,4 +442,19 @@ test("late unsend or changed reference suppresses notification preview and unrea
  const failed=await probeNotificationUnsend(source,"error");
  assert.equal(failed.messageReads,2);
  assert.equal(failed.result,null);
+});
+
+test("late block after notification reference recheck suppresses private preview and badge",async()=>{
+ const source=readFileSync(new URL("../app/api/recents/incoming/route.ts",import.meta.url),"utf8");
+ for(const mode of ["reverse-late","outgoing-late"]){
+  const probe=await probeNotificationUnsend(source,mode);
+  assert.equal(probe.messageReads,2);
+  assert.deepEqual(probe.result.rows,[]);
+  assert.equal(probe.result.unread,0);
+ }
+ for(const mode of ["final-profile-error","final-block-error"]){
+  const probe=await probeNotificationUnsend(source,mode);
+  assert.equal(probe.messageReads,2);
+  assert.equal(probe.result,null);
+ }
 });
