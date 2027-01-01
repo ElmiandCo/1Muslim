@@ -86,7 +86,7 @@ export default function HudHudHomeVisualizer({listening,speaking,preparing,pause
   </div>
   {shownLinks.length>0&&<aside className="hhMiddleRelated" aria-label="Related links">
    <span aria-hidden="true" className="hhMiddleRelatedKicker">EXPLORE</span>
-   {shownLinks.map(link=><a key={link.url} href={link.url} target={link.url.startsWith("http")?"_blank":undefined} rel={link.url.startsWith("http")?"noopener noreferrer":undefined} title={link.title}>{link.title.slice(0,25)} <span aria-hidden="true">↗</span></a>)}
+   {shownLinks.map((link:{title:string;url:string})=><a key={link.url} href={link.url} target={link.url.startsWith("http")?"_blank":undefined} rel={link.url.startsWith("http")?"noopener noreferrer":undefined} title={link.title}>{link.title.slice(0,25)} <span aria-hidden="true">↗</span></a>)}
   </aside>}
   {text&&<div className="hhMiddleSpoken" data-speaker={identity} aria-live="polite">
    {identity&&<span className="hhMiddleSpeaker">{identity}</span>}
