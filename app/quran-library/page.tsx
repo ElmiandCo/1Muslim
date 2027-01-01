@@ -2,6 +2,7 @@
 import {useCallback,useEffect,useMemo,useRef,useState,type CSSProperties} from "react";
 import Link from "next/link";
 import "./quran-magazine.css";
+import QuranWordStudy from "./QuranWordStudy";
 import {loadQuranChapter} from "../lib/quran-verses";
 import {createClient} from "../../utils/supabase/client";
 import QuranRecitationStudio from "../components/QuranRecitationStudio";
@@ -21,6 +22,7 @@ export default function QuranMagazine(){
  const [verseNotice,setVerseNotice]=useState("");
  const [playingVerse,setPlayingVerse]=useState<string|null>(null);
  const [audioPaused,setAudioPaused]=useState(false);
+ const [wordSelection,setWordSelection]=useState<{verseKey:string;index:number}|null>(null);
  const audioRef=useRef<HTMLAudioElement|null>(null);
  const audioKey=useRef<string|null>(null);
  const audioAttempt=useRef(0);
@@ -30,8 +32,9 @@ export default function QuranMagazine(){
  const stopPlayback=useCallback(()=>{audioAttempt.current++;audioKey.current=null;const audio=audioRef.current;if(audio){audio.pause();audio.removeAttribute("src");audio.load()}setPlayingVerse(null);setAudioPaused(false)},[]);
  useEffect(()=>{window.addEventListener("1muslim:quran-recitation-studio",stopPlayback);return()=>window.removeEventListener("1muslim:quran-recitation-studio",stopPlayback)},[stopPlayback]);
  useEffect(()=>{const audio=audioRef.current;return()=>{audioAttempt.current++;audioKey.current=null;if(audio){audio.pause();audio.removeAttribute("src");audio.load()}}},[selected]);
- useEffect(()=>{setPlayingVerse(null);setAudioPaused(false);setShowScrollProgress(false);if(progressHideTimer.current)clearTimeout(progressHideTimer.current)},[selected]);
+ useEffect(()=>{setWordSelection(null);setPlayingVerse(null);setAudioPaused(false);setShowScrollProgress(false);if(progressHideTimer.current)clearTimeout(progressHideTimer.current)},[selected]);
  const playVerse=(verse:Verse)=>{
+  setWordSelection(null);
   const audio=audioRef.current;if(!audio)return;
   if(audioKey.current===verse.verse_key&&!audio.paused){audioAttempt.current++;audio.pause();setAudioPaused(true);return}
   const [surah,ayah]=verse.verse_key.split(":").map(Number);
@@ -194,6 +197,12 @@ export default function QuranMagazine(){
  },[selected,verses,loading,renderLimit]);
 
  const textZoom=useQuranTextZoom();
+ const [sizeLanguage,setSizeLanguage]=useState<"ar"|"en">("ar");
+ const [englishZoom,setEnglishZoom]=useState(100);
+ useEffect(()=>{try{const saved=localStorage.getItem("1muslim:quran-english-text-zoom");if(saved!==null&&/^\d+$/.test(saved))setEnglishZoom(Math.max(MIN_QURAN_ZOOM,Math.min(MAX_QURAN_ZOOM,Number(saved))))}catch{}},[]);
+ const displayedZoom=sizeLanguage==="ar"?textZoom.zoom:englishZoom;
+ const sizeLabel=sizeLanguage==="ar"?"Arabic text size":"English text size";
+ const changeTextSize=(value:number)=>{if(sizeLanguage==="ar"){textZoom.commitZoom(value);return}setEnglishZoom(value);try{localStorage.setItem("1muslim:quran-english-text-zoom",String(value))}catch{}};
  const swipeStart=useRef<{x:number;y:number;time:number}|null>(null);
  const onReaderTouchStart=(e:React.TouchEvent)=>{if(e.touches.length!==1){swipeStart.current=null;return}const t=e.touches[0];swipeStart.current={x:t.clientX,y:t.clientY,time:Date.now()}};
  const onReaderTouchEnd=(e:React.TouchEvent)=>{const start=swipeStart.current;swipeStart.current=null;if(!start||e.changedTouches.length!==1)return;const t=e.changedTouches[0],dx=t.clientX-start.x,dy=t.clientY-start.y;if(dx>90&&Math.abs(dx)>Math.abs(dy)*1.5&&Date.now()-start.time<900){stopPlayback();setSelected(null);setFloating(false);window.scrollTo({top:0,behavior:"smooth"})}};
@@ -229,18 +238,18 @@ export default function QuranMagazine(){
   <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg><span>Recite</span></button></div>
  <div className={"qm-progress qm-progress-chapter qm-scroll-progress"+(showScrollProgress?" qm-scroll-progress-visible":"")} aria-hidden={!showScrollProgress}><div className="qm-progress-label"><span>{chapter?.name_simple||"Surah"} · {visited.filter(key=>key.startsWith(selected+":")).length}/{chapter?.verses_count||verses.length} verses visited</span><strong>{Math.round(visited.filter(key=>key.startsWith(selected+":")).length/(chapter?.verses_count||verses.length||1)*100)}%</strong></div><div className="qm-progress-track"><span style={{width:(visited.filter(key=>key.startsWith(selected+":")).length/(chapter?.verses_count||verses.length||1)*100)+"%"}}/></div><div className="qm-progress-label qm-progress-sub"><span>Entire Qur’an · {visited.length.toLocaleString()}/6,236 verses visited</span><strong>{Math.round(visited.length/6236*100)}%</strong></div><div className="qm-progress-track"><span style={{width:(visited.length/6236*100)+"%"}}/></div></div>
  <div className="qm-reader" ref={reader} onScroll={onScroll}
-  style={{"--qm-arabic-scale":textZoom.zoom/100} as CSSProperties}
+  style={{"--qm-arabic-scale":textZoom.zoom/100,"--qm-english-scale":englishZoom/100} as CSSProperties}
   onTouchStart={event=>{onReaderTouchStart(event);textZoom.startPinch(event)}}
   onTouchMove={textZoom.movePinch}
   onTouchEnd={event=>{textZoom.finishPinch();onReaderTouchEnd(event)}}
   onTouchCancel={()=>{swipeStart.current=null;textZoom.finishPinch()}}><div className="qm-readerintro"><span>CHAPTER {selected} · {chapter?.verses_count||verses.length} VERSES</span><h1>{chapter?.name_simple}</h1><div className="qm-text-zoom">
-  <label htmlFor="qm-text-zoom">Arabic text size</label>
+  <button type="button" className="qm-text-size-toggle" onClick={()=>setSizeLanguage(v=>v==="ar"?"en":"ar")} aria-label={sizeLabel+", switch to "+(sizeLanguage==="ar"?"English":"Arabic")+" text size"}>{sizeLabel} <span aria-hidden="true">⇄</span></button>
   <input id="qm-text-zoom" type="range" min={MIN_QURAN_ZOOM} max={MAX_QURAN_ZOOM}
-   value={textZoom.zoom} aria-valuetext={textZoom.zoom+"%"}
-   onChange={event=>textZoom.commitZoom(Number(event.currentTarget.value))}/>
-  <span aria-hidden="true">{textZoom.zoom}%</span>
+   value={displayedZoom} aria-label={sizeLabel} aria-valuetext={displayedZoom+"%"}
+   onChange={event=>changeTextSize(Number(event.currentTarget.value))}/>
+  <span aria-hidden="true">{displayedZoom}%</span>
  </div><div lang="ar" dir="rtl" className="qm-bismillah">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div></div>
- {loading?<p className="qm-status">Loading the Qur’an…</p>:verses.length===0?<p className="qm-status">This chapter is temporarily unavailable. Please try again.</p>:verses.slice(0,renderLimit).map(v=><article className={"qm-verse"+(floating?" is-floating":"")} key={v.verse_key} data-verse={v.verse_key} id={"ayah-"+v.verse_key.replace(":","-")}><div className="qm-verse-tools"><span>{v.verse_key}</span><button type="button" className="qm-verse-play" onClick={()=>playVerse(v)} aria-label={(playingVerse===v.verse_key&&!audioPaused?"Pause":"Play")+" verse "+v.verse_key} aria-pressed={playingVerse===v.verse_key&&!audioPaused}><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">{playingVerse===v.verse_key&&!audioPaused?<><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></>:<path d="M7 4.8v14.4a.8.8 0 0 0 1.2.7l11-7.2a.8.8 0 0 0 0-1.4l-11-7.2a.8.8 0 0 0-1.2.7z"/>}</svg></button><button type="button" className="qm-verse-bookmark" onClick={()=>toggleBookmark(v)} aria-label={(bookmarkScope===bookmarkKey&&bookmarks.includes(v.verse_key)?"Remove bookmark for verse ":"Bookmark verse ")+v.verse_key} aria-pressed={bookmarkScope===bookmarkKey&&bookmarks.includes(v.verse_key)}>{bookmarkScope===bookmarkKey&&bookmarks.includes(v.verse_key)?"★":"☆"}</button><button type="button" onClick={()=>void copyVerse(v)} aria-label={"Copy verse "+v.verse_key}>⧉</button></div><div className={"qm-verse-content"+(englishFirst?" english-first":"")}><p className="qm-verse-arabic" dir="rtl" lang="ar">{v.arabic}</p>{showEnglish&&v.english&&<p className="qm-verse-english">{v.english}</p>}</div></article>)}
+ {loading?<p className="qm-status">Loading the Qur’an…</p>:verses.length===0?<p className="qm-status">This chapter is temporarily unavailable. Please try again.</p>:verses.slice(0,renderLimit).map(v=><article className={"qm-verse"+(floating?" is-floating":"")} key={v.verse_key} data-verse={v.verse_key} id={"ayah-"+v.verse_key.replace(":","-")}><div className="qm-verse-tools"><span>{v.verse_key}</span><button type="button" className="qm-verse-play" onClick={()=>playVerse(v)} aria-label={(playingVerse===v.verse_key&&!audioPaused?"Pause":"Play")+" verse "+v.verse_key} aria-pressed={playingVerse===v.verse_key&&!audioPaused}><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">{playingVerse===v.verse_key&&!audioPaused?<><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></>:<path d="M7 4.8v14.4a.8.8 0 0 0 1.2.7l11-7.2a.8.8 0 0 0 0-1.4l-11-7.2a.8.8 0 0 0-1.2.7z"/>}</svg></button><button type="button" className="qm-verse-bookmark" onClick={()=>toggleBookmark(v)} aria-label={(bookmarkScope===bookmarkKey&&bookmarks.includes(v.verse_key)?"Remove bookmark for verse ":"Bookmark verse ")+v.verse_key} aria-pressed={bookmarkScope===bookmarkKey&&bookmarks.includes(v.verse_key)}>{bookmarkScope===bookmarkKey&&bookmarks.includes(v.verse_key)?"★":"☆"}</button><button type="button" onClick={()=>void copyVerse(v)} aria-label={"Copy verse "+v.verse_key}>⧉</button></div><div className={"qm-verse-content"+(englishFirst?" english-first":"")}><QuranWordStudy verseKey={v.verse_key} text={v.arabic} selectedIndex={wordSelection?.verseKey===v.verse_key?wordSelection.index:null} onSelect={index=>setWordSelection(index===null?null:{verseKey:v.verse_key,index})} onPlayWord={stopPlayback}/>{showEnglish&&v.english&&<p className="qm-verse-english">{v.english}</p>}</div><div className="qm-study-actions" role="group" aria-label={"Study options for verse "+v.verse_key}><a href={"https://quran.com/"+v.verse_key+"/tafsirs/en-tafisr-ibn-kathir"} target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1v14"/></svg>Tafsir <span aria-hidden="true">↗</span></a><button type="button" title="Open chapter recording studio" aria-label={"Open chapter recording studio for verse "+v.verse_key} onClick={()=>{setWordSelection(null);window.dispatchEvent(new CustomEvent("1muslim:quran-recitation-studio",{detail:{chapter:Number(v.verse_key.split(":")[0]),mode:"record"}}))}}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>Recording</button></div></article>)}
  <footer className="qm-site-footer" aria-label="1Quran footer">
   <div className="qm-site-footer-title">1MUSLIM <span aria-hidden="true">✦</span> 1QURAN</div>
   <nav className="qm-site-footer-links" aria-label="Footer navigation"><Link href="/qibla/studio">EDITORIAL STUDIO</Link><Link href="/qibla/command">COMMAND CENTER</Link><Link href="/qibla/newsroom/apply">CONTRIBUTE</Link><Link href="/">1MUSLIM HOME</Link><Link href="/terms">TERMS &amp; CONDITIONS</Link><Link href="/privacy">PRIVACY POLICY</Link><Link href="/data-policy">DATA POLICY</Link></nav>
