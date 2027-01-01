@@ -50,7 +50,28 @@ async function exercise(browser,mobile,path,returnCase=null,historyCase="initial
   await page.addInitScript(({profileReturn})=>{
    if(location.hostname!=="127.0.0.1")return;
    if(profileReturn&&location.pathname==="/onboarding")sessionStorage.setItem("1muslim:auth-return","/search");
-   const probe={mode:"defer",calls:0,pending:null,tracks:[],recognizer:null};
+   const probe={mode:"defer",calls:0,pending:null,tracks:[],recognizer:null,rejectPreferred:false,discardData:false,preferredRejected:0,nativeFallbacks:0};
+   // Use the actual native recorder and silent fixture stream. Only the
+   // explicitly selected capability or empty-output fault is injected.
+   const NativeRecorder=window.MediaRecorder;
+   if(NativeRecorder){
+    class FixtureRecorder extends NativeRecorder {
+     static isTypeSupported(type){
+      if(probe.rejectPreferred&&type==="audio/mp4")return true;
+      return typeof NativeRecorder.isTypeSupported==="function"&&NativeRecorder.isTypeSupported(type);
+     }
+     constructor(stream,options){
+      if(probe.rejectPreferred&&options?.mimeType){
+       probe.preferredRejected++;
+       throw new DOMException("Fixture preferred format rejected","NotSupportedError");
+      }
+      super(stream,options);
+      if(probe.rejectPreferred)probe.nativeFallbacks++;
+      if(probe.discardData)this.addEventListener("dataavailable",event=>event.stopImmediatePropagation(),true);
+     }
+    }
+    Object.defineProperty(window,"MediaRecorder",{configurable:true,value:FixtureRecorder});
+   }
    class FixtureRecognition {
     start(){probe.recognizer=this}
     stop(){}
@@ -205,7 +226,33 @@ async function exercise(browser,mobile,path,returnCase=null,historyCase="initial
   await historyBox.waitFor();
   assert.equal(await historyBox.isChecked(),false,tag+" interrupted unsaved opt-in stays off");
   assert.equal(await page.evaluate(()=>window.releaseShahadaProbe.calls),6,tag+" preference check does not capture");
+  // A listed format can still be rejected by the constructor. Recover
+  // using the already granted stream, not another permission request.
+  await page.evaluate(()=>{window.releaseShahadaProbe.rejectPreferred=true});
+  await tap(start);
+  await button("Pause").waitFor();
+  await page.waitForFunction(()=>Boolean(window.releaseShahadaProbe.recognizer));
+  const fallback=await page.evaluate(()=>{const p=window.releaseShahadaProbe;return {calls:p.calls,rejected:p.preferredRejected,native:p.nativeFallbacks,live:p.tracks.at(-1)?.readyState}});
+  assert.deepEqual(fallback,{calls:7,rejected:1,native:1,live:"live"},tag+" preferred rejection reuses a single granted stream");
+  await tap("Pause");
+  await page.waitForFunction(()=>window.releaseShahadaProbe.tracks.every(t=>t.readyState==="ended"));
+  // Native stop still fires, but no audio chunks reach the application.
+  // Final synthetic recognition must not initiate any private write.
+  await page.evaluate(()=>{const p=window.releaseShahadaProbe;p.rejectPreferred=false;p.discardData=true});
+  await tap(start);
+  await button("Pause").waitFor();
+  await page.waitForFunction(()=>Boolean(window.releaseShahadaProbe.recognizer));
+  await page.evaluate(()=>window.releaseShahadaProbe.recognizer.emit("I bear witness that there is no deity worthy of worship except Allah, and I bear witness that Muhammad is the Messenger of Allah.",true));
+  await status(/Couldn't identify the recorded audio format|We couldn't capture your audio/);
+  await page.waitForFunction(()=>window.releaseShahadaProbe.tracks.every(t=>t.readyState==="ended")&&window.releaseShahadaProbe.recognizer===null);
+  assert.equal(await page.evaluate(()=>window.releaseShahadaProbe.calls),8,tag+" no implicit restart after empty recording");
+  assert.deepEqual(writes,[],tag+" empty recording does not finalize or persist history");
+  await page.evaluate(()=>{window.releaseShahadaProbe.discardData=false});
+  await tap(start);
+  await button("Pause").waitFor();
+  assert.equal(await page.evaluate(()=>window.releaseShahadaProbe.calls),9,tag+" can restart after empty recording");
   await tap("Type declaration");
+  await page.waitForFunction(()=>window.releaseShahadaProbe.tracks.every(t=>t.readyState==="ended"));
   await root.getByRole("textbox",{name:/Type your Shahada/}).waitFor();
   assert.equal(await button("Continue →").isEnabled(),false,tag+" incomplete typed fallback cannot submit");
   assert.deepEqual(writes,[],tag+" no app API, profile, or vault writes");
