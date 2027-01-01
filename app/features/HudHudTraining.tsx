@@ -56,7 +56,7 @@ export default function HudHudTraining(){
     operation.current++;accountId.current=session?.user.id??null;setSaving(false);
     setAccount(null);setDone([]);setPassed(false);setInput("");setNotice("");
     recognition.current?.abort();recognition.current=null;setListening(false);
-    void load();
+    window.setTimeout(()=>{if(live)void load()},0);
    }
   });
   return()=>{live=false;revision++;operation.current++;subscription.unsubscribe();recognition.current?.abort();recognition.current=null;};
@@ -64,6 +64,7 @@ export default function HudHudTraining(){
  function choose(i:number){recognition.current?.abort();recognition.current=null;setListening(false);setIndex(i);setInput("");setNotice("");setPassed(false);}
  async function submit(value:string){
   if(!account||saving||passed)return;
+  recognition.current?.abort();recognition.current=null;setListening(false);
   if(![lesson.command,lesson.alternative].some(command=>normalize(command)===normalize(value))){
    setNotice("Not quite. Try the example command or choose the broad search view.");return;
   }
