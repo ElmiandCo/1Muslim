@@ -2121,7 +2121,7 @@ test("Invalidated image revision probes cannot certify or clear a replacement ge
  const source=readFileSync(new URL("../app/search/useHudHudTopicImages.ts",import.meta.url),"utf8");
  const clear=source.match(/export function clearVisualCache\(revision\?:string\)\{[\s\S]*?\n\}/)?.[0]
   .replace("export function clearVisualCache(revision?:string)","function clearVisualCache(revision)");
- const probe=source.match(/function currentRevision\(\)\{[\s\S]*?\n\}/)?.[0].replace(" as string","");
+ const probe=source.match(/function currentRevision\(\)\{[\s\S]*?\n\}/)?.[0].replace(" as string","").replace("new Promise<string>","new Promise").replace("(revision:string)","(revision)");
  assert.ok(clear&&probe);
  const requests=[];
  const fakeFetch=()=>new Promise(resolve=>requests.push(revision=>resolve({ok:true,json:async()=>({revision})})));
