@@ -578,3 +578,28 @@ test("Compound contender retains original source identity and memo invalidates o
  assert.ok(layers.includes("line.content,candidate.pageUrl));"));
  assert.ok(layers.includes("line.content,item.pageUrl))return false;"));
 });
+
+
+test("Final Home eligibility retains approved original-asset evidence before spoken reservation",()=>{
+ const source=read("app/search/useHudHudTopicImages.ts");
+ const start=source.lastIndexOf(" const seen=new Set<string>();");
+ const end=source.indexOf(" // Overview/Explore images",start);
+ assert.ok(start>=0&&end>start);
+ const filter=new Function("combined","safeGalleryUrl","hudHudPhotoAssetKey","sourceEligible",
+  "hudHudApprovedPlaceVisual","question","answer",source.slice(start,end).replace("new Set<string>()","new Set()")+"\nreturn eligible;");
+ const prayer=photo("Muslim prayer in a mosque","prayer-evidence");
+ const article={...prayer,pageUrl:"https://example.com/article"};
+ const alias={...photo("Halal food meals picnic","same-prayer-mirror"),pageUrl:prayer.pageUrl};
+ const meal=photo("Halal food meals picnic","real-meal-evidence");
+ const rejected={...prayer,pageUrl:"https://example.com/rejected"};
+ const filtered=filter([article,rejected,prayer,prayer,alias,meal],x=>x,
+  filmstripModule.exports.hudHudPhotoAssetKey,()=>true,(_url,_q,_a,page)=>page!==rejected.pageUrl,"family trip","");
+ assert.deepEqual(filtered,[article,prayer,alias,meal]);
+ const cues=[
+  {start:0,end:5,spoken:"Salah",query:"Muslim salah prayer mosque",kind:"topic"},
+  {start:10,end:20,spoken:"Halal food",query:"halal food meals picnic",kind:"topic"}
+ ];
+ const assigned=spokenPhotos.hudHudAssignSpokenPhotos(cues,filtered);
+ assert.equal(assigned.get(cues[1].query),filtered[3]);
+ assert.equal(spokenPhotos.hudHudAssignSpokenPhotos(cues,filtered.slice(0,3)).size,1);
+});

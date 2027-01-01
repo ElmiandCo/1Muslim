@@ -303,7 +303,11 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
   // must not consume a narrated slot or hide distinct valid thumbnails.
   const src=safeGalleryUrl(photo.imageUrl)||safeGalleryUrl(photo.thumbnailUrl);
   const identity=src?hudHudPhotoAssetKey(src):"";
-  const candidateKey=JSON.stringify([identity,(photo.title||"").trim().toLowerCase()]);
+  // Preserve vetted source evidence until the shared original-asset reservation.
+  // A generic article record can precede a Commons File record for the same
+  // rendition and caption; dropping the latter loses the cross-host alias.
+  const candidateKey=JSON.stringify([identity,(photo.title||"").trim().toLowerCase(),
+   photo.pageUrl,photo.source,photo.imageUrl,photo.thumbnailUrl]);
   if(!sourceEligible(photo)||!identity||seen.has(candidateKey)||!src||
    !hudHudApprovedPlaceVisual(src,question,answer,photo.pageUrl))return [];
   seen.add(candidateKey);return [{...photo,imageUrl:src}];
