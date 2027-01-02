@@ -118,6 +118,7 @@ test('short structured scene drafts are no-provider and confirmation requires se
  assert.equal(d.prepareSceneDraft(b.lease,sceneSpec()),draft);
  assert.deepEqual(d.confirmSceneDraft(b.lease,draft,'accept'),{kind:'creative-confirmed',sceneRevision:1,providerDispatch:false});
  assert.equal(d.confirmSceneDraft(b.lease,draft,'accept').kind,'unavailable');
+ assert.equal(d.prepareSceneDraft(b.lease,sceneSpec()).kind,'unavailable');
 });
 test('revisions, ambiguous changes, wrong owner, rejection and speech cancellation fail closed',()=>{
  const d=director(),a=d.advance(event({kind:'atlas-video',phase:'settled'}));
@@ -129,6 +130,7 @@ test('revisions, ambiguous changes, wrong owner, rejection and speech cancellati
  assert.equal(d.prepareSceneDraft(a.lease,sceneSpec()).kind,'unavailable');
  assert.equal(d.confirmSceneDraft({...a.lease,ownerId:'foreign'},next,'accept').kind,'unavailable');
  assert.equal(d.confirmSceneDraft(a.lease,next,'reject').kind,'creative-rejected');
+ assert.equal(d.prepareSceneDraft(a.lease,sceneSpec({sceneRevision:2,camera:'Close-up'})).kind,'unavailable');
  const newer=d.prepareSceneDraft(a.lease,sceneSpec({sceneRevision:3}));
  d.advance(event({turn:2,sequence:0,phase:'cancel'}));
  assert.equal(d.confirmSceneDraft(a.lease,newer,'accept').kind,'unavailable');
