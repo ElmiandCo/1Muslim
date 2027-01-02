@@ -685,3 +685,19 @@ test("Home retains original source identity when two narrated scenes receive mir
    choices=>allocateHudHudBeatPhotos(choices,key)),want);
  }
 });
+
+
+test("Commons alternate File page routes cannot duplicate a narrated original",()=>{
+ const {hudHudCommonsFileIdentity,hudHudPhotoPoolIdentity}=filmstripModule.exports;
+ for(const [url,expected] of [["https://commons.wikimedia.org/wiki/File:Prayer_Mat.jpg","https://commons.wikimedia.org/wiki/File:Prayer_Mat.jpg"],["https://commons.wikimedia.org/w/index.php?title=File%3APrayer+Mat.jpg","https://commons.wikimedia.org/wiki/File:Prayer_Mat.jpg"],["https://commons.wikimedia.org/w/index.php?title=File%3APrayer_Mat.jpg&action=view","https://commons.wikimedia.org/wiki/File:Prayer_Mat.jpg"],["https://commons.wikimedia.org/wiki/File%3APrayer%20Mat.jpg","https://commons.wikimedia.org/wiki/File:Prayer_Mat.jpg"],["https://commons.wikimedia.org/w/index.php?title=File%3APrayer_mat.jpg","https://commons.wikimedia.org/wiki/File:Prayer_mat.jpg"],["https://commons.wikimedia.org/w/index.php?title=File%3APrayer_Mat.jpg&title=File%3AMeal.jpg",null],["https://commons.wikimedia.org/w/index.php?title=Prayer",null],["https://commons.wikimedia.org/w/index.php?title=File%3APrayer_Mat.jpg&action=edit",null],["https://commons.wikimedia.org/w/index.php?title=File%3APrayer_Mat.jpg&action=view&action=edit",null],["https://commons.wikimedia.org.example.com/w/index.php?title=File%3APrayer_Mat.jpg",null],["https://commons.wikimedia.org/w/index.php?title=File%3APrayer%2520Mat.jpg","https://commons.wikimedia.org/wiki/File:Prayer%2520Mat.jpg"],["https://commons.wikimedia.org/wiki/File:",null]])assert.equal(hudHudCommonsFileIdentity(url),expected,url);
+ const prayer={...photo("Muslim prayer in a mosque","route-prayer"),pageUrl:"https://commons.wikimedia.org/wiki/File:Prayer_Mat.jpg"};
+ const mirror={...photo("Halal food picnic","route-mirror"),pageUrl:"https://commons.wikimedia.org/w/index.php?title=File%3APrayer+Mat.jpg"};
+ const meal=photo("Halal food picnic","route-meal");
+ const identity=hudHudPhotoPoolIdentity([prayer,mirror,meal]);
+ assert.equal(identity(prayer),identity(mirror));
+ assert.notEqual(identity(prayer),identity(meal));
+ const cues=[{start:0,end:5,spoken:"Salah",query:"Muslim salah prayer mosque",kind:"topic"},
+  {start:10,end:20,spoken:"Halal food",query:"halal food meals picnic",kind:"topic"}];
+ assert.equal(spokenPhotos.hudHudAssignSpokenPhotos(cues,[prayer,mirror]).size,1);
+ assert.equal(spokenPhotos.hudHudAssignSpokenPhotos(cues,[prayer,mirror,meal]).get(cues[1].query),meal);
+});

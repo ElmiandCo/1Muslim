@@ -107,8 +107,17 @@ export function hudHudCommonsFileIdentity(raw?:string):string|null{
  try{
   const url=new URL(raw);
   if(url.protocol!=="https:"||url.hostname!=="commons.wikimedia.org"||
-   url.username||url.password||url.port||!url.pathname.startsWith("/wiki/File:"))return null;
-  const title=decodeURIComponent(url.pathname.slice("/wiki/File:".length))
+   url.username||url.password||url.port)return null;
+  // Commons also links to File pages through its index.php title route.
+  // Decode a path once; URLSearchParams already decodes the query title.
+  // Accept only the File namespace, never articles or ambiguous selectors.
+  const pageTitle=url.pathname.startsWith("/wiki/")?decodeURIComponent(url.pathname.slice("/wiki/".length)):
+   url.pathname==="/w/index.php"&&url.searchParams.getAll("title").length===1&&
+   url.searchParams.getAll("action").length<=1&&
+   (!url.searchParams.has("action")||url.searchParams.get("action")==="view")?
+   url.searchParams.get("title")||"":"";
+  if(!pageTitle.startsWith("File:"))return null;
+  const title=pageTitle.slice("File:".length)
    .normalize("NFC").replace(/[ _]+/g," ").trim();
   if(!title)return null;
   const canonical=title.replace(/^[a-z]/,letter=>letter.toUpperCase()).replace(/ /g,"_");
