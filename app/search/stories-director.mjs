@@ -58,9 +58,34 @@ function withinSceneBudget(project,scenes){
 }
 export function proposeStoriesSceneEdit(project,sceneId,raw){
  if(project?.mode!=="video"||!Array.isArray(project.scenes)||typeof sceneId!=="string"||!sceneId||!sceneText(raw,600))return sceneEditError("Select a scene and give a specific direction.");
+ let text=raw.trim().replace(/^(?:hey[ ,]+)?hud\s*hud[,:\s]+/i,"").replace(/^please\s+/i,"").replace(/[.!?]+$/,"").trim();
+ // Resolve numbered targets against this exact storyboard before review.
+ // Never silently reinterpret "scene 2" as the selected scene.
+ const keep=text.match(/^keep (?:scene|shot) (\d{1,2}),\s*(.+)$/i);
+ if(keep)text=keep[2];
+ const targeted=text.match(/^(change|edit|rewrite) (?:scene|shot) (\d{1,2}) to (.+)$/i);
+ const cameraTarget=text.match(/^(change|set|make) (?:the )?camera(?: angle)? (?:of|for|in) (?:scene|shot) (\d{1,2}) to (.+)$/i);
+ const lightingTarget=text.match(/^(change|set) (?:the )?lighting (?:of|for|in) (?:scene|shot) (\d{1,2}) to (.+)$/i);
+ const nightTarget=text.match(/^make (?:scene|shot) (\d{1,2}) nighttime$/i);
+ const durationTarget=text.match(/^(shorten|lengthen|make) (?:scene|shot) (\d{1,2})(?: to)? (\d{1,2}) seconds?$/i);
+ const explicit=targeted||cameraTarget||lightingTarget||nightTarget||durationTarget;
+ if(explicit){
+  const index=Number(nightTarget?nightTarget[1]:explicit[2])-1;
+  const target=project.scenes[index];
+  if(!target||typeof target.id!=="string"||!target.id)return sceneEditError("That scene does not exist.");
+  if(keep){
+   const preserved=project.scenes[Number(keep[1])-1];
+   if(!preserved||typeof preserved.id!=="string"||!preserved.id||preserved.id===target.id||
+     project.scenes.filter(s=>s.id===preserved.id).length!==1)return sceneEditError("Choose distinct current scenes to keep and edit.");
+  }
+  sceneId=target.id;
+  text=targeted?"change action to "+targeted[3]:cameraTarget?"change camera angle to "+cameraTarget[3]:
+   lightingTarget?"change lighting to "+lightingTarget[3]:nightTarget?"make it nighttime":
+   durationTarget[1].toLowerCase()==="make"?"make it "+durationTarget[3]+" seconds":durationTarget[1]+" that to "+durationTarget[3]+" seconds";
+ }else if(keep)return sceneEditError("Specify which numbered scene to change.");
  const matches=project.scenes.filter(s=>s.id===sceneId);
  if(matches.length!==1)return sceneEditError("Select one current scene first.");
- const scene=matches[0],text=raw.trim().replace(/^(?:hey[ ,]+)?hud\s*hud[,:\s]+/i,"").replace(/^please\s+/i,"").replace(/[.!?]+$/,"").trim();
+ const scene=matches[0];
  const camera=text.match(/^(?:change|set|make) (?:the )?camera(?: angle)? to (.+)$/i);
  const lighting=text.match(/^(?:change|set) (?:the )?lighting to (.+)$/i);
  const night=/^make (?:it|this scene) nighttime$/i.test(text);

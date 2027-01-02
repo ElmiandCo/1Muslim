@@ -54,3 +54,21 @@ test('interim review speech preserves the pending proposal but conflicting instr
  const a=apply(p,fresh,true);assert.equal(a.project.scenes[0],p.scenes[0]);assert.equal(a.project.scenes[1].support.camera,'close-up');
  assert.equal(reviewCommand('undo edit'),'undo');assert.equal(undo(a.project,a),p);
 });
+
+test('explicit numbered scene directions switch the review target without touching the selected scene',()=>{
+ const p=storyboard(),q=propose(p,"one","Keep scene 1, change camera angle of scene 2 to close-up.");
+ assert.equal(q.kind,"scene-edit");assert.equal(q.sceneId,"two");assert.equal(q.before,"Wide");assert.equal(q.after,"close-up");
+ const a=apply(p,q,true);assert.equal(a.project.scenes[0],p.scenes[0]);assert.equal(a.project.scenes[1].support.dialogue,"Keep me");assert.equal(a.project.scenes[1].support.camera,"close-up");assert.equal(a.project.story,p.story);
+ assert.equal(undo(a.project,a),p);
+ const n=propose(p,"two","make scene 1 nighttime");assert.equal(n.sceneId,"one");assert.equal(apply(p,n,true).project.scenes[0].direction.lighting,"Nighttime");
+ const t=propose(p,"one","shorten shot 2 to 3 seconds");assert.equal(t.sceneId,"two");assert.equal(apply(p,t,true).project.scenes[1].frames,72);
+ const act=propose(p,"one","rewrite scene 2 to Pause at the doorway");assert.equal(act.sceneId,"two");assert.equal(apply(p,act,true).project.scenes[1].description,"Pause at the doorway");
+});
+test('missing, conflicting, duplicate or reordered numbered targets cannot apply to a different scene',()=>{
+ const p=storyboard();
+ for(const cmd of ["make scene 0 nighttime","make scene 3 nighttime","keep scene 1, make scene 1 nighttime","keep scene 3, make scene 2 nighttime","keep scene 1, make it nighttime","change camera angle of scene 3 to close-up"])assert.equal(propose(p,"one",cmd).kind,"unavailable");
+ const duplicate={...p,scenes:[p.scenes[0],{...p.scenes[1],id:"one"}]};
+ assert.equal(propose(duplicate,"one","make scene 2 nighttime").kind,"unavailable");
+ const q=propose(p,"one","make scene 2 nighttime");p.scenes.reverse();
+ assert.equal(apply(p,q,true),null);
+});
