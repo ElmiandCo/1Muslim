@@ -28,7 +28,7 @@ test("Any real follow-up with Voice ON releases the landing mute gate",()=>{
  assert.equal(hudHudReleaseIntroForAnswer("Here",false),false);
 });
 
-test("Home editors can swipe any number of storyboard scenes and restart the selected voice",()=>{
+test("Home editors can explicitly select any storyboard scene and restart its voice; still-photo swipes stay independent",()=>{
  const member=src("app/search/SearchMemberHome.tsx");
  const guest=src("app/search/SearchGuestHudHudHome.tsx");
  const stack=src("app/search/SearchHudHudCardStack.tsx");
@@ -39,7 +39,13 @@ test("Home editors can swipe any number of storyboard scenes and restart the sel
  assert.ok(stage.includes('aria-label="Previous presentation slide"'));
  assert.ok(stage.includes('aria-label="Next presentation slide"'));
  assert.ok(stage.includes("onTouchStart={touchBegin} onTouchEnd={touchFinish}"));
- assert.ok(stage.includes("if(staticHomeMedia){go(dx<0?1:-1);return}"));
+ const touch=stage.slice(stage.indexOf("const touchFinish="),stage.indexOf("const bringForward="));
+ assert.match(touch,/\["photo","generated","topic","none"\]\.includes\(mediaKind\)&&!videoMode/);
+ assert.match(touch,/if\(mediaExpanded\)nextPhotoPage\(dx<0\?1:-1\);\s*else swipePhoto\(dx<0\?1:-1\);\s*return;/);
+ const go=stage.slice(stage.indexOf("const go="),stage.indexOf("const keyNav="));
+ assert.match(go,/if\(staticHomeMedia&&scenes\.length>1\)/);
+ assert.match(go,/const next=Math\.max\(0,Math\.min\(scenes\.length-1,chosen\+direction\)\)/);
+ assert.match(go,/if\(onSelectSlide\)onSelectSlide\(next\)/);
  assert.ok(stage.includes("if(!browsing||staticHomeMedia||videoPlaying||showMediaInfo)return"));
  assert.ok(stage.includes("if(onSelectSlide)onSelectSlide(next)"));
  assert.ok(stage.includes("onPlayFrom?.(chosen)"));
