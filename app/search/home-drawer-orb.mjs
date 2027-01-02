@@ -49,14 +49,14 @@ const shifted=(a,b)=>!a||Math.abs(a.x-b.x)>1||Math.abs(a.y-b.y)>1||Math.abs(a.r-
  * Without top-layer support or a unique visible source, the real Talk button
  * remains accessible as text. Never mount a fake orb. */
 export function mountDrawerOrbFlight({root,target,panel,isBlocked}){
- let active=null,frame=0,disposed=false,closing=false,returnAt=0,returnFrom=null,returnPanel=null;
+ let active=null,frame=0,disposed=false,closing=false,pageSuspended=false,returnAt=0,returnFrom=null,returnPanel=null;
  let from=null,last=null,lastPanel=null,lastTarget=null,startAt=0,lastMeasure=-Infinity,nextLookup=0;
  let settleTarget=null,settleSince=0;
  const resetSettling=()=>{settleTarget=null;settleSince=0};
  const motion=window.matchMedia("(prefers-reduced-motion: reduce)");
  const viewport=()=>{const v=window.visualViewport,left=v?.offsetLeft||0,top=v?.offsetTop||0;
   return {left,top,right:left+(v?.width||document.documentElement.clientWidth),bottom:top+(v?.height||window.innerHeight)}};
- const blocked=()=>document.hidden||!root.isConnected||isBlocked();
+ const blocked=()=>pageSuspended||document.hidden||!root.isConnected||isBlocked();
  const release=()=>{
   const old=active;active=null;target.removeAttribute(present);
   if(!old)return;
@@ -69,15 +69,27 @@ export function mountDrawerOrbFlight({root,target,panel,isBlocked}){
  };
  const dispose=()=>{if(disposed)return;disposed=true;cancelAnimationFrame(frame);release();
   document.removeEventListener("visibilitychange",onHidden);
-  window.removeEventListener("pagehide",dispose);
+  window.removeEventListener("pagehide",onPageHide);
+  window.removeEventListener("pageshow",onPageShow);
  };
  // Backgrounding cancels visual work immediately but is not an unmount.
  // Reacquire only the canonical renderer when a still-open drawer returns.
  const onHidden=()=>{
-  if(disposed)return;
+  if(disposed||pageSuspended)return;
   cancelAnimationFrame(frame);
   if(document.hidden){release();resetSettling();if(closing)dispose();return}
   lastMeasure=-Infinity;nextLookup=0;schedule();
+ };
+ // A persisted pagehide freezes a still-mounted document in browser history.
+ // Release the visual lease, but let the exact same controller recover on pageshow.
+ const onPageHide=event=>{
+  if(!event.persisted||closing){dispose();return}
+  pageSuspended=true;cancelAnimationFrame(frame);release();resetSettling();
+ };
+ const onPageShow=()=>{
+  if(disposed||!pageSuspended)return;
+  pageSuspended=false;lastMeasure=-Infinity;nextLookup=0;
+  if(!document.hidden)schedule();
  };
  const source=()=>{
   const matches=Array.from(root.querySelectorAll(".hhPanes > .hhFlight > .shcNanoIdleLayer")).filter(layer=>{
@@ -105,7 +117,7 @@ export function mountDrawerOrbFlight({root,target,panel,isBlocked}){
   catch{release();return false}
   target.setAttribute(present,"true");return true;
  };
- const schedule=()=>{if(!disposed)frame=requestAnimationFrame(tick)};
+ const schedule=()=>{if(!disposed&&!pageSuspended)frame=requestAnimationFrame(tick)};
  function tick(now){
   if(disposed)return;
   if(blocked()){release();resetSettling();if(closing||!root.isConnected)dispose();else if(!document.hidden)schedule();return}
@@ -170,7 +182,8 @@ export function mountDrawerOrbFlight({root,target,panel,isBlocked}){
   last=pose;lastPanel=pb;schedule();
  }
  document.addEventListener("visibilitychange",onHidden);
- window.addEventListener("pagehide",dispose);
+ window.addEventListener("pagehide",onPageHide);
+ window.addEventListener("pageshow",onPageShow);
  schedule();
  return {close(){
   if(disposed||closing)return;

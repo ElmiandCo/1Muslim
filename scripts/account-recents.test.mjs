@@ -431,7 +431,8 @@ test("drawer moves existing renderer only, cleans top layer and retains real cal
  assert.match(flight,/matches\.length===1/);
  assert.match(flight,/entry\.layer\.showPopover\(\)/);
  assert.match(flight,/old\.layer\.hidePopover\(\)/);
- assert.match(flight,/window\.addEventListener\("pagehide",dispose\)/);
+ assert.match(flight,/window\.addEventListener\("pagehide",onPageHide\)/);
+ assert.match(flight,/window\.addEventListener\("pageshow",onPageShow\)/);
  assert.match(flight,/motion\.matches\?1:/);
  assert.match(flight,/!inBounds\(tb,pb\)/);
  assert.doesNotMatch(flight,/cloneNode\(|appendChild\(|getUserMedia\(|new AudioContext|fetch\(/);
@@ -473,7 +474,7 @@ function exerciseMovingDock(mount, reduced=false, supportsAnimations=true, retir
  const root={isConnected:true,querySelectorAll:()=>[layer]};
  const listeners=new Map();
  const doc={hidden:false,documentElement:{clientWidth:390},addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:(name)=>listeners.delete(name)};
- const win={innerHeight:844,matchMedia:()=>({matches:reduced}),addEventListener(){},removeEventListener(){}};
+ const win={innerHeight:844,matchMedia:()=>({matches:reduced}),addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name)};
  const clock={now:()=>time};
  const raf=f=>{frameFn=f;return ++frame};
  const caf=()=>{frameFn=null};
@@ -493,10 +494,16 @@ function exerciseMovingDock(mount, reduced=false, supportsAnimations=true, retir
   if(retire==="display")hidden=true;
   if(retire==="opacity")opacity="0";
   if(retire==="visibility"){doc.hidden=true;listeners.get("visibilitychange")?.()}
+  if(retire==="pagecache"||retire==="pageexit"){
+   listeners.get("pagehide")?.({persisted:retire==="pagecache"});
+   // A visibility event before pageshow must not reacquire the frozen renderer.
+   listeners.get("visibilitychange")?.();
+  }
   at(1000,0,false);at(1200,0,false);
   const released=releaseCount===1&&lifts===1&&attrs.size===0&&targetAttrs.size===0&&vars.size===0;
   handle.disabled=false;delete handle.dataset.held;hidden=false;opacity="1";
   if(retire==="visibility"){doc.hidden=false;listeners.get("visibilitychange")?.()}
+  if(retire==="pagecache"||retire==="pageexit")listeners.get("pageshow")?.({persisted:true});
   at(1400,0,false);at(1500,0,false);at(1700,0,false);at(2500,0,false);
   const recovered=lifts===2&&attrs.has("data-hudhud-drawer-flight");
   run.dispose();return {released,recovered,clean:attrs.size===0&&targetAttrs.size===0&&vars.size===0};
@@ -527,10 +534,10 @@ test("drawer entrance does not short-circuit the actual orb flight when the slot
 test("a docked renderer releases its top layer when Home loses source eligibility, then safely reacquires",()=>{
  const source=readFileSync(new URL("../app/search/home-drawer-orb.mjs",import.meta.url),"utf8");
  const mount=new Function("env","args","const {window,document,performance,requestAnimationFrame,cancelAnimationFrame,getComputedStyle}=env;\n"+source.replace(/export /g,"")+"\nreturn mountDrawerOrbFlight(args);");
- for(const retire of ["disabled","held","display","opacity","visibility"])for(const reduced of [false,true]){
+ for(const retire of ["disabled","held","display","opacity","visibility","pagecache","pageexit"])for(const reduced of [false,true]){
   const r=exerciseMovingDock(mount,reduced,true,retire);
   assert.equal(r.released,true,retire+" releases top layer, fallback label and overrides");
-  assert.equal(r.recovered,true,retire+" reacquires only when canonical source becomes eligible");
+  assert.equal(r.recovered,retire!=="pageexit",retire+" reacquires only for an eligible still-mounted page");
   assert.equal(r.clean,true,retire+" leaves no attributes or overrides on disposal");
  }
 });
