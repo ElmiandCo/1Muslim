@@ -653,3 +653,26 @@ test("Distinct Commons filenames with numeric suffixes remain distinct narration
  assert.equal(assigned.get(cues[0].query),prayer);
  assert.equal(assigned.get(cues[1].query),meal);
 });
+
+test("Home retains original source identity when two narrated scenes receive mirrored Commons photos",()=>{
+ const home=read("app/search/SearchHudHudCardStack.tsx");
+ const block=home.slice(home.indexOf("const scenePhotos=useMemo"),home.indexOf(" // First-party TTS/storyboard tracks"));
+ const evaluate=new Function("useMemo","scenes","question","sourceImages","visualPlan","africa","hudHudPhotoIsRelevant","selectHudHudNarratedPhoto","hudHudPhotoAssetKey","allocateHudHudBeatPhotos",block.replaceAll("new Set<string>()","new Set()").replaceAll("(item:(typeof sourceImages)[number])","(item)").replace("(pool:typeof sourceImages)","(pool)")+";return scenePhotos;");
+ const a=photo("family together","shared");
+ const mirror={...a,imageUrl:"https://mirror.example/shared.jpg",title:"halal meal"};
+ const alternative=photo("family picnic","different");
+ const article="https://example.com/gallery";
+ const distinctA={...a,pageUrl:article},distinctB={...mirror,pageUrl:article};
+ const key=raw=>raw;
+ const scene=narration=>({kind:"text",narration});
+ const relevant=(title,q,beat)=>beat==="family"?title.startsWith("family"):title==="halal meal";
+ const pick=(pool,beat,q)=>pool.find(p=>relevant(p.title,q,beat))??null;
+ for(const [pool,want] of [
+  [[a,mirror],[a,null]],
+  [[a,mirror,alternative],[alternative,mirror]],
+  [[distinctA,distinctB],[distinctA,distinctB]]
+ ]){
+  assert.deepEqual(evaluate(f=>f(),[scene("family"),scene("meal")],"family trip",pool,pool,false,relevant,pick,key,
+   choices=>allocateHudHudBeatPhotos(choices,key)),want);
+ }
+});

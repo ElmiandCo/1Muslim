@@ -855,7 +855,8 @@ export default function SearchHudHudCardStack({
    else for(const item of visualPlan){
     if(hudHudPhotoIsRelevant(item.title,question,beat))add(item);
    }
-   return options.map(image=>({src:image.imageUrl,title:image.title,image}));
+   // Retain original source identity across provider mirrors for the shared allocator.
+   return options.map(image=>({src:image.imageUrl,title:image.title,pageUrl:image.pageUrl,image}));
   });
   return allocateHudHudBeatPhotos(choices).map(item=>item?.image??null);
  },[scenes,sourceImages,question,visualPlan,africa]);
