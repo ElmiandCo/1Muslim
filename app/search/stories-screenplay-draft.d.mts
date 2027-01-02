@@ -1,5 +1,5 @@
 export type StudioSupport={after:string|null;supports:string;purpose:string;rationale:string;dialogue:string;camera:string;castIds:string[];locationId:string};
-export type StudioScene={id:string;description:string;frames?:number;support?:StudioSupport};
+export type StudioScene={id:string;description:string;frames?:number;support?:StudioSupport;direction?:{camera?:string;lighting?:string}};
 type Draft={mode:string;fictional:boolean;branded:boolean;story:string;script:string;location:string;duration:string;wardrobe:string;props:string;style:string;pacing:string;aspect:string;scenes:StudioScene[]};
 export type StudioSnapshot<P extends Draft>={source:P;base:unknown;message:string};
 export type StudioReview={version:string;notes:string;usedFrames:number;remainingFrames:number;additions:{after:string|null;supports:string;purpose:string;rationale:string;scene:{id:string;action:string;dialogue:string;camera:string;frames:number}}[]};

@@ -40,3 +40,67 @@ export function matchStoriesCharacter(characters,name){
  const hits=characters.filter(c=>c.name.normalize("NFKC").trim().toLocaleLowerCase()===needle);
  return hits.length===1?{kind:"found",character:hits[0]}:{kind:hits.length?"ambiguous":"missing"};
 }
+
+// Browser-local storyboard revisions only: never authorize or invoke a provider.
+// The selected scene ID, exact source object, and serialized value bind the review.
+const pendingSceneEdits=new WeakMap(), appliedSceneEdits=new WeakMap();
+const sceneText=(v,max)=>typeof v==="string"&&v.trim().length>0&&v.length<=max&&!/[\u0000-\u001f\u007f]/.test(v);
+export function readSceneDirection(value){
+ if(!value||typeof value!=="object")return undefined;
+ const result={};
+ for(const key of ["camera","lighting"])if(sceneText(value[key],240))result[key]=value[key].trim();
+ return Object.keys(result).length?result:undefined;
+}
+function sceneEditError(message){return {kind:"unavailable",message}}
+function withinSceneBudget(project,scenes){
+ const total=Number(project.duration)*24-(project.branded===true?24:0);
+ return Number.isSafeInteger(total)&&total>=0&&scenes.every(s=>Number.isSafeInteger(s.frames)&&s.frames>=12)&&scenes.reduce((n,s)=>n+s.frames,0)<=total;
+}
+export function proposeStoriesSceneEdit(project,sceneId,raw){
+ if(project?.mode!=="video"||!Array.isArray(project.scenes)||typeof sceneId!=="string"||!sceneId||!sceneText(raw,600))return sceneEditError("Select a scene and give a specific direction.");
+ const matches=project.scenes.filter(s=>s.id===sceneId);
+ if(matches.length!==1)return sceneEditError("Select one current scene first.");
+ const scene=matches[0],text=raw.trim().replace(/^(?:hey[ ,]+)?hud\s*hud[,:\s]+/i,"").replace(/^please\s+/i,"").replace(/[.!?]+$/,"").trim();
+ const camera=text.match(/^(?:change|set|make) (?:the )?camera(?: angle)? (?:to )?(.+)$/i);
+ const lighting=text.match(/^(?:change|set) (?:the )?lighting to (.+)$/i);
+ const night=/^make (?:it|this scene) nighttime$/i.test(text);
+ const action=text.match(/^(?:change|set|rewrite) (?:the )?action to (.+)$/i);
+ const timing=text.match(/^(?:(shorten|lengthen) (?:it|that|this scene) to|set (?:the )?scene duration to|make (?:it|this scene)) (\d{1,2}) seconds?$/i);
+ let next,field,before,after;
+ if(camera&&sceneText(camera[1],240)){
+  field="Camera";after=camera[1].trim();before=scene.support?.camera??scene.direction?.camera??"";
+  next=scene.support?{...scene,support:{...scene.support,camera:after}}:{...scene,direction:{...readSceneDirection(scene.direction),camera:after}};
+ }else if(night||(lighting&&sceneText(lighting[1],240))){
+  field="Lighting";after=night?"Nighttime":lighting[1].trim();before=scene.direction?.lighting??"";
+  next={...scene,direction:{...readSceneDirection(scene.direction),lighting:after}};
+ }else if(action&&sceneText(action[1],600)){
+  field="Action";after=action[1].trim();before=scene.description;
+  next={...scene,description:after};
+ }else if(timing){
+  const seconds=Number(timing[2]),frames=seconds*24;
+  if(seconds<2||seconds>10)return sceneEditError("Choose 2–10 seconds for a short scene.");
+  if((timing[1]?.toLowerCase()==="shorten"&&(!Number.isSafeInteger(scene.frames)||frames>=scene.frames))||(timing[1]?.toLowerCase()==="lengthen"&&(!Number.isSafeInteger(scene.frames)||frames<=scene.frames)))return sceneEditError("The requested timing does not match that change.");
+  field="Duration";before=scene.frames===undefined?"Not timed":String(scene.frames/24)+" s";after=seconds+" s";next={...scene,frames};
+  const candidate=project.scenes.map(s=>s===scene?next:s);
+  if(!withinSceneBudget(project,candidate))return sceneEditError("Time every scene and keep the project within its requested duration, including brand bookends.");
+ }else return sceneEditError("Try 'change camera angle to close-up', 'make it nighttime', 'change action to …', or 'shorten that to 3 seconds'. No change made.");
+ if(before===after)return sceneEditError("That scene already has this direction.");
+ const proposal=Object.freeze({kind:"scene-edit",sceneId,field,before,after,providerDispatch:false});
+ pendingSceneEdits.set(proposal,{project,source:JSON.stringify(project),scene,next});
+ return proposal;
+}
+export function applyStoriesSceneEdit(project,proposal,approved){
+ const pending=pendingSceneEdits.get(proposal);
+ if(approved!==true||!pending||project!==pending.project||JSON.stringify(project)!==pending.source)return null;
+ pendingSceneEdits.delete(proposal);
+ const next={...project,scenes:project.scenes.map(s=>s===pending.scene?pending.next:s)};
+ const applied=Object.freeze({project:next,sceneId:proposal.sceneId,providerDispatch:false});
+ appliedSceneEdits.set(applied,{project:next,source:JSON.stringify(next),previous:project});
+ return applied;
+}
+export function discardStoriesSceneEdit(proposal){pendingSceneEdits.delete(proposal);}
+export function undoStoriesSceneEdit(project,applied){
+ const binding=appliedSceneEdits.get(applied);
+ if(!binding||project!==binding.project||JSON.stringify(project)!==binding.source)return null;
+ appliedSceneEdits.delete(applied);return binding.previous;
+}

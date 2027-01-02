@@ -8,3 +8,31 @@ test('duration and aspect use allowed settings only',()=>{assert.deepEqual(parse
 test('direction and targeted scene edits retain user words',()=>{assert.deepEqual(parse('Set wardrobe to green ties'),{kind:'direction',field:'wardrobe',value:'green ties'});assert.deepEqual(parse('Rewrite scene 3 to Amara enters the library'),{kind:'editScene',index:2,description:'Amara enters the library'});assert.deepEqual(parse('Move scene 2 up'),{kind:'moveScene',index:1,delta:-1})});
 test('unrecognized or destructive commands never run',()=>{assert.equal(parse('delete all characters'),null);assert.equal(parse('publish everything'),null);assert.equal(parse('x'.repeat(1601)),null);assert.equal(parse('move scene 0 up'),null)});
 test('ambiguous names never pick arbitrary character',()=>{assert.equal(match([{name:'Amara'},{name:'AMARA'}],'amara').kind,'ambiguous');assert.equal(match([{name:'Amara'}],'AMARA').kind,'found');assert.equal(match([{name:'Amara'}],'Ama').kind,'missing')});
+
+import {proposeStoriesSceneEdit as propose,applyStoriesSceneEdit as apply,discardStoriesSceneEdit as discard,undoStoriesSceneEdit as undo,readSceneDirection} from '../app/search/stories-director.mjs';
+const storyboard=()=>({mode:"video",duration:"15",branded:true,story:"Locked brief",script:"Locked dialogue",scenes:[{id:"one",description:"Walk in",frames:120},{id:"two",description:"Open door",frames:120,support:{camera:"Wide",dialogue:"Keep me",supports:"one"}}]});
+test('selected short scene direction is a no-charge proposal, preserving other scenes and dialogue',()=>{
+ const p=storyboard(),q=propose(p,"two","Hey HudHud, change camera angle to close-up.");
+ assert.equal(q.kind,"scene-edit");assert.equal(q.before,"Wide");assert.equal(q.after,"close-up");assert.equal(q.providerDispatch,false);
+ assert.equal(apply(p,q,false),null);assert.equal(p.scenes[1].support.camera,"Wide");
+ const a=apply(p,q,true);assert.equal(a.project.scenes[0],p.scenes[0]);assert.equal(a.project.scenes[1].support.dialogue,"Keep me");assert.equal(a.project.scenes[1].support.camera,"close-up");assert.equal(a.project.script,p.script);
+ assert.equal(apply(p,q,true),null);assert.equal(undo(a.project,a),p);assert.equal(undo(a.project,a),null);
+});
+test('short-scene lighting, action and timing edits remain isolated and bounded',()=>{
+ const p=storyboard(),q=propose(p,"one","make it nighttime"),a=apply(p,q,true);
+ assert.equal(a.project.scenes[0].direction.lighting,"Nighttime");assert.equal(a.project.scenes[1],p.scenes[1]);
+ const t=propose(a.project,"one","shorten that to 3 seconds");assert.equal(t.after,"3 s");
+ const b=apply(a.project,t,true);assert.equal(b.project.scenes[0].frames,72);
+ const c=apply(b.project,propose(b.project,"one","change action to Wait at the door"),true);assert.equal(c.project.scenes[0].description,"Wait at the door");assert.equal(c.project.story,p.story);
+ for(const cmd of ["shorten that to 7 seconds","make it 1 second","make it 10 seconds","change the angle","change the second scene","publish everything"])assert.equal(propose(p,"one",cmd).kind,"unavailable");
+ assert.deepEqual(readSceneDirection({lighting:"Nighttime",camera:"",url:"untrusted"}),{lighting:"Nighttime"});
+});
+test('stale, ambiguous, dismissed or mutated proposals cannot overwrite a storyboard',()=>{
+ const p=storyboard(),q=propose(p,"one","make it nighttime");
+ assert.equal(propose(p,"missing","make it nighttime").kind,"unavailable");
+ assert.equal(propose({...p,scenes:[p.scenes[0],p.scenes[0]]},"one","make it nighttime").kind,"unavailable");
+ assert.equal(apply({...p},q,true),null);
+ p.scenes[0].description="New action";assert.equal(apply(p,q,true),null);
+ const fresh=propose(p,"one","make it nighttime");discard(fresh);assert.equal(apply(p,fresh,true),null);
+ const a=apply(p,propose(p,"one","make it nighttime"),true);assert.equal(undo({...a.project,story:"New brief"},a),null);
+});

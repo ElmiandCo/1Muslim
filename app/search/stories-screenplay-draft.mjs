@@ -24,7 +24,7 @@ export function prepareStudioScreenplay(project,{ownerId,projectId,revision,cast
  const scenes=project.scenes.map(s=>{
   const support=s.support;
   if(support&&(!readStudioSupport(support)||support.supports===s.id||support.after===s.id||!sceneIds.has(support.supports)||(support.after!==null&&!sceneIds.has(support.after))))fail("A supporting scene has a missing continuity link; remove or repair it first.");
-  return {id:s.id,action:s.description,dialogue:support?.dialogue??"",camera:support?.camera??"",frames:s.frames,castIds:support?.castIds??castIds,locationId:"location",assetSha256:null};
+  return {id:s.id,action:s.description,dialogue:support?.dialogue??"",camera:support?.camera??s.direction?.camera??"",frames:s.frames,castIds:support?.castIds??castIds,locationId:"location",assetSha256:null};
  });
  const base=buildScreenplayReview({ownerId,projectId,revision,fictional:true,brief:project.story,script:project.script,durationFrames:Number(project.duration)*24,branded:project.branded===true,cast,locations:[{id:"location",description:project.location}],scenes},empty).base;
  // Supporting scenes can reference only existing scenes at proposal time.
