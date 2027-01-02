@@ -66,8 +66,8 @@ export function proposeStoriesSceneEdit(project,sceneId,raw){
  const targeted=text.match(/^(change|edit|rewrite) (?:scene|shot) (\d{1,2}) to (.+)$/i);
  const cameraTarget=text.match(/^(change|set|make) (?:the )?camera(?: angle)? (?:of|for|in) (?:scene|shot) (\d{1,2}) to (.+)$/i);
  const lightingTarget=text.match(/^(change|set) (?:the )?lighting (?:of|for|in) (?:scene|shot) (\d{1,2}) to (.+)$/i);
- const nightTarget=text.match(/^make (?:scene|shot) (\d{1,2}) nighttime$/i);
- const durationTarget=text.match(/^(shorten|lengthen|make) (?:scene|shot) (\d{1,2})(?: to)? (\d{1,2}) seconds?$/i);
+ const nightTarget=text.match(/^make (?:scene|shot) (\d{1,2}) nighttime(\s+(?:and|then)\s+(?=(?:change|set|make|shorten|lengthen|rewrite)\b).+)?$/i);
+ const durationTarget=text.match(/^(shorten|lengthen|make) (?:scene|shot) (\d{1,2})(?: to)? (\d{1,2}) seconds?(\s+(?:and|then)\s+(?=(?:change|set|make|shorten|lengthen|rewrite)\b).+)?$/i);
  const explicit=targeted||cameraTarget||lightingTarget||nightTarget||durationTarget;
  if(explicit){
   const index=Number(nightTarget?nightTarget[1]:explicit[2])-1;
@@ -80,8 +80,8 @@ export function proposeStoriesSceneEdit(project,sceneId,raw){
   }
   sceneId=target.id;
   text=targeted?"change action to "+targeted[3]:cameraTarget?"change camera angle to "+cameraTarget[3]:
-   lightingTarget?"change lighting to "+lightingTarget[3]:nightTarget?"make it nighttime":
-   durationTarget[1].toLowerCase()==="make"?"make it "+durationTarget[3]+" seconds":durationTarget[1]+" that to "+durationTarget[3]+" seconds";
+   lightingTarget?"change lighting to "+lightingTarget[3]:nightTarget?"make it nighttime"+(nightTarget[2]||""):
+   (durationTarget[1].toLowerCase()==="make"?"make it "+durationTarget[3]+" seconds":durationTarget[1]+" that to "+durationTarget[3]+" seconds")+(durationTarget[4]||"");
  }else if(keep)return sceneEditError("Specify which numbered scene to change.");
  const matches=project.scenes.filter(s=>s.id===sceneId);
  if(matches.length!==1)return sceneEditError("Select one current scene first.");

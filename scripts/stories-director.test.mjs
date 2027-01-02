@@ -95,3 +95,16 @@ test('compound directions fail atomically on invalid duration, conflicting scope
  const q=propose(p,"one","make it nighttime and change camera angle to close-up");
  p.scenes.reverse();assert.equal(apply(p,q,true),null);
 });
+
+test('numbered nighttime and timing edits can lead a compound review without changing the selected scene',()=>{
+ const p=storyboard();
+ for(const cmd of ["keep scene 1, make scene 2 nighttime and shorten that to 3 seconds","shorten scene 2 to 3 seconds then make it nighttime"]){
+  const q=propose(p,"one",cmd);assert.equal(q.kind,"scene-edit");assert.equal(q.sceneId,"two");assert.equal(q.providerDispatch,false);
+  const a=apply(p,q,true);assert.equal(a.project.scenes[0],p.scenes[0]);assert.equal(a.project.scenes[1].frames,72);assert.equal(a.project.scenes[1].direction.lighting,"Nighttime");assert.equal(a.project.scenes[1].support.dialogue,"Keep me");assert.equal(undo(a.project,a),p);
+ }
+});
+test('numbered compound timing and lighting still reject conflicting targets or invalid timing',()=>{
+ const p=storyboard();
+ for(const cmd of ["keep scene 1, make scene 2 nighttime and shorten scene 1 to 3 seconds","make scene 2 nighttime and make it 10 seconds","shorten scene 2 to 3 seconds and make scene 1 nighttime","make scene 2 nighttime and shorten that to 3 seconds and change camera angle to close-up"])assert.equal(propose(p,"one",cmd).kind,"unavailable");
+ assert.equal(p.scenes[1].frames,120);assert.equal(p.scenes[1].direction,undefined);
+});
