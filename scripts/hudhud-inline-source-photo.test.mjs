@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync} from "node:fs";
 import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
-const {subject,relevance,scene,mediaCopy,rank}=hudHudMediaTestModules();
+const {subject,relevance,scene,mediaCopy,rank,spokenPhotos}=hudHudMediaTestModules();
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 
 test("Lamborghinis are searched as the exact car brand, not a Ford Mustang",()=>{
@@ -37,9 +37,15 @@ test("Raw image markdown is removed from narration; thumbnails are separate trus
 test("Inline image tap promotes photo into existing hero without navigation or card remount",()=>{
  const component=read("app/components/HudHudLayeredPresentation.tsx");
  const css=read("app/components/hudhud-layered-presentation.css");
- assert.match(component,/const \[pinnedPhoto,setPinnedPhoto\]/);
+ assert.match(component,/const \[pinnedSelection,setPinnedSelection\]=useState/);
+ assert.match(component,/const pinnedPhoto=hudHudPhotoForPresentation\(pinnedSelection,presentationKey\)/);
+ assert.match(component,/const setPinnedPhoto=\(photo:Photo\|null\)=>setPinnedSelection\(photo\?\{presentationKey,photo\}:null\)/);
+ const chosen={src:"https://fixtures.invalid/prayer.jpg"};
+ assert.equal(spokenPhotos.hudHudPhotoForPresentation({presentationKey:"turn-a",photo:chosen},"turn-a"),chosen);
+ assert.equal(spokenPhotos.hudHudPhotoForPresentation({presentationKey:"turn-a",photo:chosen},"turn-b"),null);
  assert.match(component,/useHudHudSinglePhotoDirector\(\{/);
- assert.match(component,/pinned:pinnedPhoto&&!blockedPhotos\.has\(pinnedPhoto\.src\)/);
+ assert.match(component,/pinned:pinnedPhoto&&!isBlockedPhoto\(pinnedPhoto\.src\)\?pinnedPhoto:null/);
+ assert.match(component,/const photo:Photo\|null=pinnedPhoto&&!isBlockedPhoto\(pinnedPhoto\.src\)\?\{\.\.\.pinnedPhoto,pinned:true\}/);
  assert.match(component,/className=\{"hldInlinePhoto"/);
  assert.match(component,/setPinnedPhoto\(\{\s*src:original/);
  assert.match(component,/setPinnedPhoto\(null\)/);
@@ -54,7 +60,24 @@ test("Unverified scene imagery never replaces a named car with a different one",
  const component=read("app/components/HudHudLayeredPresentation.tsx");
  const tier=read("app/search/SearchHudHudCardStack.tsx");
  assert.match(component,/hudHudCarBrandMatches\(item\.title,beat\)/);
- assert.match(component,/const lastRelevantPhoto=currentNamedPlace\|\|currentBrand\|\|activeBeatCategory==="unmatched"\?null/);
+ // Exact places/brands may not inherit a previous image. For other topics,
+ // the shared carry helper enforces category ownership AND active relevance.
+ assert.match(component,/const lastRelevantPhoto=currentNamedPlace\|\|currentBrand\?null:\s*hudHudCarryPhotoForScene\(perScenePhotos,sceneVisualTopics\.map\(entry=>entry\?\.topic\),visualIndex,approvedFallback\)/);
+ assert.match(component,/const approvedFallback=\(candidate:Photo\)=>Boolean\(candidate\.src&&\s*!isBlockedPhoto\(candidate\.src\)&&/);
+ assert.match(component,/hudHudPhotoIsRelevant\(candidate\.title\|\|"",visualQuestion,activeVisualBeat\)/);
+ assert.match(component,/hudHudCarBrandMatches\(candidate\.title\|\|"",activeVisualBeat\)/);
+ const prayer={src:"https://fixtures.invalid/prayer.jpg",title:"Family praying"};
+ const car={src:"https://fixtures.invalid/car.jpg",title:"Sports car"};
+ const meals={src:"https://fixtures.invalid/meal.jpg",title:"Halal meal"};
+ const photos=[car,prayer,meals,null];
+ const carry=spokenPhotos.hudHudCarryPhotoForScene;
+ assert.equal(carry(photos,["cars","prayer","food","unmatched"],3,()=>true),null);
+ assert.equal(carry(photos,["cars","prayer","food",undefined],3,()=>true),null);
+ assert.equal(carry(photos,["cars","prayer","food","learning"],3,()=>true),null);
+ assert.equal(carry(photos,["cars","prayer","food","prayer"],3,p=>p.title.includes("praying")),prayer);
+ assert.equal(carry(photos,["cars","prayer","food","prayer"],3,()=>false),null);
+ assert.equal(carry(photos,["cars","prayer","food","food"],3,p=>p.title.includes("Halal")),meals);
+ assert.equal(carry(photos,["cars","prayer","food","family"],3,()=>true),null);
  assert.match(tier,/HOME_AMBIENT_PHOTOS\.filter\(photo=>/);
  assert.doesNotMatch(tier,/useHomeInterestReel\(/);
   assert.match(tier,/const basePhotoUrl=displayedPreview\?/);
