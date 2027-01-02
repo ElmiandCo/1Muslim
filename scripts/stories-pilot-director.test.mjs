@@ -251,3 +251,30 @@ test('scene revision is bounded to the existing trusted counter range',()=>{
  assert.equal(d.prepareSceneDraft(lease,sceneSpec({sceneRevision:2147483648})).kind,'unavailable');
  assert.equal(d.prepareSceneDraft(lease,sceneSpec({sceneRevision:2147483647})).kind,'storyboard-draft');
 });
+
+test('late interim compilation cannot replace a settled scene preview or confirmation',async()=>{
+ const d=director(),interim=d.advance(event({kind:'atlas-video'})).lease;
+ const spec=sceneSpec(),draft=d.prepareSceneDraft(interim,spec);
+ const settled=d.advance(event({kind:'atlas-video',sequence:2,phase:'settled'})).lease;
+ assert.equal(d.prepareSceneDraft(interim,{...spec,sceneRevision:2,camera:'Close-up'}).kind,'unavailable');
+ assert.equal(d.prepareSceneDraft(settled,spec),draft);
+ assert.equal(d.confirmSceneDraft(settled,draft,'accept').kind,'creative-confirmed');
+ assert.equal(d.prepareSceneDraft(interim,{...spec,sceneRevision:3,camera:''}).kind,'unavailable');
+ const replacement=d.prepareSceneDraft(settled,{...spec,sceneRevision:2,camera:'Close-up'});
+ assert.equal(replacement.kind,'storyboard-draft');
+ assert.equal(d.confirmSceneDraft(settled,replacement,'accept').kind,'creative-confirmed');
+});
+test('unrelated scene compilation cannot revoke the current preview or in-flight approved shot',async()=>{
+ const f=fixture(),spec=sceneSpec({seconds:5,reference:{ownerId,...f.job.reference}});
+ const draft=f.d.prepareSceneDraft(f.request,spec);
+ assert.equal(f.d.prepareSceneDraft(f.request,{...spec,sceneKey:'scene2',sceneRevision:99}).kind,'unavailable');
+ assert.equal(f.d.prepareSceneDraft(f.request,spec),draft);
+ assert.equal(f.d.confirmSceneDraft(f.request,draft,'accept').kind,'creative-confirmed');
+ f.deps.approveSceneDraft=async()=>true;
+ f.deps.media.readShot=async()=>{
+  assert.equal(f.d.prepareSceneDraft(f.request,{...spec,sceneKey:'scene2',sceneRevision:100,camera:''}).kind,'unavailable');
+  return f.read;
+ };
+ assert.equal((await f.d.readCurrentShot(f.deps,{...f.request,sceneRevision:1})).kind,'approved-presentation-shot');
+ assert.equal(f.d.prepareSceneDraft(f.request,{...spec,sceneRevision:2,camera:'Close-up'}).kind,'storyboard-draft');
+});
