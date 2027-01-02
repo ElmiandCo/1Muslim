@@ -217,3 +217,37 @@ test('conflict during read revokes confirmation while identical retransmit does 
   }
  }
 });
+
+test('malformed older scene revision cannot revoke a newer preview or confirmed clip',async()=>{
+ const f=fixture(),spec=sceneSpec({sceneRevision:2,seconds:5,reference:{ownerId,...f.job.reference}});
+ const draft=f.d.prepareSceneDraft(f.request,spec);
+ assert.equal(f.d.prepareSceneDraft(f.request,{...spec,sceneRevision:1,camera:''}).kind,'unavailable');
+ assert.equal(f.d.prepareSceneDraft(f.request,spec),draft);
+ assert.equal(f.d.confirmSceneDraft(f.request,draft,'accept').kind,'creative-confirmed');
+ f.deps.approveSceneDraft=async()=>true;
+ f.deps.media.readShot=async()=>{
+  assert.equal(f.d.prepareSceneDraft(f.request,{...spec,sceneRevision:1,seconds:99}).kind,'unavailable');
+  return f.read;
+ };
+ assert.equal((await f.d.readCurrentShot(f.deps,{...f.request,sceneRevision:2})).kind,'approved-presentation-shot');
+});
+test('invalid newer scene consumes its revision and rejects delayed valid replays',async()=>{
+ const f=fixture(),spec=sceneSpec({seconds:5,reference:{ownerId,...f.job.reference}});
+ const draft=f.d.prepareSceneDraft(f.request,spec);
+ assert.equal(f.d.confirmSceneDraft(f.request,draft,'accept').kind,'creative-confirmed');
+ f.deps.approveSceneDraft=async()=>true;
+ f.deps.media.readShot=async()=>{
+  assert.equal(f.d.prepareSceneDraft(f.request,{...spec,sceneRevision:4,camera:''}).kind,'unavailable');
+  return f.read;
+ };
+ assert.equal((await f.d.readCurrentShot(f.deps,{...f.request,sceneRevision:1})).kind,'unavailable');
+ for(const sceneRevision of [1,2,3,4])assert.equal(f.d.prepareSceneDraft(f.request,{...spec,sceneRevision}).kind,'unavailable');
+ const next=f.d.prepareSceneDraft(f.request,{...spec,sceneRevision:5});
+ assert.equal(next.kind,'storyboard-draft');
+ assert.equal(f.d.confirmSceneDraft(f.request,next,'accept').kind,'creative-confirmed');
+});
+test('scene revision is bounded to the existing trusted counter range',()=>{
+ const d=director(),lease=d.advance(event({kind:'atlas-video',phase:'settled'})).lease;
+ assert.equal(d.prepareSceneDraft(lease,sceneSpec({sceneRevision:2147483648})).kind,'unavailable');
+ assert.equal(d.prepareSceneDraft(lease,sceneSpec({sceneRevision:2147483647})).kind,'storyboard-draft');
+});
