@@ -701,3 +701,50 @@ test("Commons alternate File page routes cannot duplicate a narrated original",(
  assert.equal(spokenPhotos.hudHudAssignSpokenPhotos(cues,[prayer,mirror]).size,1);
  assert.equal(spokenPhotos.hudHudAssignSpokenPhotos(cues,[prayer,mirror,meal]).get(cues[1].query),meal);
 });
+
+
+test("Retired visual-generation workers never fetch remaining narration beats",async()=>{
+ const source=read("app/search/useHudHudTopicImages.ts");
+ const start=source.indexOf(" const worker=async()=>{");
+ const end=source.indexOf(" void Promise.all",start);
+ assert.ok(start>=0&&end>start);
+ const worker=source.slice(start,end);
+ const run=new Function("mode",`
+  return (async()=>{
+   let active=true,generation=3,cursor=0;
+   const policyGeneration=3;
+   const controller={signal:{aborted:false}};
+   const subjects=["family travel","Muslim prayer","halal food","learning"];
+   const results=subjects.map(()=>[]);
+   const requested=[],published=[];
+   const sourcePhotos=async(subject)=>{
+    requested.push(subject);
+    if(requested.length===1){
+     if(mode==="release"||mode==="release-error")generation++;
+     if(mode==="abort")controller.signal.aborted=true;
+     if(mode==="unmount")active=false;
+     if(mode==="release-error"||mode==="provider-error")throw Error("fixture failure");
+    }
+    return [{title:subject}];
+   };
+   const question="family road trip",heelQueries=[],facets=[],decision={keywordCues:[]};
+   const africaRequest=()=>false,sharedOpeningCovered=false;
+   const hudHudVisualFacetForSubject=()=>null,hudHudLookupPhotoMatches=()=>true;
+   const publish=()=>{if(active&&!controller.signal.aborted&&generation===policyGeneration)published.push(results.flat().length)};
+   ${worker}
+   await worker();
+   return {requested,published};
+  })();
+ `);
+ for(const mode of ["release","release-error","abort","unmount"]){
+  const result=await run(mode);
+  assert.deepEqual(result.requested,["family travel"],mode);
+  assert.deepEqual(result.published,[],mode);
+ }
+ const normal=await run("normal");
+ assert.deepEqual(normal.requested,["family travel","Muslim prayer","halal food","learning"]);
+ assert.deepEqual(normal.published,[1,2,3,4]);
+ const recover=await run("provider-error");
+ assert.deepEqual(recover.requested,normal.requested);
+ assert.deepEqual(recover.published,[0,1,2,3]);
+});

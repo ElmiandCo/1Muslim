@@ -314,6 +314,9 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
   let cursor=0;
   const worker=async()=>{
    while(active){
+    // A cache-policy release can precede React effect cleanup. Do not let an
+    // old worker consume a new generation's provider quota for queued beats.
+    if(controller.signal.aborted||generation!==policyGeneration)return;
     const index=cursor++;
     if(index>=subjects.length)return;
     const subject=subjects[index];
@@ -321,6 +324,7 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
      // Only the first requested subject gets an empty-result recovery attempt.
      const found=await (index===0?sourcePhotos(subject,controller.signal):sourcePhotos(subject,controller.signal,false));
      if(!active)return;
+     if(controller.signal.aborted||generation!==policyGeneration)return;
      let images=found.slice(0,30);
      // Later beats still require source-caption evidence for that keyword.
      if(africaRequest(question))images=images.filter(photo=>topicalTitle(photo.title,question));
