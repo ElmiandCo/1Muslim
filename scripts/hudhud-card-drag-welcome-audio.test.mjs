@@ -40,7 +40,13 @@ test("Companion drag hooks stay disabled on Home while fixed photo permits slide
  assert.match(stage,/drag\.gripProps\("media"\)/);
  assert.match(stage,/drag\.gripProps\("text"\)/);
  assert.match(stage,/onTouchEnd=\{touchFinish\}/);
- assert.match(stage,/if\(staticHomeMedia\)\{go\(dx<0\?1:-1\);return\}/);
+ const touchFinish=stage.slice(stage.indexOf("const touchFinish="),stage.indexOf("const bringForward="));
+ assert.match(touchFinish,/if\(\(staticHomeMedia\|\|\(event\.target as HTMLElement\)\.closest\("\.hldMedia"\)\)&&\s*\["photo","generated","topic","none"\]\.includes\(mediaKind\)&&!videoMode\)\{/);
+ assert.match(touchFinish,/if\(mediaExpanded\)nextPhotoPage\(dx<0\?1:-1\);\s*else swipePhoto\(dx<0\?1:-1\);\s*return;\s*\}\s*go\(dx<0\?1:-1\);/);
+ const swipePhoto=stage.slice(stage.indexOf("const swipePhoto="),stage.indexOf("const go="));
+ assert.match(swipePhoto,/const pool=scenePhotoPool;\s*if\(!pool\.length\)return;/);
+ assert.match(swipePhoto,/setPinnedPhoto\(pool\[next\]\);/);
+ assert.doesNotMatch(swipePhoto,/onPause|onSelectSlide|onPlayFrom|setViewIndex|setBrowsing|setLiveIndex|getUserMedia|MediaRecorder/);
  assert.match(stage,/className="hldSlideNavigator"/);
  assert.match(stage,/hldInlinePhoto/);
  assert.match(home,/cardDrag=\{drag\}/);
