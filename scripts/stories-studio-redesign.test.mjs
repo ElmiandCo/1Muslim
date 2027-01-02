@@ -45,7 +45,11 @@ test("selected scene reuses the one director with an isolated local command and 
  assert.ok(s.includes('else if(sceneEditing)proposeSceneDirection(text)'));
  assert.ok(s.includes('onImprove={sceneEditing?undefined:'));
  assert.ok(s.includes('applyStoriesSceneEdit(source,currentSceneReview.proposal,true)'));
- assert.ok(s.includes('discardStoriesSceneEdit(currentSceneReview.proposal)'));
+ // Dismiss and superseding input must revoke even a stale, stored proposal.
+ assert.match(s,/const dismissSceneDirection=\(\)=>\{\s*if\(sceneEditReview\)discardStoriesSceneEdit\(sceneEditReview\.proposal\);\s*setSceneEditReview\(null\)/);
+ assert.match(s,/if\(!isSceneReviewCommandPrefix\(value\)\)\{if\(sceneEditReview\)discardStoriesSceneEdit\(sceneEditReview\.proposal\);setSceneEditReview\(null\)\}/);
+ assert.match(s,/if\(decision==="reject"\)\{dismissSceneDirection\(\);return\}/);
+ assert.match(s,/if\(decision==="accept"\)\{if\(currentSceneReview\)acceptSceneDirection\(\)/);
  assert.ok(s.includes('undoStoriesSceneEdit(source,currentSceneUndo.applied)'));
  assert.ok(s.includes('No generation or charge.'));
 });
