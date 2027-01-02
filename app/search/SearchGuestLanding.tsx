@@ -66,6 +66,8 @@ export default function SearchGuestLanding({
  const [publicTopic,setPublicTopic]=useState("");
  const submittedScene=useRef<ReturnType<typeof captureHomeReference>>(null);
  const micToggle=useRef<(()=>void)|null>(null);
+ const micListen=useRef<(()=>void)|null>(null);
+ const registerMicListen=useCallback((listen:(()=>void)|null)=>{micListen.current=listen},[]);
  const micPowerToggle=useRef<(()=>void)|null>(null);
  const registerMicPowerToggle=useCallback((toggle:(()=>void)|null)=>{micPowerToggle.current=toggle},[]);
  const [micPower,setMicPower]=useState({armed:false,active:false,available:false});
@@ -132,7 +134,7 @@ export default function SearchGuestLanding({
   <SearchCinematicRipples/>
   <header className="smhHeader">
    <div className="smhHeaderLeft">
-    <HomeDrawerHeaderEntry night={night} account={null} onSignIn={onSignIn} audio={{speaker:{enabled:voiceOn,onToggle:onToggleVoice},microphone:{enabled:micPower.armed,statusLabel:!micPower.armed?(micPower.available?"Off":"Unavailable"):micPower.active?"Listening":"Starting / reconnecting",disabled:!micPower.available&&!micPower.armed,onToggle:()=>micPowerToggle.current?.()}}} requestActivity={activity.requestActivity} requestSessionId={activity.requestSessionId} onSelectActivity={selectActivity}/>
+    <HomeDrawerHeaderEntry night={night} account={null} onSignIn={onSignIn} audio={{speaker:{enabled:voiceOn,onToggle:onToggleVoice},microphone:{enabled:micPower.armed,statusLabel:!micPower.armed?(micPower.available?"Off":"Unavailable"):micPower.active?"Listening":"Starting / reconnecting",disabled:!micPower.available&&!micPower.armed,onToggle:()=>micPowerToggle.current?.()}}} requestActivity={activity.requestActivity} requestSessionId={activity.requestSessionId} onSelectActivity={selectActivity} hudHudDock={{onListen:()=>micListen.current?.(),listening:micPower.active,disabled:!micPower.available,status:/^(?:Microphone|Tap the microphone|Voice recognition)/.test(micStatus)?micStatus:""}}/>
     <Link className="smhLogo" href="/search" aria-label="One Muslim.Live home">
      <AnimatedMuslimBrand/><span className="smhLogoLive">.Live</span>
     </Link>
@@ -200,7 +202,7 @@ export default function SearchGuestLanding({
       onClose:()=>setComposerOpen(false),onSend:()=>guestInput.current?.form?.requestSubmit(),
       onVoiceResult:text=>onValueChange([value.trim(),text.trim()].filter(Boolean).join(" ").slice(0,900)),
       onProfileRequest:onSignIn}}
-    onVoiceQuestion={onValueChange} onPublicSearch={setPublicTopic} registerMicStop={registerMicStop} registerMicToggle={registerMicToggle} registerMicDecline={registerMicDecline} onMicStateChange={onMicStateChange} registerMicPowerToggle={registerMicPowerToggle} onMicPowerStateChange={onMicPowerStateChange}
+    onVoiceQuestion={onValueChange} onPublicSearch={setPublicTopic} registerMicStop={registerMicStop} registerMicToggle={registerMicToggle} registerMicListen={registerMicListen} registerMicDecline={registerMicDecline} onMicStateChange={onMicStateChange} registerMicPowerToggle={registerMicPowerToggle} onMicPowerStateChange={onMicPowerStateChange}
     onOpenResults={onOpenResults}/>
   </div>
   <div className="smhExplore" data-home-drawer-motion-surface="true">

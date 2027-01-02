@@ -12,3 +12,14 @@ test("closed LiveReCents drawers do not mount duplicate activity sections",()=>{
  assert.equal((drawer.match(/<AccountRecentGroups/g)||[]).length,1);
  assert.equal((groups.match(/<label className="smhLrcSearch"/g)||[]).length,1);
 });
+
+test("current and prior weeks have distinct stable motion and expansion identities",()=>{
+ assert.match(groups,/data-recent-group=\{groupKey\}/);
+ assert.doesNotMatch(groups,/data-recent-group=\{group\.group\}/);
+ assert.match(groups,/const order=\[\.\.\.groups\.map\(g=>"current:"\+g\.group\),\.\.\.priorGroups\.map\(g=>"prior:"\+g\.group\)\]/);
+ assert.equal((groups.match(/key=\{groupKey\} groupKey=\{groupKey\}/g)||[]).length,2);
+ assert.equal((groups.match(/const groupKey="(?:current|prior):"\+group\.group/g)||[]).length,2);
+ assert.equal((groups.match(/open\.includes\(groupKey\)/g)||[]).length,2);
+ assert.equal((groups.match(/<strong>This Week<\/strong>/g)||[]).length,1);
+ assert.equal((groups.match(/<strong>Prior Week<\/strong>/g)||[]).length,1);
+});

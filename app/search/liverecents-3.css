@@ -17,3 +17,14 @@
 .lrcIconAccent{fill:#2ebda6;stroke:#147e73;transform-origin:center;animation:lrcAccent 3s ease-in-out infinite}
 @keyframes lrcAccent{0%,100%{transform:scale(.9);opacity:.8}50%{transform:scale(1.17);opacity:1}}
 @media(prefers-reduced-motion:reduce){.smhDrawerIcon .lrcAnimatedGlyph{transition:none}.smhDrawerRow:hover .lrcAnimatedGlyph,.smhDrawerRow:focus-visible .lrcAnimatedGlyph,.smhDrawerRow:active .lrcAnimatedGlyph{transform:none;filter:none}.lrcIconAccent{animation:none}}
+
+/* Compact pinned navigation, preserving the live icon set, wordmark and touch targets. */
+.smhDrawer .smhDrawerPinned{display:grid;gap:2px}
+.smhDrawer .smhDrawerPinned>h2{margin:5px 12px 3px;font-size:12px}
+.smhDrawer .smhDrawerPinned .smhDrawerRow{min-height:44px;padding:7px 12px;margin:0;gap:10px;border-radius:12px}
+.smhDrawer .smhDrawerPinned .smhDrawerIcon{width:26px;height:26px;flex:0 0 26px}
+.smhDrawer .smhDrawerPinned .smhDrawerRow small{display:none}
+.smhDrawer .smhRecentGroupIntro{padding:6px 12px;margin:0}
+.smhDrawer .smhRecentCard{margin-block:4px}
+.smhDrawer .smhRecentGroupToggle{min-height:44px;padding:8px 12px}
+.smhDrawer .smhRecentGroupRows button{min-height:44px}
