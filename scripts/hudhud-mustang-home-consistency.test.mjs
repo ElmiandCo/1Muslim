@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync} from "node:fs";
 import {buildHudHudStoryboard} from "../app/lib/hudhud-storyboard.ts";
+import {hudHudDistinctScenePhotos} from "../app/lib/hudhud-smart-photo-filmstrip.ts";
 import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
 const media=hudHudMediaTestModules();
 const {hudHudNamedSceneSubject,hudHudNamedSceneTopics}=media.sceneTopics;
@@ -40,8 +41,14 @@ test("only bounded public subjects reach image search, and up to thirty may be c
  assert.ok(media.topics.length<=10);
  const code=read("app/components/HudHudLayeredPresentation.tsx");
  assert.match(code,/hudHudNamedSceneSubject\(scenes\[visualIndex\]\?\.narration/);
- assert.match(code,/const lastRelevantPhoto=currentNamedPlace\|\|currentBrand\|\|activeBeatCategory==="unmatched"\?null/);
- assert.match(code,/sceneVisualTopics\[entry\.index\]\?\.topic===activeBeatCategory/);
+ assert.match(code,/const lastRelevantPhoto=currentNamedPlace\|\|currentBrand\?null:\s*hudHudCarryPhotoForScene\(perScenePhotos,sceneVisualTopics\.map\(entry=>entry\?\.topic\),visualIndex,approvedFallback\)/);
+ const carry=media.spokenPhotos.hudHudCarryPhotoForScene;
+ const prayer={src:"https://example.com/prayer",title:"Family praying"};
+ const car={src:"https://example.com/car",title:"Sports car"};
+ assert.equal(carry([car,prayer,null],["cars","prayer","unmatched"],2,()=>true),null);
+ assert.equal(carry([car,prayer,null],["cars","prayer","learning"],2,()=>true),null);
+ assert.equal(carry([car,prayer,null],["cars","prayer","prayer"],2,p=>p===prayer),prayer);
+ assert.equal(carry([car,prayer,null],["cars","prayer","prayer"],2,()=>false),null);
  assert.match(code,/sceneTopics\.some\(topic=>hudHudSourceMatchesSubject/);
 });
 test("signed-out and signed-in users share Mustang Home; typing never opens classic results",()=>{
@@ -63,4 +70,18 @@ test("signed-out and signed-in users share Mustang Home; typing never opens clas
  assert.match(guest,/All search results/);
  assert.match(member,/smhEditorialFit/);
  assert.match(css,/\.dsGuestEditorialFit \.dsGuestHudHome \.hldDeck/);
+});
+
+test("rotation keeps distinct source assets after relevance and failure checks",()=>{
+ const page="https://commons.wikimedia.org/wiki/File:Family_prayer.jpg";
+ const original={src:"https://upload.wikimedia.org/wikipedia/commons/a/ab/Family_prayer.jpg",title:"Family praying",pageUrl:page};
+ const mirror={src:"https://example.com/prayer-mirror.jpg",title:"Family prayer",pageUrl:page};
+ const different={src:"https://example.com/prayer-angle.jpg",title:"Family prayer outdoors",pageUrl:"https://commons.wikimedia.org/wiki/File:Prayer_outdoors.jpg"};
+ const article="https://example.com/family-prayer";
+ const a={src:"https://example.com/a.jpg",title:"Prayer A",pageUrl:article};
+ const b={src:"https://example.com/b.jpg",title:"Prayer B",pageUrl:article};
+ assert.deepEqual(hudHudDistinctScenePhotos([original,mirror,different,a,b]),[original,different,a,b]);
+ assert.deepEqual(hudHudDistinctScenePhotos([mirror,different]),[mirror,different]);
+ assert.deepEqual(hudHudDistinctScenePhotos([mirror,original]),[mirror]);
+ assert.match(read("app/components/HudHudLayeredPresentation.tsx"),/const approved=hudHudDistinctScenePhotos\(eligible\);\s*return hudHudDiversePhotoSequence\(approved,visualQuestion,8\)/);
 });

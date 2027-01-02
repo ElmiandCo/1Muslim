@@ -33,7 +33,7 @@ import {hudHudPillarCard} from "../lib/hudhud-pillar-card";
 import {historicalImageEvidence,historicalTopic} from "../lib/hudhud-home-media";
 import {planHudHudMedia,describeHudHudMedia} from "../lib/hudhud-media-director";
 import {selectHudHudScenePhoto} from "../lib/hudhud-scene-photo";
-import {rankHudHudBeatPhotos,buildHudHudFilmstrip,hudHudPhotoAssetKey,allocateHudHudBeatPhotos} from "../lib/hudhud-smart-photo-filmstrip";
+import {rankHudHudBeatPhotos,buildHudHudFilmstrip,hudHudPhotoAssetKey,allocateHudHudBeatPhotos,hudHudDistinctScenePhotos} from "../lib/hudhud-smart-photo-filmstrip";
 import {buildHudHudSceneVisuals,hudHudPhotoMatchesBeatCategory} from "../lib/hudhud-scene-visual";
 import {hudHudNamedSceneSubject,hudHudNamedSceneTopics,hudHudPublicMediaSubject} from "../lib/hudhud-scene-topics";
 import {hudHudScreenMediaSeries,hudHudResolvedScreenTitle} from "../lib/hudhud-screen-media";
@@ -524,7 +524,7 @@ export default function HudHudLayeredPresentation({
     title:item.title,source:item.source,pageUrl:item.pageUrl}));
   const seen=new Set<string>();
   const all:Array<Photo|null>=[primary,...candidates];
-  const approved=all.filter((item):item is Photo=>{
+  const eligible=all.filter((item):item is Photo=>{
    if(!item?.src||isBlockedPhoto(item.src)||seen.has(hudHudPhotoAssetKey(item.src))||
      hudHudPhotoReservedForOtherScene(item,perScenePhotos,visualIndex)||
      !hudHudApprovedPlaceVisual(item.src,visualQuestion,line.content,item.pageUrl))return false;
@@ -533,6 +533,7 @@ export default function HudHudLayeredPresentation({
   });
   // Six-to-eight truly distinct subjects rather than eight near-identical
   // thumbnails. The first chosen narrated photo keeps its priority.
+  const approved=hudHudDistinctScenePhotos(eligible);
   return hudHudDiversePhotoSequence(approved,visualQuestion,8);
  },[mediaPhotos,scenes,visualIndex,perScenePhotos,visualQuestion,rejectedPhotoUrls,failedPhotoUrls,sceneVisualTopics,rejectedByOwner,screenPosterStory,line.content]);
  // The first-party TTS/storyboard owns exact spoken-character progress.

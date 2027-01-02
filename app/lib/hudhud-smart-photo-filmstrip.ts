@@ -190,6 +190,17 @@ function scenePhotoIdentity(photos:readonly HudHudPhotoChoice[],assetKey:(url:st
  const identify=hudHudPhotoPoolIdentity(photos.map(photo=>({imageUrl:photo.src,pageUrl:photo.pageUrl})),assetKey);
  return (photo:HudHudPhotoChoice)=>identify({imageUrl:photo.src});
 }
+/** Collapse original-file aliases only after the caller has checked relevance,
+ * rights and decode failures. A failed rendition must not hide a viable one. */
+export function hudHudDistinctScenePhotos<T extends HudHudPhotoChoice>(photos:readonly T[]):T[]{
+ const identity=scenePhotoIdentity(photos);
+ const seen=new Set<string>();
+ return photos.filter(photo=>{
+  const id=identity(photo);
+  if(!id||seen.has(id))return false;
+  seen.add(id);return true;
+ });
+}
 /** Allocate only caller-vetted photos, retaining preference order unless moving an
  * earlier assignment gives another narration beat its own distinct image. */
 export function allocateHudHudBeatPhotos<T extends HudHudPhotoChoice>(choices:readonly (readonly T[])[],assetKey:(src:string)=>string=key): (T|null)[]{
