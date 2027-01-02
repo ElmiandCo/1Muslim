@@ -433,7 +433,7 @@ test("drawer moves existing renderer only, cleans top layer and retains real cal
  assert.match(flight,/old\.layer\.hidePopover\(\)/);
  assert.match(flight,/window\.addEventListener\("pagehide",onPageHide\)/);
  assert.match(flight,/window\.addEventListener\("pageshow",onPageShow\)/);
- assert.match(flight,/motion\.matches\?1:/);
+ assert.match(flight,/if\(motion\.matches\)startAt=now-760/);
  assert.match(flight,/!inBounds\(tb,pb\)/);
  assert.doesNotMatch(flight,/cloneNode\(|appendChild\(|getUserMedia\(|new AudioContext|fetch\(/);
  assert.match(css,/--hh-recents-transform\)!important/);
@@ -474,7 +474,7 @@ function exerciseMovingDock(mount, reduced=false, supportsAnimations=true, retir
  const root={isConnected:true,querySelectorAll:()=>[layer]};
  const listeners=new Map();
  const doc={hidden:false,documentElement:{clientWidth:390},addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:(name)=>listeners.delete(name)};
- const win={innerHeight:844,matchMedia:()=>({matches:reduced}),addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name)};
+ const preference={matches:reduced};const win={innerHeight:844,matchMedia:()=>preference,addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name)};
  const clock={now:()=>time};
  const raf=f=>{frameFn=f;return ++frame};
  const caf=()=>{frameFn=null};
@@ -486,6 +486,14 @@ function exerciseMovingDock(mount, reduced=false, supportsAnimations=true, retir
  at(96,0,false);at(128,0,false);at(160,0,false);
  const settled=lifts;
  const initialTransform=vars.get("--hh-recents-transform");
+ if(retire==="motionchange"){
+  at(200,0,false);preference.matches=true;at(240,0,false);
+  const docked=vars.get("--hh-recents-transform");
+  preference.matches=false;at(300,0,false);
+  const after=vars.get("--hh-recents-transform");
+  at(950,0,false);const final=vars.get("--hh-recents-transform");
+  run.dispose();return {docked,after,final,clean:attrs.size===0&&targetAttrs.size===0&&vars.size===0};
+ }
  at(350,0,false);const middleTransform=vars.get("--hh-recents-transform");
  at(950,0,false);const finalTransform=vars.get("--hh-recents-transform");
  if(retire){
@@ -540,5 +548,17 @@ test("a docked renderer releases its top layer when Home loses source eligibilit
   assert.equal(r.released,true,retire+" releases top layer, fallback label and overrides");
   assert.equal(r.recovered,retire!=="pageexit",retire+" reacquires only for an eligible still-mounted page");
   assert.equal(r.clean,true,retire+" leaves no attributes or overrides on disposal");
+ }
+});
+
+
+test("enabling reduced motion during drawer flight completes the entrance without rewinding when disabled",()=>{
+ const source=readFileSync(new URL("../app/search/home-drawer-orb.mjs",import.meta.url),"utf8");
+ const mount=new Function("env","args","const {window,document,performance,requestAnimationFrame,cancelAnimationFrame,getComputedStyle}=env;\n"+source.replace(/export /g,"")+"\nreturn mountDrawerOrbFlight(args);");
+ for(const reduced of [false,true]){
+  const r=exerciseMovingDock(mount,reduced,true,"motionchange");
+  assert.equal(r.docked,"translate3d(-147px,-116px,0) scale("+20/(.335*390)+")");
+  assert.equal(r.after,r.docked,"disabling reduced motion never restarts a completed entrance");
+  assert.equal(r.final,r.docked);assert.equal(r.clean,true);
  }
 });

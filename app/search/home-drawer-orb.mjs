@@ -183,7 +183,10 @@ export function mountDrawerOrbFlight({root,target,panel,isBlocked}){
   // Directly follow a moved/scrolling destination rather than animating
   // through unrelated controls; the normal entry path runs only once.
   if(shifted(lastTarget,to)){startAt=now-760;lastTarget=to}
-  const progress=motion.matches?1:clamp((now-startAt)/760,0,1);
+  // Reduced motion completes this entrance, rather than pausing its clock.
+  // Turning the preference off must never rewind a settled orb into the page.
+  if(motion.matches)startAt=now-760;
+  const progress=clamp((now-startAt)/760,0,1);
   const pose=progress===1?to:sampleDrawerOrbPath(planDrawerOrbPath(from,to,pb,vb),progress);
   if(!render(active,pose,box)){release();schedule();return}
   last=pose;lastPanel=pb;schedule();
