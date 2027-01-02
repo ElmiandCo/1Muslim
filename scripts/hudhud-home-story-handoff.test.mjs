@@ -3,7 +3,7 @@ import test from "node:test";
 import {readFileSync} from "node:fs";
 import {hudHudContinuousStory,hudHudStoryVoicePosition,hudHudSafeIllustrationPrompt}
  from "../app/lib/hudhud-story-handoff.ts";
-import {hudHudVisualIndexForPresentation} from "../app/lib/hudhud-spoken-photo-sync.ts";
+import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
 import {buildHudHudStoryboard,planHudHudSpokenPassages} from "../app/lib/hudhud-storyboard.ts";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 
@@ -70,6 +70,7 @@ test("500 ms manual photo debounce retains HudHud stage after speech until user 
  assert.match(layered,/if\(!browsing\)\{setVisualSelection\(\{presentationKey,index:chosen\}\);return\}/);
  assert.match(layered,/window\.setTimeout\(\(\)=>setVisualSelection\(\{presentationKey,index:chosen\}\),500\)/);
  assert.match(layered,/return\(\)=>window\.clearTimeout\(timer\);\s*\},\[presentationKey,chosen,browsing\]\)/);
+ const {spokenPhotos:{hudHudVisualIndexForPresentation}}=hudHudMediaTestModules();
  const earlier={presentationKey:"turn-a",index:0};
  assert.equal(hudHudVisualIndexForPresentation(earlier,"turn-a",3,false,5),3);
  assert.equal(hudHudVisualIndexForPresentation(earlier,"turn-a",3,true,5),0);
