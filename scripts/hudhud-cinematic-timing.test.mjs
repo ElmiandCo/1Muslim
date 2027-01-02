@@ -62,13 +62,19 @@ test("keep the previous DECODED photo visible through slow or interrupted provid
  // Readiness belongs to the current scene's decode, not just a URL.
  assert.match(stage,/if\(img\.decode\)await img\.decode\(\);\s*if\(!live\)return;\s*if\(!img\.naturalWidth\|\|!img\.naturalHeight\)\{failed\(\);return\}\s*if\(!stop\(\)\)return;\s*lastSettledPicture\.current=photo;setLoadedPicture\(\{key:pictureKey,src:photo\.src\}\)/);
  assert.match(stage,/const loadedPhotoSrc=loadedPicture\?\.key===pictureKey\?loadedPicture\.src:""/);
- assert.match(stage,/const previousPicture=previousPictureState\?\.key===pictureKey&&\s*matchesContext\(previousPictureState\.photo\.title\|\|"",exactBeat\)&&\s*!blockedPhotos\.has\(previousPictureState\.photo\.src\)/);
+ assert.match(stage,/const previousPicture=previousPictureState\?\.key===pictureKey&&\s*approvedRetainedPicture\(previousPictureState\.photo\)\?previousPictureState\.photo:null/);
+ const retention=stage.slice(stage.indexOf("const approvedRetainedPicture="),stage.indexOf("const previousPicture="));
+ assert.match(retention,/candidate\?\.src&&!candidate\.pinned&&\s*!portraitMode&&!privateConversation&&!isBlockedPhoto\(candidate\.src\)/);
+ assert.match(retention,/visualEvidence\(candidate\.title\|\|"",compound\)/);
+ assert.match(retention,/hudHudApprovedPlaceVisual\(candidate\.src,visualQuestion,line\.content,candidate\.pageUrl\)/);
+ assert.match(retention,/hudHudPhotoAssetKey\(candidate\.src\)===hudHudPhotoAssetKey\(syncedPhoto\.src\)&&\s*hudHudPhotoMatchesSpokenCue\(candidate\.title\|\|"",syncedCue\)/);
+ assert.match(retention,/!hudHudPhotoReservedForOtherScene\(candidate,perScenePhotos,visualIndex\)&&\s*approvedFallback\(candidate\)&&matchesContext\(candidate\.title\|\|"",exactBeat\)/);
  assert.match(stage,/return\(\)=>\{stop\(\)\}/);
  assert.match(stage,/const stop=\(\)=>\{\s*if\(!live\)return false;\s*live=false;window\.clearTimeout\(timer\);img\.onload=null;img\.onerror=null;\s*return true;/);
  assert.match(stage,/const failed=\(\)=>\{if\(stop\(\)\)imageLoadFailed\(photo\.src\)\}/);
  assert.match(stage,/timer=window\.setTimeout\(failed,8000\)/);
  assert.match(stage,/catch\{failed\(\)\}/);
- assert.match(stage,/const old=sameAnswer&&lastSettledPicture\.current\?\.src!==photo\?\.src/);
+ assert.match(stage,/const old=sameAnswer&&lastSettledPicture\.current\?\.src!==photo\?\.src&&\s*approvedRetainedPicture\(lastSettledPicture\.current\)\?\s*lastSettledPicture\.current:null/);
  assert.match(stage,/lastSettledPicture\.current=null/);
  assert.match(stage,/HUDHUD_IMAGE_DISSOLVE_MS\+100/);
  assert.match(stage,/HUDHUD_CINEMATIC_IMAGE_FADE_MS/);
