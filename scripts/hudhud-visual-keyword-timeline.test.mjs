@@ -2275,3 +2275,16 @@ test("Marked dash scene caption gates agree with segment queries despite inciden
   assert.equal(relevance.hudHudPhotoIsRelevant(irrelevant,question,passage),false,passage);
  }
 });
+
+
+test("Family scene relevance follows explicit heading ownership for every supported format",()=>{
+ const {relevance}=hudHudMediaTestModules();
+ const q="what about Muslim family road trip car";
+ const cases=[["- Halal Food\nPack food in a Porsche 911.","Halal food picnic",true],["- Halal Food\nPack food in a Porsche 911.","Porsche 911 sports car",false],["1. Planning Salah — Stop in a Porsche 911.","Muslim prayer in mosque",true],["1. Planning Salah — Stop in a Porsche 911.","Porsche 911 sports car",false],["Halal Food: Pack meals.","Halal food picnic",true],["**Family Bonding**\nSpend time together.","Family bonding outdoors",true],["- Entertainment & Learning\nBooks in a car.","Children reading educational books",true],["### Family road trip\nChoose a minivan.","Porsche 911 sports car",false]];
+ for(const [passage,title,expected] of cases)assert.equal(relevance.hudHudPhotoIsRelevant(title,q,passage),expected,passage);
+ const source=readFileSync(new URL("../app/lib/hudhud-media-relevance.ts",import.meta.url),"utf8");
+ const gate=source.slice(source.indexOf(" const line=passage.split"),source.indexOf(" // A newly spoken MODEL")).replace("(label:string)","(label)");
+ const topics=(label)=>HUDHUD_PUBLIC_PHOTO_TOPICS.filter(topic=>topic.spoken.test(label));
+ const evaluate=new Function("title","question","passage","hudHudPublicTopicsInAnswer","hudHudPublicBeatFocus",gate+";return null");
+ for(const [passage,title] of [["1. Halal Food and Salah: Compare them with a Porsche 911.","Halal food picnic",null],["**Family Bonding or Halal Food**\nA comparison.","Family bonding outdoors",null],["Halal Food can be useful:\nA Porsche 911 is pictured.","Halal food picnic",null],["The car is here.\n2. Halal Food: pack meals.","Halal food picnic",null]])assert.equal(evaluate(title,q,passage,topics,label=>topics(label)[0]||null),null,passage);
+});

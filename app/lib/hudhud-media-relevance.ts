@@ -205,15 +205,24 @@ export function hudHudPhotoIsRelevant(title:string,question:string,passage:strin
  // The same marked dash syntax used by the keyword timeline must also
  // govern caption acceptance. Otherwise the query is correct but an
  // incidental vehicle in its body still wins this later relevance gate.
- const dashHeading=passage.match(/^[ \t]*(?:#{1,4}[ \t]+)?(?:(?:\d{1,2}[.)]|[-•])[ \t]+)?\*\*([^:\r\n]{3,75}?)\*\*[ \t]+(?:—|–|-)[ \t]+[^\r\n]*/)?.[1]||
-  passage.match(/^[ \t]*(?:#{1,4}[ \t]+(?:(?:\d{1,2}[.)]|[-•])[ \t]+)?|(?:\d{1,2}[.)]|[-•])[ \t]+)([^:\r\n*]{3,75}?)[ \t]+(?:—|–|-)[ \t]+[^\r\n]*/)?.[1];
- const travelHeading=dashHeading||passage.match(/^\s*(?:#{1,4}\s*)?(?:\d{1,2}[.)]\s*)?(?:\*\*)?([^\n:]{3,85})(?:\*\*|:|\n)/)?.[1];
- if(travelHeading&&travelHeading.trim().split(/\s+/).length<=8&&
+ const line=passage.split(/\r?\n/,1)[0];
+ const dash=line.match(/^[ \t]*(?:#{1,4}[ \t]+)?(?:(?:\d{1,2}[.)]|[-•])[ \t]+)?\*\*([^:\r\n]{3,75}?)\*\*[ \t]+(?:—|–|-)[ \t]+([^\r\n]*)$/)||
+  line.match(/^[ \t]*(?:#{1,4}[ \t]+(?:(?:\d{1,2}[.)]|[-•])[ \t]+)?|(?:\d{1,2}[.)]|[-•])[ \t]+)([^:\r\n*]{3,75}?)[ \t]+(?:—|–|-)[ \t]+([^\r\n]*)$/);
+ const inline=line.match(/^[ \t]*(?:#{1,4}[ \t]+)?(?:(?:\d{1,2}[.)]|[-•])[ \t]+)?(?:\*\*)?([^:\r\n]{3,75}?)(?:\*\*)?:[^\r\n]*$/);
+ const standalone=line.match(/^[ \t]*(?:#{1,4}[ \t]+(.{3,75})|(?:(?:\d{1,2}[.)]|[-•])[ \t]+)?\*\*(.{3,75})\*\*)[ \t]*$/);
+ const plain=line.match(/^[ \t]*(?:\d{1,2}[.)]|[-•])[ \t]+([^.!?:\r\n]{3,75})[ \t]*$/)?.[1]?.trim();
+ const exactLabel=(label:string)=>hudHudPublicTopicsInAnswer(label).some(topic=>
+  label.match(topic.spoken)?.[0].toLowerCase()===label.toLowerCase());
+ const travelHeading=(dash?.[1]||inline?.[1]||standalone?.[1]||standalone?.[2]||
+  (plain&&exactLabel(plain)?plain:"")).replace(/\*/g,"").trim();
+ const marked=Boolean(dash||standalone||/^[ \t]*(?:#{1,4}[ \t]+|(?:\d{1,2}[.)]|[-•])[ \t]+|\*\*)/.test(line)||
+  inline&&exactLabel(travelHeading));
+ if(marked&&travelHeading&&travelHeading.split(/\s+/).length<=8&&
   hudHudPublicBeatFocus(question)?.id==="family-road-trip"){
-  const headingFocus=hudHudPublicBeatFocus(travelHeading);
-  const distinctHeading=!dashHeading||(hudHudPublicTopicsInAnswer(dashHeading).length===1&&
-   headingFocus&&!/\b(?:and|or|versus|vs)\b|&/i.test(dashHeading.replace(headingFocus.spoken,"")));
-  if(distinctHeading&&headingFocus&&["family-road-trip","salah-prayer","halal-meals","family-learning","family-bonding"].includes(headingFocus.id))
+  const topics=hudHudPublicTopicsInAnswer(travelHeading);
+  const headingFocus=topics.length===1?topics[0]:null;
+  if(headingFocus&&!/\b(?:and|or|versus|vs)\b|&/i.test(travelHeading.replace(headingFocus.spoken,""))&&
+   ["family-road-trip","salah-prayer","halal-meals","family-learning","family-bonding"].includes(headingFocus.id))
    return headingFocus.caption.test(title);
  }
  // A newly spoken MODEL is more specific than the user's broad "cars"
