@@ -71,7 +71,14 @@ export function mountDrawerOrbFlight({root,target,panel,isBlocked}){
   document.removeEventListener("visibilitychange",onHidden);
   window.removeEventListener("pagehide",dispose);
  };
- const onHidden=()=>{if(document.hidden)dispose()};
+ // Backgrounding cancels visual work immediately but is not an unmount.
+ // Reacquire only the canonical renderer when a still-open drawer returns.
+ const onHidden=()=>{
+  if(disposed)return;
+  cancelAnimationFrame(frame);
+  if(document.hidden){release();resetSettling();if(closing)dispose();return}
+  lastMeasure=-Infinity;nextLookup=0;schedule();
+ };
  const source=()=>{
   const matches=Array.from(root.querySelectorAll(".hhPanes > .hhFlight > .shcNanoIdleLayer")).filter(layer=>{
    const plane=layer.parentElement,host=plane?.parentElement;
@@ -101,7 +108,7 @@ export function mountDrawerOrbFlight({root,target,panel,isBlocked}){
  const schedule=()=>{if(!disposed)frame=requestAnimationFrame(tick)};
  function tick(now){
   if(disposed)return;
-  if(blocked()){release();resetSettling();if(closing||!root.isConnected||document.hidden)dispose();else schedule();return}
+  if(blocked()){release();resetSettling();if(closing||!root.isConnected)dispose();else if(!document.hidden)schedule();return}
   if(active){
    // The top-layer override must not keep a retired or newly hidden Home
    // renderer visible when its canonical handle/plane loses eligibility.
