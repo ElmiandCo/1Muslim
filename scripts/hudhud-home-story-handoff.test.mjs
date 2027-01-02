@@ -3,6 +3,7 @@ import test from "node:test";
 import {readFileSync} from "node:fs";
 import {hudHudContinuousStory,hudHudStoryVoicePosition,hudHudSafeIllustrationPrompt}
  from "../app/lib/hudhud-story-handoff.ts";
+import {hudHudVisualIndexForPresentation} from "../app/lib/hudhud-spoken-photo-sync.ts";
 import {buildHudHudStoryboard,planHudHudSpokenPassages} from "../app/lib/hudhud-storyboard.ts";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 
@@ -29,7 +30,7 @@ test("HudHud tells an entire ordinary answer in three chapters without cutting s
  const last=take.beats.at(-1);
  assert.deepEqual(hudHudStoryVoicePosition(take.beats,99999),{sceneIndex:last.index,activeChar:last.end-last.start});
 });
-test("500 ms photo debounce retains HudHud stage after speech until user chooses membership review",()=>{
+test("500 ms manual photo debounce retains HudHud stage after speech until user chooses membership review",()=>{
  const home=read("app/search/SearchMemberHome.tsx");
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const layered=read("app/components/HudHudLayeredPresentation.tsx");
@@ -63,7 +64,19 @@ test("500 ms photo debounce retains HudHud stage after speech until user chooses
  assert.doesNotMatch(card,/presentationVisible=hasReply&&\(live\|\|holdPresentation\|\|reviewPresentation\)/);
  assert.match(css,/\.shcStableRoot\[data-presenting="true"\]>/);
  assert.match(css,/opacity:0;visibility:hidden;pointer-events:none/);
- assert.match(layered,/window\.setTimeout\(\(\)=>setVisualIndex\(chosen\),500\)/);
+ // Manual review alone is debounced. Live speech uses the current scene in
+ // the same render; a previous turn's pending selection cannot flash onscreen.
+ assert.match(layered,/hudHudVisualIndexForPresentation\(visualSelection,presentationKey,chosen,browsing,scenes\.length\)/);
+ assert.match(layered,/if\(!browsing\)\{setVisualSelection\(\{presentationKey,index:chosen\}\);return\}/);
+ assert.match(layered,/window\.setTimeout\(\(\)=>setVisualSelection\(\{presentationKey,index:chosen\}\),500\)/);
+ assert.match(layered,/return\(\)=>window\.clearTimeout\(timer\);\s*\},\[presentationKey,chosen,browsing\]\)/);
+ const earlier={presentationKey:"turn-a",index:0};
+ assert.equal(hudHudVisualIndexForPresentation(earlier,"turn-a",3,false,5),3);
+ assert.equal(hudHudVisualIndexForPresentation(earlier,"turn-a",3,true,5),0);
+ assert.equal(hudHudVisualIndexForPresentation(earlier,"turn-b",3,true,5),3);
+ assert.equal(hudHudVisualIndexForPresentation(earlier,"turn-b",3,false,5),3);
+ assert.equal(hudHudVisualIndexForPresentation({presentationKey:"turn-b",index:9},"turn-b",1,true,4),3);
+ assert.equal(hudHudVisualIndexForPresentation(null,"turn-b",2,true,0),0);
  assert.match(layered,/const automaticPhoto=perScenePhotos\[visualIndex\]/);
  assert.match(micCss,/\.smhWelcome>\.smhVoiceLine\{/);
  assert.ok(micCss.includes("bottom:calc(53px + 11px)!important"));
