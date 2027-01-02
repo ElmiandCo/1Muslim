@@ -20,15 +20,20 @@ test("five small premium icons and no fast-forward control",()=>{
  assert.doesNotMatch(layer,/fast.forward|2x|speedMultiplier/i);
 });
 
-test("photo/video grid links exact source scene to a user-chosen, muted source player",()=>{
+test("still-image grid selects only approved photos; narration and source video have independent controls",()=>{
  assert.match(layer,/gridEntries=useMemo/);
  assert.match(layer,/sceneIndex:index/);
- assert.match(layer,/setViewIndex\(entry.sceneIndex\)/);
- assert.match(layer,/onPlayFrom\(entry.sceneIndex\)/);
- assert.match(layer,/if\(entry.kind!=="video"\)/);
+ const picker=layer.slice(layer.indexOf("const chooseGridEntry="),layer.indexOf("const quoteKey="));
+ assert.ok(picker.startsWith("const chooseGridEntry="));
+ assert.match(picker,/if\(entry.kind!=="image"\|\|!entry.src\|\|isBlockedPhoto\(entry.src\)\)return/);
+ assert.match(picker,/setPinnedPhoto\(full\?\{\.\.\.full,src:entry.src\}/);
+ assert.match(picker,/setGridOpen\(false\);setPhotoPage\(0\);setMediaExpanded\(false\)/);
+ assert.doesNotMatch(picker,/setViewIndex|setBrowsing|onPlayFrom|onSelectSlide|onPause|setVideoPlaying|setVideoMenuOpen/);
+ assert.match(layer,/gridEntries\.filter\(entry=>entry.kind==="image"&&entry.src&&!isBlockedPhoto\(entry.src\)\)/);
+ assert.match(layer,/event\.stopPropagation\(\);chooseGridEntry\(entry\)/);
  assert.match(layer,/kind:"video"/);
- assert.match(layer,/if\(entry.kind==="video"\)setVideoMenuOpen\(true\)/);
- assert.match(layer,/setVideoPlaying\(false\)/);
+ assert.match(layer,/setVideoMenuOpen\(open=>!open\);setShowVideo\(true\);setVideoPlaying\(false\)/);
+ assert.match(layer,/onPlayFrom\??\.?\(chosen\)/);
  assert.match(layer,/<HudHudClipPlayer/);
  const sourcePlayer=source("app/components/HudHudClipPlayer.tsx");
  assert.match(sourcePlayer,/youtube-nocookie\.com\/embed/);
