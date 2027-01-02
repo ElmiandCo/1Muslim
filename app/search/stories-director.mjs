@@ -104,3 +104,19 @@ export function undoStoriesSceneEdit(project,applied){
  if(!binding||project!==binding.project||JSON.stringify(project)!==binding.source)return null;
  appliedSceneEdits.delete(applied);return binding.previous;
 }
+
+ // Review decisions are local, contextual, and deliberately exact. Interim speech
+ // may be a prefix, but only a complete submitted command can approve a draft.
+const sceneReviewCommands=Object.freeze({"apply edit":"accept","confirm edit":"accept","dismiss edit":"reject","cancel edit":"reject","undo edit":"undo","undo last scene edit":"undo"});
+const normalizeReviewText=raw=>typeof raw==="string"&&raw.length<=100?raw.trim().toLowerCase().replace(/[,:.!?]/g," ").replace(/\s+/g," ").trim():null;
+export function parseSceneReviewCommand(raw){
+ const text=normalizeReviewText(raw);
+ if(text===null)return null;
+ const command=text.replace(/^(?:hey )?hud ?hud /,"");
+ return Object.hasOwn(sceneReviewCommands,command)?sceneReviewCommands[command]:null;
+}
+export function isSceneReviewCommandPrefix(raw){
+ const text=normalizeReviewText(raw);
+ if(text===null)return false;
+ return ["","hudhud ","hud hud ","hey hudhud ","hey hud hud "].some(prefix=>Object.keys(sceneReviewCommands).some(command=>(prefix+command).startsWith(text)));
+}

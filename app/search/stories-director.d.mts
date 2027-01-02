@@ -22,3 +22,6 @@ export function proposeStoriesSceneEdit<P extends EditableProject>(project:P,sce
 export function applyStoriesSceneEdit<P extends EditableProject>(project:P,proposal:SceneEditProposal,approved:boolean):SceneEditApplied<P>|null;
 export function discardStoriesSceneEdit(proposal:SceneEditProposal):void;
 export function undoStoriesSceneEdit<P extends EditableProject>(project:P,applied:SceneEditApplied<P>):P|null;
+
+export function parseSceneReviewCommand(raw:unknown):"accept"|"reject"|"undo"|null;
+export function isSceneReviewCommandPrefix(raw:unknown):boolean;

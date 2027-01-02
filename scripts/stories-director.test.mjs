@@ -36,3 +36,21 @@ test('stale, ambiguous, dismissed or mutated proposals cannot overwrite a storyb
  const fresh=propose(p,"one","make it nighttime");discard(fresh);assert.equal(apply(p,fresh,true),null);
  const a=apply(p,propose(p,"one","make it nighttime"),true);assert.equal(undo({...a.project,story:"New brief"},a),null);
 });
+
+import {parseSceneReviewCommand as reviewCommand,isSceneReviewCommandPrefix as reviewPrefix} from '../app/search/stories-director.mjs';
+test('only complete contextual review commands authorize local storyboard decisions',()=>{
+ for(const [s,decision] of [['confirm edit','accept'],['Hey HudHud, apply edit.','accept'],['dismiss edit','reject'],['Cancel edit!','reject'],['undo last scene edit','undo'],['undo edit','undo']])assert.equal(reviewCommand(s),decision);
+ for(const s of ['yes','confirm','apply','apply edit and generate','change action to confirm edit','publish everything','no',null,'confirm editing','undo edit now'])assert.equal(reviewCommand(s),null);
+});
+test('interim review speech preserves the pending proposal but conflicting instructions revoke it',()=>{
+ for(const s of ['', 'h','hey hud','hey hud hud, conf','confirm','confirm e','confirm edit','undo last scene','dismiss e'])assert.equal(reviewPrefix(s),true);
+ for(const s of ['change camera','confirm edit and generate','undo everything','make it nighttime',null,'x'.repeat(101)])assert.equal(reviewPrefix(s),false);
+ const p=storyboard(),q=propose(p,'two','make it nighttime');
+ assert.equal(reviewCommand('confirm'),null);assert.equal(p.scenes[1].direction,undefined);
+ if(!reviewPrefix('change camera angle to close-up'))discard(q);
+ assert.equal(apply(p,q,true),null);
+ const fresh=propose(p,'two','change camera angle to close-up');
+ assert.equal(reviewCommand('confirm edit'),'accept');
+ const a=apply(p,fresh,true);assert.equal(a.project.scenes[0],p.scenes[0]);assert.equal(a.project.scenes[1].support.camera,'close-up');
+ assert.equal(reviewCommand('undo edit'),'undo');assert.equal(undo(a.project,a),p);
+});
