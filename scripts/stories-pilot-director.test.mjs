@@ -278,3 +278,28 @@ test('unrelated scene compilation cannot revoke the current preview or in-flight
  assert.equal((await f.d.readCurrentShot(f.deps,{...f.request,sceneRevision:1})).kind,'approved-presentation-shot');
  assert.equal(f.d.prepareSceneDraft(f.request,{...spec,sceneRevision:2,camera:'Close-up'}).kind,'storyboard-draft');
 });
+
+test('delayed interim lease cannot retrieve a settled shot with the same intent key',async()=>{
+ const f=fixture(),d=director();
+ const interim=d.advance(event({kind:'atlas-video',semanticKey:'cat-jumping-into-jungle'})).lease;
+ const settled=d.advance(event({sequence:2,phase:'settled',kind:'atlas-video',semanticKey:'cat-jumping-into-jungle'})).lease;
+ assert.equal(interim.intentKey,settled.intentKey);
+ assert.equal((await d.readCurrentShot(f.deps,{...f.request,...interim})).kind,'unavailable');
+ assert.equal(f.reads,0);
+ assert.equal((await d.readCurrentShot(f.deps,{...f.request,...settled,phase:undefined})).kind,'unavailable');
+ assert.equal(f.reads,0);
+ assert.equal((await d.readCurrentShot(f.deps,{...f.request,...settled})).kind,'approved-presentation-shot');
+});
+test('explicit revision cannot bypass creative confirmation via the legacy approved-shot path',async()=>{
+ const f=fixture();f.deps.approveSceneDraft=async()=>true;
+ for(const sceneRevision of [1,0,undefined,null]){
+  assert.equal((await f.d.readCurrentShot(f.deps,{...f.request,sceneRevision})).kind,'unavailable');
+  assert.equal(f.reads,0);
+ }
+ assert.equal((await f.d.readCurrentShot(f.deps,f.request)).kind,'approved-presentation-shot');
+ const spec=sceneSpec({seconds:5,reference:{ownerId,...f.job.reference}});
+ const draft=f.d.prepareSceneDraft(f.request,spec);
+ assert.equal((await f.d.readCurrentShot(f.deps,{...f.request,sceneRevision:1})).kind,'unavailable');
+ assert.equal(f.d.confirmSceneDraft(f.request,draft,'accept').kind,'creative-confirmed');
+ assert.equal((await f.d.readCurrentShot(f.deps,{...f.request,sceneRevision:1})).kind,'approved-presentation-shot');
+});

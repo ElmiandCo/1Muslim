@@ -219,7 +219,7 @@ function DirectionEntryOrbitMenu({selected,onSelect,onSpinStart,onSpinEnd,captur
     return <button ref={node=>{buttons.current[index]=node}} type="button" key={item.id} data-topic={item.id} data-selected={selected===item.id} data-captured={item.id==="kaaba"&&captured}
      aria-pressed={selected===item.id} aria-label={"Select "+item.label} title={item.label}
      data-collapsed={hidden} disabled={hidden} tabIndex={hidden?-1:0} aria-hidden={hidden||undefined}
-     style={{"--orbit-x":pos.x+"%","--orbit-y":pos.y+"%","--orbit-rest-x":(pos.x-50)+"cqw","--orbit-rest-y":(pos.y-50)+"cqw","--float-x":vector.x+"px","--float-y":vector.y+"px","--float-time":(3.4+(index%5)*.67)+"s","--float-delay":(-index*.43)+"s"} as CSSProperties}
+     style={{"--orbit-x":pos.x+"%","--orbit-y":pos.y+"%","--orbit-rest-x":(pos.x-50)+"cqw","--orbit-rest-y":(pos.y-50)+"cqw","--float-x":vector.x+"px","--float-y":vector.y+"px","--float-time":(2.9+(index%5)*.51)+"s","--float-delay":(-index*.43)+"s","--exit-x":((point.x<50?-1:1)*(90+(index%3)*9))+"vw","--exit-y":Math.round((point.y-50)*.82)+"vh","--exit-bend":Math.round((point.y-50)*.25)+"vh","--exit-time":(0.84+(index%4)*.11)+"s"} as CSSProperties}
      onClick={()=>pick(index)}
      onKeyDown={e=>{if(!focused&&(e.key==="ArrowLeft"||e.key==="ArrowRight")){e.preventDefault();const next=entryTopicStep(active,e.key==="ArrowRight"?1:-1);pick(next);menu.current?.querySelector<HTMLButtonElement>('[data-topic="'+ENTRY_TOPICS[next].id+'"]')?.focus({preventScroll:true})}}}>
      <span className="hhEntryOrbitIcon"><EntryDestinationIcon id={item.id}/></span>
