@@ -330,16 +330,25 @@ test("Home allocates unused segment photos beyond the overview plan and never re
 test("Home pool keeps segment evidence and normalizes viable renditions before asset reservation",()=>{
  const home=read("app/search/SearchHudHudCardStack.tsx");
  const block=home.slice(home.indexOf(" const sourceImages=useMemo"),home.indexOf(" // Each slide has its own"));
- const run=new Function("useMemo","line","topicImages","question","scenes","keywordCues","requestedVerseKey","failedUrls","noWebPhotos","blockedByOwner","spaceDiscovery","compound","africa","safeGalleryUrl","hudHudPhotoAssetKey","hudHudConversationNeedsNoWebPhotos","topicalTitle","hudHudHeelEvidence","historicalImageEvidence","hudHudFamilyPhotoMetadataAllowed","hudHudPhotoIsSuitableDisplayFormat","hudHudPhotoIsRelevant","hudHudPhotoMatchesSpokenCue","hudHudBroadSpaceCaptionMatches","visualEvidence",block.replaceAll("new Set<string>()","new Set()")+";return sourceImages;");
+ const run=new Function("useMemo","line","topicImages","question","scenes","keywordCues","requestedVerseKey","failedUrls","noWebPhotos","blockedByOwner","spaceDiscovery","compound","africa","safeGalleryUrl","hudHudPhotoAssetKey","hudHudPhotoPoolIdentity","hudHudConversationNeedsNoWebPhotos","topicalTitle","hudHudHeelEvidence","historicalImageEvidence","hudHudFamilyPhotoMetadataAllowed","hudHudPhotoIsSuitableDisplayFormat","hudHudPhotoIsRelevant","hudHudPhotoMatchesSpokenCue","hudHudBroadSpaceCaptionMatches","visualEvidence",block.replaceAll("new Set<string>()","new Set()")+";return sourceImages;");
  const mk=(id,title)=>({title,imageUrl:"https://example.org/"+id+".jpg",thumbnailUrl:"https://example.org/thumb-"+id+".jpg",pageUrl:"https://example.org/source",source:"Licensed"});
  const a=mk("a","prayer"),b=mk("b","meal"),alias={...a,imageUrl:a.imageUrl+"?width=800"},caption={...a,title:"meal"};
  const invalid={...b,imageUrl:"http://invalid.test/image"};
  const safe=url=>typeof url==="string"&&url.startsWith("https://")?url:null;
  const key=url=>url.replace(/\?width=800$/,"");
  const yes=()=>true;
- const evaluate=(pool,failed=[],rejected=[])=>run(f=>f(),{images:pool},[],"family trip",[],[],null,failed,false,rejected,false,null,false,safe,key,()=>false,yes,yes,yes,yes,yes,yes,yes,yes,yes);
+ const evaluate=(pool,failed=[],rejected=[])=>run(f=>f(),{images:pool},[],"family trip",[],[],null,failed,false,rejected,false,null,false,safe,key,filmstripModule.exports.hudHudPhotoPoolIdentity,()=>false,yes,yes,yes,yes,yes,yes,yes,yes,yes);
  const view=items=>items.map(x=>[x.title,x.imageUrl]);
+ const file="https://commons.wikimedia.org/wiki/File:Original.jpg";
+ const original={...a,pageUrl:file},mirror={...b,pageUrl:file};
+ const unrelated={...mk("c","family"),pageUrl:"https://commons.wikimedia.org/wiki/File:Other.jpg"};
+ const direct="https://upload.wikimedia.org/wikipedia/commons/a/ab/Original.jpg";
  const cases=[
+  [[original,mirror,unrelated],[],[original.imageUrl],[unrelated]],
+  [[original,mirror,unrelated],[],[original.thumbnailUrl],[unrelated]],
+  [[mirror,unrelated],[],[direct],[unrelated]],
+  [[original,mirror], [original.imageUrl],[],[{...original,imageUrl:original.thumbnailUrl},mirror]],
+  [[a,b],[],[a.imageUrl],[b]],
   [[a,caption],[],[],[a,caption]],
   [[a,alias],[],[],[a]],
   [[invalid],[],[],[{...invalid,imageUrl:invalid.thumbnailUrl}]],

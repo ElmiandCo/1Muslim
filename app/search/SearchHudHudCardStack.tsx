@@ -67,7 +67,7 @@ import type {InterestSlide} from "./home-interest-engine";
 import {useHudHudPortraits} from "./useHudHudPortraits";
 import {useHudHudTopicImages} from "./useHudHudTopicImages";
 import {useHudHudLiveVoicePhotos} from "./useHudHudLiveVoicePhotos";
-import {hudHudPhotoAssetKey,allocateHudHudBeatPhotos} from "../lib/hudhud-smart-photo-filmstrip";
+import {hudHudPhotoAssetKey,hudHudPhotoPoolIdentity,allocateHudHudBeatPhotos} from "../lib/hudhud-smart-photo-filmstrip";
 import {selectHudHudNarratedPhoto} from "../lib/hudhud-narrated-scene-photo";
 import {hudHudPublicBeatFocus} from "../lib/hudhud-public-scene-topics";
 import {hudHudVisualKeywordCues} from "../lib/hudhud-visual-keyword-timeline";
@@ -793,8 +793,20 @@ export default function SearchHudHudCardStack({
   if(line?.homeVisual==="reference")return (line.images||[]).filter(photo=>
    safeGalleryUrl(photo.imageUrl)&&safeGalleryUrl(photo.pageUrl)&&hudHudFamilyPhotoMetadataAllowed(photo)&&
    !failedUrls?.includes(photo.imageUrl));
-  const rejectedAssets=new Set((blockedByOwner||[]).map(hudHudPhotoAssetKey));
-  return requestedVerseKey||hudHudConversationNeedsNoWebPhotos(question)?[]:[...(line?.images||[]),...topicImages].flatMap(image=>{
+  const sourceCandidates=[...(line?.images||[]),...topicImages];
+  // Explicit photo feedback follows the original source across provider
+  // mirrors, unlike transient decode failures which remain URL-specific.
+  const assetIdentity=hudHudPhotoPoolIdentity([
+   ...sourceCandidates.flatMap(image=>{
+    const pageUrl=safeGalleryUrl(image.pageUrl);
+    if(!pageUrl)return [];
+    return [safeGalleryUrl(image.imageUrl),safeGalleryUrl(image.thumbnailUrl)]
+     .flatMap(imageUrl=>imageUrl?[{imageUrl,pageUrl}]:[]);
+   }),
+   ...(blockedByOwner||[]).map(imageUrl=>({imageUrl}))
+  ],hudHudPhotoAssetKey);
+  const rejectedAssets=new Set((blockedByOwner||[]).map(imageUrl=>assetIdentity({imageUrl})));
+  return requestedVerseKey||hudHudConversationNeedsNoWebPhotos(question)?[]:sourceCandidates.flatMap(image=>{
    // Normalize the actual display rendition before deduplication. Failed
    // URLs are transient; explicit rejection applies to the original asset.
    const primary=safeGalleryUrl(image.imageUrl),thumbnail=safeGalleryUrl(image.thumbnailUrl);
@@ -807,7 +819,7 @@ export default function SearchHudHudCardStack({
    const relevant=compound?visualEvidence(image.title,compound):africa||hudHudPhotoIsRelevant(image.title,question,"")||
     keywordCues.some(cue=>hudHudPhotoMatchesSpokenCue(image.title,cue))||
     scenes.some(part=>hudHudPhotoIsRelevant(image.title,question,part.narration));
-   if([primary,thumbnail].some(url=>url&&rejectedAssets.has(hudHudPhotoAssetKey(url))))return [];
+   if([primary,thumbnail].some(imageUrl=>imageUrl&&rejectedAssets.has(assetIdentity({imageUrl}))))return [];
    if(!src||!page||!topicalTitle(image.title,question)||hudHudHeelEvidence(image.title,question)===false||historicalImageEvidence(image.title,question)===false||!hudHudFamilyPhotoMetadataAllowed(image)||!hudHudPhotoIsSuitableDisplayFormat(image,question)||
     !image.title?.trim()||!relevant)return [];
    // Preserve distinct vetted caption evidence until narration allocation.
