@@ -459,8 +459,8 @@ test("member and guest docks use existing native gesture handlers; footer reuses
 
 
 // Synthetic frame/geometry adapter: exercise the actual module body, not a duplicate flight model.
-function exerciseMovingDock(mount, reduced=false, supportsAnimations=true){
- let time=0,frame=0,frameFn=null,lifts=0,releaseCount=0,offset=-30,animating=true;
+function exerciseMovingDock(mount, reduced=false, supportsAnimations=true, retire=null){
+ let time=0,frame=0,frameFn=null,lifts=0,releaseCount=0,offset=-30,animating=true,hidden=false,opacity="1";
  const makeBox=(left,top,width,height)=>({left,top,right:left+width,bottom:top+height,width,height});
  const attrs=new Map(),targetAttrs=new Map(),vars=new Map();
  const style={transform:"translate3d(-15px, 180px, 0) scale(0.5)",setProperty:(k,v)=>vars.set(k,v),removeProperty:k=>vars.delete(k)};
@@ -476,7 +476,7 @@ function exerciseMovingDock(mount, reduced=false, supportsAnimations=true){
  const clock={now:()=>time};
  const raf=f=>{frameFn=f;return ++frame};
  const caf=()=>{frameFn=null};
- const getComputedStyle=()=>({visibility:"visible",display:"block",opacity:"1"});
+ const getComputedStyle=node=>({visibility:"visible",display:node===plane&&hidden?"none":"block",opacity:node===plane?opacity:"1"});
  const run=mount({window:win,document:doc,performance:clock,requestAnimationFrame:raf,cancelAnimationFrame:caf,getComputedStyle},{root,target,panel,isBlocked:()=>false});
  const at=(t,x,active)=>{time=t;offset=x;animating=active;const f=frameFn;frameFn=null;f?.(time)};
  at(0,-30,true);at(16,-12,true);at(32,-6,true);at(48,-2,true);at(64,0,false);
@@ -486,6 +486,18 @@ function exerciseMovingDock(mount, reduced=false, supportsAnimations=true){
  const initialTransform=vars.get("--hh-recents-transform");
  at(350,0,false);const middleTransform=vars.get("--hh-recents-transform");
  at(950,0,false);const finalTransform=vars.get("--hh-recents-transform");
+ if(retire){
+  if(retire==="disabled")handle.disabled=true;
+  if(retire==="held")handle.dataset.held="true";
+  if(retire==="display")hidden=true;
+  if(retire==="opacity")opacity="0";
+  at(1000,0,false);at(1200,0,false);
+  const released=releaseCount===1&&lifts===1&&attrs.size===0&&targetAttrs.size===0&&vars.size===0;
+  handle.disabled=false;delete handle.dataset.held;hidden=false;opacity="1";
+  at(1400,0,false);at(1500,0,false);at(1700,0,false);at(2500,0,false);
+  const recovered=lifts===2&&attrs.has("data-hudhud-drawer-flight");
+  run.dispose();return {released,recovered,clean:attrs.size===0&&targetAttrs.size===0&&vars.size===0};
+ }
  run.dispose();
  return {early,settled,initialTransform,middleTransform,finalTransform,releaseCount,clean:attrs.size===0&&targetAttrs.size===0&&vars.size===0};
 }
@@ -506,4 +518,16 @@ test("drawer entrance does not short-circuit the actual orb flight when the slot
  assert.equal(reduced.settled,1);
  assert.equal(reduced.initialTransform,reduced.finalTransform);
  assert.equal(reduced.releaseCount,1);assert.equal(reduced.clean,true);
+});
+
+
+test("a docked renderer releases its top layer when Home loses source eligibility, then safely reacquires",()=>{
+ const source=readFileSync(new URL("../app/search/home-drawer-orb.mjs",import.meta.url),"utf8");
+ const mount=new Function("env","args","const {window,document,performance,requestAnimationFrame,cancelAnimationFrame,getComputedStyle}=env;\n"+source.replace(/export /g,"")+"\nreturn mountDrawerOrbFlight(args);");
+ for(const retire of ["disabled","held","display","opacity"])for(const reduced of [false,true]){
+  const r=exerciseMovingDock(mount,reduced,true,retire);
+  assert.equal(r.released,true,retire+" releases top layer, fallback label and overrides");
+  assert.equal(r.recovered,true,retire+" reacquires only when canonical source becomes eligible");
+  assert.equal(r.clean,true,retire+" leaves no attributes or overrides on disposal");
+ }
 });

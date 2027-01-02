@@ -102,7 +102,17 @@ export function mountDrawerOrbFlight({root,target,panel,isBlocked}){
  function tick(now){
   if(disposed)return;
   if(blocked()){release();resetSettling();if(closing||!root.isConnected||document.hidden)dispose();else schedule();return}
-  if(active&&(!active.layer.isConnected||!active.plane.isConnected||active.plane.dataset.exiting==="true"||getComputedStyle(active.plane).visibility==="hidden"))release();
+  if(active){
+   // The top-layer override must not keep a retired or newly hidden Home
+   // renderer visible when its canonical handle/plane loses eligibility.
+   const handle=active.plane.parentElement?.querySelector(":scope > .hhOrbHandle");
+   const style=getComputedStyle(active.plane);
+   if(!active.layer.isConnected||!active.plane.isConnected||!handle||handle.disabled||
+    handle.dataset.held==="true"||active.plane.dataset.exiting==="true"||
+    style.display==="none"||style.visibility==="hidden"||Number(style.opacity)<=.05){
+    release();resetSettling();
+   }
+  }
   if(closing){
    if(!active||!returnFrom||!returnPanel||motion.matches){dispose();return}
    const box=active.plane.getBoundingClientRect(),home=readDrawerOrbPose(active.layer.style.transform,box);
