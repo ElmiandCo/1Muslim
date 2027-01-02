@@ -1,4 +1,5 @@
 /** Home presentation decisions are independent of the audio and microphone clocks. */
+import {hudHudPhotoPoolIdentity} from "./hudhud-smart-photo-filmstrip.ts";
 export type Edge="left"|"right"|"top"|"bottom";
 type Point={x:number;y:number};
 export function exitEdge(point:Point,velocity:Point,width:number,height:number):Edge|null{
@@ -38,14 +39,17 @@ export function topicalTitle(title:string,question:string){
   &&!/\b(?:logo|merchandise|t[- ]shirt|coffee mug|album cover|african american|greeting|postcard|quote poster)\b/i.test(title);
 }
 
-type Photo={imageUrl:string;title:string;preferredVisual?:boolean};
+type Photo={imageUrl:string;title:string;preferredVisual?:boolean;pageUrl?:string};
 const terms=(s:string)=>Array.from(new Set(s.toLowerCase().match(/[\p{L}]{3,}/gu)||[]))
  .filter(w=>!/^(?:the|and|for|you|from|this|that|with|about|have|which|what|when|there|their|show|images?|photos?|pictures?|here|these|more|would|some|like|also|into|your|they|then)$/.test(w));
 /** Primary, three core beats and an optional closing visual. Never extend the spoken story. */
 export function planHomeFrames<T extends Photo>(photos:readonly T[],question:string,passages:string[]){
  const seen=new Set<string>(),titles=new Set<string>();
- const candidates=photos.filter(p=>{
-  const key=p.imageUrl.split(/[?#]/)[0],title=p.title.trim().toLowerCase();
+ // Keep query-backed originals distinct and recognize proven source aliases.
+ const vetted=photos.filter(p=>p.imageUrl.trim()&&topicalTitle(p.title.trim().toLowerCase(),question));
+ const identity=hudHudPhotoPoolIdentity(vetted);
+ const candidates=vetted.filter(p=>{
+  const key=identity(p),title=p.title.trim().toLowerCase();
   if(!key||!topicalTitle(title,question)||seen.has(key)||titles.has(title))return false;
   seen.add(key);titles.add(title);return true;
  });

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {planHomeFrames} from "../app/lib/hudhud-continuity.ts";
 import {
  hudHudOpenPublicPhotoSubject,hudHudOpenNarrationPhotoCues,hudHudOpenPhotoTopics
 } from "../app/lib/hudhud-open-visual-intent.ts";
@@ -97,14 +98,14 @@ test("Explore publishes source-credited real images and both narrator cards subs
  assert.match(rail,/encodeURIComponent\(publicTopic\)/);
  assert.match(rail,/publishHomeSourcedPhotos\(query\.trim\(\)\|\|lastQuery,sourced\)/);
  assert.match(hook,/useHomeSourcedPhotos\(question\)/);
- assert.match(hook,/hudHudPhotoIsRelevant\(photo\.title,question,answer\)/);
+ assert.match(hook,/hudHudSharedPhotoMatchesPresentation\(photo\.title,decision\.keywordCues,\s*passage=>hudHudPhotoIsRelevant\(photo\.title,question,passage\),answer\)/);
  assert.match(hook,/hudHudApprovedPlaceVisual\(url,question,answer,photo\.pageUrl\)/);
  assert.match(hook,/const combined=\[\.\.\.curated,\.\.\.shared,\.\.\.searched\]/);
  assert.match(hook,/if\(spaceDiscovery&&!hudHudBroadSpaceCaptionMatches\(photo\.title\)\)return false/);
- assert.match(stack,/if\(spaceDiscovery&&!hudHudBroadSpaceCaptionMatches\(image\.title\)\)return false/);
+ assert.match(stack,/if\(spaceDiscovery&&!hudHudBroadSpaceCaptionMatches\(image\.title\)\)return \[\]/);
  assert.doesNotMatch(hook,/spaceFallback|spaceRelevant/);
  assert.doesNotMatch(stack,/spaceRelevant|spaceDiscovery\?sourceImages\[0\]/);
- assert.match(hook,/if\(!matchesContext\(photo\.title,screenQuery\|\|question\)\|\|!topicalTitle\(photo\.title,question\)\|\|!visualEvidence/);
+ assert.match(hook,/return matchesContext\(photo\.title,screenQuery\|\|question\)&&topicalTitle\(photo\.title,question\)&&visualEvidence/);
  assert.match(stack,/const relevant=compound\?visualEvidence/);
  assert.match(bridge,/MAX_QUERIES=16/);
  assert.match(bridge,/TTL_MS=180_000/);
@@ -124,7 +125,7 @@ test("an explicit unavailable photo keeps its honest fallback and does not silen
  assert.match(stack,/if\(line\?\.homeVisual==="unavailable"(?:\|\|[^)]*)?\)return \[\];/);
  assert.match(stack,/Verified image unavailable/);
  assert.match(stack,/Slide \{sceneIndex\+1\} of \{scenes\.length\}/);
- assert.match(stack,/if\(spaceDiscovery&&!hudHudBroadSpaceCaptionMatches\(image\.title\)\)return false/);
+ assert.match(stack,/if\(spaceDiscovery&&!hudHudBroadSpaceCaptionMatches\(image\.title\)\)return \[\]/);
 });
 
 test("layered decode attempt has one terminal outcome, a deadline and synchronous scene cancellation",async()=>{
@@ -173,4 +174,20 @@ test("layered decode attempt has one terminal outcome, a deadline and synchronou
  assert.deepEqual(f.events,[["failed",f.photo.src]]);f.cleanup();
  f=fixture();loading=f.img.onload();f.reject(new Error("decode"));await loading;f.tick(8000);
  assert.deepEqual(f.events,[["failed",f.photo.src]]);f.cleanup();
+});
+
+test("Home frame planner keeps distinct query-backed segment originals and collapses proven mirrors",()=>{
+ const first={imageUrl:"https://images.example.org/render?id=travel&w=640",title:"Family road trip vehicle"};
+ const duplicate={imageUrl:"https://images.example.org/render?id=travel&w=1024",title:"Family holiday vehicle"};
+ const prayer={imageUrl:"https://images.example.org/render?id=prayer&w=640",title:"Muslim family prayer"};
+ const meal={imageUrl:"https://encrypted-tbn0.gstatic.com/images?q=tbn:MealExample12345",title:"Halal family meal"};
+ const learning={imageUrl:"https://encrypted-tbn0.gstatic.com/images?q=tbn:LearnExample12345",title:"Children learning together"};
+ const bonding={imageUrl:"https://mirror.example.org/bonding.jpg",pageUrl:"https://commons.wikimedia.org/wiki/File:Family_bonding.jpg",title:"Family bonding together"};
+ const mirror={imageUrl:"https://other.example.org/bonding.jpg",pageUrl:"https://commons.wikimedia.org/w/index.php?title=File%3AFamily%20bonding.jpg",title:"Family gathering"};
+ const frames=planHomeFrames([first,duplicate,prayer,meal,learning,bonding,mirror],
+  "Muslim family road trip",["Family road trip vehicle","Muslim family prayer","Halal family meal","Children learning together","Family bonding together"]);
+ assert.equal(frames.length,5);
+ assert.deepEqual(new Set(frames),new Set([first,prayer,meal,learning,bonding]));
+ assert.equal(frames.includes(duplicate),false);
+ assert.equal(frames.includes(mirror),false);
 });
