@@ -105,3 +105,37 @@ test('provisional unknown exposure never prepares media but can become verified 
  const d=director();assert.equal(d.advance(event({exposure:'unknown',kind:'atlas-video'})).action,'voice');
  assert.equal(d.advance(event({sequence:2,kind:'atlas-video'})).action,'prepare');
 });
+
+const sceneSpec=(patch={})=>({reference:{ownerId,characterId:'synthetic',version:'33333333-3333-3333-3333-333333333333',sha256:'a'.repeat(64)},sceneRevision:1,seconds:4,canon:'Blue coat',action:'Walk to door',setting:'Library',camera:'Slow wide dolly',style:'Soft dusk',continuity:'Same position',locked:'Keep dialogue unchanged',avoid:'Identity drift',requiredBeats:['Open door'],...patch});
+test('short structured scene drafts are no-provider and confirmation requires settled speech',()=>{
+ const d=director(),a=d.advance(event({kind:'atlas-video'}));
+ const draft=d.prepareSceneDraft(a.lease,sceneSpec());
+ assert.equal(draft.kind,'storyboard-draft');assert.equal(draft.seconds,4);
+ assert.match(draft.prompt,/character1/);assert.match(draft.prompt,/Slow wide dolly/);
+ assert.equal(draft.providerDispatch,false);assert.ok(Object.isFrozen(draft.reference));
+ assert.equal(d.confirmSceneDraft(a.lease,draft,'accept').kind,'unavailable');
+ const b=d.advance(event({kind:'atlas-video',sequence:2,phase:'settled'}));
+ assert.equal(d.prepareSceneDraft(b.lease,sceneSpec()),draft);
+ assert.deepEqual(d.confirmSceneDraft(b.lease,draft,'accept'),{kind:'creative-confirmed',sceneRevision:1,providerDispatch:false});
+ assert.equal(d.confirmSceneDraft(b.lease,draft,'accept').kind,'unavailable');
+});
+test('revisions, ambiguous changes, wrong owner, rejection and speech cancellation fail closed',()=>{
+ const d=director(),a=d.advance(event({kind:'atlas-video',phase:'settled'}));
+ const old=d.prepareSceneDraft(a.lease,sceneSpec());
+ assert.equal(d.prepareSceneDraft(a.lease,sceneSpec({camera:'Close-up'})).kind,'unavailable');
+ const next=d.prepareSceneDraft(a.lease,sceneSpec({sceneRevision:2,camera:'Close-up'}));
+ assert.match(next.prompt,/Close-up/);assert.match(next.prompt,/Blue coat/);
+ assert.equal(d.confirmSceneDraft(a.lease,old,'accept').kind,'unavailable');
+ assert.equal(d.prepareSceneDraft(a.lease,sceneSpec()).kind,'unavailable');
+ assert.equal(d.confirmSceneDraft({...a.lease,ownerId:'foreign'},next,'accept').kind,'unavailable');
+ assert.equal(d.confirmSceneDraft(a.lease,next,'reject').kind,'creative-rejected');
+ const newer=d.prepareSceneDraft(a.lease,sceneSpec({sceneRevision:3}));
+ d.advance(event({turn:2,sequence:0,phase:'cancel'}));
+ assert.equal(d.confirmSceneDraft(a.lease,newer,'accept').kind,'unavailable');
+});
+test('invalid scene drafts cannot become creative approvals or paid calls',()=>{
+ for(const patch of [{seconds:11},{seconds:1},{camera:''},{requiredBeats:[]},{action:'character2 appears'},{reference:{...sceneSpec().reference,ownerId:'foreign'}},{sceneRevision:0}]){
+  const d=director(),a=d.advance(event({kind:'atlas-video',phase:'settled'}));
+  assert.equal(d.prepareSceneDraft(a.lease,sceneSpec(patch)).kind,'unavailable');
+ }
+});
