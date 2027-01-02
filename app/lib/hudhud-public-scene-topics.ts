@@ -118,22 +118,25 @@ export function hudHudPublicBeatFocus(passage:string):HudHudPublicPhotoTopic|nul
  const topics=hudHudPublicTopicsInAnswer(passage.slice(0,1250),12);
  const first=topics[0];
  if(!first)return null;
- // A short explicit heading controls its own segment, not incidental nouns
- // in the following narration. Keep existing animal/habitat specialization.
- const heading=passage.match(/^\s*(?:#{1,4}\s*)?(?:\d{1,2}[.)]\s*)?(?:\*\*)?([^\n:]{3,85})(?:\*\*|:|\n)/)?.[1];
- if(heading&&heading.trim().split(/\s+/).length<=8){
+ // Match the same first-line heading formats as the keyword timeline and
+ // caption gate. A dash or plain bullet label must not lose ownership to
+ // incidental nouns in its body. Mixed-topic and unmarked prose stay open.
+ const line=passage.split(/\r?\n/,1)[0];
+ const dash=line.match(/^[ \t]*(?:#{1,4}[ \t]+)?(?:(?:\d{1,2}[.)]|[-•])[ \t]+)?\*\*([^:\r\n]{3,75}?)\*\*[ \t]+(?:—|–|-)[ \t]+([^\r\n]*)$/)||
+  line.match(/^[ \t]*(?:#{1,4}[ \t]+(?:(?:\d{1,2}[.)]|[-•])[ \t]+)?|(?:\d{1,2}[.)]|[-•])[ \t]+)([^:\r\n*]{3,75}?)[ \t]+(?:—|–|-)[ \t]+([^\r\n]*)$/);
+ const inline=line.match(/^[ \t]*(?:#{1,4}[ \t]+)?(?:(?:\d{1,2}[.)]|[-•])[ \t]+)?(?:\*\*)?([^:\r\n]{3,75}?)(?:\*\*)?:[^\r\n]*$/);
+ const standalone=line.match(/^[ \t]*(?:#{1,4}[ \t]+(.{3,75})|(?:(?:\d{1,2}[.)]|[-•])[ \t]+)?\*\*(.{3,75})\*\*)[ \t]*$/);
+ const plain=line.match(/^[ \t]*(?:\d{1,2}[.)]|[-•])[ \t]+([^.!?:\r\n]{3,75})[ \t]*$/)?.[1]?.trim();
+ const exactLabel=(label:string)=>hudHudPublicTopicsInAnswer(label).some(topic=>
+  label.match(topic.spoken)?.[0].toLowerCase()===label.toLowerCase());
+ const heading=(dash?.[1]||inline?.[1]||standalone?.[1]||standalone?.[2]||
+  (plain&&exactLabel(plain)?plain:"")).replace(/\*/g,"").trim();
+ const marked=Boolean(dash||standalone||/^[ \t]*(?:#{1,4}[ \t]+|(?:\d{1,2}[.)]|[-•])[ \t]+|\*\*)/.test(line)||
+  inline&&exactLabel(heading));
+ if(marked&&heading&&heading.split(/\s+/).length<=8){
   const headingTopics=hudHudPublicTopicsInAnswer(heading,12);
-  const facet=headingTopics.find(topic=>["family-road-trip","halal-meals","family-learning","family-bonding","salah-prayer"].includes(topic.id));
-  if(facet)return facet;
-  // An explicit, single-topic habitat heading is itself the scene. An
-  // animal named only in the body must not replace that landscape.
-  // Leave unstructured speech and genuine comparison headings unchanged.
-  const marked=/^[ \t]*(?:#{1,4}[ \t]+|\d{1,2}[.)][ \t]+|\*{2})/.test(passage)||
-   /^[ \t]*[^:\r\n]{3,85}:/.test(passage);
-  if(marked&&headingTopics.length===1&&HABITAT_SCENE_IDS.has(headingTopics[0].id)){
-   const remainder=heading.replace(headingTopics[0].spoken,"");
-   if(!/\b(?:and|or|versus|vs)\b|&/i.test(remainder))return headingTopics[0];
-  }
+  if(headingTopics.length===1&&!/\b(?:and|or|versus|vs)\b|&/i.test(heading.replace(headingTopics[0].spoken,"")))
+   return headingTopics[0];
  }
  // A habitat is useful context, but an explicitly discussed animal is more
  // specific: "Leopards live in forests" and "Mountain lions..." must not

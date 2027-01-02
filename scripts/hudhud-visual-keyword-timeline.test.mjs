@@ -2288,3 +2288,9 @@ test("Family scene relevance follows explicit heading ownership for every suppor
  const evaluate=new Function("title","question","passage","hudHudPublicTopicsInAnswer","hudHudPublicBeatFocus",gate+";return null");
  for(const [passage,title] of [["1. Halal Food and Salah: Compare them with a Porsche 911.","Halal food picnic",null],["**Family Bonding or Halal Food**\nA comparison.","Family bonding outdoors",null],["Halal Food can be useful:\nA Porsche 911 is pictured.","Halal food picnic",null],["The car is here.\n2. Halal Food: pack meals.","Halal food picnic",null]])assert.equal(evaluate(title,q,passage,topics,label=>topics(label)[0]||null),null,passage);
 });
+
+
+test("Explicit dash and plain-bullet scene headings own downstream beat focus",()=>{
+ const cases=[["1. Mountains — Birds fly above the valley.","mountains"],["- Forests – Tigers live among trees.","forests"],["**Oceans** - Dolphins travel in groups.","oceans"],["- Deserts\nCamels travel in dry areas.","deserts"],["1. Planning Salah — Stop during a family road trip.","salah-prayer"],["- Entertainment & Learning\nRead books in a car.","family-learning"],["Mountains and forests: Birds fly overhead.","birds"],["Mountains and skiing: Birds fly overhead.","birds"],["Forests are home to birds.","birds"],["Mountain lions live in forests.","lions"],["1. Mountains: Birds fly above the valley.","mountains"],["## Forests\nTigers live among the trees.","forests"],["3. Oceans: Dolphins travel in groups.","oceans"],["**Deserts**\nCamels travel in dry areas.","deserts"],["1. Planning Salah: Stop during a family road trip.","salah-prayer"]];
+ for(const [passage,id] of cases)assert.equal(hudHudPublicBeatFocus(passage)?.id,id,passage);
+});
