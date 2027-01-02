@@ -58,11 +58,11 @@ export const featurePages:FeatureData[]=[
  },
  {
   slug:"hudhud-ai",
-  title:"HudHud AI | A Standalone Voice Assistant for Muslims | 1Muslim",
-  description:"Meet HudHud, the Muslim AI assistant named for Prophet Sulayman’s hoopoe. Ask questions, explore the Qur’an and navigate 1Muslim.Live by voice.",
+  title:"HudHud AI by 1Muslim.Live | Official Muslim AI Assistant",
+  description:"HudHud AI is the official voice and text AI assistant of 1Muslim.Live (One Muslim). Ask questions, explore the Qur’an, and hear HudHud explain answers.",
   label:"HUDHUD AI · 1MUSLIM.LIVE",
-  headline:"HudHud, a voice assistant for Muslims.",
-  lead:"Talk to HudHud in a standalone chat or use your voice to navigate 1Muslim.Live. You can ask a question, find a Qur’an verse or open your messages without searching through menus.",
+  headline:"HudHud AI by 1Muslim.Live",
+  lead:"HudHud AI is the official voice and text assistant of 1Muslim.Live (One Muslim), a Muslim-focused social and learning platform. Ask HudHud a question on this page, listen to an explanation, or open Home for voice navigation and visual presentations.",
   summary:"HudHud is the voice and text AI assistant on 1Muslim.Live, a Muslim social media platform. Start a conversation on the home page or sign in to open HudHud in its own space.",
   highlights:[
    {title:"“What is a hoopoe?”",body:"Ask HudHud about a bird, a place or an idea. You can speak naturally or type the same question."},
@@ -73,6 +73,7 @@ export const featurePages:FeatureData[]=[
    {title:"“Open my profile”",body:"Bring up your member profile by voice, then use the controls there to make changes."}
   ],
   questions:[
+   {question:"What is HudHud AI on 1Muslim.Live?",answer:"HudHud AI is the voice and text assistant developed by 1Muslim for its official website, 1Muslim.Live (One Muslim). It helps visitors ask questions, explore Qur’an references and use the platform. This is the official product information page, not an unrelated service with a similar name."},
    {question:"Can I use HudHud on its own?",answer:"Yes. Sign in to use the dedicated HudHud chat without opening your social feed. 1Muslim builds the assistant and its connections to the platform. HudHud uses OpenAI models for conversational responses."},
    {question:"How do I use voice control?",answer:"Open 1Muslim Home, enable the microphone in a supported browser and say a command. You can also type. Some features require sign-in, and some controls still need a tap."},
    {question:"What does 1Muslim want to make possible?",answer:"Our goal is to let you control the entire social platform by voice, from finding a post to joining a conversation."},

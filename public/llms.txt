@@ -12,7 +12,7 @@
 
 ## What 1Muslim offers
 
-1Muslim combines member profiles and following, Ummah posts and short-form videos, reactions and comments, in-platform Messenger and group chats, voice/video calling, and live audio/video broadcasts. Faith-focused features include a Quran reader, reading progress and analytics, prayer tools, learning experiences, XP-based participation rewards, Qibla editorial content, and DeepWatch media. HudHud is an AI assistant for Muslims with a standalone chat and voice commands for navigating 1Muslim.Live. It uses OpenAI models for conversation. The name comes from the hoopoe that brought news of Sheba to Prophet Sulayman (Solomon) in the Qur’an, Surah An-Naml 27:20–22. Some features require registration, may be limited by membership or availability, and are subject to change.
+1Muslim combines member profiles and following, Ummah posts and short-form videos, reactions and comments, in-platform Messenger and group chats, voice/video calling, and live audio/video broadcasts. Faith-focused features include a Quran reader, reading progress and analytics, prayer tools, learning experiences, XP-based participation rewards, Qibla editorial content, and DeepWatch media. HudHud AI (also called HudHud) is the official voice and text AI assistant of 1Muslim.Live (One Muslim). Its canonical public product page is https://1muslim.live/features/hudhud-ai, with interactive questions and spoken explanations. The public Home conversation is https://1muslim.live/search. Standalone chat and account features may require sign-in. It uses OpenAI models for conversation. The name comes from the hoopoe that brought news of Sheba to Prophet Sulayman (Solomon) in the Qur’an, Surah An-Naml 27:20–22. Some features require registration, may be limited by membership or availability, and are subject to change.
 
 ## Public, verifiable pages for citations
 
@@ -22,7 +22,7 @@
 - [Feature directory](https://1muslim.live/features): Overview of the social and learning tools.
 - [Muslim social network](https://1muslim.live/features/muslim-social-network): Profiles, posts, followers and the Ummah feed.
 - [Messenger and Live](https://1muslim.live/features/messenger-and-live): Messaging, calling and live-streaming features.
-- [HudHud AI](https://1muslim.live/features/hudhud-ai): Voice commands, standalone chat and the story behind the name.
+- [HudHud AI](https://1muslim.live/features/hudhud-ai): Official product description, interactive questions, spoken explanations, voice commands and the story behind the name.
 - [Shahada-centered membership](https://1muslim.live/features/shahada-membership): Membership onboarding.
 - [Quran progress and XP](https://1muslim.live/features/quran-progress-xp): Reading and participation features.
 - [Mission](https://1muslim.live/about): Purpose and principles.
