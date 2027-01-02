@@ -24,7 +24,7 @@ test('short-scene lighting, action and timing edits remain isolated and bounded'
  const t=propose(a.project,"one","shorten that to 3 seconds");assert.equal(t.after,"3 s");
  const b=apply(a.project,t,true);assert.equal(b.project.scenes[0].frames,72);
  const c=apply(b.project,propose(b.project,"one","change action to Wait at the door"),true);assert.equal(c.project.scenes[0].description,"Wait at the door");assert.equal(c.project.story,p.story);
- for(const cmd of ["shorten that to 7 seconds","make it 1 second","make it 10 seconds","change the angle","change the second scene","publish everything"])assert.equal(propose(p,"one",cmd).kind,"unavailable");
+ for(const cmd of ["shorten that to 7 seconds","make it 1 second","make it 10 seconds","change the angle","change camera angle","change camera to","change the second scene","publish everything"])assert.equal(propose(p,"one",cmd).kind,"unavailable");
  assert.deepEqual(readSceneDirection({lighting:"Nighttime",camera:"",url:"untrusted"}),{lighting:"Nighttime"});
 });
 test('stale, ambiguous, dismissed or mutated proposals cannot overwrite a storyboard',()=>{

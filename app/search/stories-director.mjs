@@ -61,7 +61,7 @@ export function proposeStoriesSceneEdit(project,sceneId,raw){
  const matches=project.scenes.filter(s=>s.id===sceneId);
  if(matches.length!==1)return sceneEditError("Select one current scene first.");
  const scene=matches[0],text=raw.trim().replace(/^(?:hey[ ,]+)?hud\s*hud[,:\s]+/i,"").replace(/^please\s+/i,"").replace(/[.!?]+$/,"").trim();
- const camera=text.match(/^(?:change|set|make) (?:the )?camera(?: angle)? (?:to )?(.+)$/i);
+ const camera=text.match(/^(?:change|set|make) (?:the )?camera(?: angle)? to (.+)$/i);
  const lighting=text.match(/^(?:change|set) (?:the )?lighting to (.+)$/i);
  const night=/^make (?:it|this scene) nighttime$/i.test(text);
  const action=text.match(/^(?:change|set|rewrite) (?:the )?action to (.+)$/i);

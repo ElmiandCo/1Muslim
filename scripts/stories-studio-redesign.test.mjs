@@ -37,3 +37,15 @@ test("character creation shares the director and the library describes actual st
 });
 
 test("combined Studio retains existing writing and image paths plus review-only screenplay integration, not the lab renderer",()=>{const s=read("app/search/HudHudCreatorStudio.tsx");assert.doesNotMatch(s,/stories-pilot-|composeStoriesBestCut|composeStoriesPilot|ATLASCLOUD_API_KEY|\/api\/[^"\s]*stories-pilot/);assert.ok(s.includes("prepareStudioScreenplay"));assert.ok(s.includes("applyStudioScreenplay"));assert.ok(s.includes("undoStudioScreenplay"));assert.ok(s.includes("liveProject.current!==snapshot"));assert.ok(s.includes("liveProject.current!==project"));assert.ok(s.includes("Saved HudHud conversations"));assert.ok(s.includes("video rendering not connected"));});
+
+test("selected scene reuses the one director with an isolated local command and explicit review",()=>{
+ const s=read("app/search/HudHudCreatorStudio.tsx");
+ assert.ok(s.includes('key={sceneEditing?"scene:"+sceneTarget:"story"}'));
+ assert.ok(s.includes('sceneEditing?sceneInstruction:project.story'));
+ assert.ok(s.includes('else if(sceneEditing)proposeSceneDirection(text)'));
+ assert.ok(s.includes('onImprove={sceneEditing?undefined:'));
+ assert.ok(s.includes('applyStoriesSceneEdit(source,currentSceneReview.proposal,true)'));
+ assert.ok(s.includes('discardStoriesSceneEdit(currentSceneReview.proposal)'));
+ assert.ok(s.includes('undoStoriesSceneEdit(source,currentSceneUndo.applied)'));
+ assert.ok(s.includes('No generation or charge.'));
+});
