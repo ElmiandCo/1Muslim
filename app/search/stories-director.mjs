@@ -86,6 +86,31 @@ export function proposeStoriesSceneEdit(project,sceneId,raw){
  const matches=project.scenes.filter(s=>s.id===sceneId);
  if(matches.length!==1)return sceneEditError("Select one current scene first.");
  const scene=matches[0];
+ // Recognize an explicit conjunction of two local visual directions. Do not
+ // silently put a second instruction into the camera/lighting description.
+ // Action prose stays literal; mixed or conflicting scope fails closed.
+ const compound=/^(?:change|set|make|shorten|lengthen)\b/i.test(text)&&!/^(?:change|set|rewrite) (?:the )?action to /i.test(text)
+  ?text.split(/\s+(?:and|then)\s+(?=(?:change|set|make|shorten|lengthen|rewrite)\b)/i):[text];
+ if(compound.length>1){
+  if(compound.length!==2)return sceneEditError("Give two compatible directions for the same scene, or review them separately.");
+  const first=proposeStoriesSceneEdit(project,sceneId,compound[0]);
+  if(first.kind!=="scene-edit"||first.sceneId!==sceneId||first.field==="Action"){
+   discardStoriesSceneEdit(first);return sceneEditError("Specify two clear visual directions for one scene.");
+  }
+  // This intermediate project is private, local and never published or dispatched.
+  const intermediate=applyStoriesSceneEdit(project,first,true);
+  if(!intermediate)return sceneEditError("The storyboard changed. Try again.");
+  const second=proposeStoriesSceneEdit(intermediate.project,sceneId,compound[1]);
+  if(second.kind!=="scene-edit"||second.sceneId!==sceneId||second.field==="Action"||second.field===first.field){
+   discardStoriesSceneEdit(second);return sceneEditError("Specify two distinct compatible visual directions for the same scene.");
+  }
+  const final=applyStoriesSceneEdit(intermediate.project,second,true);
+  if(!final)return sceneEditError("The storyboard changed. Try again.");
+  const next=final.project.scenes.find(s=>s.id===sceneId);
+  const proposal=Object.freeze({kind:"scene-edit",sceneId,field:first.field+" + "+second.field,before:first.field+": "+(first.before||"Not set")+"; "+second.field+": "+(second.before||"Not set"),after:first.field+": "+first.after+"; "+second.field+": "+second.after,providerDispatch:false});
+  pendingSceneEdits.set(proposal,{project,source:JSON.stringify(project),scene,next});
+  return proposal;
+ }
  const camera=text.match(/^(?:change|set|make) (?:the )?camera(?: angle)? to (.+)$/i);
  const lighting=text.match(/^(?:change|set) (?:the )?lighting to (.+)$/i);
  const night=/^make (?:it|this scene) nighttime$/i.test(text);

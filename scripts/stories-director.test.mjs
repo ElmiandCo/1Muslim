@@ -72,3 +72,26 @@ test('missing, conflicting, duplicate or reordered numbered targets cannot apply
  const q=propose(p,"one","make scene 2 nighttime");p.scenes.reverse();
  assert.equal(apply(p,q,true),null);
 });
+
+test('two local visual directions form one atomic, revision-bound review',()=>{
+ const p=storyboard(),q=propose(p,"one","Keep scene 1, change camera angle of scene 2 to close-up and make it nighttime");
+ assert.equal(q.kind,"scene-edit");assert.equal(q.sceneId,"two");assert.equal(q.field,"Camera + Lighting");
+ assert.equal(q.after,"Camera: close-up; Lighting: Nighttime");assert.equal(q.providerDispatch,false);
+ assert.equal(p.scenes[1].support.camera,"Wide");assert.equal(p.scenes[1].direction,undefined);
+ const a=apply(p,q,true);assert.equal(a.project.scenes[0],p.scenes[0]);assert.equal(a.project.scenes[1].support.camera,"close-up");
+ assert.equal(a.project.scenes[1].direction.lighting,"Nighttime");assert.equal(a.project.scenes[1].support.dialogue,"Keep me");
+ assert.equal(a.project.script,p.script);assert.equal(a.project.story,p.story);assert.equal(apply(p,q,true),null);assert.equal(undo(a.project,a),p);
+ const t=propose(p,"one","make it nighttime and shorten that to 3 seconds");
+ assert.equal(t.kind,"scene-edit");const b=apply(p,t,true);assert.equal(b.project.scenes[0].frames,72);assert.equal(b.project.scenes[0].direction.lighting,"Nighttime");
+ assert.equal(b.project.scenes[1],p.scenes[1]);assert.equal(undo(b.project,b),p);
+});
+test('compound directions fail atomically on invalid duration, conflicting scope or stale review',()=>{
+ const p=storyboard();
+ for(const cmd of ["change camera angle to close-up and make it 10 seconds","change camera angle to close-up and make scene 2 nighttime","change camera angle to close-up and change camera angle to wide","make it nighttime and shorten that to 3 seconds and change camera angle to close-up","make it nighttime and change action to Walk outside"]){
+  assert.equal(propose(p,"one",cmd).kind,"unavailable");assert.equal(p.scenes[0].direction,undefined);
+ }
+ const literal=propose(p,"one","change action to Walk and make it nighttime");
+ assert.equal(literal.field,"Action");assert.equal(literal.after,"Walk and make it nighttime");
+ const q=propose(p,"one","make it nighttime and change camera angle to close-up");
+ p.scenes.reverse();assert.equal(apply(p,q,true),null);
+});

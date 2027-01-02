@@ -184,6 +184,21 @@ try {
     assert.equal(await sceneReview.count(),0,"Switching scenes invalidates the previous proposal");
     await direction.fill("change the angle");await preview.click();
     assert.equal(await sceneReview.count(),0,"Ambiguous instructions cannot be applied");
+    // One contextual review for two visual changes, bound to the explicitly named scene.
+    await target.selectOption({label:"Scene 1"});
+    await direction.fill("Keep scene 1, change camera angle of scene 2 to close-up and make it nighttime");
+    await preview.click();await sceneReview.waitFor();
+    assert.equal(await target.locator("option:checked").innerText(),"Scene 2");
+    assert.match(await sceneReview.innerText(),/Camera: close-up; Lighting: Nighttime/);
+    assert.equal(await studio.getByText("Camera: close-up",{exact:true}).count(),0);
+    await direction.fill("confirm edit");await preview.click();
+    assert.equal(await studio.getByText("Camera: close-up",{exact:true}).count(),1);
+    assert.equal(await studio.getByText("Lighting: Nighttime",{exact:true}).count(),1);
+    assert.equal(await scene(1).inputValue(),"Arrive");
+    assert.equal(await editable.inputValue(),"Revised original dialogue.");
+    await direction.fill("undo edit");await preview.click();
+    assert.equal(await studio.getByText("Camera: close-up",{exact:true}).count(),0);
+    assert.equal(await studio.getByText("Lighting: Nighttime",{exact:true}).count(),0);
     await target.selectOption("");
     assert.equal(await studio.getByLabel("Direct your story",{exact:true}).inputValue(),"Return a book");
     assert.equal(await scene(1).inputValue(),"Arrive");
