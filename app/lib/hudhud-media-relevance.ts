@@ -5,7 +5,7 @@ import {hudHudNamedSceneSubject,hudHudPublicMediaSubject,hudHudMediaTitleMatches
 export {hudHudPublicMediaSubject,hudHudMediaTitleMatchesCaption};
 import {hudHudFootwearPhotoMatches,hudHudHeelEvidence} from "./hudhud-footwear-visuals";
 import {hudHudCellScienceCaptionMatches} from "./hudhud-cell-science-media";
-import {HUDHUD_DOG_CAPTION,hudHudPublicBeatFocus,hudHudDomesticBeatFocus,hudHudNamedBirdCaption} from "./hudhud-public-scene-topics";
+import {HUDHUD_DOG_CAPTION,hudHudPublicTopicsInAnswer,hudHudPublicBeatFocus,hudHudDomesticBeatFocus,hudHudNamedBirdCaption} from "./hudhud-public-scene-topics";
 import {hudHudPandasSourceMatches,hudHudPandasSense} from "./hudhud-pandas-sense";
 import {hudHudScreenMediaSeries,hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches,hudHudScreenTitles,hudHudScreenPortraitSubject,hudHudScreenPortraitCaptionMatches,hudHudScreenCastActors} from "./hudhud-screen-media";
 
@@ -202,11 +202,18 @@ export function hudHudPhotoIsRelevant(title:string,question:string,passage:strin
  // A marked family-travel activity heading owns its visual, rather than a
  // vehicle model mentioned incidentally in the body. Retain the hard
  // question-level constraints above and exact vehicle headings below.
- const travelHeading=passage.match(/^\s*(?:#{1,4}\s*)?(?:\d{1,2}[.)]\s*)?(?:\*\*)?([^\n:]{3,85})(?:\*\*|:|\n)/)?.[1];
+ // The same marked dash syntax used by the keyword timeline must also
+ // govern caption acceptance. Otherwise the query is correct but an
+ // incidental vehicle in its body still wins this later relevance gate.
+ const dashHeading=passage.match(/^[ \t]*(?:#{1,4}[ \t]+)?(?:(?:\d{1,2}[.)]|[-•])[ \t]+)?\*\*([^:\r\n]{3,75}?)\*\*[ \t]+(?:—|–|-)[ \t]+[^\r\n]*/)?.[1]||
+  passage.match(/^[ \t]*(?:#{1,4}[ \t]+(?:(?:\d{1,2}[.)]|[-•])[ \t]+)?|(?:\d{1,2}[.)]|[-•])[ \t]+)([^:\r\n*]{3,75}?)[ \t]+(?:—|–|-)[ \t]+[^\r\n]*/)?.[1];
+ const travelHeading=dashHeading||passage.match(/^\s*(?:#{1,4}\s*)?(?:\d{1,2}[.)]\s*)?(?:\*\*)?([^\n:]{3,85})(?:\*\*|:|\n)/)?.[1];
  if(travelHeading&&travelHeading.trim().split(/\s+/).length<=8&&
   hudHudPublicBeatFocus(question)?.id==="family-road-trip"){
   const headingFocus=hudHudPublicBeatFocus(travelHeading);
-  if(headingFocus&&["salah-prayer","halal-meals","family-learning","family-bonding"].includes(headingFocus.id))
+  const distinctHeading=!dashHeading||(hudHudPublicTopicsInAnswer(dashHeading).length===1&&
+   headingFocus&&!/\b(?:and|or|versus|vs)\b|&/i.test(dashHeading.replace(headingFocus.spoken,"")));
+  if(distinctHeading&&headingFocus&&["family-road-trip","salah-prayer","halal-meals","family-learning","family-bonding"].includes(headingFocus.id))
    return headingFocus.caption.test(title);
  }
  // A newly spoken MODEL is more specific than the user's broad "cars"

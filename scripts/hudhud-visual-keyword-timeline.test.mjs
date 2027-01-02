@@ -2265,3 +2265,13 @@ test("Explicit plain dash-delimited scene headings retain their distinct narrati
  assert.ok(cues.every(cue=>narration.slice(cue.start,cue.end)===cue.spoken));
  assert.ok(!cues.some(cue=>cue.kind==="vehicle"),"incidental vehicle must not hijack a marked family scene");
 });
+
+test("Marked dash scene caption gates agree with segment queries despite incidental named cars",()=>{
+ const {relevance}=hudHudMediaTestModules();
+ const question="what about Muslim family road trip car";
+ const cases=[["1. Planning Salah — Stop even when driving a Porsche 911.","Muslim prayer in mosque","Porsche 911 sports car"],["2. Halal Food – Pack meals in a Toyota Camry.","Halal food picnic","Toyota Camry sedan"],["- Entertainment & Learning - Read books in a Ford Mustang.","Children reading educational books","Ford Mustang sports car"],["### Family Bonding — Enjoy time together after parking the Tesla Model 3.","Family bonding outdoors","Tesla Model 3 sedan"],["1. Family road trip — Avoid the Porsche 911.","Family minivan with luggage","Porsche 911 sports car"]];
+ for(const [passage,relevant,irrelevant] of cases){
+  assert.equal(relevance.hudHudPhotoIsRelevant(relevant,question,passage),true,passage);
+  assert.equal(relevance.hudHudPhotoIsRelevant(irrelevant,question,passage),false,passage);
+ }
+});
