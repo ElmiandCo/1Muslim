@@ -55,7 +55,37 @@ test("Narration shows source-matched photos with 3.2s holds and pinned user pref
  assert.match(layered,/useHudHudSinglePhotoDirector\(\{/);
  assert.match(layered,/hudHudPhotoMatchesBeatCategory/);
  assert.doesNotMatch(layered,/window\.setInterval\(\(\)=>setScenePhotoTick/);
- assert.match(layered,/pinned:pinnedPhoto&&!blockedPhotos\.has\(pinnedPhoto\.src\)/);
+ // Both the director and displayed frame must honor explicit original-asset
+ // rejection, while transient decode failure remains rendition-specific.
+ assert.match(layered,/pinned:pinnedPhoto&&!isBlockedPhoto\(pinnedPhoto\.src\)\?pinnedPhoto:null/);
+ assert.match(layered,/const photo:Photo\|null=pinnedPhoto&&!isBlockedPhoto\(pinnedPhoto\.src\)\?\{\.\.\.pinnedPhoto,pinned:true\}/);
+ assert.match(layered,/const rejectedAssetKeys=new Set\(\[\.\.\.rejectedPhotoUrls,\.\.\.\(rejectedByOwner\|\|\[\]\)\]\.map\(hudHudPhotoAssetKey\)\.filter\(Boolean\)\)/);
+ assert.match(layered,/const failedSourceUrls=new Set\(failedPhotoUrls\)/);
+ const blockedExpression=layered.match(/const isBlockedPhoto=\(src:string\)=>([^;]+);/)?.[1];
+ assert.ok(blockedExpression,"pin rejection must use the actual shared block predicate");
+ const pinExpression=layered.match(/pinned:(pinnedPhoto[^,\n]+),/)?.[1];
+ assert.ok(pinExpression,"director must have an explicit pin eligibility gate");
+ const blocked=Function("src","failedSourceUrls","rejectedAssetKeys","hudHudPhotoAssetKey","return ("+blockedExpression+");");
+ const pin=Function("pinnedPhoto","isBlockedPhoto","return ("+pinExpression+");");
+ // Deterministic identity adapter: two renditions share one original.
+ const assetKey=src=>src.split("?")[0];
+ const original="https://fixtures.invalid/prayer.jpg?w=1200";
+ const thumbnail="https://fixtures.invalid/prayer.jpg?w=320";
+ const meal="https://fixtures.invalid/meal.jpg";
+ const rejected=new Set([assetKey(original)]);
+ const failed=new Set([original]);
+ const deny=(src,failures,rejections)=>blocked(src,failures,rejections,assetKey);
+ for(const src of [original,thumbnail]){
+  assert.equal(pin({src},url=>deny(url,new Set(),rejected)),null,"rejected original must not be pinned through an alternate rendition");
+ }
+ assert.equal(pin({src:original},url=>deny(url,failed,new Set())),null);
+ for(const src of [thumbnail,meal]){
+  const choice={src};
+  assert.equal(pin(choice,url=>deny(url,failed,new Set())),choice,"a viable rendition or unrelated image remains selectable");
+ }
+ assert.equal(pin(null,()=>false),null);
+ const unrelated={src:meal};
+ assert.equal(pin(unrelated,url=>deny(url,failed,rejected)),unrelated);
 });
 test("Idle Home uses curated cinematic originals, never low-resolution private search history",()=>{
  const home=read("app/search/SearchHudHudCardStack.tsx");
