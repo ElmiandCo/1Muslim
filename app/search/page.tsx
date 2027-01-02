@@ -1,5 +1,6 @@
 "use client";
 import {GUEST_MAINTENANCE,showMaintenanceAccountNotice} from "../lib/guest-maintenance";
+import {safeShahadaReturn} from "../lib/shahada-return";
 import "./search.css";
 import "./search-results.css";
 import "./search-magnetic.css";
@@ -107,7 +108,7 @@ export default function SearchHub() {
     if(mode||params.has("q")||params.has("code")||params.get("profile")==="1")suppressHomeIntro();
     if(!GUEST_MAINTENANCE&&["signin","signup","shahada","recover"].includes(mode||""))setAuthMode(mode as SearchAuthMode);
     const next=params.get("next")||"/search";
-    if(next.startsWith("/")&&!next.startsWith("//")&&!next.startsWith("/\\")&&!next.includes("://"))setAuthReturn(next);
+    setAuthReturn(safeShahadaReturn(next));
   },[]);
   const openAuth=(mode:SearchAuthMode)=>{
     if(GUEST_MAINTENANCE){showMaintenanceAccountNotice();return;}
@@ -334,9 +335,9 @@ export default function SearchHub() {
   const completeShahada=()=>{
     setAccount("member");setAuthLeaving(true);
     try{sessionStorage.removeItem("1muslim:shahada-pending")}catch{}
-    const next=authReturn;
+    const next=safeShahadaReturn(authReturn);
     try{sessionStorage.setItem("1muslim:member-home-arrival","1")}catch{}
-    if(next!=="/search"&&next.startsWith("/")&&!next.startsWith("//")&&!next.includes("://")){
+    if(next!=="/search"){
       window.setTimeout(()=>router.replace(next),240);
       return;
     }

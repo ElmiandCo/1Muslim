@@ -75,4 +75,74 @@
 @media(prefers-reduced-motion:reduce){.hudV2Shahada h1,.hudV2TypeCaret,.hudV2LiveDot{animation:none!important;transition:none!important}}
 
 .hudV2HelpListen{border:1px solid #e1e9e2;border-radius:999px;background:#fff;color:#365e4b;font-size:12px;font-weight:700;padding:10px 16px;cursor:pointer;box-shadow:0 3px 12px #1934230c}
-.hudV2PrivacyNote{display:block;max-width:520px;color:#8c9a8f;font-size:10px;line-height:1.65;text-align:center}
+.hudV2PrivacyNote{display:block;max-width:520px;margin:0;color:#526f60;font-size:12px;line-height:1.65;text-align:center}
+
+/* On-demand Shahada questions: readable on iPhone, no microphone or network use. */
+.hudV2AskGuide{width:100%;display:grid;gap:10px;padding:14px;border:1px solid #e3ebe5;border-radius:20px;background:#f8fbf9;text-align:left}
+.hudV2AskGuide h2{margin:0;color:#2c513e;font-size:17px;line-height:1.3;font-weight:700}
+.hudV2AskGuide>p{max-width:none;text-align:left}
+.hudV2AskShortcuts{display:flex;flex-wrap:wrap;gap:8px}
+.hudV2AskShortcuts button{min-height:44px;padding:9px 12px;border:1px solid #d3e0d7;border-radius:14px;background:#fff;color:#29513d;font-size:13px;font-weight:600;cursor:pointer}
+.hudV2AskGuide form{width:100%;display:grid;gap:6px}
+.hudV2AskGuide label{font-size:13px;font-weight:650;color:#365a46}
+.hudV2AskRow{display:flex;flex-wrap:wrap;gap:8px}
+.hudV2AskRow input{flex:1 1 180px;min-width:0;min-height:44px;padding:10px 12px;border:1px solid #cfddd3;border-radius:12px;background:#fff;color:#263b30;font-size:16px}
+.hudV2AskRow button{min-height:44px;padding:9px 16px;border:0;border-radius:12px;background:#315a49;color:white;font-weight:700;cursor:pointer}
+.hudV2AskRow button:disabled{opacity:.5;cursor:not-allowed}
+.hudV2AskGuide .hudV2AskAnswer{width:100%;max-width:none;padding:11px 12px;border-radius:12px;background:#fff;color:#274335;font-size:14px;line-height:1.6;text-align:left}
+.hudV2AskGuide :is(button,input):focus-visible{outline:3px solid #316b4f;outline-offset:2px}
+@media(max-width:540px){.hudV2AskGuide{padding:12px}.hudV2AskShortcuts button{width:100%;text-align:left}}
+@media(forced-colors:active){.hudV2AskGuide,.hudV2AskGuide .hudV2AskAnswer,.hudV2AskShortcuts button{border:1px solid CanvasText}}
+
+/* Actual local speech and typing, independent of guidance text. */
+.hudV2LiveWords{display:grid;gap:10px;min-height:clamp(135px,23dvh,215px);align-content:start;min-width:0;padding:14px 10px;border-radius:17px;background:#f4f9f6;border:1px solid #e1ebe5;transition:background .35s,border-color .35s}
+.hudV2LiveLabel{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;font-size:10px;font-weight:750;letter-spacing:.09em;color:#607a6b}
+.hudV2LiveLabel span{letter-spacing:0;color:#1a704b;font-size:11px}
+.hudV2LiveText{min-width:0;text-align:center;overflow-wrap:anywhere;white-space:normal;font-family:Georgia,serif;font-size:clamp(25px,5.8vw,40px);line-height:1.32;color:#264b39;text-wrap:pretty}
+.hudV2LiveWords[data-language=ar] .hudV2LiveText{font-family:"Noto Naskh Arabic","Geeza Pro","Traditional Arabic",serif;font-size:clamp(31px,7.2vw,49px);line-height:1.75;letter-spacing:normal}
+.hudV2OlderWords{opacity:.52;transition:opacity .4s ease}.hudV2NewestWords{color:inherit}
+.hudV2LiveWords[data-confirmed=true]{border-color:#68ab85;background:#e8f7ec}.hudV2LiveWords[data-confirmed=true] .hudV2OlderWords{opacity:1}.hudV2LiveWords[data-confirmed=true] .hudV2LiveText{color:#146840}
+.hudV2LiveEmpty{margin:15px auto;color:#577266;font-size:14px;line-height:1.5;text-align:center}
+.hudV2FullWords{font-size:12px;color:#446956}.hudV2FullWords summary{cursor:pointer}.hudV2FullWords p{overflow-wrap:anywhere;line-height:1.7}
+.hudV2GuideCard:has(.hudV2LiveWords) .hudV2GuideTypewriter{min-height:48px;font-size:clamp(16px,3.8vw,24px);line-height:1.45}
+.hudV2TypedDeclaration{width:min(620px,100%);display:grid;gap:10px;text-align:start;color:#28483a;font-size:13px}.hudV2TypedDeclaration textarea{resize:vertical;box-sizing:border-box;min-height:86px;width:100%;max-height:220px;border:1px solid #cbded3;border-radius:14px;padding:12px;font-size:18px;background:white;color:#183c2b}.hudV2TypedDeclaration textarea[lang=ar]{font-family:"Noto Naskh Arabic","Geeza Pro",serif;font-size:23px}.hudV2TypedDeclaration .hudV2Check{display:flex;align-items:flex-start;gap:8px;line-height:1.5}.hudV2TypedDeclaration input{accent-color:#276344;min-width:18px;min-height:18px}.hudV2TypedDeclaration :is(textarea,button,input,summary):focus-visible{outline:3px solid #5d9277;outline-offset:2px}.hudV2TypedDeclaration small{color:#426b55}
+@media(prefers-reduced-motion:reduce){.hudV2LiveWords,.hudV2OlderWords{transition:none!important}}
+
+.hudV2LiveText{max-height:clamp(125px,27dvh,220px);overflow:auto;overscroll-behavior:contain;padding:2px 5px 8px;scrollbar-width:thin}.hudV2LiveText:focus-visible{outline:2px solid #518364;outline-offset:3px;border-radius:8px}
+
+/* Declaration-shaped speech hint is distinct from the actual recording indicator. */
+.hudV2DeclarationSignal{display:inline-flex;align-items:center;gap:6px}
+.hudV2DeclarationSignal i{display:block;width:8px;height:8px;flex:none;border-radius:50%;background:#16834e}
+.hudV2LiveWords[data-shahada-signal=partial] .hudV2DeclarationSignal i{animation:hudV2DeclarationPulse 1s ease-in-out infinite}
+@keyframes hudV2DeclarationPulse{0%,100%{opacity:.55;box-shadow:0 0 0 0 #16834e55}50%{opacity:1;box-shadow:0 0 0 4px #16834e00}}
+@media(prefers-reduced-motion:reduce){.hudV2DeclarationSignal i{animation:none!important}}
+
+/* Owner-approved minimal capture surface: measured voice bars, black text, no opaque cards. */
+.hudV2Shahada{--v2-ink:#111;color:#111}
+.hudV2Shahada .hudV2GuideCard{box-sizing:border-box;background:transparent;border:0;box-shadow:none;padding:8px 2px;gap:12px}
+.hudV2Shahada .hudV2LiveWords,.hudV2Shahada .hudV2LiveWords[data-confirmed=true]{background:transparent;border:0;border-radius:0;padding:6px 0;min-height:100px}
+.hudV2Shahada .hudV2LiveText,.hudV2Shahada .hudV2LiveWords[data-confirmed=true] .hudV2LiveText,.hudV2Shahada .hudV2GuideTypewriter,.hudV2Shahada .hudV2GuideBrand,.hudV2Shahada .hudV2LiveEmpty,.hudV2Shahada h1{color:#111}
+.hudV2Shahada .hudV2OlderWords{opacity:1}
+.hudV2Shahada .hudV2GuideFoot{justify-content:center;color:#444}
+.hudV2Shahada .hudV2GuideTypewriter{border:0;background:transparent;box-shadow:none}
+.hudV2Shahada .hudV2ShahadaActions :is(.hudV2Primary,.hudV2QuietButton),.hudV2Shahada .hudV2MediaButton,.hudV2Shahada .hudV2Language button[aria-pressed=true]{background:transparent;color:#111;box-shadow:none;border:1px solid #222;border-radius:999px;min-height:44px;padding:9px 16px;cursor:pointer}
+.hudV2Shahada .hudV2Language,.hudV2Shahada .hudV2ShahadaExit{background:transparent;box-shadow:none}
+.hudV2Shahada .hudV2MediaButton:focus-visible{outline:3px solid #555;outline-offset:3px}
+.hudV2CaptureCollapse{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .35s ease,opacity .25s ease}
+.hudV2CaptureCollapse[data-active=true]{grid-template-rows:1fr;opacity:1}
+.hudV2CaptureInner{min-height:0;overflow:hidden}
+.hudV2CaptureMeter{display:grid;justify-items:center;gap:6px;padding:8px 0;color:#111}
+.hudV2CaptureClock{display:flex;gap:8px;align-items:center;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.hudV2CaptureClock i{width:8px;height:8px;border-radius:50%;background:#c22929}
+.hudV2CaptureBars{display:flex;align-items:center;justify-content:center;gap:3px;height:34px;width:100%}
+.hudV2CaptureBars i{width:3px;max-width:3%;border-radius:999px;background:#111;transition:height .07s linear}
+.hudV2CaptureMeter small,.hudV2Playback small{font-size:11px;color:#555;text-align:center}
+.hudV2SavedPlayback,.hudV2Playback{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;color:#111}
+.hudV2SavedPlayback{flex-direction:column;animation:hudV2WordsAppear .3s ease-out}
+@keyframes hudV2WordsAppear{from{opacity:.25}to{opacity:1}}
+.hudV2Playback audio{display:none}
+.hudV2PlaybackTime{font-size:12px;font-variant-numeric:tabular-nums}
+.hudV2Playback small{width:100%}
+.hudV2ArabicReference{text-align:center;color:#111}
+.hudV2ArabicReference p{font-family:"Noto Naskh Arabic","Geeza Pro","Traditional Arabic",serif;font-size:clamp(29px,6vw,44px);line-height:1.65;margin:6px 0}
+@media(prefers-reduced-motion:reduce){.hudV2CaptureCollapse,.hudV2CaptureBars i{transition:none!important}.hudV2SavedPlayback{animation:none!important}}
