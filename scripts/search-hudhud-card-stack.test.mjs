@@ -191,9 +191,20 @@ test("California explanations automatically request topical photographs across s
  assert.match(hook,/planHudHudMedia\(question,answer\)/);
  assert.match(hook,/fetch\("\/api\/web-search\/images\?q="/);
  assert.match(hook,/rankHudHudImageResults\(payload\.results,subject\)/);
- assert.match(hook,/combined\.length===imageLimit/);
+ // Bound each provider group, then reserve narrated beats before applying
+ // the final display cap. Capping the intermediate overview pool can starve
+ // later topics even when their independently retrieved images are valid.
+ assert.match(hook,/const imageLimit=Math\.min\(30,Math\.max\(/);
+ assert.match(hook,/let images=found\.slice\(0,30\)/);
+ assert.match(hook,/const candidateDepth=Math\.max\(0,\.\.\.results\.map\(group=>group\.length\)\)/);
+ assert.match(hook,/for\(let index=0;index<candidateDepth;index\+\+\)\{\s*for\(const group of results\)/);
+ assert.match(hook,/return hudHudReserveSpokenPhotos\(eligible,decision\.keywordCues,Math\.max\(1,imageLimit\),hudHudPhotoAssetKey\)/);
+ assert.match(hook,/const searched=key&&data\.key===key\?data\.images:\[\]/);
+ assert.match(hook,/if\(!active\|\|controller\.signal\.aborted\|\|generation!==policyGeneration\)return/);
  assert.match(scenes,/selectHudHudScenePhoto/);
- assert.match(card,/selectHudHudNarratedPhoto\(sourceImages,beat,question,used\)/);
+ assert.match(card,/selectHudHudNarratedPhoto\(remaining,beat,question\)/);
+ assert.match(card,/const key=hudHudPhotoAssetKey\(selected\.imageUrl\)/);
+ assert.match(card,/remaining=remaining\.filter\(item=>hudHudPhotoAssetKey\(item\.imageUrl\)!==key\)/);
 });
 test("HudHud never reserves a full-height blank visual panel for a reply",()=>{
  assert.match(card,/data-has-photo=\{imageUrl\?"true":"false"\}/);
