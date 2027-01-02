@@ -116,10 +116,10 @@ export default function SearchAuthFlow({mode,setMode,onClose,onSignedIn,returnTo
     if(error)throw error;
    }else{
     const r=await fetch("/api/auth/id-access",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"recover",identifier:cleanId(id)}),cache:"no-store"});
-    if(!r.ok&&r.status===429)throw Error("Please wait before requesting another reset email.");
+    if(!r.ok)throw Error(r.status===429?"Please wait before requesting another reset email.":"Recovery unavailable.");
    }
    setMessage("If this account exists, a password reset link has been sent to its registered email. Never share your password.");
-  }catch{setMessage("We couldn't send that request right now. Please retry shortly.");}
+  }catch(err){setMessage(err instanceof Error&&err.message==="Please wait before requesting another reset email."?err.message:"We couldn't send that request right now. Please retry shortly.");}
   finally{setBusy(false);}
  }
  async function google(){
@@ -143,6 +143,8 @@ export default function SearchAuthFlow({mode,setMode,onClose,onSignedIn,returnTo
    <span className="dsInlineAuthEyebrow">{signinMode?"WELCOME BACK":mode==="signup"?"JOIN ONE MUSLIM":mode==="verify"?"ALMOST THERE":"ACCOUNT RECOVERY"}</span>
    <button type="button" className="dsInlineAuthClose" aria-label="Close account form and return to search" onClick={onClose}>✕</button>
   </div>
+  {mode==="signup"&&<p className="dsInlineAuthContext"><strong>A mercy from Allah.</strong> Begin your journey with a secure One Muslim ID and HudHud guidance.</p>}
+  {mode==="recover"&&<p className="dsInlineAuthContext">Use your registered email or 1Muslim ID. Never share your password or recovery code with HudHud.</p>}
   {mode==="verify"?<div className="dsInlineAuthMessage">
     <strong>Check your email</strong><p>We've sent a confirmation link to {email}. After confirming, HudHud will guide your Shahada on this same Search Home.</p>
     <button type="button" onClick={onClose}>Back to search</button>

@@ -1,3 +1,4 @@
+import "./auth-password-recovery.test.mjs";
 import "./hudhud-entry.test.mjs";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
