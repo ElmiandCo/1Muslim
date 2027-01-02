@@ -76,3 +76,19 @@ test("Search Home holds each storyboard scene image and never reverts to its idl
  assert.match(card,/!hasReply&&!preparing&&!question\.trim\(\)&&!liveTranscript\.trim\(\)/);
  assert.match(card,/const basePhotoUrl=displayedPreview\?/);
 });
+
+test("family activity narration cannot reuse a Commons original from another provider host",()=>{
+ const question="Muslim family road trip car";
+ const beat="2. Planning Salah: Stop for the five daily prayers.";
+ const original={...image("Muslim family prayer","first"),pageUrl:"https://commons.wikimedia.org/wiki/File:Prayer_scene.jpg"};
+ const mirror={...image("Muslims praying","mirror"),imageUrl:"https://mirror.example.org/prayer.jpg",
+  pageUrl:"https://commons.wikimedia.org/w/index.php?title=File%3APrayer%20scene.jpg"};
+ const alternate={...image("Prayer in a mosque","alternate"),pageUrl:"https://commons.wikimedia.org/wiki/File:Another_prayer.jpg"};
+ const used=new Set([original.imageUrl]);
+ assert.equal(narrated.selectHudHudNarratedPhoto([original,mirror,alternate],beat,question,used)?.imageUrl,alternate.imageUrl);
+ assert.equal(narrated.selectHudHudNarratedPhoto([original,mirror],beat,question,used),null);
+ assert.equal(narrated.selectHudHudNarratedPhoto([original,mirror,alternate],beat,question)?.imageUrl,original.imageUrl);
+ // A shared ARTICLE page is not proof of duplicate original photos.
+ const article="https://photos.example.org/prayer-story";
+ assert.equal(narrated.selectHudHudNarratedPhoto([{...original,pageUrl:article},{...mirror,pageUrl:article}],beat,question,used)?.imageUrl,mirror.imageUrl);
+});

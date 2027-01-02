@@ -2,7 +2,7 @@ import type {HudHudImage} from "../hudhud/HudHudFocusStage";
 import {hudHudPhotoIsRelevant,hudHudSourceMatchesSubject} from "./hudhud-media-relevance";
 import {hudHudPublicBeatFocus} from "./hudhud-public-scene-topics";
 import {hudHudNamedSceneSubject} from "./hudhud-scene-topics";
-import {hudHudPhotoAssetKey} from "./hudhud-smart-photo-filmstrip";
+import {hudHudPhotoPoolIdentity} from "./hudhud-smart-photo-filmstrip";
 
 /** A deliberately bounded, public-domain vocabulary: never send a user's
  * answer, conversation or personal details to the image provider. Image
@@ -64,8 +64,13 @@ export function selectHudHudNarratedPhoto(
  if(!eligible.length)return null;
  // Reuse the filmstrip identity for every selection lane: CDN resize and
  // Wikimedia thumbnail variants must not consume a second narration beat.
- const used=new Set(Array.from(usedImages,hudHudPhotoAssetKey));
- const unused=(item:HudHudImage)=>!used.has(hudHudPhotoAssetKey(item.imageUrl));
+ // Preserve original-file identity across provider hosts. Include the
+ // previously selected source record even if its caption is ineligible for
+ // this beat; unrelated ineligible records cannot introduce alias evidence.
+ const identity=hudHudPhotoPoolIdentity(images.filter(image=>image.imageUrl&&image.pageUrl&&
+  (usedImages.has(image.imageUrl)||eligible.includes(image))));
+ const used=new Set(Array.from(usedImages,imageUrl=>identity({imageUrl})));
+ const unused=(item:HudHudImage)=>!used.has(identity(item));
  const activity=hudHudPublicBeatFocus(passage);
  if(activity&&["family-road-trip","halal-meals","family-learning","family-bonding","salah-prayer"].includes(activity.id)){
   return eligible.find(item=>activity.caption.test(item.title)&&unused(item))||null;
