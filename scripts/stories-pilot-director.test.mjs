@@ -184,3 +184,36 @@ test('foreign scene, wrong reference, and missing durable approval deny playback
  assert.equal((await f.d.readCurrentShot(f.deps,{...f.request,sceneRevision:2})).kind,'unavailable');
  assert.equal(f.reads,0);
 });
+
+test('conflicting same-revision proposals revoke preview without replay; older revisions do not',()=>{
+ const d=director(),lease=d.advance(event({kind:'atlas-video',phase:'settled'})).lease;
+ const spec=sceneSpec({sceneRevision:2}),draft=d.prepareSceneDraft(lease,spec);
+ assert.equal(d.prepareSceneDraft(lease,spec),draft);
+ assert.equal(d.prepareSceneDraft(lease,sceneSpec()).kind,'unavailable');
+ assert.equal(d.prepareSceneDraft(lease,spec),draft);
+ assert.equal(d.prepareSceneDraft(lease,{...spec,camera:'Close-up'}).kind,'unavailable');
+ assert.equal(d.confirmSceneDraft(lease,draft,'accept').kind,'unavailable');
+ assert.equal(d.prepareSceneDraft(lease,spec).kind,'unavailable');
+ assert.equal(d.prepareSceneDraft(lease,{...spec,camera:'Close-up'}).kind,'unavailable');
+ const next=d.prepareSceneDraft(lease,{...spec,sceneRevision:3,camera:'Close-up'});
+ assert.equal(next.kind,'storyboard-draft');
+ assert.equal(d.confirmSceneDraft(lease,next,'accept').kind,'creative-confirmed');
+});
+test('conflict during read revokes confirmation while identical retransmit does not',async()=>{
+ for(const conflict of [false,true]){
+  const f=fixture(),spec=sceneSpec({seconds:5,reference:{ownerId,...f.job.reference}});
+  const draft=f.d.prepareSceneDraft(f.request,spec);
+  assert.equal(f.d.confirmSceneDraft(f.request,draft,'accept').kind,'creative-confirmed');
+  f.deps.approveSceneDraft=async()=>true;
+  f.deps.media.readShot=async()=>{
+   assert.equal(f.d.prepareSceneDraft(f.request,conflict?{...spec,camera:'Close-up'}:spec).kind,'unavailable');
+   return f.read;
+  };
+  assert.equal((await f.d.readCurrentShot(f.deps,{...f.request,sceneRevision:1})).kind,conflict?'unavailable':'approved-presentation-shot');
+  if(conflict){
+   assert.equal(f.d.prepareSceneDraft(f.request,spec).kind,'unavailable');
+   assert.equal((await f.d.readCurrentShot(f.deps,{...f.request,sceneRevision:1})).kind,'unavailable');
+   assert.equal(f.d.prepareSceneDraft(f.request,{...spec,sceneRevision:2}).kind,'storyboard-draft');
+  }
+ }
+});
