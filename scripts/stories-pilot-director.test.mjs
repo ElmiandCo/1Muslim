@@ -106,7 +106,7 @@ test('provisional unknown exposure never prepares media but can become verified 
  assert.equal(d.advance(event({sequence:2,kind:'atlas-video'})).action,'prepare');
 });
 
-const sceneSpec=(patch={})=>({reference:{ownerId,characterId:'synthetic',version:'33333333-3333-3333-3333-333333333333',sha256:'a'.repeat(64)},sceneRevision:1,seconds:4,canon:'Blue coat',action:'Walk to door',setting:'Library',camera:'Slow wide dolly',style:'Soft dusk',continuity:'Same position',locked:'Keep dialogue unchanged',avoid:'Identity drift',requiredBeats:['Open door'],...patch});
+const sceneSpec=(patch={})=>({reference:{ownerId,characterId:'synthetic',version:'33333333-3333-3333-3333-333333333333',sha256:'a'.repeat(64)},sceneKey:'scene1',sceneRevision:1,seconds:4,canon:'Blue coat',action:'Walk to door',setting:'Library',camera:'Slow wide dolly',style:'Soft dusk',continuity:'Same position',locked:'Keep dialogue unchanged',avoid:'Identity drift',requiredBeats:['Open door'],...patch});
 test('short structured scene drafts are no-provider and confirmation requires settled speech',()=>{
  const d=director(),a=d.advance(event({kind:'atlas-video'}));
  const draft=d.prepareSceneDraft(a.lease,sceneSpec());
@@ -140,4 +140,47 @@ test('invalid scene drafts cannot become creative approvals or paid calls',()=>{
   const d=director(),a=d.advance(event({kind:'atlas-video',phase:'settled'}));
   assert.equal(d.prepareSceneDraft(a.lease,sceneSpec(patch)).kind,'unavailable');
  }
+});
+
+test('confirmed scene revision must match the durable clip and its approved reference',async()=>{
+ const f=fixture(),lease=f.request,spec=sceneSpec({seconds:5,reference:{ownerId,...f.job.reference}});
+ const draft=f.d.prepareSceneDraft(lease,spec);
+ assert.equal(draft.sceneKey,'scene1');
+ assert.equal((await f.d.readCurrentShot(f.deps,{...lease,sceneRevision:1})).kind,'unavailable');
+ assert.equal(f.reads,0);
+ assert.equal(f.d.confirmSceneDraft(lease,draft,'accept').kind,'creative-confirmed');
+ assert.equal((await f.d.readCurrentShot(f.deps,{...lease,sceneRevision:1})).kind,'unavailable');
+ let approvals=0;
+ f.deps.approveSceneDraft=async(binding,confirmed)=>{approvals++;return binding.jobId===f.job.id&&confirmed===draft};
+ assert.equal((await f.d.readCurrentShot(f.deps,{...lease,sceneRevision:2})).kind,'unavailable');
+ assert.equal(f.reads,0);
+ assert.equal((await f.d.readCurrentShot(f.deps,{...lease,sceneRevision:1})).kind,'approved-presentation-shot');
+ assert.ok(approvals>=2);
+ const replacement=f.d.prepareSceneDraft(lease,{...spec,sceneRevision:2,camera:'Close-up'});
+ assert.equal(replacement.kind,'storyboard-draft');
+ assert.equal((await f.d.readCurrentShot(f.deps,{...lease,sceneRevision:1})).kind,'unavailable');
+ f.d.confirmSceneDraft(lease,replacement,'reject');
+ assert.equal((await f.d.readCurrentShot(f.deps,{...lease,sceneRevision:2})).kind,'unavailable');
+});
+test('same-turn scene change while media is read prevents late clip publication',async()=>{
+ const f=fixture(),spec=sceneSpec({seconds:5,reference:{ownerId,...f.job.reference}});
+ const draft=f.d.prepareSceneDraft(f.request,spec);
+ f.d.confirmSceneDraft(f.request,draft,'accept');
+ f.deps.approveSceneDraft=async()=>true;
+ f.deps.media.readShot=async()=>{f.d.prepareSceneDraft(f.request,{...spec,sceneRevision:2,style:'Night'});return f.read};
+ assert.equal((await f.d.readCurrentShot(f.deps,{...f.request,sceneRevision:1})).kind,'unavailable');
+});
+test('foreign scene, wrong reference, and missing durable approval deny playback',async()=>{
+ const f=fixture(),spec=sceneSpec({seconds:5,reference:{ownerId,...f.job.reference}});
+ assert.equal(f.d.prepareSceneDraft(f.request,{...spec,sceneKey:'other'}).kind,'unavailable');
+ const wrong=f.d.prepareSceneDraft(f.request,{...spec,reference:{...spec.reference,sha256:'e'.repeat(64)}});
+ f.d.confirmSceneDraft(f.request,wrong,'accept');
+ f.deps.approveSceneDraft=async()=>true;
+ assert.equal((await f.d.readCurrentShot(f.deps,{...f.request,sceneRevision:1})).kind,'unavailable');
+ assert.equal(f.reads,0);
+ const next=f.d.prepareSceneDraft(f.request,{...spec,sceneRevision:2});
+ f.d.confirmSceneDraft(f.request,next,'accept');
+ f.deps.approveSceneDraft=async()=>false;
+ assert.equal((await f.d.readCurrentShot(f.deps,{...f.request,sceneRevision:2})).kind,'unavailable');
+ assert.equal(f.reads,0);
 });
