@@ -26,7 +26,7 @@ export function StoriesModeTitle({title}:{title:string}){
  },[title]);
  return <strong className={styles.animatedTitle}><span aria-hidden="true">{visible}</span><span className={styles.srOnly}>{title}</span></strong>;
 }
-export function StoriesDirectorInput({mode,value,onChange,onCommand,onImprove,disabled=false,actionLabel,fieldLabel}:{mode:StoriesMode;value:string;onChange:(text:string)=>void;onCommand:(text:string)=>void;onImprove:()=>void;disabled?:boolean;actionLabel?:string;fieldLabel?:string}){
+export function StoriesDirectorInput({mode,value,onChange,onCommand,onImprove,disabled=false,actionLabel,fieldLabel}:{mode:StoriesMode;value:string;onChange:(text:string)=>void;onCommand:(text:string)=>void;onImprove?:()=>void;disabled?:boolean;actionLabel?:string;fieldLabel?:string}){
  const [listening,setListening]=useState(false),[status,setStatus]=useState("");
  const ref=useRef<Recognition|null>(null),valueRef=useRef(value),changeRef=useRef(onChange);valueRef.current=value;changeRef.current=onChange;
  const max=mode==="character"?400:mode==="image"?600:1200;
@@ -49,7 +49,7 @@ export function StoriesDirectorInput({mode,value,onChange,onCommand,onImprove,di
   <textarea aria-label={fieldLabel||modeCopy[mode].title} value={value} rows={3} maxLength={max} onChange={e=>{if(listening)stop();onChange(e.target.value)}} placeholder={modeCopy[mode].hint}/>
   <div className={styles.directorBar}>
    <button className={styles.iconButton} type="button" aria-label={listening?"Stop microphone":"Start microphone"} aria-pressed={listening} disabled={disabled} onClick={listening?stop:start}><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-3 0h6"/></svg></button>
-   <button className={styles.sparkleButton} type="button" aria-label="Improve with AI" title="Improve with AI" disabled={disabled||!value.trim()} onClick={()=>{stop();onImprove()}}><span aria-hidden="true">✦</span><span>Improve</span></button>
+   {onImprove&&<button className={styles.sparkleButton} type="button" aria-label="Improve with AI" title="Improve with AI" disabled={disabled||!value.trim()} onClick={()=>{stop();onImprove()}}><span aria-hidden="true">✦</span><span>Improve</span></button>}
    <button type="submit" className={styles.sendButton} disabled={disabled||!value.trim()}><StoriesModeTitle title={actionLabel||modeCopy[mode].action}/><span aria-hidden="true">↑</span></button>
   </div>
   {(listening||status)&&<small role="status" className={styles.micStatus}>{listening?"Microphone on":status}</small>}

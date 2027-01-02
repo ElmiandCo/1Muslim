@@ -36,4 +36,20 @@ test("character creation shares the director and the library describes actual st
  assert.ok(s.includes('mode={characterEditor?"character":project.mode}'));assert.ok(d.includes('mode==="character"?400'));assert.ok(s.includes("putStoryDraft("));assert.ok(s.includes("reopenDraft(row)"));assert.ok(s.includes("account file storage is not connected yet"));assert.ok(w.includes("client.auth.onAuthStateChange"));assert.ok(w.includes("launch&&authorized"));assert.ok(p.includes("config.selectedAvatarUrl"));assert.ok(s.includes("data-fit={fitImage}"));
 });
 
-test("production slice retains only existing writing and image paths, not the lab renderer",()=>{const s=read("app/search/HudHudCreatorStudio.tsx");assert.doesNotMatch(s,/stories-pilot-|stories-screenplay-draft|prepareStudioScreenplay/);assert.ok(s.includes("liveProject.current!==snapshot"));assert.ok(s.includes("liveProject.current!==project"));assert.ok(s.includes("Saved HudHud conversations"));});
+test("combined Studio retains existing writing and image paths plus review-only screenplay integration, not the lab renderer",()=>{const s=read("app/search/HudHudCreatorStudio.tsx");assert.doesNotMatch(s,/stories-pilot-|composeStoriesBestCut|composeStoriesPilot|ATLASCLOUD_API_KEY|\/api\/[^"\s]*stories-pilot/);assert.ok(s.includes("prepareStudioScreenplay"));assert.ok(s.includes("applyStudioScreenplay"));assert.ok(s.includes("undoStudioScreenplay"));assert.ok(s.includes("liveProject.current!==snapshot"));assert.ok(s.includes("liveProject.current!==project"));assert.ok(s.includes("Saved HudHud conversations"));assert.ok(s.includes("video rendering not connected"));});
+
+test("selected scene reuses the one director with an isolated local command and explicit review",()=>{
+ const s=read("app/search/HudHudCreatorStudio.tsx");
+ assert.ok(s.includes('key={sceneEditing?"scene:"+sceneTarget:"story"}'));
+ assert.ok(s.includes('sceneEditing?sceneInstruction:project.story'));
+ assert.ok(s.includes('else if(sceneEditing)proposeSceneDirection(text)'));
+ assert.ok(s.includes('onImprove={sceneEditing?undefined:'));
+ assert.ok(s.includes('applyStoriesSceneEdit(source,currentSceneReview.proposal,true)'));
+ // Dismiss and superseding input must revoke even a stale, stored proposal.
+ assert.match(s,/const dismissSceneDirection=\(\)=>\{\s*if\(sceneEditReview\)discardStoriesSceneEdit\(sceneEditReview\.proposal\);\s*setSceneEditReview\(null\)/);
+ assert.match(s,/if\(!isSceneReviewCommandPrefix\(value\)\)\{if\(sceneEditReview\)discardStoriesSceneEdit\(sceneEditReview\.proposal\);setSceneEditReview\(null\)\}/);
+ assert.match(s,/if\(decision==="reject"\)\{dismissSceneDirection\(\);return\}/);
+ assert.match(s,/if\(decision==="accept"\)\{if\(currentSceneReview\)acceptSceneDirection\(\)/);
+ assert.ok(s.includes('undoStoriesSceneEdit(source,currentSceneUndo.applied)'));
+ assert.ok(s.includes('No generation or charge.'));
+});

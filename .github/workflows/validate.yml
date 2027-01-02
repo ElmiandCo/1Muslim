@@ -65,6 +65,37 @@ jobs:
           scripts/hudhud-curated-muslim-photos.test.mjs
       - name: HudHud live voice transcription and premium typography regression
         run: node --experimental-strip-types --test scripts/hudhud-voice-instant-search-20261205.test.mjs
+      - name: Stories native pilot regression tests
+        timeout-minutes: 10
+        env:
+          ATLASCLOUD_API_KEY: ''
+          AI_GATEWAY_API_KEY: ''
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          STORIES_TEST_FFMPEG="$(command -v ffmpeg)"
+          STORIES_TEST_FFPROBE="$(command -v ffprobe)"
+          export STORIES_TEST_FFMPEG STORIES_TEST_FFPROBE
+          test -x "$STORIES_TEST_FFMPEG"
+          test -x "$STORIES_TEST_FFPROBE"
+          "$STORIES_TEST_FFMPEG" -version
+          "$STORIES_TEST_FFPROBE" -version
+          node --experimental-strip-types --test --test-concurrency=1 scripts/stories-character-draft.test.mjs scripts/stories-director.test.mjs scripts/stories-studio-redesign.test.mjs scripts/stories-production-access.test.mjs scripts/stories-render-reference.test.mjs scripts/stories-pilot-*.test.mjs
+      - name: Stories isolated PostgreSQL export revision fixture
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          db="$(docker run -d --network none -e POSTGRES_HOST_AUTH_METHOD=trust -v "$PWD:/repo:ro" postgres:17)"
+          trap 'docker rm -f "$db" >/dev/null' EXIT
+          for i in $(seq 1 45); do
+            if docker exec "$db" pg_isready -h 127.0.0.1 -U postgres >/dev/null; then break; fi
+            sleep 1
+          done
+          docker exec "$db" pg_isready -h 127.0.0.1 -U postgres
+          docker exec "$db" psql -h 127.0.0.1 -U postgres -d postgres -X -v ON_ERROR_STOP=1 -f /repo/scripts/stories-pilot-postgres-export.sql
       - name: TypeScript validation
         run: npx tsc --noEmit
       - name: Production build
