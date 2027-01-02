@@ -95,9 +95,9 @@ export function mountDrawerOrbFlight({root,target,panel,isBlocked}){
   const matches=Array.from(root.querySelectorAll(".hhPanes > .hhFlight > .shcNanoIdleLayer")).filter(layer=>{
    const plane=layer.parentElement,host=plane?.parentElement;
    const handle=host?.querySelector(":scope > .hhOrbHandle");
-   if(!plane||!handle||handle.disabled||handle.dataset.held==="true"||plane.dataset.exiting==="true"||layer.hasAttribute("popover")||typeof layer.showPopover!=="function")return false;
+   if(!plane||!handle||handle.disabled||handle.dataset.held==="true"||plane.dataset.exiting==="true"||(layer.hasAttribute("popover")&&layer!==active?.layer)||typeof layer.showPopover!=="function")return false;
    const style=getComputedStyle(plane);
-   return style.display!=="none"&&style.visibility!=="hidden"&&Number(style.opacity)>.05&&Number(getComputedStyle(layer).opacity)>.05&&Boolean(readDrawerOrbPose(layer.style.transform,plane.getBoundingClientRect()));
+   return style.display!=="none"&&style.visibility!=="hidden"&&Number(style.opacity)>.05&&(layer===active?.layer||Number(getComputedStyle(layer).opacity)>.05)&&Boolean(readDrawerOrbPose(layer.style.transform,plane.getBoundingClientRect()));
   });
   return matches.length===1?{layer:matches[0],plane:matches[0].parentElement}:null;
  };
@@ -129,13 +129,12 @@ export function mountDrawerOrbFlight({root,target,panel,isBlocked}){
    return;
   }
   if(active){
-   // The top-layer override must not keep a retired or newly hidden Home
-   // renderer visible when its canonical handle/plane loses eligibility.
-   const handle=active.plane.parentElement?.querySelector(":scope > .hhOrbHandle");
-   const style=getComputedStyle(active.plane);
-   if(!active.layer.isConnected||!active.plane.isConnected||!handle||handle.disabled||
-    handle.dataset.held==="true"||active.plane.dataset.exiting==="true"||
-    style.display==="none"||style.visibility==="hidden"||Number(style.opacity)<=.05){
+   // A previously unique source can become ambiguous during a responsive
+   // Home scene transition, or stop matching the canonical renderer path
+   // while its DOM node remains connected. Never retain that top-layer lease.
+   const eligible=source();
+   if(!eligible||eligible.layer!==active.layer||eligible.plane!==active.plane||
+    !active.layer.isConnected||!active.plane.isConnected){
     release();resetSettling();
    }
   }
