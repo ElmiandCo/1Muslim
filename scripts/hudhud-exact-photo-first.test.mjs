@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
-const {subject,relevance,rank}=hudHudMediaTestModules();
+const {subject,relevance,rank,director}=hudHudMediaTestModules();
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const result=(title,index=0)=>({
  title,pageUrl:"https://example.org/gallery/"+index,
@@ -79,7 +79,14 @@ test("real photos hydrate concurrently, but a blank source is never a huge full 
  assert.match(provider,/expires:Date\.now\(\)\+180_000/);
  assert.match(hook,/const inflight=new Map/);
  assert.match(hook,/if\(running&&!running\.controller\.signal\.aborted\)return subscribe\(running,signal\)/);
- assert.match(hook,/decision\.topics\.slice\(0,10\)/);
+ assert.match(hook,/hudHudBoundedTopicSearch\(exact,base,facets\.map\(item=>item\.query\),decision\.keywordCues\.map\(cue=>cue\.query\),\s*sharedOpeningCovered\?decision\.topics\[0\]:undefined\)/);
+ const narrated=["prayer","halal meals","learning","family bonding"];
+ const planned=director.hudHudBoundedTopicSearch("family car",["family car",...narrated],Array.from({length:12},(_,i)=>"facet "+i),narrated);
+ assert.equal(planned.length,10);
+ assert.deepEqual(planned.slice(0,5),["family car",...narrated]);
+ assert.equal(new Set(planned.map(s=>s.toLowerCase())).size,10);
+ const covered=director.hudHudBoundedTopicSearch("Family Car",["family car",...narrated],["family car","facet"],narrated,"family car");
+ assert.deepEqual(covered, [...narrated,"facet"]);
  assert.match(hook,/Math\.min\(3,subjects\.length\)/);
  assert.match(hook,/encodeURIComponent\(subject\)/);
  assert.doesNotMatch(hook,/encodeURIComponent\(question\)/);
@@ -159,15 +166,23 @@ test("layered readiness and retained credits are scoped to the current scene bef
   const match=layer.match(new RegExp("const "+name+"=([\\s\\S]*?);"));
   assert.ok(match,name);return match[1];
  };
- const names=["loadedPhotoSrc","previousPicture","gapCandidate","heldPicture","renderPhoto","shownPhotoSrc","hasLoadedPicture"];
- const ready=new Function("loadedPicture","pictureKey","previousPictureState","matchesContext","exactBeat","blockedPhotos","photo","portraitMode",
-  "lastSettledPicture","privateConversation","explicitTextOnly","hudHudConversationNeedsNoWebPhotos","question","visualEvidence","compound","hudHudPhotoIsRelevant","visualQuestion","scenes","visualIndex","hudHudCarBrandMatches","hudHudApprovedPlaceVisual","line","syncedCue","hudHudPhotoMatchesSpokenCue",
-  names.map(name=>"const "+name+"="+extract(name)+";").join("")+"return {hasLoadedPicture,shownPhotoSrc};");
+ const names=["loadedPhotoSrc","approvedFallback","approvedRetainedPicture","previousPicture","gapCandidate","heldPicture","renderPhoto","shownPhotoSrc","hasLoadedPicture"];
+ // Execute actual production retention expressions. Only leaf metadata
+ // predicates and the scene allocation are deterministic fixtures.
+ const ready=new Function("fixture",
+  "const {loadedPicture,pictureKey,previousPictureState,matchesContext,exactBeat,isBlockedPhoto,photo,portraitMode,lastSettledPicture,privateConversation,explicitTextOnly,hudHudConversationNeedsNoWebPhotos,question,visualEvidence,compound,hudHudPhotoIsRelevant,visualQuestion,visualIndex,hudHudCarBrandMatches,hudHudApprovedPlaceVisual,line,syncedCue,hudHudPhotoMatchesSpokenCue,syncedPhoto,hudHudPhotoAssetKey,hudHudPhotoReservedForOtherScene,perScenePhotos,activeVisualBeat,activeVisualSubject,screenPosterStory,hudHudPhotoMatchesBeatCategory,activeBeatCategory,currentNamedPlace,hudHudSourceMatchesSubject}=fixture;"+
+  names.map(name=>"const "+name+"="+extract(name).replace("candidate:Photo|null|undefined","candidate").replace("candidate:Photo","candidate")+";").join("")+"return {hasLoadedPicture,shownPhotoSrc};");
  const cat={src:"https://example.org/cat.jpg",title:"cat"},dog={src:"https://example.org/dog.jpg",title:"dog"};
  const scenario=(decoded,previous,photo=cat,portrait=false,blocked=[],beat="cat",options={})=>
-  ready(decoded,"scene-b",previous,(title,subject)=>title===subject,beat,new Set(blocked),photo,portrait,
-   {current:options.last||null},Boolean(options.private),Boolean(options.textOnly),()=>Boolean(options.noWeb),"cat",
-   ()=>options.evidence!==false,null,(title)=>title===beat,"cat",[{narration:"cat"}],0,()=>true,()=>options.place!==false,{content:"cat"},options.cue??null,(title,cue)=>title===cue.query);
+  ready({loadedPicture:decoded,pictureKey:"scene-b",previousPictureState:previous,matchesContext:(title,subject)=>title===subject,exactBeat:beat,
+   isBlockedPhoto:src=>blocked.includes(src),photo,portraitMode:portrait,lastSettledPicture:{current:options.last||null},
+   privateConversation:Boolean(options.private),explicitTextOnly:Boolean(options.textOnly),hudHudConversationNeedsNoWebPhotos:()=>Boolean(options.noWeb),
+   question:"cat",visualEvidence:()=>options.evidence!==false,compound:null,hudHudPhotoIsRelevant:title=>title===beat,
+   visualQuestion:"cat",visualIndex:0,hudHudCarBrandMatches:()=>true,hudHudApprovedPlaceVisual:()=>options.place!==false,line:{content:"cat"},
+   syncedCue:options.cue??null,hudHudPhotoMatchesSpokenCue:(title,cue)=>title===cue.query,syncedPhoto:options.cue?(options.synced??photo):null,
+   hudHudPhotoAssetKey:src=>src,hudHudPhotoReservedForOtherScene:()=>Boolean(options.reserved),perScenePhotos:[],
+   activeVisualBeat:beat,activeVisualSubject:beat,screenPosterStory:false,hudHudPhotoMatchesBeatCategory:()=>true,activeBeatCategory:"fixture",
+   currentNamedPlace:null,hudHudSourceMatchesSubject:()=>true});
  assert.deepEqual(scenario(null,null,cat,true),{hasLoadedPicture:false,shownPhotoSrc:undefined});
  assert.deepEqual(scenario({key:"scene-a",src:cat.src},null),{hasLoadedPicture:false,shownPhotoSrc:undefined});
  assert.deepEqual(scenario({key:"scene-b",src:cat.src},null),{hasLoadedPicture:true,shownPhotoSrc:cat.src});
@@ -193,8 +208,11 @@ test("layered readiness and retained credits are scoped to the current scene bef
  assert.match(layer,/key=\{renderPhoto\.src\} data-ready=\{shownPhotoSrc===renderPhoto\.src\?"true":"false"\}/);
  assert.match(layer,/onError=\{\(\)=>imageLoadFailed\(renderPhoto\.src\)\}/);
  // Repeated references to the same exact subject do not create a new decode key.
- assert.match(layer,/const pictureKey=JSON\.stringify\(\[presentationKey,syncedCue\?\.query\|\|visualIndex,portraitMode\]\)/);
+ assert.match(layer,/const visualBeatKey=JSON\.stringify\(\[visualIndex,\(syncedCue\?\.query\|\|exactBeat\|\|""\)\.trim\(\)\.toLowerCase\(\)\|\|null\]\)/);
+ assert.match(layer,/const pictureKey=JSON\.stringify\(\[presentationKey,visualBeatKey,portraitMode\]\)/);
+ assert.deepEqual(scenario(null,{key:"scene-b",photo:cat},null,false,[],"cat",{reserved:true}),empty);
  const dogCue={query:"dog"};
+ assert.deepEqual(scenario(null,{key:"scene-b",photo:dog},dog,false,[],"cat",{cue:dogCue,synced:{...dog,src:"https://example.org/other-dog.jpg"}}),empty);
  assert.deepEqual(scenario(null,{key:"scene-b",photo:cat},dog,false,[],"cat",{cue:dogCue}),empty);
  assert.deepEqual(scenario(null,{key:"scene-b",photo:dog},dog,false,[],"cat",{cue:dogCue}),{hasLoadedPicture:true,shownPhotoSrc:dog.src});
  assert.deepEqual(scenario({key:"scene-b",src:dog.src},null,dog,false,[],"cat",{cue:dogCue}),{hasLoadedPicture:true,shownPhotoSrc:dog.src});
