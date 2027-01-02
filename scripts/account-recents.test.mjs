@@ -461,14 +461,14 @@ test("member and guest docks use existing native gesture handlers; footer reuses
 
 // Synthetic frame/geometry adapter: exercise the actual module body, not a duplicate flight model.
 function exerciseMovingDock(mount, reduced=false, supportsAnimations=true, retire=null){
- let time=0,frame=0,frameFn=null,lifts=0,releaseCount=0,offset=-30,animating=true,hidden=false,opacity="1";
+ let time=0,frame=0,frameFn=null,lifts=0,releaseCount=0,offset=-30,animating=true,hidden=false,opacity="1",popoverOpen=false;
  const makeBox=(left,top,width,height)=>({left,top,right:left+width,bottom:top+height,width,height});
  const attrs=new Map(),targetAttrs=new Map(),vars=new Map();
  const style={transform:"translate3d(-15px, 180px, 0) scale(0.5)",setProperty:(k,v)=>vars.set(k,v),removeProperty:k=>vars.delete(k)};
  const handle={disabled:false,dataset:{}};
  const host={querySelector:()=>handle};
  const plane={parentElement:host,dataset:{},isConnected:true,getBoundingClientRect:()=>makeBox(0,0,390,780)};
- const layer={parentElement:plane,isConnected:true,style,hasAttribute:k=>attrs.has(k),setAttribute:(k,v)=>attrs.set(k,v),removeAttribute:k=>attrs.delete(k),showPopover:()=>{lifts++},hidePopover:()=>{releaseCount++}};
+ const layer={parentElement:plane,isConnected:true,style,hasAttribute:k=>attrs.has(k),setAttribute:(k,v)=>attrs.set(k,v),removeAttribute:k=>attrs.delete(k),matches:selector=>selector===":popover-open"&&popoverOpen,showPopover:()=>{lifts++;popoverOpen=true},hidePopover:()=>{releaseCount++;popoverOpen=false}};
  const target={isConnected:true,getBoundingClientRect:()=>makeBox(24+offset,250,48,48),setAttribute:(k,v)=>targetAttrs.set(k,v),removeAttribute:k=>targetAttrs.delete(k)};
  const panel={isConnected:true,parentElement:{dataset:{}},getBoundingClientRect:()=>makeBox(offset,0,320,820),...(supportsAnimations?{getAnimations:()=>animating?[{playState:"running"}]:[]}: {})};
  const root={isConnected:true,querySelectorAll:()=>[layer]};
@@ -489,6 +489,7 @@ function exerciseMovingDock(mount, reduced=false, supportsAnimations=true, retir
  at(350,0,false);const middleTransform=vars.get("--hh-recents-transform");
  at(950,0,false);const finalTransform=vars.get("--hh-recents-transform");
  if(retire){
+  if(retire==="nativeclose")popoverOpen=false;
   if(retire==="disabled")handle.disabled=true;
   if(retire==="held")handle.dataset.held="true";
   if(retire==="display")hidden=true;
@@ -499,13 +500,13 @@ function exerciseMovingDock(mount, reduced=false, supportsAnimations=true, retir
    // A visibility event before pageshow must not reacquire the frozen renderer.
    listeners.get("visibilitychange")?.();
   }
-  at(1000,0,false);at(1200,0,false);
-  const released=releaseCount===1&&lifts===1&&attrs.size===0&&targetAttrs.size===0&&vars.size===0;
+  at(1000,0,false);if(retire!=="nativeclose")at(1200,0,false);
+  const released=!popoverOpen&&releaseCount===1&&lifts===1&&attrs.size===0&&targetAttrs.size===0&&vars.size===0;
   handle.disabled=false;delete handle.dataset.held;hidden=false;opacity="1";
   if(retire==="visibility"){doc.hidden=false;listeners.get("visibilitychange")?.()}
   if(retire==="pagecache"||retire==="pageexit")listeners.get("pageshow")?.({persisted:true});
   at(1400,0,false);at(1500,0,false);at(1700,0,false);at(2500,0,false);
-  const recovered=lifts===2&&attrs.has("data-hudhud-drawer-flight");
+  const recovered=popoverOpen&&lifts===2&&attrs.has("data-hudhud-drawer-flight");
   run.dispose();return {released,recovered,clean:attrs.size===0&&targetAttrs.size===0&&vars.size===0};
  }
  run.dispose();
@@ -534,7 +535,7 @@ test("drawer entrance does not short-circuit the actual orb flight when the slot
 test("a docked renderer releases its top layer when Home loses source eligibility, then safely reacquires",()=>{
  const source=readFileSync(new URL("../app/search/home-drawer-orb.mjs",import.meta.url),"utf8");
  const mount=new Function("env","args","const {window,document,performance,requestAnimationFrame,cancelAnimationFrame,getComputedStyle}=env;\n"+source.replace(/export /g,"")+"\nreturn mountDrawerOrbFlight(args);");
- for(const retire of ["disabled","held","display","opacity","visibility","pagecache","pageexit"])for(const reduced of [false,true]){
+ for(const retire of ["disabled","held","display","opacity","visibility","pagecache","pageexit","nativeclose"])for(const reduced of [false,true]){
   const r=exerciseMovingDock(mount,reduced,true,retire);
   assert.equal(r.released,true,retire+" releases top layer, fallback label and overrides");
   assert.equal(r.recovered,retire!=="pageexit",retire+" reacquires only for an eligible still-mounted page");

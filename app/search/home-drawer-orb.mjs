@@ -121,6 +121,13 @@ export function mountDrawerOrbFlight({root,target,panel,isBlocked}){
  function tick(now){
   if(disposed)return;
   if(blocked()){release();resetSettling();if(closing||!root.isConnected)dispose();else if(!document.hidden)schedule();return}
+  if(active&&!active.layer.matches(":popover-open")){
+   // Native popover state can be lost when Home moves the same DOM node
+   // between frames. Connectedness alone cannot establish top-layer ownership.
+   release();resetSettling();
+   if(closing)dispose();else schedule();
+   return;
+  }
   if(active){
    // The top-layer override must not keep a retired or newly hidden Home
    // renderer visible when its canonical handle/plane loses eligibility.
