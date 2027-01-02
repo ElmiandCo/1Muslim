@@ -576,3 +576,58 @@ end $$;
 select dblink_disconnect('stories_claim');
 select dblink_disconnect('stories_revoke');
 \echo 'Stories concurrent paid claim/revocation fixture passed (disposable local instance only)'
+
+
+-- Real admission -> account deletion -> late upload-only receipt. Reuse the
+-- already admitted synthetic attempt in the disposable concurrency fixture;
+-- restore its revoked grant only inside this rollback-only test. No transport.
+begin;
+update public.stories_pilot_submission_grants set revoked_at=null
+where job_id='00000000-0000-4000-8000-000000000102';
+set local role service_role;
+do $$
+declare
+ o constant uuid := '00000000-0000-4000-8000-000000000101';
+ j constant uuid := '00000000-0000-4000-8000-000000000102';
+begin
+ if public.stories_pilot_journal_begin(j,o,0,'race-claim') is distinct from true
+ then raise exception 'deletion fixture journal admission failed'; end if;
+ if public.stories_pilot_upload_begin(j,o,0,'race-claim') is distinct from true
+ then raise exception 'deletion fixture upload admission failed'; end if;
+ if public.stories_pilot_erasure_provider_inventory(o) is not null
+ or public.stories_pilot_erasure_upload_inventory(o) is not null
+ then raise exception 'live owner exposed erasure inventory'; end if;
+end $$;
+reset role;
+delete from auth.users where id='00000000-0000-4000-8000-000000000101';
+set local role service_role;
+do $$
+declare
+ o constant uuid := '00000000-0000-4000-8000-000000000101';
+ j constant uuid := '00000000-0000-4000-8000-000000000102';
+ foreign_owner constant uuid := '00000000-0000-4000-8000-000000000199';
+ expected_provider jsonb := jsonb_build_array(jsonb_build_object('jobId',j,'shot',0,
+  'attemptId','race-claim','phase','begun','operation',null));
+ expected_upload jsonb := jsonb_build_array(jsonb_build_object('jobId',j,'shot',0,
+  'attemptId','race-claim','phase','begun','digest',null));
+begin
+ if public.stories_pilot_erasure_provider_inventory(o) is distinct from expected_provider
+ or public.stories_pilot_erasure_upload_inventory(o) is distinct from expected_upload
+ then raise exception 'quarantine lost admitted upload evidence'; end if;
+ if public.stories_pilot_upload_begin(j,o,0,'race-claim') is distinct from false
+ or public.stories_pilot_upload_record(j,foreign_owner,0,'race-claim',repeat('c',64)) is distinct from false
+ or public.stories_pilot_erasure_upload_inventory(foreign_owner) is not null
+ then raise exception 'deleted owner replay or foreign receipt accepted'; end if;
+ if public.stories_pilot_upload_record(j,o,0,'race-claim',repeat('c',64)) is distinct from true
+ then raise exception 'late upload-only receipt lost after deletion'; end if;
+ if public.stories_pilot_upload_record(j,o,0,'race-claim',repeat('c',64)) is distinct from true
+ or public.stories_pilot_upload_record(j,o,0,'race-claim',null) is distinct from false
+ then raise exception 'late upload receipt idempotency or conflict failed'; end if;
+ expected_upload:=jsonb_set(jsonb_set(expected_upload,'{0,phase}','"uploaded"'),'{0,digest}',to_jsonb(repeat('c',64)));
+ if public.stories_pilot_erasure_upload_inventory(o) is distinct from expected_upload
+ or public.stories_pilot_erasure_provider_inventory(o) is distinct from expected_provider
+ then raise exception 'late upload evidence missing or fabricated prediction'; end if;
+end $$;
+reset role;
+rollback;
+\echo 'Stories account-deletion late upload-only receipt fixture passed (rollback only)'
