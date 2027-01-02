@@ -36,9 +36,9 @@ test("only bounded public subjects reach image search, and up to thirty may be c
  assert.ok(topics.includes("Empire State Building"));
  assert.ok(topics.includes("Central Park"));
  assert.ok(topics.every(topic=>topic.length<70));
- const media=planHudHudMedia("Show me New York City architecture",answer+" "+answer.repeat(28));
- assert.ok(media.photoTarget<=30);
- assert.ok(media.topics.length<=10);
+ const planned=planHudHudMedia("Show me New York City architecture",answer+" "+answer.repeat(28));
+ assert.ok(planned.photoTarget<=30);
+ assert.ok(planned.topics.length<=10);
  const code=read("app/components/HudHudLayeredPresentation.tsx");
  assert.match(code,/hudHudNamedSceneSubject\(scenes\[visualIndex\]\?\.narration/);
  assert.match(code,/const lastRelevantPhoto=currentNamedPlace\|\|currentBrand\?null:\s*hudHudCarryPhotoForScene\(perScenePhotos,sceneVisualTopics\.map\(entry=>entry\?\.topic\),visualIndex,approvedFallback\)/);
